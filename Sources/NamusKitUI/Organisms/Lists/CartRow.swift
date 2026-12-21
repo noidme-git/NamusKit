@@ -100,8 +100,8 @@ import SwiftUI
 ///   ``SelectionMark`` of the checkbox kind in a button, with the theme's selection haptic, and the options in a
 ///   ``Chip``'s chrome with an ``Icon`` after them, as a button; on a line of an order, the kit's word "Quantity" and
 ///   the number in a text role, inside a ``TextMarkRoom`` above and below.
-/// - Used by: an app's carts, lists saved for later, checkout and order summaries, order details, and, in a
-///   ``ChoiceGroup``, the lines of an order a person returns or cancels.
+/// - Used by: ``OrderRow``'s lines, and an app's carts, lists saved for later, checkout and order summaries, order
+///   details, and, in a ``ChoiceGroup``, the lines of an order a person returns or cancels.
 public struct CartRow: View {
     private let line: CartLine
     private let placement: CartRowPlacement

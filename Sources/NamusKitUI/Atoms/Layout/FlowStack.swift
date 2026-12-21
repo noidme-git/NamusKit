@@ -26,6 +26,7 @@ import SwiftUI
 ///   ``ProviderCard``'s actions,
 ///   ``DealCard``'s time to its start,
 ///   ``BidPanel``'s standing,
+///   ``OrderRow``'s status and actions,
 ///   ``InstallmentPlanPicker``'s plan names, ``ProfileCard``'s
 ///   and ``ProfileTile``'s presence lines, ``QuestionAnswerRow``'s and ``ReviewRow``'s buttons, ``TagList``,
 ///   ``DeliveryPromiseLine``'s lines, ``PromotionList``'s codes with their Apply or Remove, and an app's chips, tags,

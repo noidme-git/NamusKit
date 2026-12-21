@@ -669,6 +669,7 @@ it's made of and what uses it.
 - ``DealCard``
 - ``DealCard/Opening``
 - ``DealCard/Claim``
+- ``OrderRow``
 
 ### Organisms: profiles and requests
 

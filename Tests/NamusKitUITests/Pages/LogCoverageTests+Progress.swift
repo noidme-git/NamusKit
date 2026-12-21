@@ -261,6 +261,7 @@ extension LogCoverageTests {
         case .questionAnswerRow: .writes(.questionAnswerRow)
         case .categoryTile: .writes(.categoryTile)
         case .collectionCard: .writes(.collectionCard)
+        case .orderRow: .writes(.orderRow)
         }
     }
 }

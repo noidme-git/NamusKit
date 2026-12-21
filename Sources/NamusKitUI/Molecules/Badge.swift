@@ -28,6 +28,7 @@ import SwiftUI
 ///   small-control shape.
 /// - Used by: ``ListRow``'s trailing content, ``AvatarStack``'s count of the rest, ``SwipeActionBar``'s allowances,
 ///   ``BidPanel``'s standing,
+///   ``OrderRow``'s status,
 ///   ``ActionTile``'s count, ``AddressCard``, ``FilterBar``, ``JumpButton``, ``PaymentMethodRow``, ``PriceLabel``,
 ///   ``PhotoSlotGrid``'s main photo,
 ///   ``PromotionList``'s Applied, Used and Expired,

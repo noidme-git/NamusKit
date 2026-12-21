@@ -3,7 +3,7 @@ import SwiftUI
 /// The samples of the components that show something: the price label, the rating indicator, the loaded image, the
 /// failed empty state, the action bar, the allowance meter, a message's receipt rows, a product's card, a cart's rows,
 /// an order's lines to choose the returns from, a review's row, a list of offers, a question's row with its top
-/// answer, the tiles of categories and the cards of saved collections.
+/// answer, the tiles of categories, the cards of saved collections, and an order in a list of orders.
 enum DisplaySample: String, CaseIterable {
     case priceLabel
     case priceLabelDiscounted
@@ -47,6 +47,7 @@ enum DisplaySample: String, CaseIterable {
     case questionAnswerRow
     case categoryTile
     case collectionCard
+    case orderRow
 }
 
 /// One of the display samples, drawn with the theme above it.
@@ -346,6 +347,11 @@ struct DisplaySampleView: View {
                 CollectionCard(String("Kitchen"), count: 1, covers: []) {}
             }
             .frame(width: Self.sectionWidth)
+        case .orderRow:
+            // A delivered order of four lines, two shown and the rest counted, with the app's actions.
+            OrderRow(Self.order, actions: Self.orderActions) {}
+                .frame(width: Self.sectionWidth)
+                .imageLoader(loader)
         }
     }
 }

@@ -21,6 +21,7 @@ extension View {
     ///   ``ProviderCard``,
     ///   ``DealCard``,
     ///   ``BidPanel``,
+    ///   ``OrderRow``,
     ///   ``AnswerCard``, ``Bubble``, ``CallHeader``, ``CallRow``, ``CartRow``, ``ChipGroup``,
     ///   ``CategoryTile``,
     ///   ``ChoiceGroup``, ``CodeGroupsText``, ``CompletenessCard``, ``Composer``, ``CouponField``, ``DataTable``,

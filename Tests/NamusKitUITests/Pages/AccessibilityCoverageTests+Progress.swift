@@ -381,6 +381,8 @@ extension AccessibilityCoverageTests {
             .element(
                 CollectionCardLook.cardAccessibility(title: Text(verbatim: "Birthday ideas"), count: 12, isShared: true)
             )
+        // A group: one button, where it stands and when first, then its lines and the count; each action a button.
+        case .orderRow: .element(OrderRowLook.headerAccessibility)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length
