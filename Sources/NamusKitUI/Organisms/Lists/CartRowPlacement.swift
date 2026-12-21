@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Where a cart row's line is: in the cart, with its quantity, saved for later, or among an order's lines a person
-/// chooses from.
+/// Where a cart row's line is: in the cart, with its quantity, saved for later, among an order's lines a person
+/// chooses from, or in a checkout's or an order's summary.
 enum CartRowPlacement {
     /// In the cart, with what the app gives there.
     case cart(CartRowInCart)
@@ -9,6 +9,8 @@ enum CartRowPlacement {
     case saved(onMoveToCart: () -> Void, onRemove: () -> Void)
     /// Among an order's lines: whether it's chosen, and why it can't be, where it can't.
     case choosing(isSelected: Binding<Bool>, reason: Text?)
+    /// In a summary, read-only: how many of it the order holds.
+    case summary(quantity: Int)
 
     /// Whether the line is saved for later.
     var isSaved: Bool {
@@ -18,6 +20,20 @@ enum CartRowPlacement {
     /// Whether the line is among an order's lines a person chooses from, which shows nothing about buying it.
     var isChoosing: Bool {
         if case .choosing = self { true } else { false }
+    }
+
+    /// Whether the row has controls under its words: in the cart and saved for later. Among an order's lines the row
+    /// is the control, and a summary has none.
+    var showsControls: Bool {
+        switch self {
+        case .cart, .saved: true
+        case .choosing, .summary: false
+        }
+    }
+
+    /// How many of the line a summary's order holds; nil for a line that isn't in a summary.
+    var summaryQuantity: Int? {
+        if case .summary(let quantity) = self { quantity } else { nil }
     }
 
     /// Why the line can't be chosen among an order's lines; nil where it can be, or the line isn't among them.
@@ -46,12 +62,12 @@ enum CartRowPlacement {
         if case .saved(let onMoveToCart, _) = self { onMoveToCart } else { nil }
     }
 
-    /// What removing the line does; nil while choosing, which offers no removing.
+    /// What removing the line does; nil while choosing and in a summary, which offer no removing.
     var onRemove: (() -> Void)? {
         switch self {
         case .cart(let cart): cart.onRemove
         case .saved(_, let onRemove): onRemove
-        case .choosing: nil
+        case .choosing, .summary: nil
         }
     }
 }

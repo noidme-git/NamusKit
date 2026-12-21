@@ -36,9 +36,9 @@ extension LogCoverageTests {
     }
 
     /// Draws a ``CartRow`` for a sold-out line named and identified with the app's text, which says everything else a
-    /// line can in the app's text too, then a line whose price went up, then saves, moves and removes through the seam
-    /// its buttons and its stepper's trash call, asks to change its options through its chip's, chooses it through its
-    /// checkbox's, and returns what it writes.
+    /// line can in the app's text too, then a line whose price went up, then one that the app's text says can't be
+    /// ordered as it is, then saves, moves and removes through the seam its buttons and its stepper's trash call, asks
+    /// to change its options through its chip's, chooses it through its checkbox's, and returns what it writes.
     static func driveCartRow(_ log: Log) -> [Written] {
         var line = CartLine(
             id: appText,
@@ -60,6 +60,8 @@ extension LogCoverageTests {
         line.stock = .inStock
         line.previousPrice = Price(amount: 399, currencyCode: "INR")
         stage.show(row(line))
+        line.issue = Text(verbatim: appText)
+        stage.show(row(line))
         let events = CartRowEvents(log: log)
         CartRowLook.run(.saveForLater, id: appText, events: events) {}
         CartRowLook.run(.moveToCart, id: appText, events: events) {}
@@ -69,6 +71,7 @@ extension LogCoverageTests {
         return [
             Written(.warning, "outOfStockShown status=outOfStock"),
             Written(.debug, "priceChangedShown direction=up"),
+            Written(.debug, "issueShown"),
             Written(.info, "savedForLater item=<redacted>"),
             Written(.info, "movedToCart item=<redacted>"),
             Written(.info, "removed item=<redacted>"),
