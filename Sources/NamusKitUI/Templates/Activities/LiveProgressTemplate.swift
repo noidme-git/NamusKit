@@ -4,15 +4,17 @@ import SwiftUI
 /// Dynamic Island's expanded, compact and minimal forms.
 ///
 /// The app owns ActivityKit, its attributes and its push updates: it gives each of its activity's layouts this view,
-/// in the ``LiveProgressLayout`` it's drawn in, with the steps and the arrival its state holds. The views use nothing
-/// an app extension can't, so they draw in the app's widget extension as they do in the app.
+/// in the ``LiveProgressLayout`` it's drawn in, with the steps and the arrival its state holds. The views use no API
+/// an app extension can't use. The system draws an activity's views again only when the app updates it, never as a
+/// day starts, so the arrival is written as its date, "Thu, 24 Dec", and never as a day near now, such as "Tomorrow",
+/// which would still say so the next morning.
 ///
 /// - `lockScreen` and `expanded`: the app's `brand`, such as its mark, and `title`, its words, then the steps in a
 ///   ``StepProgress`` and the arrival in an ``ArrivalText``. The lock screen keeps the theme's margin around them; the
 ///   expanded island has its own.
 /// - `compactLeading` and `minimal`: the step it's at, in a ``StepMarker``: the first current or failed, else the last
 ///   done, else the first.
-/// - `compactTrailing`: the arrival, on one line.
+/// - `compactTrailing`: the arrival's date, on one line.
 ///
 /// ```swift
 /// ActivityConfiguration(for: OrderAttributes.self) { context in
@@ -98,7 +100,7 @@ public struct LiveProgressTemplate<Title: View, Brand: View>: View {
                     .viewAccessibility(LiveProgressTemplateLook.stageAccessibility(stage, of: stages))
             }
         case .compactTrailing:
-            ArrivalText(arrival)
+            ArrivalText(arrival, namesDays: false)
                 .textRole(.caption)
                 .lineLimit(1)
         }
@@ -113,7 +115,7 @@ public struct LiveProgressTemplate<Title: View, Brand: View>: View {
                     .textRole(.headline)
             }
             StepProgress(stages)
-            ArrivalText(arrival)
+            ArrivalText(arrival, namesDays: false)
                 .textRole(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -128,11 +130,6 @@ enum LiveProgressTemplateLook {
         let index: Int
         /// Its status.
         let status: ProgressStep.Status
-    }
-
-    /// Whether `layout` shows the app's brand: the lock screen and the expanded island, which have room for it.
-    static func showsBrand(_ layout: LiveProgressLayout) -> Bool {
-        layout == .lockScreen || layout == .expanded
     }
 
     /// The step the small islands show: the first current or failed, else the last done, as once it has arrived, else

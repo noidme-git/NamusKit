@@ -27,13 +27,42 @@ struct LiveProgressTemplateTests {
     }
 
     @Test("The brand shows on the lock screen and in the expanded island, and nowhere smaller", arguments: [
-        LiveProgressLayout.lockScreen, .expanded, .compactLeading, .compactTrailing, .minimal
+        (LiveProgressLayout.lockScreen, true), (.expanded, true), (.compactLeading, false), (.compactTrailing, false),
+        (.minimal, false)
     ])
-    func brandWhereItFits(layout: LiveProgressLayout) throws {
+    func brandWhereItFits(layout: LiveProgressLayout, showsBrand: Bool) throws {
         let pixels = try ComponentDirection.draw(Self.progress(layout), in: .solid, direction: .leftToRight)
-        #expect(pixels.rows(showing: ComponentDirection.red).isEmpty == !LiveProgressTemplateLook.showsBrand(layout))
-        #expect(LiveProgressTemplateLook.showsBrand(.lockScreen))
-        #expect(LiveProgressTemplateLook.showsBrand(.expanded))
+        #expect(pixels.rows(showing: ComponentDirection.red).isEmpty == !showsBrand, "\(layout)")
+    }
+
+    /// A Live Activity is drawn when the app updates it, not as each day starts, so an arrival drawn at 23:00 as
+    /// "Tomorrow" still read "Tomorrow" the next morning, the day it arrived.
+    @Test(
+        "Each layout with the arrival writes it as its date, never as a named day that goes stale at midnight",
+        arguments: [LiveProgressLayout.lockScreen, .expanded, .compactTrailing]
+    )
+    func arrivalAsDates(layout: LiveProgressLayout) throws {
+        var calendar = ArrivalFormatStyleTests.calendar
+        calendar.timeZone = ArrivalFormatStyleTests.kolkata
+        let tomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: .now))
+        let view = LiveProgressTemplate(layout, stages: Self.stages, arrival: tomorrow...tomorrow) {
+            Text(verbatim: LogCoverageTests.appText)
+        }
+        .frame(width: 360, height: 200)
+        .environment(\.calendar, calendar)
+        .environment(\.timeZone, ArrivalFormatStyleTests.kolkata)
+        .environment(\.locale, ArrivalFormatStyleTests.india)
+        let labels = AppliedAccessibilityReading.values(in: view).compactMap(\.englishLabel)
+        // The weekday and the day of the month, as the system's own formats write them in full.
+        let format = Date.FormatStyle(
+            locale: ArrivalFormatStyleTests.india,
+            calendar: calendar,
+            timeZone: ArrivalFormatStyleTests.kolkata
+        )
+        let weekday = tomorrow.formatted(format.weekday(.wide))
+        let day = tomorrow.formatted(format.day())
+        #expect(labels.contains { $0.contains(weekday) && $0.contains(day) }, "\(layout): \(labels)")
+        #expect(!labels.contains { $0.localizedCaseInsensitiveContains("tomorrow") }, "\(layout): \(labels)")
     }
 
     @Test("Drawn on the lock screen, the brand leads the line, on the right in right-to-left languages",
