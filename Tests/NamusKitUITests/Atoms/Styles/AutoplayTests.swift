@@ -14,6 +14,7 @@ struct AutoplayTests {
     static var open: AutoplayState {
         var state = AutoplayState()
         state.isShown = true
+        state.isReportedPartlyInView = true
         state.isReportedInView = true
         state.deviceAllows = true
         return state
@@ -113,7 +114,7 @@ struct AutoplayTests {
         state.isVoiceOverRunning = true
         #expect(Self.decide(&state) == .notAllowed(.settings))
         state.bindingChanged(to: true)
-        #expect(Self.decide(&state) == nil, "the kit never stops a person's play for a setting")
+        #expect(Self.decide(&state) == .allowed, "the kit never stops a person's play for a setting")
         state.bindingChanged(to: false)
         state.isVoiceOverRunning = false
         #expect(Self.decide(&state) == .notAllowed(.pausedByPerson))
@@ -129,6 +130,64 @@ struct AutoplayTests {
         let decision = Self.decide(&state)
         #expect(decision == .notAllowed(.outOfView))
         #expect(decision?.isAllowed == false, "the app is told to stop it")
+    }
+
+    /// Out of view was already the last decision, so the kit handed out nothing as the video left: it played on.
+    @Test("A video the person plays while less than half of it shows is stopped once another screen covers it")
+    func personsPlayStopsWhenCovered() {
+        var state = Self.open
+        state.isReportedInView = false
+        #expect(Self.decide(&state) == .notAllowed(.outOfView), "a little of it shows at the screen's edge")
+        state.bindingChanged(to: true)
+        state.isShown = false
+        let decision = Self.decide(&state)
+        #expect(decision == .notAllowed(.outOfView))
+        #expect(decision?.isAllowed == false, "the app is told to stop it")
+    }
+
+    @Test("A setting that turns on while the person's own play runs doesn't stop it")
+    func personsPlayOutlastsSettings() {
+        var state = Self.open
+        #expect(Self.decide(&state) == .allowed)
+        state.bindingChanged(to: false)
+        #expect(Self.decide(&state) == .notAllowed(.pausedByPerson))
+        state.bindingChanged(to: true)
+        #expect(Self.decide(&state) == .allowed, "they played it")
+        state.isVoiceOverRunning = true
+        #expect(Self.decide(&state) == nil, "VoiceOver turned on")
+        state.deviceAllows = false
+        #expect(Self.decide(&state) == nil, "Low Power Mode turned on")
+        state.isReportedInView = false
+        #expect(Self.decide(&state) == nil, "less than half of it shows, but some does")
+    }
+
+    /// In a stack that isn't lazy, a view scrolled off the screen never disappears: none of it showing is the only
+    /// sign it left.
+    @Test("A video the person plays plays on while any of it shows, and stops once none does, for good")
+    func personsPlayEndsOutOfView() {
+        var state = Self.open
+        state.isVoiceOverRunning = true
+        state.isReportedInView = false
+        #expect(Self.decide(&state) == .notAllowed(.outOfView), "two fifths of it show at the screen's edge")
+        state.bindingChanged(to: true)
+        #expect(Self.decide(&state) == .allowed, "they played it, and some of it shows")
+        state.isReportedPartlyInView = false
+        let decision = Self.decide(&state)
+        #expect(decision?.isAllowed == false, "scrolled away: the app is told to stop it")
+        state.isReportedPartlyInView = true
+        state.isReportedInView = true
+        #expect(Self.decide(&state) == .notAllowed(.settings), "back in view, VoiceOver holds it: their play ended")
+    }
+
+    @Test("A video the app plays while none of it shows is stopped at once")
+    func playOutOfViewRefused() {
+        var state = Self.open
+        state.isShown = false
+        #expect(Self.decide(&state) == .notAllowed(.outOfView))
+        state.bindingChanged(to: true)
+        #expect(Self.decide(&state)?.isAllowed == false, "another screen covers it")
+        state.isShown = true
+        #expect(Self.decide(&state) == .allowed, "back in view, autoplay's own rules hold")
     }
 
     @Test("Each decision is logged at debug: on, or off with why, and never which setting")
@@ -165,19 +224,31 @@ struct AutoplayTests {
     @Test("Drawn, it holds the video until it's reported in view, then lets it play, and tells the app each time")
     func drawn() {
         let log = ComponentLog()
-        let player = PlayerState(mayPlay: true)
-        let mayPlay = Binding(get: { player.mayPlay }, set: { player.mayPlay = $0 })
-        _ = Stage(
-            Text(verbatim: "Video")
-                .autoplaysWhenVisible(mayPlay)
-                .environment(\.autoplayDeviceSettings, .fixed(allowing: true))
-                .log(log.log)
-        )
+        let mayPlay = Self.drawn(mayPlay: true, deviceAllows: true, log: log)
         #expect(log.written == [
             Written(.debug, "allowed isOn=false reason=outOfView"),
             Written(.debug, "allowed isOn=true")
         ])
-        #expect(player.mayPlay, "the app is told it may play")
+        #expect(mayPlay, "the app is told it may play")
+    }
+
+    @Test("Drawn, it sets the app's binding: on once the video may play, off while a setting holds it")
+    func drawnSetsBinding() {
+        #expect(Self.drawn(mayPlay: false, deviceAllows: true, log: ComponentLog()), "held, then allowed")
+        #expect(!Self.drawn(mayPlay: true, deviceAllows: false, log: ComponentLog()), "Low Power Mode holds it")
+    }
+
+    /// The app's binding, holding `mayPlay` at first, once a video is drawn with autoplay on a device whose settings
+    /// allow it or not.
+    private static func drawn(mayPlay: Bool, deviceAllows: Bool, log: ComponentLog) -> Bool {
+        let player = HeldValue(mayPlay)
+        _ = Stage(
+            Text(verbatim: "Video")
+                .autoplaysWhenVisible(player.binding)
+                .environment(\.autoplayDeviceSettings, .fixed(allowing: deviceAllows))
+                .log(log.log)
+        )
+        return player.value
     }
 
     @Test("It adds nothing VoiceOver reads")
@@ -220,14 +291,5 @@ struct AutoplayDeviceSettingsTests {
             break
         }
         #expect(heard)
-    }
-}
-
-/// An app's player, as far as autoplay sees it: whether its video may play.
-private final class PlayerState {
-    var mayPlay: Bool
-
-    init(mayPlay: Bool) {
-        self.mayPlay = mayPlay
     }
 }

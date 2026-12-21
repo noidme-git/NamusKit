@@ -5,9 +5,9 @@ import SwiftUI
 /// the app's words and actions over it, and a sheet of what it pins, such as the items a video shows.
 ///
 /// The app passes its items and draws each page, its video or photo, which the template lays edge to edge, one page
-/// to the screen, paging as the system pages. A page's video may play only as the system's autoplay gate lets it, as
-/// ``SwiftUI/View/autoplaysWhenVisible(_:)`` does: while the page shows, with the device's settings letting it, and
-/// never under Reduce Motion or with VoiceOver. Every page starts muted. Over the feed, in the top corner on the
+/// to the screen, paging as the system pages. A page's video plays by itself only as the system's autoplay gate lets
+/// it, as ``SwiftUI/View/autoplaysWhenVisible(_:)`` does: while the page shows, with the device's settings letting it,
+/// and never under Reduce Motion or with VoiceOver. Every page starts muted. Over the feed, in the top corner on the
 /// trailing side, a pause and a mute button stay put as people page: the pause holds the page's video until they play
 /// it again, and the mute turns the sound of every page off or on. Each other part is a slot the app fills or leaves
 /// out:
