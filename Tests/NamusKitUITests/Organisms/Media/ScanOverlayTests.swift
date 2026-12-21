@@ -130,10 +130,20 @@ struct ScanOverlayTests {
         #expect(chosen.traits.contains(.isSelected))
     }
 
+    @Test("The hint and Try Again are read first, so moving on from the hint reaches what was found")
+    func hintReadFirst() {
+        let panel = ScanOverlayLook.panelAccessibility
+        #expect(panel.element == .container)
+        let item = ScanOverlayLook.foundAccessibility(name: Text(verbatim: "Barcode"), isChosen: false, index: 0)
+        #expect(panel.sortPriority > item.sortPriority)
+        #expect(panel.label == .own && panel.activation == nil, "the hint keeps its words, Try Again its own")
+    }
+
     @Test("Drawn, it's a container; once found, each found item is its own button, and the frames are skipped")
     func drawnReading() {
         let found = AppliedAccessibilityReading.values(in: Self.overlay(.found, selection: .constant("second")))
         #expect(found.contains(ScanOverlayLook.accessibility))
+        #expect(found.contains(ScanOverlayLook.panelAccessibility))
         #expect(found.contains(ScanOverlayLook.foundAccessibility(name: Self.codes[0].name, isChosen: false, index: 0)))
         #expect(found.contains(ScanOverlayLook.foundAccessibility(name: Self.codes[1].name, isChosen: true, index: 1)))
         #expect(found.contains(ViewfinderFrame.accessibility))

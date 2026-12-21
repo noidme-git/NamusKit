@@ -275,12 +275,12 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     /// ``MediaGrid``: each section's heading as it shows, a request for more, and each item opened or ticked, by its
     /// place.
     case mediaGrid
-    /// ``PhotoSlotGrid``: the slot that adds tapped, and each photo removed, moved, made the main one, hidden or shown,
-    /// or tried again, by its slot; each failed upload.
-    case photoSlotGrid
     /// ``ScanOverlay``: the phase it shows, as it appears and changes, a thing found chosen, by its place, and Try
     /// Again.
     case scanOverlay
+    /// ``PhotoSlotGrid``: the slot that adds tapped, and each photo removed, moved, made the main one, hidden or shown,
+    /// or tried again, by its slot; each failed upload.
+    case photoSlotGrid
     /// ``PromotionList``: Show all, with how many offers it revealed, and View terms, by the offer's place.
     case promotionList
     /// ``SlotPicker``: the day a person shows and the window they choose, by their places, and a full one chosen.

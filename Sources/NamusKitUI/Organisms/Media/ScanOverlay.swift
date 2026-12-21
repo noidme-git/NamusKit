@@ -34,10 +34,11 @@ import SwiftUI
 ///
 /// The frames move to what was found in the theme's quick motion, and jump there with Reduce Motion. As the overlay
 /// appears, and each time its phase changes, VoiceOver moves to the hint, since it's the app's words, which the kit
-/// can't speak for it; once something is found, VoiceOver announces how many instead, such as "2 found", once. Each
-/// thing found is a button read by the app's name, Selected while it's chosen, taking taps over at least the minimum
-/// area; the frames and the dimming are skipped. Areas are where things are in the picture, so they don't mirror in
-/// right-to-left languages; the hint and Try Again follow the language, and grow with Dynamic Type.
+/// can't speak for it; once something is found, VoiceOver announces how many instead, such as "2 found", once. The
+/// hint and Try Again are read first; then each thing found, a button read by the app's name, Selected while it's
+/// chosen, taking taps over at least the minimum area; the frames and the dimming are skipped. Areas are where things
+/// are in the picture, so they don't mirror in right-to-left languages; the hint and Try Again follow the language,
+/// and grow with Dynamic Type.
 ///
 /// It writes to the log under "ui.scan-overlay": at debug its phase as it appears and each time the phase it shows
 /// changes; at info a thing found chosen, by its place among those found, and Try Again. Never what was found, where,
@@ -222,6 +223,7 @@ public struct ScanOverlay: View {
         }
         .padding(theme.spacing.large)
         .frame(maxWidth: .infinity)
+        .viewAccessibility(ScanOverlayLook.panelAccessibility)
     }
 
     /// Moves VoiceOver to the hint, or announces how many were found, as `cue` says.

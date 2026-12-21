@@ -109,6 +109,10 @@ enum ScanOverlayLook {
     /// What VoiceOver hears of the overlay: a container of the hint, the things found and Try Again.
     static let accessibility = ViewAccessibility(element: .container)
 
+    /// What VoiceOver hears of the hint and Try Again: a group read before the things found, so a person who moves on
+    /// from the hint reaches them; the hint keeps its words, and Try Again its own.
+    static let panelAccessibility = ViewAccessibility(element: .container, sortPriority: 1)
+
     /// What VoiceOver hears of the dimming: nothing, since it's decoration.
     static let dimmingAccessibility = ViewAccessibility.hidden
 
