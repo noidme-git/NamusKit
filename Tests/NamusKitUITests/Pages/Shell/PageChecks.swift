@@ -189,14 +189,37 @@ enum PageChecks {
         return people + [SamplePeople.viewerID]
     }
 
-    /// The words the messenger's sample data shows: names and numbers, groups, what people wrote, their files, places,
-    /// links and poll options, and their reactions. None may reach a log.
+    /// The words the messenger's sample data shows: people's names, numbers and own lines, groups and what they're
+    /// for, what people wrote and left as drafts, their files, places, links and poll options, and their reactions.
+    /// Read off the fixtures, so a word added there is checked too. None may reach a log.
     static var chatWords: [String] {
-        let messages = SampleChats.chats(at: SampleChats.moment).flatMap(\.messages)
-            + SampleChats.Messages(now: SampleChats.moment).featuredReplies
-        return SampleChats.contacts.flatMap { [$0.name, $0.phone] }
-            + SampleChats.groups.map(\.name)
-            + messages.compactMap(\.content.excerpt)
-            + ["example.com", "Old maps of the coast", "Fair grounds, Gate 2", "Saturday", "Sunday", "👍", "🎉", "❤️"]
+        let moment = SampleChats.moment
+        let sample = SampleChats.Messages(now: moment)
+        let chats = SampleChats.chats(at: moment)
+        let messages = chats.flatMap(\.messages) + sample.featured(upTo: "") + sample.trek
+        let drafts = chats.compactMap(\.draft) + ConversationState.allCases.map { ChatThread($0, now: moment).draft }
+        let words = SampleChats.contacts.flatMap { [$0.name, $0.phone, $0.about] }
+            + SampleChats.groups.flatMap { [$0.name, $0.about] }
+            + messages.flatMap { shownWords(in: $0.content) + $0.reactions.map(\.id) }
+            + drafts
+        return words.filter { !$0.isEmpty }
+    }
+
+    /// The words an item's content shows besides its excerpt: a link's address, its host, its page's title and line;
+    /// a place's address; a file's details; a poll's options.
+    private static func shownWords(in content: SampleMessageContent) -> [String] {
+        let excerpt = content.excerpt.map { [$0] } ?? []
+        switch content {
+        case .link(_, let link):
+            return excerpt + [link.address, URL(string: link.address)?.host() ?? "", link.title, link.detail]
+        case .place(_, let address):
+            return excerpt + [address]
+        case .document(_, let detail, _):
+            return excerpt + [detail]
+        case .poll(let poll):
+            return excerpt + poll.options.map(\.title)
+        default:
+            return excerpt
+        }
     }
 }
