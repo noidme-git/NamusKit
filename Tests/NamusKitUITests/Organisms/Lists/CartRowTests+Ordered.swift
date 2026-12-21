@@ -120,6 +120,25 @@ extension CartRowTests {
         #expect(loader.pixelSizes.count == 1, "\(loader.pixelSizes)")
     }
 
+    /// A failed photo kept its own button that tries again, a button inside the choice group row's button, which took
+    /// the row's tap over the photo.
+    @Test("In a choice group, a line whose photo fails shows the failed placeholder alone, no button of its own")
+    func orderedFailedPhoto() async throws {
+        let drawn = DrawnAccessibility(
+            Self.returns(selection: .constant([]), log: ComponentLog())
+                .frame(width: 360)
+                .imageLoader(FakeImageLoader(.failure))
+        )
+        let failed = ImagePlaceholder.Reason.failed.accessibility(label: nil)
+        // The load runs in the photo's task, which a yield lets finish; the next drawing shows how it ended.
+        for _ in 0..<20 where !drawn.applied.contains(failed) {
+            await Task.yield()
+            drawn.redraw()
+        }
+        try #require(drawn.applied.contains(failed), "the photo failed")
+        #expect(!drawn.applied.contains(LoadedImageLook.retryAccessibility), "no button inside the row's button")
+    }
+
     @Test("A line of an order starts at the leading edge in either direction", arguments: ComponentDirection.directions)
     func orderedRightToLeft(direction: LayoutDirection) throws {
         var line = Self.shirt
