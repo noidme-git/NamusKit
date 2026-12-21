@@ -69,10 +69,10 @@ enum PromotionListLook {
         promotion.terms != nil && !opened.contains(promotion.id)
     }
 
-    /// What an offer with `status` shows of it.
+    /// What an offer with `status` shows of it. A used or expired offer shows nothing of it yet.
     static func status(of status: Promotion.Status) -> StatusShown {
         switch status.resolved {
-        case .applicable: .nothing
+        case .applicable, .used, .expired: .nothing
         case .applied: .applied
         case .ineligible(_, let progress?): .threshold(progress)
         case .ineligible(_, nil): .reason
