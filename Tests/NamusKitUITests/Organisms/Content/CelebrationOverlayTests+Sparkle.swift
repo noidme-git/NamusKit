@@ -31,7 +31,37 @@ struct CelebrationSparkleTests {
         #expect(motion.duration(.emphasized) < 1, "\(motion): under a second")
         #expect(Look.sparkleOpacity(hasBurst: false) == 1, "it shows as the overlay does")
         #expect(Look.sparkleOpacity(hasBurst: true) == 0, "once it has burst it's gone, so it never plays again")
-        #expect(Look.sparkleScale(hasBurst: true) > Look.sparkleScale(hasBurst: false), "it bursts outward")
+        let tokens = CelebrationOverlayTokens()
+        #expect(
+            Look.sparkleScale(hasBurst: true, tokens: tokens) > Look.sparkleScale(hasBurst: false, tokens: tokens),
+            "it bursts outward"
+        )
+    }
+
+    @Test("Where it starts and how far it grows are the theme's: the celebration overlay tokens, else 1.2 and 1.8")
+    func tokens() throws {
+        let standard = CelebrationOverlayTokens()
+        #expect(Look.sparkleScale(hasBurst: false, tokens: standard) == 1.2)
+        #expect(Look.sparkleScale(hasBurst: true, tokens: standard) == 1.8)
+        let custom = CelebrationOverlayTokens(sparkleStartScale: 1, sparkleEndScale: 2.5)
+        #expect(Look.sparkleScale(hasBurst: false, tokens: custom) == 1)
+        #expect(Look.sparkleScale(hasBurst: true, tokens: custom) == 2.5)
+        let notScales = CelebrationOverlayTokens(sparkleStartScale: 0, sparkleEndScale: -.infinity)
+        #expect(Look.sparkleScale(hasBurst: false, tokens: notScales) == 1.2, "not a scale: the theme's own")
+        #expect(Look.sparkleScale(hasBurst: true, tokens: notScales) == 1.8)
+        let nearer = CelebrationOverlayTokens(sparkleStartScale: 1)
+            .overridden(by: CelebrationOverlayTokens(sparkleEndScale: 3))
+        #expect(nearer == CelebrationOverlayTokens(sparkleStartScale: 1, sparkleEndScale: 3))
+        // Drawn: a larger start draws a larger sparkle around the faces, read from the tokens where it's drawn.
+        let theme = Theme.Family.solid
+        let drawn = try ComponentDirection.draw(Self.overlay(sparkles: true), in: theme, direction: .leftToRight)
+        let larger = try ComponentDirection.draw(
+            Self.overlay(sparkles: true)
+                .componentTokens(\.celebrationOverlay, CelebrationOverlayTokens(sparkleStartScale: 3)),
+            in: theme,
+            direction: .leftToRight
+        )
+        #expect(!larger.matches(drawn))
     }
 
     @Test("With Reduce Motion, or a theme without decorative motion, it doesn't play; nor where the app didn't ask")

@@ -13,8 +13,8 @@ import SwiftUI
 /// success haptic as it shows. It fades in and out where whoever shows it animates the change, such as with
 /// `withAnimation(theme.motion.animation(.emphasized))`; a full-screen cover brings it in as the system presents one.
 /// Where the app asks, a short sparkle bursts behind the faces, or the words where there are none, as it shows: once,
-/// as the theme's emphasized change, gone in under a second. With Reduce Motion it doesn't, and the words fade in
-/// alone.
+/// as the theme's emphasized change, gone in under a second, as far as ``CelebrationOverlayTokens`` say. With Reduce
+/// Motion it doesn't, and the words fade in alone.
 ///
 /// Show it only over a photo or a video. Its surface is made for media: in the glass and immersive themes it's clear
 /// glass over a light dimming layer, with white words, so over the app's own screens, which are often light, its words

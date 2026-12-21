@@ -287,6 +287,8 @@ extension Theme {
         public var completionList = CompletionListTokens()
         /// How large a scan overlay's aim frame is.
         public var scanOverlay = ScanOverlayTokens()
+        /// How a celebration overlay's sparkle grows.
+        public var celebrationOverlay = CelebrationOverlayTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

@@ -331,6 +331,7 @@ it's made of and what uses it.
 - ``CollectionCardTokens``
 - ``CompletionListTokens``
 - ``ScanOverlayTokens``
+- ``CelebrationOverlayTokens``
 
 ### Atoms: colour and contrast
 

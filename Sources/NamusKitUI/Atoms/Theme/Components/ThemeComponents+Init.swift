@@ -129,6 +129,7 @@ extension Theme.Components {
     ///   - collectionCard: How a collection's card spaces its words and its covers.
     ///   - completionList: How far a list of completions by a field reaches past it before its rows scroll.
     ///   - scanOverlay: How large a scan overlay's aim frame is.
+    ///   - celebrationOverlay: How a celebration overlay's sparkle grows.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -255,7 +256,8 @@ extension Theme.Components {
         thumbnailStrip: ThumbnailStripTokens = ThumbnailStripTokens(),
         collectionCard: CollectionCardTokens = CollectionCardTokens(),
         completionList: CompletionListTokens = CompletionListTokens(),
-        scanOverlay: ScanOverlayTokens = ScanOverlayTokens()
+        scanOverlay: ScanOverlayTokens = ScanOverlayTokens(),
+        celebrationOverlay: CelebrationOverlayTokens = CelebrationOverlayTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -383,5 +385,6 @@ extension Theme.Components {
         self.collectionCard = collectionCard
         self.completionList = completionList
         self.scanOverlay = scanOverlay
+        self.celebrationOverlay = celebrationOverlay
     }
 }
