@@ -42,7 +42,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case pageIndicator
     /// ``StepProgress``: the step a task is at, and a step gone back to.
     case stepProgress
-    /// ``StatusTimeline``: the latest step, and details shown and hidden.
+    /// ``StatusTimeline``: the latest step, details shown and hidden, and all its steps shown.
     case statusTimeline
     /// ``ShipmentTimeline``: a problem shown at the stage reached, by its number, and a tap on help.
     case shipmentTimeline

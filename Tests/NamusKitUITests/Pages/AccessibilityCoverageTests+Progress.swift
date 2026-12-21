@@ -2,6 +2,7 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension AccessibilityCoverageTests {
+    // swiftlint:disable function_body_length
     /// What VoiceOver gets from one of the progress samples.
     static func progressReading(of sample: ProgressSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
@@ -43,6 +44,13 @@ extension AccessibilityCoverageTests {
                 isExpandable: true,
                 isExpanded: false
             ))
+        case .statusTimelineCollapsed:
+            // Show all, then the newest steps reached, each one element, then the step to come.
+            .element(StatusTimelineLook.accessibility(
+                of: ProgressSampleView.returnHistory[4],
+                isExpandable: false,
+                isExpanded: true
+            ))
         case .shipmentTimeline:
             .element(ShipmentTimelineLook.arrivalAccessibility)
         case .shipmentTimelineDelivered:
@@ -55,6 +63,7 @@ extension AccessibilityCoverageTests {
             ongoingBar("Sharing your location", time: nil)
         }
     }
+    // swiftlint:enable function_body_length
 
     /// An ongoing bar's button, named by its `title`, which Voice Control answers to, with its `time`, where it has
     /// one, as the value it has at the gallery's moment.

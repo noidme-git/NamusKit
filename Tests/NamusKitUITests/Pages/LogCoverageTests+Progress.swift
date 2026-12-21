@@ -15,6 +15,8 @@ extension LogCoverageTests {
             .writes(.stepProgress)
         case .statusTimeline, .statusTimelineExpandable:
             .writes(.statusTimeline)
+        case .statusTimelineCollapsed:
+            .writes(.statusTimeline)
         case .shipmentTimeline, .shipmentTimelineDelivered:
             .writes(.shipmentTimeline)
         case .ongoingBar, .ongoingBarStop:
@@ -131,10 +133,20 @@ extension LogCoverageTests {
         let events = StatusTimelineEvents(log: log)
         StatusTimeline.toggle(appText, at: 1, in: expanded.binding, events: events)
         StatusTimeline.toggle(appText, at: 1, in: expanded.binding, events: events)
+        // Collapsed to its newest step, it writes nothing until a person shows all, through the seam its button calls.
+        _ = Stage(StatusTimeline(appSteps(done: 1, next: .current), collapsedCount: 1).log(log))
+        StatusTimelineLook.showAll(
+            HeldValue(false).binding,
+            revealing: 1,
+            motion: ResolvedTheme(theme: .solid, settings: .standard).motion,
+            events: events
+        )
         return [
             Written(.debug, "currentChanged step=2 status=current"),
             Written(.info, "expanded step=2"),
-            Written(.info, "collapsed step=2")
+            Written(.info, "collapsed step=2"),
+            Written(.info, "showAll"),
+            Written(.debug, "revealed count=1")
         ]
     }
 

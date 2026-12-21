@@ -7,43 +7,52 @@ import SwiftUI
 /// ```swift
 /// StatusTimeline(order.stages.map(\.step))
 /// StatusTimeline(application.steps, expanded: $openSteps)
+/// StatusTimeline(account.history, expandsDetails: false, collapsedCount: 3)
 /// ```
 ///
 /// Each step's marker and the line leading to it show its status by shape as well as colour (``StepMarker``,
 /// ``StepConnector``): a ring while it's upcoming, a dot while it's current, a checkmark once it's done, an
 /// exclamation mark if it failed. Its date is written in the person's locale and calendar, as a ``TimestampText`` in
 /// the tokens' style. A step with a detail is a button that shows the detail under it and hides it again, unless
-/// `expandsDetails` is `false`, which shows every detail; the steps shown can be the app's, through `expanded`. The
-/// words take the width the line leaves them and wrap at every text size.
+/// `expandsDetails` is `false`, which shows every detail; the steps shown can be the app's, through `expanded`. With a
+/// `collapsedCount`, a long history shows only its newest steps reached, that many, with the steps still to come, under
+/// "Show all", which reveals the older ones in the theme's standard motion and stays open. The words take the width the
+/// line leaves them and wrap at every text size.
 ///
 /// VoiceOver reads the timeline as a group named "History", and each step in it as one element, in order: its title,
 /// its date and, when shown, its detail, then its status, "Done", "Current", "Failed" or "Not started"; a step that
-/// shows its detail is a button that says it "Shows the details" or "Hides the details". When the latest step changes
-/// while the timeline shows, VoiceOver says "Status updated". Hardware keyboards and Full Keyboard Access reach the
-/// buttons, which show the theme's focus ring and take taps over at least ``HitArea/minimumSize``.
+/// shows its detail is a button that says it "Shows the details" or "Hides the details". "Show all" is a button above
+/// the steps, which goes once it's used, so VoiceOver moves on to the oldest step it revealed. When the latest step
+/// changes while the timeline shows, VoiceOver says "Status updated". Hardware keyboards and Full Keyboard Access reach
+/// the buttons, which show the theme's focus ring and take taps over at least ``HitArea/minimumSize``.
 ///
 /// It writes to the log under "ui.status-timeline": at debug, the latest step as it changes, with its status; at info,
-/// each detail people show or hide. It writes step numbers and statuses, never titles, dates or details.
+/// each detail people show or hide, and a person showing all, with how many steps that revealed at debug. It writes
+/// step numbers, counts and statuses, never titles, dates or details.
 ///
 /// Don't use it for the few steps of a task people are working through: that's a ``StepProgress``.
 ///
 /// - Made of: a ``StepMarker`` and a vertical ``StepConnector`` for each step, with its title in a text role and its
-///   date as a ``TimestampText``, inside room for script marks.
+///   date as a ``TimestampText``, inside room for script marks; "Show all" in the ``TextButtonStyle``.
 /// - Used by: ``ShipmentTimeline``'s stages, and an app's order tracking, application status and account history.
 public struct StatusTimeline: View {
     private let steps: [ProgressStep]
     private let expandsDetails: Bool
     private let expanded: Binding<Set<ProgressStep.ID>>?
+    private let collapsedCount: Int?
 
     /// Creates a timeline whose steps show their details on a tap.
     ///
     /// - Parameters:
     ///   - steps: The process's steps, in order, oldest first.
     ///   - expandsDetails: Whether a step's detail shows only once people tap it, the default, or always.
-    public init(_ steps: [ProgressStep], expandsDetails: Bool = true) {
+    ///   - collapsedCount: How many of the newest steps reached show until a person asks for all, with the steps
+    ///     still to come; nil, the default, for every step.
+    public init(_ steps: [ProgressStep], expandsDetails: Bool = true, collapsedCount: Int? = nil) {
         self.steps = steps
         self.expandsDetails = expandsDetails
         expanded = nil
+        self.collapsedCount = collapsedCount
     }
 
     /// Creates a timeline whose steps show their details on a tap, the steps shown kept by the app.
@@ -51,10 +60,13 @@ public struct StatusTimeline: View {
     /// - Parameters:
     ///   - steps: The process's steps, in order, oldest first.
     ///   - expanded: The identifiers of the steps whose details show.
-    public init(_ steps: [ProgressStep], expanded: Binding<Set<ProgressStep.ID>>) {
+    ///   - collapsedCount: How many of the newest steps reached show until a person asks for all, with the steps
+    ///     still to come; nil, the default, for every step.
+    public init(_ steps: [ProgressStep], expanded: Binding<Set<ProgressStep.ID>>, collapsedCount: Int? = nil) {
         self.steps = steps
         expandsDetails = true
         self.expanded = expanded
+        self.collapsedCount = collapsedCount
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -62,6 +74,9 @@ public struct StatusTimeline: View {
     @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
     @State private var ownExpanded: Set<ProgressStep.ID> = []
+    @State private var isShowingAll = false
+    /// The step VoiceOver is moved to: the oldest one "Show all" revealed, as the button goes.
+    @AccessibilityFocusState private var focusedStep: ProgressStep.ID?
 
     /// The steps whose details show: the app's, or the timeline's own.
     private var expandedSteps: Binding<Set<ProgressStep.ID>> {
@@ -71,13 +86,37 @@ public struct StatusTimeline: View {
     /// The timeline.
     public var body: some View {
         let latest = StatusTimelineLook.latest(of: steps)
+        let hidden = StatusTimelineLook.hiddenCount(
+            of: steps,
+            collapsedCount: collapsedCount,
+            isShowingAll: isShowingAll
+        )
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
+            if hidden > 0 {
+                Button {
+                    StatusTimelineLook.showAll(
+                        $isShowingAll,
+                        revealing: hidden,
+                        motion: theme.motion,
+                        events: StatusTimelineEvents(log: log)
+                    )
+                } label: {
+                    Text(KitWords.showAll)
+                }
+                .buttonStyle(TextButtonStyle())
+                .padding(.bottom, theme.components.statusTimeline.spacing(in: theme))
+            }
+            ForEach(Array(steps.enumerated()).dropFirst(hidden), id: \.element.id) { index, step in
                 row(step, at: index)
+                    .accessibilityFocused($focusedStep, equals: step.id)
             }
         }
         .textMarkRoom()
         .viewAccessibility(StatusTimelineLook.accessibility)
+        .onChange(of: isShowingAll) { _, isShowingAll in
+            guard isShowingAll else { return }
+            focusedStep = StatusTimelineLook.firstRevealed(steps, collapsedCount: collapsedCount)
+        }
         .onChange(of: latest) { _, latest in
             guard let latest else { return }
             StatusTimelineLook.announce(
@@ -284,8 +323,9 @@ enum StatusTimelineLook {
     }
 }
 
-/// What a timeline writes to the log, under "ui.status-timeline": the latest step as it changes, with its status, and
-/// each detail people show or hide. Step numbers, from 1, and statuses only, never titles, dates or details.
+/// What a timeline writes to the log, under "ui.status-timeline": the latest step as it changes, with its status, each
+/// detail people show or hide, and a person showing all the steps, with how many that revealed. Step numbers, from 1,
+/// counts and statuses only, never titles, dates or details.
 struct StatusTimelineEvents {
     private let log: Log
 
@@ -310,6 +350,12 @@ struct StatusTimelineEvents {
     /// People hid the detail of step `number`, from 1.
     func collapsed(_ number: Int) {
         log.info("collapsed step=\(number)")
+    }
+
+    /// A person showed all the steps, revealing `count` older ones hidden until then.
+    func showAll(revealing count: Int) {
+        log.info("showAll")
+        log.debug("revealed count=\(count)")
     }
 }
 

@@ -247,6 +247,7 @@ extension WebsiteGalleryTests {
         "progress.statusTimelineExpandable", "progress.stepProgress", "progress.stepProgressFailed",
         "progress.shipmentTimeline", "progress.shipmentTimelineDelivered",
         "progress.ongoingBar", "progress.ongoingBarStop",
+        "progress.statusTimelineCollapsed",
         "content.factList", "content.factListCollapsed", "content.factRow", "content.factRowConcealed",
         "content.factRowEmphasized", "content.tagList", "content.tagListPlain",
         "content.deliveryPromiseLine", "content.deliveryPromiseLineCompact", "content.deliveryPromiseLineUnavailable",
