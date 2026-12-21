@@ -247,8 +247,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case pollCard
     /// ``LocationCard``: where its sharing stands as it appears and changes, a tap that opens it, and Stop sharing.
     case locationCard
-    /// ``MediaViewer``: shown and closed, with how, the pages it rests on, the bars hidden and shown, and actions by
-    /// their kind.
+    /// ``MediaViewer``: shown and closed, with how, the pages it rests on, the bars hidden and shown, a gallery's small
+    /// pictures tapped, and actions by their kind.
     case mediaViewer
     /// ``VerificationList``: how many checks are verified as it appears and changes, and each tap to verify.
     case verificationList

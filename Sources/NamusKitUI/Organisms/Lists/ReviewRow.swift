@@ -7,8 +7,9 @@ import SwiftUI
 /// The row draws the app's ``ReviewSummary`` as it is: the rating as a ``RatingIndicator``'s symbols, the title, then
 /// the writer, the date and a ``VerificationBadge`` with its words; the words cut to a few lines with "Read more"; and
 /// the photos in a strip of small pictures. A tap on a photo shows the review's photos full screen, from that one, to
-/// zoom into and to change between. A tap on a video asks the app to play it, through `onPlayVideo`, as a
-/// ``ProductGallery``'s page does; without it, a video's frame shows full screen as a photo does. Full screen plays
+/// zoom into and to change between, with a swipe or their small pictures under them. A tap on a video asks the app to
+/// play it, through `onPlayVideo`, as a ``ProductGallery``'s page does; without it, a video's frame shows full screen
+/// as a photo does. Full screen plays
 /// nothing, even given `onPlayVideo`: a video chosen there shows as its frame, and a hidden one opens there with its
 /// lock, never asking the app to play it. Given `isHelpful`, a "Helpful" chip counts the person among those the review
 /// helped while it's on, and the count, "12 people found this helpful", follows at once. Given `onReport`, a "Report"
@@ -36,7 +37,8 @@ import SwiftUI
 /// It writes to the log under "ui.review-row", at info: a person turning Helpful on or off, opening a photo or asking
 /// to play a video, with its index, and tapping Report, each with the review's identifier redacted. Never its words,
 /// its writer or its photos.
-/// Its parts write their own: the words shown whole or cut, the chip's taps, the photos' loads and zooms.
+/// Its parts write their own: the words shown whole or cut, the chip's taps, the photos' loads and zooms, and the
+/// small pictures tapped full screen.
 ///
 /// Don't use it for what something was rated in sum: that's a ``RatingBreakdown``. Don't use it to write a review:
 /// that's the app's form, with a ``RatingPicker``.
@@ -109,7 +111,7 @@ public struct ReviewRow: View {
         .presentsFullScreen(isPresented: $isShowingPhotos) {
             // Closing writes nothing: the photos' zoom writes its own.
         } content: {
-            MediaViewer(review.photos.map { MediaViewerItem($0) }, selection: $shownPhoto) {
+            MediaViewer(gallery: review.photos, selection: $shownPhoto) {
                 isShowingPhotos = false
             }
         }

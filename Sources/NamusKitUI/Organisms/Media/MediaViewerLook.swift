@@ -41,18 +41,37 @@ enum MediaViewerLook {
     /// What VoiceOver hears of a view-once item's mark: its words, once.
     static let viewOnceAccessibility = ViewAccessibility(element: .combined)
 
-    /// The items the pages hold while the one at `selection` shows: that one alone where it's seen only once, so no
-    /// other is a swipe away, else every item. A selection outside the items shows the nearest end.
-    static func pages(_ items: [MediaViewerItem], showing selection: Int) -> [MediaViewerItem] {
-        guard !items.isEmpty else { return [] }
-        let shown = items[CarouselLook.shown(selection, count: items.count)]
-        return shown.access == .viewOnce ? [shown] : items
-    }
-
     /// Whether an action of `kind` is offered on an item with `access`: one that takes the item out of the app, only
     /// on an open item.
     static func offers(_ kind: MediaViewerAction.Kind, on access: MediaViewerItem.Access) -> Bool {
         access == .open || !kind.takesItemOut
+    }
+
+    /// The `actions` offered on an item with `access`, in the app's order, each keyed by its kind and its place among
+    /// the app's actions of that kind: so a button keeps its identity as items that offer fewer actions come and go.
+    static func offered(_ actions: [MediaViewerAction], on access: MediaViewerItem.Access) -> [MediaViewerOffer] {
+        var counted: [MediaViewerAction.Kind: Int] = [:]
+        return actions.compactMap { action in
+            let ordinal = counted[action.kind, default: 0]
+            counted[action.kind] = ordinal + 1
+            guard offers(action.kind, on: access) else { return nil }
+            return MediaViewerOffer(id: MediaViewerOffer.Key(kind: action.kind, ordinal: ordinal), action: action)
+        }
+    }
+
+    /// What a tap on the small picture on `page` of a gallery's strip does: writes it, by the item's place among the
+    /// app's items, then shows that item, counting a move in `moves` for the selection haptic where that changes it,
+    /// as a gallery's own strip does.
+    static func tapThumbnail(
+        _ page: Int,
+        of pages: MediaViewerPages,
+        selection: Binding<Int>,
+        events: MediaViewerEvents,
+        moves: inout PositionMoves
+    ) {
+        let place = pages.place(of: page)
+        events.thumbnailTapped(index: place)
+        moves.move(selection, to: place)
     }
 
     /// Whether the bars show: as a person left them, and always while VoiceOver or Switch Control runs, which need them
@@ -82,6 +101,89 @@ enum MediaViewerLook {
     }
 }
 
+/// The items a media viewer's pages hold, by their places among the app's items, and the page each one shows on.
+struct MediaViewerPages: Equatable {
+    /// The places, among the app's items, of those the pages hold, in order.
+    let places: [Int]
+    /// How many items the app gave.
+    private let count: Int
+
+    /// The pages while the item at `selection` among `items` shows: that one alone where it's seen only once, so no
+    /// other is a swipe away; else every item but those seen only once, which open only on their own. A selection
+    /// outside the items shows the nearest end.
+    init(_ items: [MediaViewerItem], showing selection: Int) {
+        count = items.count
+        guard !items.isEmpty else {
+            places = []
+            return
+        }
+        let shown = CarouselLook.shown(selection, count: items.count)
+        places = items[shown].access == .viewOnce
+            ? [shown]
+            : items.indices.filter { items[$0].access != .viewOnce }
+    }
+
+    /// The page that shows the item at `place` among the app's items, the nearest end for one outside them; the first
+    /// page where none holds it.
+    func page(showing place: Int) -> Int {
+        places.firstIndex(of: CarouselLook.shown(place, count: count)) ?? 0
+    }
+
+    /// The place among the app's items of the item on `page`, the nearest end for a page outside them; 0 without
+    /// pages.
+    func place(of page: Int) -> Int {
+        places.isEmpty ? 0 : places[CarouselLook.shown(page, count: places.count)]
+    }
+
+    /// The pages' selection, which follows `selection`, the place of the item showing among the app's items, both
+    /// ways: a swipe to a page selects its item, and the app's selection shows its item's page.
+    func selection(following selection: Binding<Int>) -> Binding<Int> {
+        Binding {
+            page(showing: selection.wrappedValue)
+        } set: { page in
+            selection.wrappedValue = place(of: page)
+        }
+    }
+}
+
+/// An action a media viewer's bottom bar offers on the item showing, keyed by its kind and its place among the app's
+/// actions of that kind.
+struct MediaViewerOffer: Identifiable {
+    /// What keys an offered action: its kind, and its place, from 0, among the app's actions of that kind.
+    struct Key: Hashable {
+        /// What the action does with an item.
+        let kind: MediaViewerAction.Kind
+        /// Its place among the app's actions of its kind, from 0.
+        let ordinal: Int
+    }
+
+    /// What keys its button.
+    let id: Key
+    /// The app's action.
+    let action: MediaViewerAction
+}
+
+/// Which item's caption shows whole: the one whose caption a person last showed whole, so the caption of any other item
+/// a person swipes to starts cut, as each caption does the first time it shows.
+struct MediaViewerCaptionExpansion: Equatable {
+    /// The item whose caption shows whole; nil while every caption shows cut.
+    private(set) var item: MediaViewerItem.ID?
+
+    /// Whether the caption of the item `id` shows whole.
+    func isWhole(_ id: MediaViewerItem.ID) -> Bool {
+        item == id
+    }
+
+    /// Shows the caption of the item `id` whole, or cuts it again.
+    mutating func set(_ isWhole: Bool, for id: MediaViewerItem.ID) {
+        if isWhole {
+            item = id
+        } else if item == id {
+            item = nil
+        }
+    }
+}
+
 /// A media viewer's lengths: its tokens over the theme's.
 struct MediaViewerMetrics: Hashable {
     /// The padding inside its bars.
@@ -97,8 +199,8 @@ struct MediaViewerMetrics: Hashable {
 }
 
 /// What a media viewer writes to the log, under "ui.media-viewer": that it showed, each page it rests on, the bars
-/// hidden and shown, each action tapped, by its kind, and how it closed. Positions and kinds only, never an item's
-/// words, its identifier or what it shows.
+/// hidden and shown, each small picture tapped in a gallery's strip, each action tapped, by its kind, and how it
+/// closed. Positions and kinds only, never an item's words, its identifier or what it shows.
 struct MediaViewerEvents {
     private let log: Log
 
@@ -123,6 +225,11 @@ struct MediaViewerEvents {
     /// A tap hid the bars, or showed them again.
     func chromeToggled(isShown: Bool) {
         log.info("chromeToggled shown=\(isShown)")
+    }
+
+    /// A person tapped the small picture of the item at `index` in a gallery's strip.
+    func thumbnailTapped(index: Int) {
+        log.info("thumbnailTapped index=\(index)")
     }
 
     /// A person tapped an action of `kind` on the item at `index`.
