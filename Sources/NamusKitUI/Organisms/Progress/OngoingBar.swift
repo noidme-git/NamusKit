@@ -154,7 +154,6 @@ public struct OngoingBar: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @EnvironmentLog private var log
 
     /// The bar.
@@ -162,11 +161,7 @@ public struct OngoingBar: View {
         let metrics = OngoingBarMetrics(theme.components.ongoingBar, in: theme)
         let events = OngoingBarEvents(log: log)
         // At the accessibility sizes the time goes under the words, so they keep the bar's width.
-        let words = OngoingBarLook.wordsLayout(
-            isStacked: dynamicTypeSize.isAccessibilitySize,
-            spacing: metrics.padding,
-            lineSpacing: theme.spacing.xxSmall
-        )
+        let words = theme.sideBySideLayout(spacing: metrics.padding, stackedSpacing: theme.spacing.xxSmall)
         let returnTo = { OngoingBarLook.returnTo(events: events, onReturn: onReturn) }
         HStack(spacing: metrics.padding) {
             Button(action: returnTo) {
@@ -253,15 +248,6 @@ enum OngoingBarLook {
 
     /// The symbol of a stop button the app gave none.
     static let stopSymbol = "stop.fill"
-
-    /// How the words and the time sit: side by side, `spacing` apart, or, where `isStacked`, the time under the words,
-    /// `lineSpacing` below them.
-    @MainActor
-    static func wordsLayout(isStacked: Bool, spacing: CGFloat, lineSpacing: CGFloat) -> AnyLayout {
-        isStacked
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: lineSpacing))
-            : AnyLayout(HStackLayout(spacing: spacing))
-    }
 
     /// What a tap on the bar does: writes it, then runs `onReturn`.
     static func returnTo(events: OngoingBarEvents, onReturn: () -> Void) {
