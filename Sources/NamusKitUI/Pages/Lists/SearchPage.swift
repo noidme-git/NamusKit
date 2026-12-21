@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The messenger's search: chats found by their names and messages by their words, in sections under the All, Chats
 /// and Messages scopes, and before anything is typed, the recent searches, each run again with a tap or removed with
-/// its button, or all cleared after asking. Opening a result keeps the search among the recent ones and opens the
-/// conversation.
+/// its button, or all cleared after asking. Opening a result keeps the search among the recent ones and opens its
+/// conversation where the person stopped reading. A message found opens its chat that way too, not at the message:
+/// the conversation template opens only at its unread line or the newest item.
 ///
 /// It fills the search template with ``ThreadRow``s, a chat's as the inbox shows it and a message's with the message in
 /// place of the chat's last; ``SectionHeader``s that count what each section found and offer See All past the first
