@@ -6,11 +6,13 @@ import TipKit
 /// that closes it.
 ///
 /// TipKit decides when a tip shows, by the rules the app gives the tip, and the style draws it while it does. Its words
-/// are the tip's: the title says what people can do, in a few words, and the message says more. The image is drawn in
-/// the accent's text colour at the title 2 size, so a symbol grows with Dynamic Type. Each action is a
-/// ``TextButtonStyle`` button in the accent that runs what the tip gave it, as TipKit's own look does. The close button
-/// is the kit's small borderless ``IconButton``, named "Close" in the kit's own strings, which Voice Control also
-/// answers to as "Dismiss"; it invalidates the tip as closed by the person, so TipKit doesn't show it again.
+/// are the tip's: the title says what people can do, in a few words, and the message says more. The image, a symbol or
+/// a picture, is fitted to a square the size of title 2 type, its top level with the words' top, so it takes the same
+/// room whatever the app gives and grows with Dynamic Type; a symbol is drawn in the accent's text colour. Each
+/// action is a ``TextButtonStyle`` button in the accent that runs what the tip gave it, as TipKit's own look does. The
+/// close button is the kit's small borderless ``IconButton``, named "Close" in the kit's own strings, which Voice
+/// Control also answers to as "Dismiss"; it invalidates the tip as closed by the person, so TipKit doesn't show it
+/// again.
 ///
 /// ```swift
 /// TipView(starringTip)
@@ -79,30 +81,36 @@ extension TipCardStyle {
         @EnvironmentLog private var log
 
         var body: some View {
-            let layout = theme.sideBySideLayout(
+            // The close button sits on the title's first line, as a banner's does; the image's top is level with the
+            // words', since a picture has no text baseline of its own. Stacked, the three go one under another.
+            let line = theme.sideBySideLayout(
                 alignment: .firstTextBaseline,
                 spacing: theme.spacing.small,
                 stackedSpacing: theme.spacing.small
             )
-            layout {
-                if let image {
-                    image
-                        .font(theme.typography.font(Self.imageTextStyle))
-                        .foregroundStyle(theme.palette.accent.text)
-                        .viewAccessibility(.hidden)
-                }
-                VStack(alignment: .leading, spacing: theme.spacing.small) {
-                    TipCardWords(title: title, message: message)
-                    ForEach(Array(actions.enumerated()), id: \.element.id) { index, action in
-                        Button {
-                            Self.perform(action, at: index, events: TipCardEvents(log: log))
-                        } label: {
-                            action.title
-                        }
-                        .buttonStyle(TextButtonStyle())
+            let imageAndWords = theme.sideBySideLayout(
+                alignment: .top,
+                spacing: theme.spacing.small,
+                stackedSpacing: theme.spacing.small
+            )
+            line {
+                imageAndWords {
+                    if let image {
+                        TipCardImage(image: image)
                     }
+                    VStack(alignment: .leading, spacing: theme.spacing.small) {
+                        TipCardWords(title: title, message: message)
+                        ForEach(Array(actions.enumerated()), id: \.element.id) { index, action in
+                            Button {
+                                Self.perform(action, at: index, events: TipCardEvents(log: log))
+                            } label: {
+                                action.title
+                            }
+                            .buttonStyle(TextButtonStyle())
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
                 IconButton(
                     title: Text(KitWords.close),
                     otherNames: [Text(KitWords.dismiss)],
@@ -123,6 +131,12 @@ extension TipCardStyle {
 
         /// The text style a tip's image is sized to.
         static let imageTextStyle = Font.TextStyle.title2
+
+        /// The side of the square a tip's image is fitted to, while text is drawn at `textScale` times its default
+        /// size: the size of the image's text style, grown with it.
+        static func imageSide(textScale: CGFloat) -> CGFloat {
+            Typography.pointSize(of: imageTextStyle) * textScale
+        }
 
         /// What VoiceOver hears of a tip: a group whose parts keep their own elements, so its words are read and its
         /// actions and close button stay buttons. The group has no label of its own, which VoiceOver would read before
@@ -173,6 +187,26 @@ private struct TipCardWords: View {
             }
         }
         .viewAccessibility(TipCardStyle.Card.wordsAccessibility)
+    }
+}
+
+/// A tip's image, fitted to its square: a font sizes a symbol but not a picture, which would otherwise draw at its own
+/// size. Decoration, which VoiceOver skips, as the title says what it means.
+private struct TipCardImage: View {
+    let image: Image
+
+    @Environment(\.resolvedTheme) private var theme
+    @TextScale(relativeTo: TipCardStyle.Card.imageTextStyle) private var textScale
+
+    var body: some View {
+        let side = TipCardStyle.Card.imageSide(textScale: textScale)
+        image
+            .resizable()
+            .scaledToFit()
+            .font(theme.typography.font(TipCardStyle.Card.imageTextStyle))
+            .foregroundStyle(theme.palette.accent.text)
+            .frame(width: side, height: side)
+            .viewAccessibility(.hidden)
     }
 }
 

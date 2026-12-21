@@ -149,6 +149,44 @@ struct TipCardStyleTests {
         )
     }
 
+    /// A tip's image was sized by a font, which sizes a symbol but not a picture: a picture drew at its own size, so a
+    /// large one made the card as tall as itself and squeezed the words beside it.
+    @Test(
+        "A picture as a tip's image takes a symbol's room, a square the size of title 2 type, on the title's line",
+        arguments: ComponentDirection.directions
+    )
+    func pictureTakesASymbolsRoom(direction: LayoutDirection) throws {
+        let side: CGFloat = 200
+        let picture = Image(size: CGSize(width: side, height: side)) { context in
+            context.fill(
+                Path(CGRect(x: 0, y: 0, width: side, height: side)),
+                with: .color(Color(ComponentDirection.blue))
+            )
+        }
+        func drawn(_ image: Image) throws -> Pixels {
+            let card = Self.card(image: image, title: ComponentDirection.probe(ComponentDirection.red), message: nil)
+            return try ComponentDirection.draw(card.frame(width: 300), in: .solid, direction: direction)
+        }
+        let large = try drawn(picture)
+        let small = try drawn(try ComponentDirection.probeImage(ComponentDirection.blue))
+        #expect(large.height == small.height, "\(direction): \(large.height) and \(small.height) pixels tall")
+        // Two pixels a point; the picture's edge rows mix with the card's colour.
+        let square = Int(Typography.pointSize(of: .title2) * 2)
+        let pictureRows = large.rows(showing: ComponentDirection.blue)
+        #expect(abs(pictureRows.count - square) <= 2, "\(direction): \(pictureRows.count) rows, not \(square)")
+        let placement = try PartPlacement.of(
+            ComponentDirection.red,
+            against: ComponentDirection.blue,
+            in: large,
+            direction: direction,
+            tolerance: PartPlacement.textTolerance
+        )
+        #expect(placement == .after, "\(direction): \(placement)")
+        let close = large.rows(showing: Theme.solid.palette(for: .light).accent.text)
+        let title = large.rows(showing: ComponentDirection.red)
+        #expect(!Set(close).isDisjoint(with: title), "\(direction): the close button left the title's line")
+    }
+
     @Test(
         "Its message sits under its title and its actions under its words, at the leading edge, in VoiceOver's order",
         arguments: Theme.Family.allCases, ComponentDirection.directions
