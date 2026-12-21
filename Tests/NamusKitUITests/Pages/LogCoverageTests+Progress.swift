@@ -244,6 +244,8 @@ extension LogCoverageTests {
             .writes(.loadedImage)
         case .emptyStateFailure:
             .writes(.emptyState)
+        case .emptyStateIllustration:
+            .writes(.emptyState)
         case .actionBar, .actionBarLoading, .actionBarPrimaryDisabled:
             .writes(.actionBar)
         case .quotaMeter, .quotaMeterExhausted, .quotaMeterUnlimited:

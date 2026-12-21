@@ -13,6 +13,7 @@ enum DisplaySample: String, CaseIterable {
     case loadedImage
     case loadedImageConcealed
     case emptyStateFailure
+    case emptyStateIllustration
     case actionBar
     case actionBarLoading
     case actionBarPrimaryDisabled
@@ -172,6 +173,13 @@ struct DisplaySampleView: View {
                 failure: Text(verbatim: "Couldn't load your orders"),
                 description: Text(verbatim: "Check your connection.")
             ) {}
+        case .emptyStateIllustration:
+            EmptyState(
+                Text(verbatim: "No orders yet"),
+                image: ImageReference(id: "sample-photo"),
+                description: Text(verbatim: "What you buy shows here.")
+            )
+            .imageLoader(loader)
         case .actionBar:
             ActionBar(
                 primary: BarAction(Text(verbatim: "Buy now")) {},
