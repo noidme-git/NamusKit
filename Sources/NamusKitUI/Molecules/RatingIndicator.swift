@@ -27,8 +27,8 @@ import SwiftUI
 ///
 /// It only draws, and writes nothing to the log: the app writes the change that sets it.
 ///
-/// `ratingIndicatorStyle(.pill(tone:))` draws the indicators in a part of an app as a pill, "4.3 ★", filled in the
-/// tone of the rating's band, which the app gives: see ``RatingIndicatorStyle``.
+/// `ratingIndicatorStyle(.pill(tone:))`, set on a card or a row, draws its indicators as a pill, "4.3 ★", filled in
+/// the tone of the rating's band, which the app gives: see ``RatingIndicatorStyle``.
 ///
 /// Don't use it to ask for a rating: that's a control people rate with, which takes the taps and names each choice.
 /// Don't use it for a share or a score that isn't a rating, such as a profile's completeness: that's a gauge.

@@ -16,7 +16,8 @@ import SwiftUI
 ///     .ratingIndicatorStyle(.pill(tone: product.rating.average >= 4 ? .success : .warning))
 /// ```
 ///
-/// Set it on a card or a list, and every rating indicator inside draws as a pill.
+/// Set it on each card or row, in the tone of that rating's band, as above: every rating indicator inside draws as a
+/// pill in that one tone, so a tone set once over a list would colour a poor rating as a good one.
 ///
 /// - Made of: the average in a text role and an ``Icon``, drawn as a ``Badge`` is.
 /// - Used by: an app's product and seller cards.
@@ -35,7 +36,8 @@ public struct RatingIndicatorStyle: Sendable, Hashable {
 
 extension View {
     /// Sets how the rating indicators in this view draw: in their own style, the default, or as a pill in the tone of
-    /// the rating's band.
+    /// the rating's band. Set a pill on each card or row whose rating it colours, since its tone holds for every
+    /// indicator inside.
     ///
     /// ```swift
     /// ProductCard(product)
@@ -43,7 +45,7 @@ extension View {
     /// ```
     ///
     /// - Made of: the setting the rating indicators under it read.
-    /// - Used by: an app's cards and lists that show ratings as pills.
+    /// - Used by: an app's cards and rows that show ratings as pills.
     public func ratingIndicatorStyle(_ style: RatingIndicatorStyle) -> some View {
         environment(\.ratingIndicatorStyle, style)
     }
