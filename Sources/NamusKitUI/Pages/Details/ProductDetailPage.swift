@@ -40,19 +40,23 @@ struct ProductDetailChoices: Equatable {
     private(set) var isInCart = false
     /// What the page shows of the product: its photos, options, details, declarations, ratings and reviews.
     let listing: SampleListing
+    /// Whether the product itself is for sale, whatever is chosen.
+    let stock: StockStatus
     /// What the page shows: the product, placeholders while it loads, or a failure to try again.
     private(set) var phase: ContentPhase
     private var helpful: Set<String> = []
     private var reported: Set<String> = []
 
-    /// The choices `state` starts with on the page of `product`: the shop's featured kurta by default.
+    /// The choices `state` starts with on the page of `product`, for sale as far as the product's own stock says: the
+    /// shop's featured kurta by default.
     init(_ state: ProductDetailState, product: SampleProduct = SampleShop.featured) {
-        self.init(state, listing: SampleShop.listing(of: product))
+        self.init(state, listing: SampleShop.listing(of: product), stock: product.stock)
     }
 
-    /// The choices `state` starts with on a page that shows `listing`; with no reviews yet, it shows no ratings and
-    /// no reviews.
-    init(_ state: ProductDetailState, listing: SampleListing) {
+    /// The choices `state` starts with on a page that shows `listing`, of a product whose own stock is `stock`; with no
+    /// reviews yet, it shows no ratings and no reviews.
+    init(_ state: ProductDetailState, listing: SampleListing, stock: StockStatus = .inStock) {
+        self.stock = stock
         var listing = listing
         var phase = ContentPhase.loaded
         switch state {
@@ -89,8 +93,10 @@ struct ProductDetailChoices: Equatable {
         listing.variants.filter { $0.isRequired && variants[$0.id] == nil }.map(\.id)
     }
 
-    /// Whether the options chosen are for sale: sold out where any chosen option is, in stock otherwise.
+    /// Whether the product, in the options chosen, is for sale: as its own stock says where the product itself isn't,
+    /// whatever is chosen; sold out where any chosen option is; in stock otherwise.
     var chosenStock: StockStatus {
+        guard stock.isAvailable else { return stock }
         for dimension in listing.variants {
             guard let id = variants[dimension.id], let option = dimension.options.first(where: { $0.id == id }) else {
                 continue
@@ -180,7 +186,8 @@ struct ProductDetailChoices: Equatable {
 }
 
 /// A product's page: its photos, name, price and rating, its sizes and colours, a delivery check, its details and the
-/// declarations the sample makes about it, and its ratings and reviews, over a bar to add it to the cart.
+/// declarations the sample makes about it, and its ratings and reviews, over a bar to add it to the cart. A product
+/// sold out says so under its price, and can't be added, whatever is chosen.
 ///
 /// It fills the detail template with a ``ProductGallery``, a ``PriceLabel`` that shows the MRP inclusive of taxes and
 /// the discount on it, a ``RatingIndicator``, a ``VariantPicker`` that marks a sold-out size and the dimensions still
@@ -290,46 +297,8 @@ struct ProductDetailPage: View {
     }
 }
 
-/// The featured product's size chart, in a sheet of its own: the garment's chest and length in each size, in
-/// centimetres or inches, with the size chosen highlighted, sold out or not.
-struct ProductSizeChart: View {
-    /// The row of the size chosen; nil before one is chosen.
-    let highlightedRow: Int?
-
-    @Environment(\.resolvedTheme) private var theme
-    @Environment(\.dismiss) private var dismiss
-    @State private var unit = SampleShop.SizeChartUnit.centimetres.rawValue
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: theme.spacing.medium) {
-                    DataTable(
-                        columns: SampleShop.sizeChartColumns,
-                        rows: SampleShop.sizeChart(in: SampleShop.SizeChartUnit(rawValue: unit) ?? .centimetres),
-                        highlightedRow: highlightedRow,
-                        units: SampleShop.sizeChartUnits,
-                        unit: $unit
-                    )
-                    Text(verbatim: "Measured flat across the garment, not on the body.")
-                        .textRole(.secondary)
-                }
-                .padding(theme.spacing.medium)
-            }
-            .navigationTitle(Text(verbatim: "Size chart"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(String("Close")) {
-                        dismiss()
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// The top of a product's page: its name as a heading, its price against its MRP, inclusive of all taxes, and its
-/// rating, the same summary the page's breakdown shows.
+/// The top of a product's page: its name as a heading, its price against its MRP, inclusive of all taxes, that it's
+/// sold out where it is, and its rating, the same summary the page's breakdown shows.
 struct ProductDetailHeader: View {
     let product: SampleProduct
     let ratings: RatingSummary
@@ -348,6 +317,9 @@ struct ProductDetailHeader: View {
                 caption: Text(verbatim: "Inclusive of all taxes"),
                 emphasis: .prominent
             )
+            if !product.stock.isAvailable {
+                StockStatusText(product.stock)
+            }
             RatingIndicator(ratings)
         }
     }

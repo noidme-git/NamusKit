@@ -87,7 +87,7 @@ The first pages are a shop's way from a product to an order: the product grid op
 goes through checkout to the order's outcome. They hold to an honest shop:
 
 - A paid placement is marked as one on its card, and says why it's there.
-- A product sold out shows as sold out, never hidden, and can't be added.
+- A product sold out shows as sold out, never hidden, and can't be added, on its own page too, whatever is chosen.
 - A price shows against its MRP, inclusive of taxes, with the declarations the sample makes about the product; what
   a listing must declare is for the app to know.
 - Every fee is a line of the summary from the cart on, and the summary's lines add up to its total; no fee appears
