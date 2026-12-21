@@ -358,6 +358,7 @@ it's made of and what uses it.
 - ``SwiftUI/View/haptic(_:trigger:)``
 - ``SwiftUI/View/holdAction(duration:progress:label:perform:)-(_,_,Text,_)``
 - ``SwiftUI/View/snapsToCorners(allowed:corner:)``
+- ``SwiftUI/View/snapsToCorners(free:)``
 - ``ScreenCorner``
 - ``FlowStack``
 - ``SwiftUI/View/log(_:)``

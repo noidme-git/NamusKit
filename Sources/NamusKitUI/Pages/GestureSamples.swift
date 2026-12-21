@@ -13,6 +13,7 @@ enum GestureSample: String, CaseIterable {
     case selectableRowTicked
     case snapsToCorners
     case snapsToCornersTop
+    case snapsToCornersFree
     case holdAction
 }
 
@@ -54,6 +55,9 @@ struct GestureSampleView: View {
         case .snapsToCornersTop:
             // Bottom corners aren't allowed, so it rests in the first allowed corner.
             floatingArea(corner: .bottomLeading, allowed: .top)
+        case .snapsToCornersFree:
+            // Dropped a quarter of the way across and half way down, it rests there, not in a corner.
+            floatingArea(spot: UnitPoint(x: 0.25, y: 0.5))
         case .holdAction:
             Icon(systemImage: "sos", coloring: .danger, textStyle: .title2)
                 .padding(theme.spacing.large)
@@ -99,14 +103,32 @@ struct GestureSampleView: View {
 
     /// A small tile resting in `corner` of an area, as a call shows your own camera.
     private func floatingArea(corner: ScreenCorner, allowed: ScreenCorner.Set) -> some View {
+        inArea {
+            floatingTile
+                .snapsToCorners(allowed: allowed, corner: .constant(corner))
+        }
+    }
+
+    /// A small tile resting at `spot` of an area, where it was dropped.
+    private func floatingArea(spot: UnitPoint) -> some View {
+        inArea {
+            floatingTile
+                .snapsToCorners(free: .constant(spot))
+        }
+    }
+
+    /// The tile that floats.
+    private var floatingTile: some View {
+        Text(verbatim: "You")
+            .padding(theme.spacing.medium)
+            .surface(.floatingControl)
+    }
+
+    /// An area with `floating` over it.
+    private func inArea(@ViewBuilder _ floating: () -> some View) -> some View {
         Color.clear
             .frame(width: Self.area.width, height: Self.area.height)
-            .overlay {
-                Text(verbatim: "You")
-                    .padding(theme.spacing.medium)
-                    .surface(.floatingControl)
-                    .snapsToCorners(allowed: allowed, corner: .constant(corner))
-            }
+            .overlay(content: floating)
             .surface(.card)
     }
 }

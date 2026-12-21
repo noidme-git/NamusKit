@@ -84,8 +84,9 @@ public enum ScreenCorner: Sendable, Hashable, CaseIterable {
         }
     }
 
-    /// Where a view resting in it is aligned in its area.
-    var alignment: Alignment {
+    /// Where a view resting in it sits in the room it may move in, as a share of the room from the leading and the top
+    /// edges: the unit point of the same name.
+    var spot: UnitPoint {
         switch self {
         case .topLeading: .topLeading
         case .topTrailing: .topTrailing
