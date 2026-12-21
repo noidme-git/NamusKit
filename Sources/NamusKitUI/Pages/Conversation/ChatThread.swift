@@ -25,9 +25,10 @@ enum ConversationState: PageState {
 }
 
 /// One conversation as its page keeps it: who it's with, its items oldest first, what the person is writing and what
-/// the composer is doing, the items ticked, and each voice message's player. A value the page keeps; every send,
-/// reply, edit, reaction, vote, recording and deletion goes through ``perform(_:at:)``, and what the timeline shows is
-/// worked out from it.
+/// the composer is doing, the items ticked, each voice message's player, and the call the person started from it. A
+/// value the page keeps; every send, reply, edit, reaction, vote, recording and deletion goes through
+/// ``perform(_:at:)``, a call starts through ``startCall(hasVideo:)``, and what the timeline shows is worked out from
+/// it.
 struct ChatThread: Equatable {
     /// How far apart two items from one author may be and still run together.
     static let runGap: TimeInterval = 10 * 60
@@ -54,8 +55,10 @@ struct ChatThread: Equatable {
     let typing: String?
     /// Whether only the group's admins may write.
     let isReadOnly: Bool
-    /// Whether a call is going on, made small over the conversation: the person starts no second call from it.
-    let isInCall: Bool
+    /// The last call the person started from the conversation: going on, full size or made small, or over until they
+    /// close it; nil before any. Its screen and its bar change it through a binding; ``startCall(hasVideo:)`` starts
+    /// one, and only once the last is closed.
+    var call: OngoingCall?
     /// Each voice message's player, by its item.
     private(set) var voices: [String: ChatVoice] = [:]
     /// Who wrote each item the person deleted, so a quote of one still names its author.
@@ -69,15 +72,14 @@ struct ChatThread: Equatable {
     private(set) var loadPhase = ContentPhase.loaded
     private var sentCount = 0
 
-    /// The conversation `chat`, as the inbox opens it, or under a call made small where `isInCall`.
-    init(_ chat: SampleChat, isInCall: Bool = false) {
+    /// The conversation `chat`, as the inbox opens it.
+    init(_ chat: SampleChat) {
         subject = chat.subject
         messages = chat.messages
         draft = chat.draft ?? ""
         firstUnread = chat.firstUnread
         typing = chat.typing
         isReadOnly = chat.isReadOnly
-        self.isInCall = isInCall
         notes = Self.notes(for: chat.subject)
     }
 
@@ -126,9 +128,23 @@ struct ChatThread: Equatable {
         return chat
     }
 
-    /// Whether the person may start a call from the conversation: not while one is going on, made small over it.
+    /// Whether a call the person started from the conversation is still theirs to see through: going on, or over and
+    /// not yet closed. While it is, the conversation starts no other call, and nothing leaves the conversation.
+    var isInCall: Bool {
+        call.map { !$0.isClosed } ?? false
+    }
+
+    /// Whether the person may start a call from the conversation: not while one is going on, nor before they close
+    /// the last.
     var canStartCall: Bool {
         !isInCall
+    }
+
+    /// Starts a call with who the conversation is with, the person's camera on where `hasVideo`; refused while
+    /// ``canStartCall`` is false, so a second call never takes the place of one going on.
+    mutating func startCall(hasVideo: Bool) {
+        guard canStartCall else { return }
+        call = OngoingCall(calling: subject, hasVideo: hasVideo)
     }
 
     /// Whether the person may change the words of `message`: their own, in words alone.

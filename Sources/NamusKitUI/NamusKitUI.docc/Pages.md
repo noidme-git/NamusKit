@@ -146,8 +146,9 @@ and the calls list calls back and opens the same info. They hold to how people e
   place, a contact, a poll, and a photo that can be seen once.
 - Deleting messages or chats and blocking a person ask first; unblocking doesn't, since it takes nothing away.
 - A stranger's conversation warns before anything is shared, and a group only its admins write to says why.
-- A call shows only the controls that work in its phase, says when the link is weak, and once made small stays one
-  tap from full and one from ending; the conversation under it starts no second call.
+- A call shows only the controls that work in its phase and says when the link is weak. Made small, it's a bar over
+  the conversation it was started from, as the person left it, one tap from full and one from ending; that
+  conversation starts no second call, and hides Back until the call is closed, so leaving never drops a call.
 - A blocked person can't be called from their info, and their info offers Unblock.
 - A photo or a video opens the conversation's photos and videos full screen, at the one tapped; a photo seen once
   shows alone, once. A protected photo can't be saved or sent on, Delete asks first and names what goes, and Reply
