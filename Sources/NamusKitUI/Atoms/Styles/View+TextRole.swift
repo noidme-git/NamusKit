@@ -15,12 +15,10 @@ extension View {
     ///
     /// - Made of: the theme's font for the role's text style and weight, and the palette's text colour for it.
     /// - Used by: ``ActionTile``, ``AddressCard``,
-    ///   ``BundlePicker``,
-    ///   ``GeneratedAnswerCard``,
-    ///   ``VoiceSearchOverlay``,
     ///   ``CollectionCard``,
     ///   ``AnswerCard``, ``Bubble``, ``CallHeader``, ``CallRow``, ``CartRow``, ``ChipGroup``,
     ///   ``CategoryTile``,
+    ///   ``BundlePicker``, ``GeneratedAnswerCard``, ``VoiceSearchOverlay``,
     ///   ``ChoiceGroup``, ``CodeGroupsText``, ``CompletenessCard``, ``Composer``, ``CouponField``, ``DataTable``,
     ///   ``DeliveryCheck``, ``DetailTemplate``, ``ExpandableText``, ``FacetSection``, ``FactRow``, ``FeatureRow``,
     ///   ``FileCard``, ``Footnote``, ``FormField``, ``FormTemplate``, ``GatedContent``, ``InfoTemplate``, ``LinkCard``,

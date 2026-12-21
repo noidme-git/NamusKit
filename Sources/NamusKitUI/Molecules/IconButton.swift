@@ -31,7 +31,6 @@ import SwiftUI
 /// - Made of: a `Button` labelled by its name and an ``Icon`` of its symbol, in the style's surface or colours from the
 ///   theme.
 /// - Used by: ``AnswerCard``'s Comment,
-///   ``GeneratedAnswerCard``'s ratings,
 ///   ``CollectionCard``,
 ///   ``Banner``'s close button, ``Bubble``'s Try Again, ``LinkCard``, ``MediaControls``, ``MediaViewer``,
 ///   ``NumberPad``'s delete and biometrics keys, ``SwipeActionBar``'s buttons, ``DecoratedAvatar``'s edit button,
@@ -44,7 +43,7 @@ import SwiftUI
 ///   ``SponsoredMark``,
 ///   ``TipCardStyle``'s close button,
 ///   ``TransferOverlay``, ``VoiceClipPlayer``,
-///   ``VoiceSearchOverlay``'s Close and Stop,
+///   ``GeneratedAnswerCard``'s ratings, ``VoiceSearchOverlay``'s Close and Stop,
 ///   and an app's toolbars, cards and media.
 public struct IconButton: View {
     /// How an icon button is drawn: ``borderless``, as SwiftUI's borderless buttons are, or ``primary``,
