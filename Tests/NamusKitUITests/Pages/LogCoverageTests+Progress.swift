@@ -226,7 +226,7 @@ extension LogCoverageTests {
     /// `DisplaySampleView`.
     static func displayDuty(of sample: DisplaySample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
-        case .priceLabel, .priceLabelDiscounted, .priceLabelUnavailable:
+        case .priceLabel, .priceLabelDiscounted, .priceLabelUnavailable, .priceLabelRange, .priceLabelDeal:
             .silent(.priceLabel)
         case .ratingIndicator, .ratingIndicatorCompact, .ratingIndicatorEmpty:
             .silent(.ratingIndicator)

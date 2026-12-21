@@ -7,6 +7,8 @@ enum DisplaySample: String, CaseIterable {
     case priceLabel
     case priceLabelDiscounted
     case priceLabelUnavailable
+    case priceLabelRange
+    case priceLabelDeal
     case ratingIndicator
     case ratingIndicatorCompact
     case ratingIndicatorEmpty
@@ -46,6 +48,10 @@ struct DisplaySampleView: View {
 
     static let price = Price(amount: 499, currencyCode: "INR")
     static let original = Price(amount: 999, currencyCode: "INR")
+    /// The highest of a product's prices, before a size or colour is chosen.
+    static let highest = Price(amount: 899, currencyCode: "INR")
+    /// What a member pays.
+    static let memberPrice = Price(amount: 449, currencyCode: "INR")
     static let rating = RatingSummary(average: 4.3, count: 1_204)
     static let ratings = RatingSummary(average: 4.3, count: 1_204, distribution: [5: 812, 4: 220, 3: 90, 2: 40, 1: 42])
     /// An order's price lines that add up to its total, ₹1,240, with the ₹200 the person saves as a line of its own.
@@ -143,6 +149,19 @@ struct DisplaySampleView: View {
             )
         case .priceLabelUnavailable:
             PriceLabel(Self.price, isAvailable: false)
+        case .priceLabelRange:
+            // Before a size or colour is chosen: the lowest price and the highest.
+            PriceLabel(from: Self.price, to: Self.highest)
+        case .priceLabelDeal:
+            // A deal beside its reference price, and the price members pay under it.
+            PriceLabel(
+                Self.price,
+                original: Self.original,
+                originalCaption: Text(verbatim: "MRP"),
+                secondPrice: PriceLabel.SecondPrice(Self.memberPrice, caption: Text(verbatim: "for members")),
+                emphasis: .prominent
+            )
+            .priceTone(.deal)
         case .ratingIndicator:
             RatingIndicator(Self.rating)
         case .ratingIndicatorCompact:

@@ -172,7 +172,9 @@ struct StringCatalogTests { // swiftlint:disable:this type_body_length - the kit
         // A checkbox over several values while some of them are on and some off.
         "Mixed",
         // A card of a collection of saved things.
-        "%lld items", "Shared", "Private", "Share"
+        "%lld items", "Shared", "Private", "Share",
+        // A price label's range of prices, read before a size or colour is chosen.
+        "From %@ to %@"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

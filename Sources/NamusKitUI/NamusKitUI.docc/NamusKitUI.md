@@ -521,6 +521,9 @@ it's made of and what uses it.
 ### Organisms: prices, choosing and actions
 
 - ``PriceLabel``
+- ``PriceLabel/SecondPrice``
+- ``PriceTone``
+- ``SwiftUI/View/priceTone(_:)``
 - ``PriceBreakdown``
 - ``RatingBreakdown``
 - ``ChipGroup``

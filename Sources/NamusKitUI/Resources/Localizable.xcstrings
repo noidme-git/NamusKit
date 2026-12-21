@@ -379,7 +379,7 @@
       }
     },
     "%@ – %@" : {
-      "comment" : "A range slider's values over its track: lower, a dash, upper: ₹1,000 – ₹5,000.",
+      "comment" : "Two values with a dash between them, lower first: a range slider's values over its track, such as ₹1,000 – ₹5,000; and a price label's range of prices before a size or colour is chosen, such as ₹499 – ₹899.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6079,6 +6079,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఉచితం"
+          }
+        }
+      }
+    },
+    "From %@ to %@" : {
+      "comment" : "VoiceOver's reading of a range of prices, lowest first, such as a product's before its size or colour is chosen: From 499 rupees to 899 rupees.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From %@ to %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ से %2$@ तक"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ முதல் %2$@ வரை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ నుండి %2$@ వరకు"
           }
         }
       }
