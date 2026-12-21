@@ -2,7 +2,8 @@ import SwiftUI
 
 /// One item of a conversation in its author's bubble, at its place in its run: what it holds, who wrote it in a group,
 /// what it answers, how far it got and its reactions. A swipe from its leading edge, or VoiceOver's Reply, answers
-/// it; its menu replies, edits the person's own words, and starts selecting; while selecting, a tap ticks it.
+/// it; its menu replies, edits the person's own words, and starts selecting; while selecting, a tap ticks it. A tap on
+/// the person's own reaction takes it back.
 ///
 /// It takes a plain ``ChatEntry`` and compares by it alone, so what the person types, or a change to another item,
 /// leaves it as it is. Everything it does goes to the page through `perform`.
@@ -10,8 +11,6 @@ struct ChatItem: View, Equatable {
     private let entry: ChatEntry
     private let onQuoteTap: (() -> Void)?
     private let perform: (ChatAction) -> Void
-
-    @Environment(\.resolvedTheme) private var theme
 
     /// The row of `entry`, whose quote a tap opens through `onQuoteTap`, and which asks the page through `perform`.
     init(entry: ChatEntry, onQuoteTap: (() -> Void)? = nil, perform: @escaping (ChatAction) -> Void) {
@@ -38,7 +37,7 @@ struct ChatItem: View, Equatable {
             quote: entry.quote,
             reactions: message.reactions,
             onQuoteTap: onQuoteTap,
-            onReactionTap: { perform(.react(id, $0)) },
+            onReactionTap: { perform(.tapReaction(id, $0)) },
             onRetry: message.status == .failed ? { perform(.retry(id)) } : nil,
             content: { ChatItemContent(entry: entry, perform: perform) }
         )
@@ -61,7 +60,6 @@ struct ChatItem: View, Equatable {
             isSelecting: entry.isSelecting,
             isSelected: Binding { entry.isSelected } set: { _ in perform(.toggleSelection(id)) }
         )
-        .padding(.top, entry.run.continuesPrevious ? theme.spacing.xxSmall : theme.spacing.small)
     }
 }
 

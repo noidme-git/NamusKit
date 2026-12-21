@@ -46,6 +46,8 @@ struct ChatThread: Equatable {
     private(set) var selection: Set<String> = []
     /// Whether the person is selecting items.
     private(set) var isSelecting = false
+    /// Whether Delete is asking before it deletes the items ticked.
+    private(set) var isAskingToDelete = false
     /// The first item the person hadn't read as they opened it; nil where they'd read everything.
     let firstUnread: String?
     /// Who's writing now; nil while nobody is.
@@ -139,9 +141,10 @@ struct ChatThread: Equatable {
     mutating func perform(_ action: ChatAction, at date: Date) {
         switch action {
         case .send, .sendItem, .cancelComposing, .reply, .edit: compose(action, at: date)
-        case .retry, .react, .vote, .openViewOnce, .startTransfer, .cancelTransfer, .retryTransfer: change(action)
+        case .retry, .tapReaction, .vote, .openViewOnce, .startTransfer, .cancelTransfer, .retryTransfer: change(action)
         case .startRecording, .lockRecording, .sendRecording, .discardRecording: record(action, at: date)
-        case .select, .toggleSelection, .deleteSelected, .endSelecting, .delete: select(action)
+        case .select, .toggleSelection, .endSelecting, .delete: select(action)
+        case .deleteSelected, .confirmDeletion, .cancelDeletion: delete(action)
         case .play, .pause, .seek, .rate: play(action)
         case .reload:
             if loadPhase == .failed {
@@ -206,8 +209,8 @@ extension ChatThread {
         switch action {
         case .retry(let id):
             update(id) { if $0.status == .failed { $0.status = .pending } }
-        case .react(let id, let reaction):
-            update(id) { Self.toggle(reaction, in: &$0.reactions) }
+        case .tapReaction(let id, let reaction):
+            update(id) { Self.takeBack(reaction, from: &$0.reactions) }
         case .vote(let id, let option):
             update(id) { message in
                 guard case .poll(var poll) = message.content else { return }
@@ -247,7 +250,7 @@ extension ChatThread {
         }
     }
 
-    /// Ticks and unticks items, deletes those ticked or one on its own, and stops selecting.
+    /// Ticks and unticks items, deletes one on its own, and stops selecting.
     private mutating func select(_ action: ChatAction) {
         switch action {
         case .select(let id):
@@ -257,15 +260,31 @@ extension ChatThread {
             if selection.remove(id) == nil {
                 selection.insert(id)
             }
-        case .deleteSelected:
-            remove(selection)
-            selection = []
-            isSelecting = false
         case .delete(let id):
             remove([id])
         case .endSelecting:
             selection = []
             isSelecting = false
+            isAskingToDelete = false
+        default:
+            break
+        }
+    }
+
+    /// Asks before deleting the items ticked, then deletes them and stops selecting, or keeps them ticked. The
+    /// answer deletes what's ticked whichever way the question closes first, so a dialog that clears its question
+    /// before it runs its button still deletes.
+    private mutating func delete(_ action: ChatAction) {
+        switch action {
+        case .deleteSelected:
+            isAskingToDelete = !selection.isEmpty
+        case .confirmDeletion:
+            remove(selection)
+            selection = []
+            isSelecting = false
+            isAskingToDelete = false
+        case .cancelDeletion:
+            isAskingToDelete = false
         default:
             break
         }
@@ -323,14 +342,14 @@ extension ChatThread {
         }
     }
 
-    /// Adds the person's own `reaction` to `reactions`, or takes it back, dropping a reaction nobody has left.
-    private static func toggle(_ reaction: ReactionSummary.ID, in reactions: inout [ReactionSummary]) {
-        guard let index = reactions.firstIndex(where: { $0.id == reaction }) else {
-            reactions.append(ReactionSummary(.emoji(reaction), count: 1, includesYou: true))
+    /// Takes the person's own `reaction` back from `reactions`, dropping a reaction nobody has left; someone else's
+    /// stays as it is, as a tap on it is for seeing who reacted.
+    private static func takeBack(_ reaction: ReactionSummary.ID, from reactions: inout [ReactionSummary]) {
+        guard let index = reactions.firstIndex(where: { $0.id == reaction }), reactions[index].includesYou else {
             return
         }
-        reactions[index].includesYou.toggle()
-        reactions[index].count += reactions[index].includesYou ? 1 : -1
+        reactions[index].includesYou = false
+        reactions[index].count -= 1
         if reactions[index].count <= 0 {
             reactions.remove(at: index)
         }

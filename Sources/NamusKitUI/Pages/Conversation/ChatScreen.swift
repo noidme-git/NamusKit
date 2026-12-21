@@ -20,10 +20,7 @@ struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Emp
     private let open: (String) -> Void
     private let onAttach: (() -> Void)?
 
-    @State private var asksToDelete = false
-
     @Environment(\.calendar) private var calendar
-    @Environment(\.resolvedTheme) private var theme
 
     /// The conversation `thread`, titled by `header`, under `banners`, with `intro` as its first row where `introID`
     /// names it, `accessory` over the composer, `empty` while nothing has been written, `open` run for an item whose
@@ -90,9 +87,18 @@ struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Emp
                 perform(.reload)
             }
         }
-        .confirmationDialog(Text(verbatim: deleteQuestion), isPresented: $asksToDelete, titleVisibility: .visible) {
-            Button(String("Delete for Me"), role: .destructive) { perform(.deleteSelected) }
-            Button(String("Cancel"), role: .cancel) {}
+        .confirmationDialog(Text(verbatim: deleteQuestion), isPresented: asksToDelete, titleVisibility: .visible) {
+            Button(String("Delete for Me"), role: .destructive) { perform(.confirmDeletion) }
+            Button(String("Cancel"), role: .cancel) { perform(.cancelDeletion) }
+        }
+    }
+
+    /// Whether Delete is asking first, as the conversation keeps it: the question closing any way keeps the items.
+    private var asksToDelete: Binding<Bool> {
+        Binding { thread.isAskingToDelete } set: { isAsking in
+            if !isAsking, thread.isAskingToDelete {
+                perform(.cancelDeletion)
+            }
         }
     }
 
@@ -103,14 +109,11 @@ struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Emp
         switch row.kind {
         case .notice(let words, let systemImage):
             InlineNotice(words, systemImage: systemImage)
-                .padding(.vertical, theme.spacing.small)
         case .day(let day):
             InlineNotice(day: day)
-                .padding(.vertical, theme.spacing.small)
         case .unread(let count):
             let words: String = count == 1 ? "1 unread message" : "\(count) unread messages"
             InlineNotice(words, style: .band)
-                .padding(.vertical, theme.spacing.small)
         case .message(let message, let run):
             ChatItem(
                 entry: thread.entry(for: message, run: run),
@@ -142,7 +145,7 @@ struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Emp
             primary: BarAction(
                 Text(verbatim: "Delete"), systemImage: "trash", role: .destructive, isEnabled: count > 0
             ) {
-                asksToDelete = true
+                perform(.deleteSelected)
             },
             secondary: BarAction(Text(verbatim: "Cancel")) { perform(.endSelecting) }
         ) {

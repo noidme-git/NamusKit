@@ -91,8 +91,8 @@ enum ChatAction: Equatable {
     case edit(String)
     /// Send a failed item again.
     case retry(String)
-    /// Add the person's own reaction to an item, or take it back.
-    case react(String, ReactionSummary.ID)
+    /// A tap on one of an item's reactions: the person's own is taken back; someone else's stays as it is.
+    case tapReaction(String, ReactionSummary.ID)
     /// Vote in a poll for an option, or take the vote back.
     case vote(String, String)
     /// Start recording a voice message, held by a finger.
@@ -107,8 +107,12 @@ enum ChatAction: Equatable {
     case select(String)
     /// Tick an item, or untick it.
     case toggleSelection(String)
-    /// Delete the items ticked, for the person.
+    /// Ask before deleting the items ticked, for the person.
     case deleteSelected
+    /// Delete the items ticked, for the person, as the question's answer does, and stop selecting.
+    case confirmDeletion
+    /// Keep the items ticked, as closing the question does.
+    case cancelDeletion
     /// Delete one item, for the person, as its photos' full screen does.
     case delete(String)
     /// Stop selecting.
