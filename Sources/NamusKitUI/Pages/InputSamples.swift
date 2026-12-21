@@ -24,6 +24,7 @@ enum InputSample: String, CaseIterable {
     case paymentMethodRow
     case swatchPicker
     case swatchPickerOverflow
+    case swatchPickerTiles
     case filterBar
     case optionSearchList
     case optionSearchListSingle
@@ -149,6 +150,11 @@ struct InputSampleView: View {
         case .swatchPickerOverflow:
             SwatchPicker(Text(verbatim: "Colour"), options: Self.colours, selection: .constant(nil), maximumShown: 2)
                 .frame(width: Self.rowWidth)
+        case .swatchPickerTiles:
+            // Larger tiles with each option's price, in a row that scrolls.
+            SwatchPicker(Text(verbatim: "Colour"), options: Self.colours, selection: .constant("navy"))
+                .swatchStyle(.tile)
+                .frame(width: Self.rowWidth)
         case .filterBar:
             FilterBar(selection: .constant(Self.filters), facets: Self.facets) {} sort: {
                 SortMenu(options: Self.orders, selection: .constant("relevance"))
@@ -249,18 +255,21 @@ struct InputSampleView: View {
         SwatchPicker.Option(
             id: "navy",
             name: Text(verbatim: "Navy"),
-            fill: .color(Color(red: 0.1, green: 0.2, blue: 0.45))
+            fill: .color(Color(red: 0.1, green: 0.2, blue: 0.45)),
+            price: Price(amount: 999, currencyCode: "INR")
         ),
         SwatchPicker.Option(
             id: "olive",
             name: Text(verbatim: "Olive"),
             fill: .color(Color(red: 0.5, green: 0.5, blue: 0.2)),
-            isAvailable: false
+            isAvailable: false,
+            price: Price(amount: 999, currencyCode: "INR")
         ),
         SwatchPicker.Option(
             id: "rust",
             name: Text(verbatim: "Rust"),
-            fill: .color(Color(red: 0.7, green: 0.3, blue: 0.1))
+            fill: .color(Color(red: 0.7, green: 0.3, blue: 0.1)),
+            price: Price(amount: 1_099, currencyCode: "INR")
         )
     ]
     static let facets = [

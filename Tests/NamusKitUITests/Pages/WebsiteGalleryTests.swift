@@ -274,6 +274,7 @@ extension WebsiteGalleryTests {
         "display.cartRowSaved", "display.cartRowOutOfStock", "display.reviewRow", "display.reviewRowReported",
         "display.promotionTile", "display.promotionTileApplied", "display.promotionTileUnavailable",
         "display.priceLabelRange", "display.priceLabelDeal",
+        "input.swatchPickerTiles",
         "form.formField", "form.formFieldError", "form.formFieldHelp", "form.formFieldMultiline",
         "form.formFieldOverLimit", "form.formFieldSecure", "form.reportForm", "form.deliveryCheck",
         "form.deliveryCheckDeliverable", "form.deliveryCheckUnavailable",

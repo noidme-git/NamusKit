@@ -155,20 +155,7 @@ private struct VariantDimensionSection: View {
     private var options: some View {
         switch VariantPickerLook.style(of: dimension) {
         case .swatches:
-            SwatchPicker(
-                dimension.title,
-                options: dimension.options.compactMap { option in
-                    option.swatch.map { fill in
-                        SwatchPicker.Option(
-                            id: option.id,
-                            name: option.name,
-                            fill: fill,
-                            isAvailable: option.stock.isAvailable
-                        )
-                    }
-                },
-                selection: choice
-            )
+            SwatchPicker(dimension, selection: choice)
         case .chips:
             ChipGroup(
                 title: dimension.title,

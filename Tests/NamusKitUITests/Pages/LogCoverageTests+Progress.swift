@@ -206,7 +206,7 @@ extension LogCoverageTests {
         case .choiceGroup, .choiceGroupMultiple, .paymentMethodRow:
             // A payment method's row only draws; the group around it writes the choice.
             .writes(.choiceGroup)
-        case .swatchPicker, .swatchPickerOverflow:
+        case .swatchPicker, .swatchPickerOverflow, .swatchPickerTiles:
             .writes(.swatchPicker)
         case .filterBar:
             .writes(.filterBar)

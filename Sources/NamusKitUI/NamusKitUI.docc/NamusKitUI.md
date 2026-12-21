@@ -535,6 +535,8 @@ it's made of and what uses it.
 - ``PaymentMethodRow``
 - ``SwatchPicker``
 - ``SwatchPicker/Option``
+- ``SwatchStyle``
+- ``SwiftUI/View/swatchStyle(_:)``
 - ``FilterToken``
 - ``FilterBar``
 - ``FacetSection``

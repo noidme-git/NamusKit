@@ -221,6 +221,13 @@ extension AccessibilityCoverageTests {
             .element(SwatchPickerLook.accessibility(InputSampleView.colours[0], isSelected: true, index: 0))
         case .swatchPickerOverflow:
             .element(SwatchPickerLook.overflowAccessibility(1))
+        case .swatchPickerTiles:
+            .element(SwatchPickerLook.accessibility(
+                InputSampleView.colours[0],
+                isSelected: true,
+                index: 0,
+                readsPrice: true
+            ))
         case .filterBar:
             .element(FilterBarLook.filtersAccessibility(applied: 2))
         case .optionSearchList:
