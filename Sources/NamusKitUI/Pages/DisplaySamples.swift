@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The samples of the components that show something: the price label, the rating indicator, the loaded image, the
 /// failed empty state, the action bar, the allowance meter, a message's receipt rows, a product's card, a cart's rows,
-/// an order's line chosen to return, a review's row, a list of offers, a question's row with its top answer, the tiles
-/// of categories and the cards of saved collections.
+/// an order's lines to choose the returns from, a review's row, a list of offers, a question's row with its top
+/// answer, the tiles of categories and the cards of saved collections.
 enum DisplaySample: String, CaseIterable {
     case priceLabel
     case priceLabelDiscounted
@@ -273,7 +273,7 @@ struct DisplaySampleView: View {
                 .frame(width: Self.barWidth)
                 .imageLoader(loader)
         case .cartRowChoosing:
-            CartRow(choosing: Self.cartLine, isSelected: .constant(true))
+            ReturnLinesSample()
                 .frame(width: Self.barWidth)
                 .imageLoader(loader)
         case .reviewRow:
@@ -350,6 +350,33 @@ private struct CartRowSample: View {
 
     var body: some View {
         CartRow(DisplaySampleView.cartLine, quantity: $quantity, onSaveForLater: {}, onRemove: {})
+    }
+}
+
+/// An order's lines in a group a person chooses the ones to return from, the shirt chosen and the trousers past their
+/// window, as an app's state would hold them.
+private struct ReturnLinesSample: View {
+    /// Trousers bought in the shirt's order, past the window for returning them.
+    static let closedLine = CartLine(
+        id: "sample-line-closed",
+        title: Text(verbatim: "Linen trousers"),
+        details: Text(verbatim: "Sand, 32"),
+        image: ImageReference(id: "sample-photo"),
+        price: Price(amount: 1_299, currencyCode: "INR")
+    )
+
+    @State private var returned: Set<CartLine.ID> = [DisplaySampleView.cartLine.id]
+
+    var body: some View {
+        ChoiceGroup(
+            String("Items to return"),
+            options: [DisplaySampleView.cartLine, Self.closedLine],
+            selection: $returned
+        ) { line in
+            CartRow(line)
+        } disabledReason: { line in
+            line.id == Self.closedLine.id ? Text(verbatim: "Return window closed on 3 Dec") : nil
+        }
     }
 }
 

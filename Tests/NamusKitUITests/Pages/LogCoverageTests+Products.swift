@@ -57,14 +57,12 @@ extension LogCoverageTests {
         CartRowLook.run(.saveForLater, id: appText, events: events) {}
         CartRowLook.run(.moveToCart, id: appText, events: events) {}
         CartRowLook.run(.remove, id: appText, events: events) {}
-        CartRowLook.choose(true, id: appText, events: events, isSelected: .constant(false))
         return [
             Written(.warning, "outOfStockShown status=outOfStock"),
             Written(.debug, "priceChangedShown direction=up"),
             Written(.info, "savedForLater item=<redacted>"),
             Written(.info, "movedToCart item=<redacted>"),
-            Written(.info, "removed item=<redacted>"),
-            Written(.info, "chosen isOn=true item=<redacted>")
+            Written(.info, "removed item=<redacted>")
         ]
     }
 

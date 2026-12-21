@@ -321,8 +321,8 @@ extension AccessibilityCoverageTests {
             // A group: the words as one element, then the stepper, then each button as its own.
             .element(CartRowLook.wordsAccessibility)
         case .cartRowChoosing:
-            // One button joining the row's words, selected while the line is chosen.
-            .element(SelectableRowLook.accessibility(isSelecting: true, isSelected: true))
+            // Each line is a choice group's row: one button, its words then any reason, selected while it's chosen.
+            .element(ChoiceRowLook.accessibility(isSelected: true, index: 0, isTakingTaps: true))
         case .reviewRow, .reviewRowReported:
             // The rating, title, author, date and badge are one heading; the words, photos and buttons follow.
             .element(ReviewRowLook.headerAccessibility)

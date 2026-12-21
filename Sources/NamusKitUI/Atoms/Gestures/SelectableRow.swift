@@ -26,8 +26,7 @@ extension View {
     /// row's own swipes and long presses for when it isn't selecting.
     ///
     /// - Made of: a ``SelectionMark`` of the checkbox kind, and one target over the row.
-    /// - Used by: ``CartRow`` while a person chooses among an order's lines, and an app's inbox and message lists
-    ///   while they select rows, to forward or delete several at once.
+    /// - Used by: an app's inbox and message lists while they select rows, to forward or delete several at once.
     ///
     /// - Parameters:
     ///   - isSelecting: Whether the list is selecting rows.
