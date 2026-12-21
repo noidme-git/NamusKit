@@ -96,6 +96,10 @@ enum MediaMosaicLook {
         ViewAccessibility(element: .container, label: .words(.kit(albumWords(items))))
     }
 
+    /// The count over the last tile: a title's size, which grows with the text as the album's tiles do, in even
+    /// digits, in the colour of the surface under it.
+    static let moreText = TextLook(.title, usesMonospacedDigits: true, coloring: .inherited)
+
     /// What VoiceOver hears of the count over the last tile: "2 more", after the tile's own button.
     static func moreAccessibility(hidden: Int) -> ViewAccessibility {
         ViewAccessibility(element: .ignoringParts, label: .words(.kit(KitWords.more(hidden))))

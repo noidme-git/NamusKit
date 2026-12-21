@@ -111,7 +111,7 @@ public struct SecondaryButtonStyle: ButtonStyle {
 /// list or a form: that's ``SecondaryButtonStyle``.
 ///
 /// - Made of: the theme's floating surface, or its surface over media, in the button shape.
-/// - Used by: an app's controls over content and over photos.
+/// - Used by: ``ScanOverlay``'s Try Again, and an app's controls over content and over photos.
 public struct FloatingButtonStyle: ButtonStyle {
     /// What a floating button sits over.
     public enum Backdrop: Sendable, Hashable, CaseIterable {

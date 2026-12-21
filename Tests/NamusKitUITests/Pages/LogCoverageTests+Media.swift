@@ -3,7 +3,7 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension LogCoverageTests {
-    // MARK: - Driving the paging, quotes, link previews and thumbnails, as ``drive(_:into:)`` asks
+    // MARK: - Driving the paging, quotes, link previews, thumbnails and scans, as ``drive(_:into:)`` asks
 
     /// A page the carousel's drive shows.
     private struct DrivenPage: Identifiable {
@@ -11,7 +11,8 @@ extension LogCoverageTests {
     }
 
     /// Draws a ``Carousel``, then settles it as a person's swipe and the app's change of page do, through the seam its
-    /// scroll calls once it comes to rest. Its indicator writes its own taps.
+    /// scroll calls once it comes to rest. Then draws one that moves on by itself, as Reduce Motion comes on, and
+    /// pauses and plays it through the seam its button calls. Its indicator and its button write their own taps.
     static func driveCarousel(_ log: Log) -> [Written] {
         let pages = [DrivenPage(id: appText), DrivenPage(id: "b")]
         _ = Stage(Carousel(appText, pages, selection: .constant(0)) { Text(verbatim: $0.id) }.log(log))
@@ -19,10 +20,24 @@ extension LogCoverageTests {
         let events = CarouselEvents(log: log)
         CarouselLook.arrive(CarouselArrival(page: 1, byPerson: true), selection: selection.binding, events: events)
         CarouselLook.arrive(CarouselArrival(page: 0, byPerson: false), selection: selection.binding, events: events)
+        func moving(reducesMotion: Bool) -> some View {
+            Carousel(appText, pages, selection: .constant(0), autoAdvance: .seconds(5)) { Text(verbatim: $0.id) }
+                .environment(\.forcedAccessibility, reducesMotion ? .reducesMotion : [])
+                .log(log)
+        }
+        let stage = Stage(moving(reducesMotion: false))
+        stage.show(moving(reducesMotion: true))
+        let stop = HeldValue<CarouselStop?>(nil)
+        CarouselLook.togglePlaying(stop.binding, events: events)
+        CarouselLook.togglePlaying(stop.binding, events: events)
         return [
             Written(.debug, "settled page=1"),
             Written(.info, "swiped page=1"),
-            Written(.debug, "settled page=0")
+            Written(.debug, "settled page=0"),
+            Written(.debug, "autoAdvance isOn=true"),
+            Written(.debug, "autoAdvance isOn=false reason=settings"),
+            Written(.info, "paused"),
+            Written(.info, "played")
         ]
     }
 
@@ -209,8 +224,8 @@ extension LogCoverageTests {
     }
 
     /// Draws a ``ThumbnailStrip`` titled with the app's text, its item named by it, then opens the picture and asks
-    /// for all of them through the seams its row and heading call, and returns what it writes. Its heading and its
-    /// picture write their own.
+    /// for all of them through the seams its row, its heading and the count over its last picture call, and returns
+    /// what it writes. Its heading and its picture write their own.
     static func driveThumbnailStrip(_ log: Log) -> [Written] {
         let items = [GalleryItem(id: appText, image: ImageReference(id: appText))]
         let strip = ThumbnailStrip(Text(verbatim: appText), items: items, onOpen: { _ in }, onSeeAll: {})
@@ -218,6 +233,36 @@ extension LogCoverageTests {
         let events = ThumbnailStripEvents(log: log)
         ThumbnailStripLook.open(0, in: items, events: events) { _ in }
         ThumbnailStripLook.seeAll(events: events) {}
-        return [Written(.info, "thumbnailTapped index=0"), Written(.info, "seeAllTapped")]
+        ThumbnailStripLook.openMore(events: events) {}
+        return [
+            Written(.info, "thumbnailTapped index=0"), Written(.info, "seeAllTapped"), Written(.info, "overflowTapped")
+        ]
+    }
+
+    /// Draws a ``ScanOverlay`` over a thing found named by the app's text, as it aims, finds it and then finds nothing,
+    /// then chooses it and tries again through the seams its buttons call, and returns what it writes.
+    static func driveScanOverlay(_ log: Log) -> [Written] {
+        let area = CGRect(x: 0.25, y: 0.25, width: 0.5, height: 0.25)
+        let found = [ScanOverlay.Found(id: appText, area: area, name: Text(verbatim: appText))]
+        func overlay(_ phase: ScanOverlay.Phase) -> some View {
+            ScanOverlay(phase: phase, found: found, selection: .constant(nil), hint: Text(verbatim: appText)) {}
+                .frame(width: 300, height: 400)
+                .environment(\.announcer, Announcer { _ in })
+                .log(log)
+        }
+        let stage = Stage(overlay(.aiming))
+        stage.show(overlay(.found))
+        stage.show(overlay(.notFound))
+        let events = ScanOverlayEvents(log: log)
+        let chosen = HeldValue<String?>(nil)
+        ScanOverlayLook.choose(found[0], at: 0, selection: chosen.binding, events: events)
+        ScanOverlayLook.retry(events: events) {}
+        return [
+            Written(.debug, "appeared phase=aiming"),
+            Written(.debug, "phaseChanged phase=found"),
+            Written(.debug, "phaseChanged phase=notFound"),
+            Written(.info, "chosen index=0"),
+            Written(.info, "retryTapped")
+        ]
     }
 }

@@ -34,11 +34,7 @@ struct GalleryItemReading: Equatable {
 
     /// What follows its name: the picture's label and why it doesn't show yet, then a video's length in words.
     var words: [Text] {
-        var words = picture.words
-        if case .video(let length?) = kind {
-            words.append(Text(length, format: DurationFormat.spokenStyle))
-        }
-        return words
+        picture.words + [kind.spokenLength].compactMap(\.self)
     }
 
     /// Its actions by name: "Try Again", which runs `retry`, the control's own action that loads the picture again,

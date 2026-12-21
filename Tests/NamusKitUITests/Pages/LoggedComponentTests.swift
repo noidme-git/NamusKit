@@ -42,7 +42,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case pageIndicator
     /// ``StepProgress``: the step a task is at, and a step gone back to.
     case stepProgress
-    /// ``StatusTimeline``: the latest step, and details shown and hidden.
+    /// ``StatusTimeline``: the latest step, details shown and hidden, and all its steps shown.
     case statusTimeline
     /// ``ShipmentTimeline``: a problem shown at the stage reached, by its number, and a tap on help.
     case shipmentTimeline
@@ -70,8 +70,11 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case sortMenu
     /// ``LoadedImage``: loads, failures, a retry, and the fallback without a loader.
     case loadedImage
-    /// ``ActionBar``: its actions tapped, and its loading.
+    /// ``ActionBar``: its actions tapped, a leading action chosen in its menu, its loading, and each action it shows
+    /// disabled, with whether it says why.
     case actionBar
+    /// `disabledReason(_:)`: a reason a control can't be used, shown under it.
+    case disabledReason
     /// ``PhoneField``: taps on its code, its focus and its validity.
     case phoneField
     /// ``FormField``: its focus, validity, limit, show and hide, and announcements.
@@ -150,7 +153,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case shutterButton
     /// ``ThemePicker``: a family and an appearance chosen.
     case themePicker
-    /// ``ChoiceGroup``: rows chosen and cleared, the selection, and disabled rows shown.
+    /// ``ChoiceGroup``: rows chosen and cleared, the selection, disabled rows shown, and content opened under a chosen
+    /// row.
     case choiceGroup
     /// ``OptionSearchList``: how many options it shows, options chosen and cleared, refusals at the limit, "Clear all",
     /// how many are chosen, and a search that finds nothing.
@@ -167,7 +171,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case permissionPrompt
     /// ``ReportForm``: how many reasons it shows; sending, stopping for details and failing are driven by its tests.
     case reportForm
-    /// ``FactList``: all the facts shown.
+    /// ``FactList``: all the facts or lines shown.
     case factList
     /// ``PriceBreakdown``: how many lines it shows, and the details hidden or shown.
     case priceBreakdown
@@ -180,7 +184,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     /// ``FacetSection``: each change of a facet's choice, Clear, a toggle facet's switch turned, and a searchable
     /// facet's list showing and going.
     case facetSection
-    /// ``Carousel``: each page it settles on, and the pages people swipe to.
+    /// ``Carousel``: each page it settles on, and the pages people swipe to; where it moves on by itself, whether it
+    /// does, and each Pause and Play.
     case carousel
     /// ``QuoteBlock``: a tap that jumps to the original.
     case quoteBlock
@@ -275,6 +280,9 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     /// ``MediaGrid``: each section's heading as it shows, a request for more, and each item opened or ticked, by its
     /// place.
     case mediaGrid
+    /// ``ScanOverlay``: the phase it shows, as it appears and changes, a thing found chosen, by its place, and Try
+    /// Again.
+    case scanOverlay
     /// ``PhotoSlotGrid``: the slot that adds tapped, and each photo removed, moved, made the main one, hidden or shown,
     /// or tried again, by its slot; each failed upload.
     case photoSlotGrid
@@ -287,7 +295,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case questionAnswerRow
     /// ``InstallmentPlanPicker``: the plan chosen, by its payments, and how many show as not to be chosen.
     case installmentPlanPicker
-    /// ``CategoryTile``: a person opening it.
+    /// ``CategoryTile``: a person opening it, available or not.
     case categoryTile
     /// ``ThumbnailStrip``: each picture opened, by its place, and See all.
     case thumbnailStrip
@@ -373,6 +381,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .sortMenu: SortMenuEvents.category
         case .loadedImage: LoadedImageEvents.category
         case .actionBar: ActionBarEvents.category
+        case .disabledReason: DisabledReasonEvents.category
         case .phoneField: PhoneFieldEvents.category
         case .formField: FormFieldEvents.category
         case .cooldownButton: CooldownButtonEvents.category
@@ -468,6 +477,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .completionList: CompletionListEvents.category
         case .mediaGrid: MediaGridEvents.category
         case .photoSlotGrid: PhotoSlotGridEvents.category
+        case .scanOverlay: ScanOverlayEvents.category
         case .promotionList: PromotionListEvents.category
         case .slotPicker: SlotPickerEvents.category
         case .questionAnswerRow: QuestionAnswerRowEvents.category

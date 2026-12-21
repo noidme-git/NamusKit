@@ -72,7 +72,7 @@ extension Theme {
         public var sortMenu = SortMenuTokens()
         /// How loaded images look: ``LoadedImage``.
         public var loadedImage = LoadedImageTokens()
-        /// How empty states look when something failed: ``EmptyState``.
+        /// How empty states look: ``EmptyState``.
         public var emptyState = EmptyStateTokens()
         /// How action bars look: ``ActionBar``.
         public var actionBar = ActionBarTokens()
@@ -285,6 +285,10 @@ extension Theme {
         public var collectionCard = CollectionCardTokens()
         /// How far a list of completions by a field reaches past it before its rows scroll.
         public var completionList = CompletionListTokens()
+        /// How large a scan overlay's aim frame is.
+        public var scanOverlay = ScanOverlayTokens()
+        /// How a celebration overlay's sparkle grows.
+        public var celebrationOverlay = CelebrationOverlayTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

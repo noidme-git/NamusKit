@@ -1,40 +1,45 @@
 import NamusKitCore
 import SwiftUI
 
-/// A titled card of facts, such as a product's specifications, a profile's details or a listing's legal details, that
-/// can show only its first few until a person asks for all of them.
+/// A titled card of facts, such as a product's specifications, a profile's details or a listing's legal details, or of
+/// lines of words alone, such as a product's highlights, that can show only its first few until a person asks for all
+/// of them.
 ///
 /// Each fact is a ``FactRow``, label and value, divided from the next by a separator; a concealed fact reads as hidden,
-/// as its row does. With a `collapsedCount`, only that many show at first, and the header offers "Show all", which
-/// reveals the rest, in the theme's standard motion, for as long as the list shows. The list keeps the order the app
-/// gives: the kit never sorts, drops or adds a fact.
+/// as its row does. Each line is the app's words after a bullet, with no label and no separator. With a
+/// `collapsedCount`, only that many show at first, and the header offers "Show all", which reveals the rest, in the
+/// theme's standard motion, for as long as the list shows. The list keeps the order the app gives: the kit never sorts,
+/// drops or adds a fact or a line.
 ///
 /// ```swift
 /// FactList("Specifications", facts: specifications, collapsedCount: 6)
 /// FactList("Product details", facts: declarations)
+/// FactList("Highlights", lines: product.highlights.map { Text(verbatim: $0) }, collapsedCount: 4)
 /// ```
 ///
-/// - States: every fact shown; collapsed, with "Show all"; facts concealed.
-/// - Interactions: "Show all" reveals the facts beyond `collapsedCount`.
+/// - States: every fact or line shown; collapsed, with "Show all"; facts concealed.
+/// - Interactions: "Show all" reveals the facts or lines beyond `collapsedCount`.
 ///
-/// VoiceOver reads the title as a heading, then each fact as one element, its label then its value, or "Hidden"; "Show
-/// all" is a button in the header, which goes once it's used, so VoiceOver moves on to the first fact it revealed. The
-/// facts wrap rather than being cut short, and at the accessibility text sizes each value goes under its label. Its
-/// padding and row spacing come from ``FactListTokens``.
+/// VoiceOver reads the title as a heading, then each fact as one element, its label then its value, or "Hidden", and
+/// each line as one element, its words without the bullet; "Show all" is a button in the header, which goes once it's
+/// used, so VoiceOver moves on to the first fact or line it revealed. The facts and lines wrap rather than being cut
+/// short, and at the accessibility text sizes each value goes under its label. A line's bullet starts at the leading
+/// edge, so it mirrors in right-to-left languages. Its padding and row spacing come from ``FactListTokens``.
 ///
-/// It writes to the log under "ui.fact-list": at info a person showing all, and at debug how many facts that revealed.
-/// Never a label or a value.
+/// It writes to the log under "ui.fact-list": at info a person showing all, and at debug how many facts or lines that
+/// revealed. Never a label, a value or a line.
 ///
 /// Don't use it for rows people act on, such as settings: those are ``ListRow``s. Don't use it for a price breakdown,
 /// whose total stands apart: that's a ``PriceBreakdown``.
 ///
-/// - Made of: a ``SectionHeader``, a ``FactRow`` for each fact shown, ``Separator``s between them, on the card
-///   `surface(_:)`; in a ``ProfileSection``, an ``ExpandableText`` before the facts and a button in the
-///   ``SecondaryButtonStyle`` after them.
+/// - Made of: a ``SectionHeader``, a ``FactRow`` for each fact shown, ``Separator``s between them, or each line shown
+///   after a bullet in text roles, on the card `surface(_:)`; in a ``ProfileSection``, an ``ExpandableText`` before
+///   the facts and a button in the ``SecondaryButtonStyle`` after them.
 /// - Used by: ``ProfileSection``, and an app's product details, profiles and listings.
 public struct FactList: View {
     private let title: Text
-    private let facts: [Fact]
+    /// The facts, or the lines, in the order they show.
+    private let rows: [FactListRow]
     private let collapsedCount: Int?
     /// Words before the facts, such as a person's own about a part of their profile; none in a list of facts alone.
     private let intro: Text?
@@ -83,9 +88,14 @@ public struct FactList: View {
     ///   - collapsedCount: How many show until a person asks for all; nil, the default, for all of them.
     ///   - footer: The button after the facts; none for no button.
     init(_ title: Text, intro: Text?, facts: [Fact], collapsedCount: Int? = nil, footer: FactListFooter?) {
+        self.init(title, intro: intro, rows: FactListRow.facts(facts), collapsedCount: collapsedCount, footer: footer)
+    }
+
+    /// Creates a list of `rows`, facts or lines, with any words before them and a button after them.
+    init(_ title: Text, intro: Text?, rows: [FactListRow], collapsedCount: Int?, footer: FactListFooter?) {
         self.title = title
         self.intro = intro
-        self.facts = facts
+        self.rows = rows
         self.collapsedCount = collapsedCount
         self.footer = footer
     }
@@ -93,13 +103,13 @@ public struct FactList: View {
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
     @State private var isShowingAll = false
-    /// The fact VoiceOver is moved to: the first one "Show all" revealed, as the button goes.
-    @AccessibilityFocusState private var focusedFact: Fact.ID?
+    /// The fact or line VoiceOver is moved to: the first one "Show all" revealed, as the button goes.
+    @AccessibilityFocusState private var focusedRow: FactListRow.ID?
 
     /// The list.
     public var body: some View {
         let metrics = FactListMetrics(theme.components.factList, in: theme)
-        let hidden = FactListLook.hiddenCount(facts, collapsedCount: collapsedCount, isShowingAll: isShowingAll)
+        let hidden = FactListLook.hiddenCount(rows, collapsedCount: collapsedCount, isShowingAll: isShowingAll)
         VStack(alignment: .leading, spacing: metrics.rowSpacing) {
             SectionHeader(title, actionTitle: hidden > 0 ? Text(KitWords.showAll) : nil) {
                 FactListLook.showAll(
@@ -112,13 +122,19 @@ public struct FactList: View {
             if let intro {
                 ExpandableText(intro)
             }
-            let shown = FactListLook.shown(facts, collapsedCount: collapsedCount, isShowingAll: isShowingAll)
-            ForEach(Array(shown.enumerated()), id: \.element.id) { index, fact in
-                if index > 0 || intro != nil {
-                    Separator()
+            let shown = FactListLook.shown(rows, collapsedCount: collapsedCount, isShowingAll: isShowingAll)
+            ForEach(Array(shown.enumerated()), id: \.element.id) { index, row in
+                switch row {
+                case .fact(let fact):
+                    if index > 0 || intro != nil {
+                        Separator()
+                    }
+                    FactRow(fact)
+                        .accessibilityFocused($focusedRow, equals: row.id)
+                case .line(let line, _):
+                    FactListLine(line)
+                        .accessibilityFocused($focusedRow, equals: row.id)
                 }
-                FactRow(fact)
-                    .accessibilityFocused($focusedFact, equals: fact.id)
             }
             if let footer {
                 Button(action: footer.action) {
@@ -132,7 +148,7 @@ public struct FactList: View {
         .surface(.card)
         .onChange(of: isShowingAll) { _, isShowingAll in
             guard isShowingAll else { return }
-            focusedFact = FactListLook.firstRevealed(facts, collapsedCount: collapsedCount)
+            focusedRow = FactListLook.firstRevealed(rows, collapsedCount: collapsedCount)
         }
     }
 }
@@ -147,24 +163,24 @@ struct FactListFooter {
     let action: () -> Void
 }
 
-/// Which facts a list shows, and what showing all of them does.
+/// Which facts or lines a list shows, and what showing all of them does.
 enum FactListLook {
-    /// The facts shown: the first `collapsedCount` of `facts` until a person shows all, else every one.
-    static func shown(_ facts: [Fact], collapsedCount: Int?, isShowingAll: Bool) -> ArraySlice<Fact> {
-        guard let collapsedCount, !isShowingAll else { return facts[...] }
-        return facts.prefix(max(collapsedCount, 0))
+    /// The rows shown: the first `collapsedCount` of `rows` until a person shows all, else every one.
+    static func shown<Row>(_ rows: [Row], collapsedCount: Int?, isShowingAll: Bool) -> ArraySlice<Row> {
+        guard let collapsedCount, !isShowingAll else { return rows[...] }
+        return rows.prefix(max(collapsedCount, 0))
     }
 
-    /// How many of `facts` aren't shown yet.
-    static func hiddenCount(_ facts: [Fact], collapsedCount: Int?, isShowingAll: Bool) -> Int {
-        facts.count - shown(facts, collapsedCount: collapsedCount, isShowingAll: isShowingAll).count
+    /// How many of `rows` aren't shown yet.
+    static func hiddenCount<Row>(_ rows: [Row], collapsedCount: Int?, isShowingAll: Bool) -> Int {
+        rows.count - shown(rows, collapsedCount: collapsedCount, isShowingAll: isShowingAll).count
     }
 
-    /// The fact VoiceOver moves to once "Show all" reveals the rest: the first that was hidden, since the button that
+    /// The row VoiceOver moves to once "Show all" reveals the rest: the first that was hidden, since the button that
     /// held the focus goes; nil where none was.
-    static func firstRevealed(_ facts: [Fact], collapsedCount: Int?) -> Fact.ID? {
-        let shownCollapsed = shown(facts, collapsedCount: collapsedCount, isShowingAll: false).count
-        return facts.indices.contains(shownCollapsed) ? facts[shownCollapsed].id : nil
+    static func firstRevealed<Row: Identifiable>(_ rows: [Row], collapsedCount: Int?) -> Row.ID? {
+        let shownCollapsed = shown(rows, collapsedCount: collapsedCount, isShowingAll: false).count
+        return rows.indices.contains(shownCollapsed) ? rows[shownCollapsed].id : nil
     }
 
     /// What "Show all" does: writes it, and how many facts it reveals, then shows them all in the standard motion of
@@ -196,8 +212,8 @@ struct FactListMetrics: Hashable {
     }
 }
 
-/// What a fact list writes to the log, under "ui.fact-list": a person showing all its facts, and how many that
-/// revealed. Never a label or a value.
+/// What a fact list writes to the log, under "ui.fact-list": a person showing all its facts or lines, and how many that
+/// revealed. Never a label, a value or a line.
 struct FactListEvents {
     private let log: Log
 
@@ -209,7 +225,7 @@ struct FactListEvents {
         self.log = log.component(Self.category)
     }
 
-    /// A person showed all the facts, revealing `count` hidden until then.
+    /// A person showed all the facts or lines, revealing `count` hidden until then.
     func showAll(revealing count: Int) {
         log.info("showAll")
         log.debug("revealed count=\(count)")

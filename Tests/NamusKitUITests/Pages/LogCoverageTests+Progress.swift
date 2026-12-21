@@ -15,6 +15,8 @@ extension LogCoverageTests {
             .writes(.stepProgress)
         case .statusTimeline, .statusTimelineExpandable:
             .writes(.statusTimeline)
+        case .statusTimelineCollapsed:
+            .writes(.statusTimeline)
         case .shipmentTimeline, .shipmentTimelineDelivered:
             .writes(.shipmentTimeline)
         case .ongoingBar, .ongoingBarStop:
@@ -37,7 +39,7 @@ extension LogCoverageTests {
         case .factRow, .factRowConcealed, .factRowEmphasized:
             // The row only draws; the concealment over a hidden value writes as it's hidden or shown.
             .writes(.concealed)
-        case .factList, .factListCollapsed:
+        case .factList, .factListCollapsed, .factListLines:
             .writes(.factList)
         case .locationLine, .locationLineStatuses: .writes(.locationLine)
         case .disclosureRow, .disclosureRowExpanded, .disclosureRowStyle: .writes(.disclosureRow)
@@ -131,10 +133,20 @@ extension LogCoverageTests {
         let events = StatusTimelineEvents(log: log)
         StatusTimeline.toggle(appText, at: 1, in: expanded.binding, events: events)
         StatusTimeline.toggle(appText, at: 1, in: expanded.binding, events: events)
+        // Collapsed to its newest step, it writes nothing until a person shows all, through the seam its button calls.
+        _ = Stage(StatusTimeline(appSteps(done: 1, next: .current), collapsedCount: 1).log(log))
+        StatusTimelineLook.showAll(
+            HeldValue(false).binding,
+            revealing: 1,
+            motion: ResolvedTheme(theme: .solid, settings: .standard).motion,
+            events: events
+        )
         return [
             Written(.debug, "currentChanged step=2 status=current"),
             Written(.info, "expanded step=2"),
-            Written(.info, "collapsed step=2")
+            Written(.info, "collapsed step=2"),
+            Written(.info, "showAll"),
+            Written(.debug, "revealed count=1")
         ]
     }
 
@@ -191,6 +203,8 @@ extension LogCoverageTests {
             .writes(.rangeSlider)
         case .chipGroup, .chipGroupScrolling:
             .writes(.chipGroup)
+        case .chipGroupMarked:
+            .writes(.chipGroup)
         case .filterToken:
             .writes(.filterToken)
         case .sortMenu:
@@ -201,7 +215,7 @@ extension LogCoverageTests {
             .writes(.suggestionChips)
         case .holdToConfirmButton:
             .writes(.holdToConfirmButton)
-        case .choiceGroup, .choiceGroupMultiple, .paymentMethodRow:
+        case .choiceGroup, .choiceGroupMultiple, .choiceGroupExpanded, .paymentMethodRow:
             // A payment method's row only draws; the group around it writes the choice.
             .writes(.choiceGroup)
         case .swatchPicker, .swatchPickerOverflow:
@@ -234,8 +248,13 @@ extension LogCoverageTests {
             .writes(.loadedImage)
         case .emptyStateFailure:
             .writes(.emptyState)
-        case .actionBar, .actionBarLoading, .actionBarPrimaryDisabled:
+        case .emptyStateIllustration:
+            .writes(.emptyState)
+        case .actionBar, .actionBarLoading, .actionBarPrimaryDisabled, .actionBarDisabledReason, .actionBarLeading,
+             .actionBarSystemPrimary:
             .writes(.actionBar)
+        case .categoryTileMarked:
+            .writes(.categoryTile)
         case .quotaMeter, .quotaMeterExhausted, .quotaMeterUnlimited:
             .writes(.quotaMeter)
         case .receiptRow, .receiptRowMember:
@@ -251,6 +270,8 @@ extension LogCoverageTests {
             .writes(.cartRow)
         case .cartRowChoosing: .writes(.choiceGroup) // An order's lines only draw; their group writes the choice.
         case .reviewRow, .reviewRowReported:
+            .writes(.reviewRow)
+        case .reviewRowVariant:
             .writes(.reviewRow)
         case .promotionTile, .promotionTileApplied, .promotionTileUnavailable: .writes(.promotionTile)
         case .promotionList: .writes(.promotionList)
@@ -334,6 +355,14 @@ extension LogCoverageTests {
         }
         let stage = Stage(group(["Jazz"]))
         stage.show(group(["Jazz", "Travel"]))
+        // An option the app marks draws its mark, and writes nothing of it.
+        let mark = FilterFacet.OptionMark(
+            systemImage: appText,
+            tone: .success,
+            accessibilityLabel: Text(verbatim: appText)
+        )
+        let marked = [FilterFacet.Option(id: "Marked", title: Text(verbatim: appText), mark: mark)]
+        _ = Stage(ChipGroup(appText, options: marked, selection: .constant(Set<String>())).log(log))
         // Each chip is a system toggle, which nothing off screen can toggle: its binding sets the selection through
         // toggleChip, run here as the binding runs it.
         let chosen = HeldValue<Set<String>>(["Jazz", "Travel"])
@@ -413,6 +442,6 @@ extension LogCoverageTests {
             Written(.debug, "loading isOn=false"),
             Written(.info, "primaryTapped"),
             Written(.info, "secondaryTapped")
-        ]
+        ] + driveActionBarDisabled(log) + driveActionBarLeading(log)
     }
 }

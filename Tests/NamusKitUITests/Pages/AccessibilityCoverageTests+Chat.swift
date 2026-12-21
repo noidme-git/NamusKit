@@ -108,7 +108,7 @@ extension AccessibilityCoverageTests {
     /// What VoiceOver gets from one of the call samples.
     static func callReading(of sample: CallSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
-        case .actionTiles, .actionTileSquare, .actionTilePlain:
+        case .actionTiles, .actionTileSquare, .actionTilePlain, .actionTileImage:
             actionTile(isToggle: false, isOn: false)
         case .actionTilesToggled:
             actionTile(isToggle: true, isOn: true)

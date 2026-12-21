@@ -68,6 +68,9 @@ public struct FilterFacet: Sendable, Equatable, Identifiable {
         /// (``OptionSearchList``), such as its first letter or its region; nil, the default, for none. The list
         /// starts a group wherever the group changes from one option to the next, so keep a group's options together.
         public var group: OptionGroup?
+        /// What the app marks the option with, such as what reviewers felt about a topic, shown by a ``ChipGroup``'s
+        /// chip before its title; nil, the default, for none. Other views of options show the title alone.
+        public var mark: OptionMark?
 
         /// Creates an option.
         ///
@@ -79,6 +82,7 @@ public struct FilterFacet: Sendable, Equatable, Identifiable {
         ///   - isExclusive: Whether it stands alone, clearing the others; false by default.
         ///   - searchTerms: The words a person may type to find it in a list they search; none by default.
         ///   - group: The group it shows in, under the group's heading, in a list a person searches; none by default.
+        ///   - mark: What the app marks it with, shown by a chip group's chip; none by default.
         public init(
             id: String,
             title: Text,
@@ -86,7 +90,8 @@ public struct FilterFacet: Sendable, Equatable, Identifiable {
             isEnabled: Bool = true,
             isExclusive: Bool = false,
             searchTerms: [String] = [],
-            group: OptionGroup? = nil
+            group: OptionGroup? = nil,
+            mark: OptionMark? = nil
         ) {
             self.id = id
             self.title = title
@@ -95,6 +100,7 @@ public struct FilterFacet: Sendable, Equatable, Identifiable {
             self.isExclusive = isExclusive
             self.searchTerms = searchTerms
             self.group = group
+            self.mark = mark
         }
     }
 

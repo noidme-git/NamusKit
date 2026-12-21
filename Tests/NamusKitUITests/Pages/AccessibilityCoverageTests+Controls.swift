@@ -50,7 +50,15 @@ extension AccessibilityCoverageTests {
             )
         case .scoreGauge:
             .element(GaugeLook.accessibility(value: 0.25))
+        case .disabledReason:
+            disabledReason("Return window closed on 2 Dec")
         }
     }
     // swiftlint:enable cyclomatic_complexity
+
+    /// What VoiceOver gets from a kit button disabled for `reason`: its title, as a button, and the reason as its hint.
+    static func disabledReason(_ reason: String) -> Reading {
+        let hint = DisabledReasonLook.accessibility(Text(verbatim: reason))
+        return .control(name: hint, target: ButtonChromeLook.labelAccessibility)
+    }
 }

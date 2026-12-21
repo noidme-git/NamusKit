@@ -30,7 +30,7 @@ extension AccessibilityCoverageTests {
         .conversation(.timestampCompact), .conversation(.timestampDay), .conversation(.timestampLastSeen),
         .progress(.countdown), .progress(.countdownEndingSoon), .progress(.countdownEnded),
         .form(.cooldownButtonCooling),
-        .share(.locationCardLive)
+        .share(.locationCardLive), .share(.locationCardCourier)
     ]
 
     /// `sample` as the gallery draws it, read in English in India, on the Gregorian calendar, in UTC: the locale,
