@@ -11,14 +11,18 @@ import SwiftUI
 /// of view never stops the paging. Whatever added them counts, so rows that arrive at the far end while the end is in
 /// view, such as a conversation's new items, bring one more request, and an app's request must cope with being called
 /// again after it found nothing. Content that holds as many or fewer, as when the app takes a row of its own away as a
-/// request starts and puts it back as the request fails, asks again only the next time the end comes into view, such
-/// as after a pull to refresh, so the template never asks in a loop.
+/// request starts and puts it back as the request ends, asks again only the next time the end comes into view, so the
+/// template never asks in a loop.
 ///
 /// A request that throws stops the paging: the pager notes which failed, so the template shows Try Again in place of
 /// its progress indicator, and asks nothing more, as the end comes into view or as rows are drawn, until people tap
 /// Try Again, which asks at once, or the content holds more than it did as the request began or as it failed,
 /// whichever was more, so a row the app puts back as the request fails never makes it ask again. A request that throws
 /// because it was cancelled, `CancellationError`, ended as one that found nothing does: there's no one to tell.
+///
+/// A pull to refresh gives the app's content anew: once the app's refresh returns, a request that failed is past and
+/// the count starts afresh, however many the refresh brought, and the pager asks at once where the end is in view, or
+/// as it next comes into view.
 @MainActor
 @Observable
 final class TemplatePager {
@@ -33,7 +37,8 @@ final class TemplatePager {
     @ObservationIgnored private var isEndInView = false
     /// How many rows, cards or items the content holds, as last drawn.
     @ObservationIgnored private var count = 0
-    /// How many the content held as the last request began, or as it failed where that was more; nil before the first.
+    /// How many the content held as the last request began, or as it failed where that was more; nil before the first
+    /// and after a refresh.
     @ObservationIgnored private var countAsked: Int?
 
     /// The end of the content came into view, after `count` rows, cards or items: where no request is running and
@@ -87,6 +92,34 @@ final class TemplatePager {
         return ask(loadMore: loadMore, events: events)
     }
 
+    /// What a template's pull to refresh runs in place of the app's `refresh`: the app's refresh, then, once it
+    /// returns, the content counted afresh and any failure past; where the end is in view, it asks at once, given
+    /// `loadMore`, as the end coming into view does, in a task the refresh doesn't wait on. Nil where `refresh` is,
+    /// so the template offers a pull to refresh exactly where the app gives one.
+    func refreshAction<Events: TemplateEvents>(
+        running refresh: (@MainActor () async -> Void)?,
+        loadMore: (@MainActor () async throws -> Void)?,
+        events: Events
+    ) -> (@MainActor () async -> Void)? {
+        guard let refresh else { return nil }
+        return { [weak self] in
+            await refresh()
+            self?.refreshed(loadMore: loadMore, events: events)
+        }
+    }
+
+    /// The app's refresh returned: the failure is past and what the content held is forgotten; where the end is in
+    /// view and there's more to ask for, asks.
+    private func refreshed<Events: TemplateEvents>(
+        loadMore: (@MainActor () async throws -> Void)?,
+        events: Events
+    ) {
+        failedRequest = nil
+        countAsked = nil
+        guard isEndInView, let loadMore else { return }
+        ask(loadMore: loadMore, events: events)
+    }
+
     /// Asks again where the end is in view, no request failed and the content holds more than it did as the last
     /// request began; never where it holds as many or fewer, so a row that comes and goes around each request can't
     /// make it ask in a loop.
@@ -102,6 +135,7 @@ final class TemplatePager {
     /// Where no request is running, writes one and runs it in a task of its own; when it returns, asks again where the
     /// content then holds more than it did as the request began and the end is still in view; when it fails, notes
     /// it and writes it.
+    @discardableResult
     private func ask<Events: TemplateEvents>(
         loadMore: @escaping @MainActor () async throws -> Void,
         events: Events

@@ -39,8 +39,9 @@ import SwiftUI
 /// for more as the end of the cards comes into view, and again while the end is still in view once the grid holds more
 /// cards than it did as the request began, whatever added them, as a short page leaves it; where it holds no more, it
 /// waits until the end comes into view again. Where a request throws, Try Again takes the progress indicator's place
-/// after the last card and the grid asks nothing more until people tap it, or until it holds more cards than it did
-/// as the request failed, as after a refresh. Pass nil once there's no more, and the `end` row shows.
+/// after the last card and the grid asks nothing more until people tap it, pull to refresh, however many cards the
+/// refresh brings, or the grid holds more cards than it did as the request began or failed. Pass nil once there's no
+/// more, and the `end` row shows.
 ///
 /// VoiceOver reads the template as a container: the filters, the modules, each a group of its own, the header, the
 /// cards in reading order with each full-width row in its place, Try Again or the end row, then the bar. As a request
@@ -73,6 +74,7 @@ public struct GridTemplate<
 
     @State private var pager = TemplatePager()
     @State private var modulesSeen = GridTemplateModulesSeen()
+    @EnvironmentLog private var log
 
     /// Creates a grid.
     ///
@@ -120,7 +122,11 @@ public struct GridTemplate<
 
     /// The grid.
     public var body: some View {
-        TemplateFrame(GridTemplateEvents.self, phase: phase, refresh: refresh) { arrangement in
+        TemplateFrame(
+            GridTemplateEvents.self,
+            phase: phase,
+            refresh: pager.refreshAction(running: refresh, loadMore: loadMore, events: GridTemplateEvents(log: log))
+        ) { arrangement in
             GridTemplateCards(
                 arrangement: arrangement,
                 loadMore: loadMore,

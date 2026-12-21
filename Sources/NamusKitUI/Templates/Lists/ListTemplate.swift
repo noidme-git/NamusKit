@@ -44,10 +44,10 @@ import SwiftUI
 /// `loadMore`, the template asks for more as the end of the rows comes into view, and again while the end is still in
 /// view once the list holds more rows than it did as the request began, whatever added them, as a short page leaves
 /// it; where it holds no more, it waits until the end comes into view again. Where a request throws, Try Again takes
-/// the progress indicator's place after the last row and the list asks nothing more until people tap it, or until it
-/// holds more rows than it did as the request failed, as after a refresh. Pass nil once there's no more, and the `end`
-/// row shows. A section's header and footer line up with its rows. Swipe actions and context menus are the rows'
-/// own, as in any `List`.
+/// the progress indicator's place after the last row and the list asks nothing more until people tap it, pull to
+/// refresh, however many rows the refresh brings, or the list holds more rows than it did as the request began or
+/// failed. Pass nil once there's no more, and the `end` row shows. A section's header and footer line up with its
+/// rows. Swipe actions and context menus are the rows' own, as in any `List`.
 ///
 /// VoiceOver reads the template as a container: the filters, the rows in order, Try Again or the end row, then the
 /// bar; on a wide screen the rows' column, then the summary's. At accessibility text sizes the filters and the summary
@@ -82,6 +82,7 @@ public struct ListTemplate<
     private let end: End
 
     @State private var pager = TemplatePager()
+    @EnvironmentLog private var log
 
     /// Creates a list whose rows people don't choose.
     ///
@@ -222,7 +223,11 @@ public struct ListTemplate<
 
     /// The list.
     public var body: some View {
-        TemplateFrame(ListTemplateEvents.self, phase: phase, refresh: refresh) { arrangement in
+        TemplateFrame(
+            ListTemplateEvents.self,
+            phase: phase,
+            refresh: pager.refreshAction(running: refresh, loadMore: loadMore, events: ListTemplateEvents(log: log))
+        ) { arrangement in
             TemplateColumns(arrangement, sideEdge: .trailing) { column in
                 ListTemplateRows(
                     column: column,
