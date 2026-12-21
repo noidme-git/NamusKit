@@ -31,7 +31,7 @@ import SwiftUI
 /// - Made of: a ``SectionHeader``, a ``FactRow`` for each fact shown, ``Separator``s between them, on the card
 ///   `surface(_:)`; in a ``ProfileSection``, an ``ExpandableText`` before the facts and a button in the
 ///   ``SecondaryButtonStyle`` after them.
-/// - Used by: ``ProfileSection``, and an app's product details, profiles and listings.
+/// - Used by: ``ProfileSection``, ``ProductDeclarations``, and an app's product details, profiles and listings.
 public struct FactList: View {
     private let title: Text
     private let facts: [Fact]

@@ -88,7 +88,7 @@ extension AccessibilityCoverageTests {
             .element(FactRowLook.accessibility)
         case .factRowConcealed:
             .element(ConcealedLook.coverAccessibility(label: Text(ConcealedLook.hidden)))
-        case .factList, .factListCollapsed:
+        case .factList, .factListCollapsed, .productDeclarations:
             .element(FactRowLook.accessibility)
         case .locationLine:
             .control(name: LocationLineLook.accessibility(.set), target: ButtonChromeLook.labelAccessibility)
