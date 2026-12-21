@@ -91,12 +91,13 @@ enum CartRowLook {
         return price.amount < previous.amount ? .dropped(from: previous) : .rose(from: previous)
     }
 
-    /// What VoiceOver hears of the row: a group whose parts keep their own elements, in the order drawn: the words,
-    /// the stepper, then each button.
+    /// What VoiceOver hears of the row: a group whose parts keep their own elements: the words, then the checkbox
+    /// where there is one, then, in the order drawn, the stepper and each button.
     static let rowAccessibility = ViewAccessibility(element: .container)
 
-    /// What VoiceOver hears of the row's words: one element, read as drawn. The buttons after them are their own.
-    static let wordsAccessibility = ViewAccessibility(element: .combined)
+    /// What VoiceOver hears of the row's words: one element, read as drawn, before the row's other parts, whatever
+    /// is drawn beside them. The controls after them are their own.
+    static let wordsAccessibility = ViewAccessibility(element: .combined, sortPriority: 2)
 
     /// What VoiceOver hears of the photo, whose load is at `stage`: nothing, since the name says what it is, unless
     /// its load failed, where its "Couldn't load" button, which tries again, stays an element of its own, read after
@@ -197,9 +198,9 @@ enum CartRowLook {
 }
 
 /// What a cart's row writes to the log, under "ui.cart-row": a person saving a line for later, moving it to the cart,
-/// removing it, or choosing it or unchoosing it among an order's lines, with the line's identifier redacted; a line
-/// shown that can't be bought, and a price shown that changed. Never the product's name, its options, its price or its
-/// identifier as it is; its stepper writes the quantity's changes.
+/// removing it, or choosing it or unchoosing it, in the cart or among an order's lines, with the line's identifier
+/// redacted; a line shown that can't be bought, and a price shown that changed. Never the product's name, its options,
+/// its price or its identifier as it is; its stepper writes the quantity's changes.
 struct CartRowEvents {
     private let log: Log
 
@@ -226,7 +227,8 @@ struct CartRowEvents {
         log.info("removed item=\(redacted: id)")
     }
 
-    /// A person chose the line `id` among an order's lines, or unchose it: `isOn`, whether it's chosen now.
+    /// A person chose the line `id`, in the cart or among an order's lines, or unchose it: `isOn`, whether it's chosen
+    /// now.
     func chosen(isOn: Bool, id: String) {
         log.info("chosen isOn=\(isOn) item=\(redacted: id)")
     }
