@@ -20,10 +20,11 @@ import SwiftUI
 /// colour in the last hour, as a countdown does; once the cut-off passes, that line goes, and the app updates the
 /// estimate. Without the app's words for the cut-off, the time left would say nothing, so it doesn't show. An option
 /// that can't be delivered shows the app's words for it and its notes in the warning's colour, after a warning symbol,
-/// so it shows by more than its colour. The kit works out none of it, so a line never claims a day, a fee or a deadline
-/// the app didn't give. On an order's row, the app's words take a tone of its choosing with `textTone(_:)`, such as
-/// success for "Arriving tomorrow". The parts wrap onto more lines where the width runs out, and every line starts at
-/// the leading edge, so it mirrors right to left.
+/// so it shows by more than its colour. An option it can deliver leaves its notes out, as they aren't part of the
+/// promise: show them beside the line, or use ``DeliveryCheck``, which shows them either way. The kit works out none
+/// of it, so a line never claims a day, a fee or a deadline the app didn't give. On an order's row, the app's words
+/// take a tone of its choosing with `textTone(_:)`, such as success for "Arriving tomorrow". The parts wrap onto more
+/// lines where the width runs out, and every line starts at the leading edge, so it mirrors right to left.
 ///
 /// VoiceOver reads the line as one element, its words in the order drawn: "Standard delivery, Wednesday, 2 December,
 /// Order in the next, 3 hours, 20 minutes, Express delivery, Tomorrow, 60 Indian rupees". The time left reads as it is

@@ -160,6 +160,16 @@ struct DeliveryPromiseLineTests {
         #expect(Self.reading(cannot, alternative: nil).spokenGivenLabel == "Standard delivery")
     }
 
+    @Test("A deliverable option's notes are neither drawn nor read: the line shows notes only where it can't deliver")
+    func deliverableNotesLeftOut() throws {
+        var noted = Self.standard
+        noted.notes = [Text(verbatim: "Leave it with a neighbour")]
+        #expect(Self.reading(noted, alternative: nil) == Self.reading(alternative: nil))
+        let drawnNoted = try Self.drawn(Self.face(noted, alternative: nil))
+        let drawnPlain = try Self.drawn(Self.face(alternative: nil))
+        #expect(drawnNoted.height == drawnPlain.height)
+    }
+
     /// What `view` writes under the line's own category as it's drawn: its countdown writes its own.
     static func written(drawing view: some View) -> [LogCoverageTests.Written] {
         let log = ComponentLog()
