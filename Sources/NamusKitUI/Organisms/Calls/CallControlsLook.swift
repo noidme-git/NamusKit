@@ -21,7 +21,7 @@ enum CallControlsLook {
         case .mute: Face(title: muteWords, systemImage: "mic.slash.fill")
         case .speaker: Face(title: speakerWords, systemImage: "speaker.wave.2.fill")
         case .camera: Face(title: KitWords.camera, systemImage: "video.fill")
-        case .flipCamera: Face(title: flipWords, systemImage: "arrow.triangle.2.circlepath.camera.fill")
+        case .flipCamera: Face(title: KitWords.flip, systemImage: "arrow.triangle.2.circlepath.camera.fill")
         case .addParticipant: Face(title: addPeopleWords, systemImage: "person.badge.plus")
         case .callAgain: Face(title: callAgainWords, systemImage: "phone.fill")
         case .close: Face(title: KitWords.close, systemImage: "xmark")
@@ -132,18 +132,6 @@ enum CallControlsLook {
             comment: """
                 The word under a call's toggle that puts its sound on the device's loudspeaker, and VoiceOver's name \
                 for it: the loudspeaker, never a person speaking.
-                """
-        )
-    }
-
-    /// "Flip".
-    private static var flipWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Flip",
-            bundle: #bundle,
-            comment: """
-                The word under a call's button that switches between the front and back cameras, and VoiceOver's \
-                name for it.
                 """
         )
     }

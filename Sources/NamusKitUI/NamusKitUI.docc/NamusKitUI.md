@@ -620,6 +620,7 @@ it's made of and what uses it.
 - ``MediaMosaic``
 - ``MediaGrid``
 - ``ThumbnailStrip``
+- ``CaptureControls``
 
 ### Organisms: calls
 

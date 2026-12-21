@@ -4,7 +4,8 @@ import SwiftUI
 /// with its progress, and disabled; pages with dots or segments; a photo's or a video's thumbnail, ready, moving, view
 /// once and opened; a video's controls, paused and failed; a photo to zoom; a product's gallery; photos full screen,
 /// with their bars, and a view-once photo alone; albums of three and of six; a conversation's photos and videos by
-/// month, opening or selecting; and its latest under a heading that counts them all, with See all.
+/// month, opening or selecting; its latest under a heading that counts them all, with See all; and a camera's controls,
+/// ready and recording.
 enum MediaSample: String, CaseIterable {
     case shutterButton
     case shutterButtonRecording
@@ -27,6 +28,8 @@ enum MediaSample: String, CaseIterable {
     case mediaGrid
     case mediaGridSelecting
     case thumbnailStrip
+    case captureControls
+    case captureControlsRecording
 }
 
 /// One of the media samples, drawn over a stand-in for the camera's preview, with the theme above it.
@@ -98,6 +101,12 @@ struct MediaSampleView: View {
                 onSeeAll: {}
             )
             .frame(width: Self.width + 80)
+        case .captureControls:
+            CaptureSample(isRecording: false)
+                .frame(width: Self.width + 80, height: (Self.width + 80) * 16 / 9)
+        case .captureControlsRecording:
+            CaptureSample(isRecording: true)
+                .frame(width: Self.width + 80, height: (Self.width + 80) * 16 / 9)
         }
     }
 
@@ -186,6 +195,36 @@ struct MediaSampleView: View {
     private func thumbnail(_ thumbnail: MediaThumbnail) -> some View {
         thumbnail
             .frame(width: Self.width, height: Self.width * 3 / 4)
+    }
+}
+
+/// A camera's controls over a stand-in for its preview, with the flash on automatic, close and flip: ready with the
+/// last three captures, or recording, 12 seconds in, fixed when it first appears so the time runs on rather than
+/// starting again. The recording and the flash are held as an app's state holds them.
+private struct CaptureSample: View {
+    @State private var isRecording: Bool
+    @State private var flash = FlashMode.automatic
+    @State private var start = Date.now.addingTimeInterval(-12)
+
+    init(isRecording: Bool) {
+        _isRecording = State(initialValue: isRecording)
+    }
+
+    var body: some View {
+        CaptureControls(
+            isRecording: $isRecording,
+            recordingStartedAt: isRecording ? start : nil,
+            recordingProgress: isRecording ? 0.2 : nil,
+            flash: $flash,
+            recent: isRecording ? [] : MediaSampleView.album(3),
+            onPhoto: {},
+            onVideoStart: { start = .now },
+            onVideoStop: {},
+            onFlip: {},
+            onOpenRecent: { _ in },
+            onClose: {},
+            preview: { MediaBackdrop { Color.clear } }
+        )
     }
 }
 

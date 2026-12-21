@@ -220,4 +220,45 @@ extension LogCoverageTests {
         ThumbnailStripLook.seeAll(events: events) {}
         return [Written(.info, "thumbnailTapped index=0"), Written(.info, "seeAllTapped")]
     }
+
+    /// Draws ``CaptureControls`` over a preview of the app's text, with a capture named by it, then hides them as an
+    /// app does; moves the flash on, and closes, flips and opens the capture through the seams its buttons and row
+    /// call; and returns what it writes. Its shutter, buttons and capture write their own.
+    static func driveCaptureControls(_ log: Log) -> [Written] {
+        let items = [GalleryItem(id: appText, image: ImageReference(id: appText))]
+        let flash = HeldValue(FlashMode.off)
+        func controls(isShown: Bool) -> some View {
+            Shown(isShown: isShown) {
+                CaptureControls(
+                    isRecording: .constant(false),
+                    flash: flash.binding,
+                    recent: items,
+                    onPhoto: {},
+                    onVideoStart: {},
+                    onVideoStop: {},
+                    onFlip: {},
+                    onOpenRecent: { _ in },
+                    onClose: {},
+                    preview: { Text(verbatim: appText) }
+                )
+                .frame(width: 390, height: 700)
+                .log(log)
+            }
+        }
+        let stage = Stage(controls(isShown: true))
+        stage.show(controls(isShown: false))
+        let events = CaptureControlsEvents(log: log)
+        CaptureControlsLook.cycleFlash(flash.binding, events: events)
+        CaptureControlsLook.close(events: events) {}
+        CaptureControlsLook.flip(events: events) {}
+        CaptureControlsLook.openRecent(0, events: events) { _ in }
+        return [
+            Written(.notice, "shown"),
+            Written(.notice, "dismissed"),
+            Written(.info, "flashChosen mode=on"),
+            Written(.info, "closeTapped"),
+            Written(.info, "flipTapped"),
+            Written(.info, "recentOpened index=0")
+        ]
+    }
 }

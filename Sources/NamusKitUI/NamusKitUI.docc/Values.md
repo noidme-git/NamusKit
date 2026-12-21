@@ -184,6 +184,7 @@ they change.
 - ``PlaybackState``
 - ``TransferState``
 - ``RecordingPhase``
+- ``FlashMode``
 - ``GalleryItem``
 - ``MediaViewerItem``
 

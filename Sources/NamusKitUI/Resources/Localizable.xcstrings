@@ -6055,8 +6055,37 @@
         }
       }
     },
+    "Flash" : {
+      "comment" : "VoiceOver's name for the button over a camera's preview that sets when the camera's flash fires: a noun, the flash. Its mode, on, off or automatic, is read after it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flash"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "फ़्लैश"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஃபிளாஷ்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఫ్లాష్"
+          }
+        }
+      }
+    },
     "Flip" : {
-      "comment" : "The word under a call's button that switches between the front and back cameras, and VoiceOver's name for it.",
+      "comment" : "The word under a call's button that switches between the front and back cameras, and VoiceOver's name for it; and VoiceOver's name for the same button over a camera's preview, beside its shutter.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14111,6 +14140,93 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "విస్తరించబడింది"
+          }
+        }
+      }
+    },
+    "flash-mode.automatic" : {
+      "comment" : "Read by VoiceOver after Flash, on a camera's flash button: the camera fires the flash when the light is low. Short for automatic.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ऑटो"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தானியங்கு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఆటో"
+          }
+        }
+      }
+    },
+    "flash-mode.off" : {
+      "comment" : "Read by VoiceOver after Flash, on a camera's flash button: the flash never fires.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "बंद"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஆஃப்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఆఫ్"
+          }
+        }
+      }
+    },
+    "flash-mode.on" : {
+      "comment" : "Read by VoiceOver after Flash, on a camera's flash button: the flash fires for every photo.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "चालू"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஆன்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఆన్"
           }
         }
       }

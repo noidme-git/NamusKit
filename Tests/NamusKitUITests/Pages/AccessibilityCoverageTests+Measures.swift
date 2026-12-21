@@ -139,7 +139,18 @@ extension AccessibilityCoverageTests {
                     isSelected: false
                 )
             )
+        case .captureControls, .captureControlsRecording:
+            captureReading(isRecording: sample == .captureControlsRecording)
         }
+    }
+
+    /// What VoiceOver gets from a camera's controls: each part its own, in the order laid out, Close, Flash with its
+    /// mode, the time recorded, the captures, then the shutter, read as a camera's, and Flip.
+    private static func captureReading(isRecording: Bool) -> Reading {
+        .control(
+            name: ShutterButtonLook.accessibility(isRecording: isRecording, isEnabled: true),
+            target: ButtonChromeLook.labelAccessibility
+        )
     }
 
     /// What VoiceOver gets from one of the media thumbnail samples: one button, or once a view-once item is opened, an

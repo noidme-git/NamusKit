@@ -31,6 +31,7 @@ import SwiftUI
 /// - Made of: a `Button` labelled by its name and an ``Icon`` of its symbol, in the style's surface or colours from the
 ///   theme.
 /// - Used by: ``AnswerCard``'s Comment,
+///   ``CaptureControls``' close, flash and flip,
 ///   ``CollectionCard``,
 ///   ``Banner``'s close button, ``Bubble``'s Try Again, ``LinkCard``, ``MediaControls``, ``MediaViewer``,
 ///   ``NumberPad``'s delete and biometrics keys, ``SwipeActionBar``'s buttons, ``DecoratedAvatar``'s edit button,

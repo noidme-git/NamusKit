@@ -29,7 +29,7 @@ extension LogCoverageTests {
     }
 
     /// What one of the media samples writes.
-    static func mediaDuty(of sample: MediaSample) -> Duty {
+    static func mediaDuty(of sample: MediaSample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .shutterButton, .shutterButtonRecording, .shutterButtonDisabled: .writes(.shutterButton)
         case .carousel, .carouselSegments: .writes(.carousel)
@@ -43,6 +43,7 @@ extension LogCoverageTests {
         case .mediaMosaic, .mediaMosaicThree: .writes(.mediaMosaic)
         case .mediaGrid, .mediaGridSelecting: .writes(.mediaGrid)
         case .thumbnailStrip: .writes(.thumbnailStrip)
+        case .captureControls, .captureControlsRecording: .writes(.captureControls)
         }
     }
 

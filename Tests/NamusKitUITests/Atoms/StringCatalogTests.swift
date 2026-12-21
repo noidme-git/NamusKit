@@ -4,7 +4,7 @@ import Testing
 
 /// The kit's own words: the String Catalog in Sources/NamusKitUI/Resources, read as source, and the strings a build
 /// compiled from it.
-struct StringCatalogTests {
+struct StringCatalogTests { // swiftlint:disable:this type_body_length - a line for the kit's words, which grow with it
     /// The words the kit's views look up: English is the key, except for the words in ``keyedWords``.
     static let kitWords: Set<String> = Set(keyedWords.keys).union([
         "Close", "More than %lld", "%lld+",
@@ -168,7 +168,9 @@ struct StringCatalogTests {
         // A row of photos and videos under a heading.
         "See all",
         // A card of a collection of saved things.
-        "%lld items", "Shared", "Private", "Share", "Share %@"
+        "%lld items", "Shared", "Private", "Share", "Share %@",
+        // The flash over a camera's preview.
+        "Flash"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
@@ -265,7 +267,9 @@ struct StringCatalogTests {
         // hidden controls back, such as a video call's.
         "call-template.return-to-call": "Return to call", "template-stage.show-controls": "Show controls",
         // A live location's line saying when it last moved: the offline bar's "Updated" says when content was fetched.
-        "location-card.updated %@": "Updated %@"
+        "location-card.updated %@": "Updated %@",
+        // A camera's flash modes, read after "Flash": "On" and "Off" alone say nothing of what they're about.
+        "flash-mode.off": "Off", "flash-mode.on": "On", "flash-mode.automatic": "Auto"
     ]
 
     let catalog: StringCatalog
