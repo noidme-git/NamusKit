@@ -6316,13 +6316,13 @@
         }
       }
     },
-    "Hide From Others" : {
+    "Hide from Others" : {
       "comment" : "A menu item on a photo on a person's profile: other people no longer see it.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hide From Others"
+            "value" : "Hide from Others"
           }
         },
         "hi" : {

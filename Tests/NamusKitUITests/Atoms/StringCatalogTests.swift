@@ -154,7 +154,7 @@ struct StringCatalogTests {
         // A list of completions floating by a field.
         "%lld suggestions",
         // A grid of a person's own photos.
-        "Make Main Photo", "Move Earlier", "Move Later", "Hide From Others", "Show to Others", "Add Photo",
+        "Make Main Photo", "Move Earlier", "Move Later", "Hide from Others", "Show to Others", "Add Photo",
         "Hidden from others",
         // A list of offers on an order.
         "View terms",
