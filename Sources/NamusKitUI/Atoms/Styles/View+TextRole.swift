@@ -39,6 +39,7 @@ extension View {
     ///   ``StatusTimeline``, ``StepProgress``, ``StockStatusText``, ``SwatchPicker``, ``ThemePicker``, ``ThreadRow``,
     ///   ``StoredBalanceRow``,
     ///   ``RailSplit``,
+    ///   ``SheetTemplate``'s title,
     ///   ``Toast``, ``VoiceClipPlayer``, and an app's own text.
     public func textRole(_ role: TextRole) -> some View {
         textLook(role.look)

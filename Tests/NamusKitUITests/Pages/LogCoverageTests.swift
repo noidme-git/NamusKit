@@ -358,6 +358,7 @@ extension LogCoverageTests {
         case .shareCodeTemplate: driveShareCodeTemplate(log)
         case .mediaSendTemplate: driveMediaSendTemplate(log)
         case .placePickerTemplate: drivePlacePickerTemplate(log)
+        case .sheetTemplate: driveSheetTemplate(log)
         case .page: drivePage(log)
         case .tip: driveTip(log)
         }

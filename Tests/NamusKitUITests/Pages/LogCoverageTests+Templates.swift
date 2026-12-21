@@ -25,6 +25,7 @@ extension LogCoverageTests {
         case .shareCodeTemplate: .writes(.shareCodeTemplate)
         case .mediaSendTemplate: .writes(.mediaSendTemplate)
         case .placePickerTemplate: .writes(.placePickerTemplate)
+        case .sheetTemplate: .writes(.sheetTemplate)
         }
     }
     // swiftlint:enable cyclomatic_complexity
@@ -66,8 +67,9 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Draws a ``GridTemplate`` with a module above its cards and no more to ask for, so its end row shows, a phone's
-    /// width, then a tablet's, then offline, then gone.
+    /// Draws a ``GridTemplate`` with a module above its cards a phone's width, then a tablet's, then offline, then
+    /// gone; then one with no more to ask for, so its end row shows, as it's drawn and goes. A lazy stack brings the
+    /// module and the end row into view in no set order, so each has a grid of its own.
     static func driveGridTemplate(_ log: Log) -> [Written] {
         func grid(width: CGFloat, phase: ContentPhase = .loaded, isShown: Bool = true) -> some View {
             Shown(isShown: isShown) {
@@ -76,8 +78,6 @@ extension LogCoverageTests {
                         Text(verbatim: "\(appText) \(card)")
                     }
                 } modules: {
-                    Text(verbatim: appText)
-                } end: {
                     Text(verbatim: appText)
                 }
                 .frame(width: width, height: 640)
@@ -88,13 +88,30 @@ extension LogCoverageTests {
         stage.show(grid(width: 820))
         stage.show(grid(width: 820, phase: .offline(lastUpdated: nil)))
         stage.show(grid(width: 820, isShown: false))
+        // The end row on a grid of its own: lazy rows appear in no set order, so it never races the module.
+        func ended(isShown: Bool) -> some View {
+            Shown(isShown: isShown) {
+                GridTemplate {
+                    Text(verbatim: appText)
+                } end: {
+                    Text(verbatim: appText)
+                }
+                .frame(width: 390, height: 640)
+            }
+            .log(log)
+        }
+        let end = Stage(ended(isShown: true))
+        end.show(ended(isShown: false))
         return [
             Written(.notice, "appeared phase=loaded"),
             Written(.debug, "columns count=2"),
             Written(.debug, "moduleVisible index=0"),
-            Written(.debug, "reachedEnd"),
             Written(.debug, "columns count=4"),
             Written(.notice, "phaseChanged phase=offline"),
+            Written(.notice, "disappeared"),
+            Written(.notice, "appeared phase=loaded"),
+            Written(.debug, "columns count=2"),
+            Written(.debug, "reachedEnd"),
             Written(.notice, "disappeared")
         ]
     }

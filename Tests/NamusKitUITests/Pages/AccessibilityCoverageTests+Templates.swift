@@ -12,6 +12,9 @@ extension AccessibilityCoverageTests {
              .discoveryTemplate, .conversationTemplate, .onboardingTemplate, .lockTemplate, .shareCodeTemplate,
              .mediaSendTemplate, .placePickerTemplate:
             .element(TemplateFrameLook.frame)
+        case .sheetTemplate:
+            // The sheet's chrome, not the frame: a container whose escape closes it.
+            .element(SheetChromeLook.accessibility)
         }
     }
 }

@@ -31,7 +31,7 @@ import SwiftUI
 ///   ``PermissionPrompt``, ``PeoplePicker``, ``ShipmentTimeline``, ``ProductCard``, ``RequestRow``,
 ///   ``Shelf``'s and ``RailSplit``'s lines,
 ///   ``MatchBreakdown``, ``LocationLine``, ``DisclosureRowStyle``, ``PromotionTile``, ``DeliveryPromiseLine`` and
-///   ``RatingPicker``'s words, and ``CheckedField``'s answers.
+///   ``RatingPicker``'s words, ``CheckedField``'s answers, and ``SheetTemplate``'s header.
 struct TextMarkRoom: ViewModifier {
     /// The edges words may meet.
     let edges: Edge.Set

@@ -131,7 +131,7 @@ extension LogCoverageTests {
         let isShowingMore = HeldValue(false)
         func sheet(isShown: Bool) -> some View {
             Shown(isShown: isShown) {
-                FootnoteSheet(explanation: Text(verbatim: appText), isPresented: isShowingMore.binding)
+                FootnoteSheet(explanation: Text(verbatim: appText))
             }
             .log(log)
         }

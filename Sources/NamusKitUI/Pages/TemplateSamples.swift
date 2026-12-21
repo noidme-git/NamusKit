@@ -4,8 +4,8 @@ import SwiftUI
 /// offline; a list with nothing in it; a grid of cards, and loading; a detail screen with its media and sections; a
 /// flow of steps on its second step, with its progress and bar; a contact's info page; a settings page; a form with a
 /// field in error; a search, with results and before anything is typed; an order's outcome; a sign-in; a call; a deck
-/// of cards; a conversation; an onboarding's first page; an app's lock; a code to share; photos about to be sent; and
-/// a place to send.
+/// of cards; a conversation; an onboarding's first page; an app's lock; a code to share; photos about to be sent; a
+/// place to send; and a sheet of choices with its bar.
 enum TemplateSample: String, CaseIterable {
     case listTemplate
     case listTemplateLoading
@@ -30,6 +30,7 @@ enum TemplateSample: String, CaseIterable {
     case shareCodeTemplate
     case mediaSendTemplate
     case placePickerTemplate
+    case sheetTemplate
 }
 
 /// The fields of the form sample.
@@ -133,6 +134,16 @@ struct TemplateSampleView: View {
         case .onboardingTemplate, .lockTemplate, .shareCodeTemplate, .mediaSendTemplate, .placePickerTemplate:
             utilitySample
                 .frame(width: Self.width, height: Self.height)
+        case .sheetTemplate:
+            SheetTemplate(String("Delivery options")) {
+                VStack(alignment: .leading) {
+                    ListRow(Text(verbatim: "Standard"), subtitle: Text(verbatim: "Arrives Thursday"))
+                    ListRow(Text(verbatim: "Express"), subtitle: Text(verbatim: "Arrives tomorrow"))
+                }
+            } bar: {
+                ActionBar(primary: BarAction(Text(verbatim: "Choose")) {})
+            }
+            .frame(width: Self.width, height: Self.height)
         }
     }
 
@@ -218,7 +229,7 @@ struct TemplateSampleView: View {
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .outcomeTemplate, .signInTemplate,
              .callTemplate, .discoveryTemplate, .conversationTemplate, .onboardingTemplate, .lockTemplate,
-             .shareCodeTemplate, .mediaSendTemplate, .placePickerTemplate:
+             .shareCodeTemplate, .mediaSendTemplate, .placePickerTemplate, .sheetTemplate:
             // Drawn by the body itself, as a screen or as a utility.
             EmptyView()
         }
@@ -329,7 +340,7 @@ extension TemplateSampleView {
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
              .formTemplate, .searchTemplate, .searchTemplateIdle, .onboardingTemplate, .lockTemplate,
-             .shareCodeTemplate, .mediaSendTemplate, .placePickerTemplate:
+             .shareCodeTemplate, .mediaSendTemplate, .placePickerTemplate, .sheetTemplate:
             // Drawn by the body itself, as a page or as a utility.
             EmptyView()
         }
@@ -435,7 +446,7 @@ extension TemplateSampleView {
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
              .formTemplate, .searchTemplate, .searchTemplateIdle, .outcomeTemplate, .signInTemplate, .callTemplate,
-             .discoveryTemplate, .conversationTemplate:
+             .discoveryTemplate, .conversationTemplate, .sheetTemplate:
             // Drawn by the body itself, as a page or as a screen.
             EmptyView()
         }

@@ -37,8 +37,9 @@ for one purpose: ``OutcomeTemplate`` says how something people asked for went, b
 ``DiscoveryTemplate`` lays out a deck of cards people swipe through, ``ConversationTemplate`` keeps a
 conversation's timeline at its newest item, ``OnboardingTemplate`` pages through what an app shows people before
 they start, ``LockTemplate`` covers an app while it's locked, ``ShareCodeTemplate`` shares a code to scan and its
-link, ``MediaSendTemplate`` lays out photos and videos full screen with a caption before they're sent, and
-``PlacePickerTemplate`` lays out the app's map over a panel of places to send.
+link, ``MediaSendTemplate`` lays out photos and videos full screen with a caption before they're sent,
+``PlacePickerTemplate`` lays out the app's map over a panel of places to send, and ``SheetTemplate`` draws a sheet
+over the screen with a title, Close and a bar, at the ``SheetDetent``s the app chooses.
 
 The components write what people do with them, what they show and what fails to NamusKitCore's `Log`, once an app
 gives them one with `log(_:)`, and never the text the app gave them. See <doc:Logging>.
@@ -731,3 +732,8 @@ it's made of and what uses it.
 - ``DiscoveryTemplate``
 - ``MediaSendTemplate``
 - ``MediaSendProxy``
+
+### Templates: sheets
+
+- ``SheetTemplate``
+- ``SheetDetent``
