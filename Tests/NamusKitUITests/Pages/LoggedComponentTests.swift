@@ -196,7 +196,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case productCard
     /// ``CartRow``: saved for later, moved to the cart and removed, its options tapped to change them, or chosen, in
     /// the cart or among an order's lines; a line that can't be bought, a changed price, what stops a line being
-    /// ordered.
+    /// ordered, the app's words about its limit.
     case cartRow
     /// ``VariantPicker``: options chosen and cleared, unavailable ones, the size chart, and what's missing.
     case variantPicker

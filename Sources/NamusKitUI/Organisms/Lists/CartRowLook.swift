@@ -200,7 +200,7 @@ enum CartRowLook {
 /// What a cart's row writes to the log, under "ui.cart-row": a person saving a line for later, moving it to the cart,
 /// removing it, tapping its options to change them, or choosing it or unchoosing it, in the cart or among an order's
 /// lines, with the line's identifier redacted; a line shown that can't be bought, a price shown that changed, and what
-/// stops a line being ordered, once each time it shows.
+/// stops a line being ordered and the app's words about its limit, each once each time it shows.
 /// Never the product's name, its options, its price or its identifier as it is; its stepper writes the quantity's
 /// changes.
 struct CartRowEvents {
@@ -257,6 +257,11 @@ struct CartRowEvents {
     /// A line shows what stops it being ordered as it is; never the app's words.
     func issueShown() {
         log.debug("issueShown")
+    }
+
+    /// A line in the cart shows the app's words about its limit, its quantity at the limit; never the words.
+    func limitShown() {
+        log.debug("limitShown")
     }
 }
 

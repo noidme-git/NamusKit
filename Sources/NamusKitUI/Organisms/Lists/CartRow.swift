@@ -18,7 +18,9 @@ import SwiftUI
 /// In the cart a
 /// ``QuantityStepper`` sets how many, from one to the line's limit or the stock left, whose trash removes the line at
 /// one; a line that can't be bought shows no stepper. The app keeps its quantity within that range: one above it, as
-/// when the stock falls, shows as the app holds it, with the plus disabled, so the person can bring it down. Saved for
+/// when the stock falls, shows as the app holds it, with the plus disabled, so the person can bring it down. Once the
+/// quantity is at the line's limit, or the app holds it above, the app's words about that limit, such as "Up to 4 per
+/// order", show under the controls, where the app gives them. Saved for
 /// later, "Move to cart" takes the stepper's place while it can be bought. "Save for later", where the app offers it,
 /// and "Remove" follow. Where the app lets people choose lines in the cart, such as to buy some of them now, a checkbox
 /// beside the photo, at the row's leading edge, chooses the line or unchooses it, and the stepper and the buttons go on
@@ -44,7 +46,8 @@ import SwiftUI
 /// - States: on sale, few left, out of stock or not sold here, price changed, updating (the stepper waits), saved for
 ///   later; with or without marks, who provides it, a delivery, words before the original price and an offers note;
 ///   in the cart, chosen or not, where the app lets people choose, and with options people can change, where
-///   the app lets them; while choosing, chosen or not, or not to be chosen, with the app's reason; in a summary, with
+///   the app lets them, and at the line's limit, with the app's words about it; while choosing, chosen or not, or not
+///   to be chosen, with the app's reason; in a summary, with
 ///   how many; with or without what stops the line being ordered, but while choosing.
 /// - Interactions: the stepper sets how many; the buttons save the line for later, move it to the cart or remove it;
 ///   in the cart, the checkbox chooses the line or unchooses it, and the options' chip asks the app to show the
@@ -55,7 +58,9 @@ import SwiftUI
 /// never counting down, then, in the cart, the checkbox where there is one, a
 /// toggle named by the line's title, selected while the line is chosen, then the options' chip where there is one, a
 /// button named by the options that says it changes them, then the stepper, as its own adjustable element, then "Save
-/// for later" or "Move to cart", and "Remove", each a button of its own, which Voice Control answers to by name.
+/// for later" or "Move to cart", and "Remove", each a button of its own, which Voice Control answers to by name, then
+/// the limit note, where it shows, the app's words as one element: VoiceOver moves to it as it comes to show, once,
+/// since the kit can't speak the app's words, and never as a row appears with it.
 /// The photo is left out, since the name says what it is, unless it failed to load: then its "Couldn't load" button,
 /// which tries again, is read after the row's controls. While choosing, VoiceOver reads the row as one button, by its
 /// words, selected while the line is chosen, which activating chooses or unchooses; a line that can't be chosen reads
@@ -69,9 +74,9 @@ import SwiftUI
 /// removing it or tapping its options to change them, or choosing it or unchoosing it, in the cart or among an order's
 /// lines, with whether it's chosen now, each with its identifier redacted; at
 /// warning, a line in the cart, saved or in a summary that shows and can't be bought; at debug, a price shown that
-/// changed, the way it went, and what stops the line being ordered, once each time it shows. Never the line's words,
-/// its price or its identifier as it is. Its parts write
-/// their own: the stepper each change of the quantity, the photo its loads, the delivery what it shows.
+/// changed, the way it went, and what stops the line being ordered and the limit note, each once each time it shows.
+/// Never the line's words, its price or its identifier as it is. Its parts write their own: the stepper each change of
+/// the quantity, the photo its loads, the delivery what it shows.
 ///
 /// Don't use it for a product people haven't put in the cart: that's a ``ProductCard``.
 ///
@@ -79,7 +84,8 @@ import SwiftUI
 ///   ``CaptionLabelStyle`` with an ``Icon``, in a ``FlowStack``, a compact ``DeliveryPromiseLine``, a ``PriceLabel``, a
 ///   ``StockStatusText``, the offers note, the price's change and what stops the line being ordered in the
 ///   ``CaptionLabelStyle`` with an ``Icon``, a ``QuantityStepper`` and buttons in the
-///   ``TextButtonStyle``, in a ``FlowStack``, on the card's surface; in the cart, a ``SelectionMark`` of the checkbox
+///   ``TextButtonStyle``, in a ``FlowStack``, the limit note in a text role, on the card's surface; in the cart, a
+///   ``SelectionMark`` of the checkbox
 ///   kind in a button, with the theme's selection haptic, and the options in a ``Chip``'s chrome with an ``Icon``
 ///   after them, as a button; while choosing, ``SwiftUI/View/selectableRow(isSelecting:isSelected:)``; in a summary,
 ///   the kit's word "Quantity" and the number in a text role.
@@ -160,6 +166,8 @@ public struct CartRow: View {
     @EnvironmentLog private var log
     /// Where the photo's load is, as the photo reports it.
     @State private var photoStage = LoadedImageStage.loading
+    /// Whether VoiceOver is on the limit note, moved there as it came to show.
+    @AccessibilityFocusState private var isReadingLimit: Bool
 
     /// The row.
     public var body: some View {
@@ -191,6 +199,10 @@ public struct CartRow: View {
                 if placement.showsControls {
                     controls(range: range, offers: offers, events: events)
                 }
+                if let limitNote = shownLimitNote {
+                    CartRowLimitNote(note: limitNote)
+                        .accessibilityFocused($isReadingLimit)
+                }
             }
         }
         .padding(metrics.padding)
@@ -208,6 +220,19 @@ public struct CartRow: View {
                 events.issueShown()
             }
         }
+        .onChange(of: shownLimitNote != nil, initial: true) { wasShown, isShown in
+            if CartRowLook.limitNoteChanged(wasShown: wasShown, isShown: isShown, events: events) {
+                isReadingLimit = true
+            }
+        }
+    }
+
+    /// The app's words about the line's limit, where they show: in the cart, at the limit or above it.
+    private var shownLimitNote: Text? {
+        guard case .cart(let cart) = placement,
+              CartRowLook.showsLimitNote(line, quantity: cart.quantity.wrappedValue)
+        else { return nil }
+        return line.limitNote
     }
 
     /// `content` as one target that chooses the line, while it can be chosen; as it is otherwise.
