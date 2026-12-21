@@ -264,7 +264,7 @@ extension WebsiteGalleryTests {
         "display.quotaMeterUnlimited", "display.ratingBreakdown", "display.ratingBreakdownEmpty",
         "display.receiptRow", "display.receiptRowMember", "display.productCard", "display.productCardList",
         "display.productCardCompact", "display.productCardSoldOut", "display.productCardLoading",
-        "display.productCardAccessory", "display.cartRow",
+        "display.productCardAccessory", "display.productCardInCart", "display.cartRow",
         "display.cartRowSaved", "display.cartRowOutOfStock", "display.reviewRow", "display.reviewRowReported",
         "display.promotionTile", "display.promotionTileApplied", "display.promotionTileUnavailable",
         "form.formField", "form.formFieldError", "form.formFieldHelp", "form.formFieldMultiline",

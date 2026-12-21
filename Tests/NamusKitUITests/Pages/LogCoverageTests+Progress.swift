@@ -243,7 +243,7 @@ extension LogCoverageTests {
         case .ratingBreakdown, .ratingBreakdownEmpty:
             .writes(.ratingBreakdown)
         case .productCard, .productCardList, .productCardCompact, .productCardSoldOut, .productCardLoading,
-             .productCardAccessory:
+             .productCardAccessory, .productCardInCart:
             .writes(.productCard)
         case .cartRow, .cartRowSaved, .cartRowOutOfStock, .cartRowChoosing:
             .writes(.cartRow)

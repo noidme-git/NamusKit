@@ -30,6 +30,7 @@ enum DisplaySample: String, CaseIterable {
     case productCardSoldOut
     case productCardLoading
     case productCardAccessory
+    case productCardInCart
     case promotionTile
     case promotionTileApplied
     case promotionTileUnavailable
@@ -243,6 +244,10 @@ struct DisplaySampleView: View {
             ProductCardAccessorySample()
                 .frame(width: Self.cardWidth)
                 .imageLoader(loader)
+        case .productCardInCart:
+            ProductCardCartSample()
+                .frame(width: Self.cardWidth)
+                .imageLoader(loader)
         case .promotionTile:
             PromotionTile(
                 Text(verbatim: "Card offers"),
@@ -346,6 +351,23 @@ private struct ProductCardAccessorySample: View {
                 }
                 .toggleStyle(.selectionMark)
             }
+        )
+    }
+}
+
+/// A product's card with two in the cart, whose stepper changes the quantity, and whose plus puts one back once it's
+/// taken out, as an app's state would.
+private struct ProductCardCartSample: View {
+    @State private var quantity = 2
+
+    var body: some View {
+        ProductCard(
+            DisplaySampleView.product,
+            isSaved: .constant(false),
+            cartQuantity: $quantity,
+            onAdd: { quantity = 1 },
+            onExplainSponsored: {},
+            onOpen: {}
         )
     }
 }

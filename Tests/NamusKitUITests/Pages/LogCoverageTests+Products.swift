@@ -4,8 +4,8 @@ import SwiftUI
 
 extension LogCoverageTests {
     /// Draws a ``ProductCard`` for a product named and identified with the app's text, then opens, saves, adds, asks
-    /// why it shows and chooses one of the app's items through the seams its button, its heart, its plus button, its
-    /// menu and VoiceOver's actions call, and returns what it writes.
+    /// why it shows, adds one through its stepper and chooses one of the app's items through the seams its button, its
+    /// heart, its plus button, its stepper, its menu and VoiceOver's actions call, and returns what it writes.
     static func driveProductCard(_ log: Log) -> [Written] {
         let product = ProductSummary(
             id: appText,
@@ -25,6 +25,8 @@ extension LogCoverageTests {
         ProductCardLook.perform(.add, from: .control, with: .init(onAdd: {}), events: events)
         ProductCardLook.perform(.unsave, from: .menu, with: .init(isSaved: isSaved.binding), events: events)
         ProductCardLook.perform(.explain, from: .accessibility, with: .init(onExplain: {}), events: events)
+        let quantity = ProductCardLook.cartQuantity(HeldValue(1).binding, events: events)
+        quantity.wrappedValue = 2
         let items = [MenuAction(id: appText, String(appText)) {}]
         ProductCardLook.run(menuItem: appText, in: items, events: events)
         return [
@@ -34,6 +36,7 @@ extension LogCoverageTests {
             Written(.info, "quickAdded source=control"),
             Written(.info, "saveToggled isOn=false source=menu"),
             Written(.info, "explainTapped source=accessibility"),
+            Written(.info, "quantityChanged direction=up source=control"),
             Written(.info, "menuItemChosen index=0")
         ]
     }

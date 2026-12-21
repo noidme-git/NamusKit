@@ -310,6 +310,9 @@ extension AccessibilityCoverageTests {
         case .productCardAccessory:
             // The app's compare toggle reads after the card, as its own element.
             productCard(offers: [.save, .add, .explain], isSaved: false, menuItems: DisplaySampleView.productMenuItems)
+        case .productCardInCart:
+            // The stepper reads as part of the card: "In cart, 2" and its steps among the card's actions.
+            productCard(offers: [.save, .increaseQuantity, .decreaseQuantity, .explain], isSaved: false, quantity: 2)
         case .promotionTile, .promotionTileApplied, .promotionTileUnavailable:
             // The system reads a card button by its content, the words in the order drawn, "dimmed" while disabled.
             .control(name: nil, target: ButtonChromeLook.labelAccessibility)

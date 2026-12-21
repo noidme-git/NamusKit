@@ -17,6 +17,12 @@ enum ProductCardLook {
         case unsave
         /// Put it in the cart.
         case add
+        /// Put one more of it in the cart: the stepper's plus.
+        case increaseQuantity
+        /// Take one of it out of the cart: the stepper's minus.
+        case decreaseQuantity
+        /// Take it out of the cart: the stepper's minus at one, a trash can.
+        case removeFromCart
         /// Ask why a sponsored product shows.
         case explain
         /// Load the photo again once it failed: VoiceOver's "Try Again", as on every control a photo is drawn in.
@@ -50,9 +56,9 @@ enum ProductCardLook {
         let more: Int
     }
 
-    /// What the card offers, in order: saving or unsaving where the app gives `isSaved`, adding where it `canAdd`, and
-    /// why it shows where it `explains`.
-    static func offers(isSaved: Bool?, canAdd: Bool, explains: Bool) -> [Action] {
+    /// What the card offers, in order: saving or unsaving where the app gives `isSaved`, adding where it `canAdd`, the
+    /// cart's steps while the `cart` holds some, and why it shows where it `explains`.
+    static func offers(isSaved: Bool?, canAdd: Bool, explains: Bool, cart: CartQuantity? = nil) -> [Action] {
         var offers: [Action] = []
         if let isSaved {
             offers.append(isSaved ? .unsave : .save)
@@ -60,6 +66,7 @@ enum ProductCardLook {
         if canAdd {
             offers.append(.add)
         }
+        offers += cart?.steps ?? []
         if explains {
             offers.append(.explain)
         }
@@ -83,16 +90,18 @@ enum ProductCardLook {
     }
 
     /// What VoiceOver hears of the card besides its words, which its button reads, its photo's among them: "Saved" as
-    /// its value while the product `isSaved`, and the `offers` as actions by name, then "Try Again" once the photo, as
-    /// `photo` reads it, failed to load, then the app's `menuItems` by their titles.
+    /// its value while the product `isSaved`, then "In cart" and how many while the cart holds some, `quantity`; the
+    /// `offers` as actions by name, then "Try Again" once the photo, as `photo` reads it, failed to load, then the
+    /// app's `menuItems` by their titles.
     static func accessibility(
         offers: [Action],
         isSaved: Bool?,
+        quantity: Int? = nil,
         photo: LoadedImageReading? = nil,
         menuItems: [MenuAction] = []
     ) -> ViewAccessibility {
         ViewAccessibility(
-            value: isSaved == true ? .kit(saved) : nil,
+            value: value(isSaved: isSaved, quantity: quantity),
             actions: offers.map { ViewAccessibility.NamedAction(.kit(name(of: $0)), runs: Choice.own($0)) }
                 + (photo?.actions(retry: Choice.own(.retry)) ?? [])
                 + menuItems.map { ViewAccessibility.NamedAction(.given($0.title), runs: Choice.menuItem($0.id)) }
@@ -105,6 +114,9 @@ enum ProductCardLook {
         case .save: save
         case .unsave: unsave
         case .add: addToCart
+        case .increaseQuantity: QuantityStepperLook.increaseWords
+        case .decreaseQuantity: QuantityStepperLook.decreaseWords
+        case .removeFromCart: KitWords.removeLine
         case .explain: KitWords.whyThisAd
         case .retry: KitWords.tryAgain
         }
@@ -116,6 +128,9 @@ enum ProductCardLook {
         case .save: "heart"
         case .unsave: "heart.slash"
         case .add: addSymbol
+        case .increaseQuantity: "plus"
+        case .decreaseQuantity: "minus"
+        case .removeFromCart: "trash"
         case .explain: SponsoredMarkLook.explainSymbol
         case .retry: "arrow.clockwise"
         }
@@ -140,16 +155,21 @@ enum ProductCardLook {
         var isSaved: Binding<Bool>?
         /// What adding the product to the cart does.
         var onAdd: (() -> Void)?
+        /// How many of the product the cart holds, which the cart's steps set.
+        var cartQuantity: Binding<Int>?
+        /// Where the product stands in the cart, which decides the steps that run.
+        var cart: CartQuantity?
         /// What asking why a sponsored product shows does.
         var onExplain: (() -> Void)?
         /// What loading the photo again does: the card's own, which the photo writes.
         var onRetry: (() -> Void)?
     }
 
-    /// Runs `action`, chosen from `source`, with the app's `handlers`: saves or unsaves through its binding, or runs
-    /// its add or explain action, written to `events` first, or loads the photo again; nothing for an action the app
-    /// didn't give. Returns the theme's haptic that marks what it did: success as the product goes into the cart; none
-    /// for the rest, as the heart plays its own and a button plays none, nor for an action that didn't run.
+    /// Runs `action`, chosen from `source`, with the app's `handlers`: saves or unsaves through its binding, runs its
+    /// add or explain action, or steps the cart's quantity, written to `events` first, or loads the photo again;
+    /// nothing for an action the app didn't give. Returns the theme's haptic that marks what it did: success as the
+    /// product goes into the cart; none for the rest, as the heart and the stepper play their own and a button plays
+    /// none, nor for an action that didn't run.
     @discardableResult
     static func perform(
         _ action: Action,
@@ -169,6 +189,8 @@ enum ProductCardLook {
             events.quickAdded(source: source)
             onAdd()
             return .success
+        case .increaseQuantity, .decreaseQuantity, .removeFromCart:
+            return step(action, from: source, with: handlers, events: events)
         case .explain:
             guard let onExplain = handlers.onExplain else { return nil }
             events.explainTapped(source: source)
@@ -273,9 +295,9 @@ enum ProductCardLook {
 }
 
 /// What a product card writes to the log, under "ui.product-card": that it appeared, with the product's identifier
-/// redacted, a person opening it, saving or unsaving it, adding it to the cart, and asking why it shows, with how they
-/// chose to, and choosing one of the app's menu items, by its place in the menu. Never the product's name, its price,
-/// its identifier as it is or an item's words.
+/// redacted, a person opening it, saving or unsaving it, adding it to the cart, changing how many the cart holds, and
+/// asking why it shows, with how they chose to, and choosing one of the app's menu items, by its place in the menu.
+/// Never the product's name, its price, its identifier as it is, a quantity or an item's words.
 struct ProductCardEvents {
     private let log: Log
 
@@ -305,6 +327,11 @@ struct ProductCardEvents {
     /// A person put the product in the cart, from `source`.
     func quickAdded(source: ProductCardLook.Source) {
         log.info("quickAdded source=\(public: source.rawValue)")
+    }
+
+    /// A person changed how many of the product the cart holds, one more (`isUp`) or fewer, or none, from `source`.
+    func quantityChanged(isUp: Bool, source: ProductCardLook.Source) {
+        log.info("quantityChanged direction=\(public: isUp ? "up" : "down") source=\(public: source.rawValue)")
     }
 
     /// A person asked why the sponsored product shows, from `source`.

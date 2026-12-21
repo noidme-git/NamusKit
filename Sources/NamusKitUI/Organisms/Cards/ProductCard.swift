@@ -18,11 +18,18 @@ import SwiftUI
 ///
 /// Given an `accessory`, one control of the app's, such as a toggle that adds the product to a comparison, the card
 /// draws it under its words, inside its surface and beside its button, never in it, and the plus button moves to the
-/// accessory's line, at its trailing end. At accessibility sizes the plus goes under the accessory.
+/// accessory's line, at its trailing end. Given `cartQuantity`, the plus button sits there too while the cart holds
+/// none, and once it holds some a ``QuantityStepper`` takes the place of the plus and of "In cart": up to the product's
+/// ``ProductSummary/maximumQuantity``, or the stock left where that's fewer, and its minus at one, a trash can, takes
+/// the product out of the cart. The line keeps its height as one control becomes the other, so a grid stays still. At
+/// accessibility sizes the plus or the stepper goes under the accessory.
 ///
 /// ```swift
 /// ProductCard(product, isSaved: $isSaved, onAdd: { cart.add(product) }, onOpen: { open(product) })
 ///     .productCardStyle(.grid)
+/// ProductCard(product, cartQuantity: $quantity, onAdd: { cart.add(product) }) {
+///     open(product)
+/// }
 /// ProductCard(product, menuItems: [hide]) {
 ///     open(product)
 /// } accessory: {
@@ -32,26 +39,29 @@ import SwiftUI
 /// ```
 ///
 /// - States: on sale, sponsored, highlighted, few left, out of stock or not sold here, with a delivery promise and
-///   notes, saved, in the cart, with the app's control or menu items. While products load, draw cards for placeholder
-///   products with `skeleton(_:)`.
-/// - Interactions: a tap opens it; the heart saves it; the plus adds it; the menu does either, explains a sponsored
-///   one, or runs one of the app's items; VoiceOver's "Try Again" loads a photo that failed.
+///   notes, saved, in the cart, with how many and at the most, the cart updating, with the app's control or menu
+///   items. While products load, draw cards for placeholder products with `skeleton(_:)`.
+/// - Interactions: a tap opens it; the heart saves it; the plus adds it; the stepper adds one, takes one away or
+///   takes it out of the cart; the menu does any of those, explains a sponsored one, or runs one of the app's items;
+///   VoiceOver's "Try Again" loads a photo that failed.
 ///
 /// How it lays out comes from `productCardStyle(_:)`: a tile with its photo across the top in a grid, with one note, a
 /// row with a square photo at the leading edge in a list, with up to three, or a small tile with only the name and the
-/// price in a row. VoiceOver reads the card as one button, its words in the order shown and "Saved" while it is, with
-/// its actions by name: "Save" or "Unsave", "Add to cart", "Why am I seeing this ad?", "Try Again" once its photo
-/// failed to load, as every control a photo is drawn in offers, then the app's items by their titles. The app's
-/// accessory is an element of its own, read after the card. The words wrap at every text size, a list card stacks its
-/// photo over its words at accessibility sizes, and every part starts at the leading edge, so it mirrors in
+/// price in a row. VoiceOver reads the card as one button, its words in the order shown, then "Saved" while it is and
+/// "In cart" and how many while the cart holds some, with its actions by name: "Save" or "Unsave", "Add to cart", or
+/// the stepper's "Increase quantity", "Decrease quantity" and "Remove", "Why am I seeing this ad?", "Try Again" once
+/// its photo failed to load, as every control a photo is drawn in offers, then the app's items by their titles. The
+/// app's accessory is an element of its own, read after the card. The words wrap at every text size, a list card
+/// stacks its photo over its words at accessibility sizes, and every part starts at the leading edge, so it mirrors in
 /// right-to-left languages. It looks the way ``ProductCardTokens`` and the theme say: its spacing and padding, its
 /// photo's shape, how many colours show and the heart's tone.
 ///
 /// It writes to the log under "ui.product-card": at debug, that it appeared, with the product's identifier redacted;
-/// at info, a person opening it, with its identifier redacted, saving or unsaving it, adding it, and asking why it
-/// shows, each with how they chose to, and choosing one of the app's items, by its place in the menu. Never its name,
-/// its price, its identifier as it is or an item's words. Its parts write their own: its photo's loads, the heart's
-/// and the plus button's taps; and the app's accessory writes its own.
+/// at info, a person opening it, with its identifier redacted, saving or unsaving it, adding it, changing how many the
+/// cart holds, up or down, and asking why it shows, each with how they chose to, and choosing one of the app's items,
+/// by its place in the menu. Never its name, its price, its identifier as it is, a quantity or an item's words. Its
+/// parts write their own: its photo's loads, the heart's, the plus button's and the stepper's taps; and the app's
+/// accessory writes its own.
 ///
 /// Don't use it for a product in the cart: that's a ``CartRow``. Don't put a control of your own in its words, where
 /// the card's one button would take its taps: give it as the `accessory`.
@@ -60,25 +70,33 @@ import SwiftUI
 ///   name and the subtitle in text roles, a ``RatingIndicator``, a ``Swatch`` for each colour shown, a ``PriceLabel``,
 ///   a ``StockStatusText``, a ``DeliveryPromiseLine`` and the notes as the highlights are drawn, as one button in the
 ///   ``CardSurfaceButtonStyle`` with a menu that runs the app's ``MenuAction``s, beside a `Toggle` in the
-///   ``SymbolToggleStyle`` on a floating control's surface, an ``IconButton`` with the theme's success haptic, and the
-///   app's accessory.
+///   ``SymbolToggleStyle`` on a floating control's surface, an ``IconButton`` with the theme's success haptic, a
+///   ``QuantityStepper``, and the app's accessory.
 /// - Used by: an app's product grids, search results, wishlists and rows of similar products.
 public struct ProductCard<Accessory: View>: View {
     private let product: ProductSummary
     private let isSaved: Binding<Bool>?
     private let isInCart: Bool
+    private let cartQuantity: Binding<Int>?
+    private let isUpdatingCart: Bool
     private let onAdd: (() -> Void)?
     private let onExplainSponsored: (() -> Void)?
     private let menuItems: [MenuAction]
     private let onOpen: () -> Void
-    private let accessory: Accessory?
+    private let accessory: Accessory
 
     /// Creates a product's card with one control of the app's beside its button, under its words.
     ///
     /// - Parameters:
     ///   - product: What the card shows.
     ///   - isSaved: Whether the person saved the product, which the heart changes; nil, the default, shows no heart.
-    ///   - isInCart: Whether the product is in the cart: "In cart" shows in place of the plus button. False by default.
+    ///   - isInCart: Whether the product is in the cart: "In cart" shows in place of the plus button. False by default;
+    ///     where the app gives `cartQuantity`, the quantity says it.
+    ///   - cartQuantity: How many of the product the cart holds: above none, a ``QuantityStepper`` beside the card's
+    ///     button, under its words, shows it in place of the plus button and "In cart", and changes it; its minus at
+    ///     one sets none, taking it out of the cart. Nil, the default, for a card that shows "In cart" instead.
+    ///   - isUpdatingCart: Whether the app is updating the cart's quantity, such as checking the stock: the plus button
+    ///     and the stepper wait. False by default.
     ///   - onAdd: What the plus button does: put the product in the cart. Nil, the default, shows no plus button.
     ///   - onExplainSponsored: What asking why a sponsored product shows does, from the card's menu and VoiceOver's
     ///     actions; nil, the default, offers no explanation.
@@ -91,44 +109,24 @@ public struct ProductCard<Accessory: View>: View {
         _ product: ProductSummary,
         isSaved: Binding<Bool>? = nil,
         isInCart: Bool = false,
+        cartQuantity: Binding<Int>? = nil,
+        isUpdatingCart: Bool = false,
         onAdd: (() -> Void)? = nil,
         onExplainSponsored: (() -> Void)? = nil,
         menuItems: [MenuAction] = [],
         onOpen: @escaping () -> Void,
         @ViewBuilder accessory: () -> Accessory
     ) {
-        self.init(
-            product: product,
-            isSaved: isSaved,
-            isInCart: isInCart,
-            onAdd: onAdd,
-            onExplainSponsored: onExplainSponsored,
-            menuItems: menuItems,
-            onOpen: onOpen,
-            accessory: accessory()
-        )
-    }
-
-    /// The card with every part the app gave, and its accessory, if any: the one place the stored parts are set, for
-    /// both of its public initializers.
-    init(
-        product: ProductSummary,
-        isSaved: Binding<Bool>?,
-        isInCart: Bool,
-        onAdd: (() -> Void)?,
-        onExplainSponsored: (() -> Void)?,
-        menuItems: [MenuAction],
-        onOpen: @escaping () -> Void,
-        accessory: Accessory?
-    ) {
         self.product = product
         self.isSaved = isSaved
         self.isInCart = isInCart
+        self.cartQuantity = cartQuantity
+        self.isUpdatingCart = isUpdatingCart
         self.onAdd = onAdd
         self.onExplainSponsored = onExplainSponsored
         self.menuItems = menuItems
         self.onOpen = onOpen
-        self.accessory = accessory
+        self.accessory = accessory()
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -147,14 +145,22 @@ public struct ProductCard<Accessory: View>: View {
     public var body: some View {
         let metrics = ProductCardMetrics(theme.components.productCard, in: theme, textScale: textScale)
         let events = ProductCardEvents(log: log)
-        let canAdd = ProductCardLook.canAdd(stock: product.stock, isInCart: isInCart, hasAdd: onAdd != nil)
+        let cart = self.cart
+        // While the app updates the cart, the card offers no adding: the plus button waits, as the stepper does.
+        let canAdd = ProductCardLook.canAdd(
+            stock: product.stock,
+            isInCart: cart.map { $0.quantity > 0 } ?? isInCart,
+            hasAdd: onAdd != nil && !isUpdatingCart
+        )
         ProductCardFootLayout(inset: metrics.padding, leading: footLeading(metrics)) {
-            card(metrics: metrics, events: events, canAdd: canAdd)
+            card(metrics: metrics, events: events, canAdd: canAdd, cart: cart)
             if hasFoot {
-                ProductCardFoot(accessory: accessory, spacing: metrics.spacing, controlHeight: metrics.addRoom) {
-                    if canAdd {
-                        addButton(events: events)
-                    }
+                ProductCardFoot(
+                    accessory: hasAccessory ? accessory : nil,
+                    spacing: metrics.spacing,
+                    controlHeight: metrics.addRoom
+                ) {
+                    cartControl(cart: cart, canAdd: canAdd, events: events)
                 }
             }
         }
@@ -164,10 +170,20 @@ public struct ProductCard<Accessory: View>: View {
         }
     }
 
-    /// Whether the card draws a foot under its words, beside its button: where the app gave an accessory, which the
-    /// plus button joins.
+    /// Whether the card draws a foot under its words, beside its button: where the app gave the cart's quantity or an
+    /// accessory, which the plus button joins.
     private var hasFoot: Bool {
-        accessory != nil
+        cartQuantity != nil || hasAccessory
+    }
+
+    /// Whether the app gave an accessory: a card made without one has nothing to draw there.
+    private var hasAccessory: Bool {
+        Accessory.self != EmptyView.self
+    }
+
+    /// Where the product stands in the cart, where the app gave its quantity.
+    private var cart: ProductCardLook.CartQuantity? {
+        cartQuantity.map { ProductCardLook.CartQuantity($0.wrappedValue, of: product, isUpdating: isUpdatingCart) }
     }
 
     /// Where the foot starts from the card's leading edge: where its words start, past a list card's photo.
@@ -177,15 +193,22 @@ public struct ProductCard<Accessory: View>: View {
 
     /// The card's one button, with its menu, what VoiceOver hears of it, the heart, and the plus button in its corner
     /// where the card has no foot.
-    private func card(metrics: ProductCardMetrics, events: ProductCardEvents, canAdd: Bool) -> some View {
+    private func card(
+        metrics: ProductCardMetrics,
+        events: ProductCardEvents,
+        canAdd: Bool,
+        cart: ProductCardLook.CartQuantity?
+    ) -> some View {
         let offers = ProductCardLook.offers(
             isSaved: isSaved?.wrappedValue,
             canAdd: canAdd,
-            explains: product.isSponsored && onExplainSponsored != nil
+            explains: product.isSponsored && onExplainSponsored != nil,
+            cart: cart
         )
         let accessibility = ProductCardLook.accessibility(
             offers: offers,
             isSaved: isSaved?.wrappedValue,
+            quantity: cart?.quantity,
             photo: LoadedImageReading(photoStage, of: product.image, hasLoader: loader != nil),
             menuItems: menuItems
         )
@@ -258,7 +281,7 @@ public struct ProductCard<Accessory: View>: View {
                 photo
                     .frame(width: metrics.listImageSide, height: metrics.listImageSide)
                     .clipped()
-                ProductCardWords(product: product, metrics: metrics, showsInCart: isInCart, reservesAdd: false)
+                ProductCardWords(product: product, metrics: metrics, showsInCart: showsInCart, reservesAdd: false)
                     .padding(.vertical, metrics.padding)
                     .padding(.trailing, metrics.padding)
                     .padding(.trailing, metrics.trailingRoom(showsSave: isSaved != nil, canAdd: canAdd))
@@ -269,7 +292,7 @@ public struct ProductCard<Accessory: View>: View {
                     .aspectRatio(metrics.imageAspectRatio, contentMode: .fit)
                     .overlay { photo }
                     .clipped()
-                ProductCardWords(product: product, metrics: metrics, showsInCart: isInCart, reservesAdd: canAdd)
+                ProductCardWords(product: product, metrics: metrics, showsInCart: showsInCart, reservesAdd: canAdd)
                     .padding(metrics.padding)
             }
         }
@@ -281,13 +304,39 @@ public struct ProductCard<Accessory: View>: View {
         LoadedImage(product.image, failure: .placeholder, retries: retries)
     }
 
+    /// Whether "In cart" shows after the price: while the product is in the cart, where the app gives no quantity
+    /// for the stepper to show.
+    private var showsInCart: Bool {
+        cartQuantity == nil && isInCart
+    }
+
+    /// The cart's control in the foot: the stepper while the cart holds some, which VoiceOver skips as the card offers
+    /// its steps, else the plus button where the card can add the product.
+    @ViewBuilder
+    private func cartControl(
+        cart: ProductCardLook.CartQuantity?,
+        canAdd: Bool,
+        events: ProductCardEvents
+    ) -> some View {
+        if let cartQuantity, let cart, cart.quantity > 0 {
+            QuantityStepper(
+                value: ProductCardLook.cartQuantity(cartQuantity, events: events),
+                in: cart.range,
+                isUpdating: cart.isUpdating
+            ) {
+                perform(.removeFromCart, from: .control, events: events)
+            }
+            .viewAccessibility(.hidden)
+        } else if canAdd {
+            addButton(events: events)
+        }
+    }
+
     /// The plus button that puts the product in the cart.
     private func addButton(events: ProductCardEvents) -> some View {
-        IconButton(Text(ProductCardLook.addToCart), systemImage: ProductCardLook.addSymbol, style: .primary) {
+        ProductCardAddButton {
             perform(.add, from: .control, events: events)
         }
-        .controlSize(ProductCardLook.addButtonSize)
-        .viewAccessibility(.hidden)
     }
 
     /// Runs `choice`, chosen from `source`: one of the card's own actions, or one of the app's items.
@@ -308,6 +357,8 @@ public struct ProductCard<Accessory: View>: View {
         let handlers = ProductCardLook.Handlers(
             isSaved: isSaved,
             onAdd: onAdd,
+            cartQuantity: cartQuantity,
+            cart: cart,
             onExplain: onExplainSponsored,
             onRetry: { LoadedImageLook.retry(attempt: $retries, events: LoadedImageEvents(log: log)) }
         )

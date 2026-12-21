@@ -60,3 +60,20 @@ struct ProductCardSaveToggle: View {
         }
     }
 }
+
+/// The plus button on a product's card that puts the product in the cart, in the card's corner or its foot.
+/// VoiceOver skips it, as the card offers adding among its actions.
+///
+/// - Used by: ``ProductCard``.
+struct ProductCardAddButton: View {
+    /// What a tap does: the card's add, which writes it and plays the theme's success haptic.
+    let action: () -> Void
+
+    var body: some View {
+        IconButton(Text(ProductCardLook.addToCart), systemImage: ProductCardLook.addSymbol, style: .primary) {
+            action()
+        }
+        .controlSize(ProductCardLook.addButtonSize)
+        .viewAccessibility(.hidden)
+    }
+}

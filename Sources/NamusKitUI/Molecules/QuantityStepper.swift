@@ -32,7 +32,7 @@ import SwiftUI
 /// Don't use it for a value without steps or with a wide range, such as a price: that's a ``RangeSlider`` or a field.
 ///
 /// - Made of: two ``IconButton``s (minus or trash, and plus), the number in a text role, on the theme's field surface.
-/// - Used by: ``CartRow``, and an app's product pages.
+/// - Used by: ``CartRow``, ``ProductCard``, and an app's product pages.
 public struct QuantityStepper: View {
     private let value: Binding<Int>
     private let rules: QuantityStepperRules

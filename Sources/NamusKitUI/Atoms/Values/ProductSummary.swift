@@ -48,6 +48,8 @@ public struct ProductSummary: Sendable, Equatable, Identifiable {
     public var isSponsored: Bool
     /// The colours or patterns it comes in, in order.
     public var swatches: [SwatchFill]
+    /// The most of it one order may hold; the stock left lowers it where that's fewer. A card's stepper stops there.
+    public var maximumQuantity: Int
 
     /// Creates a product summary.
     ///
@@ -66,6 +68,7 @@ public struct ProductSummary: Sendable, Equatable, Identifiable {
     ///   - isSponsored: Whether someone paid for it to be shown. It has no default, so no paid placement goes
     ///     unlabelled by accident.
     ///   - swatches: The colours or patterns it comes in; none by default.
+    ///   - maximumQuantity: The most of it one order may hold; 10 by default.
     public init(
         id: String,
         title: Text,
@@ -79,7 +82,8 @@ public struct ProductSummary: Sendable, Equatable, Identifiable {
         highlights: [Highlight] = [],
         stock: StockStatus = .inStock,
         isSponsored: Bool,
-        swatches: [SwatchFill] = []
+        swatches: [SwatchFill] = [],
+        maximumQuantity: Int = 10
     ) {
         self.id = id
         self.title = title
@@ -94,6 +98,7 @@ public struct ProductSummary: Sendable, Equatable, Identifiable {
         self.stock = stock
         self.isSponsored = isSponsored
         self.swatches = swatches
+        self.maximumQuantity = maximumQuantity
     }
 
     /// The discount to show, from ``originalPrice`` to ``price``: rounded down to a whole percent, and nil under 1% or

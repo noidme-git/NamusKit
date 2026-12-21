@@ -4,7 +4,8 @@ import SwiftUI
 /// accessory starts at the words' leading edge, with the same room for the marks some scripts draw past a line as the
 /// words keep, and the cart's control, its plus button or its stepper, sits at the trailing end, on the accessory's
 /// line, or under it, from the leading edge, at accessibility sizes. The control's room is as tall as the plus
-/// button's taps, whichever control shows, so a card in a grid keeps its height as its plus becomes a stepper or goes.
+/// button's taps, whichever control shows, or none, so a card in a grid keeps its height as its plus becomes a stepper
+/// or goes, and lines up with a sold-out one.
 ///
 /// - Used by: ``ProductCard``.
 struct ProductCardFoot<Accessory: View, Control: View>: View {
@@ -26,8 +27,12 @@ struct ProductCardFoot<Accessory: View, Control: View>: View {
                 accessory
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            control
-                .frame(minHeight: controlHeight)
+            ZStack {
+                // The control's room: as tall as the plus button's taps, whichever control shows, or none.
+                Color.clear
+                    .frame(width: 0, height: controlHeight)
+                control
+            }
         }
         .frame(maxWidth: .infinity, alignment: theme.stacksContent ? .leading : .trailing)
         .textMarkRoom()
