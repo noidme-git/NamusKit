@@ -19,26 +19,27 @@ import SwiftUI
 /// When something failed to load, `init(failure:description:systemImage:retry:)` makes one with a "Try Again" button
 /// that runs the app's retry, a spinner while it runs, and an announcement if it fails again.
 ///
-/// Given the app's illustration in place of a symbol, through `image`, it loads it as a ``LoadedImage``, fitted to a
-/// square whose side comes from ``EmptyStateTokens``: half that at the accessibility text sizes, and none at the
-/// largest, so the words keep the room. It's decoration: VoiceOver skips it, and reads the words as it does any empty
-/// state's.
+/// In place of a symbol it takes the app's own picture, fitted to a square whose side comes from ``EmptyStateTokens``:
+/// half that at the accessibility text sizes, and none at the largest, so the words keep the room. Given `image`, the
+/// name of a picture in the app's asset catalog, as the system's own empty state takes one, it draws it at once, with
+/// no loader. Given `illustration`, a reference, it loads it as a ``LoadedImage`` through the app's ``ImageLoader``,
+/// and the square stays empty until the picture shows: no placeholder while it loads, and no mark and no Try Again if
+/// it fails, since a picture that only decorates has nothing to report. Either way it's decoration: VoiceOver skips
+/// it, and reads the words as it does any empty state's.
 ///
 /// The empty state writes to the log at notice under "ui.empty-state" when it appears, when the parts it has change
-/// and when it goes: whether it shows a failure and which parts it has, never its words, symbol or illustration. An
-/// illustration writes its own loads, its reference redacted.
+/// and when it goes: whether it shows a failure and which parts it has, never its words, symbol or picture. An
+/// illustration it loads writes its own loads, its reference redacted.
 ///
 /// Don't use it while content is still loading: show placeholders with `skeleton(_:)` until it's there or isn't.
 ///
-/// - Made of: an ``Icon`` or a ``LoadedImage``, the title and description, and the actions or a retry button in the
-///   ``PrimaryButtonStyle``, in a `ContentUnavailableView`.
+/// - Made of: an ``Icon``, the app's `Image` or a ``LoadedImage``, the title and description, and the actions or a
+///   retry button in the ``PrimaryButtonStyle``, in a `ContentUnavailableView`.
 /// - Used by: ``OptionSearchList`` and ``PeoplePicker``, where a search finds nothing, and an app's lists and screens
 ///   with nothing to show, or that failed to load.
 public struct EmptyState<Actions: View>: View {
     private let title: Text
-    private let systemImage: String?
-    /// The app's illustration, in place of the symbol; none for a symbol.
-    private let illustration: ImageReference?
+    private let art: EmptyStateArt
     private let description: Text?
     private let actions: Actions
     private let retry: EmptyStateRetry?
@@ -88,22 +89,19 @@ public struct EmptyState<Actions: View>: View {
         description: Text? = nil,
         @ViewBuilder actions: () -> Actions = { EmptyView() }
     ) {
-        self.init(title: title, systemImage: systemImage, description: description, actions: actions(), retry: nil)
+        self.init(title: title, art: .symbol(systemImage), description: description, actions: actions(), retry: nil)
     }
 
-    /// Creates an empty state, or a failure with a retry, with the app's `illustration` in place of a symbol where it
-    /// gives one.
+    /// Creates an empty state, or a failure with a retry, showing `art` over its title.
     init(
         title: Text,
-        systemImage: String?,
-        illustration: ImageReference? = nil,
+        art: EmptyStateArt,
         description: Text?,
         actions: Actions,
         retry: EmptyStateRetry?
     ) {
         self.title = title
-        self.systemImage = systemImage
-        self.illustration = illustration
+        self.art = art
         self.description = description
         self.actions = actions
         self.retry = retry
@@ -126,10 +124,19 @@ public struct EmptyState<Actions: View>: View {
             Label {
                 title
             } icon: {
-                if let illustration {
-                    EmptyStateIllustration(reference: illustration)
-                } else {
+                switch art {
+                case .symbol(let systemImage):
                     Icon(systemImage: systemImage ?? EmptyStateLook.failureSymbol(theme.components.emptyState))
+                case .picture(let image):
+                    EmptyStateIllustration {
+                        image
+                            .resizable()
+                            .scaledToFit()
+                    }
+                case .loaded(let reference):
+                    EmptyStateIllustration {
+                        LoadedImage(reference, contentMode: .fit, failure: .blank)
+                    }
                 }
             }
         } description: {

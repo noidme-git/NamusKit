@@ -185,7 +185,7 @@ struct DisplaySampleView: View {
         case .emptyStateIllustration:
             EmptyState(
                 Text(verbatim: "No orders yet"),
-                image: ImageReference(id: "sample-photo"),
+                illustration: ImageReference(id: "sample-photo"),
                 description: Text(verbatim: "What you buy shows here.")
             )
             .imageLoader(loader)

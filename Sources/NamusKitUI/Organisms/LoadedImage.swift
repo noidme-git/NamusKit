@@ -150,6 +150,8 @@ public struct LoadedImage: View {
                 .frame(width: size.width, height: size.height)
                 .viewAccessibility(LoadedImageLook.imageAccessibility(label: reference?.accessibilityLabel))
                 .transition(.opacity)
+        case _ where failure == .blank:
+            Color.clear
         case .failed:
             LoadedImageFailed(failure: failure, label: reference?.accessibilityLabel) {
                 LoadedImageLook.retry(attempt: $attempt, events: LoadedImageEvents(log: log))
@@ -244,13 +246,16 @@ enum LoadedImageClip: Hashable {
     case frame
 }
 
-/// What a loaded image shows once its load fails.
+/// What a loaded image shows once its load fails, or, for one that only decorates, in place of the image at all.
 enum LoadedImageFailure: Hashable {
     /// The failed placeholder as a button that tries loading it again: an image on its own.
     case retry
     /// The failed placeholder alone, read as the image it stands for: an image drawn inside a control, such as a
     /// pattern's swatch in a picker's button, where a button of its own would take the control's taps.
     case placeholder
+    /// Nothing until the image shows: no pulse while it loads, and no mark once it fails or where there's no loader.
+    /// For decoration, such as an empty state's illustration, which has nothing to report.
+    case blank
 }
 
 /// A loaded image that failed, as `failure` says: the failed placeholder as a button that tries loading it again, or
@@ -269,6 +274,8 @@ struct LoadedImageFailed: View {
             LoadedImageRetryButton(label: label, retry: retry)
         case .placeholder:
             ImagePlaceholder(.failed, accessibilityLabel: label)
+        case .blank:
+            Color.clear
         }
     }
 }

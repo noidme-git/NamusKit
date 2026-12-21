@@ -79,7 +79,7 @@ extension EmptyState where Actions == EmptyView {
     ) {
         self.init(
             title: title,
-            systemImage: systemImage,
+            art: .symbol(systemImage),
             description: description,
             actions: EmptyView(),
             retry: EmptyStateRetry(run: retry)

@@ -174,13 +174,15 @@ struct LogCoverageTests {
         stage.show(emptyState(hasDescription: false, isShown: false))
         // A failure with a retry, drawn on its own.
         _ = Stage(EmptyState(failure: Text(verbatim: appText), description: Text(verbatim: appText)) {}.log(log))
-        // The app's illustration in place of a symbol, which writes nothing of it.
-        _ = Stage(EmptyState(appText, image: ImageReference(id: appText)).log(log))
+        // The app's illustration or its asset's picture in place of a symbol, which writes nothing of either.
+        _ = Stage(EmptyState(appText, illustration: ImageReference(id: appText)).log(log))
+        _ = Stage(EmptyState(appText, image: appText).log(log))
         return [
             Written(.notice, "appeared kind=empty description=true actions=true"),
             Written(.notice, "changed kind=empty description=false actions=true"),
             Written(.notice, "disappeared"),
             Written(.notice, "appeared kind=failure description=true actions=true"),
+            Written(.notice, "appeared kind=empty description=false actions=false"),
             Written(.notice, "appeared kind=empty description=false actions=false")
         ]
     }
