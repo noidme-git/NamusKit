@@ -74,13 +74,7 @@ struct WatermarkTests {
     @MainActor
     func drawnOpacity() throws {
         func strongestInk(_ tokens: WatermarkTokens) throws -> UInt8 {
-            // A clear view, so all that's drawn is the mark.
-            let marked = Color.clear
-                .frame(width: 160, height: 120)
-                .watermark("member-4821")
-                .componentTokens(\.watermark, tokens)
-                .theme(.solid)
-            let pixels = try #require(OffscreenDrawing.image(of: marked, scale: 1).flatMap(Pixels.init))
+            let pixels = try drawnMark(tokens)
             var strongest: UInt8 = 0
             for row in 0..<pixels.height {
                 for column in 0..<pixels.width {
@@ -93,5 +87,33 @@ struct WatermarkTests {
         #expect(standard > 0 && standard < 128, "faint enough to see a photo through: \(standard)")
         #expect(try strongestInk(WatermarkTokens(opacity: 1)) > 250)
         #expect(try strongestInk(WatermarkTokens(opacity: 0)) == 0)
+    }
+
+    /// The blur was checked on the metrics alone: had the mark drawn the kit's own blur whatever its tokens said, an
+    /// app's blur would have done nothing and every test still passed.
+    @Test("A mark's dark edge spreads past its ink as far as its tokens' blur, and stays under it at no blur")
+    @MainActor
+    func drawnEdgeBlur() throws {
+        func coveredPixels(_ tokens: WatermarkTokens) throws -> Int {
+            let pixels = try drawnMark(tokens)
+            return (0..<pixels.height).reduce(0) { total, row in
+                total + (0..<pixels.width).count { column in pixels.colour(column: column, row: row).alpha > 0 }
+            }
+        }
+        let sharp = try coveredPixels(WatermarkTokens(opacity: 1, edgeBlur: 0))
+        let blurred = try coveredPixels(WatermarkTokens(opacity: 1, edgeBlur: 6))
+        #expect(sharp > 0)
+        #expect(blurred > sharp * 3 / 2, "a 6-point edge covers \(blurred) pixels, none \(sharp)")
+    }
+
+    /// The mark drawn with `tokens` on a clear view, so all that's drawn is the mark.
+    @MainActor
+    private func drawnMark(_ tokens: WatermarkTokens) throws -> Pixels {
+        let marked = Color.clear
+            .frame(width: 160, height: 120)
+            .watermark("member-4821")
+            .componentTokens(\.watermark, tokens)
+            .theme(.solid)
+        return try #require(OffscreenDrawing.image(of: marked, scale: 1).flatMap(Pixels.init))
     }
 }
