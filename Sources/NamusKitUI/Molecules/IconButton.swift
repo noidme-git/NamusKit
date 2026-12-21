@@ -22,14 +22,23 @@ import SwiftUI
 ///
 /// Like the system's buttons, it plays no haptic of its own: mark what its action did with `haptic(_:trigger:)`.
 ///
-/// Each tap is written to the log at info, under "ui.icon-button", with the button's style and role: never its name
-/// or its symbol, which the app chose.
+/// Give it a count, such as a cart's, and a ``Badge`` shows it over the symbol's top trailing corner, inside the
+/// button, at the top leading corner in right-to-left languages. The button stays one control: VoiceOver reads its
+/// name, then the count, "Cart, 3", or "More than 99" above the badge's maximum, and a tap on the badge is the
+/// button's. A count of zero or less shows none.
+///
+/// ```swift
+/// IconButton("Cart", systemImage: "cart", style: .floating, badge: cart.count) { openCart() }
+/// ```
+///
+/// Each tap is written to the log at info, under "ui.icon-button", with the button's style and role: never its name,
+/// its symbol or its count, which the app chose.
 ///
 /// Don't use it for an action that needs words to be understood, such as "Place order": give that a button with a
 /// title.
 ///
 /// - Made of: a `Button` labelled by its name and an ``Icon`` of its symbol, in the style's surface or colours from the
-///   theme.
+///   theme, and a ``Badge`` with its count over the symbol's corner.
 /// - Used by: ``AnswerCard``'s Comment,
 ///   ``CollectionCard``,
 ///   ``Banner``'s close button, ``Bubble``'s Try Again, ``LinkCard``, ``MediaControls``, ``MediaViewer``,
@@ -92,6 +101,7 @@ public struct IconButton: View {
     private let style: Style
     private let role: ButtonRole?
     private let otherNames: [Text]
+    private let badge: IconButtonBadge?
     private let action: () -> Void
 
     /// Creates an icon button named by a localized string from the app's main bundle.
@@ -101,15 +111,20 @@ public struct IconButton: View {
     ///   - systemImage: The SF Symbol to show.
     ///   - style: How the button is drawn.
     ///   - role: The button's role; a destructive role draws any style in danger.
+    ///   - badge: A count shown over the symbol's corner, such as a cart's; zero, the default, shows none.
     ///   - action: What the button does.
     public init(
         _ titleKey: LocalizedStringKey,
         systemImage: String,
         style: Style = .borderless,
         role: ButtonRole? = nil,
+        badge: Int = 0,
         action: @escaping () -> Void
     ) {
-        self.init(title: Text(titleKey), systemImage: systemImage, style: style, role: role, action: action)
+        self.init(
+            title: Text(titleKey), systemImage: systemImage, style: style, role: role,
+            badge: IconButtonBadge(count: badge), action: action
+        )
     }
 
     /// Creates an icon button named by a localized string resource, such as one from a package's own bundle.
@@ -119,9 +134,13 @@ public struct IconButton: View {
         systemImage: String,
         style: Style = .borderless,
         role: ButtonRole? = nil,
+        badge: Int = 0,
         action: @escaping () -> Void
     ) {
-        self.init(title: Text(titleResource), systemImage: systemImage, style: style, role: role, action: action)
+        self.init(
+            title: Text(titleResource), systemImage: systemImage, style: style, role: role,
+            badge: IconButtonBadge(count: badge), action: action
+        )
     }
 
     /// Creates an icon button named by a string shown as it is.
@@ -131,9 +150,13 @@ public struct IconButton: View {
         systemImage: String,
         style: Style = .borderless,
         role: ButtonRole? = nil,
+        badge: Int = 0,
         action: @escaping () -> Void
     ) {
-        self.init(title: Text(title), systemImage: systemImage, style: style, role: role, action: action)
+        self.init(
+            title: Text(title), systemImage: systemImage, style: style, role: role,
+            badge: IconButtonBadge(count: badge), action: action
+        )
     }
 
     /// Creates an icon button named by a `Text`, such as a formatted one or one from the kit's own strings.
@@ -143,25 +166,31 @@ public struct IconButton: View {
     ///   - systemImage: The SF Symbol to show.
     ///   - style: How the button is drawn.
     ///   - role: The button's role; a destructive role draws any style in danger.
+    ///   - badge: A count shown over the symbol's corner, such as a cart's; zero, the default, shows none.
     ///   - action: What the button does.
     public init(
         _ title: Text,
         systemImage: String,
         style: Style = .borderless,
         role: ButtonRole? = nil,
+        badge: Int = 0,
         action: @escaping () -> Void
     ) {
-        self.init(title: title, systemImage: systemImage, style: style, role: role, action: action)
+        self.init(
+            title: title, systemImage: systemImage, style: style, role: role,
+            badge: IconButtonBadge(count: badge), action: action
+        )
     }
 
-    /// Creates an icon button named by a `Text` that Voice Control also answers to by `otherNames`: for the kit's own
-    /// buttons, whose words for a symbol are its own.
+    /// Creates an icon button named by a `Text` that Voice Control also answers to by `otherNames`, with `badge` over
+    /// it: for the kit's own buttons, whose words for a symbol are its own, and whose counts sit and read their way.
     init(
         title: Text,
         otherNames: [Text] = [],
         systemImage: String,
         style: Style,
         role: ButtonRole?,
+        badge: IconButtonBadge? = nil,
         action: @escaping () -> Void
     ) {
         self.title = title
@@ -169,6 +198,7 @@ public struct IconButton: View {
         self.systemImage = systemImage
         self.style = style
         self.role = role
+        self.badge = badge.flatMap { $0.count > 0 ? $0 : nil }
         self.action = action
     }
 
@@ -196,15 +226,30 @@ public struct IconButton: View {
             }
         }
         .help(title)
+        .overlay(alignment: badge?.placement.alignment ?? .topTrailing) {
+            if let badge {
+                IconButtonBadgeMark(badge: badge)
+            }
+        }
     }
 
-    /// What VoiceOver hears of the button: its name, as a button, the system's trait. Voice Control answers to the same
-    /// name, which pointer tooltips show, since the symbol has no words of its own, and to any other names the kit gave
-    /// it, after the name. Activating it, as VoiceOver's double tap, Voice Control's "Tap" and Full Keyboard Access do,
-    /// runs ``tap(log:)``, as a touch does, so it's written alike.
+    /// What VoiceOver hears of the button (``accessibility(title:otherNames:badge:)``).
     var accessibility: ViewAccessibility {
+        Self.accessibility(title: title, otherNames: otherNames, badge: badge)
+    }
+
+    /// What VoiceOver hears of a button named `title`: its name, as a button, the system's trait, then its badge's
+    /// count, where it has one. Voice Control answers to the same name, which pointer tooltips show, since the symbol
+    /// has no words of its own, and to `otherNames`, after the name. Activating it, as VoiceOver's double tap, Voice
+    /// Control's "Tap" and Full Keyboard Access do, runs ``tap(log:)``, as a touch does, so it's written alike.
+    nonisolated static func accessibility(
+        title: Text,
+        otherNames: [Text] = [],
+        badge: IconButtonBadge?
+    ) -> ViewAccessibility {
         ViewAccessibility(
             label: .words(.given(title)),
+            value: badge?.spokenCount,
             activation: ViewAccessibility.ActionValue(IconButtonAction.tap),
             inputLabels: ([title] + otherNames).map(ViewAccessibility.Words.given)
         )

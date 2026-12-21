@@ -248,6 +248,8 @@ extension LogCoverageTests {
         case .iconButtonBorderless, .iconButtonPrimary, .iconButtonSecondaryDestructive, .iconButtonFloating,
              .iconButtonFloatingDisabled, .iconButtonOverMedia, .iconButtonWithTokens:
             .writes(.iconButton)
+        case .iconButtonBadge, .iconButtonBadgeOverflow:
+            .writes(.iconButton)
         case .listRow, .listRowPlain:
             .silent(.listRow)
         case .banner, .bannerPlain:

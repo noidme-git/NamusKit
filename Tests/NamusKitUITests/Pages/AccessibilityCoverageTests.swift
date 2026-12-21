@@ -141,6 +141,11 @@ struct AccessibilityCoverageTests {
         IconButton(Text(verbatim: name), systemImage: "square.and.arrow.up") {}
     }
 
+    /// The gallery's cart button, with `badge` on it.
+    private static func cart(badge: Int) -> IconButton {
+        IconButton(Text(verbatim: "Cart"), systemImage: "cart", badge: badge) {}
+    }
+
     /// What VoiceOver gets from a countdown the gallery draws with `secondsLeft`.
     static func countdown(secondsLeft: TimeInterval) -> Reading {
         .element(CountdownSpeech.accessibility(
@@ -187,6 +192,10 @@ struct AccessibilityCoverageTests {
             .control(name: iconButton("Delete").accessibility, target: ButtonChromeLook.labelAccessibility)
         case .iconButtonFloatingDisabled:
             .control(name: iconButton("Close").accessibility, target: ButtonChromeLook.labelAccessibility)
+        case .iconButtonBadge:
+            .control(name: cart(badge: 3).accessibility, target: ButtonChromeLook.labelAccessibility)
+        case .iconButtonBadgeOverflow:
+            .control(name: cart(badge: 250).accessibility, target: ButtonChromeLook.labelAccessibility)
         case .listRow, .listRowPlain:
             .element(ListRow<EmptyView, EmptyView>.accessibility)
         case .banner, .bannerPlain:

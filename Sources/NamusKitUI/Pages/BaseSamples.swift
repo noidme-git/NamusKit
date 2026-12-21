@@ -32,6 +32,8 @@ enum BaseSample: String, CaseIterable {
     case iconButtonFloatingDisabled
     case iconButtonOverMedia
     case iconButtonWithTokens
+    case iconButtonBadge
+    case iconButtonBadgeOverflow
     case listRow
     case listRowPlain
     case banner
@@ -74,6 +76,7 @@ struct BaseSampleView: View {
     private static let add = "Add"
     private static let delete = "Delete"
     private static let close = "Close"
+    private static let cart = "Cart"
 
     var body: some View {
         switch sample {
@@ -159,6 +162,10 @@ struct BaseSampleView: View {
         case .iconButtonWithTokens:
             IconButton(Self.add, systemImage: "plus", style: .secondary) { }
                 .componentTokens(\.iconButton, IconButtonTokens(diameters: [.regular: 40], shape: .roundedRectangle))
+        case .iconButtonBadge:
+            IconButton(Self.cart, systemImage: "cart", style: .floating, badge: 3) { }
+        case .iconButtonBadgeOverflow:
+            IconButton(Self.cart, systemImage: "cart", badge: 250) { }
         case .listRow:
             ListRow(Text(verbatim: Self.name), subtitle: Text(verbatim: "Online")) {
                 Avatar(Self.name)

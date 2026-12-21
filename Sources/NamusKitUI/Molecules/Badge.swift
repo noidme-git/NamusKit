@@ -37,6 +37,7 @@ import SwiftUI
 /// - Used by: ``ListRow``'s trailing content, ``AvatarStack``'s count of the rest, ``SwipeActionBar``'s allowances,
 ///   ``ActionTile``'s count, ``AddressCard``, ``FilterBar``, ``JumpButton``, ``PaymentMethodRow``, ``PriceLabel``,
 ///   ``PhotoSlotGrid``'s main photo,
+///   ``IconButton``'s count,
 ///   ``PromotionList``'s Applied,
 ///   ``InstallmentPlanPicker``'s No interest,
 ///   ``ProfileTile``'s New, ``ThreadRow``'s counts and mentions, ``VoiceClipPlayer``, and an app's counts, labels and
@@ -239,8 +240,18 @@ public struct Badge: View {
         )
     }
 
+    /// What VoiceOver reads of a count badge showing `count`, at most `maximum`, as the value of the control it sits
+    /// on: the count as the reader's language writes it, "More than 99" above the maximum, and nothing for none.
+    nonisolated static func spokenCount(_ count: Int, maximum: Int = 99) -> ViewAccessibility.Words? {
+        switch BadgeCount(count: count, maximum: maximum) {
+        case .hidden: nil
+        case .exact(let count): .formatted(count, format: IntegerFormatStyle<Int>.number)
+        case .overflow(let maximum): spokenOverflow(maximum)
+        }
+    }
+
     /// "More than 99": the same for VoiceOver.
-    private static func spokenOverflow(_ maximum: Int) -> ViewAccessibility.Words {
+    private nonisolated static func spokenOverflow(_ maximum: Int) -> ViewAccessibility.Words {
         .kit(LocalizedStringResource(
             "More than \(maximum)",
             bundle: #bundle,
