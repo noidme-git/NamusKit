@@ -261,4 +261,59 @@ extension CartRowTests {
     func offersNotWhileChoosing() throws {
         #expect(try Self.formsDrawingRed(Self.saying(Self.red, as: .offersNote)) == [true, true, false])
     }
+
+    // MARK: - Everything a line says, together
+
+    @Test("What a line says joins its words, one element before its controls; it adds no control and no action")
+    func linesInTheWords() {
+        func values(_ line: CartLine) -> [ViewAccessibility] {
+            AppliedAccessibilityReading.values(in: Self.inCart(line))
+        }
+        var plain = Self.detailed
+        plain.marks = []
+        plain.provider = nil
+        plain.delivery = nil
+        plain.originalCaption = nil
+        plain.offersNote = nil
+        let detailed = values(Self.detailed)
+        #expect(detailed.filter { $0 == CartRowLook.wordsAccessibility }.count == 1, "the words, one element")
+        #expect(detailed.filter(\.isControl).count == values(plain).filter(\.isControl).count, "no new control")
+        #expect(detailed.flatMap(\.actions).count == values(plain).flatMap(\.actions).count, "no new action")
+        #expect(detailed.contains { $0.spokenGivenLabel == "Free delivery" }, "its delivery is drawn in the words")
+    }
+
+    @Test(
+        "The app's words on each new line, in Hindi, Tamil and Telugu, show whole at every text size on a narrow phone",
+        arguments: [Said.marks, .provider, .delivery, .offersNote], ScriptSample.all
+    )
+    func linesScripts(part: Said, sample: ScriptSample) throws {
+        for textSize in ScriptRenderingTests.textSizes {
+            try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { words in
+                CartRow(Self.saying(words, as: part), quantity: .constant(1)) {}
+            }
+        }
+    }
+
+    @Test(
+        "Saying everything, at the largest text size it fits a narrow phone",
+        arguments: ScriptRenderingTests.textSizes
+    )
+    func linesLargest(textSize: DynamicTypeSize) throws {
+        let row = CartRow(Self.detailed, quantity: .constant(1), onSaveForLater: {}, onRemove: {})
+        try ComponentScripts.expectInside(row, textSize: textSize, width: ComponentScripts.narrowWidth)
+    }
+
+    @Test(
+        "Saying everything, in the cart and saved for later, it draws whole in every theme, in either direction",
+        arguments: Theme.Family.allCases, ComponentDirection.directions
+    )
+    func linesDraw(family: Theme.Family, direction: LayoutDirection) throws {
+        // Padded, as the cart's own, so an elevated card's shadow stays inside the frame.
+        let rows = VStack(spacing: 8) {
+            CartRow(Self.detailed, quantity: .constant(1), onSaveForLater: {}, onRemove: {})
+            CartRow(savedForLater: Self.detailed, onMoveToCart: {}, onRemove: {})
+        }
+        .padding(20)
+        try ComponentDirection.expectDraws(rows, width: 400, height: 640, family: family, direction: direction)
+    }
 }

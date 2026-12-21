@@ -322,6 +322,9 @@ extension AccessibilityCoverageTests {
                 name: CartRowLook.markAccessibility(title: DisplaySampleView.cartLine.title, isSelected: true),
                 target: ButtonChromeLook.labelAccessibility
             )
+        case .cartRowDetailed:
+            // A group, as in the cart: its marks, provider, delivery, price and offers read in its words, one element.
+            .element(CartRowLook.wordsAccessibility)
         case .reviewRow, .reviewRowReported:
             // The rating, title, author, date and badge are one heading; the words, photos and buttons follow.
             .element(ReviewRowLook.headerAccessibility)

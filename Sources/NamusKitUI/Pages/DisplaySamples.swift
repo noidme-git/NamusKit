@@ -37,6 +37,7 @@ enum DisplaySample: String, CaseIterable {
     case cartRowOutOfStock
     case cartRowChoosing
     case cartRowSelectable
+    case cartRowDetailed
     case reviewRow
     case reviewRowReported
 }
@@ -276,6 +277,10 @@ struct DisplaySampleView: View {
             CartRowSelectableSample()
                 .frame(width: Self.barWidth)
                 .imageLoader(loader)
+        case .cartRowDetailed:
+            CartRowDetailedSample()
+                .frame(width: Self.barWidth)
+                .imageLoader(loader)
         case .reviewRow:
             ReviewRowSample()
                 .frame(width: Self.barWidth)
@@ -341,6 +346,35 @@ private struct CartRowSelectableSample: View {
             onSaveForLater: {},
             onRemove: {}
         )
+    }
+}
+
+/// A cart's row for a line that says everything a line can: a mark, who sells it, its delivery, the words before its
+/// original price and its offers, delivered two days from when it first appears, so the day it names stays ahead.
+private struct CartRowDetailedSample: View {
+    @State private var quantity = 1
+    @State private var start = Date.now
+
+    var body: some View {
+        let day = start.addingTimeInterval(2 * 24 * 60 * 60)
+        CartRow(Self.line(arrivingOn: day), quantity: $quantity, onSaveForLater: {}, onRemove: {})
+    }
+
+    /// The shirt in stock, delivered free on `day`.
+    private static func line(arrivingOn day: Date) -> CartLine {
+        var line = DisplaySampleView.cartLine
+        line.previousPrice = nil
+        line.stock = .inStock
+        line.marks = [Highlight(Text(verbatim: "Quality checked"), systemImage: "checkmark.seal", tone: .success)]
+        line.provider = Text(verbatim: "Sold by Seller A")
+        line.delivery = DeliveryEstimate(
+            isDeliverable: true,
+            title: Text(verbatim: "Free delivery"),
+            arrival: day...day
+        )
+        line.originalCaption = Text(verbatim: "MRP")
+        line.offersNote = Text(verbatim: "2 offers applied · 1 available")
+        return line
     }
 }
 

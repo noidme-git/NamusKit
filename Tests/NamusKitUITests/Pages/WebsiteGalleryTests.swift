@@ -333,6 +333,7 @@ extension WebsiteGalleryTests {
         "media.thumbnailStrip",
         "display.cartRowChoosing",
         "display.cartRowSelectable",
+        "display.cartRowDetailed",
         "shop.collectionCard"
     ]
 }

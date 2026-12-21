@@ -35,16 +35,23 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Draws a ``CartRow`` for a sold-out line named and identified with the app's text, then a line whose price went
-    /// up, then saves, moves and removes through the seam its buttons and its stepper's trash call, asks to change its
-    /// options through its chip's, chooses it through its checkbox's, and returns what it writes.
+    /// Draws a ``CartRow`` for a sold-out line named and identified with the app's text, which says everything else a
+    /// line can in the app's text too, then a line whose price went up, then saves, moves and removes through the seam
+    /// its buttons and its stepper's trash call, asks to change its options through its chip's, chooses it through its
+    /// checkbox's, and returns what it writes.
     static func driveCartRow(_ log: Log) -> [Written] {
         var line = CartLine(
             id: appText,
             title: Text(verbatim: appText),
             details: Text(verbatim: appText),
+            provider: Text(verbatim: appText),
+            marks: [Highlight(Text(verbatim: appText))],
             price: Price(amount: 499, currencyCode: "INR"),
-            stock: .outOfStock
+            originalPrice: Price(amount: 999, currencyCode: "INR"),
+            originalCaption: Text(verbatim: appText),
+            offersNote: Text(verbatim: appText),
+            stock: .outOfStock,
+            delivery: DeliveryEstimate(isDeliverable: true, title: Text(verbatim: appText), cutoff: .distantFuture)
         )
         func row(_ line: CartLine) -> some View {
             CartRow(line, quantity: .constant(1), onSaveForLater: {}, onRemove: {}).frame(width: 360).log(log)
