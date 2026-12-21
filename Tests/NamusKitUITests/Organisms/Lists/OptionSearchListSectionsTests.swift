@@ -53,8 +53,42 @@ struct OptionSearchListSectionsTests {
         let groups = SearchableChoiceListLook.sections(Self.rows("")).map(\.group)
         #expect(groups == [nil, Self.letter("B"), Self.letter("I"), Self.letter("N")])
         let sections = SearchableChoiceListLook.sections(Self.rows(""))
-        #expect(sections.map(\.id) == ["any", "bd", "in", "np"], "each keyed by its first option")
+        #expect(sections.map(\.id.run) == [0, 1, 3, 4], "each keyed by where its run starts among the app's options")
         #expect(sections[1].rows.map(\.index) == [1, 2], "rows keep their place among the app's options")
+    }
+
+    /// A section was keyed by its first row's option, so a search that dropped that option gave the section a new
+    /// identity, and its key was an option's identifier too.
+    @Test("A section keeps its key through a search that keeps any of its options, and runs apart keep apart")
+    func sectionKeys() {
+        let all = SearchableChoiceListLook.sections(Self.rows(""))
+        let found = SearchableChoiceListLook.sections(Self.rows("bh"))
+        #expect(found.map { $0.rows.map(\.option.id) } == [["any"], ["bt"]])
+        #expect(found[1].id == all[1].id, "Bhutan alone keeps the B section's key")
+        let apart = [Self.countries[1], Self.countries[3], Self.countries[2]]
+        let keys = SearchableChoiceListLook.sections(Self.rows("", apart)).map(\.id)
+        #expect(keys.map(\.run) == [0, 1, 2])
+        #expect(Set(keys).count == 3, "a group that comes again is a section of its own")
+    }
+
+    /// The index stayed on the entry last jumped to, whatever a person scrolled to since.
+    @Test("The index is at the group topmost on screen, or the one above it, as a person scrolls or searches")
+    func indexFollowsTheList() {
+        let index = SearchableChoiceListLook.index(SearchableChoiceListLook.sections(Self.rows("")))
+        let key = { (run: Int) in SearchableChoiceListSectionID(run: run) }
+        #expect(SearchableChoiceListLook.entry(in: index, at: nil) == 0, "before the scroll says")
+        #expect(SearchableChoiceListLook.entry(in: index, at: key(0)) == 0, "above every entry: the first")
+        #expect(SearchableChoiceListLook.entry(in: index, at: key(1)) == 0)
+        #expect(SearchableChoiceListLook.entry(in: index, at: key(3)) == 1)
+        #expect(SearchableChoiceListLook.entry(in: index, at: key(4)) == 2)
+        // A search drops the I section the list was at: it's at the entry above it.
+        let narrowed = index.filter { $0.id != key(3) }
+        #expect(SearchableChoiceListLook.entry(in: narrowed, at: key(3)) == 0)
+        // After a jump the index stays where the person jumped, until they scroll by hand.
+        #expect(SearchableChoiceListLook.isPersonScrolling(.interacting))
+        #expect(SearchableChoiceListLook.isPersonScrolling(.decelerating))
+        #expect(!SearchableChoiceListLook.isPersonScrolling(.idle))
+        #expect(!SearchableChoiceListLook.isPersonScrolling(.animating))
     }
 
     @Test("A search keeps the groups of the options it finds, and drops a group it finds nothing in")
@@ -85,7 +119,7 @@ struct OptionSearchListSectionsTests {
     @Test("The index holds each group with an index title, in order, and shows only where two or more have one")
     func index() {
         let index = SearchableChoiceListLook.index(SearchableChoiceListLook.sections(Self.rows("")))
-        #expect(index.map(\.id) == ["bd", "in", "np"])
+        #expect(index.map(\.id.run) == [1, 3, 4])
         #expect(index.map(\.title) == [Text(verbatim: "B"), Text(verbatim: "I"), Text(verbatim: "N")])
         #expect(SearchableChoiceListLook.index(SearchableChoiceListLook.sections(Self.rows("bh"))).isEmpty)
         let headed = Self.countries.map { option in

@@ -178,13 +178,16 @@ struct ProfileSampleView: View {
             } onComment: {}
             .frame(width: Self.barWidth)
         case .celebrationOverlay:
-            CelebrationOverlay(
-                Text(verbatim: "It's a match"),
-                message: Text(verbatim: "You and Ravi like each other."),
-                people: [Avatar("Asha", size: .extraLarge), Avatar("Ravi", size: .extraLarge)],
-                primary: BarAction(String("Send a message")) {},
-                secondary: BarAction(String("Keep browsing")) {}
-            )
+            // Over a stand-in for the other person's photo, the only place its words read.
+            MediaBackdrop {
+                CelebrationOverlay(
+                    Text(verbatim: "It's a match"),
+                    message: Text(verbatim: "You and Ravi like each other."),
+                    people: [Avatar("Asha", size: .extraLarge), Avatar("Ravi", size: .extraLarge)],
+                    primary: BarAction(String("Send a message")) {},
+                    secondary: BarAction(String("Keep browsing")) {}
+                )
+            }
             .frame(width: Self.barWidth, height: Self.celebrationHeight)
         case .photoSlotGrid:
             PhotoSlotGrid(.constant(Self.ownPhotos), maximum: 6, offersConcealing: true, onAdd: {}, onRetry: { _ in })

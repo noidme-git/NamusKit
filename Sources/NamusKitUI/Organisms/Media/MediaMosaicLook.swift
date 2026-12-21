@@ -19,23 +19,36 @@ enum MediaMosaicLook {
     }
 
     /// One tile of an album: an item, and its position among the album's items, which a tap opens. It's known by its
-    /// item, so a tile and what it holds, such as a loaded picture, follow the item if the album changes.
-    struct Tile: Identifiable {
+    /// item, and, for an item the album holds more than once, by which time it comes: so a tile and what it holds,
+    /// such as a loaded picture, follow the item if the album changes, and two tiles never share one.
+    struct Tile<Item: Identifiable>: Identifiable {
         /// The item's position among the album's items.
         let index: Int
         /// The item.
-        let item: GalleryItem
-
-        /// The item's identifier.
-        var id: GalleryItem.ID {
-            item.id
-        }
+        let item: Item
+        /// What the tile is known by.
+        let id: TileKey<Item.ID>
     }
 
-    /// The tiles of `items`, row by row, where ``rows(count:)`` places them.
-    static func tiles(_ items: [GalleryItem]) -> [[Tile]] {
-        rows(count: items.count).map { row in
-            row.map { Tile(index: $0, item: items[$0]) }
+    /// What an album's tile is known by: its item's identifier, then which time the item comes among the album's,
+    /// from 0.
+    struct TileKey<ItemID: Hashable>: Hashable {
+        /// The identifier of the tile's item.
+        let itemID: ItemID
+        /// Which time the item comes among the album's, from 0.
+        let occurrence: Int
+    }
+
+    /// The tiles of `items`, row by row, where ``rows(count:)`` places them, each known as ``Tile`` says.
+    static func tiles<Item: Identifiable>(_ items: [Item]) -> [[Tile<Item>]] {
+        var seen: [Item.ID: Int] = [:]
+        let shown = items.prefix(shownMost).enumerated().map { index, item in
+            let occurrence = seen[item.id, default: 0]
+            seen[item.id] = occurrence + 1
+            return Tile(index: index, item: item, id: TileKey(itemID: item.id, occurrence: occurrence))
+        }
+        return rows(count: items.count).map { row in
+            row.map { shown[$0] }
         }
     }
 

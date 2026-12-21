@@ -71,7 +71,7 @@ extension LogCoverageTests {
     }
 
     /// Shows a ``CelebrationOverlay`` and takes it away, which it writes, then taps its actions through the seams its
-    /// buttons and VoiceOver's escape call, and returns what it writes.
+    /// buttons, VoiceOver's escape and the Escape key call, and returns what it writes.
     static func driveCelebrationOverlay(_ log: Log) -> [Written] {
         func overlay(isShown: Bool) -> some View {
             Shown(isShown: isShown) {
@@ -91,11 +91,13 @@ extension LogCoverageTests {
         let action = BarAction(appText) {}
         CelebrationOverlayLook.primary(action, events: events)
         CelebrationOverlayLook.secondary(action, source: .escape, events: events)
+        CelebrationOverlayLook.escape(action, source: .keyboard, events: events)
         return [
             Written(.notice, "shown people=1"),
             Written(.notice, "dismissed"),
             Written(.info, "primaryTapped"),
-            Written(.info, "secondaryTapped source=escape")
+            Written(.info, "secondaryTapped source=escape"),
+            Written(.info, "secondaryTapped source=keyboard")
         ]
     }
 

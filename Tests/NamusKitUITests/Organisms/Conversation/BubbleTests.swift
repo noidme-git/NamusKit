@@ -105,6 +105,23 @@ struct BubbleTests {
         #expect(log.written.contains(Written(.info, "retryTapped")))
     }
 
+    /// The Try Again button, drawn before the bubble, was read before it, and in the destructive role, though trying
+    /// again destroys nothing.
+    @Test("A failed bubble is read before its Try Again button, which is in danger's colour with no role")
+    func retryButton() throws {
+        #expect(Look.accessibility(offersRetry: true).sortPriority > 0, "the bubble first in its group")
+        #expect(Look.accessibility(offersRetry: false).sortPriority > 0)
+        #expect(Look.retryStyle == .borderless(.danger))
+        let log = ComponentLog()
+        var retried = 0
+        let failed = DrawnAccessibility(Self.bubble(status: .failed, onRetry: { retried += 1 }, log: log.log))
+        #expect(failed.applied.contains(Look.rowAccessibility), "one group, so the priority stays inside it")
+        try failed.activate(named: "Try Again")
+        #expect(retried == 1)
+        #expect(log.written.contains(Written(.info, "tapped style=borderless role=none")))
+        #expect(log.written.contains(Written(.info, "retryTapped")))
+    }
+
     @Test("It writes as it appears, with its side and its place in the run, never who wrote it or what it says")
     func appears() {
         let log = ComponentLog()

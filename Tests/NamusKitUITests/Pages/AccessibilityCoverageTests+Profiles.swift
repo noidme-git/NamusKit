@@ -41,7 +41,7 @@ extension AccessibilityCoverageTests {
             // The header as a button, with the score as a percentage where there's one; each criterion one element.
             .element(MatchBreakdownLook.criterionAccessibility(ProfileSampleView.criteria[0]))
         case .answerCard, .answerCardPoll:
-            // A group: the question as a heading, the answer, then the heart as a toggle and Comment, each its own.
+            // A group: the question as a heading, the answer, then Comment and the heart as a toggle, each its own.
             .element(AnswerCardLook.cardAccessibility)
         case .celebrationOverlay:
             // A group VoiceOver stays inside: the faces by name, the title as a heading, the line, then the actions.

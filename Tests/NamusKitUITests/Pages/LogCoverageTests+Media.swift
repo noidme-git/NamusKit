@@ -157,9 +157,9 @@ extension LogCoverageTests {
 }
 
 extension LogCoverageTests {
-    /// Draws a ``MediaViewer``, which writes that it showed, then hides its bars, taps an action, rests on the next
-    /// page and closes it, through the seams its taps, its pages and its closings call. Its pages, photos and caption
-    /// write their own.
+    /// Draws a ``MediaViewer``, which writes that it showed, then hides its bars, taps an action and a gallery's small
+    /// picture, rests on the next page and closes it, through the seams its taps, its pages and its closings call. Its
+    /// pages, photos and caption write their own.
     static func driveMediaViewer(_ log: Log) -> [Written] {
         let items = [
             MediaViewerItem(
@@ -177,12 +177,20 @@ extension LogCoverageTests {
             index: 0,
             events: events
         )
+        var moves = PositionMoves()
+        MediaViewerLook.tapThumbnail(
+            1,
+            of: MediaViewerPages(items, showing: 0),
+            selection: HeldValue(0).binding,
+            events: events,
+            moves: &moves
+        )
         events.page(index: 1)
         MediaViewerLook.dismiss(.closeButton, events: events) {}
         return [
             Written(.notice, "shown index=0 count=2"), Written(.info, "chromeToggled shown=false"),
-            Written(.info, "actionTapped kind=share index=0"), Written(.debug, "page index=1"),
-            Written(.notice, "dismissed reason=closeButton")
+            Written(.info, "actionTapped kind=share index=0"), Written(.info, "thumbnailTapped index=1"),
+            Written(.debug, "page index=1"), Written(.notice, "dismissed reason=closeButton")
         ]
     }
 

@@ -29,13 +29,14 @@ import SwiftUI
 /// - States: fitting its frame; zoomed, up to four times its size unless ``ZoomableImageTokens`` say otherwise; and
 ///   moving, while a finger pans it or pulls it down.
 /// - Interactions: a pinch zooms around the fingers, between fitting and the most; a double tap zooms to twice the size
-///   around the tap, or back to fitting; a drag moves a zoomed picture, never past its edges. Fitting, where the app
-///   gives `onDismiss`, a drag down pulls the picture with the finger, and letting go past a fifth of the height, or
-///   flicking past two fifths, closes it; a shorter pull settles back. Fitting, without `onDismiss`, it leaves drags to
-///   the views around it, such as a viewer's pages. Under a keyboard, plus zooms in a step and minus out, as
-///   VoiceOver's swipes do, and Escape closes it where the app gives `onDismiss`. The double tap, the steps and the
-///   settling move in the theme's motion, which Reduce Motion makes a short ease; the pinch, the pan and the pull
-///   follow the finger.
+///   around the tap, or back to fitting; a drag moves a zoomed picture, never past its edges, and a zoomed picture
+///   whose frame changes, as on turning the phone, or whose picture is drawn, is kept to its edges there at once,
+///   without motion. Fitting, where the app gives `onDismiss`, a drag down pulls the picture with the finger, and
+///   letting go past a fifth of the height, or flicking past two fifths, closes it; a shorter pull settles back.
+///   Fitting, without `onDismiss`, it leaves drags to the views around it, such as a viewer's pages. Under a keyboard,
+///   plus zooms in a step and minus out, as VoiceOver's swipes do, and Escape closes it where the app gives
+///   `onDismiss`. The double tap, the steps and the settling move in the theme's motion, which Reduce Motion makes a
+///   short ease; the pinch, the pan and the pull follow the finger.
 ///
 /// VoiceOver reads the picture as one image, by its reference's label, or "Photo" where it has none, then why it
 /// doesn't show yet, "Loading", "Couldn't load" or "Hidden", with how far it's zoomed as its value, "100%", and it's
@@ -108,7 +109,8 @@ public struct ZoomableImage: View {
                 failure: .retry,
                 retries: retries,
                 clip: .frame,
-                drawScale: drawScale
+                drawScale: drawScale,
+                measuresPicture: true
             )
                 .frame(width: size.width, height: size.height)
                 .scaleEffect(zoom.scale)
@@ -139,6 +141,9 @@ public struct ZoomableImage: View {
                     ZoomableImageLook.accessibility(zoom: zoom, canDismiss: canDismiss, picture: reading)
                 ) { (action: ZoomableImageLook.Action) in
                     perform(action, source: .accessibility, in: size, maximum: maximum)
+                }
+                .onChange(of: ZoomFrame(size, picture: pictureSize)) { _, frame in
+                    zoom = zoom.refitted(to: frame)
                 }
         }
         .clipped()

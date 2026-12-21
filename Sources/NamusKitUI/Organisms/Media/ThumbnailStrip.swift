@@ -11,11 +11,12 @@ import SwiftUI
 ///
 /// The app passes the items as ``GalleryItem``s, in the order they show, and how many there are in all, which may be
 /// more than it passes, such as 24 where it passes the latest ten; where it gives no count the heading counts the items
-/// passed, and it never counts fewer. Each picture loads through ``LoadedImage`` and is a square button that opens it
-/// through `onOpen`, by its identifier; a video's carries a small play mark. See all shows at the heading's trailing
-/// edge only where the app gives `onSeeAll`, for a screen of every item. Where it does, and there are more items than
-/// it shows, the last picture shows dimmed under the count of the rest, "+21" where it shows 3 of 24, and a tap on it
-/// runs See all too. With no items it draws nothing, not even its heading.
+/// passed, and it never counts fewer. Each picture loads through ``LoadedImage`` as it comes near the screen, so a long
+/// row loads only those in view, and is a square button that opens it through `onOpen`, by its identifier; a video's
+/// carries a small play mark. See all shows at the heading's trailing edge only where the app gives `onSeeAll`, for a
+/// screen of every item. Where it does, and there are more items than it shows, the last picture shows dimmed under the
+/// count of the rest, "+21" where it shows 3 of 24, and a tap on it runs See all too. With no items it draws nothing,
+/// not even its heading.
 ///
 /// - States: empty, which draws nothing; some items; more items than it shows, which its count says, and with See all
 ///   the count of the rest over its last picture.
@@ -32,8 +33,9 @@ import SwiftUI
 /// space between them come from ``ThumbnailStripTokens``, their corners from the loaded image's.
 ///
 /// It writes to the log under "ui.thumbnail-strip", at info: each picture opened, by its place, See all, and the count
-/// over the last picture tapped. Never its title, an item's identifier or what a picture shows; its heading writes its
-/// own action, and each picture its loads and retries.
+/// over the last picture tapped, by touch or by VoiceOver, Voice Control or Full Keyboard Access alike. Never its
+/// title, an item's identifier or what a picture shows; its heading writes its own action, and each picture its loads
+/// and retries.
 ///
 /// Don't use it for every photo and video of a conversation: that's a ``MediaGrid``. Don't use it for a product's
 /// photos to swipe through: that's a ``ProductGallery``.

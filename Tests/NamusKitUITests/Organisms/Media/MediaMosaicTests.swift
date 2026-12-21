@@ -29,8 +29,19 @@ struct MediaMosaicTests {
     func tiles() {
         let tiles = Look.tiles(Self.photos(6))
         #expect(tiles.map { $0.map(\.index) } == [[0, 1], [2, 3]])
-        #expect(tiles.map { $0.map(\.id) } == [["beach-0", "beach-1"], ["beach-2", "beach-3"]])
-        #expect(Look.tiles([]).isEmpty)
+        #expect(tiles.map { $0.map(\.item.id) } == [["beach-0", "beach-1"], ["beach-2", "beach-3"]])
+        #expect(tiles.map { $0.map(\.id.itemID) } == [["beach-0", "beach-1"], ["beach-2", "beach-3"]])
+        #expect(Look.tiles([GalleryItem]()).isEmpty)
+    }
+
+    /// Two tiles of one item were known by one identifier, which SwiftUI can't tell apart: one tile could show the
+    /// other's picture, or lose it as the album changed.
+    @Test("An item the album holds twice is two tiles, each known by which time it comes")
+    func repeatedItem() {
+        let keys = Look.tiles([Self.clip, Self.photos(1)[0], Self.clip]).joined().map(\.id)
+        #expect(keys.map(\.itemID) == ["clip", "beach-0", "clip"])
+        #expect(keys.map(\.occurrence) == [0, 0, 1])
+        #expect(Set(keys).count == 3)
     }
 
     @Test("Past four, the last tile counts the items there's no room for")

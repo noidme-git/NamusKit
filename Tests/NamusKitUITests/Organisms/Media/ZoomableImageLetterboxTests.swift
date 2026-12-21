@@ -65,11 +65,29 @@ struct ZoomableImageLetterboxTests {
             in: ZoomFrame(frame, picture: nil)).offset == CGSize(width: 150, height: 200))
     }
 
-    @Test("Once loaded, an image tells the views around it the size it draws its picture at, fitting its frame")
+    /// A zoomed photo kept to the edges of the frame it had, so turning the phone, or the picture showing at last,
+    /// left a bar past the picture's edge until the next pan.
+    @Test("As the frame or the picture changes, a magnified picture is kept to its edges there; a fitting one stays")
+    func refitted() {
+        // Twice as big, moved as far as a picture filling the tall frame reaches: then the wide picture is drawn.
+        let zoomed = ZoomGeometry(scale: 2, offset: CGSize(width: 150, height: 200))
+        #expect(zoomed.refitted(to: Self.wide) == ZoomGeometry(scale: 2, offset: CGSize(width: 150, height: 0)))
+        // The phone turns: the frame is wide, 400 by 300, and a picture of its shape fills it; twice that reaches 200
+        // across and 150 up and down.
+        let turned = ZoomFrame(CGSize(width: 400, height: 300), picture: CGSize(width: 400, height: 300))
+        let far = ZoomGeometry(scale: 2, offset: CGSize(width: -900, height: 900))
+        #expect(far.refitted(to: turned) == ZoomGeometry(scale: 2, offset: CGSize(width: -200, height: 150)))
+        // Fitting, or pulled down to close: as it is.
+        #expect(ZoomGeometry.fit.refitted(to: Self.wide) == .fit)
+        let pulled = ZoomGeometry.fit.pulled(by: CGSize(width: 0, height: 80))
+        #expect(pulled.refitted(to: Self.wide) == pulled)
+    }
+
+    @Test("Once loaded, a picture asked to measure tells the views around it the size it draws at, fitting its frame")
     func reported() async throws {
         let reported = HeldValue<CGSize?>(nil)
         let drawn = DrawnAccessibility(
-            LoadedImage(ImageReference(id: "wide-photo"), contentMode: .fit)
+            LoadedImage(ImageReference(id: "wide-photo"), contentMode: .fit, failure: .retry, measuresPicture: true)
                 .frame(width: 300, height: 400)
                 .onPreferenceChange(LoadedPictureSizeKey.self) { reported.value = $0 }
                 .imageLoader(WidePictureLoader())
@@ -83,6 +101,26 @@ struct ZoomableImageLetterboxTests {
         let size = try #require(reported.value, "the loaded picture tells its size")
         #expect(abs(size.width - 300) < 0.5)
         #expect(abs(size.height - 200) < 0.5)
+    }
+
+    /// Every loaded image measured its picture and told the views around it, though only a zoom reads it.
+    @Test("An image no view asked to measure tells nothing of its picture's size, once loaded too")
+    func plainImageTellsNothing() async throws {
+        let reported = HeldValue<CGSize?>(nil)
+        let stage = HeldValue<LoadedImageStage?>(nil)
+        let drawn = DrawnAccessibility(
+            LoadedImage(ImageReference(id: "wide-photo"), contentMode: .fit)
+                .frame(width: 300, height: 400)
+                .onPreferenceChange(LoadedPictureSizeKey.self) { reported.value = $0 }
+                .onPreferenceChange(LoadedImageStageKey.self) { stage.value = $0 }
+                .imageLoader(WidePictureLoader())
+        )
+        for _ in 0..<20 where stage.value != .loaded {
+            await Task.yield()
+            drawn.redraw()
+        }
+        #expect(stage.value == .loaded, "the picture shows")
+        #expect(reported.value == nil)
     }
 
     @Test("A preference with two pictures below keeps the first drawn")

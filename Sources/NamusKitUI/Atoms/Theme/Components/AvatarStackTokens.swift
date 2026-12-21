@@ -16,7 +16,7 @@ public struct AvatarStackTokens: Sendable, Hashable {
     /// How much of each face the next one covers, as a share of a face's width, from 0 to 0.6. Nil: a third.
     public var overlap: CGFloat?
     /// The surface of the cut-out around each face, which parts it from the one it covers: the one the stack sits on.
-    /// Nil: the screen's background.
+    /// Nil: the screen's background. A stack in a ``PollCard`` takes the surface the card is given instead.
     public var cutOutSurface: SurfaceRole?
     /// The tone of the count of the people not shown, such as "+3". Nil: the accent.
     public var overflowTone: Tone?

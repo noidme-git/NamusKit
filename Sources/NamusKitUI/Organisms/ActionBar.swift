@@ -237,9 +237,11 @@ private struct ActionBarButton: View {
     @EnvironmentLog private var log
 
     var body: some View {
-        let button = Button(role: action.role) {
-            ActionBarLook.tap(action, kind: kind, events: ActionBarEvents(log: log))
-        } label: {
+        let accessibility = ActionBarLook.buttonAccessibility(
+            isLoading: isLoading,
+            isEnabled: !ActionBarLook.isDisabled(action, isLoading: isLoading)
+        )
+        let button = Button(role: action.role, action: tap) {
             ZStack {
                 Group {
                     if let systemImage = action.systemImage {
@@ -260,16 +262,29 @@ private struct ActionBarButton: View {
             .frame(maxWidth: fills ? .infinity : nil)
         }
         .disabled(ActionBarLook.isDisabled(action, isLoading: isLoading))
-        .viewAccessibility(ActionBarLook.buttonAccessibility(isLoading: isLoading))
+        .viewAccessibility(accessibility) { (_: ActionBarLook.Action) in
+            tap()
+        }
         switch kind {
         case .primary: button.buttonStyle(.primary)
         case .secondary: button.buttonStyle(.secondary)
         }
     }
+
+    /// Writes the tap, then runs the app's action: what a tap and VoiceOver's activation do.
+    private func tap() {
+        ActionBarLook.tap(action, kind: kind, events: ActionBarEvents(log: log))
+    }
 }
 
 /// What VoiceOver hears of an action bar, and what its taps and loading do.
 enum ActionBarLook {
+    /// What activating one of the bar's buttons asks of it.
+    enum Action: Hashable, Sendable {
+        /// Run the button's action, as a tap does.
+        case tap
+    }
+
     /// What VoiceOver hears of the bar: a group whose summary and buttons keep their own elements.
     static let accessibility = ViewAccessibility(element: .container)
 
@@ -277,9 +292,12 @@ enum ActionBarLook {
     static let summaryAccessibility = ViewAccessibility(element: .combined, sortPriority: 1)
 
     /// What VoiceOver hears of a button: its title, as the system reads a button, with "In progress" as its value
-    /// while it loads.
-    static func buttonAccessibility(isLoading: Bool) -> ViewAccessibility {
-        ViewAccessibility(value: isLoading ? InProgressAnnouncement.value : nil)
+    /// while it loads. While it takes taps, activating it runs its action through the seam a tap goes through.
+    static func buttonAccessibility(isLoading: Bool, isEnabled: Bool = true) -> ViewAccessibility {
+        ViewAccessibility(
+            value: isLoading ? InProgressAnnouncement.value : nil,
+            activation: isEnabled && !isLoading ? ViewAccessibility.ActionValue(Action.tap) : nil
+        )
     }
 
     /// Whether the button for `action` takes no taps: while the app works on it, or where it can't be taken yet.

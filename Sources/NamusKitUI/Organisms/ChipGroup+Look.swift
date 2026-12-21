@@ -9,26 +9,53 @@ enum ChipGroupLook {
 
     /// What VoiceOver hears of a chip besides its title, as a toggle: the app's words for its option's `mark`, then
     /// "Unavailable" where its option can't be had now, as a swatch picker's colour that can't be had reads, as its
-    /// value; nothing more otherwise. A chip that shows its option's count reads it after the title, "Navy, 12", so
-    /// Voice Control answers to `countedTitle`, the title alone, as people say it. One value either way, so a chip
-    /// keeps its identity, and VoiceOver's focus, as its option comes and goes.
+    /// value, unless the group's `unavailableWords` say why after the title, as a slot picker's "Full" does, which
+    /// VoiceOver reads there, once; nothing more otherwise. A chip that shows its option's count reads it after the
+    /// title, "Navy, 12", so Voice Control answers to `countedTitle`, the title alone, as people say it. One value
+    /// either way, so a chip keeps its identity, and VoiceOver's focus, as its option comes and goes.
     static func chipAccessibility(
         isUnavailable: Bool,
+        unavailableWords: LocalizedStringResource? = nil,
         countedTitle: Text? = nil,
         mark: Text? = nil
     ) -> ViewAccessibility {
         ViewAccessibility(
-            value: value(isUnavailable: isUnavailable, mark: mark),
+            value: value(readsUnavailable: isUnavailable && unavailableWords == nil, mark: mark),
             inputLabels: countedTitle.map { [.given($0)] } ?? []
         )
     }
 
-    /// What a chip reads after its title: the words for its option's `mark`, then "Unavailable", with the language's
-    /// pause between them; nil for neither.
-    private static func value(isUnavailable: Bool, mark: Text?) -> ViewAccessibility.Words? {
-        guard let mark else { return isUnavailable ? .kit(KitWords.unavailable) : nil }
-        let parts = isUnavailable ? [mark, Text(KitWords.unavailable)] : [mark]
+    /// What a chip reads after its title: the words for its option's `mark`, then "Unavailable" where it
+    /// `readsUnavailable`, with the language's pause between them; nil for neither.
+    private static func value(readsUnavailable: Bool, mark: Text?) -> ViewAccessibility.Words? {
+        guard let mark else { return readsUnavailable ? .kit(KitWords.unavailable) : nil }
+        let parts = readsUnavailable ? [mark, Text(KitWords.unavailable)] : [mark]
         return SpokenList.joined(parts).map { .given($0) }
+    }
+
+    /// What an option's chip says before its count, the same shown and read: its title; where the option can't be had
+    /// now, its title struck through, then the group's `unavailableWords` where it gives them, such as a slot picker's
+    /// "Full", outside the strike and after the language's comma, "9:00 – 11:00 AM, Full".
+    static func title(
+        of option: FilterFacet.Option,
+        isUnavailable: Bool,
+        unavailableWords: LocalizedStringResource?
+    ) -> Text {
+        guard isUnavailable else { return option.title }
+        let struck = option.title.strikethrough()
+        return unavailableWords.flatMap { SpokenList.joined([struck, Text($0)]) } ?? struck
+    }
+
+    /// The chip a group on one scrolling line brings into view, from what's `chosen` now and what was chosen
+    /// `previously`: the first option, in the options' order, chosen now and not before. So as the group shows, with
+    /// nothing before, its first chosen chip; as a person or the app chooses another, that one; and as one is cleared,
+    /// none, so the line stays where the person left it. Nil for none.
+    static func chipToShow(
+        chosen: Set<String>,
+        previously: Set<String> = [],
+        in options: [FilterFacet.Option]
+    ) -> String? {
+        options.first { chosen.contains($0.id) && !previously.contains($0.id) }?.id
     }
 
     /// The look of an option's count after its title in a chip: the secondary role, at the size of the chip's title,

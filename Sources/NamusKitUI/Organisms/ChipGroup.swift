@@ -12,8 +12,10 @@ import SwiftUI
 /// With several allowed, a `limit` caps how many: past it a tap is refused with the theme's warning haptic and an
 /// announcement, "You can choose up to 5", and "3 of 5" shows beside the title. With one allowed, choosing another
 /// moves the choice, and tapping the chosen one clears it. The chips wrap onto lines, or scroll sideways on one line,
-/// from the leading edge, so they mirror in right-to-left languages. An accessory after the chips takes what the app
-/// adds, such as a "+" chip for a new list. Its title keeps room for the marks its script draws past its lines.
+/// from the leading edge, so they mirror in right-to-left languages. On one line, a chip that's chosen is scrolled into
+/// view as the group shows and as a person or the app chooses it, at once, so a choice past the edge never hides. An
+/// accessory after the chips takes what the app adds, such as a "+" chip for a new list. Its title keeps room for the
+/// marks its script draws past its lines.
 ///
 /// ```swift
 /// ChipGroup("Size", options: sizes.map { FilterFacet.Option(id: $0.id, title: Text($0.name)) }, selection: $size)
@@ -56,6 +58,7 @@ public struct ChipGroup<Accessory: View>: View {
     private let accessory: Accessory
     private let showsTitle: Bool
     private let unavailable: Set<String>
+    private let unavailableWords: LocalizedStringResource?
 
     /// Creates a chip group, with an accessory after its chips, of which several may be chosen, titled by a localized
     /// string from the app's main bundle.
@@ -224,8 +227,10 @@ public struct ChipGroup<Accessory: View>: View {
     ///   - showsTitle: Whether it draws its title, and the count beside it, above its chips: `false` under a heading
     ///     that already names it, as a facet's section is. VoiceOver names the group by its title either way.
     ///   - unavailable: The identifiers of the options that can't be had now, such as a variant picker's size that's
-    ///     sold out: each is struck through and read as unavailable, and can still be chosen, as a swatch picker's
-    ///     colour can, so the app can say when it's back. None by default.
+    ///     sold out: each is struck through and read as unavailable. An enabled one can still be chosen, as a swatch
+    ///     picker's colour can, so the app can say when it's back. None by default.
+    ///   - unavailableWords: What each of those says after its struck title, outside the strike, such as a slot
+    ///     picker's "Full", read there in place of "Unavailable"; nil, the default, for the strike alone.
     init(
         title: Text,
         options: [FilterFacet.Option],
@@ -233,7 +238,8 @@ public struct ChipGroup<Accessory: View>: View {
         layout: Layout,
         accessory: Accessory,
         showsTitle: Bool = true,
-        unavailable: Set<String> = []
+        unavailable: Set<String> = [],
+        unavailableWords: LocalizedStringResource? = nil
     ) {
         self.title = title
         self.options = options
@@ -242,6 +248,7 @@ public struct ChipGroup<Accessory: View>: View {
         self.accessory = accessory
         self.showsTitle = showsTitle
         self.unavailable = unavailable
+        self.unavailableWords = unavailableWords
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -281,12 +288,9 @@ public struct ChipGroup<Accessory: View>: View {
                     chips(chosen: chosen)
                 }
             case .scrolling:
-                ScrollView(.horizontal) {
-                    HStack(spacing: metrics.spacing) {
-                        chips(chosen: chosen)
-                    }
+                ChipGroupScrollingLine(chosen: chosen, options: options, spacing: metrics.spacing) {
+                    chips(chosen: chosen)
                 }
-                .scrollIndicators(.hidden)
             }
         }
         .viewAccessibility(ChipGroupLook.accessibility(title: title))
@@ -297,19 +301,25 @@ public struct ChipGroup<Accessory: View>: View {
     }
 
     /// A chip toggle for each option, keyed by its identifier so it keeps its identity and VoiceOver's focus as the
-    /// options change, then the accessory. An option that can't be had is struck through and read as unavailable; one
-    /// with a count shows it after its title; one the app marks is drawn in the mark's tone and reads its words.
+    /// options change, and so a scrolling line can scroll to it, then the accessory. An option that can't be had is
+    /// struck through and read as unavailable, or followed by the group's words for that; one with a count shows it
+    /// after its title; one the app marks is drawn in the mark's tone and reads its words.
     @ViewBuilder
     private func chips(chosen: Set<String>) -> some View {
         ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
             let isUnavailable = unavailable.contains(option.id)
             Toggle(isOn: isOn(option, at: index, chosen: chosen)) {
-                ChipGroupOptionLabel(option: option, isUnavailable: isUnavailable)
+                ChipGroupOptionLabel(
+                    option: option,
+                    isUnavailable: isUnavailable,
+                    unavailableWords: unavailableWords
+                )
             }
             .toggleStyle(ChipToggleStyle(tone: option.mark?.tone))
             .disabled(!ChipGroupLook.isTakingTaps(option, chosen: chosen))
             .viewAccessibility(ChipGroupLook.chipAccessibility(
                 isUnavailable: isUnavailable,
+                unavailableWords: unavailableWords,
                 countedTitle: option.count == nil ? nil : option.title,
                 mark: option.mark?.accessibilityLabel
             ))
@@ -339,12 +349,13 @@ public struct ChipGroup<Accessory: View>: View {
 }
 
 /// An option's words in its chip: the symbol of the app's mark, where it gives one, then its title, struck through
-/// where the option can't be had now, then how many results it has where the app gives a count, quieter than the
-/// title and in the person's digits. VoiceOver reads the words as the chip's one label, "Navy, 12", and skips the
-/// symbol, whose meaning the app's words say.
+/// where the option can't be had now and followed by the group's words for that where it gives them, then how many
+/// results it has where the app gives a count, quieter than the title and in the person's digits. VoiceOver reads the
+/// words as the chip's one label, "Navy, 12", and skips the symbol, whose meaning the app's words say.
 private struct ChipGroupOptionLabel: View {
     let option: FilterFacet.Option
     let isUnavailable: Bool
+    let unavailableWords: LocalizedStringResource?
 
     @Environment(\.resolvedTheme) private var theme
 
@@ -353,8 +364,7 @@ private struct ChipGroupOptionLabel: View {
             if let mark = option.mark {
                 Icon(systemImage: mark.systemImage, coloring: .inherited)
             }
-            option.title
-                .strikethrough(isUnavailable)
+            ChipGroupLook.title(of: option, isUnavailable: isUnavailable, unavailableWords: unavailableWords)
             if let count = option.count {
                 CountText(count)
                     .textLook(ChipGroupLook.countLook(in: theme))

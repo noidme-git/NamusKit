@@ -329,6 +329,7 @@ it's made of and what uses it.
 - ``CategoryTileTokens``
 - ``ThumbnailStripTokens``
 - ``CollectionCardTokens``
+- ``CompletionListTokens``
 
 ### Atoms: colour and contrast
 

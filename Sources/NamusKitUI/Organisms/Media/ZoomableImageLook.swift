@@ -75,6 +75,13 @@ struct ZoomGeometry: Hashable {
         return next.map { zoomed(to: $0, around: .zero, in: frame) }
     }
 
+    /// This zoom once its frame or its picture changes to `frame`, as on turning the phone, or once the picture is
+    /// drawn: a magnified picture kept to its edges there, so no bar shows past them; a fitting one, or one pulled
+    /// down to close, as it is.
+    func refitted(to frame: ZoomFrame) -> ZoomGeometry {
+        isZoomed ? kept(in: frame) : self
+    }
+
     /// This zoom with its offset kept within how far the picture reaches past `frame` on each side.
     func kept(in frame: ZoomFrame) -> ZoomGeometry {
         let reach = frame.reach(at: scale)

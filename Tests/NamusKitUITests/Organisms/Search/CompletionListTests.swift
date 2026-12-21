@@ -39,6 +39,58 @@ struct CompletionListTests {
         .frame(width: 320, height: 360)
     }
 
+    /// A field all in the first probe colour, 44 points tall, with the list past its `edge` in rows of the second: at
+    /// the top of a space with room under it, or at the foot of one with room over it.
+    static func probedField(edge: VerticalEdge, isPresented: Bool = true) -> some View {
+        Color(ComponentDirection.red)
+            .frame(height: 44)
+            .completionList(isPresented: .constant(isPresented), items: people, edge: edge) { _ in } row: { _ in
+                ComponentDirection.probe(ComponentDirection.blue)
+            }
+            .frame(width: 320, height: 360, alignment: edge == .top ? .bottom : .top)
+    }
+
+    /// Eight people: more rows than 120 points of room take.
+    static let many = (0..<8).map { Person(id: "\($0)", name: "Person \($0)") }
+
+    /// A row of `many`: the first in the first probe colour, the last in the second, the others by name.
+    static func probedRow(_ person: Person) -> Text {
+        if person.id == many.first?.id {
+            ComponentDirection.probe(ComponentDirection.red)
+        } else if person.id == many.last?.id {
+            ComponentDirection.probe(ComponentDirection.blue)
+        } else {
+            Text(verbatim: person.name)
+        }
+    }
+
+    /// The rows of `many` in 120 points of room, `highlighted` as the keyboard left them.
+    static func shortPanel(highlighted: Int?) -> some View {
+        CompletionListPanel(items: many, highlighted: highlighted) { _, _ in } row: { probedRow($0) }
+            .frame(width: 320, height: 120)
+    }
+
+    /// The rows of pixels ``shortPanel(highlighted:)``'s room takes: 120 points at 2 pixels a point, inside the
+    /// drawing's 8 points of padding.
+    static let shortRoom = 16..<(16 + 240)
+
+    /// The rows of pixels, top first, that show each probe colour, `view` drawn in the solid theme.
+    static func probeRows(_ view: some View) throws -> (red: [Int], blue: [Int]) {
+        let pixels = try ComponentDirection.draw(view, in: .solid, direction: .leftToRight)
+        return (pixels.rows(showing: ComponentDirection.red), pixels.rows(showing: ComponentDirection.blue))
+    }
+
+    /// A field at the top of a tall space, with twelve rows under it, far more than 240 points take.
+    static func fieldWithManyRows() -> some View {
+        Color(ComponentDirection.red)
+            .frame(height: 44)
+            .completionList(isPresented: .constant(true), items: (0..<12).map { Person(id: "\($0)", name: "") }) { _ in
+            } row: { _ in
+                ComponentDirection.probe(ComponentDirection.blue)
+            }
+            .frame(width: 320, height: 640, alignment: .top)
+    }
+
     @Test("Arrow keys move the highlight a row at a time, from the first going down or the last going up")
     func arrows() {
         #expect(Look.highlight(after: nil, moving: .down, count: 3) == 0)
@@ -124,6 +176,79 @@ struct CompletionListTests {
         let isPresented = HeldValue(true)
         try DrawnAccessibility(Self.field(isPresented: isPresented.binding)).escape()
         #expect(isPresented.value == false)
+        // The row the keyboard highlights, the one Return chooses, reads as selected; with none highlighted, none does.
+        func selectedRows(highlighted: Int?) -> Int {
+            let panel = CompletionListPanel(items: Self.people, highlighted: highlighted) { _, _ in } row: { person in
+                Text(verbatim: person.name)
+            }
+            return AppliedAccessibilityReading.values(in: panel.frame(width: 320))
+                .filter { $0.traits.contains(.isSelected) }
+                .count
+        }
+        #expect(selectedRows(highlighted: 1) == 1)
+        #expect(selectedRows(highlighted: nil) == 0)
+    }
+
+    @Test(
+        "It floats past its field's edge, under it or over it, never over the field, in every theme and direction",
+        arguments: [VerticalEdge.bottom, .top], ComponentDirection.directions
+    )
+    func placement(edge: VerticalEdge, direction: LayoutDirection) throws {
+        for family in Theme.Family.allCases {
+            let comment = Comment(rawValue: "\(family), \(direction), \(edge)")
+            // Where the field is, drawn alone, and where the rows draw once the list shows: a list drawn over the
+            // field, or its shadow, can't hide any of the field from this.
+            let alone = try ComponentDirection.draw(
+                Self.probedField(edge: edge, isPresented: false),
+                in: family,
+                direction: direction
+            )
+            let shown = try ComponentDirection.draw(Self.probedField(edge: edge), in: family, direction: direction)
+            let field = alone.rows(showing: ComponentDirection.red)
+            let rows = shown.rows(showing: ComponentDirection.blue)
+            let fieldTop = try #require(field.first, comment)
+            let fieldBottom = try #require(field.last, comment)
+            let rowsTop = try #require(rows.first, comment)
+            let rowsBottom = try #require(rows.last, comment)
+            if edge == .bottom {
+                #expect(rowsTop > fieldBottom, comment)
+            } else {
+                #expect(rowsBottom < fieldTop, comment)
+            }
+        }
+    }
+
+    @Test("With more rows than 240 points take, the theme's most, the list ends 240 points past its field")
+    func keepsToItsMost() throws {
+        // The field in red, the rows in blue.
+        let drawn = try Self.probeRows(Self.fieldWithManyRows())
+        let fieldBottom = try #require(drawn.red.last)
+        // At 2 pixels a point: the first row just past the field, and the last ink 240 points past it, with at most 8
+        // for the space between them.
+        #expect(try #require(drawn.blue.first) < fieldBottom + 2 * 24, "the first row shows just past the field")
+        #expect(try #require(drawn.blue.last) <= fieldBottom + 2 * (240 + 8), "the rows stop 240 points past it")
+    }
+
+    @Test("Its most is the completion list tokens', or 240 points as drawn, whatever the theme's density")
+    func tokens() throws {
+        #expect(Look.maximumHeight(in: ResolvedTheme(theme: .solid, settings: .standard)) == 240)
+        #expect(Look.maximumHeight(in: ResolvedTheme(theme: .outlined, settings: .standard)) == 240, "comfortable")
+        let lower = Theme.Components(completionList: CompletionListTokens(maximumHeight: 120))
+        #expect(Look.maximumHeight(in: ResolvedTheme(theme: .solid, settings: .standard, overrides: lower)) == 120)
+        #expect(CompletionListTokens(maximumHeight: 120).overridden(by: CompletionListTokens()).maximumHeight == 120)
+        // Drawn, under a part of the app that sets 120 points: the rows stop 120 points past the field.
+        let drawn = try Self.probeRows(
+            Self.fieldWithManyRows().componentTokens(\.completionList, CompletionListTokens(maximumHeight: 120))
+        )
+        let fieldBottom = try #require(drawn.red.last)
+        #expect(try #require(drawn.blue.last) <= fieldBottom + 2 * (120 + 8))
+    }
+
+    @Test("In less room than its rows take, the first rows show inside it, and the last waits past it for a scroll")
+    func scrollsInShortRoom() throws {
+        let top = try Self.probeRows(Self.shortPanel(highlighted: nil))
+        #expect(!top.red.isEmpty && top.red.allSatisfy(Self.shortRoom.contains), "the first row shows inside the room")
+        #expect(top.blue.isEmpty, "the last row is past the room, where a scroll reaches it")
     }
 
     @Test(

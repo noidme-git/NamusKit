@@ -8,12 +8,15 @@ import SwiftUI
 /// The app passes the photos as a binding and the most it takes. The grid changes the binding itself as people put a
 /// photo first, move one, hide or show one, or remove one; the app saves the order and uploads as the binding changes.
 /// A tap on a slot that adds runs the app's `onAdd`, with the kind it adds where the grid takes videos too, such as
-/// showing the photo or video picker, and the app appends what was chosen. A video shows its frame, with its length
-/// at the bottom leading corner. Each upload shows over its photo until it's complete, with a ring while it moves and
-/// Try Again once it fails; `onRetry` gets the photo's identifier to start it again. Stopping an upload takes the photo
-/// out, as Remove does: the app stops an upload when its photo leaves the binding. The app's help, such as what the
-/// photos should show, goes under the grid, in the role a form field's help takes; a grid that must have a photo marks
-/// each slot that adds with a form field's required mark.
+/// showing the photo or video picker, and the app appends what was chosen. A video shows its frame, with its length at
+/// the bottom leading corner. Each upload shows over its photo until it's complete, with a ring while it moves and Try
+/// Again once it fails; `onRetry` gets the photo's identifier to start it again. Stopping an upload takes the photo
+/// out, as Remove does: the app stops an upload when its photo leaves the binding. Remove, from the menu or from
+/// VoiceOver's actions, takes a photo out at once, without asking first; so that one tap never loses a photo for good,
+/// keep the photos as they were and offer Undo, such as a ``Toast`` with an Undo action that puts them back, and delete
+/// what the app saved of the photo only once that Undo has gone. A photo dragged from one grid is taken only by that
+/// grid. The app's help, such as what the photos should show, goes under the grid, in the role a form field's help
+/// takes; a grid that must have a photo marks each slot that adds with a form field's required mark.
 ///
 /// ```swift
 /// PhotoSlotGrid($draft.photos, maximum: 6, offersConcealing: true) {
@@ -37,9 +40,9 @@ import SwiftUI
 ///
 /// - States: no photos; some, the first marked Main; full, with no slot that adds; a photo uploading, failed or
 ///   stopped; a photo hidden from others; a video with its length; with help under it; required.
-/// - Interactions: a tap on a photo opens its menu: Make Main Photo, Move Earlier, Move Later, Hide From Others or
-///   Show to Others, Try Again after a failed upload, and Remove. A photo dragged onto another takes its place. A tap
-///   on a slot that adds runs `onAdd`.
+/// - Interactions: a tap on a photo opens its menu: Make Main Photo, Move Earlier, Move Later, Hide from Others or Show
+///   to Others, Try Again after a failed upload, and Remove. A photo dragged onto another in the same grid takes its
+///   place. A tap on a slot that adds runs `onAdd`.
 ///
 /// VoiceOver reads each photo as a button, "Photo", with its place, whether it's the main one and whether it's hidden
 /// from others, as "Photo, 1 of 4, Main", and each video as "Video" with its length in words first, as "Video, 1
@@ -185,6 +188,8 @@ public struct PhotoSlotGrid: View {
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
+    /// The name the grid's dragged photos carry, so no other grid takes them.
+    @State private var dragScope = PhotoSlotGridLook.newDragScope()
 
     /// The grid, and the help under it.
     public var body: some View {
@@ -249,10 +254,10 @@ public struct PhotoSlotGrid: View {
                 .viewAccessibility(accessibility) { (action: PhotoSlotGridLook.Action) in
                     perform(action, on: photo.id, events: events)
                 }
-                .draggable(PhotoSlotGridLook.dragItem(at: index))
+                .draggable(PhotoSlotGridLook.dragItem(at: index, scope: dragScope))
                 .dropDestination(for: String.self) { items, _ in
                     // Whether it moved a photo is for the grid's tests; the drop's session needs no answer.
-                    _ = PhotoSlotGridLook.drop(items, onto: index, photos: $photos, events: events)
+                    _ = PhotoSlotGridLook.drop(items, scope: dragScope, onto: index, photos: $photos, events: events)
                 }
             PhotoSlotMarks(isMain: isMain, isConcealed: photo.isConcealed, kind: photo.kind, padding: metrics.spacing)
                 .allowsHitTesting(false)

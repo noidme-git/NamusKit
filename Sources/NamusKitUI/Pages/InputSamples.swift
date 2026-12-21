@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The samples of the components people choose and adjust with: the quantity stepper, the range slider, the chip group,
 /// the filter token, the sort menu, a poll's options, suggestion chips, the hold-to-confirm button, the lists people
-/// choose from, a filter's sections and a form of preferences.
+/// choose from, a filter's sections, a form of preferences, a window of time and a plan to pay in installments.
 enum InputSample: String, CaseIterable {
     case quantityStepper
     case quantityStepperAtMinimum
@@ -38,6 +38,8 @@ enum InputSample: String, CaseIterable {
     case facetSectionSearchable
     case filterSheet
     case preferenceForm
+    case slotPicker
+    case installmentPlanPicker
 }
 
 /// One of the input samples, drawn with the theme above it.
@@ -203,6 +205,13 @@ struct InputSampleView: View {
                 .frame(width: Self.rowWidth, height: 520)
         case .preferenceForm:
             Self.preferenceForm
+        case .slotPicker:
+            SlotPicker(String("Delivery slot"), slots: Self.windows, selection: .constant("sat-noon"))
+                .environment(\.timeZone, Self.windowsTimeZone)
+                .frame(width: Self.sectionWidth)
+        case .installmentPlanPicker:
+            InstallmentPlanPicker(String("Pay in installments"), plans: Self.plans, selection: .constant("3"))
+                .frame(width: Self.sectionWidth)
         }
     }
 

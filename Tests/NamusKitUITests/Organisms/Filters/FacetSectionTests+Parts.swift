@@ -21,7 +21,7 @@ extension FacetSectionTests {
         #expect(clear.count == 1)
         #expect(clear.first?.inputLabels == ["Clear", "Clear Colour"], "the words it shows first, then its name")
         let plain = SectionHeaderLook.actionAccessibility(title: Text(verbatim: "See all"), name: nil)
-        #expect(plain == ViewAccessibility(), "an action named by its words alone reads as it shows")
+        #expect(plain.label == .own && plain.inputLabels.isEmpty, "an action named by its words reads as it shows")
     }
 
     /// The chips' choice of one or several was made in the view, out of reach of a test.

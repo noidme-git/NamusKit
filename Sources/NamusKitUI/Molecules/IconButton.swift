@@ -89,6 +89,8 @@ public struct IconButton: View {
     }
 
     private let title: Text
+    /// VoiceOver's name for the button where its name alone doesn't say what it acts on; nil to read its name.
+    private let spokenName: Text?
     private let systemImage: String
     private let style: Style
     private let role: ButtonRole?
@@ -156,9 +158,13 @@ public struct IconButton: View {
     }
 
     /// Creates an icon button named by a `Text` that Voice Control also answers to by `otherNames`: for the kit's own
-    /// buttons, whose words for a symbol are its own.
+    /// buttons, whose words for a symbol are its own. Where `spokenName` is given, VoiceOver reads it in place of the
+    /// name, saying what the button acts on where several alike are on the screen, as each card's Share in a grid,
+    /// "Share Birthday ideas"; Voice Control answers to the name, which it shows and the tooltip keeps, then to
+    /// `spokenName`, then to `otherNames`.
     init(
         title: Text,
+        spokenName: Text? = nil,
         otherNames: [Text] = [],
         systemImage: String,
         style: Style,
@@ -166,6 +172,7 @@ public struct IconButton: View {
         action: @escaping () -> Void
     ) {
         self.title = title
+        self.spokenName = spokenName
         self.otherNames = otherNames
         self.systemImage = systemImage
         self.style = style
@@ -199,15 +206,16 @@ public struct IconButton: View {
         .help(title)
     }
 
-    /// What VoiceOver hears of the button: its name, as a button, the system's trait. Voice Control answers to the same
-    /// name, which pointer tooltips show, since the symbol has no words of its own, and to any other names the kit gave
-    /// it, after the name. Activating it, as VoiceOver's double tap, Voice Control's "Tap" and Full Keyboard Access do,
-    /// runs ``tap(log:)``, as a touch does, so it's written alike.
+    /// What VoiceOver hears of the button: its name, or the spoken name the kit gave it, as a button, the system's
+    /// trait. Voice Control answers to the name, which pointer tooltips show, since the symbol has no words of its
+    /// own, then to the spoken name and any other names the kit gave it. Activating it, as VoiceOver's double tap,
+    /// Voice Control's "Tap" and Full Keyboard Access do, runs ``tap(log:)``, as a touch does, so it's written alike.
     var accessibility: ViewAccessibility {
-        ViewAccessibility(
-            label: .words(.given(title)),
+        let names = [title] + (spokenName.map { [$0] } ?? []) + otherNames
+        return ViewAccessibility(
+            label: .words(.given(spokenName ?? title)),
             activation: ViewAccessibility.ActionValue(IconButtonAction.tap),
-            inputLabels: ([title] + otherNames).map(ViewAccessibility.Words.given)
+            inputLabels: names.map(ViewAccessibility.Words.given)
         )
     }
 

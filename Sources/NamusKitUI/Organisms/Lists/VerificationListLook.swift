@@ -3,6 +3,12 @@ import SwiftUI
 
 /// How a list of checks says where each stands, what a row that acts offers, and what a tap on it does.
 enum VerificationListLook {
+    /// What activating a row that acts asks of it.
+    enum Action: Hashable, Sendable {
+        /// Start the check, or try it again, as a tap on the row does.
+        case verify
+    }
+
     /// How many of a list's checks are verified, out of how many.
     struct Counts: Hashable, Sendable {
         /// The checks that passed.
@@ -115,10 +121,14 @@ enum VerificationListLook {
         .reading(.kit(statusWords(status)))
     }
 
-    /// What a row that acts adds to the button VoiceOver reads from its parts: Voice Control answers to the check's
-    /// name first, which it shows over the row, then to the action's words, such as "Verify".
+    /// What a row that acts adds to the button VoiceOver reads from its parts: activating it starts the check, as a
+    /// tap does; Voice Control answers to the check's name first, which it shows over the row, then to the action's
+    /// words, such as "Verify".
     static func actionAccessibility(title: Text, action: LocalizedStringResource) -> ViewAccessibility {
-        ViewAccessibility(inputLabels: [.given(title), .kit(action)])
+        ViewAccessibility(
+            activation: ViewAccessibility.ActionValue(Action.verify),
+            inputLabels: [.given(title), .kit(action)]
+        )
     }
 
     /// What a tap on a row that acts does: writes it, with the kind, then runs the app's `onVerify` with it.

@@ -89,20 +89,44 @@ struct PhotoSlotGridTests {
         let log = ComponentLog()
         let events = PhotoSlotGridEvents(log: log.log)
         let photos = HeldValue(Self.photos)
-        #expect(Look.drop([Look.dragItem(at: 0)], onto: 2, photos: photos.binding, events: events))
+        func drop(_ items: [String], onto index: Int) -> Bool {
+            Look.drop(items, scope: "grid", onto: index, photos: photos.binding, events: events)
+        }
+        #expect(drop([Look.dragItem(at: 0, scope: "grid")], onto: 2))
         #expect(photos.value.map(\.id) == ["hills", "river", "beach"])
-        #expect(!Look.drop(["https://example.com/a.jpg"], onto: 1, photos: photos.binding, events: events))
-        #expect(!Look.drop([Look.dragItem(at: 1)], onto: 1, photos: photos.binding, events: events), "onto itself")
-        #expect(!Look.drop([Look.dragItem(at: 7)], onto: 1, photos: photos.binding, events: events), "none there")
+        #expect(!drop(["https://example.com/a.jpg"], onto: 1))
+        #expect(!drop([Look.dragItem(at: 1, scope: "grid")], onto: 1), "onto itself")
+        #expect(!drop([Look.dragItem(at: 7, scope: "grid")], onto: 1), "none there")
         #expect(photos.value.map(\.id) == ["hills", "river", "beach"])
         #expect(log.written == [Written(.info, "reordered from=0 to=2")])
     }
 
-    @Test("What a dragged photo carries is its place in the grid, never its identifier, if it's dropped in another app")
+    /// A drag carried only a place, so with two grids on screen, or in two windows, a photo dragged from one onto the
+    /// other moved the other grid's photo at that place.
+    @Test("A photo dragged from another grid is refused, and moves nothing in this one")
+    func dropFromAnotherGrid() {
+        let log = ComponentLog()
+        let photos = HeldValue(Self.photos)
+        let moved = Look.drop(
+            [Look.dragItem(at: 0, scope: "other")],
+            scope: "grid",
+            onto: 2,
+            photos: photos.binding,
+            events: PhotoSlotGridEvents(log: log.log)
+        )
+        #expect(!moved)
+        #expect(photos.value.map(\.id) == Self.photos.map(\.id))
+        #expect(log.written.isEmpty)
+        #expect(Look.newDragScope() != Look.newDragScope(), "each grid's scope is its own")
+    }
+
+    @Test("What a dragged photo carries is its grid's scope and its place there, never its identifier")
     func dragItem() {
-        #expect(Look.dragItem(at: 2) == "photo-slot:2")
-        #expect(Look.draggedIndex(in: ["photo-slot:2"]) == 2)
-        #expect(Look.draggedIndex(in: ["photo-slot:x", "beach", "photo-slot:-1"]) == nil)
+        #expect(Look.dragItem(at: 2, scope: "grid") == "photo-slot:grid:2")
+        #expect(Look.draggedIndex(in: ["photo-slot:grid:2"], scope: "grid") == 2)
+        #expect(Look.draggedIndex(in: ["photo-slot:grid:2"], scope: "other") == nil, "another grid's")
+        #expect(Look.draggedIndex(in: ["photo-slot:2"], scope: "grid") == nil, "no scope")
+        #expect(Look.draggedIndex(in: ["photo-slot:grid:x", "beach", "photo-slot:grid:-1"], scope: "grid") == nil)
     }
 
     @Test("The slot that adds runs the app's action, written at info with what it adds")
@@ -134,7 +158,7 @@ struct PhotoSlotGridTests {
     @Test("Its words: the actions, the slot that adds, the main photo's badge, and a photo hidden from others")
     func words() {
         #expect(Look.Action.allCases.map { String(localized: Look.words(of: $0)) } == [
-            "Make Main Photo", "Move Earlier", "Move Later", "Hide From Others", "Show to Others", "Try Again",
+            "Make Main Photo", "Move Earlier", "Move Later", "Hide from Others", "Show to Others", "Try Again",
             "Remove"
         ])
         #expect(String(localized: Look.addWords(.photo)) == "Add Photo")

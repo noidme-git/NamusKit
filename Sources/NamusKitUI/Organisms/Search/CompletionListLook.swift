@@ -30,6 +30,22 @@ enum CompletionListLook {
     /// The list: a group after the field whose rows are buttons of their own, and whose escape closes it.
     static let accessibility = ViewAccessibility(element: .container, escape: ViewAccessibility.ActionValue(Close.list))
 
+    /// The most the list reaches past its field when its tokens give none, in points as drawn: room for a few rows,
+    /// which keeps a list over a composer clear of a phone's navigation bar while the keyboard is up.
+    static let standardMaximumHeight: CGFloat = 240
+
+    /// The most the list reaches past its field in `theme`, its rows scrolling past it: its tokens', or
+    /// ``standardMaximumHeight``, whatever the density, since the room on screen doesn't grow with it.
+    static func maximumHeight(in theme: ResolvedTheme) -> CGFloat {
+        TokenSafety.length(theme.components.completionList.maximumHeight ?? standardMaximumHeight)
+    }
+
+    /// What VoiceOver hears of a row's button besides its words: selected while `isHighlighted`, as the row Return
+    /// chooses, so people using a keyboard with VoiceOver, Switch Control or Voice Control know which it is.
+    static func rowAccessibility(isHighlighted: Bool) -> ViewAccessibility {
+        ViewAccessibility(traits: isHighlighted ? .isSelected : [])
+    }
+
     /// The row highlighted once an arrow key moves `moving` from `current` among `count` rows: from none, the first
     /// going down and the last going up; it stops at either end; none while there are no rows.
     static func highlight(after current: Int?, moving: Move, count: Int) -> Int? {
