@@ -3416,8 +3416,37 @@
         }
       }
     },
+    "+%@" : {
+      "comment" : "The count over the last picture shown of the photos and videos past it, in its short form, such as +21 or +6.4K: an album's last tile, or the last picture of a strip of a conversation's media.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "+%@"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "+%@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "+%@"
+          }
+        }
+      }
+    },
     "+%lld" : {
-      "comment" : "A count of the things there's no room to show, after those shown, such as +2: the chip after a message's reactions, the count after the colours shown on a product's card, the tile after the people a call's grid has room for, and the count over the last tile of an album of photos and videos.",
+      "comment" : "A count of the things there's no room to show, after those shown, such as +2: the chip after a message's reactions, the count after the colours shown on a product's card, and the tile after the people a call's grid has room for.",
       "localizations" : {
         "en" : {
           "variations" : {

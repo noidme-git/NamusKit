@@ -20,7 +20,7 @@ import SwiftUI
 ///
 /// Given ``ThumbnailRowMore``, its last picture shows under the count of the items past those it shows, "+21", in
 /// an ``OverflowCover``, and is one button that opens them all, read as "21 more": the picture under the count is
-/// never opened by itself.
+/// never opened by itself, so the others count without it, "1 of 2", "2 of 2", then "21 more".
 ///
 /// It writes nothing itself: the view it's in writes each tap under its own category, by index, and a picture writes
 /// its own loads and retries.
@@ -47,6 +47,7 @@ struct ThumbnailRow: View {
 
     var body: some View {
         let shown = ThumbnailStripLook.shownID(selection, in: items)
+        let count = ThumbnailStripLook.pictureCount(items.count, hasMore: more != nil)
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 LazyHStack(spacing: spacing) {
@@ -58,7 +59,7 @@ struct ThumbnailRow: View {
                                 ThumbnailStripButton(
                                     item: item,
                                     index: index,
-                                    count: items.count,
+                                    count: count,
                                     isSelected: index == selection,
                                     side: side,
                                     open: open

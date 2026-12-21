@@ -172,6 +172,8 @@ struct StringCatalogTests {
         "See all",
         // A camera's scan: how many things it found, which VoiceOver announces.
         "%lld found",
+        // The count over the last picture shown of the photos and videos past it, in its short form.
+        "+%@",
         // A card of a collection of saved things.
         "%lld items", "Shared", "Private", "Share", "Share %@"
     ])

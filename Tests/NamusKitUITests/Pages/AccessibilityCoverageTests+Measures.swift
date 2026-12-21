@@ -133,12 +133,13 @@ extension AccessibilityCoverageTests {
             .element(MediaGridLook.tileAccessibility(isSelecting: true, isSelected: true))
         case .thumbnailStrip:
             // The title and count one heading, See all a button by its words, then each picture its own button, read
-            // by its kind and its place; the samples have no loader, so each picture reads as still loading.
+            // by its kind and its place among the four that open as pictures, the fifth under the count of the rest,
+            // read as how many more; the samples have no loader, so each picture reads as still loading.
             .element(
                 ThumbnailStripLook.accessibility(
                     GalleryItemReading(MediaSampleView.album(5)[0], stage: .loading, hasLoader: false),
                     at: 0,
-                    of: 5,
+                    of: 4,
                     isSelected: false
                 )
             )

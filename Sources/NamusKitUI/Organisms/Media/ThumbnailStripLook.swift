@@ -94,6 +94,12 @@ enum ThumbnailStripLook {
         return shown > 0 && more > 0 ? more : nil
     }
 
+    /// How many pictures a row of `count` reads each of its pictures among: all of them, or, where the last is under
+    /// the count of the rest (`hasMore`), the ones before it, which alone open as pictures.
+    static func pictureCount(_ count: Int, hasMore: Bool) -> Int {
+        hasMore ? max(count - 1, 0) : count
+    }
+
     /// The count over a strip's last picture: a headline's size at the default text size, in even digits, in the
     /// colour of the surface under it. It doesn't follow the text size, as the picture under it doesn't.
     static let moreText = TextLook(

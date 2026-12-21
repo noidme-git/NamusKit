@@ -19,10 +19,16 @@ extension ThumbnailStripTests {
         let covered = ThumbnailStripLook.accessibility(Self.reading(Self.clip), at: 2, of: 3, isSelected: false)
         let more = ThumbnailStripLook.moreAccessibility(21)
         let values = AppliedAccessibilityReading.values(in: Self.titled(count: 24, seeAll: {}))
+        // Two pictures open as pictures, so they count to two: none is promised that VoiceOver never reaches.
         for (index, item) in Self.latest.prefix(2).enumerated() {
-            let picture = ThumbnailStripLook.accessibility(Self.reading(item), at: index, of: 3, isSelected: false)
-            #expect(values.contains(picture), "\(item.id) reads as itself")
+            let picture = ThumbnailStripLook.accessibility(Self.reading(item), at: index, of: 2, isSelected: false)
+            let ofThree = ThumbnailStripLook.accessibility(Self.reading(item), at: index, of: 3, isSelected: false)
+            #expect(values.contains(picture), "\(item.id) reads as itself, \(index + 1) of 2")
+            #expect(!values.contains(ofThree), "\(item.id) isn't one of three")
         }
+        #expect(ThumbnailStripLook.pictureCount(3, hasMore: true) == 2)
+        #expect(ThumbnailStripLook.pictureCount(3, hasMore: false) == 3)
+        #expect(ThumbnailStripLook.pictureCount(0, hasMore: true) == 0)
         #expect(values.contains(more))
         #expect(!values.contains(covered), "the covered picture reads as the count")
         // Without See all there's nowhere to open the rest; with every item shown there's no rest.
@@ -123,6 +129,15 @@ extension ThumbnailStripTests {
             #expect(ScriptDrawing.differ(native, try drawn(count * 10 + 1, locale: sample.nativeDigits)), "\(count)")
             #expect(ScriptDrawing.differ(native, try drawn(count, locale: sample.latinDigits)), "\(count) digits")
         }
+    }
+
+    @Test("The count is written short from a thousand, as a compact count is, so it keeps its size on a small picture")
+    func moreIsCompact() {
+        #expect(OverflowCoverLook.words(21).spokenWords == "+21")
+        #expect(OverflowCoverLook.words(999).spokenWords == "+999")
+        #expect(OverflowCoverLook.words(6_400).spokenWords == "+6.4K")
+        #expect(OverflowCoverLook.words(1_50_000).spokenWords == "+1.5L", "as India writes a lakh")
+        #expect(ThumbnailStripLook.moreAccessibility(6_400).englishLabel == "6,400 more", "VoiceOver hears every digit")
     }
 
     @Test("At the largest text size the count keeps its size, as the picture under it does")
