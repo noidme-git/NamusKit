@@ -9,9 +9,10 @@ import SwiftUI
 /// beside it in the theme's body type and wraps over as many lines as it needs; at accessibility text sizes the mark
 /// sits above the label instead, as the system's own toggles stack. The label's words meet the row's top and bottom,
 /// so it keeps room above and below them for the marks Devanagari, Tamil and Telugu draw past a line's box, as
-/// ``TextMarkRoom`` keeps. A tap anywhere on the row turns it over, over at least ``HitArea/minimumSize``; each change
-/// plays the theme's selection haptic and moves in its quick motion, or fades where motion is reduced. Disabled, as
-/// `.disabled(true)` makes it, the mark and the label take the kit's disabled colour.
+/// ``TextMarkRoom`` keeps; stacked, they meet its sides too, so there the mark and the label start that room in from
+/// the row's edges, still lined up. A tap anywhere on the row turns it over, over at least ``HitArea/minimumSize``;
+/// each change plays the theme's selection haptic and moves in its quick motion, or fades where motion is reduced.
+/// Disabled, as `.disabled(true)` makes it, the mark and the label take the kit's disabled colour.
 ///
 /// ```swift
 /// @State private var sharesLocation = false
@@ -84,6 +85,8 @@ struct SelectionMarkToggle: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .textMarkRoom(.vertical)
             }
+            // Stacked, the label's words meet the row's sides: the mark moves in with them, so the two line up.
+            .textMarkRoom(theme.stacksContent ? .horizontal : [])
             .contentShape(Rectangle())
         }
         .buttonStyle(MarkButtonStyle())
