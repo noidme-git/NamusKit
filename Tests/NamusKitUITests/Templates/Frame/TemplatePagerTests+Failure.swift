@@ -43,6 +43,25 @@ extension TemplatePagerTests {
         #expect(sink.entries.last?.level == .warning)
     }
 
+    @Test("A row the app takes away as a request starts and puts back as it fails brings no other request")
+    func rowBackAfterFailure() async {
+        let events = ListTemplateEvents(log: .disabled)
+        let pager = TemplatePager()
+        let attempts = HeldValue(0)
+        let load: @MainActor () async throws -> Void = {
+            attempts.value += 1
+            // The app takes a row of its own away as the request starts: 39 drawn while it runs.
+            pager.countChanged(to: 39, loadMore: {}, events: events)
+            throw Offline()
+        }
+        await pager.endAppeared(count: 40, loadMore: load, events: events)?.value
+        #expect(pager.failedRequest == 1)
+        // It puts the row back as the request fails: as many as the grid held as the request began, no more.
+        #expect(pager.countChanged(to: 40, loadMore: load, events: events) == nil, "never a loop of failures")
+        #expect(pager.failedRequest == 1, "Try Again stays")
+        #expect(attempts.value == 1)
+    }
+
     @Test("Try Again is written at info and asks again at once; a request that ends takes the failure away")
     func retry() async {
         let sink = InMemoryLogSink()

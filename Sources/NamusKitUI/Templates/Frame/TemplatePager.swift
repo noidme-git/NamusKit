@@ -16,9 +16,9 @@ import SwiftUI
 ///
 /// A request that throws stops the paging: the pager notes which failed, so the template shows Try Again in place of
 /// its progress indicator, and asks nothing more, as the end comes into view or as rows are drawn, until people tap
-/// Try Again, which asks at once, or the content holds more than it did as the request failed, as after a refresh
-/// that brought more. A request that throws because it was cancelled, `CancellationError`, ended as one that found
-/// nothing does: there's no one to tell.
+/// Try Again, which asks at once, or the content holds more than it did as the request began or as it failed,
+/// whichever was more, so a row the app puts back as the request fails never makes it ask again. A request that throws
+/// because it was cancelled, `CancellationError`, ended as one that found nothing does: there's no one to tell.
 @MainActor
 @Observable
 final class TemplatePager {
@@ -33,7 +33,7 @@ final class TemplatePager {
     @ObservationIgnored private var isEndInView = false
     /// How many rows, cards or items the content holds, as last drawn.
     @ObservationIgnored private var count = 0
-    /// How many the content held as the last request began, or as it failed; nil before the first.
+    /// How many the content held as the last request began, or as it failed where that was more; nil before the first.
     @ObservationIgnored private var countAsked: Int?
 
     /// The end of the content came into view, after `count` rows, cards or items: where no request is running and
@@ -58,9 +58,9 @@ final class TemplatePager {
     }
 
     /// The content now holds `count` rows, cards or items, as drawn: where it holds more than it did as a request
-    /// failed, the failure is past; then, where the end is in view, no request is running or failed and the content
-    /// holds more than it did as the last one began, asks again, as the end coming into view does; otherwise does
-    /// nothing and returns nil.
+    /// began or failed, whichever was more, the failure is past; then, where the end is in view, no request is running
+    /// or failed and the content holds more than it did as the last one began, asks again, as the end coming into view
+    /// does; otherwise does nothing and returns nil.
     @discardableResult
     func countChanged<Events: TemplateEvents>(
         to count: Int,
@@ -118,7 +118,8 @@ final class TemplatePager {
             isRequesting = false
             if let failure {
                 failedRequest = request
-                countAsked = count
+                // A row taken away while it ran and put back as it failed is no more than the content held as it began.
+                countAsked = max(countAsked ?? count, count)
                 events.pageFailed(request: request, error: failure)
             } else {
                 askAgain(loadMore: loadMore, events: events)
