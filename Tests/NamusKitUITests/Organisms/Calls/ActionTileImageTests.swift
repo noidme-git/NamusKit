@@ -31,30 +31,37 @@ struct ActionTileImageTests {
         #expect(drawnPicture.ink == drawnSymbol.ink, "\(family), \(style)")
     }
 
-    /// `tile`, its picture loaded through a loader that hands back a half-clear picture, drawn in `family` and kept
-    /// drawn until the picture has loaded, as it tells the views around it through `LoadedImageStageKey`; then drawn
-    /// once more, as the tile follows the stage it heard.
-    static func loaded(_ tile: some View, family: Theme.Family) async throws -> Pixels {
-        let heard = HeldValue<LoadedImageStage?>(nil)
-        let drawn = DrawnAccessibility(
-            tile
-                .imageLoader(HalfClearPictureLoader())
-                .padding(8)
-                .environment(\.colorScheme, .light)
-                .environment(\._accessibilityReduceTransparency, true)
-                .overlayPreferenceValue(LoadedImageStageKey.self) { reported -> Color in
-                    heard.value = reported
-                    return Color.clear
-                },
-            theme: family.theme
-        )
-        for _ in 0..<20 where heard.value != .loaded {
-            await Task.yield()
-            drawn.redraw()
+    /// `tiles`, their pictures loaded through a loader that hands back a half-clear picture, drawn in `family` side by
+    /// side in time: each drawn again until every picture has loaded, as each tells the views around it through
+    /// `LoadedImageStageKey`, then a few times more, as each tile follows the stage it heard. Drawn in step, so what
+    /// moves in the theme's motion, such as the picture fading in, stands at the same point in each.
+    static func loaded<Tile: View>(_ tiles: [Tile], family: Theme.Family) async throws -> [Pixels] {
+        let heard = tiles.map { _ in HeldValue<LoadedImageStage?>(nil) }
+        let drawn = zip(tiles, heard).map { tile, heard in
+            DrawnAccessibility(
+                tile
+                    .imageLoader(HalfClearPictureLoader())
+                    .padding(8)
+                    .environment(\.colorScheme, .light)
+                    .environment(\._accessibilityReduceTransparency, true)
+                    .overlayPreferenceValue(LoadedImageStageKey.self) { reported -> Color in
+                        heard.value = reported
+                        return Color.clear
+                    },
+                theme: family.theme
+            )
         }
-        try #require(heard.value == .loaded, "the picture loaded")
-        drawn.redraw()
-        return try #require(drawn.draw().flatMap { Pixels($0) })
+        func redrawAll() async {
+            await Task.yield()
+            drawn.forEach { $0.redraw() }
+        }
+        for _ in 0..<20 where heard.contains(where: { $0.value != .loaded }) {
+            await redrawAll()
+        }
+        try #require(heard.allSatisfy { $0.value == .loaded }, "the pictures loaded")
+        // Each tile hears the stage after the pass that reported it, and follows it on a later one.
+        await redrawAll()
+        return try drawn.map { try #require($0.draw().flatMap { Pixels($0) }) }
     }
 
     /// Once its picture loaded, the tile drew it over the whole symbol with nothing behind it, so a logo with clear
@@ -67,8 +74,8 @@ struct ActionTileImageTests {
         func tile(_ symbol: String) -> some View {
             ActionTile(Text(verbatim: "Pay"), image: Self.logo, systemImage: symbol, style: style) {}
         }
-        let card = try await Self.loaded(tile("creditcard"), family: family)
-        let star = try await Self.loaded(tile("star.fill"), family: family)
+        let drawn = try await Self.loaded([tile("creditcard"), tile("star.fill")], family: family)
+        let (card, star) = (drawn[0], drawn[1])
         #expect(!card.rows(showing: ComponentDirection.red).isEmpty, "\(family), \(style): the picture shows")
         #expect(card.matches(star), "\(family), \(style): the same tile whatever the symbol under the picture")
     }
