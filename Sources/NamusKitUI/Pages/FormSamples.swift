@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the components people fill in forms with: the phone number field, the form field, the cooldown
-/// button, the report form, the delivery check and the address form.
+/// button, the report form, the delivery check, the address form and the review composer.
 enum FormSample: String, CaseIterable {
     case phoneField
     case phoneFieldInvalid
@@ -19,6 +19,7 @@ enum FormSample: String, CaseIterable {
     case deliveryCheckUnavailable
     case addressForm
     case addressFormErrors
+    case reviewComposer
 }
 
 /// One of the form samples, drawn with the theme above it.
@@ -108,6 +109,9 @@ struct FormSampleView: View {
         case .addressFormErrors:
             AddressFormSample(address: AddressFormSample.unfinished, code: Self.india, showsProblems: true)
                 .frame(width: Self.fieldWidth)
+        case .reviewComposer:
+            ReviewComposerSample()
+                .frame(width: Self.fieldWidth)
         }
     }
 }
@@ -165,6 +169,39 @@ private struct AddressFormSample: View {
             .region(Text(verbatim: "State"), options: Self.regions, prompt: Text(verbatim: "Choose a state")),
             .label(Text(verbatim: "Save as"), options: ["Home", "Work"]),
             .isDefault(Text(verbatim: "Use as my default address"))
+        ], focus: $focus)
+    }
+}
+
+/// A review composer with its own draft and focus, as a form's state holds them: a rating with a word for each, a
+/// title, the words and photos.
+private struct ReviewComposerSample: View {
+    /// What a shop calls each rating, from one star up.
+    static let ratingWords = ["Hated it", "Didn't like it", "It was fine", "Liked it", "Loved it"]
+
+    @State private var draft = ReviewDraft(
+        rating: 4,
+        title: "Fits well",
+        text: "True to size, and the colour is as shown.",
+        photos: [PhotoSlotGrid.Photo(id: "sample-review-photo", image: ImageReference(id: "sample-photo"))]
+    )
+    @FocusState private var focus: ReviewComposer.Part?
+
+    var body: some View {
+        ReviewComposer(draft: $draft, fields: [
+            .rating(
+                Text(verbatim: "Overall rating"),
+                labels: Self.ratingWords.map { Text(verbatim: $0) },
+                isRequired: true
+            ),
+            .title(Text(verbatim: "Title"), limit: 60),
+            .text(
+                Text(verbatim: "Your review"),
+                help: Text(verbatim: "What did you like or dislike?"),
+                limit: 500,
+                isRequired: true
+            ),
+            .photos(Text(verbatim: "Photos"), maximum: 4, onAdd: {}, onRetry: { _ in })
         ], focus: $focus)
     }
 }

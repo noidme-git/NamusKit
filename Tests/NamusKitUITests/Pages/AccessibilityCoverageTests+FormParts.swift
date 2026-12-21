@@ -12,6 +12,8 @@ extension AccessibilityCoverageTests {
                 isRequired: true,
                 error: ValidationMessage(String("Enter a town or city"), reason: .missing)
             )
+        case .reviewComposer:
+            formField("Your review", isRequired: true)
         default:
             formField("Full name", isRequired: true)
         }

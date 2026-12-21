@@ -24,6 +24,7 @@ import SwiftUI
 /// - Used by: ``ActionBar``, ``ActionTile``, ``AddressCard``, ``Avatar``, ``Badge``, ``Banner``, ``CallRow``,
 ///   ``CollectionCard``,
 ///   ``AddressForm``'s errors,
+///   ``ReviewComposer``'s errors,
 ///   ``CartRow``, ``CelebrationOverlay``,
 ///   ``Chip``, ``ChipToggleStyle``, ``CodeField``, ``Countdown``, ``CountdownText``, ``CouponField``,
 ///   ``DeliveryCheck``, ``DeliveryMark``, ``EmptyState``, ``FacetSection``, ``FeatureRow``, ``FileCard``,

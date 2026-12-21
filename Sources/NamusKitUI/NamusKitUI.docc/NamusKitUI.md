@@ -546,6 +546,10 @@ it's made of and what uses it.
 - ``AddressForm``
 - ``AddressForm/Part``
 - ``AddressForm/Field``
+- ``ReviewComposer``
+- ``ReviewComposer/Part``
+- ``ReviewComposer/Field``
+- ``ReviewDraft``
 - ``GatedContent``
 
 ### Organisms: entry, feedback and people

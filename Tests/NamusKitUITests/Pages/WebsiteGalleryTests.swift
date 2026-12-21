@@ -318,7 +318,7 @@ extension WebsiteGalleryTests {
         "media.mediaViewer", "media.mediaViewerViewOnce",
         "setting.themePicker", "setting.themePickerDark",
         "setting.themePickerSurfaces",
-        "form.addressForm", "form.addressFormErrors",
+        "form.addressForm", "form.addressFormErrors", "form.reviewComposer",
         "content.productDeclarations",
         "profile.requestActionBarNotSent", "profile.requestActionBarReceived", "profile.requestActionBarSent",
         "profile.requestActionBarAccepted", "profile.requestRowReceived", "profile.requestRowSent",

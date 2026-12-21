@@ -47,7 +47,7 @@ import SwiftUI
 /// - Made of: a ``LoadedImage`` in a `Menu` for each photo, a ``Badge`` for the main one, an ``Icon`` on the theme's
 ///   surface over media for a hidden one, a ``TransferOverlay`` for its upload, and an ``Icon`` on the field surface
 ///   for the slot that adds.
-/// - Used by: an app's profile and listing editors.
+/// - Used by: ``ReviewComposer``'s photos, and an app's profile and listing editors.
 public struct PhotoSlotGrid: View {
     /// One of the person's photos in the grid.
     public struct Photo: Sendable, Hashable, Identifiable {

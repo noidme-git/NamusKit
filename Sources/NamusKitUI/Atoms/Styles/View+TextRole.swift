@@ -17,6 +17,7 @@ extension View {
     /// - Used by: ``ActionTile``, ``AddressCard``,
     ///   ``CollectionCard``,
     ///   ``AddressForm``'s labels,
+    ///   ``ReviewComposer``'s labels,
     ///   ``AnswerCard``, ``Bubble``, ``CallHeader``, ``CallRow``, ``CartRow``, ``ChipGroup``,
     ///   ``CategoryTile``,
     ///   ``ChoiceGroup``, ``CodeGroupsText``, ``CompletenessCard``, ``Composer``, ``CouponField``, ``DataTable``,

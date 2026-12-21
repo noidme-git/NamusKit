@@ -23,6 +23,7 @@ import SwiftUI
 /// - Used by: ``Bubble``'s forwarded mark, ``CallHeader``'s note, ``CartRow``'s price change, ``DeliveryCheck``'s
 ///   errors, ``FormField``'s error, ``LocationCard``'s live location,
 ///   ``AddressForm``'s errors,
+///   ``ReviewComposer``'s errors,
 ///   ``PollCard``'s instruction, ``ProductCard``'s highlights and "In cart",
 ///   ``ProfileCard``'s and ``ProfileTile``'s highlights, ``SponsoredMark``, ``VariantPicker``'s "Choose one",
 ///   ``RequestRow``'s warning,

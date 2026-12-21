@@ -51,7 +51,7 @@ extension AccessibilityCoverageTests {
             .element(DeliveryCheckLook.deliverToAccessibility("560001"))
         case .deliveryCheckUnavailable:
             .element(DeliveryCheckLook.deliverToAccessibility("744101"))
-        case .addressForm, .addressFormErrors:
+        case .addressForm, .addressFormErrors, .reviewComposer:
             formPartsReading(of: sample)
         }
     }
@@ -122,6 +122,8 @@ extension LogCoverageTests {
             .writes(.deliveryCheck)
         case .addressForm, .addressFormErrors:
             .writes(.addressForm)
+        case .reviewComposer:
+            .writes(.reviewComposer)
         }
     }
 
