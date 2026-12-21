@@ -99,10 +99,7 @@ struct RequestsInbox: Equatable {
 
     /// What the page shows: the segment's requests, its empty state when it holds none, or the load's phase.
     var phase: ContentPhase {
-        switch loadPhase {
-        case .loaded, .offline: shown.isEmpty ? .empty : loadPhase
-        case .loading, .empty, .failed: loadPhase
-        }
+        loadPhase.shown(isEmpty: shown.isEmpty)
     }
 
     /// How many requests received are new.

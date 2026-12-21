@@ -106,17 +106,27 @@ struct SampleChat: Sendable, Equatable, Identifiable {
 
     /// The items the person using the app hasn't read: those from others from the first unread on.
     var unreadCount: Int {
-        guard let firstUnread, let start = messages.firstIndex(where: { $0.id == firstUnread }) else { return 0 }
-        return messages[start...].filter { !$0.isMine }.count
+        Self.unreadCount(of: messages, from: firstUnread)
     }
 
     /// Whether an unread item answers one of the person's own, as a mention does.
     var mentionsYou: Bool {
-        guard let firstUnread, let start = messages.firstIndex(where: { $0.id == firstUnread }) else { return false }
-        return messages[start...].contains { message in
+        Self.unread(in: messages, from: firstUnread).contains { message in
             guard let quoted = message.replyTo else { return false }
             return messages.first { $0.id == quoted }?.isMine == true
         }
+    }
+
+    /// How many of `messages` the person using the app hasn't read: those from others from `firstUnread` on. The one
+    /// count the inbox's row and the conversation's unread line both show.
+    static func unreadCount(of messages: [SampleMessage], from firstUnread: String?) -> Int {
+        unread(in: messages, from: firstUnread).filter { !$0.isMine }.count
+    }
+
+    /// The items of `messages` from `firstUnread` on; none where it's nil or not among them.
+    private static func unread(in messages: [SampleMessage], from firstUnread: String?) -> ArraySlice<SampleMessage> {
+        guard let firstUnread, let start = messages.firstIndex(where: { $0.id == firstUnread }) else { return [] }
+        return messages[start...]
     }
 }
 

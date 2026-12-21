@@ -37,18 +37,14 @@ extension ChatThread {
         unreadCount > 0 ? Self.unreadRow : nil
     }
 
-    /// How many items from others the person hadn't read as they opened it.
+    /// How many items from others the person hadn't read as they opened it, counted as the inbox's row counts them.
     var unreadCount: Int {
-        guard let firstUnread, let start = messages.firstIndex(where: { $0.id == firstUnread }) else { return 0 }
-        return messages[start...].filter { !$0.isMine }.count
+        SampleChat.unreadCount(of: messages, from: firstUnread)
     }
 
     /// What the page shows: the items, its empty state with none, or the load's phase.
     var phase: ContentPhase {
-        switch loadPhase {
-        case .loaded, .offline: messages.isEmpty ? .empty : loadPhase
-        case .loading, .empty, .failed: loadPhase
-        }
+        loadPhase.shown(isEmpty: messages.isEmpty)
     }
 
     /// What the send button does: record with nothing written, send words, save an edit.
