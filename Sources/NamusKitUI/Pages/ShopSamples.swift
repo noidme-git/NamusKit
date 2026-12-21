@@ -93,7 +93,7 @@ struct ShopSampleView: View {
         question: Text(verbatim: "Does it fit a 15-inch laptop?"),
         topAnswer: Text(verbatim: "Yes. Mine fits with room for its charger, and the zip closes easily."),
         answerCount: 4,
-        helpfulCount: 12,
+        otherHelpfulCount: 12,
         date: Date(timeIntervalSince1970: 1_765_000_000),
         answeredBy: .purchase
     )

@@ -251,7 +251,7 @@ extension LogCoverageTests {
             question: Text(verbatim: appText),
             topAnswer: Text(verbatim: appText),
             answerCount: 3,
-            helpfulCount: 2,
+            otherHelpfulCount: 2,
             date: Date(timeIntervalSince1970: 1_765_000_000),
             answeredBy: .purchase
         )
