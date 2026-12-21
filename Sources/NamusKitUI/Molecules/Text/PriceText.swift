@@ -20,8 +20,8 @@ import SwiftUI
 /// Don't use it to work out a price, such as a total or a discount: give it the amount the app worked out.
 ///
 /// - Made of: `Text` in the price or title role, and the unit price in the secondary role.
-/// - Used by: ``OriginalPriceText``'s format, ``PriceLabel``, ``DeliveryPromiseLine``'s fees, ``SwatchPicker``'s
-///   tiles, and an app's prices.
+/// - Used by: ``OriginalPriceText``'s format, ``PriceLabel``, ``DeliveryPromiseLine``'s fees, ``CartRow``'s extras,
+///   ``SwatchPicker``'s tiles, and an app's prices.
 public struct PriceText: View {
     /// How much a price stands out.
     public enum Emphasis: Sendable, Hashable, CaseIterable {
@@ -166,6 +166,16 @@ enum PriceFormat {
     /// the amount in ``shownStyle(for:)``. VoiceOver reads it by ``amountAccessibility(_:)``, never as drawn.
     static func shownValue(_ price: Price, zero: PriceText.Zero) -> Text {
         showsFree(price, zero: zero) ? free : Text(shownAmount(of: price), format: shownStyle(for: price))
+    }
+
+    /// `price` as VoiceOver hears it as the value beside a label, such as a fee's or an extra's: "Free" where `zero`
+    /// shows nothing so, else the amount with its currency in words, as ``amountAccessibility(_:)`` reads it.
+    static func spokenValue(_ price: Price, zero: PriceText.Zero = .free) -> ViewAccessibility.Words {
+        if showsFree(price, zero: zero) {
+            .given(free)
+        } else {
+            .formatted(shownAmount(of: price), format: spokenStyle(for: price))
+        }
     }
 
     /// How many digits after the decimal point `amount` needs to be written exactly: none for a whole amount, 1 for

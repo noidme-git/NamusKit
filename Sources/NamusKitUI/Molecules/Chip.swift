@@ -39,8 +39,8 @@ import SwiftUI
 /// Don't make a chip a button by tapping it: use ``ChipToggleStyle`` for a choice, and a button for an action.
 ///
 /// - Made of: the theme's chip surface and an ``Icon`` before the title; the accessory is the caller's.
-/// - Used by: ``ChipToggleStyle``, ``FilterToken``, ``ReactionStrip``, ``SuggestionChips``, ``SwatchPicker``,
-///   ``TabStrip``,
+/// - Used by: ``CartRow``'s options, ``ChipToggleStyle``, ``FilterToken``, ``ReactionStrip``, ``SuggestionChips``,
+///   ``SwatchPicker``, ``TabStrip``,
 ///   ``TagList``, ``VoiceClipPlayer``, and an app's tags, filters and reactions.
 public struct Chip<Accessory: View>: View {
     private let title: Text
@@ -194,11 +194,11 @@ extension Chip where Accessory == EmptyView {
     }
 }
 
-/// A chip drawn as the label of a button that acts, such as a suggestion people tap to send, or that chooses, such as
-/// a tab, selected while it's chosen: the chip's chrome, as something people act on, so it takes the theme's edge for
-/// controls where the theme draws one. The button around it reads it, writes its taps and draws the focus ring; the
-/// chip only draws. Internal: a component that offers actions or tabs as chips draws them with it, and an app uses a
-/// button or ``ChipToggleStyle``.
+/// A chip drawn as the label of a button that acts, such as a suggestion people tap to send or a cart line's options
+/// people tap to change, or that chooses, such as a tab, selected while it's chosen: the chip's chrome, as something
+/// people act on, so it takes the theme's edge for controls where the theme draws one. The button around it reads it,
+/// writes its taps and draws the focus ring; the chip only draws. Internal: a component that offers actions or tabs as
+/// chips draws them with it, and an app uses a button or ``ChipToggleStyle``.
 struct ChipButtonLabel<Title: View>: View {
     /// The chip's words, and what follows them, such as a tab's count.
     let title: Title
@@ -206,12 +206,17 @@ struct ChipButtonLabel<Title: View>: View {
     var systemImage: String?
     /// Whether the chip is selected: the accent's colours and a checkmark, as a chosen tab's.
     var isSelected = false
+    /// An SF Symbol after the words, in their colour and size, such as a chevron saying the chip opens a choice;
+    /// decoration VoiceOver skips, since the button says what it does. None for most.
+    var trailingSystemImage: String?
 
     var body: some View {
         ChipChrome(isSelected: isSelected, tone: nil, isInteractive: true, systemImage: systemImage) {
             title
         } accessory: {
-            EmptyView()
+            if let trailingSystemImage {
+                Icon(systemImage: trailingSystemImage, coloring: .inherited)
+            }
         }
     }
 }

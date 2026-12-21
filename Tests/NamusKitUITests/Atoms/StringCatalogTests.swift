@@ -92,7 +92,7 @@ struct StringCatalogTests { // swiftlint:disable:this type_body_length - the kit
         // A product's card.
         "Unsave", "Saved", "Add to cart", "In cart", "%lld colours",
         // A cart's row.
-        "Save for later", "Move to cart", "Price dropped from %@", "Price went up from %@",
+        "Save for later", "Move to cart", "Price dropped from %@", "Price went up from %@", "Changes the options",
         // A product's variants.
         "Size chart", "Choose one", "Choose the missing options",
         // A delivery check.
@@ -160,6 +160,7 @@ struct StringCatalogTests { // swiftlint:disable:this type_body_length - the kit
         "Hidden from others",
         // A list of offers on an order.
         "View terms",
+        "Valid till %@",
         // A choice of a delivery, pickup or appointment window.
         "Full",
         // A question about a product, with its top answer.
@@ -231,6 +232,8 @@ struct StringCatalogTests { // swiftlint:disable:this type_body_length - the kit
         // profile's may differ from a new message's. And "Expired", once a tile's or a request's time runs out: an
         // adjective other languages may make agree with the profile or the request.
         "profile-tile.new": "New", "profile-tile.expired": "Expired", "request-status.expired": "Expired",
+        // An offer's badges once it can't be used any more: adjectives other languages may make agree with the offer.
+        "promotion-list.used": "Used", "promotion-list.expired": "Expired",
         // The menu of where a call's sound goes: "Audio" is also a kind of content. And the call's own "Mute", for its
         // microphone, apart from the kit's shared "Mute", which silences a video's sound or a conversation's
         // notifications: some languages say the two otherwise.

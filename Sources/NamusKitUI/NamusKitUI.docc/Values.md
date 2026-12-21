@@ -148,6 +148,7 @@ they change.
 
 - ``ProductSummary``
 - ``CartLine``
+- ``CartLine/AddOn``
 - ``ReviewSummary``
 - ``VariantDimension``
 - ``VariantDimension/Option``

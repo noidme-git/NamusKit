@@ -40,6 +40,10 @@ enum DisplaySample: String, CaseIterable {
     case cartRowSaved
     case cartRowOutOfStock
     case cartRowChoosing
+    case cartRowSelectable
+    case cartRowDetailed
+    case cartRowSummary
+    case cartRowExtras
     case reviewRow
     case reviewRowReported
     case promotionList
@@ -299,6 +303,31 @@ struct DisplaySampleView: View {
             ReturnLinesSample()
                 .frame(width: Self.barWidth)
                 .imageLoader(loader)
+        case .cartRowSelectable:
+            CartRowSelectableSample()
+                .frame(width: Self.barWidth)
+                .imageLoader(loader)
+        case .cartRowDetailed:
+            CartRowDetailedSample()
+                .frame(width: Self.barWidth)
+                .imageLoader(loader)
+        case .cartRowSummary:
+            // A line of an order about to be placed: how many, and what stops it being ordered.
+            CartRow(Self.summaryLine, quantity: 2)
+                .frame(width: Self.barWidth)
+                .imageLoader(loader)
+        case .cartRowExtras:
+            // At the most one order may hold, installation attached, which the app removes, and the app's own action.
+            CartRow(
+                Self.extrasLine,
+                quantity: .constant(2),
+                onSaveForLater: {},
+                actions: [MenuAction(id: "share", Text(verbatim: "Share"), perform: {})],
+                onRemoveAddOn: { _ in },
+                onRemove: {}
+            )
+            .frame(width: Self.barWidth)
+            .imageLoader(loader)
         case .reviewRow:
             ReviewRowSample()
                 .frame(width: Self.barWidth)
@@ -307,8 +336,15 @@ struct DisplaySampleView: View {
             ReviewRow(Self.reportedReview, isHelpful: .constant(false)) {}
                 .frame(width: Self.barWidth)
         case .promotionList:
-            PromotionList(String("Offers"), promotions: Self.offers)
-                .frame(width: Self.sectionWidth)
+            // Apply and Remove are the app's work: the sample's do nothing.
+            PromotionList(
+                String("Offers"),
+                promotions: Self.offers,
+                endedTitle: Text(verbatim: "Used and expired"),
+                onApply: { _ in },
+                onRemove: { _ in }
+            )
+            .frame(width: Self.sectionWidth)
         case .questionAnswerRow:
             QuestionAnswerRow(
                 Self.question,
@@ -400,6 +436,36 @@ private struct ReturnLinesSample: View {
         } disabledReason: { line in
             line.id == Self.closedLine.id ? Text(verbatim: "Return window closed on 3 Dec") : nil
         }
+    }
+}
+
+/// A cart's row the person chose, in a cart where people choose the lines to buy now and change their options: its
+/// checkbox and its stepper change what it shows, as an app's state would.
+private struct CartRowSelectableSample: View {
+    @State private var quantity = 1
+    @State private var isSelected = true
+
+    var body: some View {
+        CartRow(
+            DisplaySampleView.cartLine,
+            quantity: $quantity,
+            isSelected: $isSelected,
+            onChangeVariant: {},
+            onSaveForLater: {},
+            onRemove: {}
+        )
+    }
+}
+
+/// A cart's row for a line that says everything a line can: a mark, who sells it, its delivery, the words before its
+/// original price and its offers, delivered two days from when it first appears, so the day it names stays ahead.
+private struct CartRowDetailedSample: View {
+    @State private var quantity = 1
+    @State private var start = Date.now
+
+    var body: some View {
+        let day = start.addingTimeInterval(2 * 24 * 60 * 60)
+        CartRow(DisplaySampleView.detailedLine(arrivingOn: day), quantity: $quantity, onSaveForLater: {}, onRemove: {})
     }
 }
 

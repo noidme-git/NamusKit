@@ -198,7 +198,10 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case zoomableImage
     /// ``ProductCard``: appeared and opened, saved, added and explained, with how.
     case productCard
-    /// ``CartRow``: saved for later, moved to the cart and removed; a line that can't be bought, a changed price.
+    /// ``CartRow``: saved for later, moved to the cart and removed, its options tapped to change them, the app's
+    /// actions chosen and its extras removed by their places, or chosen with its checkbox in the cart; a line that
+    /// can't be bought, a changed price, what stops a line being ordered, the app's words about its limit. A line of an
+    /// order writes only what stops it being ordered; the ``ChoiceGroup`` it's chosen in writes the choice.
     case cartRow
     /// ``VariantPicker``: options chosen and cleared, unavailable ones, the size chart, and what's missing.
     case variantPicker
@@ -279,7 +282,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     /// ``PhotoSlotGrid``: the slot that adds tapped, and each photo removed, moved, made the main one, hidden or shown,
     /// or tried again, by its slot; each failed upload.
     case photoSlotGrid
-    /// ``PromotionList``: Show all, with how many offers it revealed, and View terms, by the offer's place.
+    /// ``PromotionList``: Show all, with how many offers it revealed, and View terms, Apply and Remove, by the offer's
+    /// place; an Apply that failed, with its place and the error.
     case promotionList
     /// ``SlotPicker``: the day a person shows and the window they choose, by their places, and a full one chosen.
     case slotPicker

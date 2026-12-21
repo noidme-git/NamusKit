@@ -35,16 +35,26 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Draws a ``CartRow`` for a sold-out line named and identified with the app's text, then a line whose price went
-    /// up, then saves, moves and removes through the seam its buttons and its stepper's trash call, and returns what it
+    /// Draws a ``CartRow`` for a sold-out line named and identified with the app's text, which says everything else a
+    /// line can in the app's text too, then a line whose price went up, then one that the app's text says can't be
+    /// ordered as it is, then one at its limit, which the app's text explains, then saves, moves and removes through
+    /// the seam its buttons and its stepper's trash call, asks to change its options through its chip's, chooses it
+    /// through its checkbox's, runs an action of the app's, identified and titled with the app's text, through the
+    /// seam its buttons call, removes an extra identified and titled with it through its Remove's, and returns what it
     /// writes.
     static func driveCartRow(_ log: Log) -> [Written] {
         var line = CartLine(
             id: appText,
             title: Text(verbatim: appText),
             details: Text(verbatim: appText),
+            provider: Text(verbatim: appText),
+            highlights: [Highlight(Text(verbatim: appText))],
             price: Price(amount: 499, currencyCode: "INR"),
-            stock: .outOfStock
+            originalPrice: Price(amount: 999, currencyCode: "INR"),
+            originalCaption: Text(verbatim: appText),
+            offersNote: Text(verbatim: appText),
+            stock: .outOfStock,
+            delivery: DeliveryEstimate(isDeliverable: true, title: Text(verbatim: appText), cutoff: .distantFuture)
         )
         func row(_ line: CartLine) -> some View {
             CartRow(line, quantity: .constant(1), onSaveForLater: {}, onRemove: {}).frame(width: 360).log(log)
@@ -53,16 +63,33 @@ extension LogCoverageTests {
         line.stock = .inStock
         line.previousPrice = Price(amount: 399, currencyCode: "INR")
         stage.show(row(line))
+        line.issue = Text(verbatim: appText)
+        stage.show(row(line))
+        line.maximumQuantity = 1
+        line.limitNote = Text(verbatim: appText)
+        stage.show(row(line))
         let events = CartRowEvents(log: log)
         CartRowLook.run(.saveForLater, id: appText, events: events) {}
         CartRowLook.run(.moveToCart, id: appText, events: events) {}
         CartRowLook.run(.remove, id: appText, events: events) {}
+        CartRowLook.changeVariant(id: appText, events: events) {}
+        CartRowLook.choose(true, id: appText, events: events, isSelected: .constant(false))
+        let action = MenuAction(id: appText, Text(verbatim: appText)) {}
+        CartRowLook.runAction(appText, in: [action], lineID: appText, events: events)
+        let extra = CartLine.AddOn(id: appText, title: Text(verbatim: appText), price: nil, isAttached: true)
+        _ = CartRowLook.removeAddOn(appText, in: [extra], lineID: appText, removing: [], events: events)
         return [
             Written(.warning, "outOfStockShown status=outOfStock"),
             Written(.debug, "priceChangedShown direction=up"),
+            Written(.debug, "issueShown"),
+            Written(.debug, "limitShown"),
             Written(.info, "savedForLater item=<redacted>"),
             Written(.info, "movedToCart item=<redacted>"),
-            Written(.info, "removed item=<redacted>")
+            Written(.info, "removed item=<redacted>"),
+            Written(.info, "variantTapped item=<redacted>"),
+            Written(.info, "chosen isOn=true item=<redacted>"),
+            Written(.info, "actionTapped index=0 item=<redacted>"),
+            Written(.info, "addOnRemoved index=0 item=<redacted>")
         ]
     }
 
@@ -183,22 +210,53 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Shows every offer and opens an offer's terms through the seams Show all and View terms call, and returns what
-    /// they write. A code's copy writes its own.
+    /// Draws offers in the app's text, in a group, with a last day, in use and ended, then shows every offer, opens an
+    /// offer's terms, applies one, which fails, and removes one through the seams Show all, View terms, Apply and
+    /// Remove call, and returns what they write. A code's copy writes its own, and so does the section of offers that
+    /// ended.
     static func drivePromotionList(_ log: Log) -> [Written] {
         let offers = [
-            Promotion(id: appText, title: Text(verbatim: appText), code: appText, terms: Text(verbatim: appText)),
-            Promotion(id: "second", title: Text(verbatim: appText), terms: Text(verbatim: appText))
+            Promotion(
+                id: appText,
+                title: Text(verbatim: appText),
+                code: appText,
+                terms: Text(verbatim: appText),
+                validUntil: Date(timeIntervalSince1970: 1_798_747_200),
+                group: Text(verbatim: appText)
+            ),
+            Promotion(id: "second", title: Text(verbatim: appText), terms: Text(verbatim: appText), status: .applied),
+            Promotion(id: "third", title: Text(verbatim: appText), code: appText, status: .used)
         ]
         _ = Stage(
-            PromotionList(Text(verbatim: appText), promotions: offers, collapsedCount: 1).frame(width: 360).log(log)
+            PromotionList(
+                Text(verbatim: appText),
+                promotions: offers,
+                collapsedCount: 1,
+                endedTitle: Text(verbatim: appText),
+                applyTitle: Text(verbatim: appText),
+                onApply: { _ in },
+                onRemove: { _ in }
+            )
+            .frame(width: 360)
+            .log(log)
         )
         let events = PromotionListEvents(log: log)
         let motion = ResolvedTheme(theme: .solid, settings: .standard).motion
         PromotionListLook.showAll(HeldValue(false).binding, revealing: 1, motion: motion, events: events)
         let opened = HeldValue<Set<Promotion.ID>>([])
         PromotionListLook.openTerms(of: "second", in: offers, opened: opened.binding, motion: motion, events: events)
-        return [Written(.info, "expanded revealing=1"), Written(.info, "termsOpened index=1")]
+        var work = PromotionListWork()
+        _ = PromotionListLook.start(.apply, of: appText, in: offers, work: &work, events: events)
+        work.end(.failed)
+        events.applyFailed(index: 0, error: PromotionApplyFailure.declined)
+        _ = PromotionListLook.start(.remove, of: "second", in: offers, work: &work, events: events)
+        return [
+            Written(.info, "expanded revealing=1"),
+            Written(.info, "termsOpened index=1"),
+            Written(.info, "applyTapped index=0"),
+            Written(.error, "applyFailed index=0 error=PromotionApplyFailure.declined"),
+            Written(.info, "removed index=1")
+        ]
     }
 
     /// Draws a ``SlotPicker`` titled with the app's text whose chosen window, identified with the app's text, is full,
