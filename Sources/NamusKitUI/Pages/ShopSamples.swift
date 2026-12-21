@@ -1,7 +1,10 @@
 import SwiftUI
 
 /// The samples of the components about buying and orders: the offers on an order, its delivery slot, its installment
-/// plans, a question about a product, a shop's categories, a person's saved collections, and an order's lines.
+/// plans, a question about a product, a shop's categories, a person's saved collections, and two of a cart's rows, a
+/// line of an order's summary and a line with extras at its limit. Those two belong with the display samples' cart
+/// rows, but that file is at swiftlint's 400-line limit, and the website gallery reads a sample's helper views from its
+/// own group's file only, so they sit here.
 enum ShopSample: String, CaseIterable {
     case promotionList
     case slotPicker
