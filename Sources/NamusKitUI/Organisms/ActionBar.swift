@@ -12,7 +12,8 @@ import SwiftUI
 /// works on the primary action, `isLoading` shows a spinner in its button, which waits, and VoiceOver announces "In
 /// progress". At accessibility text sizes the summary sits above the buttons. An action that can't be taken yet, such
 /// as "Place order" before an address is chosen, is disabled on its own with `isEnabled`; `.disabled(_:)` on the bar
-/// disables both.
+/// disables both. Where the app can say why, such as "Return window closed on 2 Dec", it gives the action that
+/// `disabledReason`: the bar writes it under its buttons, from its leading edge, in the secondary text role.
 ///
 /// ```swift
 /// .safeAreaInset(edge: .bottom) {
@@ -27,17 +28,20 @@ import SwiftUI
 /// ```
 ///
 /// VoiceOver reads the summary first, as one element, then the actions as buttons, the primary with "In progress" as
-/// its value while it loads; Voice Control answers to each button's title, and each shows the theme's focus ring
-/// under a keyboard. The space inside it and between its parts come from ``ActionBarTokens``.
+/// its value while it loads, and an action disabled for a reason with the reason as its hint, so the words under the
+/// bar are skipped; Voice Control answers to each button's title, and each shows the theme's focus ring under a
+/// keyboard. The space inside it and between its parts come from ``ActionBarTokens``.
 ///
 /// It writes to the log under "ui.action-bar": at info each tap on its primary or secondary action, and at debug each
-/// time it starts or stops loading. Never its words or the summary's.
+/// time it starts or stops loading, and each time it shows an action disabled, with whether the app said why. Never
+/// its words, the reasons' or the summary's.
 ///
 /// Don't put more than two actions in it: more choices belong in the screen. Don't use it for navigation between
 /// sections: that's a tab bar.
 ///
-/// - Made of: the theme's bar surface, the caller's summary, and buttons in the ``PrimaryButtonStyle`` and
-///   ``SecondaryButtonStyle`` with a `ProgressView`.
+/// - Made of: the theme's bar surface, the caller's summary, buttons in the ``PrimaryButtonStyle`` and
+///   ``SecondaryButtonStyle`` with a `ProgressView`, and the reasons as ``SwiftUI/View/disabledReason(_:)`` writes
+///   them.
 /// - Used by: ``FilterSheet``, ``PermissionPrompt`` and ``ReportForm`` (each with its one action), ``PreferenceForm``,
 ///   ``RequestActionBar``, and an app's product, cart, checkout and profile screens.
 public struct ActionBar<Summary: View>: View {
@@ -108,10 +112,13 @@ public struct ActionBar<Summary: View>: View {
             HStack(spacing: metrics.spacing) {
                 if let secondary {
                     ActionBarButton(action: secondary, kind: .secondary, isLoading: false, fills: !hasSummary)
+                        .modifier(ActionBarDisabling(action: secondary, kind: .secondary))
                 }
                 ActionBarButton(action: primary, kind: .primary, isLoading: isLoading, fills: !hasSummary)
+                    .modifier(ActionBarDisabling(action: primary, kind: .primary))
             }
         }
+        .modifier(ActionBarReasons(secondary: secondary?.disabledReason, primary: primary.disabledReason))
         .padding(.vertical, metrics.padding.vertical)
         .padding(.horizontal, metrics.padding.horizontal)
         .frame(maxWidth: .infinity)
@@ -137,96 +144,6 @@ extension ActionBar where Summary == EmptyView {
     ///   - secondary: Another action, before the main one; none by default.
     public init(isLoading: Bool = false, primary: BarAction, secondary: BarAction? = nil) {
         self.init(isLoading: isLoading, primary: primary, secondary: secondary) { EmptyView() }
-    }
-}
-
-/// An action a bar offers: its title, an optional symbol, its role, whether it can be taken now, and what it does.
-///
-/// ```swift
-/// BarAction("Buy now") { buy() }
-/// BarAction("Add to cart", systemImage: "cart.badge.plus") { add() }
-/// BarAction("Decline", role: .destructive) { decline() }
-/// BarAction("Place order", isEnabled: cart.address != nil) { placeOrder() }
-/// ```
-public struct BarAction {
-    let title: Text
-    let systemImage: String?
-    let role: ButtonRole?
-    let isEnabled: Bool
-    let perform: () -> Void
-
-    /// Creates an action titled by a localized string from the app's main bundle.
-    ///
-    /// - Parameters:
-    ///   - titleKey: What the action does, such as "Buy now".
-    ///   - systemImage: An SF Symbol before the title; none by default.
-    ///   - role: The action's role, such as destructive; none by default.
-    ///   - isEnabled: Whether it can be taken now: disabled, its button is dimmed and takes no taps, while the bar's
-    ///     other action stays live; enabled by default.
-    ///   - action: What it does.
-    public init(
-        _ titleKey: LocalizedStringKey,
-        systemImage: String? = nil,
-        role: ButtonRole? = nil,
-        isEnabled: Bool = true,
-        action: @escaping () -> Void
-    ) {
-        self.init(title: Text(titleKey), systemImage: systemImage, role: role, isEnabled: isEnabled, perform: action)
-    }
-
-    /// Creates an action titled by a localized string resource, such as one from a package's own bundle.
-    @_disfavoredOverload
-    public init(
-        _ titleResource: LocalizedStringResource,
-        systemImage: String? = nil,
-        role: ButtonRole? = nil,
-        isEnabled: Bool = true,
-        action: @escaping () -> Void
-    ) {
-        self.init(
-            title: Text(titleResource),
-            systemImage: systemImage,
-            role: role,
-            isEnabled: isEnabled,
-            perform: action
-        )
-    }
-
-    /// Creates an action titled by a string shown as it is.
-    @_disfavoredOverload
-    public init<Title: StringProtocol>(
-        _ title: Title,
-        systemImage: String? = nil,
-        role: ButtonRole? = nil,
-        isEnabled: Bool = true,
-        action: @escaping () -> Void
-    ) {
-        self.init(title: Text(title), systemImage: systemImage, role: role, isEnabled: isEnabled, perform: action)
-    }
-
-    /// Creates an action titled by a `Text` you have formatted or styled.
-    public init(
-        _ title: Text,
-        systemImage: String? = nil,
-        role: ButtonRole? = nil,
-        isEnabled: Bool = true,
-        action: @escaping () -> Void
-    ) {
-        self.init(title: title, systemImage: systemImage, role: role, isEnabled: isEnabled, perform: action)
-    }
-
-    private init(
-        title: Text,
-        systemImage: String?,
-        role: ButtonRole?,
-        isEnabled: Bool,
-        perform: @escaping () -> Void
-    ) {
-        self.title = title
-        self.systemImage = systemImage
-        self.role = role
-        self.isEnabled = isEnabled
-        self.perform = perform
     }
 }
 
@@ -317,7 +234,8 @@ enum ActionBarLook {
     }
 }
 
-/// What an action bar writes to the log, under "ui.action-bar": taps on its actions, and its loading.
+/// What an action bar writes to the log, under "ui.action-bar": taps on its actions, its loading, and the actions it
+/// shows disabled.
 struct ActionBarEvents {
     private let log: Log
 
@@ -340,6 +258,12 @@ struct ActionBarEvents {
     /// The bar started or stopped loading.
     func loading(_ isLoading: Bool) {
         log.debug("loading isOn=\(isLoading)")
+    }
+
+    /// The bar shows its `kind` of action disabled, as it appears or as the action turns disabled, and whether the app
+    /// said why. Never the reason's words.
+    func disabledShown(_ kind: ActionBarKind, hasReason: Bool) {
+        log.debug("disabledShown kind=\(name: kind) hasReason=\(hasReason)")
     }
 }
 

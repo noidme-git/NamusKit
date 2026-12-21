@@ -70,8 +70,10 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case sortMenu
     /// ``LoadedImage``: loads, failures, a retry, and the fallback without a loader.
     case loadedImage
-    /// ``ActionBar``: its actions tapped, and its loading.
+    /// ``ActionBar``: its actions tapped, its loading, and each action it shows disabled, with whether it says why.
     case actionBar
+    /// `disabledReason(_:)`: a reason a control can't be used, shown under it.
+    case disabledReason
     /// ``PhoneField``: taps on its code, its focus and its validity.
     case phoneField
     /// ``FormField``: its focus, validity, limit, show and hide, and announcements.
@@ -375,6 +377,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .sortMenu: SortMenuEvents.category
         case .loadedImage: LoadedImageEvents.category
         case .actionBar: ActionBarEvents.category
+        case .disabledReason: DisabledReasonEvents.category
         case .phoneField: PhoneFieldEvents.category
         case .formField: FormFieldEvents.category
         case .cooldownButton: CooldownButtonEvents.category

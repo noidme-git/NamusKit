@@ -303,6 +303,8 @@ extension AccessibilityCoverageTests {
                 name: ActionBarLook.buttonAccessibility(isLoading: true),
                 target: ButtonChromeLook.labelAccessibility
             )
+        case .actionBarDisabledReason:
+            disabledReason("Return window closed on 2 Dec")
         case .quotaMeter:
             .element(QuotaMeterLook.accessibility(
                 .limited(remaining: 3, total: 5),

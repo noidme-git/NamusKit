@@ -17,6 +17,7 @@ enum DisplaySample: String, CaseIterable {
     case actionBar
     case actionBarLoading
     case actionBarPrimaryDisabled
+    case actionBarDisabledReason
     case quotaMeter
     case quotaMeterExhausted
     case quotaMeterUnlimited
@@ -200,6 +201,9 @@ struct DisplaySampleView: View {
                 PriceLabel(Self.price)
             }
             .frame(width: Self.barWidth)
+        case .actionBarDisabledReason:
+            ReturnClosedBarSample()
+                .frame(width: Self.barWidth)
         case .quotaMeter:
             RenewingQuotaSample()
                 .frame(width: Self.rowWidth)
@@ -349,6 +353,19 @@ private struct ReviewRowSample: View {
 
     var body: some View {
         ReviewRow(DisplaySampleView.review, isHelpful: $isHelpful) {}
+    }
+}
+
+/// An order past its return window: the bar says why Return can't be taken, while Exchange stays live.
+private struct ReturnClosedBarSample: View {
+    var body: some View {
+        ActionBar(
+            primary: BarAction(
+                Text(verbatim: "Return"),
+                disabledReason: Text(verbatim: "Return window closed on 2 Dec")
+            ) {},
+            secondary: BarAction(Text(verbatim: "Exchange")) {}
+        )
     }
 }
 

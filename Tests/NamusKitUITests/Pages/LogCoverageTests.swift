@@ -237,6 +237,7 @@ extension LogCoverageTests {
         case .sortMenu: driveSortMenu(log)
         case .loadedImage: driveLoadedImage(log)
         case .actionBar: driveActionBar(log)
+        case .disabledReason: driveDisabledReason(log)
         case .phoneField: drivePhoneField(log)
         case .formField: driveFormField(log)
         case .cooldownButton: driveCooldownButton(log)
