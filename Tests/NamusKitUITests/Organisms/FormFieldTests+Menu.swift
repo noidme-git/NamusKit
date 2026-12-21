@@ -114,6 +114,48 @@ struct FormFieldMenuTests {
         )
     }
 
+    @Test(
+        "Disabled, the choice or placeholder and the chevron take the theme's disabled colour; enabled, their own",
+        arguments: Theme.Family.allCases
+    )
+    func disabledColours(family: Theme.Family) {
+        let palette = family.theme.palette(for: .light)
+        let disabled = SurfaceContent.disabled.text(in: palette)
+        for isChosen in [true, false] {
+            #expect(FormFieldLook.menuTextColour(isChosen: isChosen, content: .disabled, in: palette) == disabled)
+        }
+        #expect(FormFieldLook.menuTextColour(isChosen: true, content: .standard, in: palette) == palette.primaryText)
+        #expect(FormFieldLook.menuTextColour(isChosen: false, content: .standard, in: palette) == palette.secondaryText)
+        #expect(FormFieldLook.menuSymbolColour(content: .disabled, in: palette) == disabled)
+        #expect(FormFieldLook.menuSymbolColour(content: .standard, in: palette) == palette.icon)
+    }
+
+    #if os(macOS)
+    /// The button's label, as the menu button shows it, drawn settled in a window: the Mac's off-screen drawing leaves
+    /// out what sits on a field's surface. The field's edge is drawn in the marks' colour too, so the chevron shows as
+    /// the marks' colour the enabled label has and the disabled one hasn't.
+    @Test("Drawn disabled, the choice and its chevron show in the disabled colour, so it doesn't look like it opens")
+    func disabledLooksDisabled() throws {
+        let palette = Theme.Family.solid.theme.palette(for: .light)
+        let disabledColour = SurfaceContent.disabled.text(in: palette)
+        func drawn(isEnabled: Bool) throws -> Pixels {
+            let label = FormFieldMenuLabel(shown: Text(verbatim: "Wrong item"), isChosen: true, isInvalid: false)
+                .disabled(!isEnabled)
+                .frame(width: 340)
+            return try ComponentDirection.drawSettled(label, in: .solid, direction: .leftToRight)
+        }
+        func ink(_ colour: SRGBColor, in pixels: Pixels) -> Int {
+            pixels.count(of: colour, inColumns: 0..<pixels.width)
+        }
+        let enabled = try drawn(isEnabled: true)
+        let disabled = try drawn(isEnabled: false)
+        #expect(ink(palette.primaryText, in: enabled) > 0, "the choice, in the body's colour")
+        #expect(ink(palette.primaryText, in: disabled) == 0, "no word in the body's colour")
+        #expect(ink(disabledColour, in: disabled) > ink(disabledColour, in: enabled), "the words, disabled")
+        #expect(ink(palette.icon, in: enabled) > ink(palette.icon, in: disabled), "the chevron, not the marks' colour")
+    }
+    #endif
+
     @Test("At the largest text size the label, the choice, the help and the error wrap inside the field")
     func largestText() throws {
         let field = FormField(
