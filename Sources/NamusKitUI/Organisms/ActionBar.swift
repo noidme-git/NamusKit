@@ -16,10 +16,13 @@ import SwiftUI
 /// `disabledReason`: the bar writes it under its buttons, from its leading edge, in the secondary text role.
 ///
 /// Up to two `leading` actions, such as a shop's Store and Chat, sit before the summary as icon buttons named by their
-/// titles; where the row has no room for them beside the buttons, or there are more, or one has no symbol, they move
-/// into one menu behind an ellipsis. At accessibility text sizes they stay beside the summary, above the buttons. The
-/// primary can be the app's own view, such as a button the system draws, which mustn't be restyled: the bar gives it
-/// the room and the height of its own buttons, and nothing else.
+/// titles; where the row has no room for them beside the summary and the buttons, or there are more, or one has no
+/// symbol, they move into one menu behind an ellipsis. At accessibility text sizes they stay beside the summary, above
+/// the buttons. The primary can be the app's own view, such as a button the system draws, which mustn't be restyled:
+/// the bar gives it the height of its own buttons and the width it asks for, never less than its least, and nothing
+/// else. The buttons keep their widths first; the summary takes the rest, and where the row is short it yields down to
+/// half the row, then the secondary yields to the primary. The bar draws each part once, so the app's summary and
+/// primary keep their state as the bar's width changes.
 ///
 /// ```swift
 /// .safeAreaInset(edge: .bottom) {
@@ -35,9 +38,10 @@ import SwiftUI
 ///
 /// VoiceOver reads the leading actions first, by name, then the summary, as one element, then the actions as buttons,
 /// the primary with "In progress" as its value while it loads, and an action disabled for a reason with the reason as
-/// its hint, so the words under the bar are skipped; the menu of leading actions is "More actions", and the app's own
-/// primary reads as it reads itself. Voice Control answers to each button's title, and each shows the theme's focus
-/// ring under a keyboard. The space inside it and between its parts come from ``ActionBarTokens``.
+/// its hint, so the words under the bar are skipped; the menu of leading actions is "More actions", where an action
+/// that can't be taken shows its reason as its item's subtitle, read after its title, and none shows under the bar;
+/// the app's own primary reads as it reads itself. Voice Control answers to each button's title, and each shows the
+/// theme's focus ring under a keyboard. The space inside it and between its parts come from ``ActionBarTokens``.
 ///
 /// It writes to the log under "ui.action-bar": at info each tap on its primary or secondary action, and each leading
 /// action chosen in its menu, by its place; at debug each time it starts or stops loading, and each time it shows its
@@ -48,8 +52,8 @@ import SwiftUI
 /// sections: that's a tab bar.
 ///
 /// - Made of: the theme's bar surface, the caller's summary, buttons in the ``PrimaryButtonStyle`` and
-///   ``SecondaryButtonStyle`` with a `ProgressView`, ``IconButton``s and a system `Menu` for the leading actions, and
-///   the reasons as ``SwiftUI/View/disabledReason(_:)`` writes them.
+///   ``SecondaryButtonStyle`` with a `ProgressView`, ``IconButton``s and the kit's ellipsis button that opens a `Menu`
+///   for the leading actions, and the reasons as ``SwiftUI/View/disabledReason(_:)`` writes them.
 /// - Used by: ``FilterSheet``, ``PermissionPrompt`` and ``ReportForm`` (each with its one action), ``PreferenceForm``,
 ///   ``RequestActionBar``, and an app's product, cart, checkout and profile screens.
 public struct ActionBar<Summary: View, Primary: View>: View {
@@ -86,20 +90,39 @@ public struct ActionBar<Summary: View, Primary: View>: View {
     /// The bar.
     public var body: some View {
         let metrics = ActionBarMetrics(theme.components.actionBar, in: theme)
-        Group {
-            if leading.isEmpty {
-                row(metrics: metrics, leadingShown: nil)
-            } else if ActionBarLook.showsLeadingInline(leading) {
-                // The leading actions inline where the row has room for them, else in their menu.
-                ViewThatFits(in: .horizontal) {
-                    row(metrics: metrics, leadingShown: .inline)
-                    row(metrics: metrics, leadingShown: .menu)
-                }
-            } else {
-                row(metrics: metrics, leadingShown: .menu)
+        let hasSummary = Summary.self != EmptyView.self
+        let leadingReasons = ActionBarReason.leading(leading)
+        let reasons = ActionBarReason.buttons(secondary: secondary, primary: primary.action)
+        ActionBarLayout(
+            spacing: metrics.spacing,
+            reasonSpacing: DisabledReasonLook.spacing(in: theme),
+            stacks: theme.stacksContent,
+            leadingCanShowInline: ActionBarLook.showsLeadingInline(leading)
+        ) {
+            if !leading.isEmpty {
+                leadingSlot
+                    .actionBarPart(.leading)
+            }
+            if hasSummary {
+                summaryView
+                    .actionBarPart(.summary)
+            }
+            if let secondary {
+                ActionBarButton(action: secondary, kind: .secondary, isLoading: false, fills: !hasSummary)
+                    .viewAccessibility(DisabledReasonLook.accessibility(secondary.disabledReason))
+                    .actionBarPart(.secondary)
+            }
+            primaryView(fills: !hasSummary)
+                .actionBarPart(.primary)
+            if !leadingReasons.isEmpty {
+                ActionBarReasonList(leadingReasons)
+                    .actionBarPart(.leadingReasons)
+            }
+            if !reasons.isEmpty {
+                ActionBarReasonList(reasons)
+                    .actionBarPart(.reasons)
             }
         }
-        .modifier(ActionBarReasons(leading: leading, secondary: secondary, primary: primary.action))
         .padding(.vertical, metrics.padding.vertical)
         .padding(.horizontal, metrics.padding.horizontal)
         .frame(maxWidth: .infinity)
@@ -116,39 +139,28 @@ public struct ActionBar<Summary: View, Primary: View>: View {
         }
     }
 
-    /// The bar's row: the leading actions, shown as `leadingShown` says, beside the summary, then the buttons; at
-    /// accessibility text sizes, the buttons on a row of their own under them.
-    private func row(metrics: ActionBarMetrics, leadingShown: ActionBarLeading.Shown?) -> some View {
-        let hasSummary = Summary.self != EmptyView.self
-        let layout = theme.sideBySideLayout(
-            alignment: .center,
-            spacing: metrics.spacing,
-            stackedSpacing: metrics.spacing
-        )
-        return layout {
-            if let leadingShown {
-                HStack(spacing: metrics.spacing) {
-                    ActionBarLeading(leading, shown: leadingShown)
-                    if hasSummary {
-                        summaryView
-                    }
-                }
-            } else if hasSummary {
-                summaryView
+    /// The leading actions: as icon buttons where the room the bar gives them holds them, else in their menu. Only
+    /// this slot is drawn twice to see which fits; the summary and the buttons are drawn once.
+    @ViewBuilder private var leadingSlot: some View {
+        if ActionBarLook.showsLeadingInline(leading) {
+            ViewThatFits(in: .horizontal) {
+                ActionBarLeading(leading, shown: .inline)
+                ActionBarLeading(leading, shown: .menu)
             }
-            HStack(spacing: metrics.spacing) {
-                if let secondary {
-                    ActionBarButton(action: secondary, kind: .secondary, isLoading: false, fills: !hasSummary)
-                        .viewAccessibility(DisabledReasonLook.accessibility(secondary.disabledReason))
-                }
-                switch primary {
-                case .action(let action):
-                    ActionBarButton(action: action, kind: .primary, isLoading: isLoading, fills: !hasSummary)
-                        .viewAccessibility(DisabledReasonLook.accessibility(action.disabledReason))
-                case .hosted(let hosted):
-                    ActionBarHostedPrimary(hosted)
-                }
-            }
+        } else {
+            ActionBarLeading(leading, shown: .menu)
+        }
+    }
+
+    /// The primary: the bar's own button, filling its share of the bar where it has no summary, or the app's view.
+    @ViewBuilder
+    private func primaryView(fills: Bool) -> some View {
+        switch primary {
+        case .action(let action):
+            ActionBarButton(action: action, kind: .primary, isLoading: isLoading, fills: fills)
+                .viewAccessibility(DisabledReasonLook.accessibility(action.disabledReason))
+        case .hosted(let hosted):
+            ActionBarHostedPrimary(hosted)
         }
     }
 
@@ -361,23 +373,6 @@ struct ActionBarEvents {
     /// A person chose the leading action at `index`, its place among them, in the bar's menu. Never its title.
     func overflowChosen(index: Int) {
         log.info("overflowChosen index=\(index)")
-    }
-}
-
-/// An action bar's padding and spacing where it's drawn: its tokens over the theme's, at the density there.
-struct ActionBarMetrics: Hashable {
-    /// The space inside the bar.
-    let padding: Theme.ControlPadding
-    /// The space between its summary and actions.
-    let spacing: CGFloat
-
-    /// The metrics of an action bar with `tokens` in `theme`.
-    init(_ tokens: ActionBarTokens, in theme: ResolvedTheme) {
-        padding = TokenSafety.padding(
-            tokens.padding?.scaled(by: theme.density.scale)
-                ?? Theme.ControlPadding(vertical: theme.spacing.medium, horizontal: theme.spacing.large)
-        )
-        spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.medium)
     }
 }
 

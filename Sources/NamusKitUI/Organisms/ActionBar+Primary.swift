@@ -66,9 +66,9 @@ enum ActionBarPrimary<Hosted: View> {
     }
 }
 
-/// The app's own primary, such as a system button, in the room the bar gives it and at the height of the bar's own
-/// buttons: a line of a button's label, with a button's padding, holds the place, hidden, and the app's view fills it
-/// as it is, never restyled.
+/// The app's own primary, such as a system button, at the height of the bar's own buttons, a line of a button's label
+/// with a button's padding, and at the width the app's view asks for in the room the bar gives it, never restyled: its
+/// own least and ideal widths count, as a button's do, so the bar never squeezes a system button under its least.
 struct ActionBarHostedPrimary<Hosted: View>: View {
     private let hosted: Hosted
 
@@ -82,13 +82,36 @@ struct ActionBarHostedPrimary<Hosted: View>: View {
 
     var body: some View {
         let metrics = ButtonMetrics(controlSize, sizes: theme.sizes)
-        Text(verbatim: " ")
-            .textLook(.controlLabel(metrics.textStyle))
-            .padding(.vertical, metrics.padding.vertical)
-            .frame(maxWidth: .infinity)
-            .hidden()
-            .overlay {
-                hosted
-            }
+        ActionBarHostedLayout {
+            Text(verbatim: " ")
+                .textLook(.controlLabel(metrics.textStyle))
+                .padding(.vertical, metrics.padding.vertical)
+                .hidden()
+            hosted
+        }
+    }
+}
+
+/// Lays out the app's view at the height its first view, a hidden line of a button's label with its padding,
+/// measures, and at the width the app's view takes in what it's offered: its own least where it's offered less, its
+/// ideal where it's offered none.
+///
+/// - Used by: ``ActionBar``.
+struct ActionBarHostedLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let line = subviews.first, let hosted = subviews.last, subviews.count == 2 else { return .zero }
+        let height = line.sizeThatFits(.unspecified).height
+        let size = hosted.sizeThatFits(ProposedViewSize(width: proposal.width, height: height))
+        return CGSize(width: size.width, height: max(height, size.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let line = subviews.first, let hosted = subviews.last, subviews.count == 2 else { return }
+        line.place(at: bounds.origin, proposal: .unspecified)
+        hosted.place(
+            at: CGPoint(x: bounds.midX, y: bounds.midY),
+            anchor: .center,
+            proposal: ProposedViewSize(bounds.size)
+        )
     }
 }

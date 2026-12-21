@@ -108,6 +108,68 @@ struct ActionBarLeadingTests {
         #expect(applied.compactMap { AccessibilityWords($0).hint } == ["Shop closed"])
     }
 
+    /// In the menu a disabled action read as dimmed with no reason anywhere, and its reason showed under the bar with
+    /// no action of its own to belong to.
+    @Test("In the menu, a disabled action's reason is its item's subtitle, which VoiceOver reads; the bar draws none")
+    func reasonInTheMenu() throws {
+        let help = BarAction(String("Help"), systemImage: "questionmark.circle") {}
+        let reason = ComponentDirection.probe(ComponentDirection.blue)
+        let closed = BarAction(String("Chat"), systemImage: "bubble.left", disabledReason: reason) {}
+        // Three always fold into the menu.
+        let withReason = ActionBar(leading: [Self.store(), closed, help], primary: BarAction(String("Buy")) {})
+        let plain = ActionBar(leading: [Self.store(), Self.chat(), help], primary: BarAction(String("Buy")) {})
+        let drawn = try ComponentDirection.draw(withReason.frame(width: 390), in: .solid, direction: .leftToRight)
+        let without = try ComponentDirection.draw(plain.frame(width: 390), in: .solid, direction: .leftToRight)
+        #expect(drawn.rows(showing: ComponentDirection.blue).isEmpty, "no reason under the bar")
+        #expect(drawn.height == without.height)
+        let items = ActionBarLeadingItems([Self.store(), closed, help]) { _ in }
+        let menu = try ComponentDirection.draw(VStack { items }, in: .solid, direction: .leftToRight)
+        #expect(!menu.rows(showing: ComponentDirection.blue).isEmpty, "the item shows its reason under its title")
+    }
+
+    @Test("Inline, a disabled leading action's reason shows under the bar, from its leading edge")
+    func reasonInline() throws {
+        let reason = ComponentDirection.probe(ComponentDirection.blue)
+        let closed = BarAction(String("Chat"), systemImage: "bubble.left", disabledReason: reason) {}
+        let bar = ActionBar(leading: [Self.store(), closed], primary: BarAction(String("Buy")) {}) {
+            ComponentDirection.probe(ComponentDirection.red, squares: 2)
+        }
+        .frame(width: 390)
+        #expect(Self.names(in: bar).contains("Chat"), "inline")
+        let pixels = try ComponentDirection.draw(bar, in: .solid, direction: .leftToRight)
+        let summary = try #require(pixels.rows(showing: ComponentDirection.red).last)
+        let shown = try #require(pixels.rows(showing: ComponentDirection.blue).first)
+        #expect(shown > summary)
+    }
+
+    /// The bar drew its whole row twice, inline and with the menu, so crossing from one to the other made the app's
+    /// summary and primary new views, which started over.
+    @Test("As the bar narrows and its leading actions fold into the menu, the summary and the app's view stay put")
+    func keepsIdentity() {
+        let summaryAppeared = HeldValue(0)
+        let primaryAppeared = HeldValue(0)
+        func bar(width: CGFloat) -> some View {
+            ActionBar(leading: [Self.store(), Self.chat()], secondary: BarAction(String("Add to cart")) {}) {
+                Color.clear
+                    .frame(width: 60, height: 20)
+                    .onAppear { primaryAppeared.value += 1 }
+            } summary: {
+                Text(verbatim: "₹1,299")
+                    .onAppear { summaryAppeared.value += 1 }
+            }
+            .frame(width: width)
+        }
+        #expect(Self.names(in: bar(width: 600)).contains("Store"), "inline where there's room")
+        #expect(Self.names(in: bar(width: 160)).contains("More actions"), "the menu where there isn't")
+        summaryAppeared.value = 0
+        primaryAppeared.value = 0
+        let stage = Stage(bar(width: 600))
+        stage.show(bar(width: 160))
+        stage.show(bar(width: 600))
+        #expect(summaryAppeared.value == 1, "the summary appeared once")
+        #expect(primaryAppeared.value == 1, "the app's view appeared once")
+    }
+
     @Test("A choice in the menu writes its place at info, never its title, and runs it; inline, the icon button writes")
     func logs() throws {
         let log = ComponentLog()

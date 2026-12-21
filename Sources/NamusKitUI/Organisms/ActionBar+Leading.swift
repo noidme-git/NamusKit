@@ -2,8 +2,9 @@ import NamusKitCore
 import SwiftUI
 
 /// A bar's leading actions, such as a shop's Store and Chat: each an icon button named by its title, or, where the
-/// row has no room for them, too many of them show or one has no symbol, one menu holding them all, behind an
-/// ellipsis VoiceOver calls "More actions". VoiceOver reads them first, as a group of their own.
+/// row has no room for them, too many of them show or one has no symbol, one menu holding them all, behind the kit's
+/// ellipsis button, which VoiceOver calls "More actions". VoiceOver reads them first, as a group of their own. In the
+/// menu, an action that can't be taken shows the app's reason as its item's subtitle.
 struct ActionBarLeading: View {
     /// How the leading actions show.
     enum Shown: Hashable {
@@ -53,35 +54,42 @@ struct ActionBarLeading: View {
         }
     }
 
-    /// The menu holding every leading action, by its title and symbol, behind the ellipsis.
+    /// The menu holding every leading action, behind the kit's ellipsis button.
     private var menu: some View {
         let log = log
-        return Menu {
-            ForEach(ActionBarLeadingPlace.places(of: actions)) { place in
-                Button(role: place.action.role) {
-                    ActionBarLook.chooseLeading(place.action, at: place.id, events: ActionBarEvents(log: log))
-                } label: {
-                    if let systemImage = place.action.systemImage {
-                        Label {
-                            place.action.title
-                        } icon: {
-                            Image(systemName: systemImage)
-                        }
-                    } else {
-                        place.action.title
-                    }
-                }
-                .disabled(!place.action.isEnabled)
+        return OverflowMenu {
+            ActionBarLeadingItems(actions) { place in
+                ActionBarLook.chooseLeading(place.action, at: place.id, events: ActionBarEvents(log: log))
             }
-        } label: {
-            Icon(systemImage: ActionBarLook.overflowSymbol)
-                .frame(minWidth: HitArea.minimumSize, minHeight: HitArea.minimumSize)
-                .contentShape(Rectangle())
         }
-        .menuStyle(.button)
-        .buttonStyle(MarkButtonStyle(focusShape: SurfaceShape.circle))
-        .menuIndicator(.hidden)
         .viewAccessibility(ActionBarLook.overflowAccessibility)
+    }
+}
+
+/// The items of the menu holding a bar's leading actions: each by its title and symbol, dimmed where it can't be taken,
+/// with the app's reason as its subtitle, which VoiceOver reads after its title. `choose` is what choosing one does.
+struct ActionBarLeadingItems: View {
+    private let actions: [BarAction]
+    private let choose: @MainActor (ActionBarLeadingPlace) -> Void
+
+    /// The items of `actions`, which `choose` runs.
+    init(_ actions: [BarAction], choose: @escaping @MainActor (ActionBarLeadingPlace) -> Void) {
+        self.actions = actions
+        self.choose = choose
+    }
+
+    var body: some View {
+        ForEach(ActionBarLeadingPlace.places(of: actions)) { place in
+            MenuActionButton(
+                place.action.title,
+                systemImage: place.action.systemImage,
+                role: place.action.role,
+                reason: place.action.disabledReason
+            ) {
+                choose(place)
+            }
+            .disabled(!place.action.isEnabled)
+        }
     }
 }
 
@@ -108,9 +116,6 @@ extension ActionBarLook {
 
     /// What VoiceOver hears of the menu holding the leading actions: "More actions", as a button.
     static let overflowAccessibility = ViewAccessibility(label: .words(.kit(overflowWords)))
-
-    /// The symbol on the menu's button: an ellipsis in a circle, as a menu of more actions shows.
-    static let overflowSymbol = "ellipsis.circle"
 
     /// Whether `actions` can show as icon buttons, where the row has room: up to ``inlineLeadingLimit``, each with a
     /// symbol, since an icon button shows its symbol alone.

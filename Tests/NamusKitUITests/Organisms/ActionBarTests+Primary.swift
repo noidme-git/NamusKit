@@ -73,6 +73,50 @@ struct ActionBarPrimaryViewTests {
         )
     }
 
+    /// The least width of a system payment button that shows its words, as Apple's guidelines size one.
+    static let systemButtonWidth: CGFloat = 140
+
+    /// The app's view sat in an overlay of a hidden space as flexible as the summary, so beside a summary it got half
+    /// what was left after the secondary, and the leading actions stayed inline beside it.
+    @Test("Beside a summary, a secondary and two leading actions it keeps its own least width; the leading ones fold")
+    func keepsItsWidth() throws {
+        let bar = ActionBar(
+            leading: [ActionBarLeadingTests.store(), ActionBarLeadingTests.chat()],
+            secondary: BarAction(String("Add to cart")) {}
+        ) {
+            Self.probe.frame(minWidth: Self.systemButtonWidth)
+        } summary: {
+            Text(verbatim: "₹1,299")
+        }
+        .frame(width: 390)
+        let pixels = try ComponentDirection.draw(bar, in: .solid, direction: .leftToRight)
+        let columns = (0..<pixels.width).filter { column in
+            (0..<pixels.height).contains { row in pixels.shows(ComponentDirection.red, column: column, row: row) }
+        }
+        // Two pixels a point.
+        #expect(columns.count >= Int(Self.systemButtonWidth) * 2, "the app's view keeps its least width")
+        let names = ActionBarLeadingTests.names(in: bar)
+        #expect(names.contains("More actions"), "the leading actions make room in their menu")
+        #expect(!names.contains("Store") && !names.contains("Chat"))
+    }
+
+    @Test("With room, the app's view keeps the width it asks for and the summary takes the rest, as the bar's own does")
+    func idealWidth() throws {
+        let bar = ActionBar {
+            Self.probe.frame(idealWidth: Self.systemButtonWidth)
+        } summary: {
+            Text(verbatim: "₹1,299")
+        }
+        .frame(width: 390)
+        let pixels = try ComponentDirection.draw(bar, in: .solid, direction: .leftToRight)
+        let columns = (0..<pixels.width).filter { column in
+            (0..<pixels.height).contains { row in pixels.shows(ComponentDirection.red, column: column, row: row) }
+        }
+        // Two pixels a point, give or take one at each edge.
+        let own = Int(Self.systemButtonWidth) * 2
+        #expect((own - 2)...(own + 2) ~= columns.count, "its own width, not half the row: \(columns.count)")
+    }
+
     @Test("VoiceOver reads the app's view as it reads itself: the bar adds nothing to it but the group around it")
     func reading() {
         let applied = AppliedAccessibilityReading.values(in: ActionBar { Self.probe }.frame(width: 390))
