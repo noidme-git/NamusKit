@@ -29,8 +29,8 @@ struct MatchChatPageTests {
         let phase = ChatScreenLook.phase(chat.thread.phase, hasIntro: true)
         #expect(phase == .loaded, "its own row shows, not an empty state")
         #expect(chat.expiry == chat.match.matchedAt.addingTimeInterval(24 * 60 * 60))
-        #expect(Int(chat.timeLeftShare * 100) == 91)
-        #expect(!chat.isExpiring)
+        #expect(Int(chat.match.timeLeftShare(at: now) * 100) == 91)
+        #expect(!chat.match.isExpiring(at: now))
         #expect(chat.suggestions == MatchChat.icebreakers)
         chat.choose(1)
         #expect(chat.thread.draft == MatchChat.icebreakers[1])
@@ -67,8 +67,9 @@ struct MatchChatPageTests {
     func expiring() {
         let chat = MatchChat(.expiring, now: now)
         #expect(chat.match.id == "u104")
-        #expect(chat.isExpiring)
-        #expect(Int(chat.timeLeftShare * 100) == 6)
+        #expect(chat.isWaiting)
+        #expect(chat.match.isExpiring(at: now))
+        #expect(Int(chat.match.timeLeftShare(at: now) * 100) == 6)
         #expect(chat.suggestions == MatchChat.icebreakers)
     }
 
@@ -76,7 +77,7 @@ struct MatchChatPageTests {
     func replied() throws {
         let chat = MatchChat(.replied, now: now)
         #expect(chat.expiry == nil)
-        #expect(!chat.isExpiring)
+        #expect(!chat.isWaiting, "no ring counts down once anyone has written")
         #expect(chat.suggestions.isEmpty)
         let first = try #require(chat.thread.messages.first)
         #expect(first.replyTo == chat.promptID)

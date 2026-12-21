@@ -74,16 +74,6 @@ struct MatchChat: Equatable {
         isWaiting ? match.expiry : nil
     }
 
-    /// The share of its day the match has left: what its ring fills to.
-    var timeLeftShare: Double {
-        match.timeLeftShare(at: now)
-    }
-
-    /// Whether the match is in its last hours, while nobody has written.
-    var isExpiring: Bool {
-        isWaiting && match.isExpiring(at: now)
-    }
-
     /// The icebreakers to suggest: while nobody has written, and not while the person comments on the prompt.
     var suggestions: [String] {
         isWaiting && thread.composing == .writing ? Self.icebreakers : []
@@ -174,8 +164,7 @@ private struct MatchIntro: View {
     var body: some View {
         let person = chat.match.person
         VStack(spacing: theme.spacing.small) {
-            avatar
-                .viewAccessibility(.hidden)
+            MatchAvatar(match: chat.match, isWaiting: chat.isWaiting)
             Text(verbatim: "You matched with \(person.name)")
                 .textRole(.headline)
                 .multilineTextAlignment(.center)
@@ -191,19 +180,6 @@ private struct MatchIntro: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, theme.spacing.medium)
         .accessibilityElement(children: .contain)
-    }
-
-    /// Their picture, ringed while the match waits for someone to write.
-    @ViewBuilder
-    private var avatar: some View {
-        let person = chat.match.person
-        let picture = Avatar(person.name, colorSeed: person.id, size: .large)
-            .photo(person.firstVisiblePhoto(access: .unlocked))
-        if chat.isWaiting {
-            picture.ring(.progress(chat.timeLeftShare, tone: chat.isExpiring ? .warning : .accent))
-        } else {
-            picture
-        }
     }
 
     /// The voice prompt: its question, its player, and Comment.
