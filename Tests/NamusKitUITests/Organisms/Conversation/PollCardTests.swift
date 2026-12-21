@@ -58,7 +58,7 @@ struct PollCardTests {
     /// Who voted for the station.
     static let faces = [Avatar("Asha Rao", size: .small), Avatar("Ravi Kumar", size: .small)]
 
-    @Test("The faces of who voted show beside an option once its results do, and only where the app gave some")
+    @Test("The faces of who voted show under an option once its results do, and only where the app gave some")
     func voters() {
         #expect(Look.faces(of: Self.open[0], in: ["station": Self.faces]) == nil, "hidden results hide who voted")
         #expect(Look.faces(of: Self.voted[0], in: ["station": Self.faces])?.count == 2)
@@ -80,7 +80,7 @@ struct PollCardTests {
         #expect(!hidden.applied.contains(stack))
     }
 
-    @Test("At the largest text size the faces go under their option, inside a narrow screen",
+    @Test("At the default and the largest text size the faces under their option stay inside a narrow screen",
           arguments: ScriptRenderingTests.textSizes)
     func votersAtLargest(textSize: DynamicTypeSize) throws {
         try ComponentScripts.expectInside(
