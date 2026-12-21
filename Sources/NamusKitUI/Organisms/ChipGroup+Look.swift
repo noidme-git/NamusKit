@@ -37,18 +37,6 @@ enum ChipGroupLook {
         return unavailableWords.flatMap { SpokenList.joined([struck, Text($0)]) } ?? struck
     }
 
-    /// The chip a group on one scrolling line brings into view, from what's `chosen` now and what was chosen
-    /// `previously`: the first option, in the options' order, chosen now and not before. So as the group shows, with
-    /// nothing before, its first chosen chip; as a person or the app chooses another, that one; and as one is cleared,
-    /// none, so the line stays where the person left it. Nil for none.
-    static func chipToShow(
-        chosen: Set<String>,
-        previously: Set<String> = [],
-        in options: [FilterFacet.Option]
-    ) -> String? {
-        options.first { chosen.contains($0.id) && !previously.contains($0.id) }?.id
-    }
-
     /// The look of an option's count after its title in a chip: the secondary role, at the size of the chip's title,
     /// so it reads as quieter than the title, in the palette's quieter text colour, which reads on a chip's surface
     /// whether it's chosen or not.

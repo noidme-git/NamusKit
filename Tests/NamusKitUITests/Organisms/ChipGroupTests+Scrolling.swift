@@ -7,12 +7,13 @@ extension ChipGroupTests {
     /// Only a choice's first draw scrolled: one made later, past the end of the line, stayed out of view.
     @Test("A line keeps in view its first chip chosen, then each chip newly chosen, and stays put as a chip clears")
     func chipToShow() {
-        let options = Self.options(["Any", "S", "M", "L", "XL"])
-        #expect(ChipGroupLook.chipToShow(chosen: [], in: options) == nil, "nothing chosen")
-        #expect(ChipGroupLook.chipToShow(chosen: ["XL", "M"], in: options) == "M", "the first in the line's order")
-        #expect(ChipGroupLook.chipToShow(chosen: ["M", "XL"], previously: ["M"], in: options) == "XL", "the new one")
-        #expect(ChipGroupLook.chipToShow(chosen: ["M"], previously: ["M", "XL"], in: options) == nil, "one cleared")
-        #expect(ChipGroupLook.chipToShow(chosen: ["gone"], in: options) == nil, "an option no longer offered")
+        let order = Self.options(["Any", "S", "M", "L", "XL"]).map(\.id)
+        typealias Look = ScrollingChoiceLineLook
+        #expect(Look.choiceToShow(chosen: [], in: order) == nil, "nothing chosen")
+        #expect(Look.choiceToShow(chosen: ["XL", "M"], in: order) == "M", "the first in the line's order")
+        #expect(Look.choiceToShow(chosen: ["M", "XL"], previously: ["M"], in: order) == "XL", "the new one")
+        #expect(Look.choiceToShow(chosen: ["M"], previously: ["M", "XL"], in: order) == nil, "one cleared")
+        #expect(Look.choiceToShow(chosen: ["gone"], in: order) == nil, "an option no longer offered")
     }
 }
 

@@ -10,7 +10,8 @@ import SwiftUI
 /// it's back. A tap on the chosen swatch changes nothing. The swatches wrap onto lines from the leading edge, so they
 /// mirror in right-to-left languages. With `maximumShown`, the swatches past it wait behind "+3", which shows them all;
 /// the chosen one always shows. In the tile style (``SwatchStyle/tile``) each option is a tile, a larger face with its
-/// name and own price under it, and the tiles sit in one row that scrolls.
+/// name and own price under it, and the tiles sit in one row that scrolls, brought at once, with no motion, to show
+/// the chosen tile as the picker shows and as the choice changes.
 ///
 /// ```swift
 /// SwatchPicker("Colour", options: colours.map {
@@ -183,13 +184,15 @@ public struct SwatchPicker: View {
             .textMarkRoom([.top, .horizontal])
             .viewAccessibility(.hidden)
             if style.isTile {
-                // One row of tiles, which scrolls from the leading edge.
-                ScrollView(.horizontal) {
-                    HStack(alignment: .top, spacing: spacing) {
-                        swatches(shown, chosen: chosen)
-                    }
+                // One row of tiles, which scrolls from the leading edge and keeps the chosen tile in view.
+                ScrollingChoiceLine(
+                    chosen: chosen.map { [$0] } ?? [],
+                    order: shown.map(\.element.id),
+                    spacing: spacing,
+                    alignment: .top
+                ) {
+                    swatches(shown, chosen: chosen)
                 }
-                .scrollIndicators(.hidden)
             } else {
                 FlowLayout(alignment: .leading, spacing: spacing, lineSpacing: spacing) {
                     swatches(shown, chosen: chosen)

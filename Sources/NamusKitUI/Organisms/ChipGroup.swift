@@ -286,7 +286,7 @@ public struct ChipGroup<Accessory: View>: View {
                     chips(chosen: chosen)
                 }
             case .scrolling:
-                ChipGroupScrollingLine(chosen: chosen, options: options, spacing: metrics.spacing) {
+                ScrollingChoiceLine(chosen: chosen, order: options.map(\.id), spacing: metrics.spacing) {
                     chips(chosen: chosen)
                 }
             }
