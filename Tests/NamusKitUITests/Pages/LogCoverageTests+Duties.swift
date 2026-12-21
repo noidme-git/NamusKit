@@ -23,6 +23,7 @@ extension LogCoverageTests {
         case motion
         case haptic
         case textRole
+        case textTone
         case icon
         case iconTile
         case separator
@@ -30,6 +31,7 @@ extension LogCoverageTests {
         case originalPriceText
         case countText
         case timestampText
+        case arrivalText
         case stockStatusText
         case matchHighlightText
         case ratingSymbol
@@ -37,6 +39,7 @@ extension LogCoverageTests {
         case selectionMark
         case stepMarker
         case stepConnector
+        case viewfinderFrame
         case swipeStamp
         case imagePlaceholder
         case skeleton
@@ -87,6 +90,8 @@ extension LogCoverageTests {
                     + "theme's, written when it's installed."
             case .textRole:
                 "textRole(_:) only sets a font and a colour from the theme."
+            case .textTone:
+                "textTone(_:) only sets a tone's text colour from the theme; the app writes the change of status."
             case .icon:
                 "Icon only draws the symbol it's given; nothing in it can be tapped or changes by itself."
             case .iconTile:
@@ -101,6 +106,9 @@ extension LogCoverageTests {
                 "CountText only formats the count it's given; the app writes the change that sets it."
             case .timestampText:
                 "TimestampText only formats the date it's given; its minutely update is a tick, not an event."
+            case .arrivalText:
+                "ArrivalText only writes the days it's given; a date is never logged, and its redraw at midnight is a "
+                    + "tick, not an event."
             case .stockStatusText:
                 "StockStatusText only words the status it's given; the app writes the change that sets it."
             case .matchHighlightText:
@@ -116,6 +124,8 @@ extension LogCoverageTests {
                 "StepMarker only draws its step's status; the view that lays the steps out writes the change of step."
             case .stepConnector:
                 "StepConnector only draws the line to a step; the markers and their view carry the steps."
+            case .viewfinderFrame:
+                "ViewfinderFrame only draws corners where the app puts it; the scan around it writes what's found."
             case .swipeStamp:
                 "SwipeStamp only follows the drag progress it's given; the card that owns the drag writes the swipe."
             case .imagePlaceholder:

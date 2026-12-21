@@ -38,8 +38,9 @@ import SwiftUI
 /// Don't use it for a whole address: that's the app's address form, and an ``AddressCard`` to show one.
 ///
 /// - Made of: a text field drawn by `fieldSurface(isFocused:isInvalid:)`, a button in ``SecondaryButtonStyle``, a
-///   spinner while it checks, ``FactRow``s, a ``StockStatusText``, errors in the ``CaptionLabelStyle`` with an
-///   ``Icon``, Change in the ``TextButtonStyle``, and the theme's warning haptic for a refused code.
+///   spinner while it checks, ``FactRow``s with the arrival in ``ArrivalFormatStyle``, a ``StockStatusText``, errors
+///   in the ``CaptionLabelStyle`` with an ``Icon``, Change in the ``TextButtonStyle``, and the theme's warning haptic
+///   for a refused code.
 /// - Used by: an app's product pages and checkout.
 public struct DeliveryCheck: View {
     private let postalCode: Binding<String>
@@ -226,6 +227,7 @@ private struct DeliveryCheckEstimate: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.calendar) private var calendar
+    @Environment(\.timeZone) private var timeZone
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
@@ -247,11 +249,20 @@ private struct DeliveryCheckEstimate: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// How the arrival is written: dates in the environment's calendar and time zone.
+    private var arrivalStyle: ArrivalFormatStyle {
+        DeliveryCheckLook.arrivalStyle(calendar: calendar, timeZone: timeZone)
+    }
+
     /// `delivery` as a row: its label and its value, in words; the fee as an amount, which VoiceOver reads in words.
     private func row(_ delivery: DeliveryCheckLook.DeliveryFact) -> FactRow {
         switch delivery {
         case .arrival(let arrival):
-            FactRow(Fact(id: delivery.id, label: Text(DeliveryCheckLook.arrivesWords), value: .shown(days(arrival))))
+            FactRow(Fact(
+                id: delivery.id,
+                label: Text(DeliveryCheckLook.arrivesWords),
+                value: .shown(Text(arrival, format: arrivalStyle))
+            ))
         case .fee(let fee):
             FactRow(id: delivery.id, label: Text(DeliveryCheckLook.feeWords), price: fee, zero: .free)
         case .payOnDelivery(let isTaken):
@@ -261,18 +272,6 @@ private struct DeliveryCheckEstimate: View {
                 value: .shown(Text(isTaken ? DeliveryCheckLook.availableValue : KitWords.unavailable))
             ))
         }
-    }
-
-    /// The days of `arrival`: one day, or the first and the last.
-    private func days(_ arrival: ClosedRange<Date>) -> Text {
-        let day = Date.FormatStyle.dateTime.weekday(.abbreviated).day().month(.abbreviated)
-        guard !calendar.isDate(arrival.lowerBound, inSameDayAs: arrival.upperBound) else {
-            return Text(arrival.lowerBound, format: day)
-        }
-        return Text(
-            arrival.lowerBound..<arrival.upperBound,
-            format: .interval.weekday(.abbreviated).day().month(.abbreviated)
-        )
     }
 }
 

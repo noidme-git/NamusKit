@@ -3,6 +3,7 @@ import SwiftUI
 /// The samples of text, prices and counts.
 enum TextSample: String, CaseIterable {
     case textRoles
+    case textTones
     case icon
     case iconNamed
     case iconOverMedia
@@ -17,12 +18,14 @@ enum TextSample: String, CaseIterable {
     case countText
     case countTextCompact
     case countTextNoun
+    case countTextAtLeast
     case countdown
     case countdownEndingSoon
     case countdownEnded
     case timestampRelative
     case timestampDate
     case timestampTime
+    case arrivalText
     case stockInStock
     case stockLimited
     case stockOutOfStock
@@ -39,6 +42,14 @@ struct TextSampleView: View {
     /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the dated samples draw the same each time.
     private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
 
+    /// A day's length, in seconds.
+    private static let day: TimeInterval = 24 * 60 * 60
+
+    /// This time tomorrow, which an arrival names as the day after the one it's drawn on.
+    private static var tomorrow: Date {
+        Date.now.addingTimeInterval(day)
+    }
+
     /// `amount` in rupees.
     private static func rupees(_ amount: Decimal) -> Price {
         Price(amount: amount, currencyCode: "INR")
@@ -50,6 +61,12 @@ struct TextSampleView: View {
             VStack(alignment: .leading) {
                 ForEach(TextRole.allCases, id: \.self) { role in
                     Text(verbatim: "\(role)").textRole(role)
+                }
+            }
+        case .textTones:
+            VStack(alignment: .leading) {
+                ForEach(Tone.allCases, id: \.self) { tone in
+                    Text(verbatim: "\(tone)").textRole(.headline).textTone(tone)
                 }
             }
         case .icon:
@@ -84,6 +101,8 @@ struct TextSampleView: View {
             CountText(1_204, notation: .compact, isParenthesized: true)
         case .countTextNoun:
             CountText(14) { _ in Text(verbatim: "bids") }
+        case .countTextAtLeast:
+            CountText(1_000, notation: .atLeast)
         case .countdown:
             CountdownSample(secondsLeft: 3 * 60 * 60)
         case .countdownEndingSoon:
@@ -96,6 +115,11 @@ struct TextSampleView: View {
             TimestampText(Self.moment, style: .date)
         case .timestampTime:
             TimestampText(Self.moment, style: .time)
+        case .arrivalText:
+            VStack(alignment: .leading) {
+                ArrivalText(Self.tomorrow...Self.tomorrow)
+                ArrivalText(Self.moment...Self.moment.addingTimeInterval(2 * Self.day))
+            }
         case .stockInStock:
             StockStatusText(.inStock)
         case .stockLimited:

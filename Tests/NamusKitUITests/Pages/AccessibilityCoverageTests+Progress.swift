@@ -90,7 +90,54 @@ extension AccessibilityCoverageTests {
             .element(ConcealedLook.coverAccessibility(label: Text(ConcealedLook.hidden)))
         case .factList, .factListCollapsed:
             .element(FactRowLook.accessibility)
+        case .locationLine:
+            .control(name: LocationLineLook.accessibility(.set), target: ButtonChromeLook.labelAccessibility)
+        case .locationLineStatuses:
+            .control(name: LocationLineLook.accessibility(.detecting), target: ButtonChromeLook.labelAccessibility)
+        case .disclosureRow, .disclosureRowStyle:
+            .control(
+                name: DisclosureRowLook.accessibility(isExpanded: false),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .disclosureRowExpanded:
+            .control(
+                name: DisclosureRowLook.accessibility(isExpanded: true),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .ratingPickerLabels:
+            .control(
+                name: RatingPickerLook.accessibility(
+                    title: RatingPickerLook.defaultTitle,
+                    rating: 4,
+                    maximum: 5,
+                    word: ContentSampleView.ratingWords[3]
+                ),
+                target: PositionInputLook.target
+            )
+        case .deliveryPromiseLine, .deliveryPromiseLineCompact, .deliveryPromiseLineUnavailable:
+            deliveryPromise
         }
+    }
+
+    /// A delivery promise line: one element, read by its words in the order drawn, whatever it shows; the cut-off's
+    /// time reads on focus, never aloud. The words are the sample's that can't deliver: the others' are worked out
+    /// from the moment they're drawn.
+    static var deliveryPromise: Reading {
+        .element(DeliveryPromiseLineLook.accessibility(
+            [DeliveryEstimate(
+                isDeliverable: false,
+                title: Text(verbatim: "Not delivered to 744101"),
+                notes: [Text(verbatim: "Try another address")]
+            )],
+            style: .full,
+            cutoffTitle: nil,
+            at: DeliveryPromiseLineLook.Moment(
+                now: moment,
+                calendar: calendar,
+                timeZone: utc,
+                locale: Locale(identifier: "en_IN")
+            )
+        ))
     }
 
     /// A rating picker of five stars named `title` at `rating`: the adjustable element, and the row inside it that
@@ -260,6 +307,9 @@ extension AccessibilityCoverageTests {
             productCard(offers: [.unsave], isSaved: true)
         case .productCardLoading:
             .element(SkeletonAccessibility(isLoading: true).loading ?? .hidden)
+        case .promotionTile, .promotionTileApplied, .promotionTileUnavailable:
+            // The system reads a card button by its content, the words in the order drawn, "dimmed" while disabled.
+            .control(name: nil, target: ButtonChromeLook.labelAccessibility)
         case .cartRow, .cartRowOutOfStock, .cartRowSaved:
             // A group: the words as one element, then the stepper, then each button as its own.
             .element(CartRowLook.wordsAccessibility)

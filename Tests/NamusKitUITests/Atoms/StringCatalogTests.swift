@@ -11,6 +11,8 @@ struct StringCatalogTests {
         // Text, prices and counts.
         "%@ off", "%lld percent off", "Free", "%@/%@", "%@ per %@", "Original price %@", "%@ %@", "(%@)", "Time left",
         "Less than a minute", "In stock", "Only %lld left", "Out of stock", "Not available here",
+        // A count of at least so many, shown and read.
+        "%@+", "%@ or more",
         // Marks and placeholders.
         "Identity verified", "Photo verified", "Phone verified", "Email verified", "Verified purchase",
         "Verified seller", "Shows what was checked", "Loading", "Couldn't load", "Hidden",
@@ -255,6 +257,8 @@ struct StringCatalogTests {
         "outcome-template.pending": "Pending",
         // A sign-in's line under its consent checkbox after a refused submit.
         "sign-in-template.consent-needed": "Agree to continue.",
+        // A disclosure row's state, an adjective: whether its content shows.
+        "disclosure-row.expanded": "Expanded", "disclosure-row.collapsed": "Collapsed",
         // A place picker's button that moves its map back to where people are.
         "place-picker-template.recentre": "Show My Location",
         // A call made small, as the button that makes it full again is named, and what brings a full-screen stage's

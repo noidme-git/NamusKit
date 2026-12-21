@@ -7,7 +7,8 @@ import SwiftUI
 /// The one place the kit turns a role into a font and a colour, so every weight the kit's own text takes is the
 /// theme's. ``TextRole`` names the looks an app gives its own text; the kit's views that style a `Text` an app hands
 /// them give it a look with `textLook(_:)`, starting from a role and changing its size, digits or colour, or take its
-/// ``font(in:)`` where text is drawn without a view, as a watermark's is in a canvas.
+/// ``font(in:)`` where text is drawn without a view, as a watermark's is in a canvas. A
+/// ``SwiftUI/View/textTone(_:)`` above turns a look's plain colour into a tone's (see ``toned(_:)``).
 ///
 /// Every font comes from the theme's ``Typography``, which alone knows the brand's family and design. Three things
 /// take a font from it with no role, each on purpose: the app-facing `textStyle(_:)`, which sets only a text style's
@@ -85,6 +86,18 @@ struct TextLook: Hashable, Sendable {
         case .inherited: nil
         }
     }
+
+    /// The look in `tone`, as a ``SwiftUI/View/textTone(_:)`` above asks: the main and quieter text colours become the
+    /// tone's, while a tone of the look's own and the colour of what it sits on stay; the same look for no tone.
+    func toned(_ tone: Tone?) -> TextLook {
+        guard let tone else { return self }
+        var look = self
+        switch coloring {
+        case .primary, .secondary: look.coloring = .tone(tone)
+        case .tone, .inherited: break
+        }
+        return look
+    }
 }
 
 extension TextLook {
@@ -112,10 +125,11 @@ private struct TextLookModifier: ViewModifier {
     let look: TextLook
 
     @Environment(\.resolvedTheme) private var theme
+    @Environment(\.textTone) private var tone
 
     func body(content: Content) -> some View {
         content
             .font(look.font(in: theme.typography))
-            .foregroundStyle(orInherited: look.color(in: theme.palette))
+            .foregroundStyle(orInherited: look.toned(tone).color(in: theme.palette))
     }
 }

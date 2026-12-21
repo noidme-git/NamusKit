@@ -39,6 +39,11 @@ extension LogCoverageTests {
             .writes(.concealed)
         case .factList, .factListCollapsed:
             .writes(.factList)
+        case .locationLine, .locationLineStatuses: .writes(.locationLine)
+        case .disclosureRow, .disclosureRowExpanded, .disclosureRowStyle: .writes(.disclosureRow)
+        case .ratingPickerLabels: .writes(.ratingPicker)
+        case .deliveryPromiseLine, .deliveryPromiseLineCompact, .deliveryPromiseLineUnavailable:
+            .writes(.deliveryPromiseLine)
         }
     }
 
@@ -243,6 +248,7 @@ extension LogCoverageTests {
             .writes(.cartRow)
         case .reviewRow, .reviewRowReported:
             .writes(.reviewRow)
+        case .promotionTile, .promotionTileApplied, .promotionTileUnavailable: .writes(.promotionTile)
         }
     }
 }

@@ -291,6 +291,35 @@
         }
       }
     },
+    "%@ or more" : {
+      "comment" : "VoiceOver's reading of a count that may be higher, every digit written out: 1,000 or more.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ or more"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ या अधिक"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ அல்லது அதற்கு மேல்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ లేదా అంతకంటే ఎక్కువ"
+          }
+        }
+      }
+    },
     "%@ per %@" : {
       "comment" : "VoiceOver's reading of a unit price: one unit's price, then the unit: 99 rupees per 100 g.",
       "localizations" : {
@@ -374,6 +403,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%1$@ – %2$@"
+          }
+        }
+      }
+    },
+    "%@+" : {
+      "comment" : "A count that may be higher: its short form, then the language's sign for more, such as 1K+.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@+"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@+"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@+"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@+"
           }
         }
       }
@@ -13849,6 +13907,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "పంపబడింది"
+          }
+        }
+      }
+    },
+    "disclosure-row.collapsed" : {
+      "comment" : "VoiceOver's value for a row that opens, such as a question, while what it holds is hidden.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collapsed"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "संक्षिप्त"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சுருக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కుదించబడింది"
+          }
+        }
+      }
+    },
+    "disclosure-row.expanded" : {
+      "comment" : "VoiceOver's value for a row that opens, such as a question, while what it holds shows.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expanded"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "विस्तृत"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "விரிக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "విస్తరించబడింది"
           }
         }
       }

@@ -97,6 +97,8 @@ extension AccessibilityCoverageTests {
             .element(NotificationRowLook.accessibility(canDelete: true))
         case .permissionPrompt, .permissionPromptDenied:
             .element(PermissionPromptLook.titleAccessibility)
+        case .tipCard, .tipCardPlain:
+            .element(TipCardStyle.Card.accessibility)
         }
     }
 }
@@ -139,6 +141,8 @@ extension LogCoverageTests {
             .writes(.notificationRow)
         case .permissionPrompt, .permissionPromptDenied:
             .writes(.permissionPrompt)
+        case .tipCard, .tipCardPlain:
+            .writes(.tip)
         }
     }
 }

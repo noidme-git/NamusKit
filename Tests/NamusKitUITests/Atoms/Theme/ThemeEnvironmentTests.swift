@@ -62,6 +62,20 @@ struct ThemeEnvironmentTests {
         #expect(probe.font == theme.bodyFont)
     }
 
+    /// The system draws a tab bar's selected tab, links and toggles in this tint, so the theme reaches them with no
+    /// modifier of its own: a tab bar needs nothing more than the theme installed above it.
+    @Test("The root tints the system's controls in the accent's text colour, which reads on every surface")
+    func tint() throws {
+        let palette = Theme.solid.palette(for: .light)
+        let swatch = Rectangle()
+            .fill(.tint)
+            .frame(width: 8, height: 8)
+            .theme(.solid)
+            .environment(\.colorScheme, .light)
+        let pixels = try #require(OffscreenDrawing.image(of: swatch, scale: 2).flatMap(Pixels.init))
+        #expect(pixels.shows(palette.accent.text, column: 8, row: 8))
+    }
+
     @Test("A theme installed again hands down the very same font")
     func stableFont() {
         let theme = Theme(brand: Brand(accent: 0x007AFF, typography: Typography(design: .serif)))

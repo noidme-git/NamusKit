@@ -123,6 +123,12 @@ enum DeliveryCheckLook {
         events.changeTapped()
     }
 
+    /// The style a delivery check writes its arrival in, in `calendar` and `timeZone`: dates with their weekdays,
+    /// "Thu, 24 Dec" or "Thu, 24 – Sat, 26 Dec", never named days, so the facts read as they did before the format.
+    static func arrivalStyle(calendar: Calendar, timeZone: TimeZone) -> ArrivalFormatStyle {
+        ArrivalFormatStyle(namesDays: false, calendar: calendar, timeZone: timeZone)
+    }
+
     /// The facts a deliverable `estimate` shows, in order: when it arrives and what it costs, where the app gives
     /// them, and whether the person can pay on delivery. None where it can't be delivered.
     static func facts(of estimate: DeliveryEstimate) -> [DeliveryFact] {

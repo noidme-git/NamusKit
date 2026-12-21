@@ -1,0 +1,206 @@
+import NamusKitCore
+import SwiftUI
+import TipKit
+
+/// Draws an app's TipKit tips on the theme's card: the tip's image, its title and message, its actions, and a button
+/// that closes it.
+///
+/// TipKit decides when a tip shows, by the rules the app gives the tip, and the style draws it while it does. Its words
+/// are the tip's: the title says what people can do, in a few words, and the message says more. The image is drawn in
+/// the accent's text colour at the title 2 size, so a symbol grows with Dynamic Type. Each action is a
+/// ``TextButtonStyle`` button in the accent that runs what the tip gave it, as TipKit's own look does. The close button
+/// is the kit's small borderless ``IconButton``, named "Close" in the kit's own strings, which Voice Control also
+/// answers to as "Dismiss"; it invalidates the tip as closed by the person, so TipKit doesn't show it again.
+///
+/// ```swift
+/// TipView(starringTip)
+///     .tipViewStyle(TipCardStyle())
+/// ```
+///
+/// Apply it to a tip shown in place, on its `TipView` as above, which then draws only what the style draws: no
+/// background, padding or corners of its own. A tip shown as a popover, with `popoverTip(_:arrowEdge:action:)`, sits
+/// in a bubble of the system's, so leave it in TipKit's own look, which takes the tint `theme(_:)` sets.
+///
+/// VoiceOver reads the tip's title and message as one element, then its actions, then the close button. The image is
+/// decoration, as the title says what it means. At accessibility text sizes the image, the words and the close button
+/// stack, so the words keep the card's width. Every part starts at the leading edge, so the card mirrors in
+/// right-to-left languages. The card adds no motion: TipKit shows the tip and takes it away.
+///
+/// It writes to the log under "ui.tip": at debug when a tip shows, with the tip's identifier redacted; at info when a
+/// person taps an action, with the action's place among the tip's actions, and when they close the tip. Never the
+/// tip's words or its image.
+///
+/// - Made of: the tip's image in the accent, its title and message, its actions in ``TextButtonStyle``, and an
+///   ``IconButton`` that closes it, on the theme's card surface.
+/// - Used by: an app's tips shown in place.
+public struct TipCardStyle: TipViewStyle {
+    /// Creates the style.
+    public init() {}
+
+    /// Draws the tip on the theme's card.
+    public func makeBody(configuration: Configuration) -> some View {
+        let tip = configuration.tip
+        return Card(
+            tipID: tip.id,
+            image: configuration.image,
+            title: configuration.title,
+            message: configuration.message,
+            actions: configuration.actions.map { action in
+                Action(id: action.id, title: action.label(), perform: action.handler)
+            },
+            close: { tip.invalidate(reason: .tipClosed) }
+        )
+    }
+}
+
+extension TipCardStyle {
+    /// One of a tip's actions, as the card draws it.
+    struct Action: Identifiable {
+        /// The action's identifier, which TipKit keeps from one drawing of the tip to the next.
+        let id: String
+        /// The action's words.
+        let title: Text
+        /// What the action does.
+        let perform: @MainActor () -> Void
+    }
+
+    /// A tip on the theme's card, drawn from plain values: what the style draws for each tip.
+    struct Card: View {
+        /// The tip's identifier, which the log writes only redacted.
+        let tipID: String
+        let image: Image?
+        let title: Text?
+        let message: Text?
+        let actions: [Action]
+        /// Closes the tip for good.
+        let close: @MainActor () -> Void
+
+        @Environment(\.resolvedTheme) private var theme
+        @EnvironmentLog private var log
+
+        var body: some View {
+            let layout = theme.sideBySideLayout(
+                alignment: .firstTextBaseline,
+                spacing: theme.spacing.small,
+                stackedSpacing: theme.spacing.small
+            )
+            layout {
+                if let image {
+                    image
+                        .font(theme.typography.font(Self.imageTextStyle))
+                        .foregroundStyle(theme.palette.accent.text)
+                        .viewAccessibility(.hidden)
+                }
+                VStack(alignment: .leading, spacing: theme.spacing.small) {
+                    TipCardWords(title: title, message: message)
+                    ForEach(Array(actions.enumerated()), id: \.element.id) { index, action in
+                        Button {
+                            Self.perform(action, at: index, events: TipCardEvents(log: log))
+                        } label: {
+                            action.title
+                        }
+                        .buttonStyle(TextButtonStyle())
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                IconButton(
+                    title: Text(KitWords.close),
+                    otherNames: [Text(KitWords.dismiss)],
+                    systemImage: "xmark",
+                    style: .borderless,
+                    role: .close
+                ) {
+                    Self.close(close, events: TipCardEvents(log: log))
+                }
+                .controlSize(.small)
+            }
+            .padding(theme.spacing.medium)
+            .surface(.card)
+            .viewAccessibility(Self.accessibility)
+            .onAppear { TipCardEvents(log: log).shown(id: tipID) }
+            .onChange(of: tipID) { _, id in TipCardEvents(log: log).shown(id: id) }
+        }
+
+        /// The text style a tip's image is sized to.
+        static let imageTextStyle = Font.TextStyle.title2
+
+        /// What VoiceOver hears of a tip: a group whose parts keep their own elements, so its words are read and its
+        /// actions and close button stay buttons. The group has no label of its own, which VoiceOver would read before
+        /// the title and so say the title twice.
+        static var accessibility: ViewAccessibility {
+            ViewAccessibility(element: .container)
+        }
+
+        /// What VoiceOver hears of a tip's words: its title and message as one element.
+        static var wordsAccessibility: ViewAccessibility {
+            ViewAccessibility(element: .combined)
+        }
+
+        /// What an action's button does: writes to `events` that a person tapped the action at `index` among the
+        /// tip's actions, then runs it.
+        static func perform(_ action: Action, at index: Int, events: TipCardEvents) {
+            events.actionTapped(index: index)
+            action.perform()
+        }
+
+        /// What the close button does: writes to `events` that a person closed the tip, then runs `close`.
+        static func close(_ close: @MainActor () -> Void, events: TipCardEvents) {
+            events.dismissed()
+            close()
+        }
+    }
+}
+
+/// A tip's title and message, in their own view, so they're drawn again only when they change: one element for
+/// VoiceOver.
+private struct TipCardWords: View {
+    let title: Text?
+    let message: Text?
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
+            if let title {
+                title
+                    .textLook(TextLook(.headline))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let message {
+                message
+                    .textLook(TextLook(.secondary))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .viewAccessibility(TipCardStyle.Card.wordsAccessibility)
+    }
+}
+
+/// What a tip on the theme's card writes to the log, under "ui.tip": a tip shown, an action tapped, a tip closed.
+struct TipCardEvents {
+    private let log: Log
+
+    /// The category its entries carry.
+    static let category = "ui.tip"
+
+    /// Events written to `log`, under the tip's category.
+    init(log: Log) {
+        self.log = log.component(Self.category)
+    }
+
+    /// The tip with the identifier `id` showed. The identifier is the app's, and can say what a person has been
+    /// doing, so it's written redacted.
+    func shown(id: String) {
+        log.debug("shown id=\(redacted: id)")
+    }
+
+    /// A person tapped the action at `index` among the tip's actions.
+    func actionTapped(index: Int) {
+        log.info("actionTapped index=\(index)")
+    }
+
+    /// A person closed the tip with its close button.
+    func dismissed() {
+        log.info("dismissed")
+    }
+}
