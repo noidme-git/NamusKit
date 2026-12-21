@@ -6,10 +6,10 @@ import SwiftUI
 ///
 /// The app passes the place as a ``PlaceSummary``, with the snapshot it made; the kit draws no live map and is given no
 /// coordinates. Where the app gives the face of who's sharing, it's the pin, as a live location shows whose it is; else
-/// the place's symbol is. A tap opens the place through the app, such as on its map. A live location turns ended at its
-/// end by itself, and the app can end it sooner. On one's own live location, the app gives `onStop`, and Stop sharing
-/// shows under it while it's live. The card draws on the surface it sits on, such as a ``Bubble``'s, and has none of
-/// its own.
+/// the place's symbol is, over the map on the theme's surface over media, so it shows on any map. A tap opens the
+/// place through the app, such as on its map. A live location turns ended at its end by itself, and the app can end it
+/// sooner. On one's own live location, the app gives `onStop`, and Stop sharing shows under it while it's live. The
+/// card draws on the surface it sits on, such as a ``Bubble``'s, and has none of its own.
 ///
 /// ```swift
 /// LocationCard(message.place, sharing: .live(until: share.end, updated: share.lastMove)) {
@@ -35,8 +35,9 @@ import SwiftUI
 ///
 /// Don't use it to pick a place from a list, which is a ``PlaceRow``, or to show a live map: the app keeps that.
 ///
-/// - Made of: a ``LoadedImage`` of the snapshot with an ``Icon`` or the sharer's ``Avatar`` over it, the name and the
-///   address in text roles, a `Label` in the ``CaptionLabelStyle``, and Stop sharing in the ``TextButtonStyle``.
+/// - Made of: a ``LoadedImage`` of the snapshot with an ``Icon`` on the surface over media, or the sharer's ``Avatar``,
+///   over it, the name and the address in text roles, a `Label` in the ``CaptionLabelStyle``, and Stop sharing in the
+///   ``TextButtonStyle``.
 /// - Used by: an app's shared places and live locations in conversations and groups.
 public struct LocationCard: View {
     /// What a card shares: a place, once, or where someone is as they move.
@@ -155,7 +156,7 @@ private struct LocationCardFace: View {
                         LoadedImage(snapshot)
                     }
                     .overlay {
-                        pin(symbol: symbol, textStyle: .title)
+                        mapPin(symbol: symbol)
                     }
                     .clipShape(LoadedImageLook.clipShape(theme.components.loadedImage, in: theme))
             }
@@ -169,13 +170,27 @@ private struct LocationCardFace: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The pin: the sharer's face where the app gave one, else the place's symbol in the accent at `textStyle`.
+    /// The pin leading the name where there's no map: the sharer's face where the app gave one, else the place's symbol
+    /// in the accent at `textStyle`.
     @ViewBuilder
     private func pin(symbol: String, textStyle: Font.TextStyle) -> some View {
         if let sharer {
             sharer
         } else {
             Icon(systemImage: symbol, coloring: .accent, textStyle: textStyle)
+        }
+    }
+
+    /// The pin over the map: the sharer's face where the app gave one, else the place's symbol on the theme's surface
+    /// over media, in the colour that surface gives, so it shows over a map of any colour, the accent's too.
+    @ViewBuilder
+    private func mapPin(symbol: String) -> some View {
+        if let sharer {
+            sharer
+        } else {
+            Icon(systemImage: symbol, coloring: .inherited, textStyle: .title)
+                .padding(theme.spacing.xSmall)
+                .surface(LocationCardLook.pinSurface, in: Circle())
         }
     }
 

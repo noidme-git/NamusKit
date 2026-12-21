@@ -38,6 +38,10 @@ enum LocationCardLook {
         return CountdownSchedule(end: .distantPast, step: .minute)
     }
 
+    /// What the symbol over the map stands on: the theme's surface over media, whose content colour reads on its own
+    /// fill, so the pin shows over a map of any colour, the accent's too, as every mark the kit draws over a picture.
+    static let pinSurface = SurfaceRole.overlayOnMedia
+
     /// The symbol in the middle of the map, or before the name without one: the place's own, else the kit's pin, as a
     /// place's row shows it.
     static func symbol(_ place: PlaceSummary) -> String {
