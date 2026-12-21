@@ -44,8 +44,8 @@ import SwiftUI
 /// - Made of: an ``Icon`` of its kind, a ``MatchHighlightText`` of its words and the app's scope under them, each with
 ///   a ``TextMarkRoom`` above and below, and an ``IconButton`` to fill the field; the kit's edge swipe for a recent
 ///   search people can delete.
-/// - Used by: ``SearchSuggestionPhotoRow``, and an app's search suggestions, recent searches and categories under a
-///   ``SearchField``.
+/// - Used by: ``photo(_:)``, which leads it with a photo, and an app's search suggestions, recent searches and
+///   categories under a ``SearchField``.
 public struct SearchSuggestionRow: View {
     /// What a suggestion is.
     public enum Kind: Sendable, Hashable, CaseIterable {
@@ -103,16 +103,20 @@ public struct SearchSuggestionRow: View {
         laidOut(leading: SearchSuggestionKindSymbol(kind: kind))
     }
 
-    /// The row with `leading` at its leading edge: its kind's symbol, or the photo ``SearchSuggestionPhotoRow`` draws
-    /// in its place.
+    /// The row with `leading` at its leading edge: its kind's symbol, or what leads in its place.
     func laidOut(leading: some View) -> some View {
         SearchSuggestionRowLayout(row: self, leading: leading)
     }
+
+    /// The row with `photo` leading its words in place of its kind's symbol, and the symbol where there's none: one
+    /// layout either way, so a photo that arrives after the row shows keeps the row, and VoiceOver's focus on it.
+    func laidOut<Photo: View>(photo: Photo?) -> some View {
+        laidOut(leading: SearchSuggestionLeading(kind: kind, photo: photo))
+    }
 }
 
-/// A suggestion row laid out around the part at its leading edge: the kind's symbol, or the photo a
-/// ``SearchSuggestionPhotoRow`` loads in its place. The one place the row is laid out, so both read, act and write
-/// alike.
+/// A suggestion row laid out around the part at its leading edge: the kind's symbol, or the photo `photo(_:)` loads
+/// in its place. The one place the row is laid out, so both read, act and write alike.
 struct SearchSuggestionRowLayout<Leading: View>: View {
     /// The row's words, kind, place and actions.
     let row: SearchSuggestionRow
@@ -208,6 +212,22 @@ struct SearchSuggestionKindSymbol: View {
 
     var body: some View {
         Icon(systemImage: SearchSuggestionRowLook.symbol(of: kind, tokens: theme.components.searchSuggestionRow))
+    }
+}
+
+/// What leads a suggestion's words: a photo where the row has one, else its kind's symbol. The row around it stays
+/// one view whichever leads.
+struct SearchSuggestionLeading<Photo: View>: View {
+    let kind: SearchSuggestionRow.Kind
+    /// The photo in the symbol's place; nil for the symbol.
+    let photo: Photo?
+
+    var body: some View {
+        if let photo {
+            photo
+        } else {
+            SearchSuggestionKindSymbol(kind: kind)
+        }
     }
 }
 

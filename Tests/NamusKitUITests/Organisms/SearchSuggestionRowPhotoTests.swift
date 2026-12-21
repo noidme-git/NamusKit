@@ -46,6 +46,17 @@ struct SearchSuggestionRowPhotoTests {
         #expect(photo.colour(column: column, row: row).alpha > 0, "\(family), \(direction)")
     }
 
+    /// The row with a photo and the row without one were two views, so a photo that arrived after the row showed
+    /// rebuilt it, and VoiceOver's focus on it went.
+    @Test("A photo that arrives after the row shows keeps the row: one layout with the photo or without it")
+    func oneLayout() {
+        for reference in [Self.photo, nil] as [ImageReference?] {
+            let body = SearchSuggestionPhotoRow(row: Self.row, reference: reference).body
+            let structure = String(reflecting: type(of: body))
+            #expect(structure.hasPrefix("NamusKitUI.SearchSuggestionRowLayout<"), "\(structure)")
+        }
+    }
+
     @Test("Without a photo, the row keeps its kind's symbol")
     func noPhotoKeepsTheSymbol() throws {
         let symbol = Theme.Family.glass.theme.palette(for: .light).icon
