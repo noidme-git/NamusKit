@@ -13,9 +13,17 @@ enum InstallmentPlanPickerLook {
         case every(DateComponents)
     }
 
-    /// How often `plan`'s payments fall.
+    /// How often `plan`'s payments fall: monthly where its interval is one month and no other length, read field by
+    /// field, so an interval that carries a calendar, as `DateComponents(calendar: .current, month: 1)` does, is still
+    /// a month.
     static func cadence(of plan: InstallmentPlan) -> Cadence {
-        plan.interval == DateComponents(month: 1) ? .monthly : .every(plan.interval)
+        let interval = plan.interval
+        let otherLengths = [
+            interval.year, interval.weekOfYear, interval.weekOfMonth, interval.day, interval.hour, interval.minute,
+            interval.second, interval.nanosecond
+        ]
+        let isMonthly = interval.month == 1 && otherLengths.allSatisfy { ($0 ?? 0) == 0 }
+        return isMonthly ? .monthly : .every(interval)
     }
 
     /// The plan's name: "6 months" for a monthly plan, else "4 payments".
