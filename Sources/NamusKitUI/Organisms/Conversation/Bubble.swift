@@ -39,13 +39,14 @@ import SwiftUI
 ///   ``BubbleTokens`` say. While a list selects items, the app marks the bubble with
 ///   `selectableRow(isSelecting:isSelected:)`, which owns being ticked.
 /// - Interactions: a tap on the quote, where the app opens it; a tap on a reaction; Try Again on a failed item; a swipe
-///   to reply, where the app replies. The app adds its own, such as a context menu.
+///   to reply, where the app replies.
 ///
 /// VoiceOver reads the bubble as one element, its parts in order: the sender, "Forwarded", the quote, the content, the
 /// footer, the time and how far it got; Try Again is among its actions where sending failed, and Reply where the app
-/// replies. The reactions and the Try Again button follow as elements of their own. Every part mirrors in
-/// right-to-left languages, the swipe too, with the content's own text aligned by its own script, and grows with
-/// Dynamic Type; the bubble takes the width its content needs, up to the width it's given. Its padding and spacing
+/// replies. The Try Again button and the reactions follow as elements of their own, in one group with the bubble, so
+/// the bubble is read first though the button is drawn before it; the button is in danger's colour, and its role is
+/// none, since trying again destroys nothing. Every part mirrors in right-to-left languages, the swipe too, and grows
+/// with Dynamic Type; the bubble takes the width its content needs, up to the width it's given. Its padding and spacing
 /// come from ``BubbleTokens``; the thin frame round a photo with words is as wide as the space between its parts.
 ///
 /// It writes to the log under "ui.bubble": at debug its side and its place in its run as it appears; at info each Try
@@ -149,7 +150,11 @@ public struct Bubble<Content: View, Footer: View>: View {
         VStack(alignment: side == .trailing ? .trailing : .leading, spacing: theme.spacing.xxSmall) {
             HStack(alignment: .center, spacing: theme.spacing.xSmall) {
                 if offersRetry, let onRetry {
-                    IconButton(Text(KitWords.tryAgain), systemImage: BubbleLook.failedSymbol, role: .destructive) {
+                    IconButton(
+                        Text(KitWords.tryAgain),
+                        systemImage: BubbleLook.failedSymbol,
+                        style: BubbleLook.retryStyle
+                    ) {
                         BubbleLook.retry(events: events, retry: onRetry)
                     }
                 }
@@ -167,6 +172,7 @@ public struct Bubble<Content: View, Footer: View>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: side == .trailing ? .trailing : .leading)
+        .viewAccessibility(BubbleLook.rowAccessibility)
         .onAppear {
             events.appeared(side: side, run: run)
         }
