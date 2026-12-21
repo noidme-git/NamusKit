@@ -9853,6 +9853,35 @@
         }
       }
     },
+    "Removed from cart" : {
+      "comment" : "VoiceOver's announcement on a product's card once the person's Remove action took the product out of their shopping cart.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removed from cart"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कार्ट से हटाया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கார்ட்டிலிருந்து அகற்றப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కార్ట్ నుండి తీసివేయబడింది"
+          }
+        }
+      }
+    },
     "Renewing" : {
       "comment" : "Shown in place of the countdown under an allowance such as likes once its time has run out, while the app renews it.",
       "localizations" : {

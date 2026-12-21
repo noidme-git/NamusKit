@@ -3,9 +3,10 @@ import SwiftUI
 /// A product card's foot: what the card draws beside its button, under its words, inside its surface. The app's
 /// accessory starts at the words' leading edge, with the same room for the marks some scripts draw past a line as the
 /// words keep, and the cart's control, its plus button or its stepper, sits at the trailing end, on the accessory's
-/// line, or under it, from the leading edge, at accessibility sizes. The control's room is as tall as the plus
-/// button's taps, whichever control shows, or none, so a card in a grid keeps its height as its plus becomes a stepper
-/// or goes, and lines up with a sold-out one.
+/// line where the accessory keeps its whole width beside it, or else under it, from the leading edge, as at
+/// accessibility sizes. The control's room is as tall as the plus button's taps, whichever control shows, or none, so a
+/// card in a grid keeps its height as its plus becomes a stepper or goes, and lines up with a sold-out one, where the
+/// accessory fits beside either.
 ///
 /// - Used by: ``ProductCard``.
 struct ProductCardFoot<Accessory: View, Control: View>: View {
@@ -21,8 +22,7 @@ struct ProductCardFoot<Accessory: View, Control: View>: View {
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        let layout = theme.sideBySideLayout(spacing: spacing, stackedSpacing: spacing)
-        layout {
+        ProductCardFootRow(spacing: spacing, stacks: theme.stacksContent) {
             if let accessory {
                 accessory
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -34,8 +34,80 @@ struct ProductCardFoot<Accessory: View, Control: View>: View {
                 control
             }
         }
-        .frame(maxWidth: .infinity, alignment: theme.stacksContent ? .leading : .trailing)
         .textMarkRoom()
+    }
+}
+
+/// The app's accessory and the cart's control in a product card's foot, `spacing` apart: on one line, the control at
+/// the trailing end, where the accessory's own width fits beside the control's; else, and always where the theme
+/// `stacks` content, the accessory over the control, both from the leading edge. So the accessory's words never break
+/// to make room for a wider control. A control alone sits at the trailing end, or the leading edge where it `stacks`.
+/// Laid out in one pass, and mirrored in right-to-left languages, as every layout is.
+struct ProductCardFootRow: Layout {
+    let spacing: CGFloat
+    let stacks: Bool
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let control = subviews.last else { return .zero }
+        let controlSize = control.sizeThatFits(.unspecified)
+        guard subviews.count > 1, let accessory = subviews.first else {
+            return CGSize(width: proposal.width ?? controlSize.width, height: controlSize.height)
+        }
+        if isBeside(accessory, controlWidth: controlSize.width, in: proposal.width) {
+            let accessorySize = accessory.sizeThatFits(accessoryProposal(controlWidth: controlSize.width, in: proposal))
+            return CGSize(
+                width: proposal.width ?? accessorySize.width + spacing + controlSize.width,
+                height: max(accessorySize.height, controlSize.height)
+            )
+        }
+        let accessorySize = accessory.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        return CGSize(
+            width: proposal.width ?? max(accessorySize.width, controlSize.width),
+            height: accessorySize.height + spacing + controlSize.height
+        )
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let control = subviews.last else { return }
+        let controlSize = control.sizeThatFits(.unspecified)
+        guard subviews.count > 1, let accessory = subviews.first else {
+            let edge = stacks ? bounds.minX : bounds.maxX - controlSize.width
+            control.place(at: CGPoint(x: edge, y: bounds.minY), proposal: ProposedViewSize(controlSize))
+            return
+        }
+        if isBeside(accessory, controlWidth: controlSize.width, in: bounds.width) {
+            let accessoryProposal = accessoryProposal(
+                controlWidth: controlSize.width,
+                in: ProposedViewSize(bounds.size)
+            )
+            accessory.place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: accessoryProposal)
+            control.place(
+                at: CGPoint(x: bounds.maxX, y: bounds.midY),
+                anchor: .trailing,
+                proposal: ProposedViewSize(controlSize)
+            )
+            return
+        }
+        let accessoryProposal = ProposedViewSize(width: bounds.width, height: nil)
+        let accessorySize = accessory.sizeThatFits(accessoryProposal)
+        accessory.place(at: bounds.origin, proposal: accessoryProposal)
+        control.place(
+            at: CGPoint(x: bounds.minX, y: bounds.minY + accessorySize.height + spacing),
+            proposal: ProposedViewSize(controlSize)
+        )
+    }
+
+    /// Whether `accessory` sits beside a control `controlWidth` wide in a foot `width` wide: never where the foot
+    /// stacks; else where the accessory's own width, the whole of its words on one line, fits beside the control.
+    private func isBeside(_ accessory: LayoutSubview, controlWidth: CGFloat, in width: CGFloat?) -> Bool {
+        guard !stacks else { return false }
+        guard let width else { return true }
+        return accessory.sizeThatFits(.unspecified).width + spacing + controlWidth <= width
+    }
+
+    /// What the accessory is offered beside a control `controlWidth` wide: the width the control leaves.
+    private func accessoryProposal(controlWidth: CGFloat, in proposal: ProposedViewSize) -> ProposedViewSize {
+        ProposedViewSize(width: proposal.width.map { max($0 - controlWidth - spacing, 0) }, height: nil)
     }
 }
 

@@ -38,16 +38,6 @@ extension ProductCardTests {
         #expect(few.maximumQuantity == 4)
     }
 
-    @Test("The stepper runs from one to the order's most, fewer where the stock left is fewer, and up to what's held")
-    func quantityRange() {
-        #expect(ProductCardLook.quantityRange(stock: .inStock, maximum: 10, quantity: 2) == 1...10)
-        #expect(ProductCardLook.quantityRange(stock: .limited(remaining: 3), maximum: 10, quantity: 2) == 1...3)
-        #expect(ProductCardLook.quantityRange(stock: .limited(remaining: 3), maximum: 10, quantity: 5) == 1...5,
-                "the stock fell below what's held: the stepper only takes it down")
-        #expect(ProductCardLook.quantityRange(stock: .outOfStock, maximum: 10, quantity: 2) == 1...2)
-        #expect(ProductCardLook.quantityRange(stock: .inStock, maximum: 0, quantity: 1) == 1...1, "one at least")
-    }
-
     @Test("In the cart, it offers the stepper's steps after Save, in place of Add, and none while the app updates")
     func cartOffers() {
         let two = ProductCardLook.CartQuantity(quantity: 2, range: 1...10, isUpdating: false)

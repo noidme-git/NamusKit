@@ -6,36 +6,39 @@ extension ProductCardLook {
     struct CartQuantity: Equatable {
         /// How many the cart holds; none or less for none.
         let quantity: Int
-        /// The quantities the stepper runs over, from one.
-        let range: ClosedRange<Int>
+        /// The quantities the stepper runs over, from one; nil where the product can't be bought now, which shows no
+        /// stepper.
+        let range: ClosedRange<Int>?
         /// Whether the app is updating the quantity, such as checking the stock, so the stepper waits.
         let isUpdating: Bool
 
         /// Where `product` stands while the cart holds `quantity` of it, the app `isUpdating` it or not: the stepper
-        /// runs over ``ProductCardLook/quantityRange(stock:maximum:quantity:)`` for its stock and its most per order.
+        /// runs over the range ``StockStatus`` gives for its stock and its most per order, as a cart's row does.
         init(_ quantity: Int, of product: ProductSummary, isUpdating: Bool) {
             self.init(
                 quantity: quantity,
-                range: ProductCardLook.quantityRange(
-                    stock: product.stock,
-                    maximum: product.maximumQuantity,
-                    quantity: quantity
-                ),
+                range: product.stock.quantityRange(maximum: product.maximumQuantity, holding: quantity),
                 isUpdating: isUpdating
             )
         }
 
         /// Where a product stands with `quantity` in the cart, the stepper running over `range`.
-        init(quantity: Int, range: ClosedRange<Int>, isUpdating: Bool) {
+        init(quantity: Int, range: ClosedRange<Int>?, isUpdating: Bool) {
             self.quantity = quantity
             self.range = range
             self.isUpdating = isUpdating
         }
 
+        /// Whether the stepper shows: while the cart holds some of a product that can be bought now.
+        var showsStepper: Bool {
+            quantity > 0 && range != nil
+        }
+
         /// The steps the card offers, in order: one more below the range's top, then one fewer above its bottom, or,
-        /// at its bottom, out of the cart; none while the cart holds none or the app updates it, as the stepper waits.
+        /// at its bottom, out of the cart; none while the stepper doesn't show or the app updates it, as the stepper
+        /// waits.
         var steps: [Action] {
-            guard quantity > 0, !isUpdating else { return [] }
+            guard let range, quantity > 0, !isUpdating else { return [] }
             var steps: [Action] = []
             if quantity < range.upperBound {
                 steps.append(.increaseQuantity)
@@ -56,18 +59,6 @@ extension ProductCardLook {
         }
     }
 
-    /// The quantities a card's stepper runs over for a product with `stock`, of which one order may hold `maximum`,
-    /// while the cart holds `quantity`: from one up to the most, fewer where the stock left is fewer, and up to the
-    /// quantity held where that's more, as when the stock fell or the product can't be bought now, so the stepper
-    /// shows what the cart holds, with its plus disabled, and only takes it down.
-    static func quantityRange(stock: StockStatus, maximum: Int, quantity: Int) -> ClosedRange<Int> {
-        var limit = stock.isAvailable ? maximum : 1
-        if case .limited(let remaining) = stock.resolved {
-            limit = min(limit, remaining)
-        }
-        return 1...max(limit, quantity, 1)
-    }
-
     /// `quantity`, as the stepper on the card changes it: each change a person makes is written to `events`, up or
     /// down, from the card's control, before the app's binding takes it; a set to the quantity held writes nothing.
     static func cartQuantity(_ quantity: Binding<Int>, events: ProductCardEvents) -> Binding<Int> {
@@ -83,7 +74,11 @@ extension ProductCardLook {
 
     /// Runs the cart's step `action`, chosen from `source`: sets the app's quantity, as `handlers` hold it, to what the
     /// step leaves, written to `events` first; nothing where the card has no quantity or doesn't offer the step now.
-    /// The stepper plays the theme's selection haptic as the quantity changes, so the step returns none.
+    /// A step VoiceOver asked for is announced through `handlers`' announcer, "In cart, 3" or "Removed from cart", as
+    /// VoiceOver doesn't reliably read the card's value again after one of its actions; a person who tapped the
+    /// stepper sees the number change. The stepper plays the theme's selection haptic as the quantity changes, so the
+    /// step returns none.
+    @MainActor
     static func step(
         _ action: Action,
         from source: Source,
@@ -95,6 +90,11 @@ extension ProductCardLook {
         }
         events.quantityChanged(isUp: action == .increaseQuantity, source: source)
         binding.wrappedValue = next
+        if source == .accessibility, let announcer = handlers.announcer {
+            var words = next > 0 ? inCartCount(next) : removedFromCart
+            words.locale = handlers.locale
+            announcer.announce(String(localized: words))
+        }
         return nil
     }
 
@@ -110,7 +110,20 @@ extension ProductCardLook {
         }
     }
 
-    /// "In cart, 2": VoiceOver's value on a card while the cart holds some of the product, with how many.
+    /// "Removed from cart": what VoiceOver announces once its step took the last of a product out of the cart.
+    static var removedFromCart: LocalizedStringResource {
+        LocalizedStringResource(
+            "Removed from cart",
+            bundle: #bundle,
+            comment: """
+                VoiceOver's announcement on a product's card once the person's Remove action took the product out of \
+                their shopping cart.
+                """
+        )
+    }
+
+    /// "In cart, 2": VoiceOver's value on a card while the cart holds some of the product, with how many, and what it
+    /// announces after each of its steps.
     static func inCartCount(_ quantity: Int) -> LocalizedStringResource {
         LocalizedStringResource(
             "In cart, \(quantity)",

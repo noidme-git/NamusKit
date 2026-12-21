@@ -61,11 +61,14 @@ struct ProductCardSaveToggle: View {
     }
 }
 
-/// The plus button on a product's card that puts the product in the cart, in the card's corner or its foot.
-/// VoiceOver skips it, as the card offers adding among its actions.
+/// The plus button on a product's card that puts the product in the cart, in the card's corner or its foot. While the
+/// app updates the cart it waits where it is, disabled, so the card keeps its shape. VoiceOver skips it, as the card
+/// offers adding among its actions.
 ///
 /// - Used by: ``ProductCard``.
 struct ProductCardAddButton: View {
+    /// Whether the app is updating the cart, so the button waits.
+    let isWaiting: Bool
     /// What a tap does: the card's add, which writes it and plays the theme's success haptic.
     let action: () -> Void
 
@@ -74,6 +77,7 @@ struct ProductCardAddButton: View {
             action()
         }
         .controlSize(ProductCardLook.addButtonSize)
+        .disabled(isWaiting)
         .viewAccessibility(.hidden)
     }
 }
