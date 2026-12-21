@@ -12,16 +12,34 @@ extension GridTemplateTests {
 
     @Test("A grid's items split into runs of cards in its columns and the rows the app lays across it, in order")
     func runs() {
-        typealias Run = GridTemplateRun
-        #expect(GridTemplateLook.runs(spanning: []).isEmpty)
-        #expect(GridTemplateLook.runs(spanning: [false, false, false]) == [Run.cards(0..<3)])
-        #expect(GridTemplateLook.runs(spanning: [false, false, true, false, false]) == [
-            Run.cards(0..<2), .fullWidth(2), .cards(3..<5)
-        ])
-        #expect(GridTemplateLook.runs(spanning: [true, false, false, true, true]) == [
-            Run.fullWidth(0), .cards(1..<3), .fullWidth(3), .fullWidth(4)
-        ])
-        #expect(Set(GridTemplateLook.runs(spanning: [true, false, true, false]).map(\.id)).count == 4)
+        func kinds(_ spanning: [Bool]) -> [GridTemplateRun<Int>.Kind] {
+            GridTemplateLook.runs(ids: Array(spanning.indices), spanning: spanning).map(\.kind)
+        }
+        #expect(kinds([]).isEmpty)
+        #expect(kinds([false, false, false]) == [.cards(0..<3)])
+        #expect(kinds([false, false, true, false, false]) == [.cards(0..<2), .fullWidth(2), .cards(3..<5)])
+        #expect(kinds([true, false, false, true, true]) == [.fullWidth(0), .cards(1..<3), .fullWidth(3), .fullWidth(4)])
+        let ids = GridTemplateLook.runs(ids: Array(0..<4), spanning: [true, false, true, false]).map(\.id)
+        #expect(Set(ids).count == 4)
+    }
+
+    @Test("Runs are known by the app's items, not by position: cards added or taken away leave the runs as they were")
+    func runIdentity() {
+        let spanning = [false, false, true, false, false]
+        let before = GridTemplateLook.runs(ids: ["a", "b", "shelf", "c", "d"], spanning: spanning)
+        // A new card at the top: every item after it moves down one place.
+        let prepended = GridTemplateLook.runs(
+            ids: ["new", "a", "b", "shelf", "c", "d"],
+            spanning: [false] + spanning
+        )
+        #expect(prepended.map(\.kind) == [.cards(0..<3), .fullWidth(3), .cards(4..<6)])
+        #expect(prepended.map(\.id) == before.map(\.id), "the row and the cards after it keep their identities")
+        // The first card after the row taken away: the run after it is still that run.
+        let fewer = GridTemplateLook.runs(ids: ["a", "b", "shelf", "d"], spanning: [false, false, true, false])
+        #expect(fewer.map(\.id) == before.map(\.id))
+        // A row and a run of cards never share an identity, whatever moves.
+        let rowFirst = GridTemplateLook.runs(ids: ["shelf", "a"], spanning: [true, false])
+        #expect(rowFirst.map(\.id) == [.row("shelf"), .after("shelf")])
     }
 
     @Test(

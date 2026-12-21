@@ -178,8 +178,10 @@ private struct GridTemplateCards<Items: View, Filters: View, Modules: View, Head
                     }
                     GridTemplateModules(modules: modules, gutter: arrangement.gutter, seen: modulesSeen)
                     header
-                    ForEach(GridTemplateLook.runs(spanning: cards.map(\.containerValues.spansGrid))) { run in
-                        switch run {
+                    ForEach(
+                        GridTemplateLook.runs(ids: cards.map(\.id), spanning: cards.map(\.containerValues.spansGrid))
+                    ) { run in
+                        switch run.kind {
                         case .cards(let positions):
                             LazyVGrid(
                                 columns: GridTemplateLook.columns(arrangement),
