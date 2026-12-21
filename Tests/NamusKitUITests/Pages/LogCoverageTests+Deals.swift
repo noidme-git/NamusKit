@@ -23,6 +23,7 @@ extension LogCoverageTests {
                 now: dealMoment,
                 opening: nil,
                 ends: dealMoment.addingTimeInterval(3 * 3_600),
+                endedText: words,
                 claim: DealCard.Claim(0.5, label: words)
             ) {}
             .frame(width: 180)
@@ -95,6 +96,7 @@ extension LogCoverageTests {
             bids: { _ in words },
             standing: { _ in resource },
             reserve: { _ in resource },
+            ended: words,
             maximumBid: words,
             placeBid: words
         )

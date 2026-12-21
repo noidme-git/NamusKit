@@ -26,6 +26,7 @@ import SwiftUI
 ///                 }
 ///             },
 ///             reserve: { $0 == .met ? "Reserve met" : "Reserve not met" },
+///             ended: Text("Auction ended"),
 ///             maximumBid: Text("Your maximum bid"),
 ///             placeBid: Text("Place bid")
 ///         )
@@ -36,10 +37,11 @@ import SwiftUI
 /// ```
 ///
 /// The kit runs no auction: the increments, the least next bid, proxy bids and closing-time extensions are the app's,
-/// and so is every word, but Cancel and "Ended". The panel shows the app's ``AuctionState`` as it is: the highest bid
+/// and so is every word, but Cancel. The panel shows the app's ``AuctionState`` as it is: the highest bid
 /// under the app's words for it, the count of bids with the app's noun, how the person stands as a ``Badge`` with the
 /// app's words, in the success tone while they lead or won and the warning tone once they don't, the reserve in the
-/// app's words, and a ``Countdown`` to the end, or "Ended" once the app's server has closed it or decided it.
+/// app's words, and a ``Countdown`` to the end, or the app's words for the end once it has passed or the app's server
+/// has closed or decided it.
 ///
 /// While it's open, the app's suggested bids are chips, and choosing one makes it the bid; the field under them takes
 /// the most the person will pay, typed in the auction's money, with the least next bid as its prompt. Place bid stays
@@ -252,7 +254,8 @@ struct BidPanelFace: View {
         }
     }
 
-    /// The highest bid, the count, how the person stands, the reserve, and the time left or "Ended".
+    /// The highest bid, the count, how the person stands, the reserve, and the time left or the app's words for the
+    /// end.
     private var standing: some View {
         VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
             if let current = state.currentBid {
@@ -273,9 +276,9 @@ struct BidPanelFace: View {
                 }
             }
             if BidPanelLook.countsDown(state) {
-                Countdown(until: state.endDate, endedText: Text(CountdownLook.endedWords))
+                Countdown(until: state.endDate, endedText: words.ended)
             } else {
-                Text(CountdownLook.endedWords)
+                words.ended
                     .textRole(.secondary)
             }
         }
@@ -352,6 +355,7 @@ private extension View {
             // kit's catalog.
             standing: { _ in LocalizedStringResource(stringLiteral: String("You've been outbid")) },
             reserve: { _ in LocalizedStringResource(stringLiteral: String("Reserve not met")) },
+            ended: Text(verbatim: "Auction ended"),
             maximumBid: Text(verbatim: "Your maximum bid"),
             placeBid: Text(verbatim: "Place bid")
         )

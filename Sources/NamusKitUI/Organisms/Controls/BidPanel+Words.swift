@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension BidPanel {
-    /// The app's words for what the panel shows: the kit has none of its own for an auction, but Cancel and "Ended".
+    /// The app's words for what the panel shows: the kit has none of its own for an auction, but Cancel.
     ///
     /// It holds the app's closures, so it isn't `Sendable`: make it where the panel is drawn, on the main actor.
     public struct Words {
@@ -13,6 +13,8 @@ extension BidPanel {
         let standing: (AuctionState.Standing) -> LocalizedStringResource
         /// Whether the reserve is met, which VoiceOver also says as it changes.
         let reserve: (AuctionState.Reserve) -> LocalizedStringResource
+        /// What shows once the auction has ended, in place of the time left.
+        let ended: Text
         /// The field's label, and the name of the suggested bids' group.
         let maximumBid: Text
         /// The button that places the bid, and the confirmation's button.
@@ -29,6 +31,7 @@ extension BidPanel {
         ///   - standing: How the person stands, such as "You've been outbid". A resource, so VoiceOver can say it as it
         ///     changes.
         ///   - reserve: Whether the reserve is met, such as "Reserve not met"; a resource, said as it changes too.
+        ///   - ended: What shows once the auction has ended, in place of the time left, such as "Auction ended".
         ///   - maximumBid: The field's label, such as "Your maximum bid".
         ///   - placeBid: The button that places the bid, and the confirmation's button, such as "Place bid".
         ///   - confirmation: What the confirmation says under the amount, such as "Bids can't be taken back"; none by
@@ -38,6 +41,7 @@ extension BidPanel {
             bids: @escaping (Int) -> Text,
             standing: @escaping (AuctionState.Standing) -> LocalizedStringResource,
             reserve: @escaping (AuctionState.Reserve) -> LocalizedStringResource,
+            ended: Text,
             maximumBid: Text,
             placeBid: Text,
             confirmation: Text? = nil
@@ -46,6 +50,7 @@ extension BidPanel {
             self.bids = bids
             self.standing = standing
             self.reserve = reserve
+            self.ended = ended
             self.maximumBid = maximumBid
             self.placeBid = placeBid
             self.confirmation = confirmation

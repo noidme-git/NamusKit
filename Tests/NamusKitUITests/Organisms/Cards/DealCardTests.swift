@@ -25,6 +25,7 @@ struct DealCardTests {
 
     static let opening = DealCard.Opening(now.addingTimeInterval(2 * hour), label: Text(verbatim: "Starts in"))
     static let claim = DealCard.Claim(0.62, label: Text(verbatim: "Claimed"))
+    static let endedText = Text(verbatim: "Deal ended")
 
     static func face(
         at moment: Date = now,
@@ -38,6 +39,7 @@ struct DealCardTests {
             now: moment,
             opening: opening,
             ends: now.addingTimeInterval(5 * hour),
+            endedText: endedText,
             claim: claim
         ) {}
         .frame(width: 220)
@@ -117,6 +119,14 @@ struct DealCardTests {
         #expect(!soldOut.contains { $0.label.words?.english == "Time left" })
     }
 
+    @Test("Once it has ended, it shows the app's words for the end, whatever is left")
+    func endedShowsTheAppsWords() {
+        let ended = AppliedAccessibilityReading.values(in: Self.face(at: Self.now.addingTimeInterval(6 * Self.hour)))
+        #expect(ended.contains { $0.value == .given(Self.endedText) })
+        let live = AppliedAccessibilityReading.values(in: Self.face())
+        #expect(!live.contains { $0.value == .given(Self.endedText) })
+    }
+
     @Test("Before its start, the time to it is read by the app's words for the wait, never as time left")
     func upcomingReadsTheAppsWords() {
         let upcoming = AppliedAccessibilityReading.values(in: Self.face(opening: Self.opening))
@@ -150,7 +160,12 @@ struct DealCardTests {
     @Test("At the largest text size it stays inside a narrow phone", arguments: ScriptRenderingTests.textSizes)
     func largest(textSize: DynamicTypeSize) throws {
         try ComponentScripts.expectInside(
-            DealCard(Self.product(stock: .limited(remaining: 3)), ends: Self.now, claimed: Self.claim) {},
+            DealCard(
+                Self.product(stock: .limited(remaining: 3)),
+                ends: Self.now,
+                endedText: Self.endedText,
+                claimed: Self.claim
+            ) {},
             textSize: textSize,
             width: ComponentScripts.narrowWidth
         )
@@ -167,6 +182,7 @@ struct DealCardTests {
                 now: Self.now,
                 opening: DealCard.Opening(Self.now.addingTimeInterval(Self.hour), label: Text(verbatim: sample.label)),
                 ends: Self.now.addingTimeInterval(2 * Self.hour),
+                endedText: Text(verbatim: sample.label),
                 claim: nil
             ) {}
         }

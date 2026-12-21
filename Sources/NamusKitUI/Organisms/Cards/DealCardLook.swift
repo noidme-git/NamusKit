@@ -23,7 +23,7 @@ enum DealCardLook {
     enum CountdownTarget: Hashable {
         /// The deal's start, with the app's words before it.
         case toStart
-        /// The deal's end, "Ended" once it has passed.
+        /// The deal's end, the app's words for it once it has passed.
         case toEnd
     }
 

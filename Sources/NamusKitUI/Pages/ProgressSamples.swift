@@ -139,6 +139,7 @@ struct ProgressSampleView: View {
             reserve: { reserve in
                 LocalizedStringResource(stringLiteral: reserve == .met ? "Reserve met" : "Reserve not met")
             },
+            ended: Text(verbatim: "Auction ended"),
             maximumBid: Text(verbatim: "Your maximum bid"),
             placeBid: Text(verbatim: "Place bid"),
             confirmation: Text(verbatim: "A bid can't be taken back.")
@@ -214,6 +215,7 @@ private struct DealSample: View {
             ProgressSampleView.kettle,
             opening: opens.map { DealCard.Opening($0, label: Text(verbatim: "Starts in")) },
             ends: (opens ?? start).addingTimeInterval(3 * 60 * 60),
+            endedText: Text(verbatim: "Deal ended"),
             claimed: DealCard.Claim(0.8, label: Text(verbatim: "Claimed"))
         ) {}
     }

@@ -16,7 +16,7 @@ enum BidPanelLook {
     }
 
     /// Whether the panel counts down to `state`'s end: until the app's server closes the auction or decides it, after
-    /// which it says "Ended" whatever its end date says.
+    /// which it shows the app's words for the end whatever its end date says.
     static func countsDown(_ state: AuctionState) -> Bool {
         !state.isClosed && state.standing != .won && state.standing != .lost
     }

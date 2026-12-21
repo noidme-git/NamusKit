@@ -101,19 +101,13 @@ enum CountdownLook {
                 comment: "What VoiceOver says once, when a countdown to a deal or an auction has little time left."
             )
         case .ended:
-            endedWords
+            LocalizedStringResource(
+                "countdown.ended",
+                defaultValue: "Ended",
+                bundle: #bundle,
+                comment: "What VoiceOver says once, when a countdown to a deal or an auction runs out."
+            )
         }
-    }
-
-    /// "Ended": what VoiceOver says once a countdown to a deal or an auction runs out, and what ``DealCard`` shows once
-    /// its deal has, so the two say it alike.
-    static var endedWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "countdown.ended",
-            defaultValue: "Ended",
-            bundle: #bundle,
-            comment: "What VoiceOver says once, when a countdown to a deal or an auction runs out."
-        )
     }
 
     /// Announces through `announcer` that the countdown moved to `phase`, in `locale`, which VoiceOver says if it's

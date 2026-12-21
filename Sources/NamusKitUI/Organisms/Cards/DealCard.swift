@@ -5,10 +5,20 @@ import SwiftUI
 /// how much of it people have claimed. For a flash sale, a deal of the day, an early-bird price or a limited drop.
 ///
 /// ```swift
-/// DealCard(deal.product, ends: deal.end, claimed: DealCard.Claim(deal.claimedShare, label: Text("Claimed"))) {
+/// DealCard(
+///     deal.product,
+///     ends: deal.end,
+///     endedText: Text("Deal ended"),
+///     claimed: DealCard.Claim(deal.claimedShare, label: Text("Claimed"))
+/// ) {
 ///     open(deal)
 /// }
-/// DealCard(deal.product, opening: DealCard.Opening(deal.start, label: Text("Starts in")), ends: deal.end) {
+/// DealCard(
+///     deal.product,
+///     opening: DealCard.Opening(deal.start, label: Text("Starts in")),
+///     ends: deal.end,
+///     endedText: Text("Deal ended")
+/// ) {
 ///     open(deal)
 /// }
 /// ```
@@ -20,7 +30,7 @@ import SwiftUI
 /// - While it's live, the time to its end, as a ``Countdown`` counts it, warning in the last hour.
 /// - While few are left, the same, with how many are left, as the app's stock says: "Only 3 left".
 /// - Once nothing is left, "Out of stock", or "Not available here", and no time: there's nothing to hurry for.
-/// - Once it has ended, "Ended", whatever is left.
+/// - Once it has ended, the app's words for it, such as "Deal ended", whatever is left.
 ///
 /// The share claimed shows as a bar with the app's words for it, such as "Claimed", once the deal is open, as the app
 /// counts it; never before its start. The price, and the price before it where the app gives one, show as a
@@ -87,6 +97,7 @@ public struct DealCard: View {
     private let product: ProductSummary
     private let opening: Opening?
     private let ends: Date
+    private let endedText: Text
     private let claim: Claim?
     private let onOpen: () -> Void
 
@@ -96,18 +107,21 @@ public struct DealCard: View {
     ///   - product: What's on offer, with its price and its stock as the app has them.
     ///   - opening: When the deal opens, with the app's words for the wait; nil, the default, for a deal open now.
     ///   - ends: When the deal ends, as the app holds to it.
+    ///   - endedText: What shows once it has ended, in place of the time, such as "Deal ended".
     ///   - claimed: How much of it people have claimed, as the app counts it; nil, the default, shows no bar.
     ///   - onOpen: What a tap on the card does: open the deal.
     public init(
         _ product: ProductSummary,
         opening: Opening? = nil,
         ends: Date,
+        endedText: Text,
         claimed: Claim? = nil,
         onOpen: @escaping () -> Void
     ) {
         self.product = product
         self.opening = opening
         self.ends = ends
+        self.endedText = endedText
         claim = claimed
         self.onOpen = onOpen
     }
@@ -120,6 +134,7 @@ public struct DealCard: View {
                 now: context.date,
                 opening: opening,
                 ends: ends,
+                endedText: endedText,
                 claim: claim,
                 onOpen: onOpen
             )
@@ -134,6 +149,7 @@ struct DealCardFace: View {
     let now: Date
     let opening: DealCard.Opening?
     let ends: Date
+    let endedText: Text
     let claim: DealCard.Claim?
     let onOpen: () -> Void
 
@@ -218,7 +234,7 @@ struct DealCardFace: View {
                 }
             }
         case .toEnd:
-            Countdown(until: ends, endedText: Text(CountdownLook.endedWords))
+            Countdown(until: ends, endedText: endedText)
         case nil:
             EmptyView()
         }
@@ -240,12 +256,14 @@ struct DealCardFace: View {
             DealCard(
                 kettle,
                 ends: now.addingTimeInterval(2_000),
+                endedText: Text(verbatim: "Deal ended"),
                 claimed: .init(0.8, label: Text(verbatim: "Claimed"))
             ) {}
             DealCard(
                 kettle,
                 opening: .init(now.addingTimeInterval(7_200), label: Text(verbatim: "Starts in")),
-                ends: now.addingTimeInterval(20_000)
+                ends: now.addingTimeInterval(20_000),
+                endedText: Text(verbatim: "Deal ended")
             ) {}
         }
         .frame(width: 360)
