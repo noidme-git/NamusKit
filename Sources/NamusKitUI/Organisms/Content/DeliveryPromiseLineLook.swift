@@ -76,15 +76,6 @@ enum DeliveryPromiseLineLook {
         ArrivalText.style(namesDays: true, now: now, calendar: calendar, timeZone: timeZone)
     }
 
-    /// What VoiceOver hears of a fee: the amount with its currency in words, as a price reads, or "Free" for nothing.
-    static func spokenFee(_ fee: Price) -> ViewAccessibility.Words {
-        if PriceFormat.showsFree(fee, zero: .free) {
-            .given(PriceFormat.free)
-        } else {
-            .formatted(PriceFormat.shownAmount(of: fee), format: PriceFormat.spokenStyle(for: fee))
-        }
-    }
-
     /// What VoiceOver reads of `option` at `moment`, in the order drawn: its words, its arrival in full words and its
     /// fee, then `cutoffTitle` and the time left to `cutoff`, where it shows one; or, where it can't be delivered, the
     /// app's words and notes.
@@ -103,7 +94,7 @@ enum DeliveryPromiseLineLook {
             parts.append(ViewAccessibility.Words.formatted(arrival, format: style.spoken).text(in: moment.locale))
         }
         if let fee = option.fee {
-            parts.append(spokenFee(fee).text(in: moment.locale))
+            parts.append(PriceFormat.spokenValue(fee).text(in: moment.locale))
         }
         if let cutoff, let cutoffTitle {
             let timeLeft = CountdownSpeech.value(now: moment.now, end: cutoff)

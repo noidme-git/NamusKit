@@ -2,9 +2,10 @@ import SwiftUI
 
 /// One of the app's ``MenuAction``s as a menu draws it: a button with the item's role, its title, and its symbol beside
 /// the title where it has one. `run` is what choosing it does, so the component around it writes the choice to its log
-/// before the item runs. The one place an app's menu item is drawn, so every component's menu shows them alike.
+/// before the item runs. The one place an app's menu item is drawn, so every component's menu, and every row that
+/// shows the items as buttons in its own style, shows them alike.
 ///
-/// - Used by: ``AddressCard``, ``ProductCard``.
+/// - Used by: ``AddressCard``, ``CartRow`` and ``ProductCard``.
 struct MenuActionButton: View {
     /// The app's item.
     let item: MenuAction

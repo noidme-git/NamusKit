@@ -338,7 +338,11 @@ extension WebsiteGalleryTests {
         "display.shelf", "display.shelfLoading", "display.shelfFailed",
         "input.storedBalanceRow", "input.storedBalanceRowUnavailable",
         "display.railSplit",
-        "display.listingRow", "display.listingRowOutOfStock"
+        "display.listingRow", "display.listingRowOutOfStock",
+        "display.cartRowSelectable",
+        "display.cartRowDetailed",
+        "display.cartRowSummary",
+        "display.cartRowExtras"
     ]
 }
 #endif

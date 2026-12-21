@@ -248,7 +248,8 @@ extension LogCoverageTests {
         case .productCard, .productCardList, .productCardCompact, .productCardSoldOut, .productCardLoading,
              .productCardAccessory, .productCardInCart:
             .writes(.productCard)
-        case .cartRow, .cartRowSaved, .cartRowOutOfStock:
+        case .cartRow, .cartRowSaved, .cartRowOutOfStock, .cartRowSelectable, .cartRowDetailed, .cartRowSummary,
+             .cartRowExtras:
             .writes(.cartRow)
         case .cartRowChoosing: .writes(.choiceGroup) // An order's lines only draw; their group writes the choice.
         case .reviewRow, .reviewRowReported:

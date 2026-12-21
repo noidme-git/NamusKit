@@ -36,6 +36,7 @@ import SwiftUI
 public struct QuantityStepper: View {
     private let value: Binding<Int>
     private let rules: QuantityStepperRules
+    private let valueNote: Text?
 
     /// Creates a quantity stepper.
     ///
@@ -54,7 +55,30 @@ public struct QuantityStepper: View {
         isUpdating: Bool = false,
         onRemove: (() -> Void)? = nil
     ) {
+        self.init(value: value, in: range, step: step, isUpdating: isUpdating, valueNote: nil, onRemove: onRemove)
+    }
+
+    /// Creates a quantity stepper whose number VoiceOver reads with `valueNote` after the quantity, such as "4, Up to 4
+    /// per order": words about the quantity that a view around the stepper draws, said with each change the person
+    /// makes, so VoiceOver never moves to them.
+    ///
+    /// - Parameters:
+    ///   - value: The quantity, as ``init(value:in:step:isUpdating:onRemove:)`` takes it.
+    ///   - range: The lowest and highest quantities.
+    ///   - step: How much each tap adds or takes away; 1 by default, and at least 1.
+    ///   - isUpdating: Whether the app is updating the quantity: the number's value is "In progress" alone.
+    ///   - valueNote: The words read after the quantity; nil for none.
+    ///   - onRemove: What taking the last one away does; nil, the default, to stop at the lowest quantity.
+    init(
+        value: Binding<Int>,
+        in range: ClosedRange<Int>,
+        step: Int = 1,
+        isUpdating: Bool = false,
+        valueNote: Text?,
+        onRemove: (() -> Void)? = nil
+    ) {
         self.value = value
+        self.valueNote = valueNote
         rules = QuantityStepperRules(range: range, step: step, isUpdating: isUpdating, onRemove: onRemove)
     }
 
@@ -70,7 +94,8 @@ public struct QuantityStepper: View {
         let valueAccessibility = QuantityStepperLook.valueAccessibility(
             value: state.value,
             canRemove: rules.canRemove,
-            isUpdating: rules.isUpdating
+            isUpdating: rules.isUpdating,
+            note: valueNote
         )
         // One button whose words, symbol and action change between minus and trash, so it keeps its identity, and
         // VoiceOver's and the keyboard's focus, as the quantity reaches the lowest.
@@ -204,23 +229,32 @@ enum QuantityStepperLook {
     /// What VoiceOver hears of the stepper: a group, so its buttons and its number keep their own elements.
     static let accessibility = ViewAccessibility(element: .container)
 
-    /// What VoiceOver hears of the number: "Quantity", with the quantity as its value, or "In progress" while the app
-    /// updates it, adjusted by a swipe up or down, and a "Remove" action where the app removes the line. Voice Control
-    /// answers to "Quantity".
-    static func valueAccessibility(value: Int, canRemove: Bool, isUpdating: Bool = false) -> ViewAccessibility {
-        let shown: ViewAccessibility.Words = isUpdating
-            ? InProgressAnnouncement.value
-            : .formatted(value, format: IntegerFormatStyle<Int>.number)
+    /// What VoiceOver hears of the number: "Quantity", with the quantity as its value, then `note` where there is one,
+    /// such as "4, Up to 4 per order", or "In progress" alone while the app updates it, adjusted by a swipe up or
+    /// down, and a "Remove" action where the app removes the line. Voice Control answers to "Quantity".
+    static func valueAccessibility(
+        value: Int,
+        canRemove: Bool,
+        isUpdating: Bool = false,
+        note: Text? = nil
+    ) -> ViewAccessibility {
+        let shown: ViewAccessibility.Words = if isUpdating {
+            InProgressAnnouncement.value
+        } else if let note, let words = SpokenList.joined([Text(value, format: .number), note]) {
+            .given(words)
+        } else {
+            .formatted(value, format: IntegerFormatStyle<Int>.number)
+        }
         return ViewAccessibility(
             element: .ignoringParts,
-            label: .words(.kit(quantityWords)),
+            label: .words(.kit(KitWords.quantity)),
             value: shown,
             actions: canRemove ? [removeAction] : [],
             adjustment: ViewAccessibility.Adjustment(
                 increment: QuantityStepperAction.increment,
                 decrement: QuantityStepperAction.decrement
             ),
-            inputLabels: [.kit(quantityWords)]
+            inputLabels: [.kit(KitWords.quantity)]
         )
     }
 
@@ -252,15 +286,6 @@ enum QuantityStepperLook {
     /// VoiceOver's "Remove" action, which removes the line.
     static var removeAction: ViewAccessibility.NamedAction {
         ViewAccessibility.NamedAction(.kit(KitWords.removeLine), runs: QuantityStepperAction.remove)
-    }
-
-    /// "Quantity".
-    static var quantityWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Quantity",
-            bundle: #bundle,
-            comment: "VoiceOver's name for the number of items in a stepper with minus and plus buttons, as in a cart."
-        )
     }
 
     /// "Decrease quantity".
