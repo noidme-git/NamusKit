@@ -5,7 +5,7 @@ extension SearchSuggestionRow {
     /// row's leading edge in place of its kind's symbol.
     ///
     /// ```swift
-    /// SearchSuggestionRow(product.name, scope: Text("in Mobiles"), index: index) {
+    /// SearchSuggestionRow(product.name, scope: Text("in Audio"), index: index) {
     ///     open(product)
     /// }
     /// .photo(product.photo)
@@ -27,9 +27,9 @@ extension SearchSuggestionRow {
 /// place; a tap on the row still chooses the suggestion, as the placeholder takes no tap of its own. Without a photo
 /// it's the row as it was, its kind's symbol leading.
 ///
-/// VoiceOver reads it as the row, "iPhone 16, in Mobiles, suggestion", and never the photo, loading, loaded or failed.
-/// It writes what the row writes under "ui.search-suggestion-row", never its words or scope; the photo's load writes
-/// what every ``LoadedImage``'s does under "ui.loaded-image", never the reference in the clear.
+/// VoiceOver reads it as the row, "Wireless earbuds, in Audio, suggestion", and never the photo, loading, loaded or
+/// failed. It writes what the row writes under "ui.search-suggestion-row", never its words or scope; the photo's load
+/// writes what every ``LoadedImage``'s does under "ui.loaded-image", never the reference in the clear.
 ///
 /// - Made of: the ``SearchSuggestionRow``, laid out with a ``LoadedImage`` in its symbol's place, through
 ///   `\.imageLoader`.
