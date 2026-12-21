@@ -7,7 +7,7 @@ import SwiftUI
 /// out of the app, which a protected or a view-once item never offers, and is all the log writes of a tap.
 ///
 /// ```swift
-/// MediaViewerAction("Forward", kind: .forward, systemImage: "arrowshape.turn.up.right") { index in
+/// MediaViewerAction("Forward", kind: .forward, systemImage: "arrowshape.turn.up.forward") { index in
 ///     forwarding = media[index]
 /// }
 /// ```

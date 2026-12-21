@@ -97,7 +97,7 @@ struct SampleRequest: Hashable, Identifiable {
         case .decline:
             status = .declined
             isNew = false
-        case .withdraw:
+        case .cancel:
             status = .notSent
         case .remind:
             break

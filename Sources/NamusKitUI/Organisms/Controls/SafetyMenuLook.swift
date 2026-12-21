@@ -24,6 +24,12 @@ enum SafetyMenuLook {
         canBlock ? [.report, .block] : [.report]
     }
 
+    /// Whether `action` takes taps in the menu as `state` stands: Block not while the app blocks, so a person blocks
+    /// once; Report always.
+    static func isEnabled(_ action: Action, in state: SafetyMenuState) -> Bool {
+        action != .block || !state.isBlocking
+    }
+
     /// What choosing `action` does: writes it to `events`, then opens the form for reporting or asks before blocking.
     static func choose(_ action: Action, events: SafetyMenuEvents) -> Next {
         events.chosen(action)
@@ -51,6 +57,27 @@ enum SafetyMenuLook {
         }
     }
 
+    /// Sends the report from the menu's sheet as ``submit(reasonID:details:events:report:)`` does, with `state` marking
+    /// it sending while it runs, so the sheet stays open, then sent, or not sent where it failed. A failure fails the
+    /// form too, which says so while it shows; once the sheet has gone, the menu's alert says it instead.
+    @MainActor
+    static func send(
+        reasonID: String,
+        details: String,
+        state: Binding<SafetyMenuState>,
+        events: SafetyMenuEvents,
+        report: @MainActor (String, String) async throws -> Void
+    ) async throws {
+        state.wrappedValue.startSending()
+        do {
+            try await submit(reasonID: reasonID, details: details, events: events, report: report)
+            state.wrappedValue.endSending(went: true)
+        } catch {
+            state.wrappedValue.endSending(went: false)
+            throw error
+        }
+    }
+
     /// Blocks through the app's `perform`, and whether it went: written as completed, or as failed by the error's kind.
     @MainActor
     static func block(events: SafetyMenuEvents, perform: @MainActor () async throws -> Void) async -> Bool {
@@ -64,9 +91,24 @@ enum SafetyMenuLook {
         }
     }
 
-    /// The report form closed: written as cancelled where nothing was sent.
-    static func reportDismissed(hasReported: Bool, events: SafetyMenuEvents) {
-        if !hasReported {
+    /// Blocks as ``block(events:perform:)`` does, once at a time: nothing while `state` says the app blocks already.
+    /// A failure shows the menu's alert, after which the person can try again.
+    @MainActor
+    static func block(
+        state: Binding<SafetyMenuState>,
+        events: SafetyMenuEvents,
+        perform: @MainActor () async throws -> Void
+    ) async {
+        guard state.wrappedValue.startBlocking() else { return }
+        let went = await block(events: events, perform: perform)
+        state.wrappedValue.endBlocking(went: went)
+    }
+
+    /// The report's sheet closed with the report as `state` has it: written as cancelled where nothing went or is on
+    /// its way, such as a form left before sending, or after a send that failed; never once sent, nor while it sends,
+    /// whose outcome is written as it comes.
+    static func reportDismissed(_ state: SafetyMenuState, events: SafetyMenuEvents) {
+        if state.report == .notSent {
             events.cancelled(.report)
         }
     }
@@ -139,6 +181,69 @@ enum SafetyMenuLook {
                 over what blocking does and the buttons Block and Cancel.
                 """
         )
+    }
+}
+
+/// Where a safety menu's actions stand: its report's sheet and how far the report got, a block the app is running, and
+/// a failure the menu's alert says. One value, so the menu's items, its sheet, its alert and its log agree.
+struct SafetyMenuState: Hashable {
+    /// How far the report in the sheet got.
+    enum Report: Hashable, Sendable {
+        /// Nothing went yet, or the last send failed.
+        case notSent
+        /// The app is sending it.
+        case sending
+        /// The app has it.
+        case sent
+    }
+
+    /// Whether the report's sheet shows.
+    var isReporting = false
+    /// Whether the menu's alert says an action failed.
+    var hasFailed = false
+    /// How far the report got.
+    private(set) var report = Report.notSent
+    /// Whether the app is blocking the person.
+    private(set) var isBlocking = false
+
+    /// Whether the person may close the report's sheet: not while the report sends, so its outcome is seen.
+    var canCloseReport: Bool {
+        report != .sending
+    }
+
+    /// Opens the report's sheet, with nothing sent yet.
+    mutating func openReport() {
+        report = .notSent
+        isReporting = true
+    }
+
+    /// The report started sending.
+    mutating func startSending() {
+        report = .sending
+    }
+
+    /// The report's send ended, and whether it `went`. A failure once the sheet has gone shows the menu's alert: the
+    /// form that would say it no longer shows.
+    mutating func endSending(went: Bool) {
+        report = went ? .sent : .notSent
+        if !went && !isReporting {
+            hasFailed = true
+        }
+    }
+
+    /// Starts blocking, and whether it may: not while a block runs already.
+    mutating func startBlocking() -> Bool {
+        guard !isBlocking else { return false }
+        isBlocking = true
+        return true
+    }
+
+    /// The block ended, and whether it `went`; a failure shows the menu's alert.
+    mutating func endBlocking(went: Bool) {
+        isBlocking = false
+        if !went {
+            hasFailed = true
+        }
     }
 }
 

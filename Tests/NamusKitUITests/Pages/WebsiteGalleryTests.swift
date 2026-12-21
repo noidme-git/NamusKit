@@ -269,7 +269,7 @@ extension WebsiteGalleryTests {
         "common.permissionPrompt", "common.permissionPromptDenied",
         "entry.codeField", "entry.codeFieldAlphanumeric", "entry.codeFieldInvalid", "entry.codeFieldTyped",
         "entry.couponField", "entry.couponFieldApplied", "entry.couponFieldRejected", "entry.numberPad",
-        "entry.numberPadLocked",
+        "entry.numberPadLocked", "entry.findBar", "entry.findBarNoResults", "entry.completionList",
         "feedback.histogramRow", "feedback.histogramRowEmpty", "feedback.histogramRowSelected",
         "feedback.swipeActionBar", "feedback.swipeActionBarBoosted", "feedback.swipeActionBarCounted",
         "feedback.cardStack", "feedback.cardStackEmpty",
@@ -289,6 +289,8 @@ extension WebsiteGalleryTests {
         "chat.quoteBar", "chat.quoteBarEdit", "chat.personTitle", "chat.personTitleComposing",
         "chat.recordingBar", "chat.recordingBarPaused", "chat.composer", "chat.composerReadOnly",
         "chat.bubble", "chat.bubbleFailed",
+        "conversation.bubbleDeleted", "conversation.bubbleEmoji", "conversation.bubbleMedia",
+        "conversation.bubbleTranslated",
         "call.actionTileBadged", "call.actionTileDisabled", "call.actionTilePlain", "call.actionTileProgress",
         "call.actionTileSquare", "call.actionTiles", "call.actionTilesToggled", "call.callHeaderConnected",
         "call.callHeaderEnded", "call.callHeaderRinging", "call.callRowMissed", "call.callRowOutgoing",
@@ -311,7 +313,19 @@ extension WebsiteGalleryTests {
         "profile.requestActionBarAccepted", "profile.requestRowReceived", "profile.requestRowSent",
         "profile.profileTile", "profile.profileTileHidden", "profile.safetyMenu",
         "profile.profilePhotoGallery", "profile.profilePhotoGalleryConcealed", "profile.profileSection",
-        "profile.profileCard", "profile.profileCardShort"
+        "profile.profileCard", "profile.profileCardShort",
+        "profile.verificationList", "profile.matchBreakdown", "profile.matchBreakdownNoScore",
+        "profile.answerCard", "profile.answerCardPoll", "profile.celebrationOverlay",
+        "media.mediaGrid", "media.mediaGridSelecting",
+        "profile.photoSlotGrid",
+        "shop.promotionList",
+        "shop.slotPicker",
+        "shop.questionAnswerRow",
+        "shop.installmentPlanPicker",
+        "shop.categoryTile",
+        "media.thumbnailStrip",
+        "display.cartRowChoosing",
+        "shop.collectionCard"
     ]
 }
 #endif

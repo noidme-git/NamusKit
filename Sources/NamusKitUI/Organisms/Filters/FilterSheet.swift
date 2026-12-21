@@ -8,10 +8,15 @@ import SwiftUI
 /// The sheet edits the selection it's given as people choose, facet by facet, through ``FacetSection``s, so the app
 /// can count the results as the choice changes and pass the count back; while it counts, pass nil, and the button
 /// says "Show results". A choice that finds nothing can't be applied: the button says "Show 0 results" and waits for
-/// another choice. Give it a copy of the list's selection, and copy it back in `onApply`, so that closing the sheet
-/// with Close leaves the list as it was. It brings its own navigation stack, so a long list of options opens inside it.
+/// another choice. Give it a copy of the list's selection, taken as the sheet opens, and copy it back in `onApply`, so
+/// that closing the sheet with Close leaves the list as it was. It brings its own navigation stack, so a long list of
+/// options opens inside it.
 ///
 /// ```swift
+/// Button("Filters") {
+///     draft = filters
+///     showsFilters = true
+/// }
 /// .sheet(isPresented: $showsFilters) {
 ///     FilterSheet(facets, selection: $draft, resultCount: results.count(for: draft)) {
 ///         filters = draft
@@ -25,11 +30,13 @@ import SwiftUI
 /// VoiceOver reads the title, then each facet under its heading, then the bar: Clear all and the main button, whose
 /// title says the count; a choice that finds nothing leaves the main button dimmed. Its facets scroll under the bar,
 /// which stays at the bottom, and every part mirrors in right-to-left languages and grows with Dynamic Type. Its
-/// padding and the space between its facets come from ``FilterSheetTokens``.
+/// padding and the space between its facets come from ``FilterSheetTokens``, and its sheet is the theme's
+/// ``SurfaceRole/sheet`` surface.
 ///
 /// It writes to the log under "ui.filter-sheet": at notice as it appears and goes, with how many facets it offers; at
-/// info the choice applied, with how many facets have a choice, and Clear all; at debug each new count of results; at
-/// warning a choice that finds none. Never the facets' titles or what's chosen. Its facets write their own under
+/// info the choice applied, with how many facets have a choice, and Clear all; at debug the count of results it opens
+/// with and each new one; at warning a choice that finds none, the one it opens with too. Never the facets' titles or
+/// what's chosen. Its facets write their own under
 /// "ui.facet-section", and its bar under "ui.action-bar".
 ///
 /// Don't use it for one quick filter beside a list: that's a ``FilterBar`` chip, or a ``FacetSection`` on the screen.
@@ -72,7 +79,7 @@ public struct FilterSheet: View {
         let events = FilterSheetEvents(log: log)
         NavigationStack {
             FacetList(facets: facets, selection: $selection, padding: metrics.padding, spacing: metrics.spacing)
-                .navigationTitle(Text(FilterBarLook.filtersWords))
+                .navigationTitle(Text(KitWords.filters))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button {
@@ -97,8 +104,9 @@ public struct FilterSheet: View {
                     )
                 }
         }
+        .sheetSurface()
         .logsShowing(facets.count, as: FilterSheetEvents.self)
-        .onChange(of: resultCount) { _, count in
+        .onChange(of: resultCount, initial: true) { _, count in
             FilterSheetLook.countChanged(to: count, events: events)
         }
     }

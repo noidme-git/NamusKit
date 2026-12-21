@@ -231,20 +231,24 @@ struct CardStackTests {
         #expect(CardStackLook.stampTone(of: custom) == .accent)
     }
 
-    @Test("VoiceOver reads the top card as one element with the deck's actions by name, and skips the cards behind")
+    @Test("VoiceOver reads the deck as one element, its top card, with the deck's actions by name, and skips the rest")
     func accessibility() throws {
-        let top = CardStackLook.topAccessibility(directions: Self.directions, canUndo: false)
-        #expect(top.element == .combined)
-        #expect(top.actions.map(\.name.spokenEnglish) == ["Pass", "Like", "Highlight"])
-        let undoable = CardStackLook.topAccessibility(directions: Self.directions, canUndo: true)
+        let deck = CardStackLook.deckAccessibility(directions: Self.directions, hasCard: true, canUndo: false)
+        #expect(deck.element == .combined)
+        #expect(deck.actions.map(\.name.spokenEnglish) == ["Pass", "Like", "Highlight"])
+        let undoable = CardStackLook.deckAccessibility(directions: Self.directions, hasCard: true, canUndo: true)
         #expect(undoable.actions.map(\.name.spokenEnglish) == ["Pass", "Like", "Highlight", "Undo"])
+        let emptied = CardStackLook.deckAccessibility(directions: Self.directions, hasCard: false, canUndo: true)
+        #expect(emptied.isHidden && emptied.actions.isEmpty, "with no card, the app's empty view reads")
+        #expect(emptied.element == deck.element, "the same kind of element, so the deck keeps its identity")
+        #expect(CardStackLook.cardAccessibility(.top) == ViewAccessibility(), "the deck reads the top card's words")
+        #expect(CardStackLook.cardAccessibility(.behind).isHidden)
         let told = Told()
         let state = CardStackState<String>()
         let log = ComponentLog()
         let drawn = DrawnAccessibility(Self.stack(state: state, told: told, log: log.log))
-        let applied = drawn.applied.map(AccessibilityStructure.init)
-        #expect(applied.contains(AccessibilityStructure(top)))
-        #expect(applied.contains(AccessibilityStructure(CardStackLook.behindAccessibility)))
+        #expect(drawn.applied.contains(deck))
+        #expect(drawn.applied.contains(CardStackLook.cardAccessibility(.behind)))
         try drawn.performAction(named: "Like")
         #expect(told.swiped == [CardSwipe(id: "a", direction: .right, kind: .like)])
         #expect(Self.stackEntries(log) == [
@@ -301,7 +305,7 @@ extension CardStackTests {
         for cards in [Self.cards, []] {
             let deck = CardStack(cards, state: CardStackState<String>(), directions: Self.directions) { _ in
             } card: { card in
-                Text(verbatim: card.id).frame(maxWidth: .infinity, maxHeight: .infinity).surface(.card)
+                Text(verbatim: card.id)
             } empty: {
                 Text(verbatim: "No more")
             }

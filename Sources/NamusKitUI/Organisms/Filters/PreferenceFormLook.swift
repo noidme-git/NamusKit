@@ -39,6 +39,20 @@ enum PreferenceFormLook {
     /// What VoiceOver hears of a Must match switch: its own name and state, with a hint of what it does.
     static let mustMatchAccessibility = ViewAccessibility(hint: .kit(mustMatchHint))
 
+    /// "Save", keyed as the form's: the button that keeps the changes made to the preferences. The English alone also
+    /// names keeping a message's edit, ``KitWords/save``, which other languages may say otherwise.
+    static var saveWords: LocalizedStringResource {
+        LocalizedStringResource(
+            "preference-form.save",
+            defaultValue: "Save",
+            bundle: #bundle,
+            comment: """
+                The button at the foot of a form of preferences, such as who a person wants to meet, that keeps the \
+                changes made to them.
+                """
+        )
+    }
+
     /// Whether `current` differs from what the form held when it showed or last saved, `saved`; nothing to save before
     /// the form has shown.
     static func hasChanges(_ current: PreferenceFormState, since saved: PreferenceFormState?) -> Bool {

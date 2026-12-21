@@ -33,6 +33,14 @@ extension AccessibilityCoverageTests {
             .element(NumberPadLook.dotsAccessibility(count: 2, length: 6))
         case .numberPadLocked:
             .element(NumberPadLook.lockoutAccessibility)
+        case .findBar:
+            // The field, where it stands as one element, "Result 2 of 12", then the up and down buttons.
+            .element(FindBarLook.positionAccessibility(FindBarLook.Position(current: 1, total: 12, hasWords: true)))
+        case .findBarNoResults:
+            .element(FindBarLook.positionAccessibility(FindBarLook.Position(current: 0, total: 0, hasWords: true)))
+        case .completionList:
+            // The field, then the list as a group whose escape closes it, each row a button.
+            .element(CompletionListLook.accessibility)
         }
     }
 

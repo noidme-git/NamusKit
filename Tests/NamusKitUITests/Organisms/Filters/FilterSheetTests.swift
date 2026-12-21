@@ -60,6 +60,19 @@ struct FilterSheetTests {
         ])
     }
 
+    /// A sheet opened on a choice that finds nothing wrote no count, and no warning, until the count changed.
+    @Test("The count it opens with is written too, with the warning where it finds nothing")
+    func openingCount() {
+        let log = ComponentLog()
+        let sheet = FilterSheet(Self.facets, selection: .constant(Self.chosen()), resultCount: 0) {}
+        _ = Stage(sheet.frame(width: 360, height: 640).log(log.log))
+        let written = log.sink.entries.filter { $0.category == FilterSheetEvents.category }.map(Written.init)
+        #expect(written.filter { $0.level != .notice } == [
+            Written(.debug, "resultCount count=0"),
+            Written(.warning, "zeroResults")
+        ])
+    }
+
     @Test("Its showing is written at notice, with how many facets it offers")
     func showing() {
         let log = ComponentLog()
@@ -78,7 +91,27 @@ struct FilterSheetTests {
     func accessibility() {
         let sheet = FilterSheet(Self.facets, selection: .constant(Self.chosen()), resultCount: 3) {}
         let applied = AppliedAccessibilityReading.values(in: sheet.frame(width: 360, height: 640))
+        // The title is the navigation bar's, which the system reads as the screen's heading.
+        #expect(String(localized: KitWords.filters) == "Filters")
+        #expect(applied.contains(SectionHeaderLook.titleAccessibility), "the rating facet's title, as a heading")
         #expect(applied.contains(ActionBarLook.accessibility), "the bar's group, with its two buttons")
+        // The main button is read by its words, the count among them (``showTitle()``), drawn in the script's digits
+        // (``countDigits(sample:textSize:)``).
+    }
+
+    @Test(
+        "The main button's count shows in each script's own digits, inside a narrow phone's sheet, at both sizes",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func countDigits(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        // A switch alone, which draws no digits of its own: the count's are the sheet's only ones.
+        let sheet = FilterSheet([Self.verified], selection: .constant(FilterSelection()), resultCount: 128) {}
+        try ComponentScripts.expectNativeDigits(
+            sheet.frame(height: 640),
+            sample: sample,
+            textSize: textSize,
+            width: ComponentScripts.narrowWidth
+        )
     }
 
     @Test(

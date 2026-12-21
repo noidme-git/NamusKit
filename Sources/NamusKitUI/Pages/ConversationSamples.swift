@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The samples of the shapes, marks and text a conversation shows, and of the extensions that came with them: icon
-/// tiles, symbol badges, a person's colour and timestamps that name days.
+/// tiles, symbol badges, a person's colour and timestamps that name days; and a bubble's states: deleted, a few emoji,
+/// photos alone, and a translation under its words.
 enum ConversationSample: String, CaseIterable {
     case bubbleOutgoingRun
     case bubbleIncoming
@@ -24,6 +25,10 @@ enum ConversationSample: String, CaseIterable {
     case timestampLastSeen
     case iconTile
     case badgeSymbol
+    case bubbleDeleted
+    case bubbleEmoji
+    case bubbleMedia
+    case bubbleTranslated
 }
 
 /// One of the conversation samples, drawn with the theme above it.
@@ -125,7 +130,47 @@ struct ConversationSampleView: View {
                 Badge(String("Mentioned"), systemImage: "at")
                 Badge(systemImage: "crown.fill", tone: .warning)
             }
+        case .bubbleDeleted:
+            Bubble(deletedOn: .leading, run: .first, date: Self.moment, sender: Self.sender)
+                .frame(width: Self.bubbleWidth)
+        case .bubbleEmoji:
+            Bubble(side: .trailing, date: Self.moment, status: .read, style: .emoji) {
+                Text(verbatim: "🎉🙌")
+            }
+            .frame(width: Self.bubbleWidth)
+        case .bubbleMedia:
+            VStack(spacing: theme.spacing.xSmall) {
+                Bubble(side: .leading, date: Self.moment, style: .media) {
+                    Self.photo
+                }
+                Bubble(side: .trailing, date: Self.moment, status: .delivered, style: .media, forwarding: .once) {
+                    Self.photo
+                }
+            }
+            .frame(width: Self.bubbleWidth)
+        case .bubbleTranslated:
+            Bubble(
+                side: .leading,
+                run: .first,
+                date: Self.moment,
+                sender: Self.sender,
+                onReply: {},
+                content: { Text(verbatim: Self.message) },
+                footer: { Text(verbatim: "Nos vemos a las seis") }
+            )
+            .frame(width: Self.bubbleWidth)
         }
+    }
+
+    /// How wide the bubbles' samples are: a phone's conversation.
+    private static let bubbleWidth: CGFloat = 320
+    /// Ada, who wrote the deleted and the translated items.
+    private static let sender = BubbleSender(Text(verbatim: author), colorSeed: author)
+
+    /// A photo in a bubble, as the kit's placeholder draws it where the app sets no loader.
+    private static var photo: some View {
+        MediaThumbnail(ImageReference(id: "sample-photo")) {}
+            .frame(width: sampleWidth)
     }
 
     /// A message in a bubble on `side`, at `run`'s place in its run, on `role`'s surface.

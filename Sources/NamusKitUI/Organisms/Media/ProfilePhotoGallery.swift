@@ -10,7 +10,10 @@ import SwiftUI
 /// photos to show. A concealed photo shows a lock over the blurred preview the app made, with the app's message, such
 /// as "Asha shares her photos on request", and, where the app gives one, a button to ask, such as "Request photos",
 /// which says "Requested" once asked; it never shows the photo itself, which the app should keep off the device until
-/// it's allowed.
+/// it's allowed. Its halves lie over the hidden photo as over any other, down to where the photo ends, so the message
+/// and the button under it keep their taps. A photo that fails to load shows the failed placeholder, which a tap loads
+/// again; its halves give way to it, and the bars and a swipe still page. A profile with no photos shows the empty
+/// placeholder in their place, as its ``ProfileTile`` does.
 ///
 /// ```swift
 /// @State private var photo = 0
@@ -27,9 +30,9 @@ import SwiftUI
 /// .aspectRatio(3 / 4, contentMode: .fit)
 /// ```
 ///
-/// - States: all visible, some concealed, asked for, one photo.
-/// - Interactions: a swipe across the photos; a tap on a photo's leading or trailing half; a tap, a drag or the arrow
-///   keys on the bars; the request button.
+/// - States: all visible, some concealed, asked for, one photo, a photo that failed to load, no photos.
+/// - Interactions: a swipe across the photos; a tap on a photo's leading or trailing half, a concealed one's too, or
+///   on a failed photo, which loads it again; a tap, a drag or the arrow keys on the bars; the request button.
 ///
 /// VoiceOver reads the gallery as a group named "Photos", holding the current photo by its label, then the bars, "Page,
 /// 2 of 5", which a swipe up or down moves to the next photo or the one before; the halves are left to the bars. A
@@ -45,7 +48,7 @@ import SwiftUI
 /// ``ProductGallery``.
 ///
 /// - Made of: a ``Carousel`` with segments, a ``LoadedImage`` for each photo, and ``GatedContent`` around a concealed
-///   one.
+///   one; an ``ImagePlaceholder`` where there are none.
 /// - Used by: ``ProfileCard``, and an app's profile screens.
 public struct ProfilePhotoGallery: View {
     private let photos: [ProfileSummary.Photo]
@@ -86,71 +89,106 @@ public struct ProfilePhotoGallery: View {
 
     @EnvironmentLog private var log
 
-    /// The gallery.
+    /// The gallery: the photos, or the placeholder where there are none.
     public var body: some View {
-        let events = ProfilePhotoGalleryEvents(log: log)
-        Carousel(
-            Text(ProductGalleryLook.titleWords),
-            photos,
-            selection: selection,
-            style: .segments(progress: 1)
-        ) { photo in
-            page(photo, events: events)
+        if photos.isEmpty {
+            ProfilePhotoPlaceholder()
+        } else {
+            let events = ProfilePhotoGalleryEvents(log: log)
+            Carousel(
+                Text(KitWords.photos),
+                photos,
+                selection: selection,
+                style: .segments(progress: 1)
+            ) { photo in
+                page(photo, events: events)
+            }
         }
     }
 
-    /// One photo: visible, with its halves to tap; or concealed, with why and the way to ask.
+    /// The page `photo` shows on, with its halves to tap, writing their taps to `events`: a visible photo under them,
+    /// or a concealed one with why and the way to ask, the halves over the hidden photo alone, from the top down to
+    /// where it ends, so the message and the request button under it keep their taps.
     @ViewBuilder
-    private func page(_ photo: ProfileSummary.Photo, events: ProfilePhotoGalleryEvents) -> some View {
+    func page(_ photo: ProfileSummary.Photo, events: ProfilePhotoGalleryEvents) -> some View {
+        let tap = { (side: ProfilePhotoGalleryLook.Side) in
+            ProfilePhotoGalleryLook.tap(side, selection: &selection.wrappedValue, count: photos.count, events: events)
+        }
         switch photo {
         case .visible(_, let image):
-            LoadedImage(image)
-                .overlay {
-                    halves(events: events)
-                }
+            ProfilePhotoPage(image: image, onTap: tap)
         case .concealed(_, let preview):
             concealed(preview: preview)
+                .overlayPreferenceValue(GatedContentBounds.self, alignment: .top) { hidden in
+                    if let hidden {
+                        GeometryReader { proxy in
+                            ProfilePhotoHalves(onTap: tap)
+                                .frame(height: proxy[hidden].maxY)
+                        }
+                    }
+                }
         }
     }
 
     /// A concealed photo in the gate the app describes: with its button where the app gives one.
-    @ViewBuilder
     private func concealed(preview: ImageReference?) -> some View {
-        let message = message ?? Text(ConcealedLook.hidden)
-        if let requestTitle, let onRequest {
-            GatedContent(
-                state: access,
-                reason: reason,
-                message: message,
-                actionTitle: requestTitle,
-                action: onRequest
-            ) {
-                LoadedImage(nil, preview: preview)
-            }
-        } else {
-            GatedContent(state: access, reason: reason, message: message) {
-                LoadedImage(nil, preview: preview)
-            }
+        GatedContent(
+            state: access,
+            reason: reason,
+            message: message ?? Text(ConcealedLook.hidden),
+            actionTitle: requestTitle,
+            action: onRequest
+        ) {
+            LoadedImage(nil, preview: preview)
         }
     }
+}
 
-    /// The photo's leading and trailing halves, each a tap that goes back or on, in the layout's direction.
-    private func halves(events: ProfilePhotoGalleryEvents) -> some View {
+/// A visible photo's page: the photo, and over it its leading and trailing halves, each a tap that goes back or on, in
+/// the layout's direction, while its load hasn't failed. A photo that failed shows the failed placeholder, a button
+/// that loads it again, which the halves would cover: there a tap tries again, and the bars and a swipe still page.
+struct ProfilePhotoPage: View {
+    let image: ImageReference
+    let onTap: (ProfilePhotoGalleryLook.Side) -> Void
+
+    /// Where the photo's load is, as the photo reports it.
+    @State private var stage = LoadedImageStage.loading
+
+    var body: some View {
+        LoadedImage(image)
+            .overlay {
+                if ProfilePhotoGalleryLook.showsHalves(at: stage) {
+                    ProfilePhotoHalves(onTap: onTap)
+                }
+            }
+            .hearsLoadedImage($stage)
+    }
+}
+
+/// A photo's leading and trailing halves, side by side in the layout's direction, each a tap that goes back or on:
+/// over a visible photo, and over a concealed one's blurred preview. VoiceOver skips them for the bars.
+struct ProfilePhotoHalves: View {
+    let onTap: (ProfilePhotoGalleryLook.Side) -> Void
+
+    var body: some View {
         HStack(spacing: 0) {
             ForEach(ProfilePhotoGalleryLook.Side.allCases, id: \.self) { side in
                 Color.clear
                     .contentShape(.rect)
                     .onTapGesture {
-                        ProfilePhotoGalleryLook.tap(
-                            side,
-                            selection: &selection.wrappedValue,
-                            count: photos.count,
-                            events: events
-                        )
+                        onTap(side)
                     }
             }
         }
         .viewAccessibility(ProfilePhotoGalleryLook.halvesAccessibility)
+    }
+}
+
+/// What shows in a profile's photos' place where it has none: the empty image placeholder, which VoiceOver skips. The
+/// one place it's decided, so a tile, a card and a gallery show the same.
+struct ProfilePhotoPlaceholder: View {
+    var body: some View {
+        ImagePlaceholder(.empty)
     }
 }
 
@@ -166,6 +204,12 @@ enum ProfilePhotoGalleryLook {
 
     /// What VoiceOver hears of the halves: nothing; the bars under the photos page by a swipe up or down.
     static let halvesAccessibility = ViewAccessibility.hidden
+
+    /// Whether a visible photo whose load is at `stage` takes the halves over it: not once its load failed, so a tap
+    /// reaches the failed placeholder, which loads it again.
+    static func showsHalves(at stage: LoadedImageStage) -> Bool {
+        stage != .failed
+    }
 
     /// The photo a tap on `side` goes to from `index`, of `count`: one back or on, never past either end.
     static func step(from index: Int, side: Side, count: Int) -> Int {

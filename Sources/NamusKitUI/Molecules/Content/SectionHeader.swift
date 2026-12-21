@@ -32,8 +32,10 @@ import SwiftUI
 /// a button: put what it opens in the action.
 ///
 /// - Made of: the title in a text role, a ``CountText``, a button in ``TextButtonStyle``, and room for script marks.
-/// - Used by: ``FacetSection``, ``FactList``, ``OptionSearchList`` and ``PeoplePicker`` over a group of options, and
-///   an app's storefront rails, search results and profile sections.
+/// - Used by: ``FacetSection``, ``FactList``, ``OptionSearchList`` and ``PeoplePicker`` over a group of options,
+///   ``MediaGrid`` over each section of its items, ``PromotionList`` over its offers,
+///   ``ThumbnailStrip`` over its pictures, and an app's storefront rails,
+///   search results and profile sections.
 public struct SectionHeader: View {
     private let title: Text
     private let count: Int?

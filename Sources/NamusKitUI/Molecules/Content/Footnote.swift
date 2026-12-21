@@ -116,9 +116,7 @@ struct FootnoteSheet: View {
         }
         .padding(theme.spacing.large)
         .presentationDetents([.medium, .large])
-        .presentationBackground {
-            Color.clear.surface(.sheet, extendingInto: .all)
-        }
+        .sheetSurface()
         .onAppear { FootnoteEvents(log: log).sheetShown() }
         .onDisappear { FootnoteEvents(log: log).sheetDismissed() }
     }

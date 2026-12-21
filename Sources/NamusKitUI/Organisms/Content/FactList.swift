@@ -101,7 +101,7 @@ public struct FactList: View {
         let metrics = FactListMetrics(theme.components.factList, in: theme)
         let hidden = FactListLook.hiddenCount(facts, collapsedCount: collapsedCount, isShowingAll: isShowingAll)
         VStack(alignment: .leading, spacing: metrics.rowSpacing) {
-            SectionHeader(title, actionTitle: hidden > 0 ? Text(FactListLook.showAllWords) : nil) {
+            SectionHeader(title, actionTitle: hidden > 0 ? Text(KitWords.showAll) : nil) {
                 FactListLook.showAll(
                     $isShowingAll,
                     revealing: hidden,
@@ -149,15 +149,6 @@ struct FactListFooter {
 
 /// Which facts a list shows, and what showing all of them does.
 enum FactListLook {
-    /// "Show all": the header's button that reveals every fact.
-    static var showAllWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Show all",
-            bundle: #bundle,
-            comment: "The button above a list of facts, such as specifications, that shows the ones hidden at first."
-        )
-    }
-
     /// The facts shown: the first `collapsedCount` of `facts` until a person shows all, else every one.
     static func shown(_ facts: [Fact], collapsedCount: Int?, isShowingAll: Bool) -> ArraySlice<Fact> {
         guard let collapsedCount, !isShowingAll else { return facts[...] }

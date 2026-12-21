@@ -4,9 +4,10 @@ import SwiftUI
 /// A place someone shared in a conversation, once or live as they move: a snapshot of the map the app made, with a pin
 /// in its middle, the place's name and address, and, for a live location, until when it moves and when it last did.
 ///
-/// The app passes the place as a ``PlaceSummary``, with the snapshot it made; the kit draws no live map and is given
-/// no coordinates. A tap opens the place through the app, such as on its map. A live location turns ended at its end
-/// by itself, and the app can end it sooner. On one's own live location, the app gives `onStop`, and Stop sharing
+/// The app passes the place as a ``PlaceSummary``, with the snapshot it made; the kit draws no live map and is given no
+/// coordinates. Where the app gives the face of who's sharing, it's the pin, as a live location shows whose it is; else
+/// the place's symbol is. A tap opens the place through the app, such as on its map. A live location turns ended at its
+/// end by itself, and the app can end it sooner. On one's own live location, the app gives `onStop`, and Stop sharing
 /// shows under it while it's live. The card draws on the surface it sits on, such as a ``Bubble``'s, and has none of
 /// its own.
 ///
@@ -34,8 +35,8 @@ import SwiftUI
 ///
 /// Don't use it to pick a place from a list, which is a ``PlaceRow``, or to show a live map: the app keeps that.
 ///
-/// - Made of: a ``LoadedImage`` of the snapshot with an ``Icon`` over it, the name and the address in text roles, a
-///   `Label` in the ``CaptionLabelStyle``, and Stop sharing in the ``TextButtonStyle``.
+/// - Made of: a ``LoadedImage`` of the snapshot with an ``Icon`` or the sharer's ``Avatar`` over it, the name and the
+///   address in text roles, a `Label` in the ``CaptionLabelStyle``, and Stop sharing in the ``TextButtonStyle``.
 /// - Used by: an app's shared places and live locations in conversations and groups.
 public struct LocationCard: View {
     /// What a card shares: a place, once, or where someone is as they move.
@@ -50,6 +51,7 @@ public struct LocationCard: View {
 
     private let place: PlaceSummary
     private let sharing: Sharing
+    private let sharer: Avatar?
     private let onOpen: () -> Void
     private let onStop: (() -> Void)?
 
@@ -58,16 +60,20 @@ public struct LocationCard: View {
     /// - Parameters:
     ///   - place: The place, with the snapshot of its map the app made.
     ///   - sharing: Whether it's a place, or a live location and until when; a place by default.
+    ///   - sharer: The face of who's sharing, such as `Avatar(name, image: photo, size: .small)`, drawn as the pin;
+    ///     nil, the default, for the place's symbol.
     ///   - onOpen: What a tap on the card does, such as showing the place on the app's map.
     ///   - onStop: What Stop sharing does on one's own live location; nil, the default, for no button.
     public init(
         _ place: PlaceSummary,
         sharing: Sharing = .place,
+        sharer: Avatar? = nil,
         onOpen: @escaping () -> Void,
         onStop: (() -> Void)? = nil
     ) {
         self.place = place
         self.sharing = sharing
+        self.sharer = sharer
         self.onOpen = onOpen
         self.onStop = onStop
     }
@@ -75,7 +81,14 @@ public struct LocationCard: View {
     /// The card, as it stands at each moment it updates.
     public var body: some View {
         TimelineView(LocationCardLook.schedule(sharing)) { context in
-            LocationCardFace(place: place, sharing: sharing, now: context.date, onOpen: onOpen, onStop: onStop)
+            LocationCardFace(
+                place: place,
+                sharing: sharing,
+                sharer: sharer,
+                now: context.date,
+                onOpen: onOpen,
+                onStop: onStop
+            )
         }
     }
 }
@@ -84,6 +97,7 @@ public struct LocationCard: View {
 private struct LocationCardFace: View {
     let place: PlaceSummary
     let sharing: LocationCard.Sharing
+    let sharer: Avatar?
     let now: Date
     let onOpen: () -> Void
     let onStop: (() -> Void)?
@@ -128,8 +142,8 @@ private struct LocationCardFace: View {
         }
     }
 
-    /// The map with the pin in its middle, then the name, the address and where the sharing stands; without a map,
-    /// the pin leads the name.
+    /// The map with the pin in its middle, the sharer's face or the place's symbol, then the name, the address and
+    /// where the sharing stands; without a map, the pin leads the name.
     private func card(status: [LocalizedStringResource], spacing: CGFloat) -> some View {
         let symbol = LocationCardLook.symbol(place)
         return VStack(alignment: .leading, spacing: spacing) {
@@ -141,18 +155,28 @@ private struct LocationCardFace: View {
                         LoadedImage(snapshot)
                     }
                     .overlay {
-                        Icon(systemImage: symbol, coloring: .accent, textStyle: .title)
+                        pin(symbol: symbol, textStyle: .title)
                     }
                     .clipShape(LoadedImageLook.clipShape(theme.components.loadedImage, in: theme))
             }
             HStack(alignment: .firstTextBaseline, spacing: spacing) {
                 if place.snapshot == nil {
-                    Icon(systemImage: symbol, coloring: .accent, textStyle: .headline)
+                    pin(symbol: symbol, textStyle: .headline)
                 }
                 words(status: status)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The pin: the sharer's face where the app gave one, else the place's symbol in the accent at `textStyle`.
+    @ViewBuilder
+    private func pin(symbol: String, textStyle: Font.TextStyle) -> some View {
+        if let sharer {
+            sharer
+        } else {
+            Icon(systemImage: symbol, coloring: .accent, textStyle: textStyle)
+        }
     }
 
     /// The name, the address, and where the sharing stands, each wrapping.

@@ -208,6 +208,7 @@ extension LogCoverageTests {
         case .media(let sample): mediaDuty(of: sample)
         case .setting(let sample): settingDuty(of: sample)
         case .profile(let sample): profileDuty(of: sample)
+        case .shop(let sample): shopDuty(of: sample)
         case .template(let sample): templateDuty(of: sample)
         case .page(let sample): pageDuty(of: sample)
         }

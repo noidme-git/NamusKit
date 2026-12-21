@@ -1,3 +1,4 @@
+// swiftlint:disable file_length - one case and one category a component that logs, so it grows with the kit
 import Foundation
 import NamusKitCore
 import Testing
@@ -7,7 +8,7 @@ import Testing
 ///
 /// The list lives with the tests, so the kit's own logging code names no component: ``LogCoverageTests`` draws each
 /// one under a log, and checks that this list holds every category the kit's sources declare.
-enum LoggedComponent: String, CaseIterable {
+enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body_length - a case for each logger
     /// `.theme(_:)` and `componentTokens(_:_:)`: a theme installed or changed, and the components a part of the app
     /// draws its own way.
     case theme
@@ -185,7 +186,8 @@ enum LoggedComponent: String, CaseIterable {
     case zoomableImage
     /// ``ProductCard``: appeared and opened, saved, added and explained, with how.
     case productCard
-    /// ``CartRow``: saved for later, moved to the cart and removed; a line that can't be bought, a changed price.
+    /// ``CartRow``: saved for later, moved to the cart and removed, or chosen among an order's lines; a line that can't
+    /// be bought, a changed price.
     case cartRow
     /// ``VariantPicker``: options chosen and cleared, unavailable ones, the size chart, and what's missing.
     case variantPicker
@@ -208,7 +210,7 @@ enum LoggedComponent: String, CaseIterable {
     /// performing and failing are driven by its tests.
     case requestActionBar
     /// ``RequestRow``: the row opened, and actions tapped by name, a decline confirmed or cancelled, each with the
-    /// request redacted.
+    /// person's identifier, redacted; failing is driven by its tests.
     case requestRow
     /// ``ProfileTile``: a tap that opens it, the profile redacted.
     case profileTile
@@ -235,7 +237,7 @@ enum LoggedComponent: String, CaseIterable {
     case recordingBar
     /// ``Composer``: its field's focus, Attach, Camera, its accessory and recording shown, and read only.
     case composer
-    /// ``Bubble``: its side and place in its run as it appears, Try Again, and a tap on its quote.
+    /// ``Bubble``: its side and place in its run as it appears, Try Again, a tap on its quote, and each reply.
     case bubble
     /// ``FileCard``: a tap that opens the file.
     case fileCard
@@ -248,6 +250,38 @@ enum LoggedComponent: String, CaseIterable {
     /// ``MediaViewer``: shown and closed, with how, the pages it rests on, the bars hidden and shown, and actions by
     /// their kind.
     case mediaViewer
+    /// ``VerificationList``: how many checks are verified as it appears and changes, and each tap to verify.
+    case verificationList
+    /// ``FindBar``: how many matches there are, in bands, and each step, with how it was asked for.
+    case findBar
+    /// ``MatchBreakdown``: a person hiding or showing the criteria.
+    case matchBreakdown
+    /// ``AnswerCard``: a like given or taken back, and a tap on Comment.
+    case answerCard
+    /// ``CelebrationOverlay``: showing, with how many faces, going, and each action, with how the second was asked for.
+    case celebrationOverlay
+    /// ``completionList(isPresented:items:edge:onChoose:row:)``: how many rows show, and each choice, with its source.
+    case completionList
+    /// ``MediaGrid``: each section's heading as it shows, a request for more, and each item opened or ticked, by its
+    /// place.
+    case mediaGrid
+    /// ``PhotoSlotGrid``: the slot that adds tapped, and each photo removed, moved, made the main one, hidden or shown,
+    /// or tried again, by its slot; each failed upload.
+    case photoSlotGrid
+    /// ``PromotionList``: Show all, with how many offers it revealed, and View terms, by the offer's place.
+    case promotionList
+    /// ``SlotPicker``: the day a person shows and the window they choose, by their places, and a full one chosen.
+    case slotPicker
+    /// ``QuestionAnswerRow``: Helpful on or off, See all, Answer and Report, each with the question redacted.
+    case questionAnswerRow
+    /// ``InstallmentPlanPicker``: the plan chosen, by its payments, and how many show as not to be chosen.
+    case installmentPlanPicker
+    /// ``CategoryTile``: a person opening it.
+    case categoryTile
+    /// ``ThumbnailStrip``: each picture opened, by its place, and See all.
+    case thumbnailStrip
+    /// ``CollectionCard``: a person opening it and sharing it.
+    case collectionCard
     /// ``ListTemplate``: its phase, a failure shown, pulls and requests for more, and how many rows it shows.
     case listTemplate
     /// ``GridTemplate``: its phase, a failure shown, pulls and requests for more, and how many columns it lays out.
@@ -409,6 +443,21 @@ enum LoggedComponent: String, CaseIterable {
         case .pollCard: PollCardEvents.category
         case .locationCard: LocationCardEvents.category
         case .mediaViewer: MediaViewerEvents.category
+        case .verificationList: VerificationListEvents.category
+        case .findBar: FindBarEvents.category
+        case .matchBreakdown: MatchBreakdownEvents.category
+        case .answerCard: AnswerCardEvents.category
+        case .celebrationOverlay: CelebrationOverlayEvents.category
+        case .completionList: CompletionListEvents.category
+        case .mediaGrid: MediaGridEvents.category
+        case .photoSlotGrid: PhotoSlotGridEvents.category
+        case .promotionList: PromotionListEvents.category
+        case .slotPicker: SlotPickerEvents.category
+        case .questionAnswerRow: QuestionAnswerRowEvents.category
+        case .installmentPlanPicker: InstallmentPlanPickerEvents.category
+        case .categoryTile: CategoryTileEvents.category
+        case .thumbnailStrip: ThumbnailStripEvents.category
+        case .collectionCard: CollectionCardEvents.category
         case .listTemplate: ListTemplateEvents.category
         case .gridTemplate: GridTemplateEvents.category
         case .detailTemplate: DetailTemplateEvents.category

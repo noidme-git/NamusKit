@@ -41,6 +41,8 @@ extension LogCoverageTests {
         case .productGallery: .writes(.productGallery)
         case .mediaViewer, .mediaViewerViewOnce: .writes(.mediaViewer)
         case .mediaMosaic, .mediaMosaicThree: .writes(.mediaMosaic)
+        case .mediaGrid, .mediaGridSelecting: .writes(.mediaGrid)
+        case .thumbnailStrip: .writes(.thumbnailStrip)
         }
     }
 

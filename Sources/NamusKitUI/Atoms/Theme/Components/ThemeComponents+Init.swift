@@ -106,9 +106,9 @@ extension Theme.Components {
     ///   - profileTile: How a profile's tile pads its words and shapes its photo.
     ///   - filterSheet: How a filter sheet pads and spaces its facets.
     ///   - callControls: How a call's controls space their tiles and fill the ones that answer and end it.
-    ///   - participantGrid: How a call's grid of people spaces its tiles and sizes your own and the row under someone
-    ///     shown large.
-    ///   - profileCard: How a person's card pads and spaces the details under the photos.
+    ///   - participantGrid: How a call's grid of people spaces its tiles, sizes your own and the row under someone
+    ///     shown large, and how small its tiles get before the rest are counted.
+    ///   - profileCard: How much of a person's card its photos keep, and how it pads and spaces the details under them.
     ///   - recordingBar: How a voice recording's bar pads and spaces its parts.
     ///   - mediaViewer: A media viewer's bars.
     ///   - preferenceForm: A form of preferences.
@@ -117,6 +117,16 @@ extension Theme.Components {
     ///   - mediaMosaic: How an album of photos and videos spaces its tiles.
     ///   - pollCard: How a poll's card spaces its parts.
     ///   - locationCard: How a shared location's card spaces its parts.
+    ///   - answerCard: How the card of a person's answer tints its heart.
+    ///   - mediaGrid: How a grid of photos and videos sizes and spaces its tiles.
+    ///   - photoSlotGrid: How a grid of photo slots lays out its slots.
+    ///   - promotionList: How a list of offers spaces its parts.
+    ///   - slotPicker: How a slot picker lays out: the space between its days and the shown day's windows.
+    ///   - questionAnswerRow: How a question's row lays out: the space between its question, answer and buttons.
+    ///   - installmentPlanPicker: How an installment plan picker lays out a plan: the space between its row's lines.
+    ///   - categoryTile: How a category tile is drawn: its padding, the space under its picture, the picture's shape.
+    ///   - thumbnailStrip: How a strip of photos and videos under a heading sizes and spaces its pictures.
+    ///   - collectionCard: How a collection's card spaces its words and its covers.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -231,7 +241,17 @@ extension Theme.Components {
         fileCard: FileCardTokens = FileCardTokens(),
         mediaMosaic: MediaMosaicTokens = MediaMosaicTokens(),
         pollCard: PollCardTokens = PollCardTokens(),
-        locationCard: LocationCardTokens = LocationCardTokens()
+        locationCard: LocationCardTokens = LocationCardTokens(),
+        answerCard: AnswerCardTokens = AnswerCardTokens(),
+        mediaGrid: MediaGridTokens = MediaGridTokens(),
+        photoSlotGrid: PhotoSlotGridTokens = PhotoSlotGridTokens(),
+        promotionList: PromotionListTokens = PromotionListTokens(),
+        slotPicker: SlotPickerTokens = SlotPickerTokens(),
+        questionAnswerRow: QuestionAnswerRowTokens = QuestionAnswerRowTokens(),
+        installmentPlanPicker: InstallmentPlanPickerTokens = InstallmentPlanPickerTokens(),
+        categoryTile: CategoryTileTokens = CategoryTileTokens(),
+        thumbnailStrip: ThumbnailStripTokens = ThumbnailStripTokens(),
+        collectionCard: CollectionCardTokens = CollectionCardTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -347,5 +367,15 @@ extension Theme.Components {
         self.mediaMosaic = mediaMosaic
         self.pollCard = pollCard
         self.locationCard = locationCard
+        self.answerCard = answerCard
+        self.mediaGrid = mediaGrid
+        self.photoSlotGrid = photoSlotGrid
+        self.promotionList = promotionList
+        self.slotPicker = slotPicker
+        self.questionAnswerRow = questionAnswerRow
+        self.installmentPlanPicker = installmentPlanPicker
+        self.categoryTile = categoryTile
+        self.thumbnailStrip = thumbnailStrip
+        self.collectionCard = collectionCard
     }
 }

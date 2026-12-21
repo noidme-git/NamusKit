@@ -1,17 +1,24 @@
 import NamusKitCore
 import SwiftUI
 
-/// The title of a conversation with one person, or of their profile: their avatar, their name, and a line under it
-/// that says what they're doing, whether they're around, or what the app wants said, such as a group's members.
+/// The title of a conversation with one person, or of their profile, in the navigation bar: their avatar, their name,
+/// and a line under it that says what they're doing, whether they're around, or what the app wants said, such as a
+/// group's members.
 ///
 /// The line shows the first of these there is: what the person is composing, as "typing…", in the accent; the app's
 /// `subtitle`; then their presence in words, "Online", "Active today" or when they were last seen, which updates as
 /// each day starts. A hidden presence and no subtitle leave the name alone. The avatar shows their photo over their
 /// initials; the presence is said in the line, not drawn on the avatar. With `action`, a tap anywhere on it runs it,
-/// such as opening the person's profile.
+/// such as opening the person's profile, and `accessibilityHint` tells VoiceOver what it does.
 ///
 /// ```swift
-/// PersonTitle(contact.name, image: contact.photo, colorSeed: contact.id, presence: contact.presence) {
+/// PersonTitle(
+///     contact.name,
+///     image: contact.photo,
+///     colorSeed: contact.id,
+///     presence: contact.presence,
+///     accessibilityHint: Text("Shows contact info")
+/// ) {
 ///     router.showProfile(contact.id)
 /// }
 /// ```
@@ -19,10 +26,13 @@ import SwiftUI
 /// - States: composing (text, audio, a photo or file); the app's line; online, active today, last seen; no line.
 /// - Interactions: with `action`, a tap, or VoiceOver's activation, runs it.
 ///
-/// VoiceOver reads it as one element, the name then the line, as "Ada, typing…"; with `action` it's a button. The
-/// avatar adds nothing: the name is already read. The avatar's size and the space beside it come from
-/// ``PersonTitleTokens``; the avatar sits at the leading edge, mirrored in right-to-left languages, and the name and
-/// the line wrap at the largest text sizes.
+/// VoiceOver reads it as one element, the name then the line, as "Ada, typing…"; with `action` it's a button, read
+/// with the app's hint, and Voice Control answers to the name alone, which stays as the line changes. The avatar adds
+/// nothing: the name is already read. A navigation bar doesn't grow with the text, so neither does the title: the name
+/// and the line keep a line each, cut short where they're longer, and the text grows no larger than the largest of the
+/// standard sizes; at the accessibility sizes a long press shows it large, as the system's bar titles do. The avatar's
+/// size and the space beside it come from ``PersonTitleTokens``; the avatar sits at the leading edge, mirrored in
+/// right-to-left languages.
 ///
 /// It writes to the log under "ui.person-title": at info a tap. Never the name or the line.
 ///
@@ -38,6 +48,7 @@ public struct PersonTitle: View {
     private let colorSeed: String?
     private let presence: Presence
     private let subtitle: Text?
+    private let accessibilityHint: Text?
     private let action: (() -> Void)?
 
     /// Creates a person's title.
@@ -48,6 +59,8 @@ public struct PersonTitle: View {
     ///   - colorSeed: What picks their colour; pass a stable identifier when names can change. The name by default.
     ///   - presence: Whether they're around or composing, as the app knows it; hidden by default.
     ///   - subtitle: The app's own line, shown unless the person is composing, such as a group's members.
+    ///   - accessibilityHint: What VoiceOver says a tap does, after the name and the line, such as "Shows contact
+    ///     info"; nil, the default, says nothing more. Read only with `action`.
     ///   - action: What a tap does, such as opening the person's profile; nil, the default, for a title that only
     ///     shows.
     public init(
@@ -56,6 +69,7 @@ public struct PersonTitle: View {
         colorSeed: String? = nil,
         presence: Presence = .hidden,
         subtitle: Text? = nil,
+        accessibilityHint: Text? = nil,
         action: (() -> Void)? = nil
     ) {
         self.name = name
@@ -63,6 +77,7 @@ public struct PersonTitle: View {
         self.colorSeed = colorSeed
         self.presence = presence
         self.subtitle = subtitle
+        self.accessibilityHint = accessibilityHint
         self.action = action
     }
 
@@ -71,18 +86,26 @@ public struct PersonTitle: View {
 
     /// The title.
     public var body: some View {
-        if let action {
-            Button {
-                PersonTitleLook.tap(events: PersonTitleEvents(log: log), action: action)
-            } label: {
+        let isTappable = action != nil
+        let accessibility = PersonTitleLook.accessibility(name: name, hint: accessibilityHint, isTappable: isTappable)
+        if isTappable {
+            Button(action: tap) {
                 content.contentShape(.rect)
             }
             .buttonStyle(MarkButtonStyle(focusShape: .rectangle))
-            .viewAccessibility(PersonTitleLook.accessibility)
+            .viewAccessibility(accessibility) { (_: PersonTitleLook.Action) in
+                tap()
+            }
         } else {
             content
-                .viewAccessibility(PersonTitleLook.accessibility)
+                .viewAccessibility(accessibility)
         }
+    }
+
+    /// What a tap, or VoiceOver's activation, does: writes it, then runs `action`.
+    private func tap() {
+        guard let action else { return }
+        PersonTitleLook.tap(events: PersonTitleEvents(log: log), action: action)
     }
 
     private var content: some View {
@@ -94,15 +117,18 @@ public struct PersonTitle: View {
             VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
                 Text(verbatim: name)
                     .textRole(.headline)
+                    .lineLimit(1)
                     .fixedSize(horizontal: false, vertical: true)
                 if let line = PersonTitleLook.line(presence: presence, subtitle: subtitle) {
                     PersonTitleLine(line: line)
+                        .lineLimit(1)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .textMarkRoom(.vertical)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .dynamicTypeSize(...PersonTitleLook.largestTextSize)
     }
 }
 
@@ -187,8 +213,27 @@ enum PersonTitleLook {
         )
     }
 
-    /// What VoiceOver hears of the title: one element, the name then the line.
-    static let accessibility = ViewAccessibility(element: .combined)
+    /// What VoiceOver asks of a title with an action: activating it runs the action, as a tap does.
+    enum Action: Hashable, Sendable {
+        case tap
+    }
+
+    /// The largest text size the title draws at, the largest of the standard sizes: the navigation bar it sits in
+    /// doesn't grow with the text, so at the accessibility sizes, where a long press shows it large, it stays so.
+    static let largestTextSize = DynamicTypeSize.xxxLarge
+
+    /// What VoiceOver hears of the title of `name`: one element, the name then the line, that a long press shows large.
+    /// Where `isTappable`, activating it runs the title's tap, VoiceOver reads the app's `hint` after it, and Voice
+    /// Control answers to the name alone, which stays as the line changes.
+    static func accessibility(name: String, hint: Text?, isTappable: Bool) -> ViewAccessibility {
+        ViewAccessibility(
+            element: .combined,
+            hint: isTappable ? hint.map { ViewAccessibility.Words.given($0) } : nil,
+            activation: isTappable ? ViewAccessibility.ActionValue(Action.tap) : nil,
+            inputLabels: isTappable ? [.given(Text(verbatim: name))] : [],
+            showsLargeContentViewer: true
+        )
+    }
 
     /// What a tap does: writes it, then runs `action`.
     static func tap(events: PersonTitleEvents, action: () -> Void) {
@@ -232,7 +277,7 @@ struct PersonTitleEvents {
 #Preview("Person title") {
     ThemesPreview {
         VStack(alignment: .leading) {
-            PersonTitle("Ada Lovelace", presence: .online) {}
+            PersonTitle("Ada Lovelace", presence: .online, accessibilityHint: Text(verbatim: "Shows contact info")) {}
             PersonTitle("Ada Lovelace", presence: .composing(.audio)) {}
             PersonTitle("Grace Hopper", presence: .lastSeen(.now.addingTimeInterval(-3_600)))
             PersonTitle("Design team", subtitle: Text(verbatim: "Ada, Grace, Alan"))

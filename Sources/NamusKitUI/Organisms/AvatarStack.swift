@@ -24,7 +24,8 @@ import SwiftUI
 /// ``CountText``.
 ///
 /// - Made of: ``Avatar``s, each over a cut-out in a surface's colour, and a ``Badge`` counting the rest.
-/// - Used by: an app's likes, group headers, event attendees and "also viewed" rows.
+/// - Used by: ``CelebrationOverlay``'s faces,
+///   ``PollCard``'s voters, and an app's likes, group headers, event attendees and "also viewed" rows.
 public struct AvatarStack: View {
     private let avatars: [Avatar]
     private let maximum: Int

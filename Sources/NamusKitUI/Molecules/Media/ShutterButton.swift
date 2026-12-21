@@ -354,11 +354,7 @@ struct ShutterButtonEvents {
 
     /// A video started, from a hold or the named action.
     func videoStarted(source: ActionSource) {
-        let how = switch source {
-        case .gesture: "gesture"
-        case .accessibilityAction: "accessibilityAction"
-        }
-        log.info("videoStarted source=\(public: how)")
+        log.info("videoStarted source=\(name: source)")
     }
 
     /// The video stopped, as the finger lifted or the button was activated again.

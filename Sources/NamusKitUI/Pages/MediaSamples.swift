@@ -3,7 +3,8 @@ import SwiftUI
 /// The samples of the components a camera screen and a conversation's media are made of: the shutter, idle, recording
 /// with its progress, and disabled; pages with dots or segments; a photo's or a video's thumbnail, ready, moving, view
 /// once and opened; a video's controls, paused and failed; a photo to zoom; a product's gallery; photos full screen,
-/// with their bars, and a view-once photo alone; and albums of three and of six.
+/// with their bars, and a view-once photo alone; albums of three and of six; a conversation's photos and videos by
+/// month, opening or selecting; and its latest under a heading that counts them all, with See all.
 enum MediaSample: String, CaseIterable {
     case shutterButton
     case shutterButtonRecording
@@ -23,6 +24,9 @@ enum MediaSample: String, CaseIterable {
     case mediaViewerViewOnce
     case mediaMosaic
     case mediaMosaicThree
+    case mediaGrid
+    case mediaGridSelecting
+    case thumbnailStrip
 }
 
 /// One of the media samples, drawn over a stand-in for the camera's preview, with the theme above it.
@@ -79,6 +83,21 @@ struct MediaSampleView: View {
         case .mediaMosaic, .mediaMosaicThree:
             MediaMosaic(Self.album(sample == .mediaMosaic ? 6 : 3)) { _ in }
                 .frame(width: Self.width)
+        case .mediaGrid:
+            MediaGrid(Self.months) { _ in }
+                .frame(width: Self.width + 80)
+        case .mediaGridSelecting:
+            MediaGrid(Self.months, selection: .constant(["album-1"])) { _ in }
+                .frame(width: Self.width + 80)
+        case .thumbnailStrip:
+            ThumbnailStrip(
+                Text(verbatim: "Media, links and docs"),
+                count: 24,
+                items: Self.album(5),
+                onOpen: { _ in },
+                onSeeAll: {}
+            )
+            .frame(width: Self.width + 80)
         }
     }
 
@@ -117,9 +136,23 @@ struct MediaSampleView: View {
         }
     }
 
+    /// A conversation's photos and videos in two months: an album of five in December, a photo in November.
+    static let months = [
+        MediaGrid.Section(id: "december", title: Text(verbatim: "December 2026"), items: album(5)),
+        MediaGrid.Section(
+            id: "november",
+            title: Text(verbatim: "November 2026"),
+            items: [GalleryItem(id: "hills", image: ImageReference(id: "sample-hills"))]
+        )
+    ]
+
     /// Forward, which a view-once photo doesn't offer, and Delete.
     private static let viewerActions = [
-        MediaViewerAction(Text(verbatim: "Forward"), kind: .forward, systemImage: "arrowshape.turn.up.right") { _ in },
+        MediaViewerAction(
+            Text(verbatim: "Forward"),
+            kind: .forward,
+            systemImage: "arrowshape.turn.up.forward"
+        ) { _ in },
         MediaViewerAction(Text(verbatim: "Delete"), kind: .delete, systemImage: "trash", role: .destructive) { _ in }
     ]
 

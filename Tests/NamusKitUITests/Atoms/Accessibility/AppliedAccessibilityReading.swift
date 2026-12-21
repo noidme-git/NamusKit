@@ -125,6 +125,12 @@ final class DrawnAccessibility {
         performer.perform(activation)
     }
 
+    /// Activates the first element read by `name`, in English, that runs an action of its own, as Voice Control's
+    /// "Tap" and the name do: a button among others, such as a bar's stop button beside the bar's own.
+    func activate(named name: String) throws {
+        try activate { $0.label.words?.spokenEnglish == name }
+    }
+
     /// Where the drawing leaves what it read.
     private final class Recording {
         var performers: [AppliedAccessibilityActions.Performer] = []

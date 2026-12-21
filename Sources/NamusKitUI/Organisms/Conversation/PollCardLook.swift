@@ -71,6 +71,21 @@ enum PollCardLook {
         onVote(option.id)
     }
 
+    /// The faces beside `option`: those the app gave for it in `voters`, once its results show; nil while they're
+    /// hidden, or where it gave none.
+    static func faces(of option: PollOption, in voters: [PollOption.ID: [Avatar]]) -> [Avatar]? {
+        guard option.voteCount != nil, let faces = voters[option.id], !faces.isEmpty else { return nil }
+        return faces
+    }
+
+    /// How an option's row and its faces sit, `spacing` apart: side by side, centred; at the accessibility text sizes,
+    /// the faces under the row at its trailing edge, so the row keeps the width for its words.
+    static func voterLayout(isAccessibilitySize: Bool, spacing: CGFloat) -> AnyLayout {
+        isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: spacing))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: spacing))
+    }
+
     /// What View votes does: writes the tap, then runs the app's `open`.
     static func viewVotes(events: PollCardEvents, open: () -> Void) {
         events.viewVotesTapped()

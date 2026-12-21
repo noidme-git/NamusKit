@@ -16,7 +16,7 @@ import SwiftUI
 /// .safeAreaInset(edge: .bottom) {
 ///     RequestActionBar(
 ///         status: status,
-///         actions: [.send, .accept, .decline, .withdraw],
+///         actions: [.send, .accept, .decline, .cancel],
 ///         expiresAt: request?.expiresAt,
 ///         isSaved: $isSaved
 ///     ) { action in
@@ -30,7 +30,8 @@ import SwiftUI
 ///
 /// VoiceOver reads the summary first, where the request stands, its time left, a failure and the save toggle, each an
 /// element of its own, then the actions, as buttons named for what they do; it announces each change of where the
-/// request stands, and an action that failed. The buttons show the theme's focus ring under a keyboard, as an
+/// request stands, a request withdrawn and a reminder sent, which change none of its words, and an action that failed.
+/// A tap while the app performs an action is ignored. The buttons show the theme's focus ring under a keyboard, as an
 /// ``ActionBar``'s do, and the bar mirrors in right-to-left languages; at accessibility text sizes the summary sits
 /// above the buttons. The space between the summary's parts comes from ``RequestActionBarTokens``; the bar's own from
 /// ``ActionBarTokens``. An action that went through plays the theme's success haptic, and one that failed its warning.
@@ -51,6 +52,8 @@ public struct RequestActionBar: View {
     private let sendTitle: Text?
     private let expiresAt: Date?
     private let isSaved: Binding<Bool>?
+    private let saveTitle: Text?
+    private let saveSystemImage: String
     private let perform: @MainActor (RequestAction) async throws -> Void
 
     /// Creates a request's action bar.
@@ -64,6 +67,9 @@ public struct RequestActionBar: View {
     ///   - expiresAt: When a request that waits for an answer runs out, if it does: the time left shows until then.
     ///   - isSaved: Whether the person saved the profile for later, where the app keeps a list of saved profiles: a
     ///     toggle in the summary changes it. No toggle by default.
+    ///   - saveTitle: What the save toggle is called, in the app's words, such as "Shortlist": what VoiceOver reads for
+    ///     it and Voice Control answers to. The bar's "Save" by default.
+    ///   - saveSystemImage: The symbol the save toggle shows, filled while the profile is saved; a bookmark by default.
     ///   - perform: How the app performs the action the person chose; throw to say it failed. The bar waits on it,
     ///     then shows the request where the app's `status` says it stands.
     public init(
@@ -72,6 +78,8 @@ public struct RequestActionBar: View {
         sendTitle: Text? = nil,
         expiresAt: Date? = nil,
         isSaved: Binding<Bool>? = nil,
+        saveTitle: Text? = nil,
+        saveSystemImage: String = "bookmark",
         perform: @escaping @MainActor (RequestAction) async throws -> Void
     ) {
         self.status = status
@@ -79,6 +87,8 @@ public struct RequestActionBar: View {
         self.sendTitle = sendTitle
         self.expiresAt = expiresAt
         self.isSaved = isSaved
+        self.saveTitle = saveTitle
+        self.saveSystemImage = saveSystemImage
         self.perform = perform
     }
 
@@ -86,8 +96,7 @@ public struct RequestActionBar: View {
     @Environment(\.locale) private var locale
     @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
-    @State private var working: RequestAction?
-    @State private var hasFailed = false
+    @State private var work = RequestActionWork()
     @State private var isConfirmingDecline = false
     @State private var completions = 0
     @State private var failures = 0
@@ -108,7 +117,7 @@ public struct RequestActionBar: View {
                 events.status(status)
             }
             .onChange(of: status) { _, status in
-                hasFailed = false
+                work.requestMoved()
                 RequestActionBarLook.statusChanged(status, events: events, locale: locale, announcer: announcer)
             }
     }
@@ -116,19 +125,19 @@ public struct RequestActionBar: View {
     /// The action bar with the buttons that apply, or, where none do, the summary alone on the bar's surface.
     @ViewBuilder
     private func bar(events: RequestActionBarEvents) -> some View {
-        let buttons = RequestActionBarLook.buttons(status: status, offered: actions, working: working)
+        let buttons = RequestActionBarLook.buttons(status: status, offered: actions, working: work.working)
         let hasSummary = RequestActionBarLook.hasSummary(
             status: status,
             expiresAt: expiresAt,
             savesProfile: isSaved != nil,
-            hasFailed: hasFailed
+            hasFailed: work.hasFailed
         )
         if let primary = buttons.primary {
             let primaryAction = barAction(primary, events: events)
             let secondaryAction = buttons.secondary.map { barAction($0, events: events) }
             if hasSummary {
                 ActionBar(
-                    isLoading: working != nil,
+                    isLoading: work.isWorking,
                     primary: primaryAction,
                     secondary: secondaryAction,
                     summaryAccessibility: RequestActionBarLook.summaryAccessibility
@@ -136,7 +145,7 @@ public struct RequestActionBar: View {
                     summary
                 }
             } else {
-                ActionBar(isLoading: working != nil, primary: primaryAction, secondary: secondaryAction)
+                ActionBar(isLoading: work.isWorking, primary: primaryAction, secondary: secondaryAction)
             }
         } else {
             let metrics = ActionBarMetrics(theme.components.actionBar, in: theme)
@@ -161,7 +170,7 @@ public struct RequestActionBar: View {
                 if let expiresAt, RequestActionBarLook.showsTimeLeft(status) {
                     CountdownText(until: expiresAt, endedText: Text(RequestStatus.expiredWords))
                 }
-                if hasFailed {
+                if work.hasFailed {
                     Text(KitWords.couldNotDoThat)
                         .textRole(.danger)
                 }
@@ -169,9 +178,9 @@ public struct RequestActionBar: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if let isSaved {
                 Toggle(isOn: isSaved) {
-                    Text(KitWords.save)
+                    RequestActionBarLook.saveLabel(saveTitle)
                 }
-                .toggleStyle(.symbol("bookmark"))
+                .toggleStyle(.symbol(saveSystemImage))
             }
         }
     }
@@ -186,18 +195,16 @@ public struct RequestActionBar: View {
         }
     }
 
-    /// Performs `action` through the app, waiting on it, then says how it went.
+    /// Performs `action` through the app, where it works on no other, waiting on it; then says how it went.
     private func start(_ action: RequestAction, events: RequestActionBarEvents) {
-        guard working == nil else { return }
-        working = action
-        hasFailed = false
+        guard work.start(action) else { return }
         Task { @MainActor in
             let went = await RequestActionBarLook.run(action, events: events, perform: perform)
-            working = nil
+            work.end(went: went)
             if went {
                 completions += 1
+                RequestActionBarLook.announceDone(action, locale: locale, announcer: announcer)
             } else {
-                hasFailed = true
                 failures += 1
                 FailureAnnouncement.announce(in: locale, through: announcer)
             }

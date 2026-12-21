@@ -91,7 +91,7 @@ public struct ReviewRow: View {
                 ExpandableText(words)
             }
             if !review.photos.isEmpty {
-                ThumbnailStrip(
+                ThumbnailRow(
                     items: review.photos,
                     selection: nil,
                     side: metrics.photoSide,
@@ -144,18 +144,11 @@ public struct ReviewRow: View {
     private func footer(events: ReviewRowEvents) -> some View {
         let count = ReviewRowLook.helpfulCount(of: review, isHelpful: isHelpful)
         let report = ReviewRowLook.reportOffer(isReported: review.isReported, canReport: onReport != nil)
-        if count > 0 {
-            Text(ReviewRowLook.helpfulCountWords(count))
-                .textRole(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+        HelpfulCountLine(count: count)
         if offersHelpful || report != nil {
             FlowStack(spacing: \.small) {
                 if offersHelpful {
-                    Toggle(isOn: ReviewRowLook.helpful($isHelpful, id: review.id, events: events)) {
-                        Text(ReviewRowLook.helpfulWords)
-                    }
-                    .toggleStyle(.chip)
+                    HelpfulChip(isOn: ReviewRowLook.helpful($isHelpful, id: review.id, events: events))
                 }
                 switch report {
                 case .button:

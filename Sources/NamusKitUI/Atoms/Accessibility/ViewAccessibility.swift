@@ -211,8 +211,8 @@ struct ViewAccessibility: Equatable, Sendable {
     var hint: Words?
     /// The traits VoiceOver hears besides the view's own, such as selected, or a toggle.
     var traits: AccessibilityTraits = []
-    /// Which of the view's actions activating it runs, as a double tap in VoiceOver does, for a view whose tap is a
-    /// gesture of the kit's own; nil leaves activating the view as it is, such as a button's action.
+    /// Which of the view's actions activating it runs, as a double tap in VoiceOver does: a gesture of the kit's own,
+    /// or a button's action through the seam that writes it; nil leaves a button's activation as the system's.
     var activation: ActionValue?
     /// The actions offered under a name in place of the view's gestures, in the order they're listed.
     var actions: [NamedAction] = []

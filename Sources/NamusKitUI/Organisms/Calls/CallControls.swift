@@ -7,11 +7,16 @@ import SwiftUI
 ///
 /// ```swift
 /// CallControls(
-///     model.controls.map { CallControls.Item($0.control, isOn: $0.isOn, isEnabled: $0.isEnabled) },
-///     backdrop: model.hasVideo ? .media : .content,
-///     isShown: model.hasVideo ? $controlsShown : nil
+///     [
+///         CallControls.Item(.mute, isOn: call.isMuted),
+///         CallControls.Item(.speaker, isOn: call.isOnSpeaker),
+///         CallControls.Item(.camera, isOn: call.isCameraOn, isEnabled: call.canUseCamera),
+///         CallControls.Item(.end)
+///     ],
+///     backdrop: call.hasVideo ? .media : .content,
+///     isShown: call.hasVideo ? $controlsShown : nil
 /// ) { control in
-///     model.press(control)
+///     call.press(control)
 /// }
 /// ```
 ///
@@ -19,6 +24,25 @@ import SwiftUI
 /// used, and does what each asks: the kit keeps no call state. A tap on a toggle asks the app to turn it over, and the
 /// item the app gives back shows that it did. While the app lists where the sound can go, as it does once a person
 /// connects headphones, the speaker becomes a menu of those places, showing the chosen one's symbol.
+///
+/// On a screen of its own, the app shows hidden controls again with a tap anywhere on the call. Over a
+/// ``ParticipantGrid`` that focuses people, add that tap with `simultaneousGesture(_:)`, so it runs beside a tile's
+/// own; a grid that doesn't focus anyone takes no taps, and `onTapGesture(perform:)` does as well:
+///
+/// ```swift
+/// ZStack(alignment: .bottom) {
+///     ParticipantGrid(call.people, you: call.you, focused: $focused) { person in
+///         ParticipantTile(person.name, video: person.video)
+///     }
+///     .simultaneousGesture(TapGesture().onEnded { controlsShown = true })
+///     CallControls(items, backdrop: .media, isShown: $controlsShown) { control in
+///         call.press(control)
+///     }
+/// }
+/// ```
+///
+/// In a ``CallTemplate``, which hides and shows its own controls, the grid goes in its stage and the controls in its
+/// controls, without `isShown`.
 ///
 /// - States: a voice call's controls, a video call's, a call ringing here (Decline, Accept), the screen after a call
 ///   (Close, Call again); each toggle on or off; a control the call can't use yet, dimmed in its place; hidden, on a
@@ -28,11 +52,13 @@ import SwiftUI
 /// - Interactions: a tap runs a control, or asks the app to turn a toggle over; the audio menu chooses where the sound
 ///   goes. Given `isShown`, the controls hide after `idleTime` without a tap, fading in the theme's motion, and the
 ///   screen shows them again on a tap; never while VoiceOver or Switch Control runs, and they show again when either
-///   starts.
+///   starts. Nor while keyboard focus is on a tile, or while the speaker is the audio menu: the system doesn't say
+///   when a menu opens, so the controls stay while one could be open.
 ///
 /// VoiceOver reads the controls in the order the app lists them, each by its word: a toggle as a toggle, selected
 /// while it's on, and the audio menu as a button named "Audio", with the chosen place as its value. Voice Control
-/// answers to the words. The tiles grow with Dynamic Type and wrap onto more lines, centred, in either direction.
+/// answers to the words. The tiles sit in one row, centred, drawing closer together before they wrap onto more lines,
+/// as they do at larger text sizes; they grow with Dynamic Type, in either direction.
 ///
 /// It writes to the log under "ui.call-controls": at info, each control tapped and each toggle with what it turns to,
 /// by the control's name, and each place chosen for the sound, by its position in the menu; at debug, the controls
@@ -42,7 +68,8 @@ import SwiftUI
 /// Don't use it for a contact page's call buttons, which are ``ActionTile``s the page lays out, or for a call shown
 /// small while people use the rest of the app, which is an ``OngoingBar``.
 ///
-/// - Made of: ``ActionTile``s in a flow that wraps, on a `legibilityScrim(edge:)` over a video.
+/// - Made of: ``ActionTile``s in a row that draws them closer before it wraps, on a `legibilityScrim(edge:)` over a
+///   video.
 /// - Used by: an app's call screens.
 public struct CallControls: View {
     /// A control on a call's screen.
@@ -180,11 +207,20 @@ public struct CallControls: View {
     @EnvironmentLog private var log
     /// How many times a person used a control: each use starts the idle time again.
     @State private var uses = 0
+    /// The control keyboard focus is on, if any: the controls don't hide from under it.
+    @FocusState private var focusedControl: Control?
 
     /// The controls.
     public var body: some View {
         let shown = isShown?.wrappedValue ?? true
         let assistiveTechnologyRuns = isVoiceOverRunning || isSwitchControlRunning
+        let wait = IdleWait(
+            isShown: isShown?.wrappedValue,
+            uses: uses,
+            assistive: assistiveTechnologyRuns,
+            isChoosing: items.contains { CallControlsLook.showsAudioMenu(for: $0, outputs: audioOutputs) },
+            isFocused: focusedControl != nil
+        )
         ZStack {
             if shown {
                 row
@@ -192,8 +228,8 @@ public struct CallControls: View {
             }
         }
         .motion(.standard, value: shown)
-        .task(id: IdleWait(isShown: isShown?.wrappedValue, uses: uses, assistive: assistiveTechnologyRuns)) {
-            await hideWhenIdle(assistiveTechnologyRuns: assistiveTechnologyRuns)
+        .task(id: wait) {
+            await hideWhenIdle(wait)
         }
         .onChange(of: shown) { _, shown in
             CallControlsEvents(log: log).changed(isShown: shown)
@@ -205,29 +241,38 @@ public struct CallControls: View {
         }
     }
 
-    /// Waits the idle time on the view's clock while the controls show and neither VoiceOver nor Switch Control runs,
-    /// then hides them; a use, or either starting, cancels the wait and starts another.
-    private func hideWhenIdle(assistiveTechnologyRuns: Bool) async {
+    /// Waits the idle time on the view's clock while the controls show and nothing holds them, then hides them; a
+    /// change to `wait`, such as a use or VoiceOver starting, cancels the wait and starts another.
+    private func hideWhenIdle(_ wait: IdleWait) async {
         guard CallControlsLook.waitsToHide(
-            isShown: isShown?.wrappedValue,
-            assistiveTechnologyRuns: assistiveTechnologyRuns
+            isShown: wait.isShown,
+            assistiveTechnologyRuns: wait.assistive,
+            isChoosing: wait.isChoosing,
+            isFocused: wait.isFocused
         ) else { return }
         if await CallControlsLook.idles(for: idleTime, stopwatch: clock.stopwatch()) {
             isShown?.wrappedValue = false
         }
     }
 
-    /// The tiles, in a flow that wraps and centres its lines, on a scrim over a video.
+    /// The tiles in one row, centred, closer together before they wrap onto more lines, on a scrim over a video.
     private var row: some View {
         let tokens = theme.components.callControls
         let metrics = CallControlsMetrics(tokens, in: theme)
-        return FlowLayout(alignment: .center, spacing: metrics.spacing, lineSpacing: metrics.spacing) {
+        return FlowLayout(
+            alignment: .center,
+            spacing: metrics.spacing,
+            minimumSpacing: metrics.minimumSpacing,
+            lineSpacing: metrics.spacing
+        ) {
             ForEach(items) { item in
                 tile(for: item, tokens: tokens)
                     .disabled(!item.isEnabled)
+                    .focused($focusedControl, equals: item.control)
             }
         }
-        .padding(metrics.padding)
+        .padding(.horizontal, metrics.sidePadding)
+        .padding(.vertical, metrics.endPadding)
         .frame(maxWidth: .infinity)
         .modifier(CallControlsBackdrop(backdrop: backdrop))
     }
@@ -305,12 +350,14 @@ public struct CallControls: View {
     }
 }
 
-/// What restarts the wait before the controls hide: their showing, each use, and VoiceOver or Switch Control starting
-/// or stopping.
+/// What restarts the wait before the controls hide: their showing, each use, VoiceOver or Switch Control starting or
+/// stopping, the audio menu coming or going, and keyboard focus reaching a tile or leaving the tiles.
 private struct IdleWait: Equatable {
     let isShown: Bool?
     let uses: Int
     let assistive: Bool
+    let isChoosing: Bool
+    let isFocused: Bool
 }
 
 /// The scrim under the tiles over a video, so their words read on any picture; nothing over the app's content.

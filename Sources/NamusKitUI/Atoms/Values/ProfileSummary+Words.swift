@@ -12,12 +12,14 @@ extension ProfileSummary {
         return SpokenList.joined([shownName, Text(age, format: .number)]) ?? shownName
     }
 
-    /// The photo a small picture of the person shows: the first, where the person viewing may see it. A concealed
-    /// first photo shows none, so it never reaches the screen, and the picture keeps its initials.
+    /// The photo a small picture of the person shows: the first the person viewing may see. A concealed one never
+    /// reaches the screen; where none is visible, the picture keeps its initials.
     var firstVisiblePhoto: ImageReference? {
-        guard case .visible(_, let image) = photos.first else {
-            return nil
+        for photo in photos {
+            if case .visible(_, let image) = photo {
+                return image
+            }
         }
-        return image
+        return nil
     }
 }

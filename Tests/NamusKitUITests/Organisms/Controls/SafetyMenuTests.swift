@@ -62,16 +62,89 @@ struct SafetyMenuTests {
         ])
     }
 
-    @Test("Leaving the report form before sending is written as cancelled; leaving it once sent writes nothing")
-    func reportDismissed() {
+    /// Two confirmed blocks in a row ran the app's block twice, and the doc said the menu waited on it.
+    @Test("While the app blocks, Block takes no taps and a second block is ignored; once it ends, Block works again")
+    func oneBlockAtATime() async {
         let log = ComponentLog()
         let events = SafetyMenuEvents(log: log.log)
-        Look.reportDismissed(hasReported: false, events: events)
-        Look.reportDismissed(hasReported: true, events: events)
+        let state = HeldValue(SafetyMenuState())
+        #expect(Look.isEnabled(.block, in: state.value))
+        var blocked = 0
+        var again = 0
+        await Look.block(state: state.binding, events: events) {
+            blocked += 1
+            #expect(!Look.isEnabled(.block, in: state.value), "Block takes no taps while it runs")
+            #expect(Look.isEnabled(.report, in: state.value), "Report still does")
+            await Look.block(state: state.binding, events: events) { again += 1 }
+        }
+        #expect(blocked == 1)
+        #expect(again == 0, "a second block while one runs is ignored")
+        #expect(Look.isEnabled(.block, in: state.value), "Block works again once it ends")
+        #expect(!state.value.hasFailed)
+        await Look.block(state: state.binding, events: events) { throw FakeSafetyFailure.offline }
+        #expect(state.value.hasFailed, "a failed block is said in the menu's alert")
+        #expect(Look.isEnabled(.block, in: state.value), "and can be tried again")
+        #expect(log.written == [
+            Written(.info, "completed action=block"),
+            Written(.error, "failed action=block error=FakeSafetyFailure.offline")
+        ])
+    }
+
+    /// The sheet closed while a report was on its way: it was written as cancelled, and a failure then went unsaid,
+    /// since the form that says it had gone.
+    @Test("A report's sheet stays open while it sends; a failure once the sheet has gone goes to the menu's alert")
+    func reportSending() async throws {
+        let log = ComponentLog()
+        let events = SafetyMenuEvents(log: log.log)
+        let state = HeldValue(SafetyMenuState())
+        state.value.openReport()
+        #expect(state.value.isReporting)
+        #expect(state.value.canCloseReport)
+        try await Look.send(reasonID: "fake", details: "", state: state.binding, events: events) { _, _ in
+            #expect(!state.value.canCloseReport, "no closing while it sends")
+        }
+        #expect(state.value.canCloseReport, "closing once it's sent")
+        // A failure while the form shows is the form's to say, which keeps what the person chose and wrote.
+        await #expect(throws: FakeSafetyFailure.self) {
+            try await Look.send(reasonID: "fake", details: "", state: state.binding, events: events) { _, _ in
+                throw FakeSafetyFailure.offline
+            }
+        }
+        #expect(!state.value.hasFailed)
+        #expect(state.value.canCloseReport, "closing once it failed")
+        // The app took the sheet away while the report was on its way, then the report failed.
+        await #expect(throws: FakeSafetyFailure.self) {
+            try await Look.send(reasonID: "fake", details: "", state: state.binding, events: events) { _, _ in
+                state.value.isReporting = false
+                throw FakeSafetyFailure.offline
+            }
+        }
+        #expect(state.value.hasFailed, "the menu's alert says it")
+        #expect(log.written == [
+            Written(.info, "completed action=report"),
+            Written(.error, "failed action=report error=FakeSafetyFailure.offline"),
+            Written(.error, "failed action=report error=FakeSafetyFailure.offline")
+        ])
+    }
+
+    @Test("Leaving the report's sheet with nothing sent or sending is written as cancelled; once sent or sending, not")
+    func reportDismissed() async throws {
+        let log = ComponentLog()
+        let events = SafetyMenuEvents(log: log.log)
+        let state = HeldValue(SafetyMenuState())
+        state.value.openReport()
+        Look.reportDismissed(state.value, events: events)
+        try await Look.send(reasonID: "fake", details: "", state: state.binding, events: events) { _, _ in
+            Look.reportDismissed(state.value, events: events)
+        }
+        Look.reportDismissed(state.value, events: events)
+        state.value.openReport()
+        #expect(state.value.report == .notSent, "a form opened again starts over")
         events.confirmed(.block)
         events.cancelled(.block)
         #expect(log.written == [
             Written(.info, "cancelled action=report"),
+            Written(.info, "completed action=report"),
             Written(.info, "confirmed action=block"),
             Written(.info, "cancelled action=block")
         ])

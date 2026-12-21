@@ -2,14 +2,16 @@ import NamusKitCore
 import SwiftUI
 
 /// The menu on a person's profile, or a conversation with them, that keeps the person using the app safe: report them,
-/// through the kit's ``ReportForm`` in a sheet, and block them, once they confirm; with the app's own actions, such as
-/// hiding the profile or ending a match, above them.
+/// through the kit's ``ReportForm`` in a sheet on the theme's ``SurfaceRole/sheet`` surface, and block them, once they
+/// confirm; with the app's own actions, such as hiding the profile or ending a match, above them.
 ///
 /// The kit owns the two actions every app with people in it needs, in the same words everywhere: "Report…" opens the
 /// report form with the app's reasons, and "Block" asks first, in a dialog naming the person, with what blocking does
 /// in the app's words, and Cancel. The app passes its other actions as buttons, each with its own words and, where it
-/// can't be undone, its own confirmation. While the app blocks, the menu waits on it; if blocking or reporting fails,
-/// the person is told and can try again.
+/// can't be undone, its own confirmation. While the app blocks, Block takes no taps, so a person blocks once; while a
+/// report sends, its sheet stays open until the app answers. A report that fails while its form shows is said in the
+/// form, which keeps what the person chose and wrote; a block that fails, or a report that fails once its sheet has
+/// gone, is said in an alert. Either way the person can try again.
 ///
 /// ```swift
 /// .toolbar {
@@ -26,7 +28,7 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// - States: closed, open, reporting, confirming a block, waiting on the app, failed.
+/// - States: closed, open, reporting, sending a report, confirming a block, blocking, failed.
 /// - Interactions: a tap opens the menu; choosing an action; sending or leaving the report; confirming or cancelling
 ///   a block.
 ///
@@ -35,9 +37,10 @@ import SwiftUI
 /// button takes taps over at least ``HitArea/minimumSize`` and shows the theme's focus ring under a keyboard. It
 /// mirrors in right-to-left languages.
 ///
-/// It writes to the log under "ui.safety-menu": at info each action chosen, a block confirmed, a block or a report
-/// cancelled, and each completed, by the action's name; at error an action that failed, by its name and the error's
-/// kind. Never the person's name, the reason or the details. Its report form writes its own under "ui.report-form".
+/// It writes to the log under "ui.safety-menu": at info each action chosen, a block confirmed, a block cancelled, a
+/// report left with nothing sent or on its way, and each completed, by the action's name; at error an action that
+/// failed, by its name and the error's kind. Never the person's name, the reason or the details. Its report form
+/// writes its own under "ui.report-form".
 ///
 /// Don't use it for everyday actions, such as sharing a profile: those belong in the screen's toolbar or menu.
 ///
@@ -89,10 +92,9 @@ public struct SafetyMenu<More: View>: View {
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
-    @State private var isReporting = false
-    @State private var hasReported = false
+    /// Where the report and a block stand, and whether the alert says one failed.
+    @State private var state = SafetyMenuState()
     @State private var isConfirmingBlock = false
-    @State private var hasFailed = false
 
     /// The menu's button.
     public var body: some View {
@@ -112,6 +114,7 @@ public struct SafetyMenu<More: View>: View {
                         Image(systemName: SafetyMenuLook.systemImage(of: action))
                     }
                 }
+                .disabled(!SafetyMenuLook.isEnabled(action, in: state))
             }
         } label: {
             Icon(systemImage: SafetyMenuLook.menuSymbol)
@@ -123,8 +126,8 @@ public struct SafetyMenu<More: View>: View {
         .menuIndicator(.hidden)
         .viewAccessibility(SafetyMenuLook.labelAccessibility)
         .sheet(
-            isPresented: $isReporting,
-            onDismiss: { SafetyMenuLook.reportDismissed(hasReported: hasReported, events: events) },
+            isPresented: $state.isReporting,
+            onDismiss: { SafetyMenuLook.reportDismissed(state, events: events) },
             content: { reportSheet(events: events) }
         )
         .confirmationDialog(
@@ -148,47 +151,51 @@ public struct SafetyMenu<More: View>: View {
                 blockMessage
             }
         }
-        .alert(Text(KitWords.couldNotDoThat), isPresented: $hasFailed) {}
+        .alert(Text(KitWords.couldNotDoThat), isPresented: $state.hasFailed) {}
     }
 
-    /// The report form, in a sheet the person closes once it's sent or to leave it.
+    /// The report form, in a sheet the person closes once it's sent or to leave it, but not while it sends.
     private func reportSheet(events: SafetyMenuEvents) -> some View {
         NavigationStack {
             ReportForm(reportQuestion, reasons: reasons, detailsRequired: detailsRequired) { reasonID, details in
-                try await SafetyMenuLook.submit(reasonID: reasonID, details: details, events: events, report: report)
-                hasReported = true
+                try await SafetyMenuLook.send(
+                    reasonID: reasonID,
+                    details: details,
+                    state: $state,
+                    events: events,
+                    report: report
+                )
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button {
-                        isReporting = false
+                        state.isReporting = false
                     } label: {
                         Text(KitWords.close)
                     }
+                    .disabled(!state.canCloseReport)
                 }
             }
         }
+        .interactiveDismissDisabled(!state.canCloseReport)
+        .sheetSurface()
     }
 
     /// What choosing `action` does: reporting opens the form; blocking asks first.
     private func choose(_ action: SafetyMenuLook.Action, events: SafetyMenuEvents) {
         switch SafetyMenuLook.choose(action, events: events) {
         case .showForm:
-            hasReported = false
-            isReporting = true
+            state.openReport()
         case .confirm:
             isConfirmingBlock = true
         }
     }
 
-    /// Blocks the person through the app, and says so where it fails.
+    /// Blocks the person through the app, once at a time, and says so where it fails.
     private func startBlocking(events: SafetyMenuEvents) {
         guard let block else { return }
         Task { @MainActor in
-            let went = await SafetyMenuLook.block(events: events, perform: block)
-            if !went {
-                hasFailed = true
-            }
+            await SafetyMenuLook.block(state: $state, events: events, perform: block)
         }
     }
 }

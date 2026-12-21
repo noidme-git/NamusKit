@@ -28,6 +28,32 @@ public enum BubbleForwarding: Sendable, Hashable, CaseIterable {
     case many
 }
 
+/// How a ``Bubble`` holds its content.
+public enum BubbleStyle: Sendable, Hashable, CaseIterable {
+    /// On the bubble's surface, with its padding, and the time under the content: words, a voice message, a link, a
+    /// file, a poll. The default.
+    case standard
+    /// A photo or a video alone: edge to edge in the bubble's corners, with the time on a shade over its trailing
+    /// corner. Where words sit around it, such as the sender's name, Forwarded, a quote or a footer, it sits in a thin
+    /// frame of the bubble's surface with them.
+    case media
+    /// A few emoji alone: drawn large with no bubble round them, and the time under them on a small piece of the
+    /// bubble's surface. Where words sit around them, they sit on the bubble as words do.
+    case emoji
+}
+
+/// How a bubble is drawn round its content, from its style and what's around the content.
+enum BubbleFraming: Hashable, Sendable {
+    /// On the bubble's surface, with its padding, the time under the content.
+    case padded
+    /// On the bubble's surface in a thin frame, a photo edge to edge within it, with words around it.
+    case thin
+    /// No surface: a photo or a video alone in the bubble's corners, the time over it.
+    case bare
+    /// No surface and no corners: a few emoji alone, large, the time under them on a small piece of the surface.
+    case unframed
+}
+
 /// What a bubble says, where its parts go, and what its taps do: pure value code, and the seams its views go through.
 enum BubbleLook {
     /// What VoiceOver does on a named action.
@@ -37,7 +63,7 @@ enum BubbleLook {
     }
 
     /// The symbol beside the words of a forwarded item.
-    static let forwardedSymbol = "arrowshape.turn.up.right"
+    static let forwardedSymbol = "arrowshape.turn.up.forward"
     /// The symbol of the button beside a failed item.
     static let failedSymbol = "exclamationmark.circle"
 
@@ -103,10 +129,58 @@ enum BubbleLook {
         events.quoteTapped()
         open()
     }
+
+    /// The symbol a swipe to reply uncovers: an arrow that turns back, which mirrors in right-to-left languages.
+    static let replySymbol = "arrowshape.turn.up.backward"
+
+    /// "Reply": what the swipe on a bubble does, by the name VoiceOver, Voice Control and Full Keyboard Access offer.
+    static let replyWords = LocalizedStringResource(
+        "Reply",
+        bundle: #bundle,
+        comment: """
+            The action on an item in a conversation, such as a message, that starts an answer quoting it: offered by \
+            a swipe on the item, and by this name to VoiceOver and Voice Control.
+            """
+    )
+
+    /// What a reply does: writes it, with whether the swipe or the named action asked for it, then runs the app's
+    /// `reply`.
+    static func reply(source: ActionSource, events: BubbleEvents, reply: () -> Void) {
+        events.replied(source: source)
+        reply()
+    }
+
+    /// How a bubble in `style` is drawn round its content: a deleted item, and words, on the surface with the padding;
+    /// a photo or a video bare, or in a thin frame where `hasPartsAround`; a few emoji unframed, or on the surface
+    /// where `hasPartsAround`.
+    static func framing(_ style: BubbleStyle, isDeleted: Bool, hasPartsAround: Bool) -> BubbleFraming {
+        guard !isDeleted else { return .padded }
+        switch style {
+        case .standard: return .padded
+        case .media: return hasPartsAround ? .thin : .bare
+        case .emoji: return hasPartsAround ? .padded : .unframed
+        }
+    }
+
+    /// Whether anything sits round the content: the sender's name where it shows, Forwarded, a quote or a footer.
+    static func hasPartsAround(showsSender: Bool, isForwarded: Bool, hasQuote: Bool, hasFooter: Bool) -> Bool {
+        showsSender || isForwarded || hasQuote || hasFooter
+    }
+
+    /// Whether the time sits over the content, on a shade: over a photo or a video, unless a footer's words follow
+    /// it, when the time goes under them.
+    static func timeIsOverContent(_ framing: BubbleFraming, hasFooter: Bool) -> Bool {
+        switch framing {
+        case .bare: true
+        case .thin: !hasFooter
+        case .padded, .unframed: false
+        }
+    }
 }
 
 /// What a bubble writes to the log, under "ui.bubble": its side and place in its run as it appears, each Try Again,
-/// and each tap on its quote. Never who wrote it, what it says, or what it quotes.
+/// each tap on its quote, and each reply with how it was asked for. Never who wrote it, what it says, or what it
+/// quotes.
 struct BubbleEvents {
     private let log: Log
 
@@ -131,6 +205,11 @@ struct BubbleEvents {
     /// A person tapped the quote.
     func quoteTapped() {
         log.info("quoteTapped")
+    }
+
+    /// A person replied, by the swipe or by the named action, as `source` says.
+    func replied(source: ActionSource) {
+        log.info("replied source=\(name: source)")
     }
 }
 

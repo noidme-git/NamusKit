@@ -43,6 +43,9 @@ struct ShareSampleView: View {
         snapshot: ImageReference(id: "corner-cafe-map")
     )
 
+    /// Who voted for the station, beside its row.
+    private static let voters = [Avatar("Asha Rao", size: .small), Avatar("Ravi Kumar", size: .small)]
+
     /// Two options, with their votes and the person's choice where the results show.
     static func pollOptions(hasResults: Bool) -> [PollOption] {
         [
@@ -103,6 +106,7 @@ struct ShareSampleView: View {
                 options: Self.pollOptions(hasResults: hasResults),
                 total: hasResults ? 4 : 0,
                 allowsMultiple: hasResults,
+                voters: hasResults ? ["station": Self.voters] : [:],
                 onVote: Self.vote,
                 onViewVotes: hasResults ? Self.nothing : nil
             )
@@ -114,6 +118,7 @@ struct ShareSampleView: View {
             LocationCard(
                 Self.place,
                 sharing: .live(until: .now.addingTimeInterval(45 * 60), updated: .now.addingTimeInterval(-120)),
+                sharer: Avatar("Asha Rao", size: .small),
                 onOpen: Self.nothing,
                 onStop: Self.nothing
             )

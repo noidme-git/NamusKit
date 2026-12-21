@@ -39,7 +39,7 @@ import SwiftUI
 ///
 /// - Made of: an ``IconButton`` to start, stop or try again, a progress view with ``RingProgressViewStyle``, and the
 ///   size in a text role, on the theme's surface over media.
-/// - Used by: ``FileCard``, ``MediaThumbnail``, and an app's photos and videos in conversations.
+/// - Used by: ``FileCard``, ``MediaThumbnail``, ``PhotoSlotGrid``, and an app's photos and videos in conversations.
 public struct TransferOverlay: View {
     /// Which way a file goes.
     public enum Direction: Sendable, Hashable, CaseIterable {

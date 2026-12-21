@@ -4,11 +4,11 @@ import Foundation
 ///
 /// The app passes a view the actions it supports, and the view offers each only where it applies to the request as
 /// it stands (``RequestStatus``): sending where there's none or it ran out, accepting and declining one received,
-/// withdrawing and reminding one sent. So the action the app is told is the one the person chose for the request they
+/// cancelling and reminding one sent. So the action the app is told is the one the person chose for the request they
 /// saw.
 ///
 /// ```swift
-/// RequestActionBar(status: status, actions: [.send, .accept, .decline, .withdraw]) { action in
+/// RequestActionBar(status: status, actions: [.send, .accept, .decline, .cancel]) { action in
 ///     try await requests.perform(action, with: profile.id)
 /// }
 /// ```
@@ -19,8 +19,8 @@ public enum RequestAction: Sendable, Hashable, CaseIterable {
     case accept
     /// Declines one received, once the person confirms it.
     case decline
-    /// Takes back one sent that waits for an answer.
-    case withdraw
+    /// Cancels one sent that waits for an answer, taking it back: its button says "Withdraw".
+    case cancel
     /// Reminds the other person of one sent that waits for an answer.
     case remind
 
@@ -29,7 +29,7 @@ public enum RequestAction: Sendable, Hashable, CaseIterable {
         switch self {
         case .send: status == .notSent || status == .expired
         case .accept, .decline: status == .received
-        case .withdraw, .remind: status == .sent
+        case .cancel, .remind: status == .sent
         }
     }
 
@@ -65,7 +65,7 @@ public enum RequestAction: Sendable, Hashable, CaseIterable {
         case .send: "paperplane"
         case .accept: "checkmark"
         case .decline: "xmark"
-        case .withdraw: "arrow.uturn.backward"
+        case .cancel: "arrow.uturn.backward"
         case .remind: "bell"
         }
     }
@@ -87,7 +87,7 @@ public enum RequestAction: Sendable, Hashable, CaseIterable {
             KitWords.accept
         case .decline:
             KitWords.decline
-        case .withdraw:
+        case .cancel:
             LocalizedStringResource(
                 "Withdraw",
                 bundle: #bundle,

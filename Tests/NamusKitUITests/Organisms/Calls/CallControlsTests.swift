@@ -47,6 +47,17 @@ struct CallControlsTests {
         #expect(symbols.count >= 8, "a symbol is shared only in pairs: answer and call again, decline and end")
     }
 
+    @Test("Mute is the call's own word, for the microphone, apart from the kit's Mute that silences a video or a chat")
+    func muteWord() {
+        let call = CallControlsLook.face(of: .mute).title
+        #expect(call.key == "call-controls.mute")
+        #expect(call.key != KitWords.mute.key)
+        #expect(BuiltStrings.string(call, in: Self.english) == "Mute")
+        if BuiltStrings.areChecked, let telugu = BuiltStrings.languages["te"] {
+            #expect(BuiltStrings.string(call, in: telugu) != BuiltStrings.string(KitWords.mute, in: telugu))
+        }
+    }
+
     @Test("Accept and call again fill their shape in the answer's tone, decline and end in the end's; the rest don't")
     func fills() {
         let standard = CallControlsTokens()
@@ -132,28 +143,6 @@ struct CallControlsTests {
         #expect(tileLog.written == [LogCoverageTests.Written(.info, "chosen index=0")])
     }
 
-    @Test("On a video call they wait the idle time on the view's clock, then hide; a wait cancelled hides nothing")
-    func idleTime() async {
-        let clock = ImmediateClock()
-        #expect(await CallControlsLook.idles(for: .seconds(5), stopwatch: Stopwatch(clock)))
-        #expect(clock.sleeps == [.seconds(5)])
-        let wait = Task { await CallControlsLook.idles(for: .seconds(5), stopwatch: Stopwatch(ManualClock())) }
-        wait.cancel()
-        #expect(await wait.value == false)
-    }
-
-    @Test("They never hide while VoiceOver or Switch Control runs, and show again when one starts")
-    func assistiveTechnology() {
-        #expect(CallControlsLook.waitsToHide(isShown: true, assistiveTechnologyRuns: false))
-        #expect(!CallControlsLook.waitsToHide(isShown: true, assistiveTechnologyRuns: true))
-        #expect(!CallControlsLook.waitsToHide(isShown: false, assistiveTechnologyRuns: false))
-        #expect(!CallControlsLook.waitsToHide(isShown: nil, assistiveTechnologyRuns: false), "the app gave no isShown")
-        #expect(CallControlsLook.showsAgain(isShown: false, assistiveTechnologyRuns: true))
-        #expect(!CallControlsLook.showsAgain(isShown: true, assistiveTechnologyRuns: true))
-        #expect(!CallControlsLook.showsAgain(isShown: false, assistiveTechnologyRuns: false))
-        #expect(!CallControlsLook.showsAgain(isShown: nil, assistiveTechnologyRuns: true))
-    }
-
     @Test("Hiding and showing again are written at debug; hidden, they leave nothing for VoiceOver to read")
     func hiding() {
         let log = ComponentLog()
@@ -211,12 +200,31 @@ struct CallControlsTests {
             try ComponentDirection.expectDraws(
                 CallControls(Self.video, audioOutputs: Self.outputs, backdrop: backdrop) { _ in },
                 width: 390,
-                // The lower half of a call screen: room for the row wrapped in two, as the roomier families wrap it,
-                // and for the scrim fading out above it.
+                // The lower half of a call screen: room for the row and for the scrim fading out above it.
                 height: 420,
                 family: family,
                 direction: direction
             )
+        }
+    }
+
+    @Test(
+        "A video call's five controls sit in one row on a phone in every theme, closer together before they'd wrap",
+        arguments: Theme.Family.allCases
+    )
+    func oneRow(family: Theme.Family) throws {
+        func height(_ items: [CallControls.Item]) throws -> Int {
+            let controls = CallControls(items, backdrop: .media) { _ in }.frame(width: 390)
+            return try ComponentDirection.draw(controls, in: family, direction: .leftToRight).height
+        }
+        let one = try height([CallControls.Item(.end)])
+        #expect(try height(Self.video) == one, "\(family)")
+        // Six circles fit a phone's width wherever they're at most 62 points across, as at the regular density; the
+        // comfortable density's 66-point circles take 396 points alone, so six wrap there.
+        let theme = ResolvedTheme(theme: family.theme, settings: .standard)
+        if ActionTileTokens().diameter(in: theme) * 6 <= 390 - 2 * theme.spacing.small - 5 * theme.spacing.xSmall {
+            let six = Self.video + [CallControls.Item(.addParticipant)]
+            #expect(try height(six) == one, "\(family): six")
         }
     }
 
@@ -239,13 +247,18 @@ struct CallControlsTests {
         }
     }
 
-    @Test("Their spacing comes from their tokens, over the theme's")
+    @Test("Their spacing comes from their tokens, over the theme's; the room around the row is the theme's alone")
     func tokens() {
         let theme = ResolvedTheme(theme: .solid, settings: .standard)
         let standard = CallControlsMetrics(CallControlsTokens(), in: theme)
         #expect(standard.spacing == theme.spacing.large)
-        #expect(standard.padding == theme.spacing.large)
-        let custom = CallControlsMetrics(CallControlsTokens(spacing: 6), in: theme)
-        #expect(custom.spacing == TokenSafety.densityLength(6, otherwise: theme.spacing.large, in: theme))
+        #expect(standard.minimumSpacing == theme.spacing.xSmall)
+        #expect(standard.sidePadding == theme.spacing.small)
+        #expect(standard.endPadding == theme.spacing.large)
+        let custom = CallControlsMetrics(CallControlsTokens(spacing: 30), in: theme)
+        #expect(custom.spacing == TokenSafety.densityLength(30, otherwise: theme.spacing.large, in: theme))
+        #expect(custom.sidePadding == theme.spacing.small, "the space between the tiles never pads the row")
+        let tight = CallControlsMetrics(CallControlsTokens(spacing: 2), in: theme)
+        #expect(tight.minimumSpacing == tight.spacing, "the tiles never draw further apart to keep one row")
     }
 }

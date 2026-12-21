@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The kit's words that more than one of its views says: the names of shared actions ("Accept", "Decline",
 /// "Cancel", "Close", "Copy", "Delete", "Dismiss", "Save", "Send", "Why am I seeing this ad?", "Try Again", "Play",
-/// "Pause", "Mute", "Unmute", "Clear", "Clear all", "Remove", "Remove Red", "Search"), shared things ("Voice
+/// "Pause", "Like", "Mute", "Unmute", "Clear", "Clear all", "Remove", "Remove Red", "Search"), shared things ("Voice
 /// message"), shared states ("Unavailable", "Unlimited", "Unread", "Pinned", "Couldn't play", "Couldn't do that", "No
 /// results") and shared counts ("3 new", "3 left", "+2", "3 more people", "You can choose up to 5").
 /// Each is declared here once, so the views that share a word share its one entry in the kit's catalogue, its one
@@ -190,17 +190,18 @@ enum KitWords {
         )
     }
 
-    /// "Mute": the action that silences something, such as a video's sound, a conversation's notifications, or the
-    /// person's microphone in a call.
+    /// "Mute", keyed as the kit's shared word: the action that silences something, such as a video's sound or a
+    /// conversation's notifications. A call's microphone has its own word, keyed as the call controls', so the
+    /// English alone is never a key of its own.
     static var mute: LocalizedStringResource {
         LocalizedStringResource(
-            "Mute",
+            "kit-words.mute",
+            defaultValue: "Mute",
             bundle: #bundle,
             comment: """
                 The name of a button or an action that silences something: under a video or a piece of audio, it \
                 turns the sound off; on a conversation's row, as a swipe button, a menu item and an action, it \
-                silences the conversation's notifications; and in a call, the word under the toggle that turns the \
-                person's microphone off and on.
+                silences the conversation's notifications.
                 """
         )
     }
@@ -272,15 +273,15 @@ enum KitWords {
         )
     }
 
-    /// "Online": a person using the app now, under their name in a conversation and on their card, and VoiceOver's
-    /// value for their picture with a green dot.
+    /// "Online": a person using the app now, under their name in a conversation and on their profile's card and tile,
+    /// and VoiceOver's value for their picture with a green dot.
     static var online: LocalizedStringResource {
         LocalizedStringResource(
             "Online",
             bundle: #bundle,
             comment: """
                 A person who is using the app now: the words under their name at the top of a conversation and on \
-                their profile's card, and VoiceOver's value for their picture with a green dot on it.
+                their profile's card and tile, and VoiceOver's value for their picture with a green dot on it.
                 """
         )
     }
@@ -294,6 +295,20 @@ enum KitWords {
                 The camera: the word under a call's toggle that turns the person's camera on and off, and \
                 VoiceOver's name for it; and the name of the button beside a message being written that opens the \
                 camera, to send a photo or a video.
+                """
+        )
+    }
+
+    /// "Like": the action that likes something, such as a profile card in a deck, or a person's answer to a question
+    /// on their profile.
+    static var like: LocalizedStringResource {
+        LocalizedStringResource(
+            "Like",
+            bundle: #bundle,
+            comment: """
+                The name of a button that likes something: under a profile or item card in a deck, the button that \
+                likes it; and on a person's answer to a question on their profile, the heart that likes the answer, \
+                which VoiceOver reads as a toggle.
                 """
         )
     }

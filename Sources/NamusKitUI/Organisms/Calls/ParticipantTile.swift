@@ -16,8 +16,9 @@ public enum ParticipantVideo: Sendable, Hashable, CaseIterable {
 ///
 /// The app draws the video itself, in `renderer`, which the tile fills its frame with; the tile never plays or loads
 /// video. While the video is off the person's avatar shows instead, on the tile's card surface; while it's paused the
-/// renderer's last picture shows under a "Video paused" note. The app lays the tiles out, such as in a grid, and
-/// sizes each one.
+/// renderer's last picture shows under a "Video paused" note. The tile takes the card's shape from the theme, which
+/// its video, its avatar's surface and its outline share. The app lays the tiles out, such as in a grid, and sizes
+/// each one.
 ///
 /// ```swift
 /// ParticipantTile(member.name, image: member.photo, video: member.video, isMuted: member.isMuted,
@@ -84,12 +85,12 @@ public struct ParticipantTile<Renderer: View>: View {
     /// The tile.
     public var body: some View {
         let metrics = ParticipantTileMetrics(theme.components.participantTile, in: theme)
-        let shape = RoundedRectangle(cornerRadius: theme.corners.medium)
+        let shape = ParticipantTileLook.shape(in: theme)
         // The tile fills its frame whatever the renderer draws, even nothing, so its name and marks always show.
         Color.clear
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay {
-                picture(metrics: metrics)
+                picture(metrics: metrics, in: shape)
             }
             .overlay {
                 if ParticipantTileLook.showsPausedNotice(state.video) {
@@ -112,7 +113,7 @@ public struct ParticipantTile<Renderer: View>: View {
             .viewAccessibility(ParticipantTileLook.accessibility(name: name, state: state))
     }
 
-    @ViewBuilder private func picture(metrics: ParticipantTileMetrics) -> some View {
+    @ViewBuilder private func picture(metrics: ParticipantTileMetrics, in shape: SurfaceShape) -> some View {
         if ParticipantTileLook.showsRenderer(state.video) {
             renderer
         } else {
@@ -120,7 +121,7 @@ public struct ParticipantTile<Renderer: View>: View {
                 .photo(image)
                 .environment(\.avatarsNamedAround, true)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .surface(.card)
+                .surface(.card, in: shape)
         }
     }
 }
@@ -189,6 +190,13 @@ private struct ParticipantTileCaption: View {
 
 /// What the tile shows and how VoiceOver reads it: pure value code.
 enum ParticipantTileLook {
+    /// A tile's shape in `theme`: the card's, since a tile without video is drawn on the card surface. Its video and
+    /// its avatar's surface are cut to it, its outline follows it, and a grid's tiles take it for their focus and
+    /// their count of people without room.
+    static func shape(in theme: ResolvedTheme) -> SurfaceShape {
+        theme.corners.shape(for: .card)
+    }
+
     /// What the tile shows of the person.
     struct State: Hashable {
         /// What their video shows.

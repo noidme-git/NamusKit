@@ -14,11 +14,30 @@ enum RequestActionBarLook {
         }
     }
 
-    /// The actions a person is led to: sending, accepting and reminding. Declining and withdrawing come second.
+    /// The actions a person is led to: sending, accepting and reminding. Declining and cancelling come second.
     private static let leading: [RequestAction] = [.send, .accept, .remind]
 
+    /// "Save", keyed as the bar's: the bookmark that keeps the person among those saved to look at again. The English
+    /// alone also names keeping a message's edit, ``KitWords/save``, which other languages may say otherwise.
+    static var saveWords: LocalizedStringResource {
+        LocalizedStringResource(
+            "request-action-bar.save",
+            defaultValue: "Save",
+            bundle: #bundle,
+            comment: """
+                The name of the bookmark on the bar of actions about a request, such as an interest or an invitation, \
+                that keeps the person among those saved to look at again later, as a shortlist does.
+                """
+        )
+    }
+
+    /// What the save toggle is called: the app's `saveTitle`, where it gives one; else the bar's "Save".
+    static func saveLabel(_ saveTitle: Text?) -> Text {
+        saveTitle ?? Text(saveWords)
+    }
+
     /// The buttons for a request at `status`, of the `offered` actions that apply to it: the leading one as the
-    /// primary and a declining or withdrawing one as the secondary, or that one alone as the primary. While the app
+    /// primary and a declining or cancelling one as the secondary, or that one alone as the primary. While the app
     /// works on an action, that action alone, as the primary, which waits.
     static func buttons(status: RequestStatus, offered: Set<RequestAction>, working: RequestAction?) -> Buttons {
         if let working {
@@ -76,6 +95,42 @@ enum RequestActionBarLook {
             events.failed(action, error: error)
             return false
         }
+    }
+
+    /// What says that `action` went through where the request's new standing doesn't: a request withdrawn, which
+    /// leaves none to say, and a reminder, which leaves it as it was. Nil for the rest, whose new standing says it.
+    static func doneWords(_ action: RequestAction) -> LocalizedStringResource? {
+        switch action {
+        case .cancel:
+            LocalizedStringResource(
+                "Request withdrawn",
+                bundle: #bundle,
+                comment: """
+                    Said by VoiceOver once a request the person sent, such as one to connect, was taken back at their \
+                    Withdraw: the request no longer stands.
+                    """
+            )
+        case .remind:
+            LocalizedStringResource(
+                "Reminder sent",
+                bundle: #bundle,
+                comment: """
+                    Said by VoiceOver once the other person was reminded of a request the person sent them, which \
+                    still waits for an answer.
+                    """
+            )
+        case .send, .accept, .decline:
+            nil
+        }
+    }
+
+    /// Announces in `locale`, through `announcer`, that `action` went through, where the request's new standing
+    /// doesn't say so.
+    @MainActor
+    static func announceDone(_ action: RequestAction, locale: Locale, announcer: Announcer) {
+        guard var words = doneWords(action) else { return }
+        words.locale = locale
+        announcer.announce(String(localized: words))
     }
 
     /// Where the request stands changed to `status`: written to `events`, and announced in `locale` through

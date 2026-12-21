@@ -30,14 +30,17 @@ import SwiftUI
 ///
 /// - Made of: a `Button` labelled by its name and an ``Icon`` of its symbol, in the style's surface or colours from the
 ///   theme.
-/// - Used by: ``Banner``'s close button, ``Bubble``'s Try Again, ``LinkCard``, ``MediaControls``, ``MediaViewer``,
+/// - Used by: ``AnswerCard``'s Comment,
+///   ``CollectionCard``,
+///   ``Banner``'s close button, ``Bubble``'s Try Again, ``LinkCard``, ``MediaControls``, ``MediaViewer``,
 ///   ``NumberPad``'s delete and biometrics keys, ``SwipeActionBar``'s buttons, ``DecoratedAvatar``'s edit button,
-///   ``CallRow``, ``Composer``'s attach and camera, ``CopyableText``, ``FilterBar``, ``FilterToken``, ``FormField``,
-///   ``JumpButton``, ``PeoplePicker``'s buttons on the faces of those chosen, ``ProductCard``'s add button,
+///   ``CallRow``, ``Composer``'s attach and camera, ``CopyableText``, ``FilterBar``, ``FilterToken``, ``FindBar``'s up
+///   and down buttons, ``FormField``,
+///   ``JumpButton``, ``PeoplePicker``'s buttons on the faces of those chosen, ``PlacePickerTemplate``'s recentre
+///   button, ``ProductCard``'s add button,
 ///   ``ProfileCard``'s View profile, ``OngoingBar``, ``QuantityStepper``, ``QuoteBar``, ``ReactionPicker``,
 ///   ``RecordingBar``, ``RequestRow``'s Accept and Decline, ``SearchField``, ``SearchSuggestionRow``, ``SendButton``,
-///   ``SponsoredMark``, ``TransferOverlay``, ``VoiceClipPlayer``, ``PlacePickerTemplate``'s recentre button, and an
-///   app's toolbars, cards and media.
+///   ``SponsoredMark``, ``TransferOverlay``, ``VoiceClipPlayer``, and an app's toolbars, cards and media.
 public struct IconButton: View {
     /// How an icon button is drawn: ``borderless``, as SwiftUI's borderless buttons are, or ``primary``,
     /// ``secondary`` or ``floating``, as the kit's button styles are; in the accent or in another tone.
@@ -168,9 +171,11 @@ public struct IconButton: View {
     }
 
     @EnvironmentLog private var log
+    @Environment(\.isEnabled) private var isEnabled
 
     /// The button.
     public var body: some View {
+        let isEnabled = isEnabled
         Button(role: role) {
             tap(log: log)
         } label: {
@@ -182,16 +187,23 @@ public struct IconButton: View {
             .labelStyle(.iconOnly)
         }
         .buttonStyle(IconButtonChromeStyle(style: style))
-        .viewAccessibility(accessibility)
+        .viewAccessibility(accessibility) { (_: IconButtonAction) in
+            // A disabled button never acts, however it's asked.
+            if isEnabled {
+                tap(log: log)
+            }
+        }
         .help(title)
     }
 
     /// What VoiceOver hears of the button: its name, as a button, the system's trait. Voice Control answers to the same
     /// name, which pointer tooltips show, since the symbol has no words of its own, and to any other names the kit gave
-    /// it, after the name.
+    /// it, after the name. Activating it, as VoiceOver's double tap, Voice Control's "Tap" and Full Keyboard Access do,
+    /// runs ``tap(log:)``, as a touch does, so it's written alike.
     var accessibility: ViewAccessibility {
         ViewAccessibility(
             label: .words(.given(title)),
+            activation: ViewAccessibility.ActionValue(IconButtonAction.tap),
             inputLabels: ([title] + otherNames).map(ViewAccessibility.Words.given)
         )
     }
@@ -201,6 +213,12 @@ public struct IconButton: View {
         IconButtonEvents(log: log).tapped(style: style, role: role)
         action()
     }
+}
+
+/// What activating an icon button asks for, through VoiceOver, Voice Control or Full Keyboard Access: its tap.
+enum IconButtonAction: Hashable, Sendable {
+    /// Run the button's tap.
+    case tap
 }
 
 /// What an icon button writes to the log, under "ui.icon-button": a tap, through ``IconButton/tap(log:)``.

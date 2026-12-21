@@ -241,10 +241,11 @@ extension Theme {
         public var filterSheet = FilterSheetTokens()
         /// How a call's controls space their tiles and fill the ones that answer and end it: ``CallControls``.
         public var callControls = CallControlsTokens()
-        /// How a call's grid of people spaces its tiles and sizes your own and the row under someone shown large:
-        /// ``ParticipantGrid``.
+        /// How a call's grid of people spaces its tiles, sizes your own and the row under someone shown large, and how
+        /// small its tiles get before the rest are counted: ``ParticipantGrid``.
         public var participantGrid = ParticipantGridTokens()
-        /// How a person's card pads and spaces the details under the photos: ``ProfileCard``.
+        /// How much of a person's card its photos keep, and how it pads and spaces the details under them:
+        /// ``ProfileCard``.
         public var profileCard = ProfileCardTokens()
         /// How a voice recording's bar pads and spaces its parts: ``RecordingBar``.
         public var recordingBar = RecordingBarTokens()
@@ -262,6 +263,26 @@ extension Theme {
         public var pollCard = PollCardTokens()
         /// How a shared location's card spaces its map, its words, where a live location stands and Stop sharing.
         public var locationCard = LocationCardTokens()
+        /// How the card of a person's answer to a question tints its heart.
+        public var answerCard = AnswerCardTokens()
+        /// How a grid of photos and videos sizes and spaces its tiles.
+        public var mediaGrid = MediaGridTokens()
+        /// How a grid of photo slots lays out its slots.
+        public var photoSlotGrid = PhotoSlotGridTokens()
+        /// How a list of offers spaces its parts.
+        public var promotionList = PromotionListTokens()
+        /// How a slot picker lays out: the space between its days and the shown day's windows.
+        public var slotPicker = SlotPickerTokens()
+        /// How a question's row lays out: the space between its question, answer and buttons.
+        public var questionAnswerRow = QuestionAnswerRowTokens()
+        /// How an installment plan picker lays out a plan: the space between its row's lines.
+        public var installmentPlanPicker = InstallmentPlanPickerTokens()
+        /// How a category tile is drawn: its padding, the space under its picture, the picture's shape.
+        public var categoryTile = CategoryTileTokens()
+        /// How a strip of photos and videos under a heading sizes and spaces its pictures.
+        public var thumbnailStrip = ThumbnailStripTokens()
+        /// How a collection's card spaces its words and its covers.
+        public var collectionCard = CollectionCardTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

@@ -80,17 +80,19 @@ struct SourceBlock {
     /// shorthands in `styles`, keyed "modifier.shorthand".
     func uses(types: Set<String>, modifiers: Set<String>, styles: [String: String]) -> Set<String> {
         var uses: Set<String> = []
+        let generics = Self.genericParameters(in: code)
         for match in code.matches(of: /[A-Za-z_]\w*/) {
             let word = String(match.output)
-            guard word.first?.isUppercase == true, types.contains(word),
+            guard word.first?.isUppercase == true, types.contains(word), !generics.contains(word),
                   !Self.isNested(code[match.range.upperBound...]),
                   !Self.isMember(code[..<match.range.lowerBound]) else { continue }
             uses.insert(word)
         }
         for match in code.matches(of: /\.\s*([a-z]\w*)\s*\(/) {
             let name = String(match.output.1)
-            let receiver = Self.receiver(of: code[..<match.range.lowerBound])
-            if modifiers.contains(name), receiver?.first?.isUppercase != true {
+            let before = code[..<match.range.lowerBound]
+            let receiver = Self.receiver(of: before)
+            if modifiers.contains(name), receiver?.first?.isUppercase != true, !Self.isImplicitMember(before) {
                 uses.insert(name)
             }
         }
@@ -110,6 +112,58 @@ struct SourceBlock {
         }
         return uses
     }
+
+    /// The names the code's declarations give their generic parameters, `Composer` in `Screen<Composer: View>`: in the
+    /// code, each names its parameter, never the component of the same name.
+    private static func genericParameters(in code: String) -> Set<String> {
+        var names: Set<String> = []
+        for match in code.matches(of: /(?:struct|enum|class|actor|func)\s+\w+\s*</) {
+            var depth = 1
+            var parameters = [""]
+            for character in code[match.range.upperBound...] {
+                if character == "<" {
+                    depth += 1
+                } else if character == ">" {
+                    depth -= 1
+                    if depth == 0 { break }
+                } else if character == ",", depth == 1 {
+                    parameters.append("")
+                    continue
+                }
+                parameters[parameters.count - 1].append(character)
+            }
+            for parameter in parameters {
+                if let name = parameter.firstMatch(of: /^\s*([A-Za-z_]\w*)/) {
+                    names.insert(String(name.output.1))
+                }
+            }
+        }
+        return names
+    }
+
+    /// Whether a dot starts a member with nothing before it to call it on, as an enum's case does in a pattern,
+    /// `case .concealed(let preview):`, or as a value, `return .concealed(preview: nil)` or `[.concealed(id: "2")]`:
+    /// the code before it, past any space, ends at a keyword, or at a mark that opens, separates or compares, never at
+    /// a view's name or the bracket that closes one. A ternary's question mark has a space before the dot, unlike
+    /// optional chaining's.
+    private static func isImplicitMember(_ before: Substring) -> Bool {
+        let trimmed = before.reversed().drop(while: \.isWhitespace)
+        guard let last = trimmed.first else { return true }
+        if last.isLetter || last.isNumber || last == "_" {
+            let word = String(trimmed.prefix { $0.isLetter || $0.isNumber || $0 == "_" }.reversed())
+            return expressionKeywords.contains(word)
+        }
+        if last == "?" || last == "!" {
+            return before.last?.isWhitespace == true
+        }
+        return !")]}\">".contains(last)
+    }
+
+    /// The keywords an expression or a pattern follows, so a dot after one starts it.
+    private static let expressionKeywords: Set = [
+        "as", "await", "case", "else", "guard", "if", "in", "is", "let", "repeat", "return", "switch", "throw", "try",
+        "var", "where", "while", "yield"
+    ]
 
     /// Whether the code after a type's name goes on to a type nested in it, as `.Size` after `Avatar`.
     private static func isNested(_ after: Substring) -> Bool {

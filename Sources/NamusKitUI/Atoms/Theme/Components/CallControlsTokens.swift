@@ -14,7 +14,8 @@ import SwiftUI
 /// The colours are tones, never colours, so the theme's checks cover them (``Theme/verify(overrides:)``). Whatever the
 /// values, every tile takes taps over at least ``HitArea/minimumSize``.
 public struct CallControlsTokens: Sendable, Hashable {
-    /// The space between the tiles, and around them. Nil: the theme's large space.
+    /// The space between the tiles, across and down; the tiles of one row draw closer, down to the theme's extra small
+    /// space, before they wrap. Nil: the theme's large space.
     public var spacing: CGFloat?
     /// The tone that fills Accept and Call again. Nil: success.
     public var answerTone: Tone?
@@ -24,7 +25,7 @@ public struct CallControlsTokens: Sendable, Hashable {
     /// Creates call controls tokens; each value left out keeps the theme's.
     ///
     /// - Parameters:
-    ///   - spacing: The space between the tiles, and around them.
+    ///   - spacing: The space between the tiles.
     ///   - answerTone: The tone that fills Accept and Call again.
     ///   - endTone: The tone that fills Decline and End call.
     public init(spacing: CGFloat? = nil, answerTone: Tone? = nil, endTone: Tone? = nil) {

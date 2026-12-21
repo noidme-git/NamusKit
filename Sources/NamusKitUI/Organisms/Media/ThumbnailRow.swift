@@ -1,0 +1,158 @@
+import NamusKitCore
+import SwiftUI
+
+/// A row of small square pictures that scrolls sideways, each a button that opens its picture: a ``ThumbnailStrip``'s
+/// pictures under its heading, the photos under a gallery's pages, with the one showing ringed in the accent, or the
+/// photos under a review.
+///
+/// Each picture loads through ``LoadedImage``, and a video's carries a small play mark, sized to the picture rather
+/// than to the text and cut at its edge, so it never covers more than its picture. Each picture is drawn at least
+/// ``HitArea/minimumSize`` on a side, the side ``ThumbnailStripLook/side(_:in:)`` gives, so the picture drawn is the
+/// area it takes taps over: the scroll view cuts taps at its edges, and an area grown past a picture would overlap its
+/// neighbour's. When the picture showing changes, the strip scrolls the least it can to show it whole, in the theme's
+/// standard motion, as a carousel moves to its page.
+///
+/// VoiceOver reads each picture as one button, as ``GalleryItemReading`` reads a photo or a video, by its kind, then
+/// its image's label, why it doesn't show yet and a video's length, then its place among them: "Photo, Front of the
+/// shoe, 2 of 7", "Video, 42 seconds, 3 of 7", "Photo, Hidden, 4 of 7"; the one showing as selected, so the ring is
+/// never the only sign of it. A picture whose load failed reads "Couldn't load", and its "Try Again" loads it again.
+///
+/// It writes nothing itself: the view it's in writes each tap under its own category, by index, and a picture writes
+/// its own loads and retries.
+///
+/// Internal: ``ThumbnailStrip``, ``ProductGallery`` and ``ReviewRow`` draw it, so a strip of pictures looks, reads and
+/// opens one way wherever it is; its look is ``ThumbnailStripLook``'s.
+struct ThumbnailRow: View {
+    /// The pictures, in order.
+    let items: [GalleryItem]
+    /// The index of the picture showing, ringed, read as selected and kept in view; nil where none is, as under a
+    /// review.
+    let selection: Int?
+    /// Each picture's side, from ``ThumbnailStripLook/side(_:in:)``.
+    let side: CGFloat
+    /// The space between pictures.
+    let spacing: CGFloat
+    /// Opens the picture at an index.
+    let open: (Int) -> Void
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        let shown = ThumbnailStripLook.shownID(selection, in: items)
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                HStack(spacing: spacing) {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                        ThumbnailStripButton(
+                            item: item,
+                            index: index,
+                            count: items.count,
+                            isSelected: index == selection,
+                            side: side,
+                            open: open
+                        )
+                        .id(item.id)
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+            .onAppear {
+                if let shown {
+                    proxy.scrollTo(shown)
+                }
+            }
+            .onChange(of: shown) { _, shown in
+                guard let shown else { return }
+                withAnimation(theme.motion.animation(.standard)) {
+                    proxy.scrollTo(shown)
+                }
+            }
+        }
+    }
+}
+
+/// One picture of the strip as a button. It hears its picture's load, so it reads why the picture doesn't show yet and
+/// offers to load it again: the picture's failed form is the placeholder alone, so the button keeps every tap.
+private struct ThumbnailStripButton: View {
+    let item: GalleryItem
+    let index: Int
+    let count: Int
+    let isSelected: Bool
+    let side: CGFloat
+    let open: (Int) -> Void
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.imageLoader) private var loader
+    @EnvironmentLog private var log
+    /// Where the picture's load is, as the picture reports it.
+    @State private var picture = LoadedImageStage.loading
+    /// The times VoiceOver's "Try Again" asked to load the picture again.
+    @State private var retries = 0
+
+    var body: some View {
+        let reading = GalleryItemReading(item, stage: picture, hasLoader: loader != nil)
+        let accessibility = ThumbnailStripLook.accessibility(reading, at: index, of: count, isSelected: isSelected)
+        Button {
+            open(index)
+        } label: {
+            ThumbnailStripPicture(item: item, isSelected: isSelected, retries: retries)
+                .frame(width: side, height: side)
+        }
+        .buttonStyle(MarkButtonStyle(focusShape: LoadedImageLook.clipShape(theme.components.loadedImage, in: theme)))
+        .hearsLoadedImage($picture)
+        .viewAccessibility(accessibility) { (action: ThumbnailStripLook.Action) in
+            switch action {
+            case .open: open(index)
+            case .retry: LoadedImageLook.retry(attempt: $retries, events: LoadedImageEvents(log: log))
+            }
+        }
+    }
+}
+
+/// One picture of the strip: the image, a video's play mark cut at the picture's edge, and the ring while it's the one
+/// showing.
+struct ThumbnailStripPicture: View {
+    /// The picture.
+    let item: GalleryItem
+    /// Whether it's the one showing, which the ring marks.
+    let isSelected: Bool
+    /// The times a person asked to load it again.
+    let retries: Int
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.displayScale) private var displayScale
+
+    var body: some View {
+        let shape = LoadedImageLook.clipShape(theme.components.loadedImage, in: theme)
+        LoadedImage(item.image, preview: item.preview, failure: .placeholder, retries: retries)
+            .overlay {
+                if item.kind.isVideo {
+                    ThumbnailStripPlayMark()
+                }
+            }
+            // The mark sits on the picture: anything it draws past the picture's edge is cut.
+            .clipShape(shape)
+            .overlay {
+                shape
+                    .strokeBorder(theme.palette.accent.text, lineWidth: theme.borders.emphasized.points(
+                        displayScale: displayScale
+                    ))
+                    .opacity(isSelected ? 1 : 0)
+            }
+            .animation(theme.motion.animation(.quick), value: isSelected)
+    }
+}
+
+/// A video's play mark on a strip's picture: the symbol fitted to ``ThumbnailStripLook/playMarkSide``, on the theme's
+/// surface over media. It doesn't grow with the text, as the picture under it doesn't.
+private struct ThumbnailStripPlayMark: View {
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        Icon(systemImage: "play.fill", coloring: .inherited, sizing: .fitted)
+            .frame(width: ThumbnailStripLook.playMarkSide, height: ThumbnailStripLook.playMarkSide)
+            .padding(theme.spacing.xxSmall)
+            .surface(.overlayOnMedia, in: Circle())
+            .viewAccessibility(.hidden)
+    }
+}

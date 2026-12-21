@@ -98,8 +98,6 @@ private struct CardStackSample: View {
         } card: { card in
             Text(verbatim: card.id)
                 .textRole(.title)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .surface(.card)
         } empty: {
             Text(verbatim: "No one new nearby")
                 .textRole(.secondary)

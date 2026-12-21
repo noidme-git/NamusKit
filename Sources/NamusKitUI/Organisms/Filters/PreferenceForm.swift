@@ -88,7 +88,7 @@ public struct PreferenceForm: View {
             ActionBar(
                 isLoading: isSaving,
                 primary: BarAction(
-                    KitWords.save,
+                    PreferenceFormLook.saveWords,
                     isEnabled: PreferenceFormLook.canSave(hasChanges: hasChanges, isSaving: isSaving)
                 ) {
                     startSaving(current, events: events)

@@ -20,7 +20,7 @@ struct RequestActionBarTests {
         ))
         #expect(Look.buttons(status: .sent, offered: Self.all, working: nil) == Buttons(
             primary: .remind,
-            secondary: .withdraw
+            secondary: .cancel
         ))
         #expect(Look.buttons(status: .expired, offered: Self.all, working: nil) == Buttons(primary: .send))
         #expect(Look.buttons(status: .accepted, offered: Self.all, working: nil) == Buttons())
@@ -30,7 +30,7 @@ struct RequestActionBarTests {
     @Test("Only the actions the app supports show; one left on its own is the primary")
     func buttonsOffered() {
         #expect(Look.buttons(status: .received, offered: [.decline], working: nil) == Buttons(primary: .decline))
-        #expect(Look.buttons(status: .sent, offered: [.send, .withdraw], working: nil) == Buttons(primary: .withdraw))
+        #expect(Look.buttons(status: .sent, offered: [.send, .cancel], working: nil) == Buttons(primary: .cancel))
         #expect(Look.buttons(status: .notSent, offered: [.accept, .decline], working: nil) == Buttons())
     }
 
@@ -102,9 +102,9 @@ struct RequestActionBarTests {
         #expect(went)
         #expect(performed == [.accept])
         #expect(log.written.isEmpty, "the tap was written as it was tapped")
-        let failed = await Look.run(.withdraw, events: events) { _ in throw FakeRequestFailure.offline }
+        let failed = await Look.run(.cancel, events: events) { _ in throw FakeRequestFailure.offline }
         #expect(!failed)
-        #expect(log.written == [Written(.error, "failed action=withdraw error=FakeRequestFailure.offline")])
+        #expect(log.written == [Written(.error, "failed action=cancel error=FakeRequestFailure.offline")])
     }
 
     @Test("Where the request stands is written at debug, and each change is announced in its words where it has them")
@@ -124,6 +124,27 @@ struct RequestActionBarTests {
             Written(.debug, "status status=received"),
             Written(.debug, "status status=declined")
         ])
+    }
+
+    /// Withdrawing leaves the request with no words to say, and a reminder leaves it as it was, so neither was ever
+    /// announced: a VoiceOver user heard nothing once either went through.
+    @Test("A request withdrawn or a reminder sent is announced, since where the request stands then says neither")
+    func doneAnnounced() {
+        let heard = HeardAnnouncements()
+        let announcer = Announcer { heard.announce($0) }
+        for action in RequestAction.allCases {
+            Look.announceDone(action, locale: Self.english, announcer: announcer)
+        }
+        #expect(heard.words == ["Request withdrawn", "Reminder sent"], "the others' new standing says it")
+    }
+
+    /// The bookmark's words and symbol were the kit's alone, so an app whose list is a shortlist, a star, couldn't
+    /// say so to VoiceOver or Voice Control.
+    @Test("The save toggle is called in the app's words where it gives them, else the bar's Save")
+    func saveLabel() {
+        let shortlist = Text(verbatim: "Shortlist")
+        #expect(Look.saveLabel(shortlist) == shortlist)
+        #expect(Look.saveLabel(nil) == Text(Look.saveWords))
     }
 
     @Test("A failed action is said above the buttons and announced; declining is asked as a question")
@@ -202,6 +223,15 @@ struct RequestActionBarTests {
         #expect(RequestActionBarMetrics(RequestActionBarTokens(), in: theme).spacing == theme.spacing.xSmall)
         let custom = RequestActionBarMetrics(RequestActionBarTokens(spacing: 20), in: theme)
         #expect(custom.spacing == TokenSafety.length((20 * theme.density.scale).rounded()))
+    }
+
+    /// The bookmark said the kit's "Save", which main gave to keeping a message's edit, so no language could say the
+    /// two apart.
+    @Test("The bookmark's Save is the bar's own word, keyed apart from the message editor's")
+    func saveIsTheBars() {
+        #expect(RequestActionBarLook.saveWords.key == "request-action-bar.save")
+        #expect(String(localized: RequestActionBarLook.saveWords) == "Save")
+        #expect(RequestActionBarLook.saveWords.key != KitWords.save.key)
     }
 }
 

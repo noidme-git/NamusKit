@@ -22,18 +22,27 @@ import SwiftUI
 ///
 /// - Made of: an SF Symbol in one of the palette's colours, sized to a text style.
 /// - Used by: ``ActionBar``, ``ActionTile``, ``AddressCard``, ``Avatar``, ``Badge``, ``Banner``, ``CallRow``,
-///   ``CartRow``, ``Chip``, ``ChipToggleStyle``, ``CodeField``, ``Countdown``, ``CountdownText``, ``CouponField``,
+///   ``CollectionCard``,
+///   ``CartRow``, ``CelebrationOverlay``,
+///   ``Chip``, ``ChipToggleStyle``, ``CodeField``, ``Countdown``, ``CountdownText``, ``CouponField``,
 ///   ``DeliveryCheck``, ``DeliveryMark``, ``EmptyState``, ``FacetSection``, ``FeatureRow``, ``FileCard``,
 ///   ``FormField``, ``GatedContent``, ``HoldToConfirmButton``, ``IconButton``, ``IconTile``, ``ImagePlaceholder``,
-///   ``InlineNotice``, ``LocationCard``, ``MediaThumbnail``, ``MediaViewer``, ``OngoingBar``, ``OutcomeTemplate``,
-///   ``ParticipantTile``, ``PermissionPrompt``, ``PhoneField``, ``PriceBreakdown``, ``ProductCard``,
-///   ``ProductGallery``, ``ProfileCard``, ``ProfileTile``, ``QuoteBar``, ``QuoteBlock``, ``RatingSymbol``,
-///   ``ReactionPicker``, ``RecordingBar``, ``ReportForm``, ``ReviewRow``, ``SafetyMenu``, ``SearchField``,
-///   ``SearchSuggestionRow``, ``SelectionMark``, ``SortMenu``, ``SponsoredMark``, ``StepMarker``, ``SuggestionChips``,
-///   ``SwatchPicker``, ``SymbolToggleStyle``, ``ThreadRow``, ``TimestampLine``, ``VariantPicker``,
-///   ``VerificationBadge``, ``VoiceClipPlayer``, ``ThresholdNote``'s and ``CompletenessCard``'s checkmarks,
-///   ``PlaceRow``'s checkmark, ``FormTemplate``'s summary of what to fix, `fieldSurface(isFocused:isInvalid:)`,
-///   `concealed(_:label:)`, `edgeSwipeAction(edge:systemImage:label:threshold:perform:)`, and an app's rows and marks.
+///   ``InlineNotice``, ``LocationCard``, ``MatchBreakdown``,
+///   ``MediaThumbnail``, ``MediaViewer``, ``OngoingBar``, ``OutcomeTemplate``, ``ParticipantTile``,
+///   ``PermissionPrompt``, ``PhoneField``, ``PriceBreakdown``, ``ProductCard``, ``ProductGallery``, ``ProfileCard``,
+///   ``ProfileTile``,
+///   ``PhotoSlotGrid``,
+///   ``PromotionList``,
+///   ``QuoteBlock``, ``RatingSymbol``, ``ReactionPicker``, ``RecordingBar``, ``ReportForm``,
+///   ``RequestRow``'s warning,
+///   ``ReviewRow``, ``SafetyMenu``, ``SearchField``, ``SearchSuggestionRow``, ``SelectionMark``, ``SortMenu``,
+///   ``SponsoredMark``, ``StepMarker``, ``SuggestionChips``, ``SwatchPicker``, ``SymbolToggleStyle``, ``ThreadRow``,
+///   ``ThumbnailStrip``'s video marks,
+///   ``TimestampLine``, ``VariantPicker``, ``VerificationBadge``, ``VerificationList``, ``VoiceClipPlayer``,
+///   ``ThresholdNote``'s and
+///   ``CompletenessCard``'s checkmarks, ``PlaceRow``'s checkmark, ``FormTemplate``'s summary of what to fix,
+///   `fieldSurface(isFocused:isInvalid:)`, `concealed(_:label:)`,
+///   `edgeSwipeAction(edge:systemImage:label:threshold:perform:)`, and an app's rows and marks.
 public struct Icon: View {
     /// Which colour an icon is drawn in.
     public enum Coloring: Sendable, Hashable {

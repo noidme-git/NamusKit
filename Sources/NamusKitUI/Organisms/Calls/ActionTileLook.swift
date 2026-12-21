@@ -47,7 +47,7 @@ enum ActionTileLook {
     }
 
     /// What VoiceOver adds to the tile's button, which reads its word: a toggle, selected while it's on; the count;
-    /// how far the task has gone, as a whole percentage.
+    /// how far the task has gone, as a whole percentage. Activating it runs the tile's tap, as a touch does.
     static func accessibility(isToggle: Bool, isOn: Bool, badgeCount: Int, progress: Double?) -> ViewAccessibility {
         let value: ViewAccessibility.Words? = if let progress {
             PercentReading.spokenValue(progress)
@@ -58,8 +58,16 @@ enum ActionTileLook {
         }
         var accessibility = isToggle ? ViewAccessibility.toggle(isOn: isOn) : ViewAccessibility()
         accessibility.value = value
+        accessibility.activation = ViewAccessibility.ActionValue(ActionTileAction.tap)
         return accessibility
     }
+}
+
+/// What activating an action tile asks for, through VoiceOver, Voice Control or Full Keyboard Access: its tap, which
+/// runs its action or turns its toggle over.
+enum ActionTileAction: Hashable, Sendable {
+    /// Run the tile's tap.
+    case tap
 }
 
 /// What an action tile writes to the log, under "ui.action-tile": each tap, and each choice in a tile that chooses, by

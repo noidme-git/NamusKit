@@ -170,4 +170,46 @@ extension LogCoverageTests {
             Written(.notice, "dismissed reason=closeButton")
         ]
     }
+
+    /// Draws a ``MediaGrid`` of one section, which writes its heading as it shows (a lazy grid makes several headings
+    /// in no promised order), then opens an item, ticks one of the second section and asks for more through the seams
+    /// its tiles call, and returns what it writes. Its tiles write their own.
+    static func driveMediaGrid(_ log: Log) -> [Written] {
+        let sections = [
+            MediaGrid.Section(
+                id: appText,
+                title: Text(verbatim: appText),
+                items: [GalleryItem(id: appText, image: ImageReference(id: appText))]
+            ),
+            MediaGrid.Section(
+                id: "later",
+                title: Text(verbatim: appText),
+                items: [GalleryItem(id: "clip", image: nil, kind: .video(length: .seconds(5)))]
+            )
+        ]
+        _ = Stage(MediaGrid(Array(sections.prefix(1))) { _ in }.frame(width: 300).log(log))
+        let events = MediaGridEvents(log: log)
+        MediaGridLook.open(appText, in: sections, events: events) { _ in }
+        let selection = HeldValue<Set<GalleryItem.ID>>([])
+        MediaGridLook.toggle("clip", in: sections, selection: selection.binding, events: events)
+        MediaGridLook.askForMore(sections: sections.count, events: events) {}
+        return [
+            Written(.debug, "section index=0"),
+            Written(.info, "opened index=0"), Written(.info, "toggled isOn=true index=1"),
+            Written(.debug, "needsMore sections=2")
+        ]
+    }
+
+    /// Draws a ``ThumbnailStrip`` titled with the app's text, its item named by it, then opens the picture and asks
+    /// for all of them through the seams its row and heading call, and returns what it writes. Its heading and its
+    /// picture write their own.
+    static func driveThumbnailStrip(_ log: Log) -> [Written] {
+        let items = [GalleryItem(id: appText, image: ImageReference(id: appText))]
+        let strip = ThumbnailStrip(Text(verbatim: appText), items: items, onOpen: { _ in }, onSeeAll: {})
+        _ = Stage(strip.frame(width: 300).log(log))
+        let events = ThumbnailStripEvents(log: log)
+        ThumbnailStripLook.open(0, in: items, events: events) { _ in }
+        ThumbnailStripLook.seeAll(events: events) {}
+        return [Written(.info, "thumbnailTapped index=0"), Written(.info, "seeAllTapped")]
+    }
 }

@@ -58,11 +58,14 @@ extension AccessibilityCoverageTests {
         case .threadRowQuiet:
             .element(ThreadRowLook.mutedAccessibility)
         case .quoteBar, .quoteBarEdit:
+            // The bar's quote only shows, named for what the bar is for.
             sample.quote.map { quote in
-                .element(QuoteBarLook.quoteAccessibility(quote, kind: sample == .quoteBarEdit ? .edit : .reply))
+                let relation = QuoteBarLook.relation(sample == .quoteBarEdit ? .edit : .reply, author: quote.author)
+                return .element(QuoteBlockLook.accessibility(quote, relation: relation, isTappable: false))
             } ?? .addsNothing("no quote")
         case .personTitle, .personTitleComposing:
-            .element(PersonTitleLook.accessibility)
+            // One button that reads the name then the line; the gallery's person is Ada Lovelace.
+            .element(PersonTitleLook.accessibility(name: "Ada Lovelace", hint: nil, isTappable: true))
         case .recordingBar:
             // A running time is read with the moment it's read at; its buttons read by their titles.
             .control(name: nil, target: ButtonChromeLook.labelAccessibility)
@@ -138,16 +141,13 @@ extension AccessibilityCoverageTests {
                 name: ActionTileLook.choiceAccessibility(chosen: Text(verbatim: "Headphones")),
                 target: ButtonChromeLook.labelAccessibility
             )
-        case .participantGridOneToOne, .participantGrid:
-            .control(
-                name: ParticipantGridLook.tileAccessibility(isFocused: false),
-                target: ButtonChromeLook.labelAccessibility
-            )
+        case .participantGridOneToOne:
+            // One to one, no tile takes a tap; your own tile in its corner offers its moves to the other corners.
+            .gesture(CornerSnap.accessibility(resting: .bottomTrailing, allowed: .all, layoutDirection: .leftToRight))
+        case .participantGrid:
+            .gesture(ParticipantGridLook.tileAccessibility(isFocused: false))
         case .participantGridFocused:
-            .control(
-                name: ParticipantGridLook.tileAccessibility(isFocused: true),
-                target: ButtonChromeLook.labelAccessibility
-            )
+            .gesture(ParticipantGridLook.tileAccessibility(isFocused: true))
         }
     }
 

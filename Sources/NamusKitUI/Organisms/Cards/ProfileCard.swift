@@ -5,13 +5,15 @@ import SwiftUI
 /// what's been checked, whether they're around and how far, their highlights, a line about them, their tags and a few
 /// facts.
 ///
-/// A tap on a photo's trailing half shows the next one and on its leading half the one before; a swipe is left to the
-/// deck around the card, such as a ``CardStack``, which decides what it means. A photo the person viewing may not see
-/// yet shows a lock over the preview the app made, never the photo. The details show as much as fits the card's
-/// height: the facts go first, then the tags and the line about the person, then the highlights, the presence and the
-/// distance, so the name and age always show; the whole profile, which "View profile" opens where the app gives the
-/// action, shows the rest. The distance shows in whole units with a floor (see ``DistanceText``), and the presence in
-/// a conversation's words: "Online", "Active today" or when the person was last seen.
+/// A tap on a photo's trailing half shows the next one and on its leading half the one before, a hidden photo's too; a
+/// swipe is left to the deck around the card, such as a ``CardStack``, which decides what it means. A photo the person
+/// viewing may not see yet shows a lock over the preview the app made, never the photo, and a profile with no photos
+/// shows a placeholder in their place. The photos keep at least three fifths of the card's height, or the share its
+/// ``ProfileCardTokens`` give, and the details show as much as fits the rest: the facts go first, then the tags and
+/// the line about the person, then the highlights, the presence and the distance, so the name and age always show,
+/// taking more of the height only where even they don't fit; the whole profile, which "View profile" opens where the
+/// app gives the action, shows the rest. The distance shows in whole units with a floor (see ``DistanceText``), and
+/// the presence in a conversation's words: "Online", "Active today" or when the person was last seen.
 ///
 /// ```swift
 /// CardStack(profiles, state: deck, directions: [.left: .pass, .right: .like]) { swipe in
@@ -25,14 +27,15 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// - States: photos visible or concealed, loading; with or without presence, distance, highlights, a headline, tags
-///   and facts; as much detail as fits.
+/// - States: photos visible or concealed, loading, or none; with or without presence, distance, highlights, a
+///   headline, tags and facts; as much detail as fits under the photos' share.
 /// - Interactions: a tap on a photo's half; "View profile".
 ///
 /// VoiceOver reads the card as one element: the name and age, what's been checked, the presence, the distance, the
 /// highlights, the line about the person, the tags and the facts, with "View profile" as its action; in a deck, the
 /// deck's actions join it. The photos are decoration to it, since the name says who. The card mirrors in
-/// right-to-left languages. Its padding and the space between its details come from ``ProfileCardTokens``.
+/// right-to-left languages. The photos' share, the padding and the space between the details come from
+/// ``ProfileCardTokens``.
 ///
 /// It draws no surface of its own: in a ``CardStack`` the deck draws each card on the theme's card surface, and
 /// elsewhere it goes on the card `surface(_:)`. It clips its photos to the card's corners.
@@ -72,19 +75,19 @@ public struct ProfileCard: View {
     /// The card.
     public var body: some View {
         let metrics = ProfileCardMetrics(theme.components.profileCard, in: theme)
-        VStack(spacing: 0) {
+        ProfileCardLayout(photoShare: metrics.photoShare) {
             ProfilePhotoGallery(profile.photos, selection: $photo, access: photoAccess)
                 // The deck around the card owns swipes: the photos page by taps on their halves.
                 .scrollDisabled(true)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
                 .viewAccessibility(ProfileCardLook.photosAccessibility)
+            // The fullest level that fits the height the photos leave.
             ViewThatFits(in: .vertical) {
                 ForEach(ProfileCardLook.Detail.allCases, id: \.self) { detail in
                     details(detail, metrics: metrics)
                 }
             }
-            .layoutPriority(1)
         }
         .clipShape(theme.corners.shape(for: .card))
         .viewAccessibility(ProfileCardLook.accessibility(canExpand: onExpand != nil)) { (_: ProfileCardAction) in
@@ -100,7 +103,7 @@ public struct ProfileCard: View {
         VStack(alignment: .leading, spacing: metrics.spacing) {
             nameLine
             if detail.showsPresence {
-                presenceLine
+                ProfilePresenceLine(profile: profile)
             }
             ForEach(Array(ProfileCardLook.shown(profile.highlights, limit: detail.highlightLimit).enumerated()),
                     id: \.offset) { _, highlight in
@@ -140,30 +143,6 @@ public struct ProfileCard: View {
                 }
                 .viewAccessibility(ProfileCardLook.expandButtonAccessibility)
             }
-        }
-    }
-
-    /// Whether the person is around, in words, and how far away they are.
-    @ViewBuilder private var presenceLine: some View {
-        let line = ProfileCardLook.presenceLine(profile.presence)
-        if line != nil || profile.distance != nil {
-            FlowStack(spacing: \.small) {
-                switch line {
-                case .online:
-                    HStack(spacing: theme.spacing.xxSmall) {
-                        IndicatorDot(tone: .success, size: .small)
-                        Text(KitWords.online)
-                    }
-                case .recentlyActive:
-                    Text(PersonTitleLook.activeTodayWords)
-                case .lastSeen(let date):
-                    TimestampText(date, style: .lastSeen)
-                case .composing, .subtitle, nil:
-                    EmptyView()
-                }
-                DistanceText(profile.distance)
-            }
-            .textRole(.secondary)
         }
     }
 

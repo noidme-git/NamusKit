@@ -18,7 +18,7 @@ enum CallControlsLook {
         case .answer: Face(title: KitWords.accept, systemImage: "phone.fill")
         case .decline: Face(title: KitWords.decline, systemImage: "phone.down.fill")
         case .end: Face(title: endWords, systemImage: "phone.down.fill")
-        case .mute: Face(title: KitWords.mute, systemImage: "mic.slash.fill")
+        case .mute: Face(title: muteWords, systemImage: "mic.slash.fill")
         case .speaker: Face(title: speakerWords, systemImage: "speaker.wave.2.fill")
         case .camera: Face(title: KitWords.camera, systemImage: "video.fill")
         case .flipCamera: Face(title: flipWords, systemImage: "arrow.triangle.2.circlepath.camera.fill")
@@ -65,10 +65,18 @@ enum CallControlsLook {
         }
     }
 
-    /// Whether the controls wait to hide: while they show on a call whose app gave `isShown`, and only while neither
-    /// VoiceOver nor Switch Control runs, which need them on screen to reach them.
-    static func waitsToHide(isShown: Bool?, assistiveTechnologyRuns: Bool) -> Bool {
-        isShown == true && !assistiveTechnologyRuns
+    /// Whether the controls wait to hide: while they show on a call whose app gave `isShown`, and only while nothing
+    /// holds them. VoiceOver and Switch Control hold them, which need them on screen to reach them; so does keyboard
+    /// focus on a tile, `isFocused`, which hiding would drop; and so does the audio menu while a person may be choosing
+    /// in it, `isChoosing`: the system doesn't say when a menu opens or closes, so while the speaker is the menu, the
+    /// controls stay.
+    static func waitsToHide(
+        isShown: Bool?,
+        assistiveTechnologyRuns: Bool,
+        isChoosing: Bool,
+        isFocused: Bool
+    ) -> Bool {
+        isShown == true && !assistiveTechnologyRuns && !isChoosing && !isFocused
     }
 
     /// Whether hidden controls show again: when VoiceOver or Switch Control runs.
@@ -86,6 +94,20 @@ enum CallControlsLook {
             comment: """
                 The word under a call's button that opens a menu of where its sound goes, such as the phone's \
                 earpiece, its loudspeaker or headphones, and VoiceOver's name for it.
+                """
+        )
+    }
+
+    /// "Mute", keyed as the call controls': the word under the toggle that turns a call's microphone off and on. The
+    /// kit's shared "Mute" silences a video or a conversation's notifications, which some languages say in other words.
+    static var muteWords: LocalizedStringResource {
+        LocalizedStringResource(
+            "call-controls.mute",
+            defaultValue: "Mute",
+            bundle: #bundle,
+            comment: """
+                The word under a call's toggle that turns the person's own microphone off and on, so the others on \
+                the call stop hearing them, and VoiceOver's name for it: the microphone, never the call's sound.
                 """
         )
     }
@@ -150,16 +172,24 @@ enum CallControlsLook {
     }
 }
 
-/// The space between a call's tiles and around them, from the tokens over the theme's.
+/// The space between a call's tiles, from the tokens over the theme's, and around them, from the theme's.
 struct CallControlsMetrics {
     /// The space between the tiles, across and down.
     let spacing: CGFloat
-    /// The space around the tiles, inside the scrim over a video.
-    let padding: CGFloat
+    /// The least space between the tiles of one row, which draws them closer before they wrap: the theme's extra
+    /// small space, or the spacing where that's less.
+    let minimumSpacing: CGFloat
+    /// The space at the row's sides, inside the scrim over a video: the theme's small space, so the row keeps most of
+    /// the width the screen gives it, inside the screen's own margins.
+    let sidePadding: CGFloat
+    /// The space above and below the tiles, inside the scrim over a video: the theme's large space.
+    let endPadding: CGFloat
 
     /// The metrics `tokens` give in `theme`.
     init(_ tokens: CallControlsTokens, in theme: ResolvedTheme) {
         spacing = TokenSafety.densityLength(tokens.spacing, otherwise: theme.spacing.large, in: theme)
-        padding = spacing
+        minimumSpacing = min(theme.spacing.xSmall, spacing)
+        sidePadding = theme.spacing.small
+        endPadding = theme.spacing.large
     }
 }
