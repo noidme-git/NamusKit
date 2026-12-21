@@ -332,6 +332,7 @@ extension WebsiteGalleryTests {
         "shop.categoryTile",
         "media.thumbnailStrip",
         "display.cartRowChoosing",
+        "display.cartRowSelectable",
         "shop.collectionCard"
     ]
 }

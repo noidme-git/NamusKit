@@ -316,6 +316,12 @@ extension AccessibilityCoverageTests {
         case .cartRowChoosing:
             // One button joining the row's words, selected while the line is chosen.
             .element(SelectableRowLook.accessibility(isSelecting: true, isSelected: true))
+        case .cartRowSelectable:
+            // A group, as in the cart, with its checkbox named by the line's title, selected while it's chosen.
+            .control(
+                name: CartRowLook.markAccessibility(title: DisplaySampleView.cartLine.title, isSelected: true),
+                target: ButtonChromeLook.labelAccessibility
+            )
         case .reviewRow, .reviewRowReported:
             // The rating, title, author, date and badge are one heading; the words, photos and buttons follow.
             .element(ReviewRowLook.headerAccessibility)
