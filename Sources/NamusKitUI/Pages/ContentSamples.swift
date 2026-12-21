@@ -44,7 +44,7 @@ struct ContentSampleView: View {
     static let shared: Set<String> = ["Jazz", "Travel"]
     static let ratingWords = ["Hated it", "Disliked it", "It was fine", "Liked it", "Loved it"]
         .map { Text(verbatim: $0) }
-    static let answer = "Start a return from your orders, within 7 days of delivery."
+    static let answer = "Yes, until it ships: open the order and choose Cancel."
     static let description = String(
         repeating: "Soft cotton, cut for an easy fit, with a pocket at the chest and a curved hem. ",
         count: 4
@@ -108,12 +108,12 @@ struct ContentSampleView: View {
             }
             .frame(width: Self.width)
         case .disclosureRow:
-            DisclosureRow(String("How do I return an item?")) {
+            DisclosureRow(String("Can I cancel after paying?")) {
                 Text(verbatim: Self.answer)
             }
             .frame(width: Self.width)
         case .disclosureRowExpanded:
-            DisclosureRow(String("How do I return an item?"), isExpanded: .constant(true)) {
+            DisclosureRow(String("Can I cancel after paying?"), isExpanded: .constant(true)) {
                 Text(verbatim: Self.answer)
             }
             .frame(width: Self.width)

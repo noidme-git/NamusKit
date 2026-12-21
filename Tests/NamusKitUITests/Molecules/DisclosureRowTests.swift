@@ -8,8 +8,8 @@ import Testing
 /// in its style reads alike, and that it dims while disabled.
 @MainActor
 struct DisclosureRowTests {
-    static let question = "How do I return an item?"
-    static let answer = "Start a return from your orders."
+    static let question = "Can I cancel after paying?"
+    static let answer = "Yes, until it ships."
 
     /// A row titled `title` over an answer, open where `isExpanded`.
     static func row(_ title: Text = Text(verbatim: question), isExpanded: Bool = false) -> some View {
@@ -167,7 +167,7 @@ struct DisclosureRowTests {
     @Test("The title wraps to as many lines as it needs, never cut")
     func wraps() throws {
         func height(repeating count: Int) throws -> Int {
-            let title = Text(verbatim: String(repeating: "How do I return an item I bought? ", count: count))
+            let title = Text(verbatim: String(repeating: "Can I cancel an order after paying for it? ", count: count))
             let row = Self.row(title).frame(width: 240)
             return try ComponentDirection.draw(row, in: .glass, direction: .leftToRight).height
         }

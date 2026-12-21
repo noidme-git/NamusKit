@@ -34,7 +34,7 @@ import SwiftUI
 /// shows with them, as it appears and as either changes. Never a date, a fee, a place or the app's words. Its countdown
 /// writes its own phases.
 ///
-/// Don't use it to ask for a place where none is set: that's ``LocationLine``, which opens the app's place picker.
+/// Don't use it to ask for a place where none is set: that's ``LocationLine``, which a person taps to choose one.
 /// Don't use it for a postal code's check, its facts and payment on delivery: that's ``DeliveryCheck``. To open the
 /// app's delivery details from it, put it in a button.
 ///

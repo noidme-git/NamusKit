@@ -1,10 +1,11 @@
 import Foundation
 
-/// Writes when something arrives, in the reader's calendar, for an app's own sentence: "today", "tomorrow", a weekday
-/// within six days, else a date, "Tue, 24 Dec"; and a range as its first and last day, "24 – 26 Dec".
+/// Writes the day or days something arrives on, in the reader's calendar, to go in a sentence of the app's: "today"
+/// or "tomorrow", the weekday's name for the five days after that, and a date from then on, "Tue, 24 Dec"; a range
+/// shows its first and last day, "24 – 26 Dec".
 ///
 /// A day is counted by the calendar, not by hours, so an arrival at half past midnight is "tomorrow" at half past
-/// eleven. Every word comes from the system's own date formats, in the reader's locale, so the kit adds none. A range
+/// eleven. Every word is the system's, from its date formats in the reader's locale; the kit brings none. A range
 /// within one day is that day, and a range over a year's end shows both years. The style writes the days as they are
 /// when it formats them: in a view, ``ArrivalText`` writes them again at each midnight.
 ///
@@ -18,8 +19,7 @@ import Foundation
 /// Where dates are compared side by side, give `namesDays: false`, and every day is its date with its weekday: "Thu,
 /// 24 Dec", "Thu, 24 – Sat, 26 Dec".
 public struct ArrivalFormatStyle: FormatStyle, Sendable {
-    /// Whether days near now are named, "today", "tomorrow" and a weekday within six days, rather than written as
-    /// dates.
+    /// Whether a day in the coming week is named, "today", "tomorrow" or its weekday, rather than written as a date.
     public var namesDays: Bool
     /// The locale whose words and date order are used.
     public var locale: Locale

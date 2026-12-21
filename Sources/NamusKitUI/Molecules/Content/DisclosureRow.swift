@@ -1,11 +1,12 @@
 import NamusKitCore
 import SwiftUI
 
-/// A row that opens to show its content and closes to hide it again: a question and its answer, a section of a menu.
+/// A row that opens to show its content and closes to hide it again, such as a common question over its reply, or a
+/// group of choices kept under one heading.
 ///
 /// ```swift
-/// DisclosureRow("How do I return an item?") {
-///     Text("Start a return from your orders, within 7 days of delivery.")
+/// DisclosureRow("Can I cancel after paying?") {
+///     Text("Yes, until it ships: open the order and choose Cancel.")
 /// }
 /// DisclosureRow(Text(section.title), isExpanded: $showsSection) { SectionItems(section) }
 /// ```
@@ -270,8 +271,8 @@ struct DisclosureRowEvents {
 #Preview("Disclosure row") {
     ThemesPreview {
         VStack(alignment: .leading, spacing: 0) {
-            DisclosureRow(String("How do I return an item?"), isExpanded: .constant(true)) {
-                Text(verbatim: "Start a return from your orders, within 7 days of delivery.")
+            DisclosureRow(String("Can I cancel after paying?"), isExpanded: .constant(true)) {
+                Text(verbatim: "Yes, until it ships: open the order and choose Cancel.")
             }
             DisclosureRow(String("When will my refund arrive?")) {
                 Text(verbatim: "Within 5 working days of the item reaching us.")

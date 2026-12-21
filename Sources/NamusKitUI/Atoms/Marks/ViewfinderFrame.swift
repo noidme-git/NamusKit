@@ -18,7 +18,7 @@ import SwiftUI
 ///
 /// - Made of: the corners of a rounded rectangle, stroked as wide as the theme's emphasized edge, in the ink the kit
 ///   draws over pictures.
-/// - Used by: an app's camera views, where it scans a code or finds objects.
+/// - Used by: an app's camera views, such as one reading a barcode or picking out things in the picture.
 public struct ViewfinderFrame: View {
     private let isChosen: Bool
     private let cornerLength: CGFloat?
