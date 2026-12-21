@@ -252,6 +252,7 @@ struct RequestsRow: View {
             date: request.date,
             detail: Text(verbatim: request.kind.words(received: request.isIncoming)),
             isNew: request.isNew,
+            sendTitle: Text(verbatim: request.kind.sendTitle),
             onOpen: open,
             perform: perform
         )

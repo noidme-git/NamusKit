@@ -113,6 +113,16 @@ enum PageChecks {
         return found
     }
 
+    /// Draws `drawn` again until `isDone`, letting the main actor run what the last action scheduled first, such as
+    /// a row's task performing the action a person chose: at most 20 turns, so a change that never comes fails the
+    /// test rather than holding it.
+    static func settle(_ drawn: DrawnAccessibility, until isDone: () -> Bool) async {
+        for _ in 0..<20 where !isDone() {
+            await Task.yield()
+            drawn.redraw()
+        }
+    }
+
     /// The text sizes every page is drawn at: the default, and the largest of the accessibility sizes.
     static let textSizes: [DynamicTypeSize] = [.large, .accessibility5]
 
