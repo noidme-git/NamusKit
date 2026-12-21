@@ -3,10 +3,11 @@ import SwiftUI
 
 /// How a celebration's words look, how it reads to VoiceOver, and what its actions do.
 enum CelebrationOverlayLook {
-    /// What asked for the second action: its button, or VoiceOver's escape.
+    /// What asked for the second action: its button, VoiceOver's escape, or the Escape key.
     enum Source: Sendable, CaseIterable {
         case button
         case escape
+        case keyboard
     }
 
     /// The action VoiceOver's escape runs: the second.
@@ -20,8 +21,9 @@ enum CelebrationOverlayLook {
     /// The line under the title: running text, in the colour of the surface under it.
     static let messageText = TextLook(.body, coloring: .inherited)
 
-    /// The overlay: a group whose parts keep their own elements, which VoiceOver stays inside while it shows, and
-    /// whose escape runs the second action where it `canEscape`; with one action, escape goes on to the screen.
+    /// The overlay: a group whose parts keep their own elements, marked modal, which keeps VoiceOver from the views
+    /// beside it in its container, and whose escape runs the second action where it `canEscape`; otherwise escape goes
+    /// on to the screen.
     static func accessibility(canEscape: Bool) -> ViewAccessibility {
         ViewAccessibility(
             element: .container,
@@ -45,6 +47,21 @@ enum CelebrationOverlayLook {
     static func secondary(_ action: BarAction, source: Source, events: CelebrationOverlayEvents) {
         events.secondaryTapped(source: source)
         action.perform()
+    }
+
+    /// Whether escape, VoiceOver's or the Escape key, runs `secondary`: there's one, and it can be taken now, as its
+    /// button can.
+    static func escapes(_ secondary: BarAction?) -> Bool {
+        secondary?.isEnabled == true
+    }
+
+    /// What escape asked for from `source` does: runs `secondary`, as ``secondary(_:source:events:)`` does, where it
+    /// ``escapes(_:)``, and says whether it did; where it doesn't, escape goes on to the view around the overlay.
+    @discardableResult
+    static func escape(_ secondary: BarAction?, source: Source, events: CelebrationOverlayEvents) -> Bool {
+        guard let secondary, escapes(secondary) else { return false }
+        Self.secondary(secondary, source: source, events: events)
+        return true
     }
 }
 
