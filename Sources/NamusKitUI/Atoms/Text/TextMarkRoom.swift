@@ -25,6 +25,10 @@ import SwiftUI
 /// - Made of: padding of ``Spacing/xxSmall``, grown by ``DynamicTypeGrowth/withText``.
 /// - Used by: ``ListRow``, ``SectionHeader``, ``ExpandableText``, ``FactRow``, ``Countdown``, ``StepProgress``,
 ///   ``StatusTimeline``, ``PriceLabel``, ``SortMenu``, ``RatingIndicator``, ``RangeSlider``, ``ChipGroup``,
+///   ``CallRow``, ``CooldownButton``, ``CouponField``, ``FacetSection``, ``FeatureRow``, ``FileCard``, ``Footnote``,
+///   ``FormField``, ``GatedContent``, ``LinkCard``, ``MediaThumbnail``, ``NumberPad``, ``OngoingBar``, ``PersonTitle``,
+///   ``QuoteBlock``, ``ReceiptRow``, ``RingGaugeStyle``, ``RingProgressViewStyle``, ``SelectionMarkToggleStyle``,
+///   ``SharedContactCard``, ``SponsoredMark``, ``ThreadRow``, ``VerificationBadge``,
 ///   ``SearchSuggestionRow``, ``TimestampLine``, ``CallHeader``, ``ActionTile``, ``CapacityGaugeStyle``,
 ///   ``QuotaMeter``, ``PollOptionRow``, ``ScaleIndicator``, ``PlaceRow``, ``DataTable``, ``ThemePicker``,
 ///   ``ChoiceGroup``, ``PriceBreakdown``, ``SwatchPicker``, ``FilterBar``, ``OptionSearchList``, ``NotificationRow``,
