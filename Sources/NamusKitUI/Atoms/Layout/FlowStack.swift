@@ -24,6 +24,7 @@ import SwiftUI
 /// - Made of: a SwiftUI `Layout`, spaced by the theme's spacing; the views are the caller's.
 /// - Used by: ``AddressCard``, ``CartRow``'s controls, ``CollectionCard``'s count,
 ///   ``ProviderCard``'s actions,
+///   ``DealCard``'s time to its start,
 ///   ``InstallmentPlanPicker``'s plan names, ``ProfileCard``'s
 ///   and ``ProfileTile``'s presence lines, ``QuestionAnswerRow``'s and ``ReviewRow``'s buttons, ``TagList``,
 ///   ``DeliveryPromiseLine``'s lines, and an app's chips, tags, swatches and filters.

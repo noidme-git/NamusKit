@@ -19,6 +19,8 @@ extension LogCoverageTests {
             .writes(.shipmentTimeline)
         case .ongoingBar, .ongoingBarStop:
             .writes(.ongoingBar)
+        case .dealCard, .dealCardUpcoming:
+            .writes(.dealCard)
         }
     }
 

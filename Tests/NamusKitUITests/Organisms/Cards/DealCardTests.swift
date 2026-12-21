@@ -1,0 +1,174 @@
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+/// A deal for a while, on a card: the product, its price, the time to its real start or end, and how much is claimed,
+/// each only as the app gives it, in the phase the moment puts it in.
+@MainActor
+struct DealCardTests {
+    typealias Written = LogCoverageTests.Written
+    private typealias Look = DealCardLook
+
+    static let now = Date(timeIntervalSinceReferenceDate: 820_000_000)
+    static let hour: TimeInterval = 3_600
+
+    static func product(stock: StockStatus = .inStock, isSponsored: Bool = false) -> ProductSummary {
+        ProductSummary(
+            id: "deal-kettle",
+            title: Text(verbatim: "Steel kettle, 1.5 L"),
+            price: Price(amount: 899, currencyCode: "INR"),
+            originalPrice: Price(amount: 1_499, currencyCode: "INR"),
+            stock: stock,
+            isSponsored: isSponsored
+        )
+    }
+
+    static let opening = DealCard.Opening(now.addingTimeInterval(2 * hour), label: Text(verbatim: "Starts in"))
+    static let claim = DealCard.Claim(0.62, label: Text(verbatim: "Claimed"))
+
+    static func face(
+        at moment: Date = now,
+        stock: StockStatus = .inStock,
+        opening: DealCard.Opening? = nil,
+        claim: DealCard.Claim? = claim,
+        isSponsored: Bool = false
+    ) -> some View {
+        DealCardFace(
+            product: product(stock: stock, isSponsored: isSponsored),
+            now: moment,
+            opening: opening,
+            ends: now.addingTimeInterval(5 * hour),
+            claim: claim
+        ) {}
+        .frame(width: 220)
+    }
+
+    @Test("Its phase is the moment's: before its start, live, almost gone from the app's stock, sold out, ended")
+    func phases() {
+        let ends = Self.now.addingTimeInterval(5 * Self.hour)
+        let opens = Self.now.addingTimeInterval(2 * Self.hour)
+        func phase(_ moment: Date, opens: Date? = nil, stock: StockStatus = .inStock) -> DealCardPhase {
+            Look.phase(at: moment, opens: opens, ends: ends, stock: stock)
+        }
+        #expect(phase(Self.now, opens: opens) == .upcoming)
+        #expect(phase(opens, opens: opens) == .live, "live from its start")
+        #expect(phase(Self.now) == .live)
+        #expect(phase(Self.now, stock: .limited(remaining: 3)) == .almostGone)
+        #expect(phase(Self.now, stock: .limited(remaining: 0)) == .soldOut, "none left is sold out")
+        #expect(phase(Self.now, stock: .outOfStock) == .soldOut)
+        #expect(phase(Self.now, stock: .unavailableHere) == .soldOut, "it can't be had here either")
+        #expect(phase(ends) == .ended, "ended at its end")
+        #expect(phase(ends, stock: .outOfStock) == .ended, "an ended deal says so, whatever is left")
+        #expect(phase(Self.now, opens: Self.now.addingTimeInterval(-Self.hour)) == .live, "a start passed is live")
+    }
+
+    @Test("It counts down only to the real start or the real end, and shows the claimed share only once it's open")
+    func whatEachPhaseShows() {
+        #expect(Look.countdown(in: .upcoming) == .toStart)
+        #expect(Look.countdown(in: .live) == .toEnd)
+        #expect(Look.countdown(in: .almostGone) == .toEnd)
+        #expect(Look.countdown(in: .ended) == .toEnd, "which says the kit's Ended")
+        #expect(Look.countdown(in: .soldOut) == nil, "nothing to hurry for")
+        #expect(!Look.showsClaim(in: .upcoming))
+        #expect(DealCardPhase.allCases.filter { $0 != .upcoming }.allSatisfy(Look.showsClaim(in:)))
+        #expect(Look.showsStock(in: .almostGone) && Look.showsStock(in: .soldOut))
+        #expect(!Look.showsStock(in: .live) && !Look.showsStock(in: .upcoming) && !Look.showsStock(in: .ended))
+    }
+
+    @Test("It redraws at its start and at its end, the moments its phase changes, and no other")
+    func schedule() {
+        let opens = Self.now.addingTimeInterval(2 * Self.hour)
+        let ends = Self.now.addingTimeInterval(5 * Self.hour)
+        let before = Array(Look.schedule(opens: opens, ends: ends).entries(from: Self.now, mode: .normal))
+        #expect(before == [Self.now, opens, ends])
+        let live = Array(Look.schedule(opens: opens, ends: ends).entries(from: opens, mode: .normal))
+        #expect(live == [opens, ends])
+        let over = Array(Look.schedule(opens: nil, ends: ends).entries(from: ends, mode: .normal))
+        #expect(over == [ends])
+    }
+
+    @Test("Opening it writes the product redacted, then runs the app's action; its phase is written at debug")
+    func logs() {
+        let log = ComponentLog()
+        let events = DealCardEvents(log: log.log)
+        var opened = 0
+        Look.open("deal-kettle", events: events) { opened += 1 }
+        events.phaseChanged(.almostGone)
+        #expect(opened == 1)
+        #expect(log.written == [
+            Written(.info, "opened item=<redacted>"), Written(.debug, "phaseChanged phase=almostGone")
+        ])
+        #expect(!log.sink.entries.contains { $0.message.contains("deal-kettle") })
+    }
+
+    @Test("Drawn, it writes its phase as it appears")
+    func phaseWrittenOnAppear() {
+        let log = ComponentLog()
+        _ = AppliedAccessibilityReading.values(in: Self.face(stock: .limited(remaining: 2)).log(log.log))
+        #expect(log.written.contains(Written(.debug, "appeared phase=almostGone")))
+    }
+
+    @Test("Drawn, it reads a countdown while it runs and none once it's sold out; its photo is left out")
+    func drawn() {
+        let live = AppliedAccessibilityReading.values(in: Self.face())
+        #expect(live.contains(Look.photoAccessibility))
+        #expect(live.contains { $0.label.words?.english == "Time left" }, "the countdown")
+        let soldOut = AppliedAccessibilityReading.values(in: Self.face(stock: .outOfStock))
+        #expect(!soldOut.contains { $0.label.words?.english == "Time left" })
+    }
+
+    @Test("Before its start, the time to it is read by the app's words for the wait, never as time left")
+    func upcomingReadsTheAppsWords() {
+        let upcoming = AppliedAccessibilityReading.values(in: Self.face(opening: Self.opening))
+        #expect(upcoming.contains(Look.startAccessibility(Text(verbatim: "Starts in"))))
+        #expect(!upcoming.contains { $0.label.words?.english == "Ended" }, "it never shows an end it hasn't reached")
+        #expect(Look.shownShare(0.629) == 0.62, "a share is rounded down")
+        #expect(Look.shownShare(1.4) == 1 && Look.shownShare(-1) == 0 && Look.shownShare(.nan) == 0)
+    }
+
+    @Test("A sponsored deal is always labelled")
+    func sponsored() {
+        let sponsored = AppliedAccessibilityReading.values(in: Self.face(isSponsored: true))
+        let plain = AppliedAccessibilityReading.values(in: Self.face())
+        #expect(sponsored.count > plain.count, "the sponsored mark")
+    }
+
+    @Test(
+        "It draws whole in every theme, in either direction, in each phase",
+        arguments: Theme.Family.allCases, ComponentDirection.directions
+    )
+    func directions(family: Theme.Family, direction: LayoutDirection) throws {
+        let cards = HStack(alignment: .top, spacing: 8) {
+            Self.face(opening: Self.opening)
+            Self.face(stock: .limited(remaining: 3))
+            Self.face(at: Self.now.addingTimeInterval(6 * Self.hour))
+        }
+        .padding(20)
+        try ComponentDirection.expectDraws(cards, width: 716, height: 400, family: family, direction: direction)
+    }
+
+    @Test("At the largest text size it stays inside a narrow phone", arguments: ScriptRenderingTests.textSizes)
+    func largest(textSize: DynamicTypeSize) throws {
+        try ComponentScripts.expectInside(
+            DealCard(Self.product(stock: .limited(remaining: 3)), ends: Self.now, claimed: Self.claim) {},
+            textSize: textSize,
+            width: ComponentScripts.narrowWidth
+        )
+    }
+
+    @Test(
+        "Its title and its words in each script show whole on a narrow phone, at the default size and the largest",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
+            DealCardFace(
+                product: ProductSummary(id: "s", title: title, price: nil, isSponsored: false),
+                now: Self.now,
+                opening: DealCard.Opening(Self.now.addingTimeInterval(Self.hour), label: Text(verbatim: sample.label)),
+                ends: Self.now.addingTimeInterval(2 * Self.hour),
+                claim: nil
+            ) {}
+        }
+    }
+}

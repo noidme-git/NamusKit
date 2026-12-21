@@ -339,6 +339,7 @@ extension LogCoverageTests {
         case .addressForm: driveAddressForm(log)
         case .reviewComposer: driveReviewComposer(log)
         case .providerCard: driveProviderCard(log)
+        case .dealCard: driveDealCard(log)
         case .listTemplate: driveListTemplate(log)
         case .gridTemplate: driveGridTemplate(log)
         case .detailTemplate: driveDetailTemplate(log)

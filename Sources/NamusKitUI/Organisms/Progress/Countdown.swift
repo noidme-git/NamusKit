@@ -28,7 +28,7 @@ import SwiftUI
 ///
 /// - Made of: an ``Icon`` in the phase's colour, and the face ``CountdownText`` draws, at the moments the same schedule
 ///   gives, so the two count and read alike, inside room for script marks.
-/// - Used by: an app's deals, auctions and expiring requests.
+/// - Used by: ``DealCard``, and an app's deals, auctions and expiring requests.
 public struct Countdown: View {
     private let end: Date
     private let warning: TimeInterval
@@ -101,13 +101,19 @@ enum CountdownLook {
                 comment: "What VoiceOver says once, when a countdown to a deal or an auction has little time left."
             )
         case .ended:
-            LocalizedStringResource(
-                "countdown.ended",
-                defaultValue: "Ended",
-                bundle: #bundle,
-                comment: "What VoiceOver says once, when a countdown to a deal or an auction runs out."
-            )
+            endedWords
         }
+    }
+
+    /// "Ended": what VoiceOver says once a countdown to a deal or an auction runs out, and what ``DealCard`` shows once
+    /// its deal has, so the two say it alike.
+    static var endedWords: LocalizedStringResource {
+        LocalizedStringResource(
+            "countdown.ended",
+            defaultValue: "Ended",
+            bundle: #bundle,
+            comment: "What VoiceOver says once, when a countdown to a deal or an auction runs out."
+        )
     }
 
     /// Announces through `announcer` that the countdown moved to `phase`, in `locale`, which VoiceOver says if it's

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The samples of the components that show where something is: pages, deadlines, steps and histories, and the bar for
-/// something still going on, such as a call.
+/// The samples of the components that show where something is: pages, deadlines, steps and histories, the bar for
+/// something still going on, such as a call, and a deal's card while it runs and before it opens.
 enum ProgressSample: String, CaseIterable {
     case pageIndicator
     case pageIndicatorWindowed
@@ -17,6 +17,8 @@ enum ProgressSample: String, CaseIterable {
     case shipmentTimelineDelivered
     case ongoingBar
     case ongoingBarStop
+    case dealCard
+    case dealCardUpcoming
 }
 
 /// One of the progress samples, drawn with the theme above it.
@@ -86,8 +88,29 @@ struct ProgressSampleView: View {
                 stop: BarAction(String("Stop sharing"), systemImage: "stop.fill", role: .destructive) {}
             ) {}
             .frame(width: Self.width)
+        case .dealCard:
+            DealSample(opensIn: nil)
+                .frame(width: Self.cardWidth)
+                .imageLoader(loader)
+        case .dealCardUpcoming:
+            DealSample(opensIn: 2 * 60 * 60)
+                .frame(width: Self.cardWidth)
+                .imageLoader(loader)
         }
     }
+
+    private static let cardWidth: CGFloat = 180
+
+    /// A kettle on a deal, half its price, with three left.
+    static let kettle = ProductSummary(
+        id: "sample-kettle",
+        title: Text(verbatim: "Steel kettle, 1.5 L"),
+        image: ImageReference(id: "sample-photo", accessibilityLabel: Text(verbatim: "Steel kettle")),
+        price: Price(amount: 899, currencyCode: "INR"),
+        originalPrice: Price(amount: 1_799, currencyCode: "INR"),
+        stock: .limited(remaining: 3),
+        isSponsored: false
+    )
 
     /// A checkout's steps: at the address, or with its payment failed.
     static func checkout(failing: Bool) -> [ProgressStep] {
@@ -142,6 +165,24 @@ struct ProgressSampleView: View {
             ),
             ProgressStep(id: "delivered", title: Text(verbatim: "Delivered"), status: .upcoming)
         ]
+    }
+}
+
+/// A deal on the kettle, fixed when it first appears so it counts down rather than starting again at each update: live
+/// for three hours with most of it claimed, or opening after `opensIn` seconds.
+private struct DealSample: View {
+    let opensIn: TimeInterval?
+
+    @State private var start = Date.now
+
+    var body: some View {
+        let opens = opensIn.map { start.addingTimeInterval($0) }
+        DealCard(
+            ProgressSampleView.kettle,
+            opening: opens.map { DealCard.Opening($0, label: Text(verbatim: "Starts in")) },
+            ends: (opens ?? start).addingTimeInterval(3 * 60 * 60),
+            claimed: DealCard.Claim(0.8, label: Text(verbatim: "Claimed"))
+        ) {}
     }
 }
 

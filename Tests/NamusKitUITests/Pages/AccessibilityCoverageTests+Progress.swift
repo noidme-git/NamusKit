@@ -53,6 +53,20 @@ extension AccessibilityCoverageTests {
         case .ongoingBarStop:
             // The stop button reads by its title, as any icon button does.
             ongoingBar("Sharing your location", time: nil)
+        case .dealCard, .dealCardUpcoming:
+            dealReading(of: sample)
+        }
+    }
+
+    /// What VoiceOver gets from one of the deal samples.
+    private static func dealReading(of sample: ProgressSample) -> Reading {
+        switch sample {
+        case .dealCardUpcoming:
+            // The time to the start is named by the app's words for the wait.
+            .element(DealCardLook.startAccessibility(Text(verbatim: "Starts in")))
+        default:
+            // One button, read by its words in the order drawn: its photo left out, its countdown "Time left".
+            .control(name: nil, target: ButtonChromeLook.labelAccessibility)
         }
     }
 

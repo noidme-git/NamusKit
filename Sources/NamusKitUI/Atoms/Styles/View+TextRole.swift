@@ -19,6 +19,7 @@ extension View {
     ///   ``AddressForm``'s labels,
     ///   ``ReviewComposer``'s labels,
     ///   ``ProviderCard``,
+    ///   ``DealCard``,
     ///   ``AnswerCard``, ``Bubble``, ``CallHeader``, ``CallRow``, ``CartRow``, ``ChipGroup``,
     ///   ``CategoryTile``,
     ///   ``ChoiceGroup``, ``CodeGroupsText``, ``CompletenessCard``, ``Composer``, ``CouponField``, ``DataTable``,

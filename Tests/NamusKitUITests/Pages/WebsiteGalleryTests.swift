@@ -337,7 +337,8 @@ extension WebsiteGalleryTests {
         "media.thumbnailStrip",
         "display.cartRowChoosing",
         "display.collectionCard",
-        "people.providerCard"
+        "people.providerCard",
+        "progress.dealCard", "progress.dealCardUpcoming"
     ]
 }
 #endif

@@ -295,6 +295,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case reviewComposer
     /// ``ProviderCard``: each of the app's actions chosen, by its place.
     case providerCard
+    /// ``DealCard``: opened, and its phase as it changes.
+    case dealCard
     /// ``ListTemplate``: its phase, a failure shown, pulls and requests for more, and how many rows it shows.
     case listTemplate
     /// ``GridTemplate``: its phase, a failure shown, pulls and requests for more, and how many columns it lays out.
@@ -480,6 +482,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .addressForm: AddressFormEvents.category
         case .reviewComposer: ReviewComposerEvents.category
         case .providerCard: ProviderCardEvents.category
+        case .dealCard: DealCardEvents.category
         case .listTemplate: ListTemplateEvents.category
         case .gridTemplate: GridTemplateEvents.category
         case .detailTemplate: DetailTemplateEvents.category

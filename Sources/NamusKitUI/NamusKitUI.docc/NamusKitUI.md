@@ -663,6 +663,9 @@ it's made of and what uses it.
 - ``CollectionCard``
 - ``ProductDeclarations``
 - ``ProductDeclarations/Declaration``
+- ``DealCard``
+- ``DealCard/Opening``
+- ``DealCard/Claim``
 
 ### Organisms: profiles and requests
 
