@@ -76,9 +76,10 @@ A ``Price`` is any amount of money: a `Decimal` amount with an ISO 4217 currency
 `Double`, and the views format it in the person's locale. An amount that came through a `Double` anyway, such as
 `Decimal(19.99)`, which is 19.98999999999999488, shows the digits it was written with, $19.99. The one thing the kit
 works out about money is the discount a badge shows, with ``Price/discountFraction(from:)``: rounded down to a whole
-percent, so a badge never promises more than the real saving, and hidden under 1%. A range facet's numbers are
-`Decimal`s too, snapped onto the facet's steps, so a price filter holds exactly the amounts the person saw. An
-``InstallmentPlan`` takes its payments at any interval, monthly by default.
+percent, so a badge never promises more than the real saving, and hidden under 1%. A ``VariantDimension/Option``
+that costs other than its product carries its own price, and its own discount works out the same way. A range facet's
+numbers are `Decimal`s too, snapped onto the facet's steps, so a price filter holds exactly the amounts the person saw.
+An ``InstallmentPlan`` takes its payments at any interval, monthly by default.
 
 ### Images
 
