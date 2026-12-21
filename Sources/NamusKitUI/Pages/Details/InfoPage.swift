@@ -2,15 +2,14 @@ import SwiftUI
 
 /// A conversation's info: the person's or group's picture and name, a person's number to copy or a group's size, a
 /// voice and a video call, their own line or what the group is for, a switch that mutes the conversation, a group's
-/// members with its admins marked, and Block, Unblock or Exit Group last. Block and Exit Group ask first; a blocked
-/// person can't be called, and their info says how to take it back.
+/// members with its admins marked, and Block, Unblock or Exit Group last. Block and Exit Group ask first; Unblock
+/// doesn't. A blocked person can't be called, and their info offers Unblock; a group the person left can't be called,
+/// and offers nothing more.
 ///
-/// It fills the info template with an ``Avatar``, a ``CopyableText``, ``ActionTile``s, `Section`s of rows and
-/// ``ListRow``s, a destructive button, and an ``EmptyState`` for a failure.
+/// It fills the info template with an ``Avatar`` with its `photo(_:)`, a ``CopyableText``, ``ActionTile``s,
+/// `Section`s of rows and ``ListRow``s, a destructive button, and an ``EmptyState`` for a failure.
 struct InfoPage: View {
     @State private var info: ChatInfo
-    /// Whether the destructive button is asking before it blocks or leaves.
-    @State private var isConfirming = false
     /// The call the person started from the info; nil while they haven't.
     @State private var call: StartedCall?
 
@@ -22,8 +21,10 @@ struct InfoPage: View {
         _info = State(initialValue: ChatInfo(state))
     }
 
-    /// The info of the conversation with `subject`, as its conversation or the calls list opens it, or as the
-    /// conversation under a call made small opens it where `isInCall`.
+    /// The info of the conversation with `subject`, as its conversation or the calls list opens it, offering no call
+    /// where `isInCall`, as a conversation holding its call opens it. The values seed the page once, as it opens: from
+    /// then on the page keeps the info, and later values are never read; a parent whose call ends opens the info
+    /// afresh.
     init(subject: SampleChatSubject, isInCall: Bool = false) {
         _info = State(initialValue: ChatInfo(subject: subject, isInCall: isInCall))
     }
@@ -33,6 +34,7 @@ struct InfoPage: View {
             sections
         } photo: {
             Avatar(info.title, colorSeed: info.subject.id, size: .extraLarge)
+                .photo(info.photo)
         } identifier: {
             if let number = info.identifier {
                 CopyableText(number, label: Text(verbatim: "Phone number"))
@@ -43,13 +45,9 @@ struct InfoPage: View {
             ActionTile(Text(verbatim: "Video"), systemImage: "video.fill") { call = .video }
                 .disabled(!info.canCall)
         } destructive: {
-            if !info.hasLeft {
-                Button(String(info.destructiveTitle), role: info.asksFirst ? .destructive : nil) {
-                    if info.asksFirst {
-                        isConfirming = true
-                    } else {
-                        info.toggleBlock()
-                    }
+            if let title = info.destructiveTitle {
+                Button(title, role: info.asksFirst ? .destructive : nil) {
+                    info.pressDestructive()
                 }
             }
         } failure: {
@@ -63,11 +61,11 @@ struct InfoPage: View {
         .navigationDestination(item: $call) { call in
             CallPage(calling: info.subject, hasVideo: call == .video)
         }
-        .confirmationDialog(Text(verbatim: question), isPresented: $isConfirming, titleVisibility: .visible) {
+        .confirmationDialog(Text(verbatim: question), isPresented: isConfirming, titleVisibility: .visible) {
             Button(String(info.subject.isGroup ? "Exit Group" : "Block"), role: .destructive) {
                 confirm()
             }
-            Button(String("Cancel"), role: .cancel) {}
+            Button(String("Cancel"), role: .cancel) { info.cancelConfirming() }
         } message: {
             Text(verbatim: warning)
         }
@@ -93,6 +91,7 @@ struct InfoPage: View {
                 ForEach(info.members) { member in
                     ListRow(String(member.name), subtitle: member.about.map { Text(verbatim: $0) }) {
                         Avatar(member.name, colorSeed: member.id, size: .small)
+                            .photo(member.photo)
                     } trailing: {
                         if member.isAdmin {
                             Text(verbatim: "Group admin")
@@ -101,6 +100,16 @@ struct InfoPage: View {
                 }
             } header: {
                 Text(verbatim: "\(info.members.count) members")
+            }
+        }
+    }
+
+    /// Whether the destructive button is asking first, as the info keeps it: the question closing any way keeps
+    /// things as they are.
+    private var isConfirming: Binding<Bool> {
+        Binding { info.isConfirming } set: { isAsking in
+            if !isAsking, info.isConfirming {
+                info.cancelConfirming()
             }
         }
     }
@@ -119,11 +128,9 @@ struct InfoPage: View {
 
     /// Blocks the person, or leaves the group and goes back.
     private func confirm() {
-        if info.subject.isGroup {
-            info.leave()
+        info.confirm()
+        if info.hasLeft {
             dismiss()
-        } else {
-            info.toggleBlock()
         }
     }
 }

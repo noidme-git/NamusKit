@@ -148,7 +148,7 @@ and the calls list calls back and opens the same info. They hold to how people e
 - A stranger's conversation warns before anything is shared, and a group only its admins write to says why.
 - A call shows only the controls that work in its phase, says when the link is weak, and once made small stays one
   tap from full and one from ending; the conversation under it starts no second call.
-- A blocked person can't be called from their info, and their info says how to take it back.
+- A blocked person can't be called from their info, and their info offers Unblock.
 - A photo or a video opens the conversation's photos and videos full screen, at the one tapped; a photo seen once
   shows alone, once. A protected photo can't be saved or sent on, Delete asks first and names what goes, and Reply
   goes back to the conversation.
