@@ -20,6 +20,7 @@ enum MediaSample: String, CaseIterable {
     case mediaControlsFailed
     case zoomableImage
     case productGallery
+    case turntable
     case mediaViewer
     case mediaViewerViewOnce
     case mediaMosaic
@@ -74,6 +75,11 @@ struct MediaSampleView: View {
         case .productGallery:
             ProductGallery(Self.galleryItems, selection: .constant(0)) { _ in }
                 .frame(width: Self.width, height: Self.width * 4 / 3)
+        case .turntable:
+            // The item's photos every 45 degrees round it; a drag turns it.
+            Turntable(frames: Self.turntableFrames, label: Text(verbatim: "360-degree view of the shoe"))
+                .frame(width: Self.width, height: Self.width)
+                .imageLoader(SampleImageLoader())
         case .mediaViewer:
             MediaViewer(Self.viewerItems, selection: .constant(0), actions: Self.viewerActions) {}
                 .frame(width: Self.width, height: Self.width * 16 / 9)
@@ -104,6 +110,8 @@ struct MediaSampleView: View {
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
     private static let pageNames = ["Front", "Side", "Back"].map(MediaSamplePage.init)
     static let photo = ImageReference(id: "sample-photo", accessibilityLabel: Text(verbatim: "A beach at dusk"))
+    /// A turntable's frames, one every 45 degrees.
+    private static let turntableFrames = (0..<8).map { ImageReference(id: "sample-turntable-\($0)") }
     private static let video = GalleryItem.Kind.video(length: .seconds(42))
     /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the dated samples draw the same each time.
     private static let moment = Date(timeIntervalSince1970: 1_796_000_000)

@@ -115,6 +115,8 @@ extension AccessibilityCoverageTests {
         case .productGallery:
             // The pages are a group named Photos, as a carousel's; each small picture under them is its own button.
             .element(CarouselLook.accessibility(title: Text(KitWords.photos)))
+        case .turntable:
+            turntableReading
         case .mediaMosaic, .mediaMosaicThree:
             // A group named by the album, "6 photos and videos"; in it each tile's own button, then "2 more".
             .element(MediaMosaicLook.accessibility(MediaSampleView.album(sample == .mediaMosaic ? 6 : 3)))
@@ -140,6 +142,15 @@ extension AccessibilityCoverageTests {
                 )
             )
         }
+    }
+
+    /// A turntable: one image named by the app, In progress while its frames load, then adjustable by its angle.
+    static var turntableReading: Reading {
+        .element(TurntableLook.accessibility(
+            label: Text(verbatim: "360-degree view of the shoe"),
+            load: .loading(loaded: 0),
+            angle: "0°"
+        ))
     }
 
     /// What VoiceOver gets from one of the media thumbnail samples: one button, or once a view-once item is opened, an

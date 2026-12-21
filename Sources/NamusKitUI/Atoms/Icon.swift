@@ -31,6 +31,7 @@ import SwiftUI
 ///   ``LocationLine``,
 ///   ``DisclosureRowStyle``,
 ///   ``BundlePicker``'s strip, ``GeneratedAnswerCard``'s disclosure,
+///   ``Turntable``'s 360° symbol,
 ///   ``PromotionTile``,
 ///   ``DeliveryPromiseLine``,
 ///   ``MediaThumbnail``, ``MediaViewer``, ``OngoingBar``, ``OutcomeTemplate``, ``ParticipantTile``,

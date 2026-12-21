@@ -39,7 +39,8 @@ import SwiftUI
 ///   in a text role, with ``TextMarkRoom`` below it.
 /// - Used by: ``HoldToConfirmButton``'s ring; ``ShutterButton``'s recording, round the button; ``SwipeActionBar``'s
 ///   timed effects, round their buttons; ``ActionTile``'s progress, round its symbol; ``SearchField``,
-///   ``MediaControls``, ``MediaGrid`` while it loads more, ``TransferOverlay`` and ``VoiceClipPlayer``; how long is
+///   ``MediaControls``, ``MediaGrid`` while it loads more, ``TransferOverlay`` and ``VoiceClipPlayer``;
+///   ``Turntable`` while its frames load; how long is
 ///   left of a hold, beside `holdAction(duration:progress:label:perform:)`; and an app's photo and file transfers.
 public struct RingProgressViewStyle: ProgressViewStyle {
     private let tone: Tone

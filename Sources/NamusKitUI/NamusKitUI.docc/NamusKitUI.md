@@ -609,6 +609,7 @@ it's made of and what uses it.
 - ``ZoomableImage``
 - ``SwiftUI/View/onZoomChange(_:)``
 - ``ProductGallery``
+- ``Turntable``
 - ``MediaViewer``
 - ``MediaViewerAction``
 - ``MediaMosaic``

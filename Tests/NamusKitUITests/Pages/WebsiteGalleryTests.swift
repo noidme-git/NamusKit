@@ -317,6 +317,7 @@ extension WebsiteGalleryTests {
         "media.mediaControlsFailed", "media.mediaMosaic", "media.mediaMosaicThree",
         "media.mediaThumbnail", "media.mediaThumbnailMoving", "media.mediaThumbnailOpened", "media.mediaThumbnailVideo",
         "media.mediaThumbnailViewOnce", "media.zoomableImage",
+        "media.turntable",
         "media.mediaViewer", "media.mediaViewerViewOnce",
         "setting.themePicker", "setting.themePickerDark",
         "profile.requestActionBarNotSent", "profile.requestActionBarReceived", "profile.requestActionBarSent",

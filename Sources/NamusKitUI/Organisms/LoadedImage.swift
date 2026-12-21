@@ -46,6 +46,7 @@ import SwiftUI
 ///   ``MediaViewer``,
 ///   ``PhotoSlotGrid``,
 ///   ``BundlePicker``'s strip,
+///   ``Turntable``'s first frame after a failure,
 ///   ``ProfilePhotoGallery``, ``ProfileTile``, ``QuoteBlock``, ``ReviewRow``, ``ShipmentTimeline``'s
 ///   items, ``SwatchPicker``'s image swatches,
 ///   ``ThumbnailStrip``,

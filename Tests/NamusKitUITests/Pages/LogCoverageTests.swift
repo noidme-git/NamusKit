@@ -298,6 +298,7 @@ extension LogCoverageTests {
         case .variantPicker: driveVariantPicker(log)
         case .deliveryCheck: driveDeliveryCheck(log)
         case .productGallery: driveProductGallery(log)
+        case .turntable: driveTurntable(log)
         case .reviewRow: driveReviewRow(log)
         case .cardStack: driveCardStack(log)
         case .quoteBar: driveQuoteBar(log)

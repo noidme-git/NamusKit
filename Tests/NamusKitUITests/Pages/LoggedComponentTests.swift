@@ -207,6 +207,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case deliveryCheck
     /// ``ProductGallery``: small pictures tapped, videos asked for, and the photos shown full screen and closed.
     case productGallery
+    /// ``Turntable``: its frames loaded, by the band of their count, and each turn, once for each drag or swipe.
+    case turntable
     /// ``ReviewRow``: Helpful turned on and off, photos opened, videos asked for and reports, with the review redacted.
     case reviewRow
     /// ``CardStack``: each swipe and undo, with how and the card redacted, a drag's start, arming and return, asks for
@@ -443,6 +445,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .variantPicker: VariantPickerEvents.category
         case .deliveryCheck: DeliveryCheckEvents.category
         case .productGallery: ProductGalleryEvents.category
+        case .turntable: TurntableEvents.category
         case .reviewRow: ReviewRowEvents.category
         case .cardStack: CardStackEvents.category
         case .quoteBar: QuoteBarEvents.category
