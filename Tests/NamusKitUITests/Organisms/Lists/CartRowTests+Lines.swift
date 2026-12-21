@@ -3,8 +3,9 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// What a line says besides its name, options and price, where the app gives it: its marks after its name. Each is
-/// drawn among the row's words, from the leading edge, so VoiceOver reads it in the order drawn.
+/// What a line says besides its name, options and price, where the app gives it: its marks after its name, and who
+/// provides it under its options. Each is drawn among the row's words, from the leading edge, so VoiceOver reads it in
+/// the order drawn.
 extension CartRowTests {
     /// A part of what a line says that the app gives, drawn only where it does.
     enum Said: String, CaseIterable, Sendable {
@@ -121,5 +122,25 @@ extension CartRowTests {
     @Test("A line's marks show in the cart, saved for later and among an order's lines")
     func marksInEveryForm() throws {
         #expect(try Self.formsDrawingRed(Self.saying(Self.red, as: .marks)) == [true, true, true])
+    }
+
+    // MARK: - Who provides it (X43)
+
+    @Test(
+        "Who provides the line shows under its options, from the leading edge, in either direction",
+        arguments: ComponentDirection.directions
+    )
+    func providerUnderOptions(direction: LayoutDirection) throws {
+        var line = Self.saying(Self.red, as: .provider)
+        line.details = Self.blue
+        for family in [Theme.Family.solid, .outlined] {
+            let provider = try Self.redAgainstBlue(in: Self.inCart(line), family: family, direction: direction)
+            #expect(provider == .below(.leading), "\(family), \(direction): \(provider)")
+        }
+    }
+
+    @Test("Who provides the line shows in the cart, saved for later and among an order's lines")
+    func providerInEveryForm() throws {
+        #expect(try Self.formsDrawingRed(Self.saying(Self.red, as: .provider)) == [true, true, true])
     }
 }

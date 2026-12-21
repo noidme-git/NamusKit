@@ -4,9 +4,9 @@ import SwiftUI
 /// one element of words.
 ///
 /// The name; the line's marks, in the app's order, wrapping as they need; the options, unless their chip shows them;
-/// the price; the stock where it isn't plainly in stock; how the price changed since the line was added; and, among an
-/// order's lines, why the line can't be chosen. Each shows only where the app gives it. Among an order's lines, which
-/// say nothing about buying, the stock and the price's change stay out.
+/// who provides it; the price; the stock where it isn't plainly in stock; how the price changed since the line was
+/// added; and, among an order's lines, why the line can't be chosen. Each shows only where the app gives it. Among an
+/// order's lines, which say nothing about buying, the stock and the price's change stay out.
 ///
 /// None of its parts is an element or an action of its own, and none writes to the log.
 struct CartRowWords: View {
@@ -43,6 +43,11 @@ struct CartRowWords: View {
                 details
                     .textRole(.secondary)
                     .lineLimit(theme.labelLineLimit)
+            }
+            if let provider = line.provider {
+                provider
+                    .textRole(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if let price = line.price {
                 PriceLabel(price, original: line.originalPrice)
