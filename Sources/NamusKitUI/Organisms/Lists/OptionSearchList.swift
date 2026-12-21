@@ -24,12 +24,19 @@ import SwiftUI
 /// }, selection: $motherTongues, limit: 5)
 /// ```
 ///
+/// Where the options have a ``FilterFacet/OptionGroup``, such as the countries under each letter, the list shows each
+/// group under its heading, on a card of its own, in the app's order, and a search keeps the groups of what it finds.
+/// Where two or more groups have an index title, an index of them runs down the trailing edge: a tap or a drag on it
+/// jumps to a group. VoiceOver reads each heading as a heading, and the index as one adjustable element, "Index",
+/// that jumps a group at each swipe. A jump is written at debug, with its place in the index.
+///
 /// It fills the space it's given, such as a sheet: the title and the search stay at its top while the rows scroll
 /// under them, and every part starts at the leading edge, so it mirrors in right-to-left languages.
 ///
 /// - States: none, one or several chosen; one that stands alone chosen; searching; nothing found; at the limit;
-///   unavailable options.
-/// - Interactions: typing in the search; a tap on a row chooses or clears it; "Clear all".
+///   unavailable options; in groups, with an index or without.
+/// - Interactions: typing in the search; a tap on a row chooses or clears it; "Clear all"; a tap or a drag on the
+///   index.
 ///
 /// VoiceOver reads the list as a container named by its title, with how many are chosen, such as "3 chosen", where
 /// several may be with no limit, then the count and "Clear all", the search, and each row as one button, its words
@@ -49,7 +56,8 @@ import SwiftUI
 /// people: that's a ``PeoplePicker``, which searches and chooses the same way, and shows faces and who's chosen.
 ///
 /// - Made of: the kit's one list people search, as ``PeoplePicker`` is: a ``SearchField``; a ``ChoiceRow`` for each
-///   option shown, between ``Separator``s on the card `surface(_:)`; an ``EmptyState`` where nothing is found; and
+///   option shown, between ``Separator``s on the card `surface(_:)`, a card for each group under its
+///   ``SectionHeader``, with an index of words in the accent's colour; an ``EmptyState`` where nothing is found; and
 ///   above them the title and the count in text roles, with a ``TextMarkRoom``, and "Clear all" in the
 ///   ``TextButtonStyle``.
 /// - Used by: ``FacetSection``, and an app's filters, preferences and pickers of long lists, such as communities,

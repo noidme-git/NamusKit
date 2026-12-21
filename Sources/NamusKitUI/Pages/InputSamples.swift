@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The samples of the components people choose and adjust with: the quantity stepper, the range slider, the chip group,
 /// the filter token, the sort menu, a poll's options, suggestion chips, the hold-to-confirm button, the lists people
-/// choose from and a filter's sections.
+/// choose from, a filter's sections and a form of preferences.
 enum InputSample: String, CaseIterable {
     case quantityStepper
     case quantityStepperAtMinimum
@@ -25,6 +25,7 @@ enum InputSample: String, CaseIterable {
     case filterBar
     case optionSearchList
     case optionSearchListSingle
+    case optionSearchListGrouped
     case variantPicker
     case variantPickerMissing
     case facetSection
@@ -33,6 +34,8 @@ enum InputSample: String, CaseIterable {
     case facetSectionRange
     case facetSectionRating
     case facetSectionSearchable
+    case filterSheet
+    case preferenceForm
 }
 
 /// One of the input samples, drawn with the theme above it.
@@ -158,6 +161,8 @@ struct InputSampleView: View {
         case .optionSearchListSingle:
             OptionSearchList(Text(verbatim: "Country"), options: Self.countries, selection: .constant("india"))
                 .frame(width: 320, height: 320)
+        case .optionSearchListGrouped:
+            Self.groupedCountries
         case .variantPicker:
             VariantPickerSample()
                 .frame(width: Self.rowWidth)
@@ -186,6 +191,11 @@ struct InputSampleView: View {
                 FacetSection(Self.language, selection: .constant(Self.facetChoices))
             }
             .frame(width: Self.rowWidth, height: 160)
+        case .filterSheet:
+            FilterSheet([Self.rating, Self.price], selection: .constant(Self.facetChoices), resultCount: 128) {}
+                .frame(width: Self.rowWidth, height: 520)
+        case .preferenceForm:
+            Self.preferenceForm
         }
     }
 
@@ -292,6 +302,30 @@ struct InputSampleView: View {
         selection.set(.options(["red"]), for: facets[0])
         selection.set(.toggledOn, for: facets[1])
         return selection
+    }
+}
+
+extension InputSampleView {
+    /// A form of preferences over the rating and the price, with the rating a must.
+    static var preferenceForm: some View {
+        PreferenceForm(
+            [rating, price],
+            selection: .constant(facetChoices),
+            mustMatch: .constant([rating.id])
+        ) {}
+        .frame(width: rowWidth, height: 560)
+    }
+
+    /// The countries under their first letters, with an index of the letters.
+    static var groupedCountries: some View {
+        let lettered = countries.map { country in
+            var country = country
+            let letter = Text(verbatim: country.id.prefix(1).uppercased())
+            country.group = FilterFacet.OptionGroup(letter, indexTitle: letter)
+            return country
+        }
+        return OptionSearchList(Text(verbatim: "Country"), options: lettered, selection: .constant(nil))
+            .frame(width: 320, height: 420)
     }
 }
 

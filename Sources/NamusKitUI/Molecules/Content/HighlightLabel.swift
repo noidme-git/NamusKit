@@ -7,7 +7,7 @@ import SwiftUI
 /// draws, and writes nothing to the log.
 ///
 /// - Made of: a label in ``CaptionLabelStyle``, in the highlight's tone, with an ``Icon``.
-/// - Used by: ``ProductCard`` and ``PromotionTile``.
+/// - Used by: ``ProductCard``, ``ProfileCard``, ``ProfileTile`` and ``PromotionTile``.
 struct HighlightLabel: View {
     let highlight: Highlight
 

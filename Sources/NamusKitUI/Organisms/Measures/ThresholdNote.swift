@@ -27,7 +27,7 @@ import SwiftUI
 ///
 /// - Made of: a `Gauge` in ``CapacityGaugeStyle``, labelled by the sentence with an ``Icon`` checkmark once reached,
 ///   in the tones of ``ThresholdNoteTokens``.
-/// - Used by: an app's cart and checkout, and loyalty cards.
+/// - Used by: ``PromotionList``, for an offer a cart doesn't reach yet; an app's cart and checkout; and loyalty cards.
 public struct ThresholdNote: View {
     private let sentence: Text
     private let spoken: SpokenTitle?

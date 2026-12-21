@@ -28,7 +28,11 @@ import SwiftUI
 ///   small-control shape.
 /// - Used by: ``ListRow``'s trailing content, ``AvatarStack``'s count of the rest, ``SwipeActionBar``'s allowances,
 ///   ``ActionTile``'s count, ``AddressCard``, ``FilterBar``, ``JumpButton``, ``PaymentMethodRow``, ``PriceLabel``,
-///   ``ThreadRow``'s counts and mentions, ``VoiceClipPlayer``, and an app's counts, labels and marks.
+///   ``PhotoSlotGrid``'s main photo,
+///   ``PromotionList``'s Applied,
+///   ``InstallmentPlanPicker``'s No interest,
+///   ``ProfileTile``'s New, ``ThreadRow``'s counts and mentions, ``VoiceClipPlayer``, and an app's counts, labels and
+///   marks.
 public struct Badge: View {
     private enum Content: Equatable {
         case count(BadgeCount)

@@ -38,7 +38,7 @@ import SwiftUI
 ///
 /// - Made of: a ``ChoiceGroup`` of the reasons, a ``FormField`` for the details, words in text roles, and an
 ///   ``ActionBar`` with its one action; an ``IconTile`` with the thanks once sent.
-/// - Used by: an app's report sheets, for a person, a listing or a message.
+/// - Used by: ``SafetyMenu``'s report sheet, and an app's report sheets, for a person, a listing or a message.
 public struct ReportForm: View {
     /// One reason a person may report something for, such as "Fake profile" or "Spam".
     public struct Reason: Sendable, Equatable, Identifiable {

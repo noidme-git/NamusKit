@@ -28,6 +28,7 @@ import SwiftUI
 ///
 /// - Made of: an ``Icon`` of its state's symbol, in the accent's or the palette's outline colour.
 /// - Used by: ``SelectionMarkToggleStyle``, `selectableRow(isSelecting:isSelected:)`, ``ChoiceGroup``,
+///   ``MediaGrid``'s tiles while it selects,
 ///   ``OptionSearchList``, ``PeoplePicker``, ``PollOptionRow``, ``ThemePicker``'s samples, and an app's rows that
 ///   people choose.
 public struct SelectionMark: View {

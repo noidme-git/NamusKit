@@ -11,7 +11,8 @@ import SwiftUI
 /// loads again. A `nil` reference is an image the person may not see yet: it shows the lock, and the app keeps the
 /// image off the device until then. Given a `preview`, a small image the sender made, it shows that, scaled up and
 /// blurred, while the full image loads or stays hidden. With no loader in the environment, it shows an empty
-/// placeholder. The image fades in in the theme's motion.
+/// placeholder. The image fades in in the theme's motion, and tells the views around it the size it draws the picture
+/// at, which a ``ZoomableImage`` keeps a magnified photo's edges to.
 ///
 /// ```swift
 /// LoadedImage(product.photo)
@@ -39,9 +40,17 @@ import SwiftUI
 ///
 /// - Made of: a ``SkeletonBlock`` marked with `skeleton(_:)`, an ``ImagePlaceholder``, a preview under
 ///   `concealed(_:label:)`, and the loaded `Image`, through `\.imageLoader`.
-/// - Used by: ``CartRow``, ``LinkCard``, ``MediaThumbnail``, ``NotificationRow``, ``ProductCard``, ``ProductGallery``,
-///   ``QuoteBlock``, ``ReviewRow``, ``ShipmentTimeline``'s items, ``SwatchPicker``'s image swatches, ``ZoomableImage``,
-///   ``SearchSuggestionPhotoRow``, and an app's product photos, profile photos, thumbnails and media.
+/// - Used by: ``CartRow``, ``LinkCard``, ``LocationCard``'s map,
+///   ``CollectionCard``,
+///   ``CategoryTile``,
+///   ``MediaThumbnail``, ``NotificationRow``, ``ProductCard``, ``ProductGallery``,
+///   ``PhotoSlotGrid``,
+///   ``ProfilePhotoGallery``, ``ProfileTile``, ``QuoteBlock``, ``ReviewRow``, ``ShipmentTimeline``'s
+///   items, ``SwatchPicker``'s image swatches,
+///   ``SearchSuggestionPhotoRow``,
+///   ``ThumbnailStrip``,
+///   ``ZoomableImage``, and an app's product photos, profile photos,
+///   thumbnails and media.
 public struct LoadedImage: View {
     private let reference: ImageReference?
     private let preview: ImageReference?
@@ -95,6 +104,8 @@ public struct LoadedImage: View {
     @State private var loadedPreview: KeptImage?
     @State private var attempt = 0
     @State private var lastRequest: LoadedImageRequest?
+    /// The size the loaded picture is drawn at, as last laid out: what it tells the views around it.
+    @State private var pictureSize: CGSize?
 
     /// The image, or what stands for it.
     public var body: some View {
@@ -128,7 +139,9 @@ public struct LoadedImage: View {
             image
                 .resizable()
                 .aspectRatio(contentMode: contentMode)
+                .onGeometryChange(for: CGSize.self, of: \.size) { pictureSize = $0 }
                 .frame(width: size.width, height: size.height)
+                .preference(key: LoadedPictureSizeKey.self, value: pictureSize)
                 .viewAccessibility(LoadedImageLook.imageAccessibility(label: reference?.accessibilityLabel))
                 .transition(.opacity)
         case .failed:

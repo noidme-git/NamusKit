@@ -14,19 +14,29 @@ extension View {
     /// or a surface over media, which colour what's on them.
     ///
     /// - Made of: the theme's font for the role's text style and weight, and the palette's text colour for it.
-    /// - Used by: ``ActionTile``, ``AddressCard``, ``CallHeader``, ``CallRow``, ``CartRow``, ``ChipGroup``,
-    ///   ``ChoiceGroup``, ``CodeGroupsText``, ``CompletenessCard``, ``CouponField``, ``DataTable``, ``DeliveryCheck``,
-    ///   ``DetailTemplate``, ``ExpandableText``, ``FacetSection``, ``FactRow``, ``FeatureRow``, ``Footnote``,
-    ///   ``FormField``, ``FormTemplate``, ``GatedContent``, ``InfoTemplate``, ``LinkCard``, ``ListRow``,
-    ///   ``MatchHighlightText``, ``MediaControls``, ``MediaThumbnail``, ``NotificationRow``, ``NumberPad``,
-    ///   ``OptionSearchList``, ``OriginalPriceText``, ``OutcomeTemplate``, ``PaymentMethodRow``, ``PeoplePicker``,
-    ///   ``PermissionPrompt``, ``PlaceRow``, ``PollOptionRow``, ``PriceBreakdown``, ``PriceLabel``, ``PriceText``,
-    ///   ``ProductCard``, ``QuantityStepper``, ``QuotaMeter``, ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``,
-    ///   ``ReceiptRow``, ``ReportForm``, ``ReviewRow``, ``RingGaugeStyle``, ``RingProgressViewStyle``,
-    ///   ``ScaleIndicator``, ``SearchTemplate``, ``SectionHeader``, ``SettingsTemplate``, ``SharedContactCard``,
-    ///   ``ShipmentTimeline``, ``SignInTemplate``, ``SortMenu``, ``StatusTimeline``, ``StepProgress``,
-    ///   ``StockStatusText``, ``SwatchPicker``, ``ThemePicker``, ``ThreadRow``, ``Toast``, ``VoiceClipPlayer``, and an
-    ///   app's own text.
+    /// - Used by: ``ActionTile``, ``AddressCard``,
+    ///   ``CollectionCard``,
+    ///   ``AnswerCard``, ``Bubble``, ``CallHeader``, ``CallRow``, ``CartRow``, ``ChipGroup``,
+    ///   ``CategoryTile``,
+    ///   ``ChoiceGroup``, ``CodeGroupsText``, ``CompletenessCard``, ``Composer``, ``CouponField``, ``DataTable``,
+    ///   ``DeliveryCheck``, ``DetailTemplate``, ``ExpandableText``, ``FacetSection``, ``FactRow``, ``FeatureRow``,
+    ///   ``FileCard``, ``Footnote``, ``FormField``, ``FormTemplate``, ``GatedContent``, ``InfoTemplate``, ``LinkCard``,
+    ///   ``ListRow``, ``LocationCard``,
+    ///   ``InstallmentPlanPicker``,
+    ///   ``MatchBreakdown``, ``MatchHighlightText``,
+    ///   ``MediaControls``, ``MediaThumbnail``, ``MediaViewer``, ``NotificationRow``, ``NumberPad``,
+    ///   ``OptionSearchList``, ``OriginalPriceText``, ``OutcomeTemplate``, ``ParticipantGrid``, ``PaymentMethodRow``,
+    ///   ``PeoplePicker``, ``PermissionPrompt``, ``PersonTitle``, ``PlaceRow``, ``PollCard``, ``PollOptionRow``,
+    ///   ``PreferenceForm``, ``PriceBreakdown``, ``PriceLabel``, ``PriceText``, ``ProductCard``, ``ProfileCard``,
+    ///   ``ProfileTile``,
+    ///   ``PromotionList``,
+    ///   ``QuestionAnswerRow``,
+    ///   ``QuantityStepper``, ``QuotaMeter``, ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``,
+    ///   ``ReceiptRow``, ``RecordingBar``, ``ReportForm``, ``RequestActionBar``, ``RequestRow``, ``ReviewRow``,
+    ///   ``RingGaugeStyle``, ``RingProgressViewStyle``, ``ScaleIndicator``, ``SearchTemplate``, ``SectionHeader``,
+    ///   ``SettingsTemplate``, ``SharedContactCard``, ``ShipmentTimeline``, ``SignInTemplate``, ``SortMenu``,
+    ///   ``StatusTimeline``, ``StepProgress``, ``StockStatusText``, ``SwatchPicker``, ``ThemePicker``, ``ThreadRow``,
+    ///   ``Toast``, ``VoiceClipPlayer``, and an app's own text.
     public func textRole(_ role: TextRole) -> some View {
         textLook(role.look)
     }

@@ -59,7 +59,7 @@ extension PluralWordsOrganismTests {
             (BuiltStrings.string(resource(1), in: locale), BuiltStrings.string(resource(5), in: locale))
         }
         #expect(read(ReactionStripLook.includingYou) == counts.includingYou)
-        #expect(read(ReactionStripLook.more) == counts.more)
+        #expect(read(KitWords.more) == counts.more)
         #expect(read(CallRowLook.times) == counts.times)
         #expect(read(KitWords.newCount) == counts.new)
     }

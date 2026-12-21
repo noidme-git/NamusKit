@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The samples of the components that show something: the price label, the rating indicator, the loaded image, the
-/// failed empty state, the action bar, the allowance meter, a message's receipt rows, a product's card, a cart's rows
-/// and a review's row.
+/// failed empty state, the action bar, the allowance meter, a message's receipt rows, a product's card, a cart's rows,
+/// an order's line chosen to return, and a review's row.
 enum DisplaySample: String, CaseIterable {
     case priceLabel
     case priceLabelDiscounted
@@ -35,6 +35,7 @@ enum DisplaySample: String, CaseIterable {
     case cartRow
     case cartRowSaved
     case cartRowOutOfStock
+    case cartRowChoosing
     case reviewRow
     case reviewRowReported
 }
@@ -264,6 +265,10 @@ struct DisplaySampleView: View {
                 .imageLoader(loader)
         case .cartRowOutOfStock:
             CartRow(Self.soldOutLine, quantity: .constant(1), onSaveForLater: {}, onRemove: {})
+                .frame(width: Self.barWidth)
+                .imageLoader(loader)
+        case .cartRowChoosing:
+            CartRow(choosing: Self.cartLine, isSelected: .constant(true))
                 .frame(width: Self.barWidth)
                 .imageLoader(loader)
         case .reviewRow:

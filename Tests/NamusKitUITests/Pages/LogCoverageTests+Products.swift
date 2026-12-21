@@ -57,12 +57,14 @@ extension LogCoverageTests {
         CartRowLook.run(.saveForLater, id: appText, events: events) {}
         CartRowLook.run(.moveToCart, id: appText, events: events) {}
         CartRowLook.run(.remove, id: appText, events: events) {}
+        CartRowLook.choose(true, id: appText, events: events, isSelected: .constant(false))
         return [
             Written(.warning, "outOfStockShown status=outOfStock"),
             Written(.debug, "priceChangedShown direction=up"),
             Written(.info, "savedForLater item=<redacted>"),
             Written(.info, "movedToCart item=<redacted>"),
-            Written(.info, "removed item=<redacted>")
+            Written(.info, "removed item=<redacted>"),
+            Written(.info, "chosen isOn=true item=<redacted>")
         ]
     }
 
@@ -181,5 +183,141 @@ extension LogCoverageTests {
             Written(.info, "videoTapped review=<redacted> index=1"),
             Written(.info, "reportTapped review=<redacted>")
         ]
+    }
+
+    /// What one of the shop samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
+    /// `ShopSampleView`.
+    static func shopDuty(of sample: ShopSample) -> Duty {
+        switch sample {
+        case .promotionList: .writes(.promotionList)
+        case .slotPicker: .writes(.slotPicker)
+        case .questionAnswerRow: .writes(.questionAnswerRow)
+        case .installmentPlanPicker: .writes(.installmentPlanPicker)
+        case .categoryTile: .writes(.categoryTile)
+        case .collectionCard: .writes(.collectionCard)
+        }
+    }
+
+    /// Shows every offer and opens an offer's terms through the seams Show all and View terms call, and returns what
+    /// they write. A code's copy writes its own.
+    static func drivePromotionList(_ log: Log) -> [Written] {
+        let offers = [
+            Promotion(id: appText, title: Text(verbatim: appText), code: appText, terms: Text(verbatim: appText)),
+            Promotion(id: "second", title: Text(verbatim: appText), terms: Text(verbatim: appText))
+        ]
+        _ = Stage(
+            PromotionList(Text(verbatim: appText), promotions: offers, collapsedCount: 1).frame(width: 360).log(log)
+        )
+        let events = PromotionListEvents(log: log)
+        let motion = ResolvedTheme(theme: .solid, settings: .standard).motion
+        PromotionListLook.showAll(HeldValue(false).binding, revealing: 1, motion: motion, events: events)
+        let opened = HeldValue<Set<Promotion.ID>>([])
+        PromotionListLook.openTerms(of: "second", in: offers, opened: opened.binding, motion: motion, events: events)
+        return [Written(.info, "expanded revealing=1"), Written(.info, "termsOpened index=1")]
+    }
+
+    /// Draws a ``SlotPicker`` titled with the app's text whose chosen window, identified with the app's text, is full,
+    /// then shows a day and chooses a window, and a full one, through the seams its chip groups call, and returns
+    /// what it writes.
+    static func driveSlotPicker(_ log: Log) -> [Written] {
+        let start = Date(timeIntervalSince1970: 1_766_000_000)
+        let slots = [
+            TimeSlot(id: appText, interval: DateInterval(start: start, duration: 3_600), availability: .full),
+            TimeSlot(id: "open", interval: DateInterval(start: start.addingTimeInterval(86_400), duration: 3_600))
+        ]
+        _ = Stage(
+            SlotPicker(Text(verbatim: appText), slots: slots, selection: .constant(appText)).frame(width: 360).log(log)
+        )
+        let events = SlotPickerEvents(log: log)
+        let days = SlotPickerLook.days(of: slots, calendar: .current)
+        SlotPickerLook.chooseDay(days[1].id, in: days, shown: HeldValue<Date?>(nil).binding, events: events)
+        let selection = HeldValue<TimeSlot.ID?>(nil)
+        SlotPickerLook.choose("open", in: slots, selection: selection.binding, events: events)
+        SlotPickerLook.choose(appText, in: slots, selection: selection.binding, events: events)
+        return [
+            Written(.warning, "fullChosen index=0"),
+            Written(.info, "dayChosen index=1"),
+            Written(.info, "slotChosen index=1"),
+            Written(.warning, "fullChosen index=0")
+        ]
+    }
+
+    /// Draws a ``QuestionAnswerRow`` whose question is identified, asked and answered with the app's text, then turns
+    /// Helpful on and taps See all, Answer and Report through the seams its toggle and its buttons call, and returns
+    /// what it writes.
+    static func driveQuestionAnswerRow(_ log: Log) -> [Written] {
+        let question = QuestionSummary(
+            id: appText,
+            question: Text(verbatim: appText),
+            topAnswer: Text(verbatim: appText),
+            answerCount: 3,
+            helpfulCount: 2,
+            date: Date(timeIntervalSince1970: 1_765_000_000),
+            answeredBy: .purchase
+        )
+        _ = Stage(
+            QuestionAnswerRow(question, isHelpful: .constant(false), onSeeAllAnswers: {}, onAnswer: {}, onReport: {})
+                .frame(width: 360)
+                .log(log)
+        )
+        let events = QuestionAnswerRowEvents(log: log)
+        QuestionAnswerRowLook.helpful(HeldValue(false).binding, id: appText, events: events).wrappedValue = true
+        for action in QuestionAnswerRowLook.Action.allCases {
+            QuestionAnswerRowLook.run(action, id: appText, events: events) {}
+        }
+        return [
+            Written(.info, "helpfulToggled question=<redacted> isOn=true"),
+            Written(.info, "allAnswersTapped question=<redacted>"),
+            Written(.info, "answerTapped question=<redacted>"),
+            Written(.info, "reportTapped question=<redacted>")
+        ]
+    }
+
+    /// Draws an ``InstallmentPlanPicker`` titled with the app's text, with a plan identified with the app's text that
+    /// isn't open to this purchase, then chooses a plan through the seam its choice group calls, and returns what it
+    /// writes.
+    static func driveInstallmentPlanPicker(_ log: Log) -> [Written] {
+        let price = Price(amount: 1_000, currencyCode: "INR")
+        let plans = [
+            InstallmentPlan(id: "open", paymentCount: 3, payment: price, interest: price, total: price),
+            InstallmentPlan(
+                id: appText,
+                paymentCount: 6,
+                payment: price,
+                interest: price,
+                total: price,
+                isEligible: false
+            )
+        ]
+        _ = Stage(
+            InstallmentPlanPicker(Text(verbatim: appText), plans: plans, selection: .constant(nil))
+                .frame(width: 360)
+                .log(log)
+        )
+        let selection = HeldValue<InstallmentPlan.ID?>(nil)
+        let events = InstallmentPlanPickerEvents(log: log)
+        InstallmentPlanPickerLook.choose("open", in: plans, selection: selection.binding, events: events)
+        return [Written(.debug, "ineligibleShown count=1"), Written(.info, "planChosen payments=3")]
+    }
+
+    /// Draws a ``CategoryTile`` titled with the app's text, then opens it through the seam its button calls, and
+    /// returns what it writes.
+    static func driveCategoryTile(_ log: Log) -> [Written] {
+        _ = Stage(
+            CategoryTile(Text(verbatim: appText), image: ImageReference(id: appText)) {}.frame(width: 120).log(log)
+        )
+        CategoryTileLook.open(events: CategoryTileEvents(log: log)) {}
+        return [Written(.info, "opened")]
+    }
+
+    /// Draws a ``CollectionCard`` named with the app's text, then opens it and shares it through the seams its buttons
+    /// call, and returns what it writes.
+    static func driveCollectionCard(_ log: Log) -> [Written] {
+        let card = CollectionCard(Text(verbatim: appText), count: 3, covers: [], onOpen: {}, onShare: {})
+        _ = Stage(card.frame(width: 160).log(log))
+        let events = CollectionCardEvents(log: log)
+        CollectionCardLook.open(events: events) {}
+        CollectionCardLook.share(events: events) {}
+        return [Written(.info, "opened"), Written(.info, "shareTapped")]
     }
 }

@@ -304,3 +304,25 @@ struct TransferOverlayEvents {
         }
     }
 }
+
+/// What a transfer's control sits on: a picture, which it reads over on the theme's shade, or a card, such as a
+/// file's, where it needs none.
+enum TransferBackdrop: Sendable, Hashable {
+    /// A photo or a video: the button floats over media, on the shade.
+    case media
+    /// A card's surface: a tinted button, without the shade.
+    case card
+
+    /// How the control's button is drawn on this backdrop.
+    var buttonStyle: IconButton.Style {
+        switch self {
+        case .media: .floating(over: .media)
+        case .card: .secondary
+        }
+    }
+
+    /// Whether the control sits on the theme's shade over media.
+    var isShaded: Bool {
+        self == .media
+    }
+}

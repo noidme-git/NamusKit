@@ -170,4 +170,18 @@ struct IconButtonAccessibilityTests {
             #expect(!button.accessibility.isHidden)
         }
     }
+
+    @Test("Activating a drawn icon button, as VoiceOver and Voice Control do, runs its tap, written as a touch's")
+    func activation() throws {
+        let log = ComponentLog()
+        var taps = 0
+        let button = IconButton(String("Share"), systemImage: "square.and.arrow.up", role: .confirm) { taps += 1 }
+        try DrawnAccessibility(button.log(log.log)).activate(named: "Share")
+        #expect(taps == 1)
+        #expect(log.written == [LogCoverageTests.Written(.info, "tapped style=borderless role=confirm")])
+        // A disabled button never acts, however it's asked.
+        try DrawnAccessibility(button.disabled(true).log(log.log)).activate(named: "Share")
+        #expect(taps == 1)
+        #expect(log.written.count == 1)
+    }
 }

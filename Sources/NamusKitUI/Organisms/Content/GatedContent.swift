@@ -40,7 +40,8 @@ import SwiftUI
 ///
 /// - Made of: the concealment of `concealed(_:label:)` over the app's content, an ``Icon`` of a lock and the message in
 ///   a text role, and a button in ``SecondaryButtonStyle``, on the theme's card surface.
-/// - Used by: an app's profiles, contact details, likes and photos shown only once allowed.
+/// - Used by: ``ProfilePhotoGallery``'s concealed photos, ``ProfileTile`` while it's hidden, and an app's profiles,
+///   contact details, likes and photos shown only once allowed.
 public struct GatedContent<Content: View>: View {
     private let state: GateState
     private let reason: GateReason
@@ -80,6 +81,21 @@ public struct GatedContent<Content: View>: View {
         self.init(state: state, reason: reason, message: message, wayForward: nil, content: content)
     }
 
+    /// Creates content held back until the person may see it, with the way forward an app gave a kit view that holds
+    /// it, such as a profile's tile: a button where the app gave both its words and its action, and none where it left
+    /// either out.
+    init(
+        state: GateState,
+        reason: GateReason,
+        message: Text,
+        actionTitle: Text?,
+        action: (() -> Void)?,
+        @ViewBuilder content: () -> Content
+    ) {
+        let wayForward = actionTitle.flatMap { title in action.map { (title: title, action: $0) } }
+        self.init(state: state, reason: reason, message: message, wayForward: wayForward, content: content)
+    }
+
     private init(
         state: GateState,
         reason: GateReason,
@@ -107,6 +123,7 @@ public struct GatedContent<Content: View>: View {
         VStack(spacing: tokens.spacing(in: theme)) {
             content
                 .concealed(isHidden)
+                .anchorPreference(key: GatedContentBounds.self, value: .bounds) { $0 }
             if isHidden {
                 GatedContentMessage(message: message, role: tokens.resolvedMessageTextRole)
             }
@@ -155,6 +172,19 @@ private struct GatedContentMessage: View {
         .textRole(role)
         .textMarkRoom()
         .viewAccessibility(GatedContentLook.messageAccessibility(message))
+    }
+}
+
+/// Where gated content's own content sits, hidden or shown, for a kit view that lays something over it alone, such as
+/// a profile's gallery, whose halves page over a hidden photo: the content takes no taps while it's hidden, and the
+/// message and the button under it keep theirs. Nil where there's no gated content.
+struct GatedContentBounds: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? {
+        nil
+    }
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
     }
 }
 

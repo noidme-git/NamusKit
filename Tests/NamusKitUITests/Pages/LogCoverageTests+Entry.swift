@@ -20,7 +20,67 @@ extension LogCoverageTests {
             .writes(.couponField)
         case .numberPad, .numberPadLocked:
             .writes(.numberPad)
+        case .findBar, .findBarNoResults:
+            .writes(.findBar)
+        case .completionList:
+            .writes(.completionList)
         }
+    }
+
+    /// Draws a ``completionList(isPresented:items:edge:onChoose:row:)`` with two rows, which writes how many show, then
+    /// chooses one by a tap and one by Return through the seams its rows and its keys call, and returns what it writes.
+    static func driveCompletionList(_ log: Log) -> [Written] {
+        let names = [appText, appText + " 2"].map(DrivenName.init)
+        _ = Stage(
+            Text(verbatim: appText)
+                .completionList(isPresented: .constant(true), items: names) { _ in } row: { name in
+                    Text(verbatim: name.id)
+                }
+                .frame(width: 340, height: 200, alignment: .top)
+                .log(log)
+        )
+        let events = CompletionListEvents(log: log)
+        let isPresented = HeldValue(true)
+        CompletionListLook.choose(
+            names[0],
+            at: 0,
+            source: .tap,
+            isPresented: isPresented.binding,
+            events: events
+        ) { _ in }
+        _ = CompletionListLook.returnPressed(
+            highlighted: 1,
+            items: names,
+            isPresented: isPresented.binding,
+            events: events
+        ) { _ in }
+        return [
+            Written(.debug, "shown count=2"),
+            Written(.info, "chosen index=0 source=tap"),
+            Written(.info, "chosen index=1 source=keyboard")
+        ]
+    }
+
+    /// A row a driven completion list shows, named by the app's words.
+    private struct DrivenName: Identifiable {
+        let id: String
+    }
+
+    /// Draws a ``FindBar`` with many matches, which writes their band, then steps back, and on by the button and by
+    /// Return, through the seams its buttons and its field call, and returns what it writes.
+    static func driveFindBar(_ log: Log) -> [Written] {
+        _ = Stage(FindBar(text: .constant(appText), current: 1, total: 12) {} onNext: {}.frame(width: 360).log(log))
+        let events = FindBarEvents(log: log)
+        let position = FindBarLook.Position(current: 1, total: 12, hasWords: true)
+        FindBarLook.previous(position, events: events) {}
+        FindBarLook.next(position, source: .button, events: events) {}
+        FindBarLook.next(position, source: .returnKey, events: events) {}
+        return [
+            Written(.debug, "matches band=many"),
+            Written(.info, "previousTapped"),
+            Written(.info, "nextTapped source=button"),
+            Written(.info, "nextTapped source=return")
+        ]
     }
 
     static func driveSearchField(_ log: Log) -> [Written] {

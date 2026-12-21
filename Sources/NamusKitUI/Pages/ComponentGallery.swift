@@ -44,7 +44,8 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     /// A sample of a component a conversation is made of: a time line, a notice, typing, reactions, a voice message, a
     /// transfer, the send button, the jump button.
     case chat(ChatSample)
-    /// A sample of a component a call or a contact's page is made of: an action tile, a call's header, a call row.
+    /// A sample of a component a call or a contact's page is made of: an action tile, a call's header, a call row, a
+    /// call's controls, a call's grid of people.
     case call(CallSample)
     /// A sample of a component that measures or sets out values: a scale, a threshold, how complete something is, a
     /// table.
@@ -55,6 +56,11 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     case media(MediaSample)
     /// A sample of a component an app's settings are made of: the theme picker.
     case setting(SettingSample)
+    /// A sample of a component about people's profiles and the requests between them: a request's action bar and
+    /// its row, a profile's tile, photo gallery and sections, and the safety menu.
+    case profile(ProfileSample)
+    /// A sample of a component about buying and orders: the offers on an order.
+    case shop(ShopSample)
     /// A sample of a template: a screen's layout, with its slots filled.
     case template(TemplateSample)
 
@@ -75,6 +81,8 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
             + ShareSample.allCases.map(Self.share)
             + MediaSample.allCases.map(Self.media)
             + SettingSample.allCases.map(Self.setting)
+            + ProfileSample.allCases.map(Self.profile)
+            + ShopSample.allCases.map(Self.shop)
             + TemplateSample.allCases.map(Self.template)
     }
 
@@ -106,6 +114,8 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
         case .share(let sample): sample.rawValue
         case .media(let sample): sample.rawValue
         case .setting(let sample): sample.rawValue
+        case .profile(let sample): sample.rawValue
+        case .shop(let sample): sample.rawValue
         case .template(let sample): sample.rawValue
         }
     }
@@ -138,6 +148,8 @@ struct ComponentSampleView: View {
         case .share(let sample): ShareSampleView(sample: sample)
         case .media(let sample): MediaSampleView(sample: sample)
         case .setting(let sample): SettingSampleView(sample: sample)
+        case .profile(let sample): ProfileSampleView(sample: sample)
+        case .shop(let sample): ShopSampleView(sample: sample)
         case .template(let sample): TemplateSampleView(sample: sample)
         }
     }

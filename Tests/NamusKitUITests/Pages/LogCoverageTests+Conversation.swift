@@ -36,6 +36,8 @@ extension LogCoverageTests {
             .silent(.iconTile)
         case .badgeSymbol:
             .silent(.badge)
+        case .bubbleDeleted, .bubbleEmoji, .bubbleMedia, .bubbleTranslated:
+            .writes(.bubble)
         }
     }
     // swiftlint:enable cyclomatic_complexity
@@ -53,6 +55,32 @@ extension LogCoverageTests {
             Written(.warning, "tooLong"),
             Written(.error, "drawFailed"),
             Written(.info, "copied")
+        ]
+    }
+
+    /// Shows a ``Bubble`` that failed to send, with a quote, then tries again, opens the quote and replies by the swipe
+    /// and by name through the seams they call, and returns what it writes.
+    static func driveBubble(_ log: Log) -> [Written] {
+        let quote = QuoteSummary(author: Text(verbatim: appText), colorSeed: appText, content: .unavailable)
+        let retry = {}
+        _ = Stage(
+            Bubble(side: .trailing, run: .first, date: .distantPast, status: .failed, quote: quote, onRetry: retry) {
+                Text(verbatim: appText)
+            }
+            .frame(width: 360)
+            .log(log)
+        )
+        let events = BubbleEvents(log: log)
+        BubbleLook.retry(events: events) {}
+        BubbleLook.quoteTapped(events: events) {}
+        BubbleLook.reply(source: .gesture, events: events) {}
+        BubbleLook.reply(source: .accessibilityAction, events: events) {}
+        return [
+            Written(.debug, "appeared side=trailing run=first"),
+            Written(.info, "retryTapped"),
+            Written(.info, "quoteTapped"),
+            Written(.info, "replied source=gesture"),
+            Written(.info, "replied source=accessibilityAction")
         ]
     }
 }

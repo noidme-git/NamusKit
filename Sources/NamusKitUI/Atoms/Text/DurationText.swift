@@ -21,10 +21,12 @@ import SwiftUI
 /// writes nothing to the log: a length is never logged.
 ///
 /// - Made of: `Text` formatting the time with digits all one width, in a `TimelineView` while it runs.
-/// - Used by: ``CallHeader``, ``MediaControls``, ``MediaThumbnail``, ``QuoteBlock``, ``ThreadRow``,
-///   ``VoiceClipPlayer``, and an app's voice clips, calls and recordings.
+/// - Used by: ``CallHeader``, ``MediaControls``, ``MediaThumbnail``, ``OngoingBar``, ``QuoteBlock``,
+///   ``RecordingBar``, ``ThreadRow``, ``VoiceClipPlayer``, and an app's voice clips, calls and recordings.
 public struct DurationText: View {
     private let content: DurationContent
+    /// What VoiceOver calls the time, with the time as its value; nil where the time is read alone.
+    private var spokenName: LocalizedStringResource?
 
     /// Creates the text of a length of time, such as a voice clip's.
     ///
@@ -42,6 +44,13 @@ public struct DurationText: View {
         content = .running(since: start, pausedAt: pausedAt)
     }
 
+    /// Creates the text of `content`, which VoiceOver reads as `spokenName` with the time as its value, such as
+    /// "Recording" and "12 seconds": for a view that times something it names in the kit's words.
+    init(_ content: DurationContent, spokenName: LocalizedStringResource) {
+        self.content = content
+        self.spokenName = spokenName
+    }
+
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverRunning
 
     /// The time.
@@ -49,7 +58,7 @@ public struct DurationText: View {
         TimelineView(DurationSchedule(content, readsEachSecond: isVoiceOverRunning)) { context in
             DurationFormat.text(of: DurationFormat.shown(content, now: context.date))
                 .monospacedDigit()
-                .viewAccessibility(DurationFormat.accessibility(content, now: context.date))
+                .viewAccessibility(DurationFormat.accessibility(content, now: context.date, name: spokenName))
         }
     }
 }
@@ -119,12 +128,57 @@ enum DurationFormat {
         }
     }
 
-    /// What VoiceOver reads for `content` at `now`: the time in words; a counting time updates often.
-    static func accessibility(_ content: DurationContent, now: Date) -> ViewAccessibility {
-        .reading(
-            .formatted(content.elapsed(at: now), format: spokenStyle),
-            traits: content.isCounting ? .updatesFrequently : []
-        )
+    /// The words VoiceOver reads for `content` at `now`: the time, as "4 minutes, 32 seconds".
+    static func spokenWords(_ content: DurationContent, now: Date) -> ViewAccessibility.Words {
+        .formatted(content.elapsed(at: now), format: spokenStyle)
+    }
+
+    /// What VoiceOver reads for `content` at `now`: the time in words, or, with a `name`, the name with the time as
+    /// its value; a counting time updates often.
+    static func accessibility(
+        _ content: DurationContent,
+        now: Date,
+        name: LocalizedStringResource? = nil
+    ) -> ViewAccessibility {
+        let time = spokenWords(content, now: now)
+        let traits: AccessibilityTraits = content.isCounting ? .updatesFrequently : []
+        return if let name {
+            .reading(.kit(name), value: time, traits: traits)
+        } else {
+            .reading(time, traits: traits)
+        }
+    }
+
+    /// How the time still to play is shown, as a player shows it after its position: the reader's minus sign before
+    /// the time, "-0:50", in the shown style, whole seconds rounded down as every length shows; less than zero reads
+    /// as none. A player works out the time still to play in whole seconds, so it and the time played add up to the
+    /// length shown.
+    struct RemainingStyle: FormatStyle {
+        /// The locale the time is written in.
+        var locale: Locale
+
+        /// The style, in `locale`.
+        init(locale: Locale = .autoupdatingCurrent) {
+            self.locale = locale
+        }
+
+        /// "-0:50": `remaining`, in whole seconds rounded down, after the locale's minus sign.
+        func format(_ remaining: Duration) -> String {
+            let left = max(remaining, .zero)
+            return minusSign + DurationFormat.shownStyle(left).locale(locale).format(left)
+        }
+
+        /// The style, writing in `locale`.
+        func locale(_ locale: Locale) -> RemainingStyle {
+            RemainingStyle(locale: locale)
+        }
+
+        /// The minus sign `locale` writes before a number.
+        private var minusSign: String {
+            let formatter = NumberFormatter()
+            formatter.locale = locale
+            return formatter.minusSign ?? "-"
+        }
     }
 }
 

@@ -63,6 +63,32 @@ struct FlowStackTests {
         #expect(arrangement.size.height == 40)
     }
 
+    @Test("Given a minimum spacing, views stay on one line as far apart as the width lets them before they wrap")
+    func closerBeforeWrapping() {
+        let tile = CGSize(width: 52, height: 70)
+        func arrange(_ count: Int) -> FlowArrangement {
+            FlowArrangement(
+                sizes: Array(repeating: tile, count: count),
+                width: 358,
+                spacing: 16,
+                minimumSpacing: 4,
+                lineSpacing: 16,
+                alignment: .center
+            )
+        }
+        // Six are 392 points wide 16 apart, too wide for 358, so they sit 9.2 apart, filling the line.
+        let six = arrange(6)
+        #expect(Set(six.frames.map(\.minY)) == [0])
+        #expect(six.frames.first?.minX == 0)
+        #expect(abs((six.frames.last?.maxX ?? 0) - 358) < 0.001)
+        #expect(six.size.height == 70)
+        // Four fit 16 apart, so they keep it, centred.
+        #expect(arrange(4).frames.map(\.minX) == [51, 119, 187, 255])
+        // Seven don't fit even 4 apart, so they wrap 16 apart: five, then two.
+        #expect(arrange(7).frames.map(\.minY) == [0, 0, 0, 0, 0, 86, 86])
+        #expect(arrange(7).frames[1].minX - arrange(7).frames[0].maxX == 16)
+    }
+
     @Test("No views take no room")
     func empty() {
         let arrangement = Self.arrange([], width: 100)

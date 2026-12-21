@@ -17,6 +17,8 @@ extension LogCoverageTests {
             .writes(.statusTimeline)
         case .shipmentTimeline, .shipmentTimelineDelivered:
             .writes(.shipmentTimeline)
+        case .ongoingBar, .ongoingBarStop:
+            .writes(.ongoingBar)
         }
     }
 
@@ -206,13 +208,15 @@ extension LogCoverageTests {
             .writes(.swatchPicker)
         case .filterBar:
             .writes(.filterBar)
-        case .optionSearchList, .optionSearchListSingle:
+        case .optionSearchList, .optionSearchListSingle, .optionSearchListGrouped:
             .writes(.optionSearchList)
         case .variantPicker, .variantPickerMissing:
             .writes(.variantPicker)
         case .facetSection, .facetSectionCounts, .facetSectionToggle, .facetSectionRange, .facetSectionRating,
              .facetSectionSearchable:
             .writes(.facetSection)
+        case .filterSheet: .writes(.filterSheet)
+        case .preferenceForm: .writes(.preferenceForm)
         }
     }
 
@@ -240,7 +244,7 @@ extension LogCoverageTests {
             .writes(.ratingBreakdown)
         case .productCard, .productCardList, .productCardCompact, .productCardSoldOut, .productCardLoading:
             .writes(.productCard)
-        case .cartRow, .cartRowSaved, .cartRowOutOfStock:
+        case .cartRow, .cartRowSaved, .cartRowOutOfStock, .cartRowChoosing:
             .writes(.cartRow)
         case .reviewRow, .reviewRowReported:
             .writes(.reviewRow)

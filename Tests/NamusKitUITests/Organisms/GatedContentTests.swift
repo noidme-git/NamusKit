@@ -17,6 +17,27 @@ struct GatedContentTests {
         #expect(String(localized: GatedContentLook.requested) == "Requested")
     }
 
+    @Test("A way forward passed on by a kit view is a button only where the app gave both its words and its action")
+    func passedOnWayForward() {
+        func hasButton(_ title: Text?, _ action: (() -> Void)?) -> Bool {
+            let gated = GatedContent(
+                state: .locked,
+                reason: .plan,
+                message: Text(verbatim: "Upgrade to see"),
+                actionTitle: title,
+                action: action
+            ) {
+                Text(verbatim: "12 people liked you")
+            }
+            return AppliedAccessibilityReading.values(in: gated.frame(width: 300))
+                .contains(ButtonChromeLook.labelAccessibility)
+        }
+        #expect(hasButton(Text(verbatim: "See plans"), {}))
+        #expect(!hasButton(Text(verbatim: "See plans"), nil), "words with nothing to do")
+        #expect(!hasButton(nil, {}), "an action with no words")
+        #expect(!hasButton(nil, nil))
+    }
+
     @Test("A change of state is announced as Locked, Requested or Unlocked")
     func announced() {
         let heard = HeardAnnouncements()

@@ -26,8 +26,8 @@ import SwiftUI
 ///
 /// The tile shows the app's words as they are: the group's title, after its symbol on a tile filled in the accent
 /// where the app gives one; the headline under them, in two lines, and as many as it needs at accessibility text
-/// sizes; then the app's detail, such as how many offers the group holds. An offer in use shows the check and
-/// "Applied" a coupon field shows for an applied code, in success's tone. Given the app's reason an offer can't be
+/// sizes; then the app's detail, such as how many offers the group holds. An offer in use shows the check a coupon
+/// field shows for an applied code, and "Applied", in success's tone. Given the app's reason an offer can't be
 /// used, such as "Not on this order", the tile is a disabled card that says why: dimmed, its symbol too, and taking no
 /// taps. The kit works out none of the words, so a tile never claims an amount, a count or a state the app didn't give.
 /// Every part starts at the leading edge, so it mirrors right to left, and the words wrap rather than being cut short,
@@ -255,10 +255,10 @@ enum PromotionTileLook {
     /// of any length, and a tile stays a tile in its row.
     static let headlineLineLimit = 2
 
-    /// What a tile shows while an offer of its group is in use: the check and "Applied" a coupon field shows for an
-    /// applied code, in success's tone, so the two read alike.
+    /// What a tile shows while an offer of its group is in use: the check a coupon field shows for an applied code,
+    /// and the kit's "Applied", in success's tone, so the two read alike.
     static let appliedHighlight = Highlight(
-        Text(CouponFieldLook.appliedWords),
+        Text(KitWords.applied),
         systemImage: CouponFieldLook.appliedSymbol,
         tone: .success
     )

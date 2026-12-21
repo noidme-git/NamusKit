@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Words VoiceOver reads as one list, such as a row's title, its count and its share, or the parts of an address: each
-/// part after the last with the language's comma, in the kit's own words, so a pause falls between them in every
-/// language.
+/// Words read as one list, by VoiceOver or on the screen, such as a row's title, its count and its share, the parts of
+/// an address, or a person's name and age: each part after the last with the language's comma, in the kit's own words,
+/// so a pause falls between them in every language, and the screen and VoiceOver say the same.
 enum SpokenList {
     /// `parts` read in order, a comma between each and the next, as the reader's language writes it; nil for none.
     static func joined(_ parts: [Text]) -> Text? {
@@ -12,9 +12,10 @@ enum SpokenList {
                 "\(words), \(part)",
                 bundle: #bundle,
                 comment: """
-                    Two parts of what VoiceOver reads of one element, with a pause between them: a row's count, then \
-                    its share, such as 812 ratings, 67 percent; one line of an address, then the next; or a country, \
-                    then its calling code, such as India, +91.
+                    Two parts of one element, with a pause between them, as VoiceOver reads it or as the screen \
+                    shows it: a row's count, then its share, such as 812 ratings, 67 percent; one line of an address, \
+                    then the next; a country, then its calling code, such as India, +91; or a person's name, then \
+                    their age, such as Asha, 29, on their row or card.
                     """
             )
         }
@@ -28,9 +29,10 @@ enum SpokenList {
             "\(first), \(second)",
             bundle: #bundle,
             comment: """
-                Two parts of what VoiceOver reads of one element, with a pause between them: a row's count, then \
-                its share, such as 812 ratings, 67 percent; one line of an address, then the next; or a country, \
-                then its calling code, such as India, +91.
+                Two parts of one element, with a pause between them, as VoiceOver reads it or as the screen \
+                shows it: a row's count, then its share, such as 812 ratings, 67 percent; one line of an address, \
+                then the next; a country, then its calling code, such as India, +91; or a person's name, then \
+                their age, such as Asha, 29, on their row or card.
                 """
         )
         words.locale = locale
