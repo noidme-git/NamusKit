@@ -40,6 +40,7 @@ import SwiftUI
 ///
 /// - Made of: the theme's chip surface and an ``Icon`` before the title; the accessory is the caller's.
 /// - Used by: ``ChipToggleStyle``, ``FilterToken``, ``ReactionStrip``, ``SuggestionChips``, ``SwatchPicker``,
+///   ``TabStrip``,
 ///   ``TagList``, ``VoiceClipPlayer``, and an app's tags, filters and reactions.
 public struct Chip<Accessory: View>: View {
     private let title: Text
@@ -193,18 +194,21 @@ extension Chip where Accessory == EmptyView {
     }
 }
 
-/// A chip drawn as the label of a button that acts, such as a suggestion people tap to send: the chip's chrome, as
-/// something people act on, so it takes the theme's edge for controls where the theme draws one. The button around it
-/// reads it, writes its taps and draws the focus ring; the chip only draws. Internal: a component that offers actions
-/// as chips draws them with it, and an app uses a button or ``ChipToggleStyle``.
-struct ChipButtonLabel: View {
-    /// The chip's words.
-    let title: Text
+/// A chip drawn as the label of a button that acts, such as a suggestion people tap to send, or that chooses, such as
+/// a tab, selected while it's chosen: the chip's chrome, as something people act on, so it takes the theme's edge for
+/// controls where the theme draws one. The button around it reads it, writes its taps and draws the focus ring; the
+/// chip only draws. Internal: a component that offers actions or tabs as chips draws them with it, and an app uses a
+/// button or ``ChipToggleStyle``.
+struct ChipButtonLabel<Title: View>: View {
+    /// The chip's words, and what follows them, such as a tab's count.
+    let title: Title
     /// An SF Symbol before the words; none for most.
     var systemImage: String?
+    /// Whether the chip is selected: the accent's colours and a checkmark, as a chosen tab's.
+    var isSelected = false
 
     var body: some View {
-        ChipChrome(isSelected: false, tone: nil, isInteractive: true, systemImage: systemImage) {
+        ChipChrome(isSelected: isSelected, tone: nil, isInteractive: true, systemImage: systemImage) {
             title
         } accessory: {
             EmptyView()

@@ -114,6 +114,21 @@ extension LogCoverageTests {
         ]
     }
 
+    static func driveTabStrip(_ log: Log) -> [Written] {
+        // Drawing it writes nothing; a choice goes through the seam its tabs call, and the chosen tab writes nothing.
+        let tabs = [appText, appText + " 2", appText + " 3"]
+        func strip(_ style: TabStrip<String>.Style) -> some View {
+            TabStrip(selection: .constant(tabs[0]), tabs: tabs, style: style) { Text(verbatim: $0) }
+                .log(log)
+        }
+        let stage = Stage(strip(.chips))
+        stage.show(strip(.underline))
+        let events = TabStripEvents(log: log)
+        TabStripLook.choose(2, in: tabs, selection: .constant(tabs[0]), events: events)
+        TabStripLook.choose(0, in: tabs, selection: .constant(tabs[0]), events: events)
+        return [Written(.info, "chosen index=2")]
+    }
+
     static func driveHoldToConfirmButton(_ log: Log) -> [Written] {
         // Drawing it writes nothing; the hold's progress and the question go through the seams its views call.
         _ = Stage(HoldToConfirmButton(appText, confirmationTitle: Text(verbatim: appText)) {}.log(log))

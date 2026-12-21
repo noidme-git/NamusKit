@@ -576,6 +576,7 @@ it's made of and what uses it.
 - ``NumberPad``
 - ``PollOptionRow``
 - ``SuggestionChips``
+- ``TabStrip``
 - ``QuotaMeter``
 
 ### Organisms: conversation

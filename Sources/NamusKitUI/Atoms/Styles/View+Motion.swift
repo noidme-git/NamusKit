@@ -19,6 +19,7 @@ extension View {
     /// - Made of: the theme's animation for the motion, reduced when motion is reduced.
     /// - Used by: ``CallControls``, ``MediaGrid``, ``MediaViewer``, ``ParticipantGrid``, ``RatingPicker``,
     ///   ``SearchField``'s prompts as they take turns,
+    ///   ``TabStrip``'s line as it slides to the chosen tab,
     ///   ``SendButton``, ``ShutterButton``, ``StatusTimeline``, `concealed(_:label:)`,
     ///   `selectableRow(isSelecting:isSelected:)`, ``SignInTemplate`` and ``StepFlowTemplate`` as their steps change,
     ///   the templates' full-bleed stage, which ``CallTemplate``, ``DiscoveryTemplate`` and ``MediaSendTemplate`` are

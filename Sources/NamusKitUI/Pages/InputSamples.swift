@@ -16,6 +16,8 @@ enum InputSample: String, CaseIterable {
     case pollOptionRow
     case pollOptionRowResults
     case suggestionChips
+    case tabStrip
+    case tabStripUnderline
     case holdToConfirmButton
     case choiceGroup
     case choiceGroupMultiple
@@ -107,6 +109,8 @@ struct InputSampleView: View {
         case .suggestionChips:
             SuggestionChips(Self.replies) { _ in }
                 .frame(width: Self.rowWidth)
+        case .tabStrip, .tabStripUnderline:
+            TabStripSample(style: sample == .tabStrip ? .chips : .underline).frame(width: Self.rowWidth)
         case .holdToConfirmButton:
             HoldToConfirmButton(
                 String("Delete account"),
@@ -345,4 +349,24 @@ extension InputSampleView {
         FilterFacet.Option(id: "linen", title: Text(verbatim: "Linen"), count: 42),
         FilterFacet.Option(id: "silk", title: Text(verbatim: "Silk"), count: 0, isEnabled: false)
     ], allowsMultiple: true))
+}
+
+extension InputSampleView {
+    /// A shop's sections, in order.
+    static let tabs = ["All", "Fruit", "Vegetables", "Dairy", "Bakery", "Snacks"]
+
+    /// What's new in the sections: twelve in "Fruit", and no count on the others.
+    static let newCounts = [tabs[1]: 12]
+}
+
+/// A row of tabs whose choice moves as a person chooses, as an app's state would.
+private struct TabStripSample: View {
+    let style: TabStrip<String>.Style
+    @State private var chosen = InputSampleView.tabs[1]
+
+    var body: some View {
+        TabStrip(selection: $chosen, tabs: InputSampleView.tabs, style: style, counts: InputSampleView.newCounts) {
+            Text(verbatim: $0)
+        }
+    }
 }

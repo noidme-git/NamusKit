@@ -54,6 +54,7 @@ extension View {
     ///   ``SafetyMenu``'s report form,
     ///   ``SearchField``, ``SecurityCodeCard``, ``ShipmentTimeline``, ``ShutterButton``, ``SuggestionChips``,
     ///   ``SwatchPicker``, ``SwipeStamp``, ``ThemePicker``,
+    ///   ``TabStrip``,
     ///   ``ThumbnailStrip``,
     ///   ``TimestampLine``,
     ///   ``TipCardStyle``,

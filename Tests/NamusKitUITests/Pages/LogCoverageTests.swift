@@ -254,6 +254,7 @@ extension LogCoverageTests {
         case .numberPad: driveNumberPad(log)
         case .pollOptionRow: drivePollOptionRow(log)
         case .suggestionChips: driveSuggestionChips(log)
+        case .tabStrip: driveTabStrip(log)
         case .holdToConfirmButton: driveHoldToConfirmButton(log)
         case .quotaMeter: driveQuotaMeter(log)
         case .inlineNotice: driveInlineNotice(log)

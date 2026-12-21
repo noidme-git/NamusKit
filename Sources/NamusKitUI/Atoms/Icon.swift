@@ -41,6 +41,7 @@ import SwiftUI
 ///   ``RequestRow``'s warning,
 ///   ``ReviewRow``, ``SafetyMenu``, ``SearchField``, ``SearchSuggestionRow``, ``SelectionMark``, ``SortMenu``,
 ///   ``SponsoredMark``, ``StepMarker``, ``SuggestionChips``, ``SwatchPicker``, ``SymbolToggleStyle``, ``ThreadRow``,
+///   ``TabStrip``,
 ///   ``ThumbnailStrip``'s video marks,
 ///   ``TimestampLine``, ``VariantPicker``, ``VerificationBadge``, ``VerificationList``, ``VoiceClipPlayer``,
 ///   ``ThresholdNote``'s and

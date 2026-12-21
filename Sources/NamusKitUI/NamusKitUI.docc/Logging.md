@@ -84,6 +84,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.number-pad` | ``NumberPad`` | `entered` at debug, with how many digits; `lockChanged` at debug, as the keys lock and come back; `deleteTapped`, `biometricsTapped` and `completed`; `rejected` at warning; never the digits |
 | `ui.poll-option-row` | ``PollOptionRow`` | `tapped`, with the option's place; `chosen` at debug as the person's choice changes; never the words or the votes |
 | `ui.suggestion-chips` | ``SuggestionChips`` | `shown` at debug, with how many; `chosen`, with its place; never the words |
+| `ui.tab-strip` | ``TabStrip`` | `chosen` at info, with the place of the tab a person chooses; never a tab's title or count |
 | `ui.hold-to-confirm-button` | ``HoldToConfirmButton`` | `holdBegan` and `holdCancelled`, with how far in quarters, at debug; `confirmed`, with `hold` or `accessibility`; never its title |
 | `ui.quota-meter` | ``QuotaMeter`` | `shown` at debug, with `some`, `none` or `unlimited`, as it appears and changes; `exhaustedShown` at warning; never the noun, the counts or the date |
 | `ui.inline-notice` | ``InlineNotice`` | `actionTapped` when a person taps its action; never its words |

@@ -260,6 +260,7 @@ extension WebsiteGalleryTests {
         "input.filterBar", "input.filterToken", "input.optionSearchList", "input.optionSearchListSingle",
         "input.optionSearchListGrouped", "input.paymentMethodRow", "input.pollOptionRow",
         "input.pollOptionRowResults", "input.suggestionChips", "input.swatchPicker", "input.swatchPickerOverflow",
+        "input.tabStrip", "input.tabStripUnderline",
         "input.variantPicker", "input.variantPickerMissing", "input.facetSection", "input.facetSectionRange",
         "input.facetSectionRating", "input.facetSectionSearchable", "input.filterSheet", "input.preferenceForm",
         "display.actionBar", "display.actionBarLoading", "display.actionBarPrimaryDisabled",

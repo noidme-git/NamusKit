@@ -199,6 +199,18 @@ extension AccessibilityCoverageTests {
                 name: SuggestionChipsLook.chipAccessibility(Text(verbatim: InputSampleView.replies[0])),
                 target: ButtonChromeLook.labelAccessibility
             )
+        case .tabStrip, .tabStripUnderline:
+            // Each tab a kit button, read by its title, its count and its place; the second is chosen.
+            .control(
+                name: TabStripLook.tabAccessibility(
+                    title: Text(verbatim: InputSampleView.tabs[1]),
+                    count: InputSampleView.newCounts[InputSampleView.tabs[1]],
+                    index: 1,
+                    of: InputSampleView.tabs.count,
+                    isChosen: true
+                ),
+                target: ButtonChromeLook.labelAccessibility
+            )
         case .holdToConfirmButton:
             .element(HoldToConfirmLook.accessibility(title: Text(verbatim: "Delete account"), isEnabled: true))
         case .choiceGroup, .choiceGroupMultiple:

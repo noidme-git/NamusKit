@@ -112,6 +112,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case pollOptionRow
     /// ``SuggestionChips``: how many show, and the one chosen.
     case suggestionChips
+    /// ``TabStrip``: the tab chosen.
+    case tabStrip
     /// ``HoldToConfirmButton``: a hold begun or let go early, and the action confirmed.
     case holdToConfirmButton
     /// ``QuotaMeter``: the band of the allowance it shows, and none left.
@@ -392,6 +394,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .numberPad: NumberPadEvents.category
         case .pollOptionRow: PollOptionRowEvents.category
         case .suggestionChips: SuggestionChipsEvents.category
+        case .tabStrip: TabStripEvents.category
         case .holdToConfirmButton: HoldToConfirmButtonEvents.category
         case .quotaMeter: QuotaMeterEvents.category
         case .inlineNotice: InlineNoticeEvents.category

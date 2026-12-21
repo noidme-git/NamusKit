@@ -199,6 +199,8 @@ extension LogCoverageTests {
             .writes(.pollOptionRow)
         case .suggestionChips:
             .writes(.suggestionChips)
+        case .tabStrip, .tabStripUnderline:
+            .writes(.tabStrip)
         case .holdToConfirmButton:
             .writes(.holdToConfirmButton)
         case .choiceGroup, .choiceGroupMultiple, .paymentMethodRow:
