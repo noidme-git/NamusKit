@@ -32,7 +32,7 @@ extension KitWords {
     }
 
     /// "Couldn't load": what VoiceOver says of something that failed to load: after an image's label, and as a shelf
-    /// of cards announces a load that failed.
+    /// of cards, or a screen's next rows or cards, announces a load that failed.
     static var couldNotLoad: LocalizedStringResource {
         LocalizedStringResource(
             "Couldn't load",

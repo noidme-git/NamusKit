@@ -253,7 +253,7 @@ public struct Shelf<Data: RandomAccessCollection, Card: View>: View where Data.E
             .logsShowing(ShelfLook.summary(shown, cardCount: items.count), as: ShelfEvents.self)
             .onChange(of: shown) { old, new in
                 if ShelfLook.announcesFailure(from: old, to: new) {
-                    ShelfLook.announceFailure(in: locale, through: announcer)
+                    FailureAnnouncement.announceLoadFailed(in: locale, through: announcer)
                 }
             }
         }

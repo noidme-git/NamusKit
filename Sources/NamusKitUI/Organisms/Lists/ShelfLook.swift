@@ -112,13 +112,6 @@ enum ShelfLook {
         new == .failed && old != .failed
     }
 
-    /// Announces "Couldn't load" in `locale` through `announcer`: the environment's, which is the system's unless a
-    /// test puts its own.
-    @MainActor
-    static func announceFailure(in locale: Locale, through announcer: Announcer) {
-        announcer.announce(SpokenTitle.resource(KitWords.couldNotLoad).resolved(in: locale))
-    }
-
     /// What a tap on See all does: writes it, then runs the app's `onSeeAll`.
     static func seeAll(events: ShelfEvents, onSeeAll: () -> Void) {
         events.seeAllTapped()

@@ -16,9 +16,10 @@ import SwiftUI
 /// - `header`: a line that scrolls with the cards, above them, such as how many results there are.
 /// - `bar`: a pinned bar at the bottom, which draws its own surface, as an ``ActionBar`` does.
 /// - `empty` and `failure`: the app's content for nothing to show and for a failure, usually an ``EmptyState``.
+/// - `end`: a row after the last card once there's no more, such as a line that says so.
 ///
 /// ```swift
-/// GridTemplate(phase: results.phase, loadMore: results.hasMore ? { await results.loadMore() } : nil) {
+/// GridTemplate(phase: results.phase, loadMore: results.hasMore ? { try await results.loadMore() } : nil) {
 ///     ForEach(results.products) { product in ProductCard(product) }
 /// } filters: {
 ///     ChipGroup("Size", options: results.sizes, selection: $sizes, layout: .scrolling)
@@ -26,33 +27,42 @@ import SwiftUI
 ///     CountText(results.total)
 /// } empty: {
 ///     EmptyState("No results", systemImage: "magnifyingglass")
+/// } end: {
+///     Text("That's every result")
 /// }
 /// ```
 ///
 /// Given `refresh`, people pull to refresh; give it, or nil, for the screen's life. Given `loadMore`, the template asks
 /// for more as the end of the cards comes into view, and again while the end is still in view once the grid holds more
 /// cards than it did as the request began, whatever added them, as a short page leaves it; where it holds no more, it
-/// waits until the end comes into view again. Pass nil once there's no more.
+/// waits until the end comes into view again. Where a request throws, Try Again takes the progress indicator's place
+/// after the last card and the grid asks nothing more until people tap it, or until it holds more cards than it did
+/// as the request failed, as after a refresh. Pass nil once there's no more, and the `end` row shows.
 ///
-/// VoiceOver reads the template as a container: the filters, the header, the cards in reading order, then the bar.
-/// The template writes to the log under "ui.grid-template": at notice when it appears and goes and as its phase
-/// changes, at warning when it shows the failure content, at info for a pull to refresh, and at debug for each request
-/// for more and the number of columns it lays out, as it appears and each time that changes. It never writes the
-/// cards' words.
+/// VoiceOver reads the template as a container: the filters, the header, the cards in reading order, Try Again or the
+/// end row, then the bar. As a request for more fails, it hears "Couldn't load", once. The template writes to the log
+/// under "ui.grid-template": at notice when it appears and goes and as its phase changes, at warning when it shows the
+/// failure content and when a request for more fails, with the request's number and what identifies the error, at info
+/// for a pull to refresh and Try Again, and at debug for each request for more, the end row coming into view, and the
+/// number of columns it lays out, as it appears and each time that changes. It never writes the cards' words.
 ///
 /// - Made of: the template frame, a lazy grid of the app's cards, ``SkeletonBlock`` cards while loading, a ``Banner``
-///   in the bar style while offline, and the theme's background and bar surfaces.
+///   in the bar style while offline, a ``TextButtonStyle`` Try Again after a request for more that failed, and the
+///   theme's background and bar surfaces.
 /// - Used by: an app's search results, categories, saved lists and grids of people.
-public struct GridTemplate<Items: View, Filters: View, Header: View, Bar: View, Empty: View, Failure: View>: View {
+public struct GridTemplate<
+    Items: View, Filters: View, Header: View, Bar: View, Empty: View, Failure: View, End: View
+>: View {
     private let phase: ContentPhase
     private let refresh: (@MainActor () async -> Void)?
-    private let loadMore: (@MainActor () async -> Void)?
+    private let loadMore: (@MainActor () async throws -> Void)?
     private let items: Items
     private let filters: Filters
     private let header: Header
     private let bar: Bar
     private let empty: Empty
     private let failure: Failure
+    private let end: End
 
     @State private var pager = TemplatePager()
 
@@ -62,7 +72,8 @@ public struct GridTemplate<Items: View, Filters: View, Header: View, Bar: View, 
     ///   - phase: What the cards are doing: loaded by default.
     ///   - refresh: What a pull to refresh runs; nil for no pull to refresh. Give it, or nil, for the screen's life:
     ///     to pause it, wait inside it.
-    ///   - loadMore: What asks for more cards when the end comes into view; nil when there's no more.
+    ///   - loadMore: What asks for more cards when the end comes into view; nil when there's no more. Where it throws,
+    ///     Try Again shows after the last card.
     ///   - items: The cards.
     ///   - filters: A pinned bar above the cards; at accessibility text sizes, at the top of the cards or of what shows
     ///     in their place, scrolling. None by default.
@@ -70,16 +81,18 @@ public struct GridTemplate<Items: View, Filters: View, Header: View, Bar: View, 
     ///   - bar: A pinned bar at the bottom, which draws its own surface, as an ``ActionBar`` does. None by default.
     ///   - empty: What shows when there are no cards. Nothing by default.
     ///   - failure: What shows when the cards failed to load. Nothing by default.
+    ///   - end: A row after the last card once there's no more, while `loadMore` is nil. None by default.
     public init(
         phase: ContentPhase = .loaded,
         refresh: (@MainActor () async -> Void)? = nil,
-        loadMore: (@MainActor () async -> Void)? = nil,
+        loadMore: (@MainActor () async throws -> Void)? = nil,
         @ViewBuilder items: () -> Items,
         @ViewBuilder filters: () -> Filters = { EmptyView() },
         @ViewBuilder header: () -> Header = { EmptyView() },
         @ViewBuilder bar: () -> Bar = { EmptyView() },
         @ViewBuilder empty: () -> Empty = { EmptyView() },
-        @ViewBuilder failure: () -> Failure = { EmptyView() }
+        @ViewBuilder failure: () -> Failure = { EmptyView() },
+        @ViewBuilder end: () -> End = { EmptyView() }
     ) {
         self.phase = phase
         self.refresh = refresh
@@ -90,6 +103,7 @@ public struct GridTemplate<Items: View, Filters: View, Header: View, Bar: View, 
         self.bar = bar()
         self.empty = empty()
         self.failure = failure()
+        self.end = end()
     }
 
     /// The grid.
@@ -101,7 +115,8 @@ public struct GridTemplate<Items: View, Filters: View, Header: View, Bar: View, 
                 pager: pager,
                 items: items,
                 filters: filters,
-                header: header
+                header: header,
+                end: end
             )
         } placeholder: { arrangement in
             GridTemplatePlaceholder(arrangement: arrangement)
@@ -118,14 +133,16 @@ public struct GridTemplate<Items: View, Filters: View, Header: View, Bar: View, 
 }
 
 /// The grid itself: the filters where they don't pin, the header, the app's cards in the arrangement's columns, and
-/// the request for more; with the columns written as they appear and change.
-private struct GridTemplateCards<Items: View, Filters: View, Header: View>: View {
+/// the request for more, or the app's end row once there's no more; with the columns written as they appear and
+/// change.
+private struct GridTemplateCards<Items: View, Filters: View, Header: View, End: View>: View {
     let arrangement: TemplateArrangement
-    let loadMore: (@MainActor () async -> Void)?
+    let loadMore: (@MainActor () async throws -> Void)?
     let pager: TemplatePager
     let items: Items
     let filters: Filters
     let header: Header
+    let end: End
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
@@ -147,6 +164,8 @@ private struct GridTemplateCards<Items: View, Filters: View, Header: View>: View
                     }
                     if let loadMore {
                         TemplateLoadMore<GridTemplateEvents>(pager: pager, count: cards.count, loadMore: loadMore)
+                    } else if End.self != EmptyView.self {
+                        TemplateEnd<GridTemplateEvents, End>(content: end)
                     }
                 }
                 .padding(.vertical, theme.spacing.large)
