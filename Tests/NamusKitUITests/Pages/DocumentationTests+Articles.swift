@@ -2,37 +2,13 @@ import Foundation
 import Testing
 
 /// Two of the catalogue's articles are tables an app looks a component up in: Logging gives the category each one
-/// writes under, and Customising one component gives each one's tokens type. Both are read against the code, so an
-/// atom or a molecule never merges without its rows; the organisms join when `levelsWithRows` widens.
+/// writes under, and Customising one component gives each one's tokens type. Both are read against the code at every
+/// level, so no component merges without its rows.
 extension DocumentationTests {
-    /// The levels whose components the two tables are checked against: the atoms and the molecules, for now. The
-    /// organisms join once each of theirs has its rows.
-    static let levelsWithRows: Set<String> = ["Atoms", "Molecules"]
-
-    /// The kit's Swift files at `levels`: those whose path starts with one of the levels' folders.
-    static func swiftFiles(at levels: Set<String>) throws -> [KitSources.File] {
-        try KitSources.files(withExtension: "swift").filter { file in
-            levels.contains(String(file.path.prefix { $0 != "/" }))
-        }
-    }
-
-    /// The public types the kit's files at `levels` declare.
-    static func publicTypes(at levels: Set<String>) throws -> Set<String> {
-        Set(try swiftFiles(at: levels).flatMap { KitSources.publicTypes(in: $0.text) })
-    }
-
     /// The text of the catalogue's article `name`, such as "Logging.md".
     static func article(_ name: String) throws -> String {
         let articles = try KitSources.files(withExtension: "md").filter { $0.path.hasSuffix(".docc/\(name)") }
         return try #require(articles.first, "\(name) is one of the catalogue's articles").text
-    }
-
-    /// The log categories the kit's files at `levels` declare, as `static let category = "ui.chip"`.
-    static func declaredCategories(at levels: Set<String>) throws -> Set<String> {
-        let declaration = /static let category = "([^"]+)"/
-        return Set(try swiftFiles(at: levels).flatMap { file in
-            file.text.matches(of: declaration).map { String($0.output.1) }
-        })
     }
 
     /// The categories the Logging article's table has a row for: each row's first cell, as in "| `ui.chip` |".
@@ -80,19 +56,23 @@ extension DocumentationTests {
     }
 
     /// The quantity stepper, the range slider and the sort menu merged without their rows: nothing read the table
-    /// against the categories the code declares.
-    @Test("Every log category an atom or a molecule declares has a row in the Logging article")
+    /// against the categories the code declares. Then the action bar, the chip group and the filter token did, while
+    /// only the atoms' and the molecules' categories were read.
+    @Test("Every log category the kit declares, at every level, has a row in the Logging article")
     func everyCategoryHasALoggingRow() throws {
-        let declared = try Self.declaredCategories(at: Self.levelsWithRows)
-        try #require(declared.isSuperset(of: ["ui.theme", "ui.chip"]), "an atom's and a molecule's categories are read")
+        let declared = try KitSources.declaredCategories()
+        try #require(
+            declared.isSuperset(of: ["ui.theme", "ui.chip", "ui.action-bar", "ui.list-template", "ui.page"]),
+            "every level's categories are read"
+        )
         let rows = try Self.categoriesWithRows()
         try #require(rows.contains("ui.theme"), "the table's rows are read")
         let missing = declared.subtracting(rows)
         #expect(missing.isEmpty, "\(missing.sorted())")
     }
 
-    /// The rows' check below finds a tokens type's level from the components its documentation names, so it can't see
-    /// one that names none: this check holds the tokens types of every level to naming them.
+    /// A tokens type's documentation is how an app finds the components it styles, and the article's row names them
+    /// too: this check holds every tokens type to naming them.
     @Test("Every tokens type names the components it styles, in the sentence ending \"with them\"")
     func everyTokensTypeNamesItsComponents() throws {
         let tokens = try Self.tokensTypes()
@@ -102,17 +82,17 @@ extension DocumentationTests {
     }
 
     /// Seventeen tokens types of atoms and molecules merged without their rows, though the article says each component
-    /// with tokens has one: nothing read the table against the code.
-    @Test("Every tokens type of an atom or a molecule has a row in the Customising one component article")
+    /// with tokens has one: nothing read the table against the code. Then 86 organisms' and a modifier's did, while
+    /// only the atoms' and the molecules' components were read.
+    @Test("Every tokens type, of a component at any level, has a row in the Customising one component article")
     func everyTokensTypeHasACustomisingRow() throws {
         let tokens = try Self.tokensTypes()
         try #require(tokens["ChipTokens"] == ["Chip", "ChipToggleStyle"], "two components in one sentence are read")
         try #require(tokens["AvatarEditableTokens"] == ["Avatar"], "a sentence over two lines is read")
-        let components = try Self.publicTypes(at: Self.levelsWithRows)
-        let checked = tokens.filter { $0.value.contains(where: components.contains) }
+        try #require(tokens["ActionBarTokens"] == ["ActionBar"], "an organism's tokens are read")
         let rows = try Self.tokensWithRows()
         try #require(rows.contains("ChipTokens"), "the table's rows are read")
-        let missing = Set(checked.keys).subtracting(rows)
+        let missing = Set(tokens.keys).subtracting(rows)
         #expect(missing.isEmpty, "\(missing.sorted())")
     }
 }

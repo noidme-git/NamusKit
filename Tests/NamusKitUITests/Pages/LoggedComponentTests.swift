@@ -525,6 +525,6 @@ struct LoggedComponentTests {
     func everyCategoryIsListed() throws {
         let listed = LoggedComponent.allCases.map(\.category)
         #expect(Set(listed).count == listed.count)
-        #expect(try LoggedComponent.declaredCategories() == Set(listed))
+        #expect(try KitSources.declaredCategories() == Set(listed))
     }
 }

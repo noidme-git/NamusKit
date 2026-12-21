@@ -33,6 +33,15 @@ enum KitSources {
         return files.sorted { $0.path < $1.path }
     }
 
+    /// The log categories the kit's Swift files declare, at every level, as `static let category = "ui.chip"`; an empty
+    /// one too, so a category left blank is still found.
+    static func declaredCategories() throws -> Set<String> {
+        let declaration = /static let category = "([^"]*)"/
+        return Set(try files(withExtension: "swift").flatMap { file in
+            file.text.matches(of: declaration).map { String($0.output.1) }
+        })
+    }
+
     /// The names of the public types declared at the top level of `text`.
     static func publicTypes(in text: String) -> [String] {
         let declaration = /^public (?:final )?(?:struct|enum|class|actor|protocol) (\w+)/.anchorsMatchLineEndings()
