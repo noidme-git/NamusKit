@@ -562,6 +562,7 @@ it's made of and what uses it.
 - ``SwipeDirection``
 - ``CodeField``
 - ``AddressCard``
+- ``ProviderCard``
 - ``SearchSuggestionPhotoRow``
 - ``SearchSuggestionRow/photo(_:)``
 - ``Avatar/photo(_:)``

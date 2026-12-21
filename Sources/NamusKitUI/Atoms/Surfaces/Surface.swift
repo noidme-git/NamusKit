@@ -49,6 +49,7 @@ extension View {
     ///   ``ImagePlaceholder``, ``InlineNotice``, ``LinkCard``, ``MatchBreakdown``, ``MediaControls``, ``MediaGrid``,
     ///   ``LocationCard``'s pin,
     ///   ``AddressForm``'s region,
+    ///   ``ProviderCard``,
     ///   ``MediaMosaic``, ``MediaThumbnail``, ``MediaViewer``, ``OngoingBar``, ``OptionSearchList``,
     ///   ``ParticipantGrid``, ``ParticipantTile``, ``PeoplePicker``, ``PhotoSlotGrid``, ``PriceBreakdown``,
     ///   ``ProductCard``, ``ProductGallery``, ``PromotionList``, ``QuantityStepper``, ``QuoteBar``, ``RangeSlider``,

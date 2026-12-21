@@ -336,7 +336,8 @@ extension WebsiteGalleryTests {
         "display.categoryTile",
         "media.thumbnailStrip",
         "display.cartRowChoosing",
-        "display.collectionCard"
+        "display.collectionCard",
+        "people.providerCard"
     ]
 }
 #endif

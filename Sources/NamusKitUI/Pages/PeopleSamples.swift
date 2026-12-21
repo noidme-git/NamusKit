@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The samples of the components about a person and where they live: an avatar's photo, presence dot, edit button and
-/// ring, alone and together, a saved address on a card, a stack of faces, and a list to choose people from.
+/// ring, alone and together, a saved address on a card, a stack of faces, a list to choose people from, and a
+/// provider's card.
 enum PeopleSample: String, CaseIterable {
     case avatarPresence
     case avatarPresenceLarge
@@ -17,6 +18,7 @@ enum PeopleSample: String, CaseIterable {
     case avatarStack
     case avatarStackOverflow
     case peoplePicker
+    case providerCard
 }
 
 /// One of the people samples, drawn with the theme above it.
@@ -72,6 +74,17 @@ struct PeopleSampleView: View {
     static let addressMenu = [
         MenuAction(id: "default", Text(verbatim: "Set as default"), systemImage: "star") {},
         MenuAction(id: "share", Text(verbatim: "Share"), systemImage: "square.and.arrow.up") {}
+    ]
+
+    /// What the provider's card sample says of them, and what it offers.
+    static let providerFacts = [
+        Fact(id: "experience", label: Text(verbatim: "Experience"), value: .shown(Text(verbatim: "8 years"))),
+        Fact(id: "languages", label: Text(verbatim: "Speaks"), value: .shown(Text(verbatim: "English, Hindi")))
+    ]
+    /// The app's actions on the provider's card sample, in its order.
+    static let providerActions = [
+        MenuAction(id: "contact", Text(verbatim: "Contact"), systemImage: "message") {},
+        MenuAction(id: "book", Text(verbatim: "Book"), systemImage: "calendar") {}
     ]
 
     /// The address the unavailable card sample shows.
@@ -135,6 +148,16 @@ struct PeopleSampleView: View {
                 limit: 3
             )
             .frame(width: Self.width, height: 480)
+        case .providerCard:
+            ProviderCard(
+                Self.name,
+                photo: ImageReference(id: "person-photo"),
+                verification: .identity,
+                rating: RatingSummary(average: 4.8, count: 212),
+                facts: Self.providerFacts,
+                actions: Self.providerActions
+            )
+            .frame(width: Self.width)
         }
     }
 }
