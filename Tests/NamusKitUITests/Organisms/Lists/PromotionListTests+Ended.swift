@@ -76,6 +76,20 @@ extension PromotionListTests {
         #expect(PromotionListLook.groups(of: Self.offers).count == 1, "no group: one run under the list's title")
     }
 
+    /// The rule `Promotion.group` gives the app: the kit compares titles, never their words, which change with the
+    /// language, so a group's title is made one way for each of its offers.
+    @Test("Offers share a heading where their group titles are equal, made alike; one made another way heads its own")
+    func groupsByEqualTitles() {
+        let offers = [
+            Promotion(id: "card", title: Text(verbatim: "10% off with credit cards"), group: Text("Bank offers")),
+            Promotion(id: "wallet", title: Text(verbatim: "₹50 off by wallet"), group: Text(verbatim: "Bank offers")),
+            Promotion(id: "upi", title: Text(verbatim: "₹25 off paying by UPI"), group: Text("Bank offers"))
+        ]
+        let groups = PromotionListLook.groups(of: PromotionListLook.arranged(offers).live)
+        #expect(groups.map { $0.promotions.map(\.id) } == [["card", "upi"], ["wallet"]])
+        #expect(groups.map(\.title) == [Text("Bank offers"), Text(verbatim: "Bank offers")])
+    }
+
     @Test("Show all counts the offers that ended last where they show open, and not where a closed section holds them")
     func endedCollapse() {
         let arrangement = PromotionListLook.arranged(Self.grouped)

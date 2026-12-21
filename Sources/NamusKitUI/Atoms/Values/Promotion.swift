@@ -69,6 +69,12 @@ public struct Promotion: Sendable, Equatable, Identifiable {
     /// and never moves it.
     public var validUntil: Date?
     /// The title of the group the app puts it in, such as its bank offers or its coupons; nil for none.
+    ///
+    /// Offers whose titles are equal show together under one heading, after the offers in no group: the groups in the
+    /// order their first offers come, each group's offers in the app's order. The kit compares the titles, never their
+    /// words, which change with the language, so make a group's title the same way for each of its offers, such as from
+    /// one key, or as `Text(verbatim:)` of one name. A title made another way, from a key for one offer and from the
+    /// same words as a string for another, or styled otherwise, heads a group of its own.
     public var group: Text?
 
     /// Creates an offer.
@@ -80,7 +86,7 @@ public struct Promotion: Sendable, Equatable, Identifiable {
     ///   - code: The code to enter at checkout; none by default.
     ///   - terms: The terms and conditions; none by default.
     ///   - validUntil: The last moment it can be used; none by default.
-    ///   - group: The title of the group it's in; none by default.
+    ///   - group: The title of the group it's in, made alike for each of the group's offers; none by default.
     ///   - status: Whether it applies to the order now; applicable by default.
     public init(
         id: String,
