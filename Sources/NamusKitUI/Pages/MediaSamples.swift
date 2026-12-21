@@ -1,17 +1,18 @@
 import SwiftUI
 
 /// The samples of the components a camera screen and a conversation's media are made of: the shutter, idle, recording
-/// with its progress, and disabled; pages with dots or segments; a photo's or a video's thumbnail, ready, moving, view
-/// once and opened; a video's controls, paused and failed; a photo to zoom; a product's gallery; photos full screen,
-/// with their bars, and a view-once photo alone; albums of three and of six; a conversation's photos and videos by
-/// month, opening or selecting; and its latest under a heading that counts them all, with See all, the last under the
-/// count of the rest.
+/// with its progress, and disabled; pages with dots or segments, and pages that move on by themselves, with their Pause
+/// button; a photo's or a video's thumbnail, ready, moving, view once and opened; a video's controls, paused and
+/// failed; a photo to zoom; a product's gallery; photos full screen, with their bars, and a view-once photo alone;
+/// albums of three and of six; a conversation's photos and videos by month, opening or selecting; and its latest under
+/// a heading that counts them all, with See all, the last under the count of the rest.
 enum MediaSample: String, CaseIterable {
     case shutterButton
     case shutterButtonRecording
     case shutterButtonDisabled
     case carousel
     case carouselSegments
+    case carouselAutoAdvance
     case mediaThumbnail
     case mediaThumbnailVideo
     case mediaThumbnailMoving
@@ -34,6 +35,9 @@ enum MediaSample: String, CaseIterable {
 struct MediaSampleView: View {
     let sample: MediaSample
 
+    /// The page the pages that move on by themselves show.
+    @State private var page = 1
+
     var body: some View {
         switch sample {
         case .shutterButton:
@@ -53,6 +57,8 @@ struct MediaSampleView: View {
             pages(style: .dots)
         case .carouselSegments:
             pages(style: .segments(progress: 0.4))
+        case .carouselAutoAdvance:
+            pages(style: .dots, autoAdvance: .seconds(5))
         case .mediaThumbnail:
             thumbnail(MediaThumbnail(Self.photo, date: Self.moment, status: .read) {})
         case .mediaThumbnailVideo:
@@ -157,9 +163,17 @@ struct MediaSampleView: View {
         MediaViewerAction(Text(verbatim: "Delete"), kind: .delete, systemImage: "trash", role: .destructive) { _ in }
     ]
 
-    /// Three pages of a product's photos, the second showing, under an indicator in `style`.
-    private func pages(style: PageIndicator.Style) -> some View {
-        Carousel(Text(verbatim: "Photos"), Self.pageNames, selection: .constant(1), style: style) { page in
+    /// Three pages of a product's photos, the second showing, under an indicator in `style`; moving on by themselves
+    /// each `autoAdvance` where it's given, from the page this sample holds.
+    private func pages(style: PageIndicator.Style, autoAdvance: Duration? = nil) -> some View {
+        let selection: Binding<Int> = autoAdvance == nil ? .constant(1) : $page
+        return Carousel(
+            Text(verbatim: "Photos"),
+            Self.pageNames,
+            selection: selection,
+            style: style,
+            autoAdvance: autoAdvance
+        ) { page in
             Text(verbatim: page.id)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .surface(.card)

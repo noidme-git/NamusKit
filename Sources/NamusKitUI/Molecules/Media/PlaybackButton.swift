@@ -9,7 +9,8 @@ import SwiftUI
 /// and Voice Control answers to the same name. Its taps are written by ``IconButton``; the player around it writes
 /// what they asked for.
 ///
-/// - Made of: an ``IconButton``, or a progress view in ``RingProgressViewStyle`` while it loads.
+/// - Made of: a play and pause button, an ``IconButton``, or a progress view in ``RingProgressViewStyle`` while it
+///   loads.
 /// - Used by: ``VoiceClipPlayer`` and ``MediaControls``.
 struct PlaybackButton: View {
     /// What the button is drawn over.
@@ -30,14 +31,7 @@ struct PlaybackButton: View {
         case .loading:
             PlaybackRing(backdrop: backdrop)
         case .playing:
-            IconButton(
-                title: Text(KitWords.pause),
-                systemImage: "pause.fill",
-                style: PlaybackButtonLook.style(over: backdrop, tone: nil),
-                role: nil
-            ) {
-                pause()
-            }
+            PlayPauseButton(isPlaying: true, backdrop: backdrop, play: play, pause: pause)
         case .failed:
             IconButton(
                 title: Text(KitWords.tryAgain),
@@ -48,6 +42,36 @@ struct PlaybackButton: View {
                 play()
             }
         case .idle, .paused, .ended:
+            PlayPauseButton(isPlaying: false, backdrop: backdrop, play: play, pause: pause)
+        }
+    }
+}
+
+/// The button that pauses what plays and plays what doesn't: Pause while it plays, Play otherwise, borderless in the
+/// app's content and floating over media. VoiceOver reads it as a button named Pause or Play, and Voice Control
+/// answers to the same name; its taps are written by ``IconButton``.
+///
+/// - Made of: an ``IconButton``.
+/// - Used by: ``PlaybackButton``, so ``VoiceClipPlayer`` and ``MediaControls``; and ``Carousel``, for pages that move
+///   on by themselves.
+struct PlayPauseButton: View {
+    /// Whether it plays now: the button pauses it.
+    let isPlaying: Bool
+    let backdrop: PlaybackButton.Backdrop
+    let play: () -> Void
+    let pause: () -> Void
+
+    var body: some View {
+        if isPlaying {
+            IconButton(
+                title: Text(KitWords.pause),
+                systemImage: "pause.fill",
+                style: PlaybackButtonLook.style(over: backdrop, tone: nil),
+                role: nil
+            ) {
+                pause()
+            }
+        } else {
             IconButton(
                 title: Text(KitWords.play),
                 systemImage: "play.fill",

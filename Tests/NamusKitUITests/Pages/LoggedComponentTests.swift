@@ -180,7 +180,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     /// ``FacetSection``: each change of a facet's choice, Clear, a toggle facet's switch turned, and a searchable
     /// facet's list showing and going.
     case facetSection
-    /// ``Carousel``: each page it settles on, and the pages people swipe to.
+    /// ``Carousel``: each page it settles on, and the pages people swipe to; where it moves on by itself, whether it
+    /// does, and each Pause and Play.
     case carousel
     /// ``QuoteBlock``: a tap that jumps to the original.
     case quoteBlock

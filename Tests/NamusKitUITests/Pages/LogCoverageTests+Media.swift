@@ -11,7 +11,8 @@ extension LogCoverageTests {
     }
 
     /// Draws a ``Carousel``, then settles it as a person's swipe and the app's change of page do, through the seam its
-    /// scroll calls once it comes to rest. Its indicator writes its own taps.
+    /// scroll calls once it comes to rest. Then draws one that moves on by itself, as Reduce Motion comes on, and
+    /// pauses and plays it through the seam its button calls. Its indicator and its button write their own taps.
     static func driveCarousel(_ log: Log) -> [Written] {
         let pages = [DrivenPage(id: appText), DrivenPage(id: "b")]
         _ = Stage(Carousel(appText, pages, selection: .constant(0)) { Text(verbatim: $0.id) }.log(log))
@@ -19,10 +20,24 @@ extension LogCoverageTests {
         let events = CarouselEvents(log: log)
         CarouselLook.arrive(CarouselArrival(page: 1, byPerson: true), selection: selection.binding, events: events)
         CarouselLook.arrive(CarouselArrival(page: 0, byPerson: false), selection: selection.binding, events: events)
+        func moving(reducesMotion: Bool) -> some View {
+            Carousel(appText, pages, selection: .constant(0), autoAdvance: .seconds(5)) { Text(verbatim: $0.id) }
+                .environment(\.forcedAccessibility, reducesMotion ? .reducesMotion : [])
+                .log(log)
+        }
+        let stage = Stage(moving(reducesMotion: false))
+        stage.show(moving(reducesMotion: true))
+        let stop = HeldValue<CarouselStop?>(nil)
+        CarouselLook.togglePlaying(stop.binding, events: events)
+        CarouselLook.togglePlaying(stop.binding, events: events)
         return [
             Written(.debug, "settled page=1"),
             Written(.info, "swiped page=1"),
-            Written(.debug, "settled page=0")
+            Written(.debug, "settled page=0"),
+            Written(.debug, "autoAdvance isOn=true"),
+            Written(.debug, "autoAdvance isOn=false reason=settings"),
+            Written(.info, "paused"),
+            Written(.info, "played")
         ]
     }
 

@@ -101,6 +101,9 @@ extension AccessibilityCoverageTests {
         case .carousel, .carouselSegments:
             // The pages are a group named by the app's title; the indicator under them is read as its own.
             .element(CarouselLook.accessibility(title: Text(verbatim: "Photos")))
+        case .carouselAutoAdvance:
+            // The same group, its Pause button read first, before the pages that move.
+            .element(CarouselLook.controlAccessibility)
         case .mediaThumbnail, .mediaThumbnailVideo, .mediaThumbnailMoving, .mediaThumbnailViewOnce,
              .mediaThumbnailOpened:
             thumbnailReading(of: sample)

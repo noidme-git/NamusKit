@@ -319,6 +319,7 @@ extension WebsiteGalleryTests {
         "media.mediaThumbnail", "media.mediaThumbnailMoving", "media.mediaThumbnailOpened", "media.mediaThumbnailVideo",
         "media.mediaThumbnailViewOnce", "media.zoomableImage",
         "media.mediaViewer", "media.mediaViewerViewOnce",
+        "media.carouselAutoAdvance",
         "setting.themePicker", "setting.themePickerDark",
         "profile.requestActionBarNotSent", "profile.requestActionBarReceived", "profile.requestActionBarSent",
         "profile.requestActionBarAccepted", "profile.requestRowReceived", "profile.requestRowSent",
