@@ -6,6 +6,9 @@ import SwiftUI
 /// shows, so the card never shows a price, a saving or a stock level the app didn't give. Whether a product is a paid
 /// placement has no default: a sponsored product is always labelled.
 ///
+/// The notes and the delivery belong after the price, in the order the app gives the notes, wherever a view shows
+/// them; ``ProductCard`` leaves both out.
+///
 /// ```swift
 /// ProductSummary(
 ///     id: product.id,
@@ -31,6 +34,10 @@ public struct ProductSummary: Sendable, Equatable, Identifiable {
     public var price: Price?
     /// What it cost before, or its list price or MRP, shown struck through; nil for none.
     public var originalPrice: Price?
+    /// Short lines about the offer, in the app's words and order, such as a bank offer or how many bought it lately.
+    public var notes: [Highlight]
+    /// When and for how much it can be delivered, as the app worked it out; nil for none.
+    public var delivery: DeliveryEstimate?
     /// What buyers rated it; nil to show no rating.
     public var rating: RatingSummary?
     /// Highlights shown on the card, in order.
@@ -51,6 +58,8 @@ public struct ProductSummary: Sendable, Equatable, Identifiable {
     ///   - image: The product's photo; none by default.
     ///   - price: What it costs now, or nil for no price.
     ///   - originalPrice: What it cost before, or its list price; none by default.
+    ///   - notes: Short lines about the offer, in order; none by default.
+    ///   - delivery: When and for how much it can be delivered; none by default.
     ///   - rating: What buyers rated it; none by default.
     ///   - highlights: Highlights shown on the card; none by default.
     ///   - stock: Whether it can be bought now; in stock by default.
@@ -64,6 +73,8 @@ public struct ProductSummary: Sendable, Equatable, Identifiable {
         image: ImageReference? = nil,
         price: Price?,
         originalPrice: Price? = nil,
+        notes: [Highlight] = [],
+        delivery: DeliveryEstimate? = nil,
         rating: RatingSummary? = nil,
         highlights: [Highlight] = [],
         stock: StockStatus = .inStock,
@@ -76,6 +87,8 @@ public struct ProductSummary: Sendable, Equatable, Identifiable {
         self.image = image
         self.price = price
         self.originalPrice = originalPrice
+        self.notes = notes
+        self.delivery = delivery
         self.rating = rating
         self.highlights = highlights
         self.stock = stock

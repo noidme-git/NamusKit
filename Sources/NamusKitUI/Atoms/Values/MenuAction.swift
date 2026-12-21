@@ -1,0 +1,86 @@
+import SwiftUI
+
+/// One of the app's own items in a component's menu, after the component's own: such as "Set as default" or "Share"
+/// on a saved address.
+///
+/// ```swift
+/// AddressCard(address, onEdit: edit, onDelete: delete, menuItems: [
+///     MenuAction(id: "default", "Set as default", systemImage: "star") { makeDefault(address) },
+///     MenuAction(id: "share", "Share", systemImage: "square.and.arrow.up") { share(address) }
+/// ])
+/// ```
+///
+/// A component draws the items in the order given, each as a menu button with its title and, given one, its symbol,
+/// and offers each as one of VoiceOver's actions under its title, so no one needs the menu. A destructive `role` draws
+/// it in the menu's destructive colour, as the system does. Each item is known by the `id` the app chooses, so a menu
+/// whose items change never runs one in place of another; the component's log writes an item's place in the menu,
+/// never its identifier or its words.
+public struct MenuAction: Identifiable, Sendable {
+    /// The app's identifier for the item, unique among the menu's items.
+    public let id: String
+    /// What the item says.
+    public let title: Text
+    /// The SF Symbol beside the title, or nil for words alone.
+    public let systemImage: String?
+    /// The item's role, such as destructive; nil for a plain item.
+    public let role: ButtonRole?
+    /// What choosing it does.
+    let perform: @MainActor () -> Void
+
+    /// Creates a menu item titled by a localized string from the app's main bundle.
+    public init(
+        id: String,
+        _ titleKey: LocalizedStringKey,
+        systemImage: String? = nil,
+        role: ButtonRole? = nil,
+        perform: @escaping @MainActor () -> Void
+    ) {
+        self.init(id: id, Text(titleKey), systemImage: systemImage, role: role, perform: perform)
+    }
+
+    /// Creates a menu item titled by a localized string resource, such as one from a package's own bundle.
+    @_disfavoredOverload
+    public init(
+        id: String,
+        _ titleResource: LocalizedStringResource,
+        systemImage: String? = nil,
+        role: ButtonRole? = nil,
+        perform: @escaping @MainActor () -> Void
+    ) {
+        self.init(id: id, Text(titleResource), systemImage: systemImage, role: role, perform: perform)
+    }
+
+    /// Creates a menu item titled by a string as it is.
+    @_disfavoredOverload
+    public init<Title: StringProtocol>(
+        id: String,
+        _ title: Title,
+        systemImage: String? = nil,
+        role: ButtonRole? = nil,
+        perform: @escaping @MainActor () -> Void
+    ) {
+        self.init(id: id, Text(title), systemImage: systemImage, role: role, perform: perform)
+    }
+
+    /// Creates a menu item titled by a `Text` you have formatted.
+    ///
+    /// - Parameters:
+    ///   - id: The app's identifier for the item, unique among the menu's items.
+    ///   - title: What the item says, which VoiceOver also offers it under.
+    ///   - systemImage: The SF Symbol beside the title; none by default.
+    ///   - role: The item's role, such as destructive; none by default.
+    ///   - perform: What choosing it does.
+    public init(
+        id: String,
+        _ title: Text,
+        systemImage: String? = nil,
+        role: ButtonRole? = nil,
+        perform: @escaping @MainActor () -> Void
+    ) {
+        self.id = id
+        self.title = title
+        self.systemImage = systemImage
+        self.role = role
+        self.perform = perform
+    }
+}

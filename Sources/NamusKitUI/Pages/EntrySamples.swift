@@ -9,6 +9,8 @@ enum EntrySample: String, CaseIterable {
     case searchSuggestionRow
     case searchSuggestionRowRecent
     case searchSuggestionRowCategory
+    case searchSuggestionRowScope
+    case searchSuggestionRowPhoto
     case codeField
     case codeFieldTyped
     case codeFieldInvalid
@@ -35,6 +37,7 @@ struct EntrySampleView: View {
     private static let suggestion = "Red running shoes"
     private static let recent = "Red sandals"
     private static let categorySuggestion = "Footwear"
+    static var scope: Text { Text(verbatim: "in Sports shoes") }
     private static let coupon = "SAVE10"
     private static let reference = "ORD-4821-9930"
     private static var referenceLabel: Text { Text(verbatim: "Order ID") }
@@ -62,6 +65,14 @@ struct EntrySampleView: View {
                 .frame(width: Self.width)
         case .searchSuggestionRowCategory:
             SearchSuggestionRow(Self.categorySuggestion, kind: .category, index: 2, onChoose: {})
+                .frame(width: Self.width)
+        case .searchSuggestionRowScope:
+            SearchSuggestionRow(Self.suggestion, highlights: [0..<3], scope: Self.scope, index: 3, onChoose: {})
+                .frame(width: Self.width)
+        case .searchSuggestionRowPhoto:
+            SearchSuggestionRow(Self.suggestion, highlights: [0..<3], scope: Self.scope, index: 4, onChoose: {})
+                .photo(ImageReference(id: "sample-photo"))
+                .imageLoader(SampleImageLoader())
                 .frame(width: Self.width)
         case .codeField:
             CodeField(code: .constant(""))

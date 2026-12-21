@@ -17,6 +17,7 @@
 ///     region: "Karnataka",
 ///     postalCode: "560001",
 ///     countryCode: "IN",
+///     instructions: "Leave it with the guard",
 ///     isDefault: true
 /// )
 /// ```
@@ -47,6 +48,9 @@ public struct PostalAddress: Sendable, Hashable, Identifiable {
         get { upperCaseCountryCode }
         set { upperCaseCountryCode = newValue.uppercased() }
     }
+    /// What the person asks of whoever delivers there, such as which gate to use or whom to leave it with, kept as
+    /// they typed it, over as many lines as they wrote; empty for none. The kit's logs never write it.
+    public var instructions: String
     /// Whether the person chose it as the address to use unless they pick another.
     public var isDefault: Bool
 
@@ -66,6 +70,7 @@ public struct PostalAddress: Sendable, Hashable, Identifiable {
     ///   - region: The state, province or region.
     ///   - postalCode: The postal code.
     ///   - countryCode: The country, as an ISO 3166-1 alpha-2 code; kept in upper case.
+    ///   - instructions: What the person asks of whoever delivers there, as they typed it.
     ///   - isDefault: Whether it's the address to use unless the person picks another; false by default.
     public init(
         id: String,
@@ -79,6 +84,7 @@ public struct PostalAddress: Sendable, Hashable, Identifiable {
         region: String = "",
         postalCode: String = "",
         countryCode: String = "",
+        instructions: String = "",
         isDefault: Bool = false
     ) {
         self.id = id
@@ -92,6 +98,7 @@ public struct PostalAddress: Sendable, Hashable, Identifiable {
         self.region = region
         self.postalCode = postalCode
         self.upperCaseCountryCode = countryCode.uppercased()
+        self.instructions = instructions
         self.isDefault = isDefault
     }
 }

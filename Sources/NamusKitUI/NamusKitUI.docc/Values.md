@@ -153,6 +153,7 @@ they change.
 - ``StockStatus``
 - ``DeliveryEstimate``
 - ``PostalAddress``
+- ``MenuAction``
 - ``AuctionState``
 - ``QuestionSummary``
 - ``TimeSlot``

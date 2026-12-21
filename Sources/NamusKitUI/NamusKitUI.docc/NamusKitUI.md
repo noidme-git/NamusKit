@@ -163,6 +163,7 @@ it's made of and what uses it.
 - <doc:CustomisingOneComponent>
 - <doc:Logging>
 - <doc:Values>
+- <doc:Pages>
 
 ### Atoms: themes
 
@@ -345,6 +346,7 @@ it's made of and what uses it.
 ### Atoms: styles, behaviours and layout
 
 - ``SwiftUI/View/textRole(_:)``
+- ``SwiftUI/View/textTone(_:)``
 - ``SwiftUI/View/textStyle(_:)``
 - ``SwiftUI/View/motion(_:value:)``
 - ``SwiftUI/View/motionTransition(_:)``
@@ -376,12 +378,15 @@ it's made of and what uses it.
 - ``IndicatorDot``
 - ``SelectionMark``
 - ``StepConnector``
+- ``ViewfinderFrame``
 - ``SkeletonBlock``
 
 ### Atoms: text and counts
 
 - ``CountText``
 - ``TimestampText``
+- ``ArrivalText``
+- ``ArrivalFormatStyle``
 - ``StockStatusText``
 - ``MatchHighlightText``
 
@@ -447,10 +452,14 @@ it's made of and what uses it.
 - ``SwiftUI/View/bannerAnnounces(_:)``
 - ``BannerStyle``
 - ``SwiftUI/View/bannerStyle(_:)``
+- ``TipCardStyle``
 - ``RatingPicker``
 - ``PageIndicator``
 - ``SectionHeader``
 - ``ExpandableText``
+- ``LocationLine``
+- ``DisclosureRow``
+- ``DisclosureRowStyle``
 
 ### Molecules: choosing, adjusting and confirming
 
@@ -545,6 +554,8 @@ it's made of and what uses it.
 - ``SwipeDirection``
 - ``CodeField``
 - ``AddressCard``
+- ``SearchSuggestionPhotoRow``
+- ``SearchSuggestionRow/photo(_:)``
 - ``Avatar/photo(_:)``
 - ``Avatar/presence(_:)``
 - ``Avatar/editable(action:)``
@@ -630,8 +641,10 @@ it's made of and what uses it.
 - ``ProductCardStyle``
 - ``SwiftUI/View/productCardStyle(_:)``
 - ``CartRow``
+- ``PromotionTile``
 - ``VariantPicker``
 - ``DeliveryCheck``
+- ``DeliveryPromiseLine``
 - ``ReviewRow``
 - ``PromotionList``
 - ``SlotPicker``

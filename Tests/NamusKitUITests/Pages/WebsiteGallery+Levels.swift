@@ -65,6 +65,10 @@ extension WebsiteGallery {
 
         /// The level `sample` sits at.
         func level(of sample: ComponentSample) throws -> Level {
+            // A page is a screen wired from the kit's components, whichever it shows, and its types are internal.
+            if case .page = sample {
+                return .pages
+            }
             let id = WebsiteGallery.id(of: sample)
             guard let named = names[id] else {
                 throw LevelsError.noCase(sample: id)

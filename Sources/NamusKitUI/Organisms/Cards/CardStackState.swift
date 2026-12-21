@@ -75,6 +75,20 @@ public final class CardStackState<ID: Hashable & Sendable> {
         self.undoLimit = max(undoLimit, 0)
     }
 
+    /// Creates the state of a deck with `swipes` already made, oldest first, such as one opened again partway through
+    /// a session: their cards stay off the deck, and undo brings back the latest of them, as many as `undoLimit`
+    /// allows, as if they'd just been made.
+    ///
+    /// - Parameters:
+    ///   - swipes: The swipes made, oldest first.
+    ///   - undoLimit: How many of the latest swipes undo brings back, one after another: one by default.
+    public convenience init(swipes: [CardSwipe<ID>], undoLimit: Int = 1) {
+        self.init(undoLimit: undoLimit)
+        for swipe in swipes {
+            record(swipe)
+        }
+    }
+
     /// Whether undo would bring a card back now: true after a swipe, until the swipes undo may bring back are back.
     public var canUndo: Bool {
         undoable > 0

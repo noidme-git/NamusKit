@@ -29,6 +29,9 @@ enum DisplaySample: String, CaseIterable {
     case productCardCompact
     case productCardSoldOut
     case productCardLoading
+    case promotionTile
+    case promotionTileApplied
+    case promotionTileUnavailable
     case cartRow
     case cartRowSaved
     case cartRowOutOfStock
@@ -225,6 +228,33 @@ struct DisplaySampleView: View {
             ProductCard(Self.product) {}
                 .skeleton(true)
                 .frame(width: Self.cardWidth)
+        case .promotionTile:
+            PromotionTile(
+                Text(verbatim: "Card offers"),
+                headline: Text(verbatim: "Up to ₹750 off with select debit cards"),
+                detail: Text(verbatim: "4 offers"),
+                systemImage: "creditcard",
+                index: 0
+            ) {}
+            .frame(width: Self.cardWidth)
+        case .promotionTileApplied:
+            PromotionTile(
+                Text(verbatim: "Cashback"),
+                headline: Text(verbatim: "₹50 back on orders over ₹999"),
+                systemImage: "arrow.uturn.backward.circle",
+                isApplied: true,
+                index: 1
+            ) {}
+            .frame(width: Self.cardWidth)
+        case .promotionTileUnavailable:
+            PromotionTile(
+                Text(verbatim: "Partner offer"),
+                headline: Text(verbatim: "Free delivery with a partner plan"),
+                systemImage: "shippingbox",
+                unavailableReason: Text(verbatim: "Not on this order"),
+                index: 2
+            ) {}
+            .frame(width: Self.cardWidth)
         case .cartRow:
             CartRowSample()
                 .frame(width: Self.barWidth)

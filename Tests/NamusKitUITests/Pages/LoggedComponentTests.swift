@@ -50,6 +50,14 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case sectionHeader
     /// ``ExpandableText``: words shown whole and cut again.
     case expandableText
+    /// ``LocationLine``: a tap, with the status it showed.
+    case locationLine
+    /// ``DisclosureRow`` and ``DisclosureRowStyle``: each time a person opens or closes it.
+    case disclosureRow
+    /// ``PromotionTile``: a tap, by its place in the row.
+    case promotionTile
+    /// ``DeliveryPromiseLine``: how many options it shows, and whether a cut-off shows with them.
+    case deliveryPromiseLine
     /// ``QuantityStepper``: steps, removes, a refused step, and each change of the quantity.
     case quantityStepper
     /// ``RangeSlider``: a thumb moved, and where its values settled.
@@ -323,6 +331,10 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     /// ``PlacePickerTemplate``: its phase as it appears and goes, each place chosen, by its list, each live length
     /// chosen, and each recentre.
     case placePickerTemplate
+    /// The pages' shell: a page and its state as it appears and goes, and each state and look it switches to.
+    case page
+    /// ``TipCardStyle``: each tip shown, its identifier redacted, each action tapped, by its place, and a tip closed.
+    case tip
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -347,6 +359,10 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .shipmentTimeline: ShipmentTimelineEvents.category
         case .sectionHeader: SectionHeaderEvents.category
         case .expandableText: ExpandableTextEvents.category
+        case .locationLine: LocationLineEvents.category
+        case .disclosureRow: DisclosureRowEvents.category
+        case .promotionTile: PromotionTileEvents.category
+        case .deliveryPromiseLine: DeliveryPromiseLineEvents.category
         case .quantityStepper: QuantityStepperEvents.category
         case .rangeSlider: RangeSliderEvents.category
         case .chipGroup: ChipGroupEvents.category
@@ -474,6 +490,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .shareCodeTemplate: ShareCodeTemplateEvents.category
         case .mediaSendTemplate: MediaSendTemplateEvents.category
         case .placePickerTemplate: PlacePickerTemplateEvents.category
+        case .page: PageEvents.category
+        case .tip: TipCardEvents.category
         }
     }
 }

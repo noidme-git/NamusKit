@@ -30,7 +30,9 @@ import SwiftUI
 ///   ``SharedContactCard``'s actions,
 ///   ``PromotionList``'s View terms,
 ///   ``QuestionAnswerRow``'s See all, Answer and Report,
-///   ``ShipmentTimeline``'s help, ``VariantPicker``'s size chart, and an app's actions inside content.
+///   ``ShipmentTimeline``'s help,
+///   ``TipCardStyle``'s actions,
+///   ``VariantPicker``'s size chart, and an app's actions inside content.
 public struct TextButtonStyle: ButtonStyle {
     private let tone: Tone
 

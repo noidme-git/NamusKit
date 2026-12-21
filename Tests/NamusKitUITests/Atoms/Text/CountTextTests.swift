@@ -28,6 +28,20 @@ struct CountTextTests {
         #expect(count.formatted(CountFormat.style(for: .compact).locale(locale)) == shown)
     }
 
+    /// The figures are the short forms the locale's own rules write, cut towards zero: 1,999 is at least 1.9K, never
+    /// 2K, which would claim more than there are.
+    @Test("An at-least count writes its number in the short form, rounded towards zero", arguments: [
+        (50, india, "50"),
+        (1_000, india, "1K"),
+        (1_999, unitedStates, "1.9K"),
+        (1_00_000, india, "1L"),
+        (1_99_999, india, "1.9L"),
+        (2_50_00_000, india, "2.5Cr")
+    ])
+    func atLeastNumber(count: Int, locale: Locale, shown: String) {
+        #expect(count.formatted(CountFormat.style(for: .atLeast).locale(locale)) == shown)
+    }
+
     @Test("A count below zero shows as zero", arguments: [(-3, 0), (0, 0), (5, 5), (Int.max, Int.max)])
     func belowZero(count: Int, shown: Int) {
         #expect(CountFormat.shown(count) == shown)
@@ -40,7 +54,8 @@ struct CountTextTests {
         (1_999, CountText.Notation.compact, 1_999),
         (1, .exact, 1),
         (1_204, .exact, 1_204),
-        (-3, .compact, 0)
+        (-3, .compact, 0),
+        (1_000, .atLeast, 1_000)
     ])
     func nounCount(count: Int, notation: CountText.Notation, given: Int) {
         var counts: [Int] = []
@@ -49,8 +64,47 @@ struct CountTextTests {
             return Text(verbatim: "ratings")
         }
         _ = CountText.shown(count, noun: noun, notation: notation, isParenthesized: false)
-        _ = CountText.spoken(count, noun: noun)
+        _ = CountText.spoken(count, notation: notation, noun: noun)
         #expect(counts == [given, given])
+    }
+}
+
+/// The at-least form, as it's drawn: the words are resolved as SwiftUI resolves them for India's English (see
+/// `Text.spokenWords`), so the sign comes from the kit's String Catalog, as it does on screen.
+@MainActor
+struct CountTextAtLeastTests {
+    @Test("An at-least count shows its short form and a sign that there are more", arguments: [
+        (50, "50+"),
+        (999, "999+"),
+        (1_000, "1K+"),
+        (1_999, "1.9K+"),
+        (1_00_000, "1L+"),
+        (1_00_00_000, "1Cr+")
+    ])
+    func shown(count: Int, shown: String) {
+        #expect(CountText.shown(count, noun: nil, notation: .atLeast, isParenthesized: false).spokenWords == shown)
+    }
+
+    @Test("The sign stays with the number, inside the parentheses and before the app's noun")
+    func shownWithNounAndParentheses() {
+        let noun = { (_: Int) -> Text in Text(verbatim: "bought") }
+        let counted = CountText.shown(1_000, noun: noun, notation: .atLeast, isParenthesized: false)
+        let parenthesized = CountText.shown(1_000, noun: nil, notation: .atLeast, isParenthesized: true)
+        #expect(counted.spokenWords == "1K+ bought")
+        #expect(parenthesized.spokenWords == "(1K+)")
+    }
+
+    @Test("VoiceOver reads every digit of the lower bound and that there may be more, never the sign")
+    func reading() {
+        let noun = { (_: Int) -> Text in Text(verbatim: "ratings") }
+        let thousand = CountText.accessibility(1_000, notation: .atLeast, noun: nil)
+        let lakh = CountText.accessibility(1_00_000, notation: .atLeast, noun: nil)
+        let counted = CountText.accessibility(1_000, notation: .atLeast, noun: noun)
+        #expect(thousand.spokenGivenLabel == "1,000 or more")
+        #expect(lakh.spokenGivenLabel == "1,00,000 or more")
+        #expect(counted.spokenGivenLabel == "1,000 or more ratings")
+        // The other notations still read the exact count alone.
+        #expect(CountText.accessibility(1_999, notation: .compact, noun: nil).englishLabel == "1,999")
     }
 }
 

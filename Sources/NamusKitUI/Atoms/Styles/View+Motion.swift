@@ -48,8 +48,8 @@ extension View {
     ///   ``MediaGrid``'s checkboxes,
     ///   `completionList(isPresented:items:edge:onChoose:row:)`,
     ///   `concealed(_:label:)`, `selectableRow(isSelecting:isSelected:)`, `toast(item:edge:duration:content:)`,
-    ///   ``ConversationTemplate``'s jump button, ``SignInTemplate``'s and ``StepFlowTemplate``'s steps, and an app's
-    ///   views that come and go.
+    ///   ``ConversationTemplate``'s jump button, ``SignInTemplate``'s and ``StepFlowTemplate``'s steps,
+    ///   ``DisclosureRowStyle``'s content, and an app's views that come and go.
     public func motionTransition(_ transition: some Transition) -> some View {
         modifier(MotionTransitionModifier(transition: AnyTransition(transition)))
     }
