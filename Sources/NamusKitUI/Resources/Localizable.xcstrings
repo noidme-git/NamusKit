@@ -1179,7 +1179,7 @@
       }
     },
     "%lld items" : {
-      "comment" : "Under the name of a collection of saved things, such as a wishlist or a shortlist: how many things it holds. The one form is for a single item.",
+      "comment" : "How many things something holds, such as 12 items: under the name of a collection of saved things, such as a wishlist or a shortlist; and VoiceOver's value for a titled row of cards that scrolls sideways, such as recommendations. The one form is for a single item.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -4837,7 +4837,7 @@
       }
     },
     "Couldn't load" : {
-      "comment" : "VoiceOver's reading of an image that failed to load, after the image's label.",
+      "comment" : "What VoiceOver says of something that failed to load: after the label of an image that failed, and announced when a titled row of cards that scrolls sideways, such as recommendations, fails to load.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10153,7 +10153,7 @@
       }
     },
     "See all" : {
-      "comment" : "The button beside the heading of a row of photos and videos, such as a conversation's \"Media, links and docs\" or a profile's photos, that opens all of them on a screen of their own.",
+      "comment" : "The button beside the heading of a row that shows some of its items, which opens all of them on a screen of their own: a row of photos and videos, such as a conversation's \"Media, links and docs\" or a profile's photos, or a row of cards that scrolls sideways, such as recommendations or deals.",
       "localizations" : {
         "en" : {
           "stringUnit" : {

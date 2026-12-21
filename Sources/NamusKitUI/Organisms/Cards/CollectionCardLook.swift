@@ -19,18 +19,6 @@ enum CollectionCardLook {
         isShared ? "person.2.fill" : "lock.fill"
     }
 
-    /// "12 items": how many things the collection holds.
-    static func countWords(_ count: Int) -> LocalizedStringResource {
-        LocalizedStringResource(
-            "\(count) items",
-            bundle: #bundle,
-            comment: """
-                Under the name of a collection of saved things, such as a wishlist or a shortlist: how many things it \
-                holds. The one form is for a single item.
-                """
-        )
-    }
-
     /// "Shared" or "Private": whether people other than its owner see the collection.
     static func sharingWords(isShared: Bool) -> LocalizedStringResource {
         isShared

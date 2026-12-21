@@ -121,7 +121,7 @@ public struct ThumbnailStrip: View {
                 SectionHeader(
                     title,
                     count: ThumbnailStripLook.count(count, shown: items.count),
-                    actionTitle: onSeeAll.map { _ in Text(ThumbnailStripLook.seeAllWords) },
+                    actionTitle: onSeeAll.map { _ in Text(KitWords.seeAll) },
                     action: onSeeAll.map { onSeeAll in
                         { ThumbnailStripLook.seeAll(events: events, onSeeAll: onSeeAll) }
                     }
