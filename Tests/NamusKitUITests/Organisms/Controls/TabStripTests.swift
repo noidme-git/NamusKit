@@ -4,7 +4,7 @@ import Testing
 @testable import NamusKitUI
 
 /// A row of tabs that always keeps one chosen: chips by default, or titles over a line that slides to the chosen one
-/// and jumps there with Reduce Motion; each tab a button read by its title, selected while chosen, with its count and
+/// and fades there with Reduce Motion; each tab a button read by its title, selected while chosen, with its count and
 /// its place; one scrolling row at every text size, from the leading edge.
 @MainActor
 struct TabStripTests {
@@ -109,7 +109,7 @@ struct TabStripTests {
         #expect(log.written == [LogCoverageTests.Written(.info, "chosen index=3")])
     }
 
-    @Test("The line slides in the theme's motion and jumps with Reduce Motion; the chosen title is also heavier")
+    @Test("The line slides in the theme's motion and fades with Reduce Motion; the chosen title is also heavier")
     func line() {
         #expect(TabStripLook.slides(.standard))
         #expect(TabStripLook.slides(.calm))
@@ -118,6 +118,23 @@ struct TabStripTests {
         #expect(TabStripLook.titleLook(isChosen: true) == TextRole.emphasis.look)
         #expect(TabStripLook.titleLook(isChosen: false).coloring == .secondary)
         #expect(TabStripLook.titleLook(isChosen: false).role == .body)
+    }
+
+    /// The chosen title is heavier, so it grew a few points as the choice moved to it, and every tab after it moved
+    /// with it, under the line's slide.
+    @Test("Underlined, choosing a tab moves no other: each title keeps the room of its heavier, chosen look")
+    func titlesKeepTheirRoom() throws {
+        let probe = ComponentDirection.blue
+        func probeColumn(chosen: Int) throws -> Double {
+            let strip = TabStrip(selection: .constant(chosen), tabs: [0, 1, 2], style: .underline) { tab in
+                tab == 1 ? ComponentDirection.probe(probe) : Text(verbatim: "Wide words")
+            }
+            .frame(width: 400)
+            let pixels = try ComponentDirection.draw(strip, in: .solid, direction: .leftToRight)
+            return try #require(pixels.centreColumn(of: probe))
+        }
+        // The tab between them is chosen in neither: only the first tab's choice could move it.
+        #expect(try probeColumn(chosen: 0) == probeColumn(chosen: 2))
     }
 
     @Test("Underlined, a line in the accent sits under the chosen tab's title, and no other", arguments: [0, 1])

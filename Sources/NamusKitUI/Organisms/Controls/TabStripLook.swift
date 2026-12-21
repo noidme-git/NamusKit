@@ -47,7 +47,7 @@ enum TabStripLook {
     }
 
     /// Whether the chosen tab's line slides to the next as the choice moves: where `motion` moves things; with Reduce
-    /// Motion, or a theme whose motion is reduced, it jumps there.
+    /// Motion, or a theme whose motion is reduced, it fades there, in the reduced motion's short ease.
     static func slides(_ motion: Theme.MotionStyle) -> Bool {
         !motion.fadesTransitions
     }

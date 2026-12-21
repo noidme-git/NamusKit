@@ -7,10 +7,10 @@ import SwiftUI
 /// The tabs are the theme's chips by default, the chosen one selected, with its checkmark, so the choice shows by more
 /// than colour; it changes at once, as a chip group's does. ``Style/underline`` draws the tabs as their titles, the
 /// chosen one heavier over a line in the accent, which slides to the next tab as the choice moves, in the theme's
-/// motion, and jumps there with Reduce Motion. A tab can show the app's count after its title, such as what's new in
-/// a category. The row scrolls sideways when the tabs don't fit, on one line at every text size, and keeps the chosen
-/// tab in view; it lays out from the leading edge, so it mirrors in right-to-left languages. Each choice plays the
-/// theme's selection haptic.
+/// motion, and fades there with Reduce Motion; each title keeps the room of its heavier look, so no other tab moves. A
+/// tab can show the app's count after its title, such as what's new in a category. The row scrolls sideways when the
+/// tabs don't fit, on one line at every text size, and keeps the chosen tab in view; it lays out from the leading edge,
+/// so it mirrors in right-to-left languages. Each choice plays the theme's selection haptic.
 ///
 /// ```swift
 /// TabStrip(selection: $category, tabs: categories) { Text($0.name) }
@@ -175,8 +175,9 @@ private struct TabStripChipTitle: View {
 }
 
 /// A tab's title for the underline style: heavier while it's chosen, with its count after it, over the line that
-/// marks the chosen tab, as wide as the title; the line slides between tabs where the theme's motion moves and jumps
-/// where it's reduced. Every tab keeps the line's room, so choosing one moves nothing else.
+/// marks the chosen tab, as wide as the title; the line slides between tabs where the theme's motion moves and fades
+/// where it's reduced. Every tab keeps the line's room, and the room of its title's heavier, chosen look, so choosing
+/// one moves nothing else.
 private struct TabStripUnderlinedTitle: View {
     let title: Text
     let count: Int?
@@ -189,8 +190,14 @@ private struct TabStripUnderlinedTitle: View {
     var body: some View {
         let thickness = theme.borders.emphasized.points(displayScale: displayScale)
         HStack(alignment: .firstTextBaseline, spacing: theme.spacing.xxSmall) {
-            title
-                .textLook(TabStripLook.titleLook(isChosen: isChosen))
+            ZStack {
+                // The chosen look, drawn hidden under the title, holds its heavier width whether or not it's chosen.
+                title
+                    .textLook(TabStripLook.titleLook(isChosen: true))
+                    .hidden()
+                title
+                    .textLook(TabStripLook.titleLook(isChosen: isChosen))
+            }
             if let count {
                 CountText(count)
                     .textLook(TextRole.secondary.look)
@@ -210,8 +217,8 @@ private struct TabStripUnderlinedTitle: View {
     }
 }
 
-/// Moves the chosen tab's line from the tab chosen before, where it `slides`; otherwise it simply shows under the
-/// chosen tab.
+/// Moves the chosen tab's line from the tab chosen before, where it `slides`; otherwise the line under the tab chosen
+/// before fades out as the chosen tab's fades in.
 private struct TabStripSlide: ViewModifier {
     let line: Namespace.ID
     let slides: Bool
