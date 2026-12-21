@@ -25,6 +25,7 @@ extension AccessibilityCoverageTests {
     /// structure is compared, and their words in their components' own tests, on an injected moment.
     static let wordsDependOnTheMoment: Set<ComponentSample> = [
         .text(.countdown), .text(.countdownEndingSoon), .text(.countdownEnded),
+        .text(.countdownMinutes), .text(.countdownDays),
         .text(.timestampRelative), .text(.timestampDate), .text(.timestampTime),
         .content(.deliveryPromiseLine), .content(.deliveryPromiseLineCompact),
         .conversation(.timestampCompact), .conversation(.timestampDay), .conversation(.timestampLastSeen),
@@ -32,6 +33,18 @@ extension AccessibilityCoverageTests {
         .form(.cooldownButtonCooling),
         .share(.locationCardLive)
     ]
+
+    /// What VoiceOver gets from a countdown the gallery draws in minutes, 200 of them, or in days, five of them.
+    static func styledCountdown(_ sample: TextSample) -> Reading {
+        let isDays = sample == .countdownDays
+        return .element(CountdownSpeech.accessibility(
+            isDays ? .days : .minutes,
+            now: moment,
+            end: moment.addingTimeInterval(isDays ? 5 * 24 * 60 * 60 : 200 * 60),
+            endedText: Text(verbatim: "Ended"),
+            calendar: TimestampFormat.zoned(calendar, in: utc)
+        ))
+    }
 
     /// `sample` as the gallery draws it, read in English in India, on the Gregorian calendar, in UTC: the locale,
     /// calendar and zone the readings are worked out in.

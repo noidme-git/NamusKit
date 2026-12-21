@@ -247,6 +247,8 @@ struct AccessibilityCoverageTests {
             countdown(secondsLeft: 30 * 60)
         case .countdownEnded:
             countdown(secondsLeft: -60)
+        case .countdownMinutes, .countdownDays:
+            styledCountdown(sample)
         case .timestampRelative:
             timestamp(.relative)
         case .timestampDate:

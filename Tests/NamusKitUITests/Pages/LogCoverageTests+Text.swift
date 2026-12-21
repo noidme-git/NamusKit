@@ -23,6 +23,8 @@ extension LogCoverageTests {
             .silent(.countText)
         case .countdown, .countdownEndingSoon, .countdownEnded:
             .writes(.countdown)
+        case .countdownMinutes, .countdownDays:
+            .writes(.countdown)
         case .timestampRelative, .timestampDate, .timestampTime:
             .silent(.timestampText)
         case .arrivalText:

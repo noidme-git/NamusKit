@@ -37,6 +37,7 @@ struct WebsiteGalleryTests {
             "text.countdown", "text.countdownEnded", "text.countdownEndingSoon", "text.originalPriceText",
             "text.originalPriceTextCaption", "text.priceText", "text.priceTextFree", "text.priceTextProminent",
             "text.priceTextUnitPrice",
+            "text.countdownMinutes", "text.countdownDays",
             "mark.imagePlaceholder", "mark.stepConnector", "mark.stepConnectorVertical", "mark.stepMarker",
             "mark.stepMarkerPlain", "mark.swipeStamp", "mark.verificationBadge", "mark.verificationBadgeCaptioned",
             "control.capacityGauge", "control.concealed", "control.concealedText", "control.flowStack",
