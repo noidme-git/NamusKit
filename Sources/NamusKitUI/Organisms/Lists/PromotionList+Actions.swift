@@ -24,7 +24,8 @@ enum PromotionListOutcome: Hashable, Sendable {
 /// Which offer the app works on, and which failed: one at a time, so offers that change each other, as two coupons
 /// can, never cross.
 struct PromotionListWork: Hashable {
-    /// The work the app is asked to do on one offer: which offer, at which place among the list's, and what to do.
+    /// The work the app is asked to do on one offer: which offer, at which place among the list's, what to do, and
+    /// which start it is, so trying an offer again is new work, never the same as the last.
     struct Pending: Hashable {
         /// The offer.
         let id: Promotion.ID
@@ -32,11 +33,15 @@ struct PromotionListWork: Hashable {
         let index: Int
         /// What the app does to it.
         let action: PromotionListAction
+        /// Which start it is, counted from 1.
+        let number: Int
     }
 
-    /// The work the app is doing; nil while it works on none. The list awaits it in a task of its own, so leaving the
-    /// list cancels the wait.
+    /// The work the app is doing; nil while it works on none. The list awaits it in a task of its own, which a new
+    /// piece of work starts, so leaving the list cancels the wait.
     private(set) var pending: Pending?
+    /// How many pieces of work have started.
+    private var starts = 0
     /// The offer whose last action failed: until another starts, or the offer changes.
     private(set) var failed: Promotion.ID?
 
@@ -54,7 +59,8 @@ struct PromotionListWork: Hashable {
     /// did: while it works on one, nothing changes.
     mutating func start(_ action: PromotionListAction, of id: Promotion.ID, at index: Int) -> Bool {
         guard pending == nil else { return false }
-        pending = Pending(id: id, index: index, action: action)
+        starts += 1
+        pending = Pending(id: id, index: index, action: action, number: starts)
         failed = nil
         return true
     }
