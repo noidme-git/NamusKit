@@ -7,8 +7,11 @@ import SwiftUI
 /// It shows the kind's symbol in the accent's colour, and with `showsCaption` the kind's words beside it, such as
 /// "Photo verified": the kit's own words for its kinds, in its String Catalog, and the app's for a custom kind. The
 /// words wrap rather than being cut off, and at accessibility text sizes they sit below the symbol. VoiceOver reads
-/// them whether or not they show. Given `onExplain`, the badge is a button that opens the app's explanation of what
-/// was checked, takes taps over at least ``HitArea/minimumSize``, and tells VoiceOver that it shows what was checked.
+/// them whether or not they show. The words keep room around them for the marks Devanagari, Tamil and Telugu draw past
+/// a line's box, and the phone's and the identity's symbols, which draw past their own box at one side, keep the same
+/// room at that side, so what the badge draws stays inside it. Given `onExplain`, the badge is a button that opens the
+/// app's explanation of what was checked, takes taps over at least ``HitArea/minimumSize``, and tells VoiceOver that it
+/// shows what was checked.
 ///
 /// ```swift
 /// VerificationBadge(.photo)
@@ -27,8 +30,8 @@ import SwiftUI
 ///
 /// Don't use it for a state that isn't the result of a check, such as "Popular": that's a ``Badge``.
 ///
-/// - Made of: an ``Icon`` of the kind's symbol in the accent, its words in the footnote style, and a `Button` when it
-///   explains.
+/// - Made of: an ``Icon`` of the kind's symbol in the accent, its words in the footnote style, ``TextMarkRoom`` around
+///   the words and at the side a symbol draws past, and a `Button` when it explains.
 /// - Used by: ``ProfileCard``, ``ProfileTile`` and ``RequestRow``, beside the person's name, ``QuestionAnswerRow`` and
 ///   ``ReviewRow``, for a verified purchase, ``SecurityCodeCard``, once its code is verified, and an app's profiles and
 ///   sellers.
@@ -127,6 +130,19 @@ extension VerificationKind {
         }
     }
 
+    /// The sides of a badge's symbol it draws past, in `direction`, where the badge keeps room so it stays inside:
+    /// the phone's handset reaches past the symbol's left side and the identity's shield past its right, by about a
+    /// point and a half at the default text size. A symbol isn't mirrored for right-to-left reading, so it passes the
+    /// same side in both directions, the leading side in one and the trailing in the other. None for every other
+    /// kind, whose symbol stays inside and is drawn just as an icon of it draws, and none for the app's own symbol.
+    func badgeSymbolOverhang(in direction: LayoutDirection) -> Edge.Set {
+        switch self {
+        case .phone: direction == .leftToRight ? .leading : .trailing
+        case .identity: direction == .leftToRight ? .trailing : .leading
+        default: []
+        }
+    }
+
     /// What VoiceOver hears of a badge's mark, its symbol and words: one element, read by the kind's words, whether or
     /// not they show.
     var badgeAccessibility: ViewAccessibility {
@@ -185,14 +201,19 @@ private struct VerificationBadgeMark: View {
     let showsCaption: Bool
 
     @Environment(\.resolvedTheme) private var theme
+    @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
         let layout = theme.sideBySideLayout(spacing: theme.spacing.xSmall, stackedSpacing: theme.spacing.xxSmall)
         layout {
+            // The symbol is drawn in the words' type, and where it reaches past its box, as a script's marks do, the
+            // words' room keeps it inside, at that side alone.
             Icon(systemImage: kind.badgeSymbol, coloring: .accent)
+                .textMarkRoom(kind.badgeSymbolOverhang(in: layoutDirection))
             if showsCaption {
                 kind.badgeTitle
                     .fixedSize(horizontal: false, vertical: true)
+                    .textMarkRoom()
             }
         }
         // One look for the seal and its words: the symbol takes the words' size and weight, in its own colour.
