@@ -49,10 +49,11 @@ buttons in a toolbar. For that, each component with tokens has a tokens type, wh
 | ``NumberPad`` | ``NumberPadTokens`` | The keys' control size, spacing, the keys' letters, how far the dots shake |
 | ``SuggestionChips`` | ``SuggestionChipsTokens`` | The symbol before each suggestion, spacing |
 | ``QuotaMeter`` | ``QuotaMeterTokens`` | The bar's tone, and its tone once none are left |
+| `watermark(_:)` | ``WatermarkTokens`` | How opaque the mark is, how far its edge blurs, the same at every density |
 
 A value you leave out keeps the theme's, worked out where the component is drawn. Lengths are in points at the
-regular density, as the theme's own sizes are, so the theme's ``Theme/Density`` still scales them, and components that
-grow with Dynamic Type still do.
+regular density, as the theme's own sizes are, so the theme's ``Theme/Density`` still scales them, unless its row says
+it's the same at every density, and components that grow with Dynamic Type still do.
 
 ### For the whole app
 

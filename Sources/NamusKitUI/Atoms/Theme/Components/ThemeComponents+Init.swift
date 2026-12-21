@@ -128,6 +128,7 @@ extension Theme.Components {
     ///   - thumbnailStrip: How a strip of photos and videos under a heading sizes and spaces its pictures.
     ///   - collectionCard: How a collection's card spaces its words and its covers.
     ///   - completionList: How far a list of completions by a field reaches past it before its rows scroll.
+    ///   - watermark: How watermarks look.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -253,7 +254,8 @@ extension Theme.Components {
         categoryTile: CategoryTileTokens = CategoryTileTokens(),
         thumbnailStrip: ThumbnailStripTokens = ThumbnailStripTokens(),
         collectionCard: CollectionCardTokens = CollectionCardTokens(),
-        completionList: CompletionListTokens = CompletionListTokens()
+        completionList: CompletionListTokens = CompletionListTokens(),
+        watermark: WatermarkTokens = WatermarkTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -380,5 +382,6 @@ extension Theme.Components {
         self.thumbnailStrip = thumbnailStrip
         self.collectionCard = collectionCard
         self.completionList = completionList
+        self.watermark = watermark
     }
 }

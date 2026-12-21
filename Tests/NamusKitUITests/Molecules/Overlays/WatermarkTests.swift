@@ -25,7 +25,6 @@ struct WatermarkTests {
           arguments: Theme.Family.allCases)
     @MainActor
     func look(family: Theme.Family) {
-        #expect(WatermarkLayout.opacity > 0 && WatermarkLayout.opacity < 0.5)
         #expect(WatermarkLayout.angle.degrees != 0)
         for contrast in [ColorSchemeContrast.standard, .increased] {
             let settings = AccessibilityPreferences(contrast: contrast)
@@ -36,5 +35,63 @@ struct WatermarkTests {
             #expect(look.ink.relativeLuminance > look.edge.relativeLuminance, "the ink is lighter than its edge")
         }
         #expect(WatermarkLayout.accessibility == .hidden)
+    }
+
+    /// The opacity and the edge's blur were the kit's own: no theme or part of an app could change them.
+    @Test(
+        "Without tokens the mark is 22% opaque with a 1-point edge; its tokens set both, the same at every density",
+        arguments: Theme.Density.allCases
+    )
+    func tokens(density: Theme.Density) {
+        func metrics(_ tokens: WatermarkTokens) -> WatermarkMetrics {
+            var theme = Theme.solid
+            theme.density = density
+            theme.components.watermark = tokens
+            return WatermarkMetrics(ComponentTokensTests.resolved(theme).components.watermark)
+        }
+        let standard = metrics(WatermarkTokens())
+        #expect(standard.opacity == 0.22 && standard.edgeBlur == 1)
+        let custom = metrics(WatermarkTokens(opacity: 0.4, edgeBlur: 2))
+        #expect(custom.opacity == 0.4 && custom.edgeBlur == 2)
+    }
+
+    @Test("An opacity is kept from 0 to 1, as the kit keeps every share", arguments: [
+        (1.6, 1), (-0.5, 0), (Double.nan, 1)
+    ] as [(Double, Double)])
+    func opacityFloor(token: Double, opacity: Double) {
+        #expect(WatermarkMetrics(WatermarkTokens(opacity: token)).opacity == opacity)
+    }
+
+    @Test("A blur never goes below 0, as the kit keeps every length", arguments: [
+        (-2, 0), (CGFloat.nan, 0), (3, 3)
+    ] as [(CGFloat, CGFloat)])
+    func edgeBlurFloor(token: CGFloat, edgeBlur: CGFloat) {
+        #expect(WatermarkMetrics(WatermarkTokens(edgeBlur: token)).edgeBlur == edgeBlur)
+    }
+
+    /// A part of an app's tokens reach the mark where it's drawn, through the environment: its ink is theirs.
+    @Test("A mark is drawn faint by default, solid at an opacity of 1, and not at all at 0")
+    @MainActor
+    func drawnOpacity() throws {
+        func strongestInk(_ tokens: WatermarkTokens) throws -> UInt8 {
+            // A clear view, so all that's drawn is the mark.
+            let marked = Color.clear
+                .frame(width: 160, height: 120)
+                .watermark("member-4821")
+                .componentTokens(\.watermark, tokens)
+                .theme(.solid)
+            let pixels = try #require(OffscreenDrawing.image(of: marked, scale: 1).flatMap(Pixels.init))
+            var strongest: UInt8 = 0
+            for row in 0..<pixels.height {
+                for column in 0..<pixels.width {
+                    strongest = max(strongest, pixels.colour(column: column, row: row).alpha)
+                }
+            }
+            return strongest
+        }
+        let standard = try strongestInk(WatermarkTokens())
+        #expect(standard > 0 && standard < 128, "faint enough to see a photo through: \(standard)")
+        #expect(try strongestInk(WatermarkTokens(opacity: 1)) > 250)
+        #expect(try strongestInk(WatermarkTokens(opacity: 0)) == 0)
     }
 }

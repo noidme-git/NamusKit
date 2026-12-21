@@ -330,6 +330,7 @@ it's made of and what uses it.
 - ``ThumbnailStripTokens``
 - ``CollectionCardTokens``
 - ``CompletionListTokens``
+- ``WatermarkTokens``
 
 ### Atoms: colour and contrast
 

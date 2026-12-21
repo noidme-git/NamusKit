@@ -285,6 +285,8 @@ extension Theme {
         public var collectionCard = CollectionCardTokens()
         /// How far a list of completions by a field reaches past it before its rows scroll.
         public var completionList = CompletionListTokens()
+        /// How watermarks look: how opaque their text is and how far its edge blurs (``SwiftUI/View/watermark(_:)``).
+        public var watermark = WatermarkTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}
