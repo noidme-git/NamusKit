@@ -8,9 +8,10 @@ enum PhotoSlotGridLook {
     enum Slot: Hashable {
         /// The photo or video at this place among them.
         case photo(Int)
-        /// A place that adds a photo or a video, one for each kind the grid takes, after the photos, while there's room
-        /// for one more.
-        case add(PhotoSlotGrid.Kind)
+        /// A place that adds, after the photos, while there's room for one more: the one kind it adds at a tap, a place
+        /// for each kind the grid takes; or, where fewer places are left than kinds, every kind it takes, each from
+        /// its menu, so the grid never shows more places than its most.
+        case add([PhotoSlotGrid.Kind])
         /// A place still free past the one that adds: drawn as a frame, so people see how many more fit, and read as
         /// nothing.
         case empty
@@ -35,19 +36,21 @@ enum PhotoSlotGridLook {
     }
 
     /// The grid's slots for `count` photos with room for `maximum`: the photos, then one that adds each of `kinds`,
-    /// once each, in their order, then the rest empty. Where only one place is left, each kind still has its slot, so
-    /// either may fill it. Photos past the most still show, with no slot that adds.
+    /// once each, in their order, then the rest empty: one slot for each place. Where fewer places are left than
+    /// kinds, such as one place for photos and videos, one slot adds any of them, so either may fill it. Photos past
+    /// the most still show, with no slot that adds.
     static func slots(count: Int, maximum: Int, adding kinds: [PhotoSlotGrid.Kind] = [.photo]) -> [Slot] {
         let count = max(count, 0)
         let photos = (0..<count).map(Slot.photo)
         let free = maximum - count
         guard free > 0 else { return photos }
-        let adds = kinds.reduce(into: [PhotoSlotGrid.Kind]()) { kinds, kind in
+        let kinds = kinds.reduce(into: [PhotoSlotGrid.Kind]()) { kinds, kind in
             if !kinds.contains(kind) {
                 kinds.append(kind)
             }
         }
-        return photos + adds.map(Slot.add) + Array(repeating: .empty, count: max(free - adds.count, 0))
+        let adds: [Slot] = kinds.isEmpty ? [] : kinds.count <= free ? kinds.map { .add([$0]) } : [.add(kinds)]
+        return photos + adds + Array(repeating: .empty, count: free - adds.count)
     }
 
     /// The places in the grid of the empty slots among `slots`: what each is known by, since it shows nothing else.
@@ -55,9 +58,15 @@ enum PhotoSlotGridLook {
         slots.indices.filter { slots[$0] == .empty }
     }
 
-    /// What the photo at `index` offers, in its menu's order: to be the main one when the grid marks one and it isn't,
-    /// to move either way where there's room, to be hidden or shown when the grid offers it, to try its upload again
-    /// once it failed or stopped, and to be removed.
+    /// Whether the item at `index` among `photos` is the main photo, marked so where the grid `marksMain`: the first,
+    /// where it's a photo; a video first is no main photo.
+    static func isMain(at index: Int, in photos: [PhotoSlotGrid.Photo], marksMain: Bool) -> Bool {
+        marksMain && index == 0 && photos.first.map { !$0.kind.isVideo } == true
+    }
+
+    /// What the photo at `index` offers, in its menu's order: to be the main one when the grid marks one, it's a photo
+    /// and it isn't the main one already, to move either way where there's room, to be hidden or shown when the grid
+    /// offers it, to try its upload again once it failed or stopped, and to be removed.
     static func actions(
         at index: Int,
         in photos: [PhotoSlotGrid.Photo],
@@ -66,7 +75,7 @@ enum PhotoSlotGridLook {
     ) -> [Action] {
         guard photos.indices.contains(index) else { return [] }
         var actions: [Action] = []
-        if marksMain && index > 0 {
+        if marksMain && index > 0 && !photos[index].kind.isVideo {
             actions.append(.makeMain)
         }
         if index > 0 {

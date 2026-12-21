@@ -3,10 +3,10 @@ import SwiftUI
 
 /// The slots that add a photo or a video: which kinds the grid adds, what each slot shows, reads and writes.
 extension PhotoSlotGridLook {
-    /// The kinds the slots among `slots` add, in their order.
-    static func addedKinds(in slots: [Slot]) -> [PhotoSlotGrid.Kind] {
+    /// What each slot that adds among `slots` adds, in their order: one kind, or several from a menu.
+    static func addSlots(in slots: [Slot]) -> [[PhotoSlotGrid.Kind]] {
         slots.compactMap { slot in
-            if case .add(let kind) = slot { kind } else { nil }
+            if case .add(let kinds) = slot { kinds } else { nil }
         }
     }
 
@@ -48,12 +48,27 @@ extension PhotoSlotGridLook {
         }
     }
 
-    /// What VoiceOver reads of the slot that adds `kind`: "Add Photo" or "Add video", a button, with "required" after
-    /// it where the grid `isRequired`, as a required form field's label reads.
-    static func addAccessibility(_ kind: PhotoSlotGrid.Kind, isRequired: Bool) -> ViewAccessibility {
-        ViewAccessibility(
+    /// The symbol on the slot that adds `kinds`: the one kind's, or a plus where it adds several from its menu.
+    static func addSymbol(_ kinds: [PhotoSlotGrid.Kind]) -> String {
+        guard kinds.count == 1, let kind = kinds.first else { return "plus" }
+        return addSymbol(kind)
+    }
+
+    /// What VoiceOver reads of the slot that adds `kinds`: "Add Photo" or "Add video", a button; where it adds both
+    /// from its menu, "Add Photo, Add video", and Voice Control answers to either. "Required" follows where the grid
+    /// `isRequired`, as a required form field's label reads.
+    static func addAccessibility(_ kinds: [PhotoSlotGrid.Kind], isRequired: Bool) -> ViewAccessibility {
+        let named: ViewAccessibility.Words
+        if kinds.count == 1, let kind = kinds.first {
+            named = isRequired ? .given(FormFieldLook.required(Text(addWords(kind)))) : .kit(addWords(kind))
+        } else {
+            let names = SpokenList.joined(kinds.map { Text(addWords($0)) }) ?? Text(verbatim: "")
+            named = .given(isRequired ? FormFieldLook.required(names) : names)
+        }
+        return ViewAccessibility(
             element: .ignoringParts,
-            label: .words(isRequired ? .given(FormFieldLook.required(Text(addWords(kind)))) : .kit(addWords(kind))),
+            label: .words(named),
+            inputLabels: kinds.count > 1 ? kinds.map { .kit(addWords($0)) } : [],
             minimumHitSide: HitArea.minimumSize
         )
     }

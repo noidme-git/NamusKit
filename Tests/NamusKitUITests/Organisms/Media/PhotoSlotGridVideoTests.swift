@@ -41,14 +41,14 @@ struct PhotoSlotGridVideoTests {
     @Test("A slot adds each kind it takes, in the app's order, while there's room for one more; none once it's full")
     func slots() {
         #expect(Look.slots(count: 2, maximum: 6, adding: [.photo, .video])
-            == [.photo(0), .photo(1), .add(.photo), .add(.video), .empty, .empty])
-        #expect(Look.slots(count: 2, maximum: 3, adding: [.photo, .video])
-            == [.photo(0), .photo(1), .add(.photo), .add(.video)], "one place left: either kind may fill it")
+            == [.photo(0), .photo(1), .add([.photo]), .add([.video]), .empty, .empty])
+        #expect(Look.slots(count: 1, maximum: 3, adding: [.photo, .video])
+            == [.photo(0), .add([.photo]), .add([.video])], "two places left, a slot for each kind")
         #expect(Look.slots(count: 3, maximum: 3, adding: [.photo, .video]) == [.photo(0), .photo(1), .photo(2)])
-        #expect(Look.slots(count: 0, maximum: 3, adding: [.video]) == [.add(.video), .empty, .empty])
+        #expect(Look.slots(count: 0, maximum: 3, adding: [.video]) == [.add([.video]), .empty, .empty])
         #expect(Look.slots(count: 0, maximum: 3, adding: [.video, .video, .photo])
-            == [.add(.video), .add(.photo), .empty], "each kind once")
-        #expect(Look.slots(count: 1, maximum: 3) == [.photo(0), .add(.photo), .empty], "photos alone, unless asked")
+            == [.add([.video]), .add([.photo]), .empty], "each kind once")
+        #expect(Look.slots(count: 1, maximum: 3) == [.photo(0), .add([.photo]), .empty], "photos alone, unless asked")
     }
 
     @Test("Each slot that adds runs the app's action with its kind, written at info with the kind")
@@ -67,8 +67,8 @@ struct PhotoSlotGridVideoTests {
         let drawn = AppliedAccessibilityReading.values(
             in: PhotoSlotGrid(.constant(Self.items), maximum: 4, onAdd: {}, onRetry: { _ in }).frame(width: Self.width)
         )
-        #expect(drawn.contains(Look.addAccessibility(.photo, isRequired: false)))
-        #expect(!drawn.contains(Look.addAccessibility(.video, isRequired: false)))
+        #expect(drawn.contains(Look.addAccessibility([.photo], isRequired: false)))
+        #expect(!drawn.contains(Look.addAccessibility([.video], isRequired: false)))
     }
 
     @Test("Its words: Add video, beside Add Photo; each slot that adds shows its own symbol")
@@ -87,10 +87,10 @@ struct PhotoSlotGridVideoTests {
         let photo = Look.photoAccessibility(index: 0, count: 2, photo: Self.items[0], isMain: true, actions: [])
         #expect(AccessibilityWords(photo).label == "Photo")
         #expect(AccessibilityWords(photo).value == "1 of 2, Main", "a photo reads as it did")
-        #expect(AccessibilityWords(Look.addAccessibility(.video, isRequired: false)).label == "Add video")
+        #expect(AccessibilityWords(Look.addAccessibility([.video], isRequired: false)).label == "Add video")
         let drawn = AppliedAccessibilityReading.values(in: Self.grid())
-        #expect(drawn.contains(Look.addAccessibility(.photo, isRequired: false)))
-        #expect(drawn.contains(Look.addAccessibility(.video, isRequired: false)))
+        #expect(drawn.contains(Look.addAccessibility([.photo], isRequired: false)))
+        #expect(drawn.contains(Look.addAccessibility([.video], isRequired: false)))
         let drawnVideo = Look.photoAccessibility(
             index: 1,
             count: 2,
@@ -103,12 +103,12 @@ struct PhotoSlotGridVideoTests {
 
     @Test("A required grid's slots that add read required, as a required form field's label does")
     func requiredReading() {
-        #expect(AccessibilityWords(Look.addAccessibility(.photo, isRequired: true)).label == "Add Photo, required")
-        #expect(AccessibilityWords(Look.addAccessibility(.video, isRequired: true)).label == "Add video, required")
+        #expect(AccessibilityWords(Look.addAccessibility([.photo], isRequired: true)).label == "Add Photo, required")
+        #expect(AccessibilityWords(Look.addAccessibility([.video], isRequired: true)).label == "Add video, required")
         let drawn = AppliedAccessibilityReading.values(in: Self.grid(isRequired: true))
-        #expect(drawn.contains(Look.addAccessibility(.photo, isRequired: true)))
-        #expect(drawn.contains(Look.addAccessibility(.video, isRequired: true)))
-        #expect(!drawn.contains(Look.addAccessibility(.photo, isRequired: false)))
+        #expect(drawn.contains(Look.addAccessibility([.photo], isRequired: true)))
+        #expect(drawn.contains(Look.addAccessibility([.video], isRequired: true)))
+        #expect(!drawn.contains(Look.addAccessibility([.photo], isRequired: false)))
     }
 
     /// The pixels of the slot at `index` of a grid drawn by ``ComponentDirection/draw(_:in:direction:)`` in `family`

@@ -3,7 +3,8 @@ import SwiftUI
 
 /// The photos, and the videos where the app takes them, a person puts on their own profile, listing or report, in a
 /// grid of slots they add to, put in order, hide from others and remove: the main photo first, then the rest, then a
-/// slot that adds each kind the grid takes, then empty slots up to the most there may be.
+/// slot that adds each kind the grid takes, then empty slots up to the most there may be. With one place left in a
+/// grid that takes photos and videos, one slot adds either, from its menu, so there's never a slot more than the most.
 ///
 /// The app passes the photos as a binding and the most it takes. The grid changes the binding itself as people put a
 /// photo first, move one, hide or show one, or remove one; the app saves the order and uploads as the binding changes.
@@ -38,20 +39,21 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// - States: no photos; some, the first marked Main; full, with no slot that adds; a photo uploading, failed or
-///   stopped; a photo hidden from others; a video with its length; with help under it; required.
-/// - Interactions: a tap on a photo opens its menu: Make Main Photo, Move Earlier, Move Later, Hide from Others or Show
-///   to Others, Try Again after a failed upload, and Remove. A photo dragged onto another in the same grid takes its
-///   place. A tap on a slot that adds runs `onAdd`.
+/// - States: no photos; some, the first marked Main where it's a photo; full, with no slot that adds; a photo
+///   uploading, failed or stopped; a photo hidden from others; a video with its length; with help under it; required.
+/// - Interactions: a tap on a photo opens its menu: Make Main Photo, on a photo, Move Earlier, Move Later, Hide from
+///   Others or Show to Others, Try Again after a failed upload, and Remove. A photo dragged onto another in the same
+///   grid takes its place. A tap on a slot that adds runs `onAdd`; on the one slot that adds either kind, it opens a
+///   menu of Add Photo and Add video.
 ///
 /// VoiceOver reads each photo as a button, "Photo", with its place, whether it's the main one and whether it's hidden
 /// from others, as "Photo, 1 of 4, Main", and each video as "Video" with its length in words first, as "Video, 1
 /// minute, 2 seconds, 2 of 4"; its menu's actions are offered by name in the Actions rotor, so moving a photo needs no
 /// drag. The upload's control reads after it as its own button, and the slots that add as "Add Photo" and "Add video",
-/// with "required" after them where the grid is. The help reads after the grid. Empty slots are skipped. At
-/// accessibility text sizes the photos take one column. Slots fill from the leading edge, so the grid mirrors in
-/// right-to-left languages, and Move Earlier's arrow points the reading way back. The columns, the slots' shape and
-/// the space between them come from ``PhotoSlotGridTokens``.
+/// or the one that adds either as "Add Photo, Add video", with "required" after them where the grid is. The help reads
+/// after the grid. Empty slots are skipped. At accessibility text sizes the photos take one column. Slots fill from the
+/// leading edge, so the grid mirrors in right-to-left languages, and Move Earlier's arrow points the reading way back.
+/// The columns, the slots' shape and the space between them come from ``PhotoSlotGridTokens``.
 ///
 /// It writes to the log under "ui.photo-slot-grid", at info: each slot that adds tapped, with its kind, and each photo
 /// removed, moved, made the main one, hidden or shown, or tried again, with its slot; at warning, each upload that
@@ -63,8 +65,8 @@ import SwiftUI
 ///
 /// - Made of: a ``LoadedImage`` in a `Menu` for each photo, a ``Badge`` for the main one, an ``Icon`` on the theme's
 ///   surface over media for a hidden one, a video's length in a ``DurationText`` on the same surface, a
-///   ``TransferOverlay`` for its upload, an ``Icon`` on the field surface for each slot that adds, with a form field's
-///   required mark, and the help in a text role.
+///   ``TransferOverlay`` for its upload, an ``Icon`` on the field surface for each slot that adds, a button, or a
+///   `Menu` where one adds either kind, with a form field's required mark, and the help in a text role.
 /// - Used by: an app's profile, listing and report editors.
 public struct PhotoSlotGrid: View {
     /// What a slot that adds puts in the grid.
@@ -156,8 +158,10 @@ public struct PhotoSlotGrid: View {
     ///   - photos: The person's photos and videos, in order, the main one first; the grid changes them as people act
     ///     on them.
     ///   - maximum: The most there may be: the grid shows a slot for each, and none that adds once it's full.
-    ///   - kinds: What people may add, each from a slot of its own, in this order: photos, videos or both.
-    ///   - marksMain: Whether the first is marked as the main one, and others offer to take its place; true by default.
+    ///   - kinds: What people may add, each from a slot of its own, in this order: photos, videos or both. With one
+    ///     place left for both, one slot adds either, from its menu.
+    ///   - marksMain: Whether the first is marked as the main one where it's a photo, and other photos offer to take
+    ///     its place; true by default.
     ///   - offersConcealing: Whether each offers to be hidden from others, and shown again; false by default.
     ///   - help: The app's words under the grid, such as what the photos should show; none by default.
     ///   - isRequired: Whether the grid must have a photo or a video: each slot that adds is marked, and VoiceOver says
@@ -205,12 +209,12 @@ public struct PhotoSlotGrid: View {
                 ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
                     photoSlot(photo, at: index, metrics: metrics, events: events)
                 }
-                ForEach(PhotoSlotGridLook.addedKinds(in: slots), id: \.self) { kind in
-                    addSlot(kind, metrics: metrics, events: events)
+                ForEach(PhotoSlotGridLook.addSlots(in: slots), id: \.self) { kinds in
+                    PhotoSlotAdd(kinds: kinds, isRequired: isRequired, metrics: metrics, events: events, onAdd: onAdd)
                 }
                 // An empty slot shows only where it is, so its place in the grid is all it is.
                 ForEach(PhotoSlotGridLook.emptyPlaces(in: slots), id: \.self) { _ in
-                    slotFrame(metrics: metrics)
+                    PhotoSlotFrame(metrics: metrics)
                         .viewAccessibility(.hidden)
                 }
             }
@@ -241,7 +245,7 @@ public struct PhotoSlotGrid: View {
             marksMain: marksMain,
             offersConcealing: offersConcealing
         )
-        let isMain = marksMain && index == 0
+        let isMain = PhotoSlotGridLook.isMain(at: index, in: photos, marksMain: marksMain)
         let accessibility = PhotoSlotGridLook.photoAccessibility(
             index: index,
             count: photos.count,
@@ -305,37 +309,6 @@ public struct PhotoSlotGrid: View {
         .menuStyle(.button)
         .buttonStyle(MarkButtonStyle(focusShape: shape))
         .menuIndicator(.hidden)
-    }
-
-    /// The slot that adds `kind`: its symbol on the field surface, marked where the grid is required, which runs the
-    /// app's `onAdd` with the kind.
-    private func addSlot(_ kind: Kind, metrics: PhotoSlotGridMetrics, events: PhotoSlotGridEvents) -> some View {
-        let shape = theme.corners.shape(for: .card)
-        return Button {
-            PhotoSlotGridLook.add(kind, events: events, onAdd: onAdd)
-        } label: {
-            slotFrame(metrics: metrics)
-                .overlay {
-                    Icon(systemImage: PhotoSlotGridLook.addSymbol(kind), coloring: .accent, textStyle: .title2)
-                }
-                .overlay(alignment: .topTrailing) {
-                    if isRequired {
-                        Text(verbatim: FormFieldLook.requiredMark)
-                            .textRole(.danger)
-                            .padding(metrics.spacing)
-                    }
-                }
-                .contentShape(shape)
-        }
-        .buttonStyle(MarkButtonStyle(focusShape: shape))
-        .viewAccessibility(PhotoSlotGridLook.addAccessibility(kind, isRequired: isRequired))
-    }
-
-    /// A slot's frame: the slots' shape on the field surface, in the card's corners.
-    private func slotFrame(metrics: PhotoSlotGridMetrics) -> some View {
-        Color.clear
-            .aspectRatio(metrics.aspectRatio, contentMode: .fit)
-            .surface(.field, in: theme.corners.shape(for: .card))
     }
 
     /// Runs `action` on the photo `id`, changing the photos and writing it.

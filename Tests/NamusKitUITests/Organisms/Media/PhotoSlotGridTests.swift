@@ -27,8 +27,8 @@ struct PhotoSlotGridTests {
 
     @Test("The photos come first, then the one slot that adds, then empty slots up to the most there may be")
     func slots() {
-        #expect(Look.slots(count: 2, maximum: 6) == [.photo(0), .photo(1), .add(.photo), .empty, .empty, .empty])
-        #expect(Look.slots(count: 0, maximum: 3) == [.add(.photo), .empty, .empty])
+        #expect(Look.slots(count: 2, maximum: 6) == [.photo(0), .photo(1), .add([.photo]), .empty, .empty, .empty])
+        #expect(Look.slots(count: 0, maximum: 3) == [.add([.photo]), .empty, .empty])
         #expect(Look.slots(count: 3, maximum: 3) == [.photo(0), .photo(1), .photo(2)], "full: nothing adds")
         #expect(Look.slots(count: 4, maximum: 3).count == 4, "photos past the most still show")
         #expect(Look.slots(count: 0, maximum: 0).isEmpty)
@@ -176,7 +176,7 @@ struct PhotoSlotGridTests {
         #expect(first.actions.map(\.name) == [.kit(Look.words(of: .remove))])
         let photos = HeldValue(Self.photos)
         let grid = DrawnAccessibility(Self.grid(photos))
-        #expect(grid.applied.contains(Look.addAccessibility(.photo, isRequired: false)), "the slot that adds")
+        #expect(grid.applied.contains(Look.addAccessibility([.photo], isRequired: false)), "the slot that adds")
         let middle = Look.photoAccessibility(
             index: 1,
             count: 3,
