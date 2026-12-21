@@ -19,8 +19,10 @@ import SwiftUI
 ///     .productCardStyle(.grid)
 /// ```
 ///
-/// - States: on sale, sponsored, highlighted, few left, out of stock or not sold here, saved, in the cart. While
-///   products load, draw cards for placeholder products with `skeleton(_:)`.
+/// - States: on sale, sponsored, highlighted, few left, out of stock or not sold here, pre-order (bought as one in
+///   stock is, the day it ships under its words where the app knows it), coming soon (not on sale yet, its day under
+///   its words where the app knows it: no plus), saved, in the cart. While products load, draw cards for placeholder
+///   products with `skeleton(_:)`.
 /// - Interactions: a tap opens it; the heart saves it; the plus adds it; the menu does either, or explains a
 ///   sponsored one; VoiceOver's "Try Again" loads a photo that failed.
 ///

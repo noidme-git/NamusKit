@@ -53,11 +53,13 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// - States: on sale, few left, out of stock or not sold here, price changed, updating (the stepper waits), saved for
-///   later; with or without highlights, who provides it, a delivery, words before the original price and an offers
-///   note; in the cart, chosen or not, where the app lets people choose, and with options people can change, where
-///   the app lets them, and at the line's limit, with the app's words about it; with or without what stops the line
-///   being ordered; a line of an order, with or without how many.
+/// - States: on sale, few left, out of stock or not sold here, pre-order (bought as one in stock is, the day it ships
+///   under its words where the app knows it), coming soon (not on sale yet, its day under its words where the app knows
+///   it: no stepper, and no "Move to cart" while saved for later), price changed, updating (the stepper waits), saved
+///   for later; with or without highlights, who provides it, a delivery, words before the original price and an offers
+///   note; in the cart, chosen or not, where the app lets people choose, and with options people can change, where the
+///   app lets them, and at the line's limit, with the app's words about it; with or without what stops the line being
+///   ordered; a line of an order, with or without how many.
 /// - Interactions: the stepper sets how many; the buttons save the line for later, move it to the cart, remove it or
 ///   one of its extras, or run the app's actions; in the cart, the checkbox chooses the line or unchooses it, and the
 ///   options' chip asks the app to show the choices. To let people take a removal back, show a ``Toast`` with "Undo",
