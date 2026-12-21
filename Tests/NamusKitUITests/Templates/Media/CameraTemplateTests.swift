@@ -140,19 +140,55 @@ struct CameraTemplateTests {
         #expect(log.written == [Written(.debug, "results band=many"), Written(.debug, "results band=one")])
     }
 
-    @Test("The count is announced as the results show and as it changes while they show; once, and never hidden")
+    /// The count was announced each time it changed while the results showed: a live camera moving over a shelf cut
+    /// into VoiceOver with a new count many times a second.
+    @Test("The count is announced as the results show; while they show, only as its band changes, and never live")
     func announcedOnce() {
         typealias Results = CameraTemplateLook.Results
+        func announced(_ old: Results?, _ new: Results, _ mode: CameraMode = .capture) -> Int? {
+            CameraTemplateLook.announcedCount(from: old, to: new, mode: mode)
+        }
         let shown12 = Results(isShowing: true, count: 12)
-        // Shown as the screen appears, then shown after hidden.
-        #expect(CameraTemplateLook.announcedCount(from: nil, to: shown12) == 12)
-        #expect(CameraTemplateLook.announcedCount(from: Results(isShowing: false, count: 12), to: shown12) == 12)
-        // The count changes while they show.
-        #expect(CameraTemplateLook.announcedCount(from: shown12, to: Results(isShowing: true, count: 3)) == 3)
-        // The same results again, hidden, or a count changing while hidden: nothing.
-        #expect(CameraTemplateLook.announcedCount(from: shown12, to: shown12) == nil)
-        #expect(CameraTemplateLook.announcedCount(from: shown12, to: Results(isShowing: false, count: 12)) == nil)
-        #expect(CameraTemplateLook.announcedCount(from: nil, to: Results(isShowing: false, count: 4)) == nil)
+        for mode in CameraMode.allCases {
+            // Shown as the screen appears, and shown again after hidden: in every mode.
+            #expect(announced(nil, shown12, mode) == 12, "\(mode)")
+            #expect(announced(Results(isShowing: false, count: 4), shown12, mode) == 12, "\(mode)")
+            // A count in the same band, the same results, hidden, or a count changing while hidden: nothing.
+            #expect(announced(shown12, Results(isShowing: true, count: 15), mode) == nil, "\(mode)")
+            #expect(announced(shown12, shown12, mode) == nil, "\(mode)")
+            #expect(announced(shown12, Results(isShowing: false, count: 12), mode) == nil, "\(mode)")
+            #expect(announced(nil, Results(isShowing: false, count: 4), mode) == nil, "\(mode)")
+        }
+        // The results came in after the sheet showed empty: a new band, said once.
+        #expect(announced(Results(isShowing: true, count: 0), shown12) == 12)
+        #expect(announced(shown12, Results(isShowing: true, count: 3), .scan) == 3)
+        // A live camera's results change as it moves: after they first show, nothing more until they show again.
+        #expect(announced(Results(isShowing: true, count: 0), shown12, .live) == nil)
+        #expect(announced(shown12, Results(isShowing: true, count: 1), .live) == nil)
+    }
+
+    @Test("Drawn, a live camera's results are heard once as they show, however their count moves; a capture's by band")
+    func drawnAnnouncements() {
+        func heard(_ mode: CameraMode, counts: [Int]) -> [String] {
+            let heard = HeardAnnouncements()
+            func camera(_ count: Int) -> some View {
+                CameraTemplate(mode: mode, resultCount: count, isShowingResults: .constant(true)) {
+                    Color.black
+                } controls: {
+                    EmptyView()
+                }
+                .frame(width: 390, height: 640)
+                .environment(\.announcer, Announcer { heard.announce($0) })
+                .environment(\.locale, Locale(identifier: "en"))
+            }
+            let stage = Stage(camera(counts[0]))
+            for count in counts.dropFirst() {
+                stage.show(camera(count))
+            }
+            return heard.words
+        }
+        #expect(heard(.live, counts: [3, 4, 7, 12, 2]) == ["3 items"])
+        #expect(heard(.capture, counts: [3, 4, 12]) == ["3 items", "12 items"])
     }
 
     @Test("Try-on's picker of shades sits above the controls", arguments: [CameraMode.tryOn])

@@ -30,7 +30,9 @@ import SwiftUI
 /// } controls: {
 ///     ShutterButton(isRecording: $isRecording) { takePhoto() } onVideoStart: { record() } onVideoStop: { stop() }
 /// } results: {
-///     SheetTemplate("Similar items") { Shelf(String("Matches"), items: matches) { ProductCard($0) } }
+///     SheetTemplate("Similar items") {
+///         Shelf("Matches", items: matches) { product in ProductCard(product) { open(product) } }
+///     }
 /// } unavailable: {
 ///     PermissionPrompt("Search with your camera", systemImage: "camera.fill", status: cameraStatus) {
 ///         FeatureRow("Find it by its photo", systemImage: "magnifyingglass")
@@ -43,13 +45,15 @@ import SwiftUI
 /// - Interactions: the app's controls, picker, overlay and region; the results sheet dragged up or down.
 ///
 /// VoiceOver reads the controls first, the picker with them, then the overlay and the region as the app made them,
-/// then the results; it skips the camera's picture. As the results show, and each time their count changes while
-/// they show, it announces how many there are once, "12 items". The controls and the picker take the screen's width,
-/// so they wrap at accessibility text sizes as the app's controls do, and every part mirrors in right-to-left
-/// languages but the camera. The template writes to the log under "ui.camera-template": at notice as it appears and
-/// goes, and its mode as it shows and changes, `capture`, `live`, `scan` or `tryOn`; at warning a camera the person or
-/// the device doesn't allow, with the permission; and at debug how many results there are, in bands, as they're
-/// announced. Never what the camera sees, what was scanned or found, or the region chosen.
+/// then the results; it skips the camera's picture. As the results show it announces how many there are, once, "12
+/// items". While they show it says so again only when the count moves to another band, none, one, a few or many, as
+/// when the results come in after the sheet showed empty; and in the live mode, whose results change as the camera
+/// moves, not until they show again. The controls and the picker take the screen's width, so they wrap at
+/// accessibility text sizes as the app's controls do, and every part mirrors in right-to-left languages but the
+/// camera. The template writes to the log under "ui.camera-template": at notice as it appears and goes, and its mode
+/// as it shows and changes, `capture`, `live`, `scan` or `tryOn`; at warning a camera the person or the device doesn't
+/// allow, with the permission; and at debug how many results there are, in bands, as they're announced. Never what
+/// the camera sees, what was scanned or found, or the region chosen.
 ///
 /// Don't use it to pick photos people already have, which is the system's photo picker, or to look over photos before
 /// they're sent, which is a ``MediaSendTemplate``.
@@ -176,7 +180,7 @@ public struct CameraTemplate<
 
     /// Announces how many results there are where `new` asks for it after `old`, and writes it.
     private func announce(from old: CameraTemplateLook.Results?, to new: CameraTemplateLook.Results) {
-        guard let count = CameraTemplateLook.announcedCount(from: old, to: new) else { return }
+        guard let count = CameraTemplateLook.announcedCount(from: old, to: new, mode: mode) else { return }
         CameraTemplateLook.announceResults(
             count,
             in: locale,
@@ -211,12 +215,15 @@ enum CameraTemplateLook {
         permission == .denied || permission == .restricted
     }
 
-    /// How many results to announce as they stand at `new` after `old`, nil before they appeared: their count where
-    /// they show and either didn't before or had another count; nil otherwise, so each is announced once.
-    static func announcedCount(from old: Results?, to new: Results) -> Int? {
+    /// How many results to announce as they stand at `new` after `old`, nil before they appeared, in `mode`: their
+    /// count as they start to show; while they show, their count where it moved to another ``CountBand``, but never
+    /// in the live mode, whose count changes as the camera moves; nil otherwise. So VoiceOver hears the results once,
+    /// not each time one comes or goes.
+    static func announcedCount(from old: Results?, to new: Results, mode: CameraMode) -> Int? {
         guard new.isShowing else { return nil }
-        guard let old, old.isShowing, old.count == new.count else { return new.count }
-        return nil
+        guard let old, old.isShowing else { return new.count }
+        guard mode != .live, CountBand(old.count) != CountBand(new.count) else { return nil }
+        return new.count
     }
 
     /// Announces `count` results, "12 items", in `locale` through `announcer`, and writes their band to `events`.
@@ -252,7 +259,7 @@ struct CameraTemplateEvents: TemplateEvents {
         log.warning("cameraUnavailable permission=\(name: permission)")
     }
 
-    /// The results showed, or their count changed, `band` many.
+    /// The results showed, or their count moved to another band, `band` many.
     func results(_ band: CountBand) {
         log.debug("results band=\(public: band)")
     }
