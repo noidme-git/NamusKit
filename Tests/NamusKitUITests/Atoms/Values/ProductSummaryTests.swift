@@ -36,17 +36,17 @@ struct ProductSummaryTests {
     @Test("A product keeps the notes the app gives, in their order, and its delivery")
     func notesAndDeliveryKept() {
         let offer = Highlight(Text(verbatim: "10% off with a bank card"), systemImage: "tag", tone: .success)
-        let bought = Highlight(Text(verbatim: "1K+ bought in the past month"))
+        let wrapped = Highlight(Text(verbatim: "Gift wrap available"))
         let delivery = DeliveryEstimate(isDeliverable: true, title: Text(verbatim: "Free delivery"))
         let product = ProductSummary(
             id: "product-1",
             title: Text(verbatim: "Product"),
             price: Price(amount: 499, currencyCode: "INR"),
-            notes: [offer, bought],
+            notes: [offer, wrapped],
             delivery: delivery,
             isSponsored: false
         )
-        #expect(product.notes == [offer, bought])
+        #expect(product.notes == [offer, wrapped])
         #expect(product.delivery == delivery)
     }
 

@@ -19,14 +19,14 @@ struct DeliveryEstimateTests {
         let arrival = Self.fivePM.addingTimeInterval(86_400)...Self.fivePM.addingTimeInterval(2 * 86_400)
         let estimate = DeliveryEstimate(
             isDeliverable: true,
-            title: Text(verbatim: "Fastest delivery"),
+            title: Text(verbatim: "Express delivery"),
             arrival: arrival,
             cutoff: Self.fivePM,
             fee: Price(amount: 0, currencyCode: "INR"),
             acceptsPaymentOnDelivery: true,
             notes: [Text(verbatim: "Packed with care")]
         )
-        #expect(estimate.title == Text(verbatim: "Fastest delivery"))
+        #expect(estimate.title == Text(verbatim: "Express delivery"))
         #expect(estimate.cutoff == Self.fivePM)
         #expect(estimate.arrival == arrival)
         #expect(estimate.notes == [Text(verbatim: "Packed with care")])

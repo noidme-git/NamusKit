@@ -34,7 +34,8 @@ public struct ProductSummary: Sendable, Equatable, Identifiable {
     public var price: Price?
     /// What it cost before, or its list price or MRP, shown struck through; nil for none.
     public var originalPrice: Price?
-    /// Short lines about the offer, in the app's words and order, such as a bank offer or how many bought it lately.
+    /// Short lines about the offer, in the app's words and order, such as a bank offer or how many bought it over a
+    /// period the app states.
     public var notes: [Highlight]
     /// When and for how much it can be delivered, as the app worked it out; nil for none.
     public var delivery: DeliveryEstimate?

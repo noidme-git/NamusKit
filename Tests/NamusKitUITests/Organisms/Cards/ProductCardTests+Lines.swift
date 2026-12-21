@@ -13,7 +13,7 @@ extension ProductCardTests {
         product.notes = [
             Highlight(Text(verbatim: "Bank offer")),
             Highlight(Text(verbatim: "Exchange offer")),
-            Highlight(Text(verbatim: "1K+ bought in the past month"))
+            Highlight(Text(verbatim: "Gift wrap available"))
         ]
         return product
     }
