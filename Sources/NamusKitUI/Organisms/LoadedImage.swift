@@ -42,6 +42,7 @@ import SwiftUI
 ///   `concealed(_:label:)`, and the loaded `Image`, through `\.imageLoader`.
 /// - Used by: ``CartRow``, ``LinkCard``, ``LocationCard``'s map,
 ///   ``CollectionCard``,
+///   ``ActionTile``'s picture,
 ///   ``EmptyState``'s illustration,
 ///   ``CategoryTile``,
 ///   ``MediaThumbnail``, ``NotificationRow``, ``ProductCard``, ``ProductGallery``,

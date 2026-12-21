@@ -305,6 +305,7 @@ extension WebsiteGalleryTests {
         "conversation.bubbleDeleted", "conversation.bubbleEmoji", "conversation.bubbleMedia",
         "conversation.bubbleTranslated",
         "call.actionTileBadged", "call.actionTileDisabled", "call.actionTilePlain", "call.actionTileProgress",
+        "call.actionTileImage",
         "call.actionTileSquare", "call.actionTiles", "call.actionTilesToggled", "call.callHeaderConnected",
         "call.callHeaderEnded", "call.callHeaderRinging", "call.callRowMissed", "call.callRowOutgoing",
         "call.callRowRepeated", "call.participantTile", "call.participantTileVideoOff",

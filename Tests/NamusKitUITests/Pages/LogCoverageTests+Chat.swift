@@ -51,7 +51,7 @@ extension LogCoverageTests {
     static func callDuty(of sample: CallSample) -> Duty {
         switch sample {
         case .actionTiles, .actionTilesToggled, .actionTileSquare, .actionTilePlain, .actionTileBadged,
-             .actionTileProgress, .actionTileDisabled:
+             .actionTileProgress, .actionTileDisabled, .actionTileImage:
             .writes(.actionTile)
         case .callHeaderRinging, .callHeaderConnected, .callHeaderEnded:
             .silent(.callHeader)

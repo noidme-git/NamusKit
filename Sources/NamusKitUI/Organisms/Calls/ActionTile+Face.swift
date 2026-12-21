@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// A tile's symbol on its shape, with its count and ring, and its word under it.
+/// A tile's symbol on its shape, under the app's picture where it has one, with its count and ring, and its word under
+/// it.
 struct ActionTileFace: View {
     let title: Text
     let systemImage: String
+    let image: ImageReference?
     let style: ActionTile.Style
     let isOn: Bool
     let badgeCount: Int
@@ -28,6 +30,11 @@ struct ActionTileFace: View {
                 backdrop: backdrop,
                 side: side
             )
+            .overlay {
+                if let image {
+                    ActionTileImage(image, style: style)
+                }
+            }
             .overlay {
                 if let progress {
                     ProgressView(value: min(max(progress, 0), 1))
