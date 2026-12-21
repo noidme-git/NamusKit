@@ -16,8 +16,8 @@ import SwiftUI
 /// VoiceOver skips it, and it writes nothing to the log: the view around it, such as the app's hint, says what's
 /// happening. It never moves by itself; a change of place or weight is the app's, at once.
 ///
-/// - Made of: the corners of a rounded rectangle, stroked as wide as the theme's emphasized edge, in the palettes'
-///   colours.
+/// - Made of: the corners of a rounded rectangle, stroked as wide as the theme's emphasized edge, in the ink the kit
+///   draws over pictures.
 /// - Used by: an app's camera views, where it scans a code or finds objects.
 public struct ViewfinderFrame: View {
     private let isChosen: Bool
@@ -39,18 +39,18 @@ public struct ViewfinderFrame: View {
 
     /// The corners.
     public var body: some View {
-        let look = ViewfinderFrameLook(theme)
+        let ink = MediaInkLook(theme)
         let edge = theme.borders.emphasized.points(displayScale: displayScale)
         ViewfinderCorners(cornerLength: cornerLength, radius: theme.corners.large)
             .strokeBorder(
-                Color(look.ink),
+                Color(ink.ink),
                 style: StrokeStyle(
-                    lineWidth: ViewfinderFrameLook<SRGBColor>.lineWidth(edge: edge, isChosen: isChosen),
+                    lineWidth: ViewfinderFrameLook.lineWidth(edge: edge, isChosen: isChosen),
                     lineCap: .round,
                     lineJoin: .round
                 )
             )
-            .shadow(color: Color(look.edge), radius: ViewfinderFrameLook<SRGBColor>.edgeRadius)
+            .shadow(color: Color(ink.edge), radius: ink.edgeRadius)
             .allowsHitTesting(false)
             .viewAccessibility(Self.accessibility)
     }
@@ -59,37 +59,11 @@ public struct ViewfinderFrame: View {
     nonisolated static let accessibility = ViewAccessibility.hidden
 }
 
-/// A viewfinder's colours and lines, from any palettes: the view draws the `SRGBColor`s, and the tests check them.
-///
-/// The colours are a watermark's (see `WatermarkLook`), for the same reason: a picture under them can be light or
-/// dark anywhere.
-struct ViewfinderFrameLook<Value> {
-    /// The lines: the dark appearance's text, light on any picture.
-    let ink: Value
-    /// The edge around them: the light appearance's text, dark on any picture.
-    let edge: Value
-
-    /// The colours from the `light` and `dark` appearances' palettes.
-    init(light: Palette<Value>, dark: Palette<Value>) {
-        ink = dark.primaryText
-        edge = light.primaryText
-    }
-
-    /// The blur of the dark edge around the lines, in points, the same at every density and text size.
-    static var edgeRadius: CGFloat {
-        1
-    }
-
+/// A viewfinder's lines. Their colours are the ink the kit draws over pictures, ``MediaInkLook``.
+enum ViewfinderFrameLook {
     /// The width of the lines, from the theme's emphasized `edge` in points: twice that for the chosen one.
     static func lineWidth(edge: CGFloat, isChosen: Bool) -> CGFloat {
         isChosen ? edge * 2 : edge
-    }
-}
-
-extension ViewfinderFrameLook where Value == SRGBColor {
-    /// The colours from `theme`'s palettes, at the contrast it's drawn with.
-    init(_ theme: ResolvedTheme) {
-        self.init(light: theme.palette(for: .light), dark: theme.palette(for: .dark))
     }
 }
 

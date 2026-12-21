@@ -19,8 +19,8 @@ extension View {
     /// mark text people need to read. It's faint text, not a material behind content, so Reduce Transparency leaves it
     /// as it is, and nothing in it moves. It only draws, and writes nothing to the log: the text is never logged.
     ///
-    /// - Made of: rows of the text in the theme's caption type, in the watermark's ink and edge, on a `Canvas` over
-    ///   the view.
+    /// - Made of: rows of the text in the theme's caption type, in the ink the kit draws over pictures, on a `Canvas`
+    ///   over the view.
     /// - Used by: an app's photos and documents shown to one person.
     ///
     /// - Parameter text: What to mark the view with, such as the viewer's member ID; nil for no mark.
@@ -45,11 +45,12 @@ private struct WatermarkModifier: ViewModifier {
     @Environment(\.resolvedTheme) private var theme
 
     func body(content: Content) -> some View {
-        let look = WatermarkLook(theme)
+        let look = MediaInkLook(theme)
         let mark = text?
             .font(WatermarkLayout.text.font(in: theme.typography))
             .foregroundStyle(Color(look.ink))
         let edge = Color(look.edge)
+        let edgeRadius = look.edgeRadius
         let spacing = theme.spacing.xxLarge
         content.overlay {
             Canvas { context, size in
@@ -58,7 +59,7 @@ private struct WatermarkModifier: ViewModifier {
                 let tile = resolved.measure(in: size)
                 guard tile.width > 0, tile.height > 0 else { return }
                 context.opacity = WatermarkLayout.opacity
-                context.addFilter(.shadow(color: edge, radius: WatermarkLayout.edgeRadius))
+                context.addFilter(.shadow(color: edge, radius: edgeRadius))
                 context.translateBy(x: size.width / 2, y: size.height / 2)
                 context.rotate(by: WatermarkLayout.angle)
                 for point in WatermarkLayout.positions(tile: tile, spacing: spacing, covering: size) {
@@ -71,29 +72,8 @@ private struct WatermarkModifier: ViewModifier {
     }
 }
 
-/// A watermark's colours: a light ink with a dark edge, so it shows on light and dark photos alike. From any palettes:
-/// the view draws the `SRGBColor`s, and the tests check them.
-struct WatermarkLook<Value> {
-    /// The ink: the dark appearance's text, light on any photo.
-    let ink: Value
-    /// The edge around it: the light appearance's text, dark on any photo.
-    let edge: Value
-
-    /// The colours from the `light` and `dark` appearances' palettes.
-    init(light: Palette<Value>, dark: Palette<Value>) {
-        ink = dark.primaryText
-        edge = light.primaryText
-    }
-}
-
-extension WatermarkLook where Value == SRGBColor {
-    /// The colours from `theme`'s palettes, at the contrast it's drawn with.
-    init(_ theme: ResolvedTheme) {
-        self.init(light: theme.palette(for: .light), dark: theme.palette(for: .dark))
-    }
-}
-
-/// A watermark's angle and faintness, and where its copies go.
+/// A watermark's angle and faintness, and where its copies go. Its colours are the ink the kit draws over pictures,
+/// ``MediaInkLook``.
 enum WatermarkLayout {
     /// How opaque the mark is: faint enough to see the photo through.
     static let opacity = 0.22
@@ -101,8 +81,6 @@ enum WatermarkLayout {
     static let text = TextLook(.label, textStyle: .caption, coloring: .inherited)
     /// The angle the rows run at.
     static let angle = Angle.degrees(-30)
-    /// The blur of the dark edge around the light ink, in points, the same at every density and text size.
-    static let edgeRadius: CGFloat = 1
     /// What VoiceOver reads for the mark: nothing, so it never reads the text or gets in the way of the view.
     static let accessibility = ViewAccessibility.hidden
 

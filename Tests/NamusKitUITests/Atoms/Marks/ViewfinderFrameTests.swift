@@ -56,6 +56,7 @@ struct ViewfinderFrameTests {
         }
     }
 
+    /// The ink's colours are checked where they're chosen, in ``MediaInkLookTests``.
     @Test("Its lines are the theme's light ink, the same on every side", arguments: Theme.Family.allCases)
     func ink(family: Theme.Family) throws {
         let pixels = try Self.drawn(ViewfinderFrame(), in: family)
@@ -68,26 +69,10 @@ struct ViewfinderFrameTests {
         }
     }
 
-    /// The watermark's colours, for the same reason: a camera's picture can be light or dark anywhere.
-    @Test("A light ink with a dark edge, from the theme's palettes, that read against each other",
-          arguments: Theme.Family.allCases)
-    func look(family: Theme.Family) {
-        for contrast in [ColorSchemeContrast.standard, .increased] {
-            let look = ViewfinderFrameLook(
-                ResolvedTheme(theme: family.theme, settings: AccessibilityPreferences(contrast: contrast))
-            )
-            let dark = family.theme.palette(for: Appearance(colorScheme: .dark, contrast: contrast))
-            let light = family.theme.palette(for: Appearance(colorScheme: .light, contrast: contrast))
-            #expect(look.ink == dark.primaryText && look.edge == light.primaryText, "\(family), \(contrast)")
-            #expect(look.ink.relativeLuminance > look.edge.relativeLuminance, "the ink is lighter than its edge")
-            #expect(ContrastRequirement.nonText.isMet(by: look.ink.contrastRatio(with: look.edge)), "\(family)")
-        }
-    }
-
     @Test("A chosen frame's lines are twice the theme's emphasized edge, so it's heavier", arguments: [1.0, 2.0])
     func chosen(edge: CGFloat) throws {
-        #expect(ViewfinderFrameLook<SRGBColor>.lineWidth(edge: edge, isChosen: false) == edge)
-        #expect(ViewfinderFrameLook<SRGBColor>.lineWidth(edge: edge, isChosen: true) == edge * 2)
+        #expect(ViewfinderFrameLook.lineWidth(edge: edge, isChosen: false) == edge)
+        #expect(ViewfinderFrameLook.lineWidth(edge: edge, isChosen: true) == edge * 2)
         let plain = try Self.drawn(ViewfinderFrame(), in: .glass)
         let chosen = try Self.drawn(ViewfinderFrame(isChosen: true), in: .glass)
         #expect(chosen.ink > plain.ink)
