@@ -14,30 +14,33 @@ import SwiftUI
 /// later, "Move to cart" takes the stepper's place while it can be bought. "Save for later", where the app offers it,
 /// and "Remove" follow. Where the app lets people choose lines in the cart, such as to buy some of them now, a checkbox
 /// beside the photo, at the row's leading edge, chooses the line or unchooses it, and the stepper and the buttons go on
-/// working. Choosing the lines of an order, the row has a checkbox at its leading edge, and a tap anywhere
+/// working. Where the app lets people change a line's options in the cart, such as its colour or its size, the options
+/// show as a chip with a chevron after the row's words, which tells the app to show the choices; a line that can't be
+/// bought keeps it, so people can choose options in stock. Choosing the lines of an order, the row has a checkbox at
+/// its leading edge, and a tap anywhere
 /// on it chooses the line or unchooses it, as ``SwiftUI/View/selectableRow(isSelecting:isSelected:)`` does; it shows
 /// nothing about buying the line: no stepper, no buttons, no stock and no change of price. A line that can't be
 /// chosen shows the app's reason under its words, such as "Return window closed on 3 Dec", and no checkbox.
 ///
 /// ```swift
 /// CartRow(line, quantity: $quantity, onSaveForLater: { cart.saveForLater(line) }, onRemove: { cart.remove(line) })
-/// CartRow(line, quantity: $quantity, isSelected: $isChosen, onRemove: { cart.remove(line) })
+/// CartRow(line, quantity: $quantity, isSelected: $isChosen, onChangeVariant: { editing = line }) { cart.remove(line) }
 /// CartRow(savedForLater: line, onMoveToCart: { cart.moveToCart(line) }, onRemove: { cart.unsave(line) })
 /// CartRow(choosing: line, isSelected: $isReturned)
 /// ```
 ///
 /// - States: on sale, few left, out of stock or not sold here, price changed, updating (the stepper waits), saved for
-///   later; in the cart, chosen or not, where the app lets people choose; while choosing, chosen or not, or not to be
-///   chosen, with the app's reason.
+///   later; in the cart, chosen or not, where the app lets people choose, and with options people can change, where
+///   the app lets them; while choosing, chosen or not, or not to be chosen, with the app's reason.
 /// - Interactions: the stepper sets how many; the buttons save the line for later, move it to the cart or remove it;
-///   in the cart, the checkbox chooses the line or unchooses it. To let people take a removal back, show a ``Toast``
-///   with "Undo", which owns the undo and its time. While choosing, a tap anywhere on the row chooses the line or
-///   unchooses it.
+///   in the cart, the checkbox chooses the line or unchooses it, and the options' chip asks the app to show the
+///   choices. To let people take a removal back, show a ``Toast`` with "Undo", which owns the undo and its time. While
+///   choosing, a tap anywhere on the row chooses the line or unchooses it.
 ///
 /// VoiceOver reads the row as a group: its words as one element, then, in the cart, the checkbox where there is one, a
-/// toggle named by the line's title, selected while the line is chosen, then the stepper, as its own adjustable
-/// element, then "Save for later" or "Move to cart", and "Remove", each a button of its own, which Voice Control
-/// answers to by name.
+/// toggle named by the line's title, selected while the line is chosen, then the options' chip where there is one, a
+/// button named by the options that says it changes them, then the stepper, as its own adjustable element, then "Save
+/// for later" or "Move to cart", and "Remove", each a button of its own, which Voice Control answers to by name.
 /// The photo is left out, since the name says what it is, unless it failed to load: then its "Couldn't load" button,
 /// which tries again, is read after the row's controls. While choosing, VoiceOver reads the row as one button, by its
 /// words, selected while the line is chosen, which activating chooses or unchooses; a line that can't be chosen reads
@@ -46,9 +49,9 @@ import SwiftUI
 /// leading edge, so it mirrors in right-to-left languages. It looks the way ``CartRowTokens`` and the theme say: its
 /// photo's side, its spacing and its padding.
 ///
-/// It writes to the log under "ui.cart-row": at info, a person saving the line for later, moving it to the cart or
-/// removing it, or choosing it or unchoosing it, in the cart or among an order's lines, with whether it's chosen now,
-/// each with its identifier redacted; at
+/// It writes to the log under "ui.cart-row": at info, a person saving the line for later, moving it to the cart,
+/// removing it or tapping its options to change them, or choosing it or unchoosing it, in the cart or among an order's
+/// lines, with whether it's chosen now, each with its identifier redacted; at
 /// warning, a line in the cart or saved that shows and can't be bought; at debug, a price shown that changed, the way
 /// it went. Never its name, its options, its price or its identifier as it is. Its parts write
 /// their own: the stepper each change of the quantity, the photo its loads.
@@ -58,8 +61,8 @@ import SwiftUI
 /// - Made of: a ``LoadedImage``, the name and the options in text roles, a ``PriceLabel``, a ``StockStatusText``, the
 ///   price's change in the ``CaptionLabelStyle`` with an ``Icon``, a ``QuantityStepper`` and buttons in the
 ///   ``TextButtonStyle``, in a ``FlowStack``, on the card's surface; in the cart, a ``SelectionMark`` of the checkbox
-///   kind in a button, with the theme's selection haptic; while choosing,
-///   ``SwiftUI/View/selectableRow(isSelecting:isSelected:)``.
+///   kind in a button, with the theme's selection haptic, and the options in a ``Chip``'s chrome with an ``Icon``
+///   after them, as a button; while choosing, ``SwiftUI/View/selectableRow(isSelecting:isSelected:)``.
 /// - Used by: an app's carts, lists saved for later, and checkout and order summaries.
 public struct CartRow: View {
     private let line: CartLine
@@ -76,6 +79,9 @@ public struct CartRow: View {
     ///   - isSelected: Whether the person chose the line, such as to buy it now with the others they chose, which the
     ///     checkbox beside the photo changes. Nil, the default, shows no checkbox: pass nil for a line that can't be
     ///     chosen.
+    ///   - onChangeVariant: What a tap on the line's options does: show the app's choices of its other options, such
+    ///     as its colours and sizes. Given, the line's ``CartLine/details`` show as a chip after its words; nil, the
+    ///     default, shows them as words.
     ///   - onSaveForLater: What "Save for later" does: move the line to the list saved for later. Nil, the default,
     ///     shows no such button.
     ///   - onRemove: What "Remove", or the stepper's trash at one, does: take the line out of the cart.
@@ -84,16 +90,20 @@ public struct CartRow: View {
         quantity: Binding<Int>,
         isUpdating: Bool = false,
         isSelected: Binding<Bool>? = nil,
+        onChangeVariant: (() -> Void)? = nil,
         onSaveForLater: (() -> Void)? = nil,
         onRemove: @escaping () -> Void
     ) {
         self.line = line
         placement = .cart(
-            quantity: quantity,
-            isUpdating: isUpdating,
-            isSelected: isSelected,
-            onSaveForLater: onSaveForLater,
-            onRemove: onRemove
+            CartRowInCart(
+                quantity: quantity,
+                isUpdating: isUpdating,
+                isSelected: isSelected,
+                onChangeVariant: onChangeVariant,
+                onSaveForLater: onSaveForLater,
+                onRemove: onRemove
+            )
         )
     }
 
@@ -135,10 +145,16 @@ public struct CartRow: View {
             savesForLater: placement.onSaveForLater != nil,
             canBuy: range != nil
         )
+        let variant = CartRowLook.variantChip(details: line.details, changesVariant: placement.onChangeVariant != nil)
         choosable(events: events) {
             layout(metrics: metrics, events: events) {
-                words(metrics: metrics)
+                words(metrics: metrics, showsDetails: variant == nil)
                     .viewAccessibility(CartRowLook.wordsAccessibility)
+                if let variant, let onChangeVariant = placement.onChangeVariant {
+                    CartRowVariantChip(details: variant) {
+                        CartRowLook.changeVariant(id: line.id, events: events, handler: onChangeVariant)
+                    }
+                }
                 if !placement.isChoosing {
                     controls(range: range, offers: offers, events: events)
                 }
@@ -222,15 +238,15 @@ public struct CartRow: View {
             .viewAccessibility(CartRowLook.photoAccessibility(photoStage))
     }
 
-    /// The row's words, from the leading edge: the name, the options, the price, the stock where it isn't plainly in
-    /// stock, and how the price changed.
-    private func words(metrics: CartRowMetrics) -> some View {
+    /// The row's words, from the leading edge: the name, the options unless their chip shows them, `showsDetails`, the
+    /// price, the stock where it isn't plainly in stock, and how the price changed.
+    private func words(metrics: CartRowMetrics, showsDetails: Bool) -> some View {
         VStack(alignment: .leading, spacing: metrics.spacing) {
             line.title
                 .textRole(.body)
                 .lineLimit(theme.stacksContent ? nil : 2)
                 .fixedSize(horizontal: false, vertical: true)
-            if let details = line.details {
+            if showsDetails, let details = line.details {
                 details
                     .textRole(.secondary)
                     .lineLimit(theme.labelLineLimit)
@@ -263,11 +279,11 @@ public struct CartRow: View {
     /// element for VoiceOver, in that order.
     private func controls(range: ClosedRange<Int>?, offers: [CartRowLook.Action], events: CartRowEvents) -> some View {
         FlowStack(spacing: \.small) {
-            if case .cart(let quantity, let isUpdating, _, _, _) = placement, let range {
+            if case .cart(let cart) = placement, let range {
                 QuantityStepper(
-                    value: quantity,
-                    in: CartRowLook.stepperRange(range, quantity: quantity.wrappedValue),
-                    isUpdating: isUpdating
+                    value: cart.quantity,
+                    in: CartRowLook.stepperRange(range, quantity: cart.quantity.wrappedValue),
+                    isUpdating: cart.isUpdating
                 ) {
                     run(.remove, events: events)
                 }
@@ -291,57 +307,6 @@ public struct CartRow: View {
         case .remove: placement.onRemove
         }
         CartRowLook.run(action, id: line.id, events: events, handler: handler)
-    }
-}
-
-/// Where a cart row's line is: in the cart, with its quantity, saved for later, or among an order's lines a person
-/// chooses from.
-private enum CartRowPlacement {
-    /// In the cart: how many, whether the app is updating it, whether it's chosen where people can choose it, what
-    /// saving it for later does, and what removing it does.
-    case cart(
-        quantity: Binding<Int>,
-        isUpdating: Bool,
-        isSelected: Binding<Bool>?,
-        onSaveForLater: (() -> Void)?,
-        onRemove: () -> Void
-    )
-    /// Saved for later: what moving it to the cart does, and what removing it does.
-    case saved(onMoveToCart: () -> Void, onRemove: () -> Void)
-    /// Among an order's lines: whether it's chosen, and why it can't be, where it can't.
-    case choosing(isSelected: Binding<Bool>, reason: Text?)
-
-    /// Whether the line is saved for later.
-    var isSaved: Bool {
-        if case .saved = self { true } else { false }
-    }
-
-    /// Whether the line is among an order's lines a person chooses from, which shows nothing about buying it.
-    var isChoosing: Bool {
-        if case .choosing = self { true } else { false }
-    }
-
-    /// Whether the line is chosen in the cart; nil where it can't be chosen there, or isn't in the cart.
-    var isSelected: Binding<Bool>? {
-        if case .cart(_, _, let isSelected, _, _) = self { isSelected } else { nil }
-    }
-
-    /// What saving the line for later does; nil where the app offers none, or the line is saved already.
-    var onSaveForLater: (() -> Void)? {
-        if case .cart(_, _, _, let onSaveForLater, _) = self { onSaveForLater } else { nil }
-    }
-
-    /// What moving the line to the cart does; nil for a line in the cart.
-    var onMoveToCart: (() -> Void)? {
-        if case .saved(let onMoveToCart, _) = self { onMoveToCart } else { nil }
-    }
-
-    /// What removing the line does; nil while choosing, which offers no removing.
-    var onRemove: (() -> Void)? {
-        switch self {
-        case .cart(_, _, _, _, let onRemove), .saved(_, let onRemove): onRemove
-        case .choosing: nil
-        }
     }
 }
 

@@ -4285,6 +4285,35 @@
         }
       }
     },
+    "Changes the options" : {
+      "comment" : "VoiceOver's hint for the button showing the options of a line in a shopping cart, such as its colour and size: activating it lets the person choose others.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes the options"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "विकल्प बदलता है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "விருப்பங்களை மாற்றும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఎంపికలను మారుస్తుంది"
+          }
+        }
+      }
+    },
     "Choose it from the actions; a double tap does nothing" : {
       "comment" : "VoiceOver's hint on a control people press and hold, read after VoiceOver says it has actions: what holding does is offered among its actions, which VoiceOver lists when you swipe up or down, and a double tap on the control deliberately does nothing. \"It\" is that action.",
       "localizations" : {

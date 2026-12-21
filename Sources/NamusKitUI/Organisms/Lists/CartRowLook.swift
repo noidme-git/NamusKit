@@ -198,9 +198,10 @@ enum CartRowLook {
 }
 
 /// What a cart's row writes to the log, under "ui.cart-row": a person saving a line for later, moving it to the cart,
-/// removing it, or choosing it or unchoosing it, in the cart or among an order's lines, with the line's identifier
-/// redacted; a line shown that can't be bought, and a price shown that changed. Never the product's name, its options,
-/// its price or its identifier as it is; its stepper writes the quantity's changes.
+/// removing it, tapping its options to change them, or choosing it or unchoosing it, in the cart or among an order's
+/// lines, with the line's identifier redacted; a line shown that can't be bought, and a price shown that changed.
+/// Never the product's name, its options, its price or its identifier as it is; its stepper writes the quantity's
+/// changes.
 struct CartRowEvents {
     private let log: Log
 
@@ -225,6 +226,11 @@ struct CartRowEvents {
     /// A person removed the line `id`, with its button or the stepper's trash.
     func removed(id: String) {
         log.info("removed item=\(redacted: id)")
+    }
+
+    /// A person tapped the options of the line `id` to change them; the app shows the choices.
+    func variantTapped(id: String) {
+        log.info("variantTapped item=\(redacted: id)")
     }
 
     /// A person chose the line `id`, in the cart or among an order's lines, or unchose it: `isOn`, whether it's chosen
