@@ -5,15 +5,18 @@ import SwiftUI
 ///
 /// The app passes its cards; the template lays them out in as many columns as fit at the theme's narrowest column
 /// width, with its margins and gutters, and in one column at accessibility text sizes, so every card keeps its
-/// width. It draws the phase the app gives: placeholder cards while loading, the app's empty and failure content, and
-/// while offline the cards it last had under a bar that says so. Each other part is a slot the app fills or leaves
-/// out:
+/// width. An item the app marks with ``SwiftUI/View/gridFullWidth(_:)`` lays out across the grid instead, as a row of
+/// its own between the cards before and after it, such as a shelf among results; the grid stays lazy. It draws the
+/// phase the app gives: placeholder cards while loading, the app's empty and failure content, and while offline the
+/// cards it last had under a bar that says so. Each other part is a slot the app fills or leaves out:
 ///
 /// - `filters`: a pinned bar above the cards, such as a filter bar; at accessibility text sizes, at the top of the
 ///   cards, scrolling with them, so large words never fill the screen. While there are no cards to show, loading,
 ///   empty or failed, it leads what shows in their place at those sizes, the placeholder cards or the app's empty or
 ///   failure content, scrolling with it, so people can always reach what they filter by.
-/// - `header`: a line that scrolls with the cards, above them, such as how many results there are.
+/// - `modules`: the app's content above the cards, each of its views a module of its own, such as a carousel, shelves
+///   and tiles: stacked under the filters, above the header, a group's space apart, scrolling with the cards.
+/// - `header`: a line that scrolls with the cards, right above them, such as how many results there are.
 /// - `bar`: a pinned bar at the bottom, which draws its own surface, as an ``ActionBar`` does.
 /// - `empty` and `failure`: the app's content for nothing to show and for a failure, usually an ``EmptyState``.
 /// - `end`: a row after the last card once there's no more, such as a line that says so.
@@ -39,25 +42,29 @@ import SwiftUI
 /// after the last card and the grid asks nothing more until people tap it, or until it holds more cards than it did
 /// as the request failed, as after a refresh. Pass nil once there's no more, and the `end` row shows.
 ///
-/// VoiceOver reads the template as a container: the filters, the header, the cards in reading order, Try Again or the
-/// end row, then the bar. As a request for more fails, it hears "Couldn't load", once. The template writes to the log
-/// under "ui.grid-template": at notice when it appears and goes and as its phase changes, at warning when it shows the
-/// failure content and when a request for more fails, with the request's number and what identifies the error, at info
-/// for a pull to refresh and Try Again, and at debug for each request for more, the end row coming into view, and the
-/// number of columns it lays out, as it appears and each time that changes. It never writes the cards' words.
+/// VoiceOver reads the template as a container: the filters, the modules, each a group of its own, the header, the
+/// cards in reading order with each full-width row in its place, Try Again or the end row, then the bar. As a request
+/// for more fails, it hears "Couldn't load", once. The template writes to the log under "ui.grid-template": at notice
+/// when it appears and goes and as its phase changes, at warning when it shows the failure content and when a request
+/// for more fails, with the request's number and what identifies the error, at info for a pull to refresh and Try
+/// Again, and at debug for each request for more, the end row coming into view, each module the first time it comes
+/// into view, by its position, and the number of columns it lays out, as it appears and each time that changes. It
+/// never writes the cards' or the modules' words.
 ///
-/// - Made of: the template frame, a lazy grid of the app's cards, ``SkeletonBlock`` cards while loading, a ``Banner``
-///   in the bar style while offline, a ``TextButtonStyle`` Try Again after a request for more that failed, and the
-///   theme's background and bar surfaces.
+/// - Made of: the template frame, the app's modules in a lazy stack, a lazy grid of the app's cards between its
+///   full-width rows, ``SkeletonBlock`` cards while loading, a ``Banner`` in the bar style while offline, a
+///   ``TextButtonStyle`` Try Again after a request for more that failed, and the theme's background and bar
+///   surfaces.
 /// - Used by: an app's search results, categories, saved lists and grids of people.
 public struct GridTemplate<
-    Items: View, Filters: View, Header: View, Bar: View, Empty: View, Failure: View, End: View
+    Items: View, Filters: View, Modules: View, Header: View, Bar: View, Empty: View, Failure: View, End: View
 >: View {
     private let phase: ContentPhase
     private let refresh: (@MainActor () async -> Void)?
     private let loadMore: (@MainActor () async throws -> Void)?
     private let items: Items
     private let filters: Filters
+    private let modules: Modules
     private let header: Header
     private let bar: Bar
     private let empty: Empty
@@ -65,6 +72,7 @@ public struct GridTemplate<
     private let end: End
 
     @State private var pager = TemplatePager()
+    @State private var modulesSeen = GridTemplateModulesSeen()
 
     /// Creates a grid.
     ///
@@ -77,7 +85,9 @@ public struct GridTemplate<
     ///   - items: The cards.
     ///   - filters: A pinned bar above the cards; at accessibility text sizes, at the top of the cards or of what shows
     ///     in their place, scrolling. None by default.
-    ///   - header: A line that scrolls with the cards, above them. None by default.
+    ///   - modules: The app's content above the cards, each of its views a module of its own, a group's space apart.
+    ///     None by default.
+    ///   - header: A line that scrolls with the cards, right above them. None by default.
     ///   - bar: A pinned bar at the bottom, which draws its own surface, as an ``ActionBar`` does. None by default.
     ///   - empty: What shows when there are no cards. Nothing by default.
     ///   - failure: What shows when the cards failed to load. Nothing by default.
@@ -88,6 +98,7 @@ public struct GridTemplate<
         loadMore: (@MainActor () async throws -> Void)? = nil,
         @ViewBuilder items: () -> Items,
         @ViewBuilder filters: () -> Filters = { EmptyView() },
+        @ViewBuilder modules: () -> Modules = { EmptyView() },
         @ViewBuilder header: () -> Header = { EmptyView() },
         @ViewBuilder bar: () -> Bar = { EmptyView() },
         @ViewBuilder empty: () -> Empty = { EmptyView() },
@@ -99,6 +110,7 @@ public struct GridTemplate<
         self.loadMore = loadMore
         self.items = items()
         self.filters = filters()
+        self.modules = modules()
         self.header = header()
         self.bar = bar()
         self.empty = empty()
@@ -113,8 +125,10 @@ public struct GridTemplate<
                 arrangement: arrangement,
                 loadMore: loadMore,
                 pager: pager,
+                modulesSeen: modulesSeen,
                 items: items,
                 filters: filters,
+                modules: modules,
                 header: header,
                 end: end
             )
@@ -132,15 +146,17 @@ public struct GridTemplate<
     }
 }
 
-/// The grid itself: the filters where they don't pin, the header, the app's cards in the arrangement's columns, and
-/// the request for more, or the app's end row once there's no more; with the columns written as they appear and
-/// change.
-private struct GridTemplateCards<Items: View, Filters: View, Header: View, End: View>: View {
+/// The grid itself: the filters where they don't pin, the modules, the header, the app's cards in the arrangement's
+/// columns between the rows it lays across them, and the request for more, or the app's end row once there's no more;
+/// with the columns written as they appear and change.
+private struct GridTemplateCards<Items: View, Filters: View, Modules: View, Header: View, End: View>: View {
     let arrangement: TemplateArrangement
     let loadMore: (@MainActor () async throws -> Void)?
     let pager: TemplatePager
+    let modulesSeen: GridTemplateModulesSeen
     let items: Items
     let filters: Filters
+    let modules: Modules
     let header: Header
     let end: End
 
@@ -154,13 +170,23 @@ private struct GridTemplateCards<Items: View, Filters: View, Header: View, End: 
                     if !arrangement.pinsTopBar {
                         filters
                     }
+                    GridTemplateModules(modules: modules, gutter: arrangement.gutter, seen: modulesSeen)
                     header
-                    LazyVGrid(
-                        columns: GridTemplateLook.columns(arrangement),
-                        alignment: .leading,
-                        spacing: arrangement.gutter
-                    ) {
-                        cards
+                    ForEach(GridTemplateLook.runs(spanning: cards.map(\.containerValues.spansGrid))) { run in
+                        switch run {
+                        case .cards(let positions):
+                            LazyVGrid(
+                                columns: GridTemplateLook.columns(arrangement),
+                                alignment: .leading,
+                                spacing: arrangement.gutter
+                            ) {
+                                ForEach(cards[positions]) { card in
+                                    card
+                                }
+                            }
+                        case .fullWidth(let position):
+                            cards[position]
+                        }
                     }
                     if let loadMore {
                         TemplateLoadMore<GridTemplateEvents>(pager: pager, count: cards.count, loadMore: loadMore)
@@ -217,8 +243,8 @@ enum GridTemplateLook {
     }
 }
 
-/// What a grid template writes to the log, under "ui.grid-template": the entries every template writes, and the
-/// number of columns it lays out, as it appears and each time that changes.
+/// What a grid template writes to the log, under "ui.grid-template": the entries every template writes, the number of
+/// columns it lays out, as it appears and each time that changes, and each module the first time it comes into view.
 struct GridTemplateEvents: TemplateEvents {
     /// The category its entries carry.
     static let category = "ui.grid-template"
@@ -233,6 +259,39 @@ struct GridTemplateEvents: TemplateEvents {
     /// The grid lays out `count` columns.
     func columns(_ count: Int) {
         log.debug("columns count=\(count)")
+    }
+
+    /// The module at `index`, counting from 0 at the top, came into view for the first time since the grid appeared.
+    func moduleVisible(index: Int) {
+        log.debug("moduleVisible index=\(index)")
+    }
+}
+
+#Preview("Grid template with modules") {
+    ThemesPreview {
+        GridTemplate {
+            ForEach(1..<7, id: \.self) { card in
+                Text(verbatim: "Card \(card)")
+                    .frame(maxWidth: .infinity, minHeight: 120)
+                    .surface(.card)
+                if card == 2 {
+                    Text(verbatim: "A row across the grid")
+                        .frame(maxWidth: .infinity, minHeight: 80)
+                        .surface(.card)
+                        .gridFullWidth()
+                }
+            }
+        } modules: {
+            Text(verbatim: "A banner")
+                .frame(maxWidth: .infinity, minHeight: 140)
+                .surface(.card)
+            Text(verbatim: "A row of tiles")
+                .frame(maxWidth: .infinity, minHeight: 100)
+                .surface(.card)
+        } header: {
+            Text(verbatim: "Picked for you")
+        }
+        .frame(width: 390, height: 640)
     }
 }
 

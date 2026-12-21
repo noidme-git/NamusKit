@@ -66,8 +66,8 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Draws a ``GridTemplate`` with no more to ask for, so its end row shows, a phone's width, then a tablet's, then
-    /// offline, then gone.
+    /// Draws a ``GridTemplate`` with a module above its cards and no more to ask for, so its end row shows, a phone's
+    /// width, then a tablet's, then offline, then gone.
     static func driveGridTemplate(_ log: Log) -> [Written] {
         func grid(width: CGFloat, phase: ContentPhase = .loaded, isShown: Bool = true) -> some View {
             Shown(isShown: isShown) {
@@ -75,6 +75,8 @@ extension LogCoverageTests {
                     ForEach(0..<4, id: \.self) { card in
                         Text(verbatim: "\(appText) \(card)")
                     }
+                } modules: {
+                    Text(verbatim: appText)
                 } end: {
                     Text(verbatim: appText)
                 }
@@ -89,6 +91,7 @@ extension LogCoverageTests {
         return [
             Written(.notice, "appeared phase=loaded"),
             Written(.debug, "columns count=2"),
+            Written(.debug, "moduleVisible index=0"),
             Written(.debug, "reachedEnd"),
             Written(.debug, "columns count=4"),
             Written(.notice, "phaseChanged phase=offline"),

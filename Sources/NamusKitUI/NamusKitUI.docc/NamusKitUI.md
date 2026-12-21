@@ -681,6 +681,7 @@ it's made of and what uses it.
 
 - ``ListTemplate``
 - ``GridTemplate``
+- ``SwiftUI/View/gridFullWidth(_:)``
 - ``SearchTemplate``
 
 ### Templates: details and flows
