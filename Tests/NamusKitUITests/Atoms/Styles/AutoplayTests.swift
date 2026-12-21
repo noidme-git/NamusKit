@@ -198,6 +198,17 @@ struct AutoplayTests {
         #expect(changes == 0)
     }
 
+    #if os(macOS)
+    @Test("On the Mac, which has no Auto-Play Video Previews setting, only Low Power Mode holds a video")
+    func macSettings() {
+        #expect(AutoplayDeviceSettings.system.allows() == !ProcessInfo.processInfo.isLowPowerModeEnabled)
+    }
+    #endif
+}
+
+/// The system's settings, heard off the main actor: in the whole suite the main actor draws for minutes on end, and
+/// this test, waiting there to resume, ran past its time limit.
+struct AutoplayDeviceSettingsTests {
     /// The stream listens from the moment it's made, so a change posted before it's read isn't lost.
     @Test("The device's settings are read again each time Low Power Mode changes", .timeLimit(.minutes(1)))
     func systemChanges() async {
@@ -210,13 +221,6 @@ struct AutoplayTests {
         }
         #expect(heard)
     }
-
-    #if os(macOS)
-    @Test("On the Mac, which has no Auto-Play Video Previews setting, only Low Power Mode holds a video")
-    func macSettings() {
-        #expect(AutoplayDeviceSettings.system.allows() == !ProcessInfo.processInfo.isLowPowerModeEnabled)
-    }
-    #endif
 }
 
 /// An app's player, as far as autoplay sees it: whether its video may play.
