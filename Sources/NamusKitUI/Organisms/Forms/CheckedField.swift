@@ -1,0 +1,277 @@
+import NamusKitCore
+import SwiftUI
+
+/// A field whose value the app checks before it's used, such as a payment ID, a postal code or a referral code: the
+/// field, the app's button beside it, and the app's answer under it.
+///
+/// People type a value and tap the button, or press Return. Where the app's `validate` refuses the value, its reason
+/// shows at once, with no check. Otherwise the app's `check` runs with the value, less spaces at either end: the button
+/// gives way to a spinner, the field waits, and VoiceOver announces "In progress"; a check still running when the view
+/// goes away is cancelled. The app answers ``Outcome/accepted(_:)``, with its line for what it found, such as the
+/// account holder's name or the city, or ``Outcome/rejected(_:)``, with the reason. Where `check` throws, as when the
+/// network fails, the field says "Couldn't do that. Try again." An answer shows while the field holds the value it
+/// answers: as soon as the value changes, the field is back to waiting for a check. A refusal or a failure gives the
+/// field danger's edge and plays the theme's warning haptic.
+///
+/// ```swift
+/// CheckedField("UPI ID", text: $upiID, actionTitle: Text("Verify")) { id in
+///     let account = try await payments.verify(id)
+///     return account.map { .accepted(Text($0.holderName)) }
+///         ?? .rejected(ValidationMessage("No account has this ID", reason: .unavailable))
+/// }
+/// ```
+///
+/// - States: empty; typed; checking; accepted, with or without the app's line; rejected, by the app's rule or its
+///   check; failed; edited after an answer, which is typed again.
+/// - Interactions: type; the button or Return; edit.
+///
+/// VoiceOver reads the field as a text field, by its label, then the button by the app's title, with "In progress" as
+/// its value while the app checks, then the answer under them. An answer is told once: a refusal or failure in words
+/// the kit can read back, a string or a localized string resource, is announced; VoiceOver moves to the app's line and
+/// to a refusal given as a `LocalizedStringKey` or a `Text`. At accessibility text sizes the button goes under the
+/// field. Every part starts at the leading edge, so it mirrors in right-to-left languages. The answer's line wraps.
+///
+/// It writes to the log under "ui.checked-field": at info a submit and a value the app accepts; at warning a value it
+/// refuses, with the message's ``ValidationMessage/Reason`` and whether its rule or its check refused it; at error a
+/// `check` that threw, with the error's summary. Never the value, the app's line or its reason's words, nor the value's
+/// length.
+///
+/// Don't use it for a value that needs no check: that's a ``FormField``. Don't use it for an offer's code, which
+/// shows the code applied with Remove: that's a ``CouponField``.
+///
+/// - Made of: a text field drawn by `fieldSurface(isFocused:isInvalid:)`, a button in ``SecondaryButtonStyle``, a
+///   spinner while it checks, the answer in ``CaptionLabelStyle`` with an ``Icon``, and the theme's warning haptic for
+///   a refusal.
+/// - Used by: ``DeliveryCheck``'s field, and an app's payment, sign-up and checkout forms.
+public struct CheckedField: View {
+    /// What the app's check found for a value.
+    public enum Outcome: Sendable {
+        /// The app takes the value, with its line for what it found, such as the account holder's name or the city;
+        /// nil, the default, for none, where the screen shows what the value gave in its own way.
+        case accepted(Text? = nil)
+        /// The app refuses the value, for the reason its message gives.
+        case rejected(ValidationMessage)
+    }
+
+    private let label: Text
+    private let text: Binding<String>
+    private let actionTitle: Text
+    private let validate: (String) -> ValidationMessage?
+    private let failureWords: LocalizedStringResource
+    private let spacing: CGFloat?
+    private let check: @MainActor (String) async throws -> Outcome
+
+    /// Creates a checked field labelled by a localized string from the app's main bundle.
+    public init(
+        _ labelKey: LocalizedStringKey,
+        text: Binding<String>,
+        actionTitle: Text,
+        validate: @escaping (String) -> ValidationMessage? = { _ in nil },
+        check: @escaping @MainActor (String) async throws -> Outcome
+    ) {
+        self.init(Text(labelKey), text: text, actionTitle: actionTitle, validate: validate, check: check)
+    }
+
+    /// Creates a checked field labelled by a localized string resource, such as one from a package's own bundle.
+    @_disfavoredOverload
+    public init(
+        _ labelResource: LocalizedStringResource,
+        text: Binding<String>,
+        actionTitle: Text,
+        validate: @escaping (String) -> ValidationMessage? = { _ in nil },
+        check: @escaping @MainActor (String) async throws -> Outcome
+    ) {
+        self.init(Text(labelResource), text: text, actionTitle: actionTitle, validate: validate, check: check)
+    }
+
+    /// Creates a checked field labelled by a string shown as it is.
+    @_disfavoredOverload
+    public init<Label: StringProtocol>(
+        _ label: Label,
+        text: Binding<String>,
+        actionTitle: Text,
+        validate: @escaping (String) -> ValidationMessage? = { _ in nil },
+        check: @escaping @MainActor (String) async throws -> Outcome
+    ) {
+        self.init(Text(label), text: text, actionTitle: actionTitle, validate: validate, check: check)
+    }
+
+    /// Creates a checked field labelled by a `Text` you have formatted or styled.
+    ///
+    /// - Parameters:
+    ///   - label: What the field asks for, shown as its prompt and read by VoiceOver and Voice Control.
+    ///   - text: The value typed; the app may set it, such as from a saved one.
+    ///   - actionTitle: The app's word for its check, such as "Verify" or "Check".
+    ///   - validate: The app's rule for a value, less spaces at either end, before any check: the message for one it
+    ///     refuses, or nil for one it takes. Every value by default.
+    ///   - check: Checks the value, less spaces at either end, and gives the app's answer; it throws where it can't
+    ///     check, as when the network fails.
+    public init(
+        _ label: Text,
+        text: Binding<String>,
+        actionTitle: Text,
+        validate: @escaping (String) -> ValidationMessage? = { _ in nil },
+        check: @escaping @MainActor (String) async throws -> Outcome
+    ) {
+        self.init(
+            label,
+            text: text,
+            actionTitle: actionTitle,
+            validate: validate,
+            failureWords: KitWords.couldNotDoThat,
+            spacing: nil,
+            check: check
+        )
+    }
+
+    /// Creates a checked field that says `failureWords` where its check throws, and keeps `spacing` between its parts
+    /// in place of the theme's small space: for a component made of it with words and tokens of its own.
+    init(
+        _ label: Text,
+        text: Binding<String>,
+        actionTitle: Text,
+        validate: @escaping (String) -> ValidationMessage?,
+        failureWords: LocalizedStringResource,
+        spacing: CGFloat?,
+        check: @escaping @MainActor (String) async throws -> Outcome
+    ) {
+        self.label = label
+        self.text = text
+        self.actionTitle = actionTitle
+        self.validate = validate
+        self.failureWords = failureWords
+        self.spacing = spacing
+        self.check = check
+    }
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.locale) private var locale
+    @Environment(\.announcer) private var announcer
+    @EnvironmentLog private var log
+    @FocusState private var isFocused: Bool
+    /// Where the field is: the value it checks, the last answer and the value it answers, and the counts that tell.
+    @State private var progress = CheckedFieldProgress()
+    /// Whether VoiceOver is on the answer's line, moved there to read words the kit can't read back.
+    @AccessibilityFocusState private var isReadingAnswer: Bool
+
+    /// The field.
+    public var body: some View {
+        let events = CheckedFieldEvents(log: log)
+        let gap = spacing ?? theme.spacing.small
+        let line = theme.sideBySideLayout(spacing: gap, stackedSpacing: gap)
+        let shown = progress.answer(for: text.wrappedValue)
+        VStack(alignment: .leading, spacing: gap) {
+            line {
+                field(isInvalid: CheckedFieldLook.isInvalid(shown), events: events)
+                    .frame(maxWidth: .infinity)
+                button(events: events)
+            }
+            if let shown, let answer = CheckedFieldLook.line(for: shown, failureWords: failureWords) {
+                CheckedFieldLineView(line: answer)
+                    .accessibilityFocused($isReadingAnswer)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .haptic(.warning, trigger: progress.refusals)
+        .task(id: progress.checking) {
+            guard let value = progress.checking else { return }
+            progress.end(await CheckedFieldLook.run(check, value: value, events: events))
+        }
+        .onChange(of: progress.answers) {
+            // Each answer is told once, as it comes, even the same as the last.
+            guard let answer = progress.last else { return }
+            isReadingAnswer = CheckedFieldLook.tell(
+                answer,
+                failureWords: failureWords,
+                locale: locale,
+                announcer: announcer
+            )
+        }
+    }
+
+    /// The text field, labelled and prompted by the app's label, which waits while the app checks.
+    private func field(isInvalid: Bool, events: CheckedFieldEvents) -> some View {
+        TextField(text: text, prompt: label) {
+            label
+        }
+        .focused($isFocused)
+        .autocorrectionDisabled()
+        .submitLabel(.done)
+        .onSubmit { submit(events: events) }
+        .disabled(progress.checking != nil)
+        .fieldSurface(isFocused: isFocused, isInvalid: isInvalid)
+    }
+
+    /// The app's button, or a spinner in its place while the app checks.
+    private func button(events: CheckedFieldEvents) -> some View {
+        let isChecking = progress.checking != nil
+        let accessibility = CheckedFieldLook.actionAccessibility(isChecking: isChecking)
+        return Button {
+            submit(events: events)
+        } label: {
+            ZStack {
+                actionTitle
+                    .opacity(isChecking ? 0 : 1)
+                if isChecking {
+                    ProgressView()
+                }
+            }
+        }
+        .buttonStyle(.secondary)
+        .disabled(isChecking || CheckedFieldLook.trimmed(text.wrappedValue).isEmpty)
+        .viewAccessibility(accessibility) { (_: CheckedFieldLook.Action) in
+            submit(events: events)
+        }
+    }
+
+    /// Submits the value typed: refused at once by the app's rule, or checked, where there is one and no check runs.
+    private func submit(events: CheckedFieldEvents) {
+        guard progress.checking == nil else { return }
+        progress.begin(CheckedFieldLook.submit(
+            text.wrappedValue,
+            validate: validate,
+            events: events,
+            locale: locale,
+            announcer: announcer
+        ))
+    }
+}
+
+/// The line under a checked field: the app's words beside a symbol, a check in success for an acceptance, a warning in
+/// danger for a refusal or failure, so it shows by more than colour. It keeps room above and below for the marks of the
+/// scripts whose words pass a line's box, as it's the field's last part.
+struct CheckedFieldLineView: View {
+    let line: CheckedFieldLook.Line
+
+    var body: some View {
+        Label {
+            line.words
+                .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Icon(systemImage: line.symbol, coloring: .inherited)
+        }
+        .labelStyle(CaptionLabelStyle(tone: line.tone))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .textMarkRoom(.vertical)
+        .viewAccessibility(line.accessibility)
+    }
+}
+
+#Preview("Checked field") {
+    @Previewable @State var id = "asha@bank"
+    ThemesPreview {
+        VStack(alignment: .leading, spacing: 16) {
+            CheckedField(Text(verbatim: "UPI ID"), text: $id, actionTitle: Text(verbatim: "Verify")) { _ in
+                .accepted(Text(verbatim: "Asha Kumar"))
+            }
+            CheckedField(
+                Text(verbatim: "Referral code"),
+                text: .constant("OLD50"),
+                actionTitle: Text(verbatim: "Apply")
+            ) { _ in
+                .rejected(ValidationMessage("This code has expired", reason: .unavailable))
+            }
+        }
+        .frame(width: 320)
+    }
+}

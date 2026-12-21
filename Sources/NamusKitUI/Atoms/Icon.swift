@@ -24,7 +24,7 @@ import SwiftUI
 /// - Used by: ``ActionBar``, ``ActionTile``, ``AddressCard``, ``Avatar``, ``Badge``, ``Banner``, ``CallRow``,
 ///   ``CollectionCard``,
 ///   ``CartRow``, ``CelebrationOverlay``,
-///   ``Chip``, ``ChipToggleStyle``, ``CodeField``, ``Countdown``, ``CountdownText``, ``CouponField``,
+///   ``CheckedField``, ``Chip``, ``ChipToggleStyle``, ``CodeField``, ``Countdown``, ``CountdownText``, ``CouponField``,
 ///   ``DeliveryCheck``, ``DeliveryMark``, ``EmptyState``, ``FacetSection``, ``FeatureRow``, ``FileCard``,
 ///   ``FormField``, ``GatedContent``, ``HoldToConfirmButton``, ``IconButton``, ``IconTile``, ``ImagePlaceholder``,
 ///   ``InlineNotice``, ``LocationCard``, ``MatchBreakdown``,

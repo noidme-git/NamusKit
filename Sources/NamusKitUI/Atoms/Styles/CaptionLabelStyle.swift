@@ -20,8 +20,8 @@ import SwiftUI
 /// the log.
 ///
 /// - Made of: the label's own icon and words, in the caption text role or a tone's text colour.
-/// - Used by: ``Bubble``'s forwarded mark, ``CallHeader``'s note, ``CartRow``'s price change, ``DeliveryCheck``'s
-///   errors, ``FormField``'s error, ``LocationCard``'s live location,
+/// - Used by: ``Bubble``'s forwarded mark, ``CallHeader``'s note, ``CartRow``'s price change, ``CheckedField``'s
+///   answers, ``FormField``'s error, ``LocationCard``'s live location,
 ///   ``PollCard``'s instruction, ``ProductCard``'s highlights and "In cart",
 ///   ``ProfileCard``'s and ``ProfileTile``'s highlights, ``SponsoredMark``, ``VariantPicker``'s "Choose one",
 ///   ``RequestRow``'s warning,

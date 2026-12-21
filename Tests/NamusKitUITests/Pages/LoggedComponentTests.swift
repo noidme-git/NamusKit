@@ -200,8 +200,10 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case cartRow
     /// ``VariantPicker``: options chosen and cleared, unavailable ones, the size chart, and what's missing.
     case variantPicker
-    /// ``DeliveryCheck``: Check and Change, a refused code, a check starting, ending or failing, never the code.
+    /// ``DeliveryCheck``: Change, and each check's outcome; its field writes the checks; never the code.
     case deliveryCheck
+    /// ``CheckedField``: a submit, a value taken or refused, with the kind of problem, and a check that threw.
+    case checkedField
     /// ``ProductGallery``: small pictures tapped, videos asked for, and the photos shown full screen and closed.
     case productGallery
     /// ``ReviewRow``: Helpful turned on and off, photos opened, videos asked for and reports, with the review redacted.
@@ -440,6 +442,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .cartRow: CartRowEvents.category
         case .variantPicker: VariantPickerEvents.category
         case .deliveryCheck: DeliveryCheckEvents.category
+        case .checkedField: CheckedFieldEvents.category
         case .productGallery: ProductGalleryEvents.category
         case .reviewRow: ReviewRowEvents.category
         case .cardStack: CardStackEvents.category

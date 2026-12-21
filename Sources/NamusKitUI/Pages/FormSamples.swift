@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the components people fill in forms with: the phone number field, the form field, the cooldown
-/// button, the report form and the delivery check.
+/// button, the report form, the delivery check and a field the app checks.
 enum FormSample: String, CaseIterable {
     case phoneField
     case phoneFieldInvalid
@@ -17,6 +17,7 @@ enum FormSample: String, CaseIterable {
     case deliveryCheck
     case deliveryCheckDeliverable
     case deliveryCheckUnavailable
+    case checkedField
 }
 
 /// One of the form samples, drawn with the theme above it.
@@ -99,6 +100,16 @@ struct FormSampleView: View {
                 isDeliverable: false,
                 notes: [Text(verbatim: "We don't deliver to islands yet.")]
             )) { _ in }
+            .frame(width: Self.fieldWidth)
+        case .checkedField:
+            // A payment ID typed and waiting for the app's check.
+            CheckedField(
+                Text(verbatim: "UPI ID"),
+                text: .constant("asha@bank"),
+                actionTitle: Text(verbatim: "Verify")
+            ) { _ in
+                .accepted(Text(verbatim: "Asha Kumar"))
+            }
             .frame(width: Self.fieldWidth)
         }
     }

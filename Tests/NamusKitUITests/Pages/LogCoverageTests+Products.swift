@@ -109,9 +109,8 @@ extension LogCoverageTests {
     }
 
     /// Draws a ``DeliveryCheck`` for a code given as the app's text, without an estimate and with the app's, which
-    /// shows untold, then taps Check with a refused code and a taken one, runs a check that fails, ends one with the
-    /// app's estimate and taps Change, through the seams its button, its task and its Change button call, and returns
-    /// what it writes.
+    /// shows untold, then tells the app's estimate as a check ends and taps Change, through the seams its check and its
+    /// Change button call, and returns what it writes. Its field writes the check itself.
     static func driveDeliveryCheck(_ log: Log) -> [Written] {
         let estimate = DeliveryEstimate(isDeliverable: true, acceptsPaymentOnDelivery: true)
         func check(_ estimate: DeliveryEstimate?) -> some View {
@@ -124,38 +123,12 @@ extension LogCoverageTests {
         stage.show(check(estimate))
         let events = DeliveryCheckEvents(log: log)
         let quiet = Announcer { _ in }
-        let english = Locale(identifier: "en")
-        _ = DeliveryCheckLook.tapCheck(
-            code: appText,
-            isValid: { _ in false },
-            events: events,
-            locale: english,
-            announcer: quiet
-        )
-        _ = DeliveryCheckLook.tapCheck(
-            code: appText,
-            isValid: { _ in true },
-            events: events,
-            locale: english,
-            announcer: quiet
-        )
-        events.checkFailed(DeliveryCheckFailure.offline)
-        DeliveryCheckLook.tell(estimate, events: events, locale: english, announcer: quiet)
+        DeliveryCheckLook.tell(estimate, events: events, locale: Locale(identifier: "en"), announcer: quiet)
         DeliveryCheckLook.change(events: events)
         return [
-            Written(.warning, "invalidFormat"),
-            Written(.info, "checkTapped"),
-            Written(.debug, "checking"),
-            Written(.error, "checkFailed error=DeliveryCheckFailure.offline"),
             Written(.info, "result deliverable=true payOnDelivery=true"),
             Written(.info, "changeTapped")
         ]
-    }
-
-    /// Why a check failed.
-    private enum DeliveryCheckFailure: Error {
-        /// As a network would.
-        case offline
     }
 
     /// Draws a ``ReviewRow`` whose review is identified, titled, written and signed with the app's text, then turns

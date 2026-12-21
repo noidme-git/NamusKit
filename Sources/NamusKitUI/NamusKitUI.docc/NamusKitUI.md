@@ -538,6 +538,7 @@ it's made of and what uses it.
 ### Organisms: forms, features and held-back content
 
 - ``FormField``
+- ``CheckedField``
 - ``FeatureRow``
 - ``PermissionPrompt``
 - ``ReportForm``

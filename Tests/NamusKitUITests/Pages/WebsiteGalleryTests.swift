@@ -269,7 +269,7 @@ extension WebsiteGalleryTests {
         "display.promotionTile", "display.promotionTileApplied", "display.promotionTileUnavailable",
         "form.formField", "form.formFieldError", "form.formFieldHelp", "form.formFieldMultiline",
         "form.formFieldOverLimit", "form.formFieldSecure", "form.reportForm", "form.deliveryCheck",
-        "form.deliveryCheckDeliverable", "form.deliveryCheckUnavailable",
+        "form.deliveryCheckDeliverable", "form.deliveryCheckUnavailable", "form.checkedField",
         "common.featureRow", "common.featureRowPlain", "common.gatedContentLocked", "common.gatedContentRequested",
         "common.gatedContentUnlocked", "common.notificationRow", "common.notificationRowRead",
         "common.permissionPrompt", "common.permissionPromptDenied",

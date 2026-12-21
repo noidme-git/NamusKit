@@ -27,6 +27,48 @@ extension LogCoverageTests {
         ]
     }
 
+    /// Draws a ``CheckedField`` labelled with the app's text and holding it, then submits a value its rule refuses and
+    /// one it checks through the seam its button calls, then writes a check's three endings through its events, as its
+    /// task does, and returns what it writes.
+    static func driveCheckedField(_ log: Log) -> [Written] {
+        let words = Text(verbatim: appText)
+        _ = Stage(
+            CheckedField(words, text: .constant(appText), actionTitle: words) { _ in .accepted(words) }
+                .frame(width: 360)
+                .log(log)
+        )
+        let events = CheckedFieldEvents(log: log)
+        let quiet = Announcer { _ in }
+        let english = Locale(identifier: "en")
+        let rules: [(String) -> ValidationMessage?] = [{ ValidationMessage($0, reason: .tooShort) }, { _ in nil }]
+        for validate in rules {
+            _ = CheckedFieldLook.submit(
+                appText,
+                validate: validate,
+                events: events,
+                locale: english,
+                announcer: quiet
+            )
+        }
+        events.accepted()
+        events.rejected(.unavailable, by: .check)
+        events.failed(CheckedFieldFailure.offline)
+        return [
+            Written(.info, "submitted"),
+            Written(.warning, "rejected reason=tooShort by=rule"),
+            Written(.info, "submitted"),
+            Written(.info, "accepted"),
+            Written(.warning, "rejected reason=unavailable by=check"),
+            Written(.error, "failed error=CheckedFieldFailure.offline")
+        ]
+    }
+
+    /// Why a checked field's check failed.
+    private enum CheckedFieldFailure: Error {
+        /// As a network would.
+        case offline
+    }
+
     /// Draws a ``FormField`` the app gives errors, then takes off, and whose words go over its limit and back, then
     /// shows and hides a secure one through the seam its button calls, then draws one that shows up over its limit,
     /// and returns what it writes.
