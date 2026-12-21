@@ -332,6 +332,7 @@ extension LogCoverageTests {
         case .completionList: driveCompletionList(log)
         case .mediaGrid: driveMediaGrid(log)
         case .photoSlotGrid: drivePhotoSlotGrid(log)
+        case .scanOverlay: driveScanOverlay(log)
         case .promotionList: drivePromotionList(log)
         case .slotPicker: driveSlotPicker(log)
         case .questionAnswerRow: driveQuestionAnswerRow(log)

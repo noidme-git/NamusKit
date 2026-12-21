@@ -321,6 +321,7 @@ extension WebsiteGalleryTests {
         "media.mediaThumbnailViewOnce", "media.zoomableImage",
         "media.mediaViewer", "media.mediaViewerViewOnce",
         "media.carouselAutoAdvance",
+        "media.scanOverlay", "media.scanOverlayFound", "media.scanOverlayNotFound",
         "setting.themePicker", "setting.themePickerDark",
         "profile.requestActionBarNotSent", "profile.requestActionBarReceived", "profile.requestActionBarSent",
         "profile.requestActionBarAccepted", "profile.requestRowReceived", "profile.requestRowSent",

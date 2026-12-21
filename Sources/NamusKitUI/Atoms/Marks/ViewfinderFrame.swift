@@ -18,7 +18,7 @@ import SwiftUI
 ///
 /// - Made of: the corners of a rounded rectangle, stroked as wide as the theme's emphasized edge, in the palettes'
 ///   colours.
-/// - Used by: an app's camera views, where it scans a code or finds objects.
+/// - Used by: ``ScanOverlay``, and an app's own camera views, where it scans a code or finds objects.
 public struct ViewfinderFrame: View {
     private let isChosen: Bool
     private let cornerLength: CGFloat?

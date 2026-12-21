@@ -4,8 +4,9 @@ import SwiftUI
 /// with its progress, and disabled; pages with dots or segments, and pages that move on by themselves, with their Pause
 /// button; a photo's or a video's thumbnail, ready, moving, view once and opened; a video's controls, paused and
 /// failed; a photo to zoom; a product's gallery; photos full screen, with their bars, and a view-once photo alone;
-/// albums of three and of six; a conversation's photos and videos by month, opening or selecting; and its latest under
-/// a heading that counts them all, with See all, the last under the count of the rest.
+/// albums of three and of six; a conversation's photos and videos by month, opening or selecting; its latest under a
+/// heading that counts them all, with See all, the last under the count of the rest; and a camera's scan, aiming, with
+/// two codes found and one chosen, and with nothing found.
 enum MediaSample: String, CaseIterable {
     case shutterButton
     case shutterButtonRecording
@@ -29,6 +30,9 @@ enum MediaSample: String, CaseIterable {
     case mediaGrid
     case mediaGridSelecting
     case thumbnailStrip
+    case scanOverlay
+    case scanOverlayFound
+    case scanOverlayNotFound
 }
 
 /// One of the media samples, drawn over a stand-in for the camera's preview, with the theme above it.
@@ -105,6 +109,12 @@ struct MediaSampleView: View {
                 onSeeAll: {}
             )
             .frame(width: Self.width + 80)
+        case .scanOverlay:
+            scan(.aiming, hint: "Point at a code")
+        case .scanOverlayFound:
+            scan(.found, hint: "Tap a code to open it")
+        case .scanOverlayNotFound:
+            scan(.notFound, hint: "No code found. Hold steady.")
         }
     }
 
@@ -153,6 +163,20 @@ struct MediaSampleView: View {
         )
     ]
 
+    /// Two codes a scan found: one near the top, and one lower down, which the scan samples choose.
+    static let codes = [
+        ScanOverlay.Found(
+            id: "menu",
+            area: CGRect(x: 0.15, y: 0.2, width: 0.35, height: 0.25),
+            name: Text(verbatim: "QR code")
+        ),
+        ScanOverlay.Found(
+            id: "ticket",
+            area: CGRect(x: 0.45, y: 0.55, width: 0.4, height: 0.15),
+            name: Text(verbatim: "Barcode")
+        )
+    ]
+
     /// Forward, which a view-once photo doesn't offer, and Delete.
     private static let viewerActions = [
         MediaViewerAction(
@@ -194,6 +218,21 @@ struct MediaSampleView: View {
                 onPictureInPicture: {}
             )
             .frame(width: Self.width + 80)
+        }
+    }
+
+    /// A scan in `phase`, with the app's `hint`, over a stand-in for the camera's picture: the codes found, the second
+    /// chosen, and Try Again once nothing was found.
+    private func scan(_ phase: ScanOverlay.Phase, hint: String) -> some View {
+        MediaBackdrop {
+            ScanOverlay(
+                phase: phase,
+                found: Self.codes,
+                selection: .constant("ticket"),
+                hint: Text(verbatim: hint),
+                onRetry: {}
+            )
+            .frame(width: Self.width, height: Self.width * 4 / 3)
         }
     }
 

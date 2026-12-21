@@ -168,6 +168,8 @@ struct StringCatalogTests {
         "Not available for this purchase",
         // A row of photos and videos under a heading.
         "See all",
+        // A camera's scan: how many things it found, which VoiceOver announces.
+        "%lld found",
         // A card of a collection of saved things.
         "%lld items", "Shared", "Private", "Share"
     ])

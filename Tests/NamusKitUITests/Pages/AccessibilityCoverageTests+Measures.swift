@@ -142,7 +142,18 @@ extension AccessibilityCoverageTests {
                     isSelected: false
                 )
             )
+        case .scanOverlay, .scanOverlayFound, .scanOverlayNotFound:
+            scanReading(of: sample)
         }
+    }
+
+    /// What VoiceOver gets from one of the scan samples: one container of the app's hint, and of Try Again by its words
+    /// once nothing was found; once found, each code found is a button by the app's name, the chosen one Selected. The
+    /// frames and the dimming are skipped.
+    static func scanReading(of sample: MediaSample) -> Reading {
+        guard sample == .scanOverlayFound else { return .element(ScanOverlayLook.accessibility) }
+        let chosen = MediaSampleView.codes[1]
+        return .element(ScanOverlayLook.foundAccessibility(name: chosen.name, isChosen: true, index: 1))
     }
 
     /// What VoiceOver gets from one of the media thumbnail samples: one button, or once a view-once item is opened, an

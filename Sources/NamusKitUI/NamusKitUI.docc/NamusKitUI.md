@@ -609,6 +609,7 @@ it's made of and what uses it.
 - ``MediaMosaic``
 - ``MediaGrid``
 - ``ThumbnailStrip``
+- ``ScanOverlay``
 
 ### Organisms: calls
 

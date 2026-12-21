@@ -278,6 +278,9 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     /// ``PhotoSlotGrid``: the slot that adds tapped, and each photo removed, moved, made the main one, hidden or shown,
     /// or tried again, by its slot; each failed upload.
     case photoSlotGrid
+    /// ``ScanOverlay``: the phase it shows, as it appears and changes, a thing found chosen, by its place, and Try
+    /// Again.
+    case scanOverlay
     /// ``PromotionList``: Show all, with how many offers it revealed, and View terms, by the offer's place.
     case promotionList
     /// ``SlotPicker``: the day a person shows and the window they choose, by their places, and a full one chosen.
@@ -467,6 +470,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .completionList: CompletionListEvents.category
         case .mediaGrid: MediaGridEvents.category
         case .photoSlotGrid: PhotoSlotGridEvents.category
+        case .scanOverlay: ScanOverlayEvents.category
         case .promotionList: PromotionListEvents.category
         case .slotPicker: SlotPickerEvents.category
         case .questionAnswerRow: QuestionAnswerRowEvents.category
