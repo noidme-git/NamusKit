@@ -22,6 +22,9 @@ struct ForcedAccessibility: OptionSet, Hashable, Sendable {
     /// A hardware keyboard's or Full Keyboard Access's focus on every enabled kit control below, so the theme's focus
     /// ring (`focusRing(isFocused:in:)`) shows on each as it does with the system's focus.
     static let keyboardFocus = ForcedAccessibility(rawValue: 1 << 3)
+    /// Increase Contrast: the theme's colours and borders at increased contrast, as ``Appearance`` and
+    /// ``AccessibilityPreferences`` read the system's setting.
+    static let increasesContrast = ForcedAccessibility(rawValue: 1 << 4)
 }
 
 extension EnvironmentValues {

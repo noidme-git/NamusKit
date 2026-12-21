@@ -37,6 +37,8 @@ struct LogCoverageTests {
         }
         // The theme wraps every sample and the gallery is the page itself: neither is a sample of its own.
         writers.formUnion([.theme, .gallery])
+        // The pages' shell draws a page in the gallery's previews, around the samples, and isn't one either.
+        writers.insert(.page)
         #expect(writers == Set(LoggedComponent.allCases))
         #expect(silent == Set(SilentComponent.allCases))
         for component in SilentComponent.allCases {
@@ -352,6 +354,7 @@ extension LogCoverageTests {
         case .shareCodeTemplate: driveShareCodeTemplate(log)
         case .mediaSendTemplate: driveMediaSendTemplate(log)
         case .placePickerTemplate: drivePlacePickerTemplate(log)
+        case .page: drivePage(log)
         case .tip: driveTip(log)
         }
     }

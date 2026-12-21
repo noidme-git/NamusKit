@@ -47,10 +47,9 @@ import SwiftUI
 ///   ``PhotoSlotGrid``,
 ///   ``ProfilePhotoGallery``, ``ProfileTile``, ``QuoteBlock``, ``ReviewRow``, ``ShipmentTimeline``'s
 ///   items, ``SwatchPicker``'s image swatches,
-///   ``SearchSuggestionPhotoRow``,
 ///   ``ThumbnailStrip``,
-///   ``ZoomableImage``, and an app's product photos, profile photos,
-///   thumbnails and media.
+///   ``ZoomableImage``,
+///   ``SearchSuggestionPhotoRow``, and an app's product photos, profile photos, thumbnails and media.
 public struct LoadedImage: View {
     private let reference: ImageReference?
     private let preview: ImageReference?

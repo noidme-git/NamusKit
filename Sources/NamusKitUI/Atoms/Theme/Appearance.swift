@@ -45,9 +45,14 @@ public struct Appearance: Sendable, Hashable, CaseIterable, CustomStringConverti
         contrast == .increased
     }
 
-    /// The appearance a view is drawn in.
+    /// The appearance a view is drawn in: its colour scheme, at increased contrast where Increase Contrast is on or a
+    /// preview forces it on (``ForcedAccessibility``).
     init(_ environment: EnvironmentValues) {
-        self.init(colorScheme: environment.colorScheme, contrast: environment.colorSchemeContrast)
+        let isForced = environment.forcedAccessibility.contains(.increasesContrast)
+        self.init(
+            colorScheme: environment.colorScheme,
+            contrast: isForced ? .increased : environment.colorSchemeContrast
+        )
     }
 }
 

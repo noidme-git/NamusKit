@@ -220,6 +220,7 @@ extension LogCoverageTests {
         case .profile(let sample): profileDuty(of: sample)
         case .shop(let sample): shopDuty(of: sample)
         case .template(let sample): templateDuty(of: sample)
+        case .page(let sample): pageDuty(of: sample)
         }
     }
     // swiftlint:enable cyclomatic_complexity
