@@ -60,9 +60,9 @@ extension AccessibilityCoverageTests {
         case .pollCard, .pollCardResults, .pollCardInBubble:
             // A group named by the question; in it each option's own button, then View votes.
             .element(PollCardLook.accessibility(question: ShareSampleView.pollQuestion))
-        case .locationCard, .locationCardLive:
-            // One button by the place's name, its address and where a live location stands as the value; Stop
-            // sharing is a text button of its own.
+        case .locationCard, .locationCardLive, .locationCardCourier:
+            // One button by the place's name, its address and where a live location or a courier stands as the
+            // value; Stop sharing is a text button of its own.
             .element(
                 LocationCardLook.accessibility(name: ShareSampleView.placeName, details: [ShareSampleView.placeAddress])
             )

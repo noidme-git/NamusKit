@@ -24,7 +24,7 @@ extension LogCoverageTests {
         case .securityCodeCard, .securityCodeCardVerified, .securityCodeCardChanged: .writes(.securityCodeCard)
         case .fileCard, .fileCardOnDevice: .writes(.fileCard)
         case .pollCard, .pollCardResults, .pollCardInBubble: .writes(.pollCard)
-        case .locationCard, .locationCardLive: .writes(.locationCard)
+        case .locationCard, .locationCardLive, .locationCardCourier: .writes(.locationCard)
         }
     }
 
