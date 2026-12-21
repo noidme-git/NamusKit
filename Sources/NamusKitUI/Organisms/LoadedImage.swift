@@ -254,7 +254,8 @@ enum LoadedImageFailure: Hashable {
     /// pattern's swatch in a picker's button, where a button of its own would take the control's taps.
     case placeholder
     /// Nothing until the image shows: no pulse while it loads, and no mark once it fails or where there's no loader.
-    /// For decoration, such as an empty state's illustration, which has nothing to report.
+    /// For decoration, such as an empty state's illustration, which has nothing to report, and for a picture a control
+    /// stands in for with its own symbol until it shows, as an action tile's logo.
     case blank
 }
 
