@@ -144,15 +144,6 @@ extension AccessibilityCoverageTests {
         }
     }
 
-    /// A turntable: one image named by the app, In progress while its frames load, then adjustable by its angle.
-    static var turntableReading: Reading {
-        .element(TurntableLook.accessibility(
-            label: Text(verbatim: "360-degree view of the shoe"),
-            load: .loading(loaded: 0),
-            angle: "0°"
-        ))
-    }
-
     /// What VoiceOver gets from one of the media thumbnail samples: one button, or once a view-once item is opened, an
     /// element, read by its kind and its picture, or its state, then the time and status where it has them.
     static func thumbnailReading(of sample: MediaSample) -> Reading {
@@ -174,6 +165,15 @@ extension AccessibilityCoverageTests {
         return sample == .mediaThumbnailOpened
             ? .element(name)
             : .control(name: name, target: ButtonChromeLook.labelAccessibility)
+    }
+
+    /// A turntable: one image named by the app, In progress while its frames load, then adjustable by its angle.
+    static var turntableReading: Reading {
+        .element(TurntableLook.accessibility(
+            label: Text(verbatim: "360-degree view of the shoe"),
+            load: .loading(loaded: 0),
+            angle: "0°"
+        ))
     }
 
     /// What VoiceOver gets from one of the settings samples.
