@@ -17,6 +17,10 @@ import SwiftUI
 /// shoe, 2 of 7", "Video, 42 seconds, 3 of 7", "Photo, Hidden, 4 of 7"; the one showing as selected, so the ring is
 /// never the only sign of it. A picture whose load failed reads "Couldn't load", and its "Try Again" loads it again.
 ///
+/// Given ``ThumbnailRowMore``, its last picture shows under the count of the items past those it shows, "+21", in
+/// an ``OverflowCover``, and is one button that opens them all, read as "21 more": the picture under the count is
+/// never opened by itself.
+///
 /// It writes nothing itself: the view it's in writes each tap under its own category, by index, and a picture writes
 /// its own loads and retries.
 ///
@@ -32,6 +36,9 @@ struct ThumbnailRow: View {
     let side: CGFloat
     /// The space between pictures.
     let spacing: CGFloat
+    /// The count of the items past those shown, over the last picture, which opens them all; nil to show the last
+    /// picture as the others.
+    var more: ThumbnailRowMore?
     /// Opens the picture at an index.
     let open: (Int) -> Void
 
@@ -43,14 +50,20 @@ struct ThumbnailRow: View {
             ScrollView(.horizontal) {
                 HStack(spacing: spacing) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                        ThumbnailStripButton(
-                            item: item,
-                            index: index,
-                            count: items.count,
-                            isSelected: index == selection,
-                            side: side,
-                            open: open
-                        )
+                        Group {
+                            if let more, index == items.count - 1 {
+                                ThumbnailMoreButton(item: item, more: more, side: side)
+                            } else {
+                                ThumbnailStripButton(
+                                    item: item,
+                                    index: index,
+                                    count: items.count,
+                                    isSelected: index == selection,
+                                    side: side,
+                                    open: open
+                                )
+                            }
+                        }
                         .id(item.id)
                     }
                 }
@@ -105,6 +118,40 @@ private struct ThumbnailStripButton: View {
             case .open: open(index)
             case .retry: LoadedImageLook.retry(attempt: $retries, events: LoadedImageEvents(log: log))
             }
+        }
+    }
+}
+
+/// The count of the items past those a row of pictures shows, over its last picture, and what opening them does.
+struct ThumbnailRowMore {
+    /// How many items there are past those shown.
+    let count: Int
+    /// Opens every item, as the heading's See all does.
+    let open: () -> Void
+}
+
+/// The row's last picture under the count of the items past it: one button that opens them all, read as "21 more".
+/// The picture under the count is decoration, so its load is neither read nor tried again here.
+private struct ThumbnailMoreButton: View {
+    let item: GalleryItem
+    let more: ThumbnailRowMore
+    let side: CGFloat
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        Button {
+            more.open()
+        } label: {
+            ThumbnailStripPicture(item: item, isSelected: false, retries: 0)
+                .overlay {
+                    OverflowCover(count: more.count, look: ThumbnailStripLook.moreText)
+                }
+                .frame(width: side, height: side)
+        }
+        .buttonStyle(MarkButtonStyle(focusShape: LoadedImageLook.clipShape(theme.components.loadedImage, in: theme)))
+        .viewAccessibility(ThumbnailStripLook.moreAccessibility(more.count)) { (_: ThumbnailStripLook.Action) in
+            more.open()
         }
     }
 }

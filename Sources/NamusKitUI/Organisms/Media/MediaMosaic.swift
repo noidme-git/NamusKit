@@ -77,20 +77,13 @@ public struct MediaMosaic: View {
     /// The thumbnail of `tile`'s item, with the count of the `hidden` rest over it where there are some.
     private func thumbnail(_ tile: MediaMosaicLook.Tile, hidden: Int, events: MediaMosaicEvents) -> some View {
         let item = tile.item
-        let pictureShape = LoadedImageLook.clipShape(theme.components.loadedImage, in: theme)
         return MediaThumbnail(item.image, preview: item.preview, kind: item.kind) {
             MediaMosaicLook.open(tile.index, events: events, onOpen: onOpen)
         }
         .overlay {
             if hidden > 0 {
-                // A tap on the count reaches the thumbnail under it. The count sits on the picture: where the theme
-                // raises its surface, the shadow ends at the tile's edge.
-                Text(KitWords.overflow(hidden))
-                    .textLook(TextLook(.title, usesMonospacedDigits: true, coloring: .inherited))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .surface(.overlayOnMedia, in: pictureShape)
-                    .clipShape(pictureShape)
-                    .allowsHitTesting(false)
+                // A tap on the count reaches the thumbnail under it.
+                OverflowCover(count: hidden, look: MediaMosaicLook.moreText)
                     .viewAccessibility(MediaMosaicLook.moreAccessibility(hidden: hidden))
             }
         }

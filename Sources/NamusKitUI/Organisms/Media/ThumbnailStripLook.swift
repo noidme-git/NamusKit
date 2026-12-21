@@ -86,11 +86,44 @@ enum ThumbnailStripLook {
         events.seeAllTapped()
         onSeeAll()
     }
+
+    /// How many items the strip's last picture counts, the items past the `shown` ones of the app's `count`, such as
+    /// 21 where it shows 3 of 24; nil where it shows them all, the app gives no count, or there's no picture to cover.
+    static func more(count: Int?, shown: Int) -> Int? {
+        let more = Self.count(count, shown: shown) - shown
+        return shown > 0 && more > 0 ? more : nil
+    }
+
+    /// The count over a strip's last picture: a headline's size at the default text size, in even digits, in the
+    /// colour of the surface under it. It doesn't follow the text size, as the picture under it doesn't.
+    static let moreText = TextLook(
+        .headline,
+        pointSize: Typography.pointSize(of: .headline),
+        usesMonospacedDigits: true,
+        coloring: .inherited
+    )
+
+    /// What VoiceOver hears of the last picture under the count of the rest: one button, "21 more", which opens them
+    /// all; the picture under the count isn't read, as it isn't opened.
+    static func moreAccessibility(_ count: Int) -> ViewAccessibility {
+        ViewAccessibility(
+            element: .ignoringParts,
+            label: .words(.kit(KitWords.more(count))),
+            traits: .isButton,
+            activation: ViewAccessibility.ActionValue(Action.open)
+        )
+    }
+
+    /// What a tap on the count over the last picture does: writes it, then runs the app's `onSeeAll`.
+    static func openMore(events: ThumbnailStripEvents, onSeeAll: () -> Void) {
+        events.overflowTapped()
+        onSeeAll()
+    }
 }
 
 /// What a strip of pictures under a heading writes to the log, under "ui.thumbnail-strip": each picture opened, by its
-/// place, and each See all. Never a title, an item's identifier or what a picture shows; its heading writes its own
-/// action, and each picture its loads and retries.
+/// place, and each See all, from the heading or from the count over the last picture. Never a title, an item's
+/// identifier or what a picture shows; its heading writes its own action, and each picture its loads and retries.
 struct ThumbnailStripEvents {
     private let log: Log
 
@@ -110,6 +143,11 @@ struct ThumbnailStripEvents {
     /// A person asked to see all the items.
     func seeAllTapped() {
         log.info("seeAllTapped")
+    }
+
+    /// A person asked to see all the items from the count over the last picture.
+    func overflowTapped() {
+        log.info("overflowTapped")
     }
 }
 

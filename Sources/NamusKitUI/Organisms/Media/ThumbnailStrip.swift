@@ -13,30 +13,34 @@ import SwiftUI
 /// more than it passes, such as 24 where it passes the latest ten; where it gives no count the heading counts the items
 /// passed, and it never counts fewer. Each picture loads through ``LoadedImage`` and is a square button that opens it
 /// through `onOpen`, by its identifier; a video's carries a small play mark. See all shows at the heading's trailing
-/// edge only where the app gives `onSeeAll`, for a screen of every item. With no items it draws nothing, not even its
-/// heading.
+/// edge only where the app gives `onSeeAll`, for a screen of every item. Where it does, and there are more items than
+/// it shows, the last picture shows dimmed under the count of the rest, "+21" where it shows 3 of 24, and a tap on it
+/// runs See all too. With no items it draws nothing, not even its heading.
 ///
-/// - States: empty, which draws nothing; some items; more items than it shows, which its count and See all say.
-/// - Interactions: open a picture; See all.
+/// - States: empty, which draws nothing; some items; more items than it shows, which its count says, and with See all
+///   the count of the rest over its last picture.
+/// - Interactions: open a picture; See all, from the heading or the count over the last picture.
 ///
 /// VoiceOver reads the title and count as one heading, "Media, links and docs, 24", then See all as a button, then each
 /// picture as one button, by its kind, its image's label, why it doesn't show yet and a video's length, as a photo or a
 /// video reads anywhere in the kit, then its place among the pictures: "Photo, A beach at dusk, 1 of 3", "Video, 42
-/// seconds, 3 of 3". A picture whose load failed reads "Couldn't load", and its "Try Again" loads it again. At the
-/// accessibility text sizes the heading wraps and puts See all under the title; the pictures keep their side, at least
-/// ``HitArea/minimumSize``. The row starts at the leading edge, so it mirrors in right-to-left languages. The
-/// pictures' side and the space between them come from ``ThumbnailStripTokens``, their corners from the loaded
-/// image's.
+/// seconds, 3 of 3". A picture whose load failed reads "Couldn't load", and its "Try Again" loads it again. The last
+/// picture under the count of the rest reads as one button, "21 more", which runs See all. At the accessibility text
+/// sizes the heading wraps and puts See all under the title; the pictures keep their side, at least
+/// ``HitArea/minimumSize``, and the count over the last keeps its size with them. The row starts at the leading edge,
+/// so it mirrors in right-to-left languages, the count of the rest at its trailing end. The pictures' side and the
+/// space between them come from ``ThumbnailStripTokens``, their corners from the loaded image's.
 ///
-/// It writes to the log under "ui.thumbnail-strip", at info: each picture opened, by its place, and See all. Never its
-/// title, an item's identifier or what a picture shows; its heading writes its own action, and each picture its loads
-/// and retries.
+/// It writes to the log under "ui.thumbnail-strip", at info: each picture opened, by its place, See all, and the count
+/// over the last picture tapped. Never its title, an item's identifier or what a picture shows; its heading writes its
+/// own action, and each picture its loads and retries.
 ///
 /// Don't use it for every photo and video of a conversation: that's a ``MediaGrid``. Don't use it for a product's
 /// photos to swipe through: that's a ``ProductGallery``.
 ///
 /// - Made of: a ``SectionHeader`` with a count and See all, over a row that scrolls sideways of ``LoadedImage``
-///   buttons, a video's marked with an ``Icon`` on the surface over media.
+///   buttons, a video's marked with an ``Icon`` on the surface over media, and the count of the rest over the last
+///   one, in a text role on the surface over media.
 /// - Used by: an app's contact and group info, reviews and profiles.
 public struct ThumbnailStrip: View {
     private let title: Text
@@ -126,10 +130,25 @@ public struct ThumbnailStrip: View {
                         { ThumbnailStripLook.seeAll(events: events, onSeeAll: onSeeAll) }
                     }
                 )
-                ThumbnailRow(items: items, selection: nil, side: metrics.side, spacing: metrics.spacing) { index in
+                ThumbnailRow(
+                    items: items,
+                    selection: nil,
+                    side: metrics.side,
+                    spacing: metrics.spacing,
+                    more: more(events: events)
+                ) { index in
                     ThumbnailStripLook.open(index, in: items, events: events, onOpen: onOpen)
                 }
             }
+        }
+    }
+
+    /// The count of the items past those shown, over the last picture, which runs See all; nil without See all, or
+    /// where every item shows.
+    private func more(events: ThumbnailStripEvents) -> ThumbnailRowMore? {
+        guard let onSeeAll, let more = ThumbnailStripLook.more(count: count, shown: items.count) else { return nil }
+        return ThumbnailRowMore(count: more) {
+            ThumbnailStripLook.openMore(events: events, onSeeAll: onSeeAll)
         }
     }
 }
