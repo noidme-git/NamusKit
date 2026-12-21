@@ -9,7 +9,7 @@ import SwiftUI
 /// accent, use the quieter colour or the accent.
 ///
 /// ```swift
-/// Label("Forwarded", systemImage: "arrowshape.turn.up.right")
+/// Label("Forwarded", systemImage: "arrowshape.turn.up.forward")
 ///     .labelStyle(.caption)
 /// Label("Verified purchase", systemImage: "checkmark.seal")
 ///     .labelStyle(.caption(tone: .success))
@@ -92,7 +92,7 @@ private struct CaptionLabel: View {
 #Preview("Caption label") {
     ThemesPreview {
         VStack(alignment: .leading) {
-            Label(String("Forwarded"), systemImage: "arrowshape.turn.up.right")
+            Label(String("Forwarded"), systemImage: "arrowshape.turn.up.forward")
                 .labelStyle(.caption)
             Label(String("Verified purchase"), systemImage: "checkmark.seal")
                 .labelStyle(.caption(tone: .success))

@@ -19,10 +19,6 @@ struct SymbolDirectionTests {
     /// The DocC catalogue, whose articles are read too.
     static let catalogue = "NamusKitUI.docc"
 
-    /// The files whose symbols wait for the organisms branches to merge, since those branches change the files too: a
-    /// known issue, so the test fails once none of them names a side, and the list goes with the last fix.
-    static let awaitingMerge: Set<String> = ["Atoms/Icon.swift", "Atoms/Styles/CaptionLabelStyle.swift"]
-
     /// A symbol a file names.
     struct NamedSymbol: Hashable, CustomStringConvertible {
         /// The file, under the kit's sources, such as "Atoms/Icon.swift".
@@ -122,15 +118,10 @@ struct SymbolDirectionTests {
         #expect(read.contains("\(Self.catalogue)/NamusKitUI.md"), "the articles are read")
         let findings = try Self.findings()
         let unexplained = findings.filter { Self.keptSides[$0.named] == nil }
-        let others = unexplained.filter { Self.awaitingMerge.contains($0.path) == false }
-        #expect(others.isEmpty, "\(others.map(\.description))")
+        #expect(unexplained.isEmpty, "\(unexplained.map(\.description))")
         for (named, reason) in Self.keptSides {
             #expect(findings.contains { $0.named == named }, "\(named) isn't a finding now: take it off the list")
             #expect(reason.isEmpty == false, "\(named)")
-        }
-        let waiting = unexplained.filter { Self.awaitingMerge.contains($0.path) }
-        withKnownIssue("These files change on the organisms branches too, so their symbols wait for that merge") {
-            #expect(waiting.isEmpty, "\(waiting.map(\.description))")
         }
     }
 
