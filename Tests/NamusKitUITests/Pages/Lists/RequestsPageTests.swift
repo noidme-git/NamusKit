@@ -134,7 +134,7 @@ struct RequestsPageTests {
         #expect(failed.phase == .loaded)
     }
 
-    @Test("A sent request's row offers withdraw and remind to VoiceOver; one that ran out offers sending it again")
+    @Test("A sent request's row offers withdraw and remind to VoiceOver; one that ran out offers Send Interest again")
     func rowActions() async throws {
         let inbox = RequestsInbox(.sent, now: now)
         var chosen: [RequestAction] = []
@@ -145,25 +145,35 @@ struct RequestsPageTests {
         // The row performs one action at a time, in its own task, which a yield lets run; the next drawing shows it
         // ended, so the next action runs.
         try drawn.performAction(named: "Withdraw")
-        for _ in 0..<20 where chosen.isEmpty {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await PageChecks.settle(drawn) { chosen.count == 1 }
         try drawn.performAction(named: "Remind")
-        for _ in 0..<20 where chosen.count < 2 {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await PageChecks.settle(drawn) { chosen.count == 2 }
         let expired = try #require(inbox.shown.first { $0.status == .expired })
         let again = DrawnAccessibility(
             RequestsRow(request: expired) {} perform: { chosen.append($0) }.frame(width: PageChecks.width)
         )
-        try again.performAction(named: "Send request")
-        for _ in 0..<20 where chosen.count < 3 {
-            await Task.yield()
-            again.redraw()
-        }
+        try again.performAction(named: "Send Interest")
+        await PageChecks.settle(again) { chosen.count == 3 }
         #expect(chosen == [.cancel, .remind, .send])
+    }
+
+    /// An expired row said the kit's "Send request", while the profile said "Send Interest" for the same act.
+    @Test("A request that ran out is sent again under the words the profile uses for it", arguments: [
+        (SampleRequestKind.interest, "Send Interest"),
+        (.photos, "Request Photos"),
+        (.horoscope, "Request Horoscope")
+    ])
+    func sendAgainWords(kind: SampleRequestKind, words: String) async throws {
+        let request = SampleRequest(
+            id: "rq-again", personID: "u104", isIncoming: false, kind: kind, status: .expired, date: now
+        )
+        var chosen: [RequestAction] = []
+        let drawn = DrawnAccessibility(
+            RequestsRow(request: request) {} perform: { chosen.append($0) }.frame(width: PageChecks.width)
+        )
+        try drawn.performAction(named: words)
+        await PageChecks.settle(drawn) { !chosen.isEmpty }
+        #expect(chosen == [.send])
     }
 
     @Test("Each state is drawn under its template's phase, and nothing written carries a person's words", arguments: [

@@ -25,9 +25,10 @@ enum ConversationState: PageState {
 }
 
 /// One conversation as its page keeps it: who it's with, its items oldest first, what the person is writing and what
-/// the composer is doing, the items ticked, and each voice message's player. A value the page keeps; every send,
-/// reply, edit, reaction, vote, recording and deletion goes through ``perform(_:at:)``, and what the timeline shows is
-/// worked out from it.
+/// the composer is doing, the items ticked, each voice message's player, and the call the person started from it. A
+/// value the page keeps; every send, reply, edit, reaction, vote, recording, deletion and opening goes through
+/// ``perform(_:at:)``, a call starts through ``startCall(hasVideo:)``, and what the timeline shows is worked out from
+/// it.
 struct ChatThread: Equatable {
     /// How far apart two items from one author may be and still run together.
     static let runGap: TimeInterval = 10 * 60
@@ -46,14 +47,18 @@ struct ChatThread: Equatable {
     private(set) var selection: Set<String> = []
     /// Whether the person is selecting items.
     private(set) var isSelecting = false
+    /// Whether Delete is asking before it deletes the items ticked.
+    private(set) var isAskingToDelete = false
     /// The first item the person hadn't read as they opened it; nil where they'd read everything.
     let firstUnread: String?
     /// Who's writing now; nil while nobody is.
     let typing: String?
     /// Whether only the group's admins may write.
     let isReadOnly: Bool
-    /// Whether a call is going on, made small over the conversation: the person starts no second call from it.
-    let isInCall: Bool
+    /// The last call the person started from the conversation: going on, full size or made small, or over until they
+    /// close it; nil before any. Its screen and its bar change it through a binding; ``startCall(hasVideo:)`` starts
+    /// one, and only once the last is closed.
+    var call: OngoingCall?
     /// Each voice message's player, by its item.
     private(set) var voices: [String: ChatVoice] = [:]
     /// Who wrote each item the person deleted, so a quote of one still names its author.
@@ -67,15 +72,14 @@ struct ChatThread: Equatable {
     private(set) var loadPhase = ContentPhase.loaded
     private var sentCount = 0
 
-    /// The conversation `chat`, as the inbox opens it, or under a call made small where `isInCall`.
-    init(_ chat: SampleChat, isInCall: Bool = false) {
+    /// The conversation `chat`, as the inbox opens it.
+    init(_ chat: SampleChat) {
         subject = chat.subject
         messages = chat.messages
         draft = chat.draft ?? ""
         firstUnread = chat.firstUnread
         typing = chat.typing
         isReadOnly = chat.isReadOnly
-        self.isInCall = isInCall
         notes = Self.notes(for: chat.subject)
     }
 
@@ -124,9 +128,23 @@ struct ChatThread: Equatable {
         return chat
     }
 
-    /// Whether the person may start a call from the conversation: not while one is going on, made small over it.
+    /// Whether a call the person started from the conversation is still theirs to see through: going on, or over and
+    /// not yet closed. While it is, the conversation starts no other call, and nothing leaves the conversation.
+    var isInCall: Bool {
+        call.map { !$0.isClosed } ?? false
+    }
+
+    /// Whether the person may start a call from the conversation: not while one is going on, nor before they close
+    /// the last.
     var canStartCall: Bool {
         !isInCall
+    }
+
+    /// Starts a call with who the conversation is with, the person's camera on where `hasVideo`; refused while
+    /// ``canStartCall`` is false, so a second call never takes the place of one going on.
+    mutating func startCall(hasVideo: Bool) {
+        guard canStartCall else { return }
+        call = OngoingCall(calling: subject, hasVideo: hasVideo)
     }
 
     /// Whether the person may change the words of `message`: their own, in words alone.
@@ -135,21 +153,34 @@ struct ChatThread: Equatable {
         return true
     }
 
-    /// Does what `action` asks, at `date`.
-    mutating func perform(_ action: ChatAction, at date: Date) {
+    /// Does what `action` asks, at `date`, and returns the full screen it opens, for the page to show: the
+    /// conversation's photos and videos at the one opened, or a photo seen once, alone. A photo seen once is marked
+    /// opened only once the full screen holds it, so it shows once, then it's used up. Nil for every other action,
+    /// and for a picture the conversation doesn't hold, or a photo seen once already opened.
+    @discardableResult
+    mutating func perform(_ action: ChatAction, at date: Date) -> ChatMedia? {
         switch action {
         case .send, .sendItem, .cancelComposing, .reply, .edit: compose(action, at: date)
-        case .retry, .react, .vote, .openViewOnce, .startTransfer, .cancelTransfer, .retryTransfer: change(action)
+        case .retry, .tapReaction, .vote, .startTransfer, .cancelTransfer, .retryTransfer: change(action)
         case .startRecording, .lockRecording, .sendRecording, .discardRecording: record(action, at: date)
-        case .select, .toggleSelection, .deleteSelected, .endSelecting, .delete: select(action)
+        case .select, .toggleSelection, .endSelecting, .delete: select(action)
+        case .deleteSelected, .confirmDeletion, .cancelDeletion: delete(action)
         case .play, .pause, .seek, .rate: play(action)
         case .reload:
             if loadPhase == .failed {
                 loadPhase = .loaded
             }
-        case .open:
-            // What an item holds opens on a page of its own; the conversation stays as it is.
-            break
+        case .open(let id, let index):
+            return open(id, at: index)
+        }
+        return nil
+    }
+
+    /// Sends `contents`, made somewhere else, such as what the send screen or the place picker hands back, as the
+    /// person's newest items, in order.
+    mutating func send(_ contents: [SampleMessageContent], at date: Date) {
+        for content in contents {
+            perform(.sendItem(content), at: date)
         }
     }
 }
@@ -201,24 +232,18 @@ extension ChatThread {
         composing = .writing
     }
 
-    /// Changes one item: a retry, a reaction, a vote, a photo seen once, or a download.
+    /// Changes one item: a retry, a reaction, a vote, or a download.
     private mutating func change(_ action: ChatAction) {
         switch action {
         case .retry(let id):
             update(id) { if $0.status == .failed { $0.status = .pending } }
-        case .react(let id, let reaction):
-            update(id) { Self.toggle(reaction, in: &$0.reactions) }
+        case .tapReaction(let id, let reaction):
+            update(id) { Self.takeBack(reaction, from: &$0.reactions) }
         case .vote(let id, let option):
             update(id) { message in
                 guard case .poll(var poll) = message.content else { return }
                 poll.vote(for: option)
                 message.content = .poll(poll)
-            }
-        case .openViewOnce(let id):
-            update(id) { message in
-                if message.content == .viewOncePhoto(isOpened: false) {
-                    message.content = .viewOncePhoto(isOpened: true)
-                }
             }
         case .startTransfer(let id), .retryTransfer(let id):
             update(id) { $0.content = Self.content($0.content, transfer: .waiting) }
@@ -247,7 +272,7 @@ extension ChatThread {
         }
     }
 
-    /// Ticks and unticks items, deletes those ticked or one on its own, and stops selecting.
+    /// Ticks and unticks items, deletes one on its own, and stops selecting.
     private mutating func select(_ action: ChatAction) {
         switch action {
         case .select(let id):
@@ -257,15 +282,31 @@ extension ChatThread {
             if selection.remove(id) == nil {
                 selection.insert(id)
             }
-        case .deleteSelected:
-            remove(selection)
-            selection = []
-            isSelecting = false
         case .delete(let id):
             remove([id])
         case .endSelecting:
             selection = []
             isSelecting = false
+            isAskingToDelete = false
+        default:
+            break
+        }
+    }
+
+    /// Asks before deleting the items ticked, then deletes them and stops selecting, or keeps them ticked. The
+    /// answer deletes what's ticked whichever way the question closes first, so a dialog that clears its question
+    /// before it runs its button still deletes.
+    private mutating func delete(_ action: ChatAction) {
+        switch action {
+        case .deleteSelected:
+            isAskingToDelete = !selection.isEmpty
+        case .confirmDeletion:
+            remove(selection)
+            selection = []
+            isSelecting = false
+            isAskingToDelete = false
+        case .cancelDeletion:
+            isAskingToDelete = false
         default:
             break
         }
@@ -289,6 +330,20 @@ extension ChatThread {
         default:
             break
         }
+    }
+
+    /// The full screen that opening the picture at `index` of the item `id` shows: built first, then a photo seen once
+    /// in it marked opened, so it's shown before it's used up; nil where the item holds no such picture.
+    private mutating func open(_ id: String, at index: Int) -> ChatMedia? {
+        guard let media = ChatMedia(mediaItems, opening: id, at: index) else { return nil }
+        if media.showing?.access == .viewOnce {
+            update(id) { message in
+                if case .viewOncePhoto(let picture, isOpened: false) = message.content {
+                    message.content = .viewOncePhoto(picture, isOpened: true)
+                }
+            }
+        }
+        return media
     }
 
     /// Deletes the items `ids` for the person, keeping who wrote each, so a quote of one still names its author.
@@ -323,14 +378,14 @@ extension ChatThread {
         }
     }
 
-    /// Adds the person's own `reaction` to `reactions`, or takes it back, dropping a reaction nobody has left.
-    private static func toggle(_ reaction: ReactionSummary.ID, in reactions: inout [ReactionSummary]) {
-        guard let index = reactions.firstIndex(where: { $0.id == reaction }) else {
-            reactions.append(ReactionSummary(.emoji(reaction), count: 1, includesYou: true))
+    /// Takes the person's own `reaction` back from `reactions`, dropping a reaction nobody has left; someone else's
+    /// stays as it is, as a tap on it is for seeing who reacted.
+    private static func takeBack(_ reaction: ReactionSummary.ID, from reactions: inout [ReactionSummary]) {
+        guard let index = reactions.firstIndex(where: { $0.id == reaction }), reactions[index].includesYou else {
             return
         }
-        reactions[index].includesYou.toggle()
-        reactions[index].count += reactions[index].includesYou ? 1 : -1
+        reactions[index].includesYou = false
+        reactions[index].count -= 1
         if reactions[index].count <= 0 {
             reactions.remove(at: index)
         }

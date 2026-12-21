@@ -82,9 +82,9 @@ private struct SettingsRowContent: View {
         case .readReceipts:
             SettingsSwitchRow(row: row, isOn: $settings.sendsReadReceipts)
         case .messageAlerts:
-            SettingsSwitchRow(row: row, isOn: $settings.messageAlerts)
+            SettingsSwitchRow(row: row, isOn: $settings.alertsForMessages)
         case .groupAlerts:
-            SettingsSwitchRow(row: row, isOn: $settings.groupAlerts)
+            SettingsSwitchRow(row: row, isOn: $settings.alertsForGroups)
         case .previews:
             SettingsSwitchRow(row: row, isOn: $settings.showsPreviews)
         case .theme:

@@ -64,6 +64,16 @@ struct SellerChatPageTests {
         #expect(SellerChat(.answered, now: now).pinned.stock == .inStock)
     }
 
+    @Test("The pinned product's page, which the card opens, can't add a product sold out to the cart")
+    func soldOutPage() {
+        var soldOut = ProductDetailChoices(.variants, product: SellerChat(.soldOut, now: now).product)
+        #expect(soldOut.chosenStock == .outOfStock)
+        #expect(!soldOut.canAdd)
+        soldOut.add()
+        #expect(!soldOut.isInCart)
+        #expect(ProductDetailChoices(.variants, product: SellerChat(.answered, now: now).product).canAdd)
+    }
+
     @Test("The product pinned over the conversation shows its photo, its name and its price, and nothing else")
     func pinned() {
         let pinned = SellerChat(.reply, now: now).pinned

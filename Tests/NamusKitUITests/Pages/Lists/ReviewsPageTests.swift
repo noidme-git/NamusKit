@@ -5,9 +5,9 @@ import Testing
 @testable import NamusKitUI
 
 /// A product's reviews: every review, the most helpful first; a star level and a topic to filter by, each topic with
-/// how many reviews mention it; other orders; filters that match nothing, and no reviews yet; marking a review helpful
-/// and reporting one; what each state writes (never a review's words); and its drawing in both directions and at the
-/// largest text size.
+/// how many reviews mention it, the star level a token that removes it; other orders; filters that match nothing, and
+/// no reviews yet; marking a review helpful and reporting one; writing one; what each state writes (never a review's
+/// words); and its drawing in both directions and at the largest text size.
 @MainActor
 struct ReviewsPageTests {
     /// What a log must never hold: the reviews' titles, words and writers, and the shop's own words.
@@ -91,6 +91,47 @@ struct ReviewsPageTests {
         #expect(list.shown.filter(\.isReported).map(\.id) == ["r6"])
         list[isHelpful: "r4"] = false
         #expect(!list[isHelpful: "r4"])
+    }
+
+    /// The star level was cleared only by the breakdown's bars, which the list hides while no review matches: a person
+    /// could get every review back, but not undo the stars alone.
+    @Test("The star level shows as a token in the filters bar, which removes it alone, even while nothing matches")
+    func starsToken() async throws {
+        #expect(ReviewList(.noMatches).starsTitle == "1 star")
+        #expect(ReviewList(.filtered).starsTitle == "4 stars")
+        #expect(ReviewList(.reviews).starsTitle == nil)
+        var list = ReviewList(.noMatches)
+        list.stars = nil
+        #expect(list.topic == "colour")
+        #expect(list.phase == .loaded)
+
+        let log = ComponentLog()
+        let drawn = DrawnAccessibility(
+            ReviewsPage(state: .noMatches).frame(width: PageChecks.width, height: PageChecks.height).log(log.log)
+        )
+        func loaded() -> Bool {
+            PageChecks.written(log.sink.entries, in: ListTemplateEvents.category)
+                .contains(LogCoverageTests.Written(.notice, "phaseChanged phase=loaded"))
+        }
+        try drawn.activate(named: "Remove filter 1 star")
+        await PageChecks.settle(drawn) { loaded() }
+        #expect(loaded(), "the reviews of the topic still chosen show")
+        #expect(throws: DrawnAccessibility.Missing.self, "the token goes with the level") {
+            try drawn.activate(named: "Remove filter 1 star")
+        }
+    }
+
+    /// No reviews yet invited the person to say what they think, with no way to; the breakdown offered none either.
+    @Test("No reviews yet offers to write the first, and the breakdown to write one, both the screen's own words")
+    func write() {
+        #expect(WebsiteGallery.shownWords(in: ReviewsPage(state: .none).body).contains(ReviewsPage.writeTitle))
+        #expect(PageChecks.holds("onWrite", in: ReviewsPage(state: .reviews).body))
+        #expect(ReviewsPage.writing.title == ReviewsPage.writeTitle)
+    }
+
+    @Test("Writing a review's stand-in draws inside a phone's screen, in both directions")
+    func writing() throws {
+        try PageChecks.expectDraws(ReviewsPage.writing)
     }
 
     @Test("A failed load can be tried again")

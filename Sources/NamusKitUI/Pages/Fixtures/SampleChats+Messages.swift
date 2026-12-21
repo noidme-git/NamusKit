@@ -83,7 +83,7 @@ extension SampleChats {
                 from("c101", "m11", minutesAgo: 28, .album(["stall-1", "stall-2", "stall-3", "stall-4"])),
                 from("c101", "m12", minutesAgo: 20, .place(name: "North gate", address: "Fair grounds, Gate 2")),
                 from("c101", "m13", minutesAgo: 19, .contact("c110")),
-                from("c101", "m14", minutesAgo: 18, .viewOncePhoto(isOpened: false))
+                from("c101", "m14", minutesAgo: 18, .viewOncePhoto(SampleChats.fairPass, isOpened: false))
             ]
         }
 

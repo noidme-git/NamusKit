@@ -5,8 +5,9 @@ import Testing
 @testable import NamusKitUI
 
 /// Deleting the account, each step: why, which nobody has to say; details over the limit, which stop it; the deletion
-/// pending until the server says it's done, done, or failed and tried again; what each state writes (never the reason
-/// or what was typed); and its drawing in both directions and at the largest text size.
+/// pending until the server says it's done, which the person may close, done, or failed and tried again; the form's
+/// bar on its surface; what each state writes (never the reason, its position, or what was typed); and its drawing in
+/// both directions and at the largest text size.
 @MainActor
 struct DeleteAccountPageTests {
     /// The moment the page is looked at.
@@ -73,6 +74,47 @@ struct DeleteAccountPageTests {
         var done = AccountDeletion(.deleted, now: Self.moment)
         done.retry()
         #expect(done.status == .success)
+    }
+
+    /// A pending deletion drew no bar, so the person could only wait for the server, with no word that leaving was
+    /// safe.
+    @Test("While the deletion is pending its bar offers Close, and the page says the deletion carries on without it")
+    func pendingClose() {
+        let words = WebsiteGallery.shownWords(in: DeleteAccountPage(state: .deleting, now: Self.moment).body)
+        #expect(words.contains("Close"))
+        #expect(words.contains { $0.contains("carries on if you close this") })
+    }
+
+    /// The bar had no surface of its own, so the form scrolled under Delete Account showed through around it and
+    /// below it, above the home indicator.
+    @Test("The form's bar is drawn on the bar's surface, down to the screen's bottom edge, as an action bar is")
+    func barSurface() throws {
+        let screen = try SurfaceSafeAreaTests.screen(with: DeleteAccountBar {})
+        let bottom = screen.height - 1
+        #expect(screen.colour(column: screen.width / 2, row: bottom).alpha == 255, "under the home indicator")
+        let actionBar = try SurfaceSafeAreaTests.screen(with: ActionBar(primary: BarAction(String("Delete")) {}))
+        func bottomRow(of screen: Pixels) -> [UInt8] {
+            (0..<screen.width).map { screen.colour(column: $0, row: bottom).alpha }
+        }
+        #expect(bottomRow(of: screen) == bottomRow(of: actionBar), "edge to edge, as an action bar's")
+    }
+
+    /// The reasons' group wrote the position of the reason chosen, and the reasons are a fixed list, so the position
+    /// said why the person was leaving.
+    @Test("Choosing why writes nothing of the reason, not even its position, while the form writes as it shows")
+    func reasonUnwritten() async throws {
+        let log = ComponentLog()
+        let drawn = DrawnAccessibility(
+            DeleteAccountPage(state: .reason, now: Self.moment)
+                .frame(width: PageChecks.width, height: PageChecks.wholeHeight)
+                .log(log.log)
+        )
+        try drawn.activate { $0 == ChoiceRowLook.accessibility(isSelected: false, index: 1, isTakingTaps: true) }
+        let chosen = ChoiceRowLook.accessibility(isSelected: true, index: 1, isTakingTaps: true)
+        await PageChecks.settle(drawn) { drawn.applied.contains(chosen) }
+        #expect(drawn.applied.contains(chosen), "the reason was chosen")
+        #expect(PageChecks.written(log.sink.entries, in: ChoiceGroupEvents.category).isEmpty)
+        #expect(!PageChecks.written(log.sink.entries, in: FormTemplateEvents.category).isEmpty)
     }
 
     @Test(
