@@ -231,7 +231,11 @@ enum DisclosureRowLook {
     /// `motion`. True where it opened, so VoiceOver moves into the content.
     static func toggle(_ isExpanded: Binding<Bool>, motion: Theme.MotionStyle, events: DisclosureRowEvents) -> Bool {
         let opens = !isExpanded.wrappedValue
-        events.toggled(isExpanded: opens)
+        if opens {
+            events.expanded()
+        } else {
+            events.collapsed()
+        }
         withAnimation(motion.animation(.standard)) {
             isExpanded.wrappedValue = opens
         }
@@ -252,9 +256,14 @@ struct DisclosureRowEvents {
         self.log = log.component(Self.category)
     }
 
-    /// A person opened the row, where `isExpanded`, or closed it.
-    func toggled(isExpanded: Bool) {
-        log.info("toggled isExpanded=\(isExpanded)")
+    /// A person opened the row, so its content shows.
+    func expanded() {
+        log.info("expanded")
+    }
+
+    /// A person closed the row, so its content is hidden again.
+    func collapsed() {
+        log.info("collapsed")
     }
 }
 

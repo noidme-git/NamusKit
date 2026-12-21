@@ -35,8 +35,8 @@ struct DisclosureRowTests {
         #expect(!DisclosureRowLook.toggle(isExpanded.binding, motion: .standard, events: events), "it closed")
         #expect(!isExpanded.value)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "toggled isExpanded=true"),
-            LogCoverageTests.Written(.info, "toggled isExpanded=false")
+            LogCoverageTests.Written(.info, "expanded"),
+            LogCoverageTests.Written(.info, "collapsed")
         ])
         #expect(log.sink.entries.allSatisfy { $0.category == "ui.disclosure-row" })
     }

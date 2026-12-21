@@ -29,7 +29,7 @@ extension View {
     /// that starts closed passes false, and the app keeps what people chose, such as in scene storage. VoiceOver
     /// reads the header as a heading and a button, then "Expanded" or "Collapsed"; opening it moves VoiceOver into
     /// the rows. The template writes each section opened or closed by its place, where it writes its rows' taps, as
-    /// ``SettingsTemplate`` does; the row writes its own toggle under "ui.disclosure-row".
+    /// ``SettingsTemplate`` does; the row writes its own opening and closing under "ui.disclosure-row".
     ///
     /// A section with no header can't collapse, as nothing would name it: its rows show as any section's do. Outside a
     /// template that draws the app's sections, such as ``SettingsTemplate``, it changes nothing.
