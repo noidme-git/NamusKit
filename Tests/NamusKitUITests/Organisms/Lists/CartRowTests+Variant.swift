@@ -78,6 +78,31 @@ extension CartRowTests {
         #expect(log.written == [Written(.info, "variantTapped item=<redacted>")])
     }
 
+    /// The words leave out the options their chip shows, so VoiceOver reads them once, as the chip. Each place the
+    /// options are drawn is a run of rows in their colour: the chip draws them in its own weight, so the place is
+    /// counted, not the pixels, which differ between the chip's weight and the words'.
+    @Test("The options are drawn once: in their chip where the app lets people change them, else among the words")
+    func variantDrawnOnce() throws {
+        var line = Self.shirt
+        line.details = ComponentDirection.probe(ComponentDirection.red)
+        func places(in row: some View) throws -> Int {
+            let pixels = try ComponentDirection.draw(row, in: .solid, direction: .leftToRight)
+            let rows = pixels.rows(showing: ComponentDirection.red)
+            return rows.indices.filter { $0 == rows.startIndex || rows[$0 - 1] != rows[$0] - 1 }.count
+        }
+        let plain = CartRow(line, quantity: .constant(1), onSaveForLater: {}, onRemove: {}).frame(width: 360)
+        #expect(try places(in: plain) == 1, "among the words")
+        #expect(try places(in: Self.changeable(line)) == 1, "in the chip, and not among the words as well")
+    }
+
+    @Test("VoiceOver reads the options' chip before the stepper, as they're drawn")
+    func variantBeforeStepper() throws {
+        let values = AppliedAccessibilityReading.values(in: Self.changeable())
+        let chip = try #require(values.firstIndex(of: Self.shirtChip), "the chip")
+        let stepper = try #require(values.firstIndex { $0.adjustment != nil }, "the stepper")
+        #expect(chip < stepper)
+    }
+
     @Test("A sold-out line still offers its options, to choose others in stock, with no stepper")
     func variantChipSoldOut() {
         let values = AppliedAccessibilityReading.values(in: Self.changeable(Self.soldOut))
