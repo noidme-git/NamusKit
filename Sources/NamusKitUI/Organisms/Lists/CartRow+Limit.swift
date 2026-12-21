@@ -9,25 +9,11 @@ extension CartRowLook {
     static func showsLimitNote(_ line: CartLine, quantity: Int) -> Bool {
         line.limitNote != nil && quantityRange(for: line) != nil && quantity >= max(line.maximumQuantity, 1)
     }
-
-    /// What VoiceOver hears of the limit note: the app's words, `note`, one element, read after the row's controls.
-    static func limitNoteAccessibility(_ note: Text) -> ViewAccessibility {
-        .reading(.given(note))
-    }
-
-    /// What a row does as its limit note goes from showing, `wasShown`, to `isShown`, or shows as the row appears,
-    /// where the two are the same: where it shows, it's written to `events`; and whether VoiceOver moves to it, which
-    /// it does only as the note comes to show, so a row that appears with it, as a cart scrolls, never takes VoiceOver
-    /// from where the person is. The kit can't speak the app's words for it, so it moves VoiceOver to them, once.
-    static func limitNoteChanged(wasShown: Bool, isShown: Bool, events: CartRowEvents) -> Bool {
-        guard isShown else { return false }
-        events.limitShown()
-        return !wasShown
-    }
 }
 
 /// A cart row's limit note: the app's words about the most one order may hold, in the caption role, from the leading
-/// edge, wrapping as they need. It only draws; the row moves VoiceOver to it.
+/// edge, wrapping as they need. It only draws: VoiceOver hears the words with the stepper's number, the one place a
+/// person changing the quantity is, so it skips them here.
 struct CartRowLimitNote: View {
     /// The app's words.
     let note: Text
@@ -37,6 +23,6 @@ struct CartRowLimitNote: View {
             .textRole(.caption)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .viewAccessibility(CartRowLook.limitNoteAccessibility(note))
+            .viewAccessibility(.hidden)
     }
 }

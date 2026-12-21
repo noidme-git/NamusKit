@@ -71,17 +71,22 @@ extension CartRowTests {
         }
     }
 
-    @Test("VoiceOver reads the limit note as the app's words, one element, after the stepper; it adds no control")
+    /// A note read as an element of its own, after the buttons, took VoiceOver off the stepper mid-adjustment.
+    @Test("VoiceOver hears the limit note in the stepper's value, after the number, at the limit or above it only")
     func limitNoteReading() throws {
         let note = Text(verbatim: "Up to 4 per order")
-        let values = AppliedAccessibilityReading.values(in: Self.inCart(Self.limited(note: note), quantity: 4))
-        let stepper = try #require(values.firstIndex { $0.adjustment != nil })
-        let read = try #require(values.firstIndex(of: CartRowLook.limitNoteAccessibility(note)))
-        #expect(stepper < read, "after the stepper")
-        #expect(AccessibilityWords(values[read]).label == "Up to 4 per order")
-        let under = AppliedAccessibilityReading.values(in: Self.inCart(Self.limited(note: note), quantity: 3))
-        #expect(!under.contains(CartRowLook.limitNoteAccessibility(note)), "under the limit, nothing to read")
-        #expect(values.filter(\.isControl).count == under.filter(\.isControl).count, "no new control")
+        func values(at quantity: Int) -> [ViewAccessibility] {
+            AppliedAccessibilityReading.values(in: Self.inCart(Self.limited(note: note), quantity: quantity))
+        }
+        func stepper(at quantity: Int) throws -> AccessibilityWords {
+            AccessibilityWords(try #require(values(at: quantity).first { $0.adjustment != nil }))
+        }
+        #expect(try stepper(at: 4).label == "Quantity")
+        #expect(try stepper(at: 4).value == "4, Up to 4 per order", "at the limit, said with the change")
+        #expect(try stepper(at: 6).value == "6, Up to 4 per order", "above it, as the app holds it")
+        #expect(try stepper(at: 3).value == "3", "under it, the number alone")
+        #expect(!values(at: 4).contains { AccessibilityWords($0).label == "Up to 4 per order" }, "not read again")
+        #expect(values(at: 4).filter(\.isControl).count == values(at: 3).filter(\.isControl).count, "no new control")
     }
 
     @Test("A limit note that shows is written once at debug, and again only when it comes back; never its words")
@@ -132,15 +137,16 @@ extension CartRowTests {
 }
 
 extension CartRowTests {
-    /// A row that appeared with its note, as a cart scrolls, took VoiceOver from where the person was.
-    @Test("VoiceOver moves to the limit note as it comes to show; not as a row appears with it, nor as it goes")
-    func limitNoteFocus() {
-        let log = ComponentLog()
-        let events = CartRowEvents(log: log.log)
-        #expect(CartRowLook.limitNoteChanged(wasShown: false, isShown: true, events: events), "it came to show")
-        #expect(!CartRowLook.limitNoteChanged(wasShown: true, isShown: true, events: events), "the row appeared")
-        #expect(!CartRowLook.limitNoteChanged(wasShown: true, isShown: false, events: events), "it went")
-        #expect(!CartRowLook.limitNoteChanged(wasShown: false, isShown: false, events: events))
-        #expect(log.written == [Written(.debug, "limitShown"), Written(.debug, "limitShown")], "written where it shows")
+    /// The stepper says what the row gives it after the number, and only the number while the app updates it.
+    @Test("A stepper's number reads the words it's given after the quantity; In progress alone while the app updates")
+    func stepperValueNote() {
+        let note = Text(verbatim: "Up to 4 per order")
+        let noted = QuantityStepperLook.valueAccessibility(value: 4, canRemove: true, note: note)
+        #expect(AccessibilityWords(noted).value == "4, Up to 4 per order")
+        #expect(noted.adjustment != nil && AccessibilityWords(noted).label == "Quantity", "still the adjustable number")
+        let updating = QuantityStepperLook.valueAccessibility(value: 4, canRemove: true, isUpdating: true, note: note)
+        #expect(AccessibilityWords(updating).value == "In progress")
+        let plain = QuantityStepperLook.valueAccessibility(value: 4, canRemove: true)
+        #expect(AccessibilityWords(plain).value == "4")
     }
 }

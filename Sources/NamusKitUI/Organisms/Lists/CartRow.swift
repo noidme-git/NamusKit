@@ -61,10 +61,11 @@ import SwiftUI
 /// never counting down, then, in the cart, the checkbox where there is one, a toggle named by the line's title,
 /// selected while the line is chosen, then the options' chip where there is one, a button named by the options that
 /// says it changes them, then each extra's words and its "Remove", named by the extra, such as "Remove Installation",
-/// which says "In progress" while the app removes it, then the stepper, as its own adjustable element, then "Save for
+/// which says "In progress" while the app removes it, then the stepper, as its own adjustable element, whose value,
+/// once the limit note shows, says it after the number, such as "4, Up to 4 per order": VoiceOver says it with the
+/// change that reached the limit and never moves, and a change the app makes takes no one anywhere. Then "Save for
 /// later" or "Move to cart", "Remove" and the app's actions, each a button of its own, which Voice Control answers to
-/// by name, then the limit note, where it shows, the app's words as one element: VoiceOver moves to it as it comes to
-/// show, once, since the kit can't speak the app's words, and never as a row appears with it. The photo is left out,
+/// by name; the drawn note isn't read again. The photo is left out,
 /// since the name says what it is, unless it failed to load: then its "Couldn't load" button, which tries again, is
 /// read after the row's controls. While choosing, VoiceOver reads the row as one button, by its words, selected while
 /// the line is chosen, which activating chooses or unchooses; a line that can't be chosen reads as its words and the
@@ -178,8 +179,6 @@ public struct CartRow: View {
     @EnvironmentLog private var log
     /// Where the photo's load is, as the photo reports it.
     @State private var photoStage = LoadedImageStage.loading
-    /// Whether VoiceOver is on the limit note, moved there as it came to show.
-    @AccessibilityFocusState private var isReadingLimit: Bool
 
     /// The row.
     public var body: some View {
@@ -216,7 +215,6 @@ public struct CartRow: View {
                 }
                 if let limitNote = shownLimitNote {
                     CartRowLimitNote(note: limitNote)
-                        .accessibilityFocused($isReadingLimit)
                 }
             }
         }
@@ -235,9 +233,9 @@ public struct CartRow: View {
                 events.issueShown()
             }
         }
-        .onChange(of: shownLimitNote != nil, initial: true) { wasShown, isShown in
-            if CartRowLook.limitNoteChanged(wasShown: wasShown, isShown: isShown, events: events) {
-                isReadingLimit = true
+        .onChange(of: shownLimitNote != nil, initial: true) { _, isShown in
+            if isShown {
+                events.limitShown()
             }
         }
     }
@@ -323,7 +321,8 @@ public struct CartRow: View {
                 QuantityStepper(
                     value: cart.quantity,
                     in: CartRowLook.stepperRange(range, quantity: cart.quantity.wrappedValue),
-                    isUpdating: cart.isUpdating
+                    isUpdating: cart.isUpdating,
+                    valueNote: shownLimitNote
                 ) {
                     run(.remove, events: events)
                 }
