@@ -248,7 +248,8 @@ extension LogCoverageTests {
             .writes(.emptyState)
         case .emptyStateIllustration:
             .writes(.emptyState)
-        case .actionBar, .actionBarLoading, .actionBarPrimaryDisabled, .actionBarDisabledReason:
+        case .actionBar, .actionBarLoading, .actionBarPrimaryDisabled, .actionBarDisabledReason, .actionBarLeading,
+             .actionBarSystemPrimary:
             .writes(.actionBar)
         case .categoryTileMarked:
             .writes(.categoryTile)
@@ -433,6 +434,6 @@ extension LogCoverageTests {
             Written(.debug, "loading isOn=false"),
             Written(.info, "primaryTapped"),
             Written(.info, "secondaryTapped")
-        ] + driveActionBarDisabled(log)
+        ] + driveActionBarDisabled(log) + driveActionBarLeading(log)
     }
 }

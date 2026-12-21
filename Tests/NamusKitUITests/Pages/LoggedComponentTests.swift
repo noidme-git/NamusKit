@@ -70,7 +70,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case sortMenu
     /// ``LoadedImage``: loads, failures, a retry, and the fallback without a loader.
     case loadedImage
-    /// ``ActionBar``: its actions tapped, its loading, and each action it shows disabled, with whether it says why.
+    /// ``ActionBar``: its actions tapped, a leading action chosen in its menu, its loading, and each action it shows
+    /// disabled, with whether it says why.
     case actionBar
     /// `disabledReason(_:)`: a reason a control can't be used, shown under it.
     case disabledReason

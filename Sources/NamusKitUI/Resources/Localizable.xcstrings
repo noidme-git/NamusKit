@@ -7291,6 +7291,35 @@
         }
       }
     },
+    "More actions" : {
+      "comment" : "What VoiceOver calls the button with an ellipsis at the start of a bar along the bottom of a screen, which opens a menu of the actions the bar has no room to show, such as Store and Chat.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More actions"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "और कार्रवाइयाँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மேலும் செயல்கள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మరిన్ని చర్యలు"
+          }
+        }
+      }
+    },
     "More options" : {
       "comment" : "What VoiceOver calls the button with an ellipsis on a person's profile or conversation that opens a menu of actions about them, such as reporting or blocking them.",
       "localizations" : {

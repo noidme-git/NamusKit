@@ -305,6 +305,12 @@ extension AccessibilityCoverageTests {
             )
         case .actionBarDisabledReason:
             disabledReason("Return window closed on 2 Dec")
+        case .actionBarLeading:
+            // Store and Chat read first, as a group of their own; each an icon button, or the menu holding them.
+            .element(ActionBarLook.leadingAccessibility)
+        case .actionBarSystemPrimary:
+            // The system's button reads as it reads itself; the summary first.
+            .element(ActionBarLook.summaryAccessibility)
         case .categoryTileMarked:
             // Each tile one button read by its title, then its badge's words or Unavailable.
             .element(CategoryTileLook.accessibility(isSelected: false, badge: Text(verbatim: "NEW")))

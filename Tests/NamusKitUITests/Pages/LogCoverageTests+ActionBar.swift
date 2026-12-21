@@ -20,4 +20,13 @@ extension LogCoverageTests {
             Written(.debug, "disabledShown kind=secondary hasReason=false")
         ]
     }
+
+    /// Draws an ``ActionBar`` with more leading actions than it shows inline, then chooses the second in its menu
+    /// through the seam the menu calls, and returns what the bar writes: for ``driveActionBar(_:)``.
+    static func driveActionBarLeading(_ log: Log) -> [Written] {
+        let leading = [BarAction(appText, systemImage: appText) {}, BarAction(appText) {}, BarAction(appText) {}]
+        _ = Stage(ActionBar(leading: leading, primary: BarAction(appText) {}).log(log))
+        ActionBarLook.chooseLeading(leading[1], at: 1, events: ActionBarEvents(log: log))
+        return [Written(.info, "overflowChosen index=1")]
+    }
 }

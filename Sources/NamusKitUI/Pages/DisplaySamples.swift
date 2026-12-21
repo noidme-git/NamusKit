@@ -18,6 +18,8 @@ enum DisplaySample: String, CaseIterable {
     case actionBarLoading
     case actionBarPrimaryDisabled
     case actionBarDisabledReason
+    case actionBarLeading
+    case actionBarSystemPrimary
     case categoryTileMarked
     case quotaMeter
     case quotaMeterExhausted
@@ -205,6 +207,12 @@ struct DisplaySampleView: View {
         case .actionBarDisabledReason:
             ReturnClosedBarSample()
                 .frame(width: Self.barWidth)
+        case .actionBarLeading:
+            LeadingActionsBarSample()
+                .frame(width: Self.barWidth)
+        case .actionBarSystemPrimary:
+            SystemPrimaryBarSample()
+                .frame(width: Self.barWidth)
         case .categoryTileMarked:
             MarkedCategoryTilesSample()
                 .frame(width: Self.rowWidth)
@@ -370,6 +378,32 @@ private struct ReturnClosedBarSample: View {
             ) {},
             secondary: BarAction(Text(verbatim: "Exchange")) {}
         )
+    }
+}
+
+/// A shop's Store and Chat before its two buttons: icon buttons where the bar has room for them, else one menu.
+private struct LeadingActionsBarSample: View {
+    var body: some View {
+        ActionBar(
+            leading: [
+                BarAction(Text(verbatim: "Store"), systemImage: "storefront") {},
+                BarAction(Text(verbatim: "Chat"), systemImage: "bubble.left") {}
+            ],
+            primary: BarAction(Text(verbatim: "Buy now")) {},
+            secondary: BarAction(Text(verbatim: "Add to cart")) {}
+        )
+    }
+}
+
+/// A button the system draws as the primary, in its own look: the bar gives it room and its buttons' height.
+private struct SystemPrimaryBarSample: View {
+    var body: some View {
+        ActionBar {
+            Button(String("Pay")) {}
+                .buttonStyle(.borderedProminent)
+        } summary: {
+            PriceLabel(DisplaySampleView.price)
+        }
     }
 }
 

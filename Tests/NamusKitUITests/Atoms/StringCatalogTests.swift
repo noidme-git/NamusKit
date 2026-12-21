@@ -33,6 +33,8 @@ struct StringCatalogTests {
         "Unavailable", "Rated %@ out of %@", "%lld ratings", "No ratings yet", "Quantity", "Decrease quantity",
         "Increase quantity", "%@, minimum", "%@, maximum", "%@ – %@", "%@ of %@", "You can choose up to %lld",
         "Remove filter %@", "Remove %@", "Sort", "Tries loading it again", "Try Again", "Still couldn't load",
+        // A bar's leading actions, in their menu.
+        "More actions",
         // Forms and common, batch C2.
         "Country code", "Phone number", "%@, required", "%lld/%lld", "%lld characters left",
         "%lld characters over the limit", "Show password", "Hide password", "Available in %@", "%@ is available",
