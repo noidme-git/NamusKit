@@ -25,7 +25,8 @@ import SwiftUI
 /// - Used by: ``AddressCard``, ``CartRow``'s controls and marks, ``CollectionCard``'s count,
 ///   ``InstallmentPlanPicker``'s plan names, ``ProfileCard``'s
 ///   and ``ProfileTile``'s presence lines, ``QuestionAnswerRow``'s and ``ReviewRow``'s buttons, ``TagList``,
-///   ``DeliveryPromiseLine``'s lines, and an app's chips, tags, swatches and filters.
+///   ``DeliveryPromiseLine``'s lines, ``PromotionList``'s codes with their Apply or Remove, and an app's chips, tags,
+///   swatches and filters.
 public struct FlowStack<Content: View>: View {
     private let alignment: HorizontalAlignment
     private let spacing: KeyPath<Spacing, CGFloat>

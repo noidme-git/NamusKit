@@ -9,7 +9,7 @@ import SwiftUI
 /// ``InProgressAnnouncement`` says. VoiceOver skips the spinner, since the value says it.
 ///
 /// - Made of: the button's words, and the system's spinner at the small control size.
-/// - Used by: ``CartRow``'s add-ons' "Remove".
+/// - Used by: ``CartRow``'s add-ons' "Remove", and ``PromotionList``'s Apply and Remove.
 struct WorkingLabel: View {
     /// The button's words.
     let title: Text

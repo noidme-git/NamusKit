@@ -14,6 +14,75 @@ enum PromotionListLook {
         case reason
         /// The app's reason over a bar filled this far, from 0 to 1, in a threshold note.
         case threshold(Double)
+        /// "Used", in a neutral badge: the person used it already.
+        case used
+        /// "Expired", in a neutral badge: the moment it was valid until has passed.
+        case expired
+    }
+
+    /// A list's offers as it draws them: those that can still be used, in the order drawn, and those used or expired,
+    /// in the app's order, which come last.
+    struct Arrangement: Equatable {
+        /// The offers that can still be used: those in no group first, then each group's, the groups in the order
+        /// their first offers come, each group's offers in the app's order.
+        let live: [Promotion]
+        /// The offers used or expired, in the app's order.
+        let ended: [Promotion]
+
+        /// The offers in the order Show all counts them: those that can still be used, then, unless a closed section
+        /// of their own holds them (`endedInSection`), those used or expired.
+        func ordered(endedInSection: Bool) -> [Promotion] {
+            endedInSection ? live : live + ended
+        }
+    }
+
+    /// One run of offers under one heading: the app's group title, or nil for the offers in no group, which the
+    /// list's own title heads.
+    struct OfferGroup: Identifiable {
+        /// Its place among the list's groups.
+        let id: Int
+        /// The app's group title; nil for the offers in no group.
+        let title: Text?
+        /// Its offers, in the order drawn.
+        let promotions: [Promotion]
+    }
+
+    /// Whether an offer with `status` ended: used, or past the moment it was valid until.
+    static func isEnded(_ status: Promotion.Status) -> Bool {
+        switch status {
+        case .used, .expired: true
+        case .applicable, .applied, .ineligible: false
+        }
+    }
+
+    /// `promotions` as the list draws them: those that can still be used, grouped under the app's titles, then those
+    /// used or expired.
+    static func arranged(_ promotions: [Promotion]) -> Arrangement {
+        let live = promotions.filter { !isEnded($0.status) }
+        var titles: [Text?] = [nil]
+        for promotion in live where !titles.contains(promotion.group) {
+            titles.append(promotion.group)
+        }
+        let ordered = titles.flatMap { title in live.filter { $0.group == title } }
+        return Arrangement(live: ordered, ended: promotions.filter { isEnded($0.status) })
+    }
+
+    /// The runs of `shown`, offers in the order drawn, under one heading each, in order: a run for each change of
+    /// group.
+    static func groups(of shown: some Collection<Promotion>) -> [OfferGroup] {
+        var groups: [OfferGroup] = []
+        for promotion in shown {
+            if let last = groups.last, last.title == promotion.group {
+                groups[groups.count - 1] = OfferGroup(
+                    id: last.id,
+                    title: last.title,
+                    promotions: last.promotions + [promotion]
+                )
+            } else {
+                groups.append(OfferGroup(id: groups.count, title: promotion.group, promotions: [promotion]))
+            }
+        }
+        return groups
     }
 
     /// The offers shown: the first `collapsedCount` of `promotions` until a person shows all, else every one.
@@ -69,10 +138,12 @@ enum PromotionListLook {
         promotion.terms != nil && !opened.contains(promotion.id)
     }
 
-    /// What an offer with `status` shows of it. A used or expired offer shows nothing of it yet.
+    /// What an offer with `status` shows of it.
     static func status(of status: Promotion.Status) -> StatusShown {
         switch status.resolved {
-        case .applicable, .used, .expired: .nothing
+        case .applicable: .nothing
+        case .used: .used
+        case .expired: .expired
         case .applied: .applied
         case .ineligible(_, let progress?): .threshold(progress)
         case .ineligible(_, nil): .reason
@@ -86,6 +157,54 @@ enum PromotionListLook {
     /// The symbol of an offer: before each offer in the list, and before a cart row's offers note.
     static let symbol = "tag"
 
+    /// The day an offer is valid till, such as "31 Dec", in `locale`, `calendar` and `timeZone`: the environment's,
+    /// so the app's moment shows as the day it is where the person is.
+    static func validityStyle(locale: Locale, calendar: Calendar, timeZone: TimeZone) -> Date.FormatStyle {
+        var zoned = calendar
+        zoned.timeZone = timeZone
+        return Date.FormatStyle(locale: locale, calendar: zoned, timeZone: timeZone).day().month(.abbreviated)
+    }
+
+    /// "Valid till 31 Dec": the last day an offer can be used, as the app gives it, written in `style`.
+    static func validTillWords(_ date: Date, style: Date.FormatStyle) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "Valid till \(date, format: style)",
+            bundle: #bundle,
+            comment: """
+                Under an offer on a purchase, such as a coupon or a bank card discount: the last day it can be used, \
+                such as Valid till 31 Dec.
+                """
+        )
+    }
+
+    /// "Used": the badge on an offer the person used already, as far as it may be used. Keyed: an adjective about the
+    /// offer, which other languages may make agree with it.
+    static var usedWords: LocalizedStringResource {
+        LocalizedStringResource(
+            "promotion-list.used",
+            defaultValue: "Used",
+            bundle: #bundle,
+            comment: """
+                A badge on an offer on a purchase, such as a coupon, that the person already used as far as it may be \
+                used. An adjective about the offer.
+                """
+        )
+    }
+
+    /// "Expired": the badge on an offer whose last day to be used has passed. Keyed: an adjective about the offer,
+    /// where a request's or a profile's "Expired" is about them.
+    static var expiredWords: LocalizedStringResource {
+        LocalizedStringResource(
+            "promotion-list.expired",
+            defaultValue: "Expired",
+            bundle: #bundle,
+            comment: """
+                A badge on an offer on a purchase, such as a coupon, whose last day to be used has passed. An \
+                adjective about the offer.
+                """
+        )
+    }
+
     /// "View terms": the button under an offer that shows its terms.
     static var viewTermsWords: LocalizedStringResource {
         LocalizedStringResource(
@@ -97,7 +216,8 @@ enum PromotionListLook {
 }
 
 /// What a list of offers writes to the log, under "ui.promotion-list": Show all, with how many offers it revealed,
-/// and View terms, with the offer's place. Never an offer's words, code or identifier.
+/// View terms, Apply and Remove, with the offer's place, and an Apply that failed, with its place and the error. Never
+/// an offer's words, code or identifier.
 struct PromotionListEvents {
     /// The log category offer lists write under.
     static let category = "ui.promotion-list"
@@ -117,6 +237,21 @@ struct PromotionListEvents {
     /// A person opened the terms of the offer at `index`.
     func termsOpened(index: Int) {
         log.info("termsOpened index=\(index)")
+    }
+
+    /// A person asked to apply the offer at `index`.
+    func applyTapped(index: Int) {
+        log.info("applyTapped index=\(index)")
+    }
+
+    /// A person removed the offer at `index`, in use on the order.
+    func removed(index: Int) {
+        log.info("removed index=\(index)")
+    }
+
+    /// The app couldn't apply the offer at `index`, for `error`.
+    func applyFailed(index: Int, error: any Error) {
+        log.error("applyFailed index=\(index) error=\(error)")
     }
 }
 

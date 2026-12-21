@@ -223,22 +223,53 @@ extension LogCoverageTests {
         }
     }
 
-    /// Shows every offer and opens an offer's terms through the seams Show all and View terms call, and returns what
-    /// they write. A code's copy writes its own.
+    /// Draws offers in the app's text, in a group, with a last day, in use and ended, then shows every offer, opens an
+    /// offer's terms, applies one, which fails, and removes one through the seams Show all, View terms, Apply and
+    /// Remove call, and returns what they write. A code's copy writes its own, and so does the section of offers that
+    /// ended.
     static func drivePromotionList(_ log: Log) -> [Written] {
         let offers = [
-            Promotion(id: appText, title: Text(verbatim: appText), code: appText, terms: Text(verbatim: appText)),
-            Promotion(id: "second", title: Text(verbatim: appText), terms: Text(verbatim: appText))
+            Promotion(
+                id: appText,
+                title: Text(verbatim: appText),
+                code: appText,
+                terms: Text(verbatim: appText),
+                validUntil: Date(timeIntervalSince1970: 1_798_747_200),
+                group: Text(verbatim: appText)
+            ),
+            Promotion(id: "second", title: Text(verbatim: appText), terms: Text(verbatim: appText), status: .applied),
+            Promotion(id: "third", title: Text(verbatim: appText), code: appText, status: .used)
         ]
         _ = Stage(
-            PromotionList(Text(verbatim: appText), promotions: offers, collapsedCount: 1).frame(width: 360).log(log)
+            PromotionList(
+                Text(verbatim: appText),
+                promotions: offers,
+                collapsedCount: 1,
+                endedTitle: Text(verbatim: appText),
+                applyTitle: Text(verbatim: appText),
+                onApply: { _ in },
+                onRemove: { _ in }
+            )
+            .frame(width: 360)
+            .log(log)
         )
         let events = PromotionListEvents(log: log)
         let motion = ResolvedTheme(theme: .solid, settings: .standard).motion
         PromotionListLook.showAll(HeldValue(false).binding, revealing: 1, motion: motion, events: events)
         let opened = HeldValue<Set<Promotion.ID>>([])
         PromotionListLook.openTerms(of: "second", in: offers, opened: opened.binding, motion: motion, events: events)
-        return [Written(.info, "expanded revealing=1"), Written(.info, "termsOpened index=1")]
+        var work = PromotionListWork()
+        _ = PromotionListLook.start(.apply, of: appText, in: offers, work: &work, events: events)
+        work.end(appText, went: false)
+        events.applyFailed(index: 0, error: PromotionApplyFailure.declined)
+        _ = PromotionListLook.start(.remove, of: "second", in: offers, work: &work, events: events)
+        return [
+            Written(.info, "expanded revealing=1"),
+            Written(.info, "termsOpened index=1"),
+            Written(.info, "applyTapped index=0"),
+            Written(.error, "applyFailed index=0 error=PromotionApplyFailure.declined"),
+            Written(.info, "removed index=1")
+        ]
     }
 
     /// Draws a ``SlotPicker`` titled with the app's text whose chosen window, identified with the app's text, is full,
