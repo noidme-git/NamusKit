@@ -98,6 +98,15 @@ struct OrderDetailPageTests {
         }
     }
 
+    /// The return's question said a refund followed, not where it went, as the cancel's question did.
+    @Test("Cancelling and returning each say first where the money goes back to: the way the order was paid for")
+    func refundNotices() {
+        let order = PlacedOrder(.placed, now: Self.now)
+        #expect(order.paidWith == "UPI account")
+        #expect(order.cancelNotice == "What you paid goes back to your UPI account within five days.")
+        #expect(PlacedOrder(.delivered, now: Self.now).returnNotice.contains("refund goes back to your UPI account"))
+    }
+
     @Test("The order cost what checkout charged: the items and delivery, each a line, adding up to the total")
     func cost() {
         let order = PlacedOrder(.shipped, now: Self.now)
@@ -164,7 +173,7 @@ struct OrderDetailPageTests {
 
     @Test("The help that \"Need help?\" opens draws inside a phone's screen, in both directions")
     func help() throws {
-        try PageChecks.expectDraws(OrderHelp())
+        try PageChecks.expectDraws(OrderDetailPage.help)
     }
 
     @Test("VoiceOver reads the page as its template's container, its tracking as a history, and its bar of actions")

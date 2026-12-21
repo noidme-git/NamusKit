@@ -190,12 +190,45 @@ struct ChatThreadTests {
         #expect(!ChatThread(.oneToOne, now: now).isStranger)
     }
 
-    @Test("Under a call made small, its conversation starts no second call; a conversation opened alone can")
-    func oneCallAtATime() {
+    @Test("A conversation holding a call starts no second one, until the person closes the call once it's over")
+    func oneCallAtATime() throws {
         let chat = SampleChats.chat(SampleChats.featured.id, at: now)
-        #expect(ChatThread(chat).canStartCall)
-        #expect(!ChatThread(chat, isInCall: true).canStartCall)
+        var thread = ChatThread(chat)
+        #expect(thread.canStartCall)
+        thread.startCall(hasVideo: false)
+        let call = try #require(thread.call)
+        #expect(call.subject == thread.subject)
+        #expect(!call.hasVideo)
+        #expect(thread.isInCall)
+        #expect(!thread.canStartCall)
+        thread.startCall(hasVideo: true)
+        #expect(thread.call == call, "a second call never takes the place of one going on")
+        thread.call?.press(.end, at: now)
+        #expect(!thread.canStartCall, "over, the call is still the person's to close")
+        thread.call?.press(.close, at: now)
+        #expect(!thread.isInCall)
+        #expect(thread.canStartCall)
+        thread.startCall(hasVideo: true)
+        #expect(thread.call?.hasVideo == true)
         #expect(ChatThread(.group, now: now).canStartCall)
+    }
+
+    @Test("Made small, the call sits over its conversation as the person left it: what they sent, no unread line")
+    func callOverItsConversation() throws {
+        var thread = ChatThread(.oneToOne, now: now)
+        thread.draft = "Calling you now"
+        thread.perform(.send, at: now)
+        thread.startCall(hasVideo: false)
+        thread.call?.isMinimized = true
+        #expect(thread.call?.isMinimized == true)
+        #expect(thread.messages.last?.content == .text("Calling you now"))
+        #expect(thread.messages.contains { $0.id == "m17" }, "the person's own last items stay")
+        #expect(thread.opening == nil)
+        #expect(!thread.rows(in: Calendar(identifier: .gregorian)).contains { $0.id == ChatThread.unreadRow })
+        #expect(!thread.canStartCall)
+        thread.startCall(hasVideo: true)
+        #expect(thread.call?.hasVideo == false, "calls are refused while one is live")
+        #expect(thread.call?.isMinimized == true)
     }
 
     @Test("Each state is shown in its phase; a failed load loads again", arguments: [

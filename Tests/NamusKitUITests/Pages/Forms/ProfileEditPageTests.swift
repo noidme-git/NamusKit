@@ -76,20 +76,21 @@ struct ProfileEditPageTests {
         ])
     }
 
-    @Test("The dialog names each code's region in the reader's language, the code kept left to right in Arabic too")
+    @Test("The dialog lists each code by its flag, its region's name in the reader's language and the code as drawn")
     func callingCodeTitles() throws {
-        let english = SampleCallingCodes.all.map { SampleCallingCodes.title(of: $0, in: Locale(identifier: "en")) }
+        let english = SampleCallingCodes.all.map {
+            SampleCallingCodes.choiceTitle(of: $0, in: Locale(identifier: "en"))
+        }
         #expect(english == [
-            "India \u{2066}+91\u{2069}",
-            "United Arab Emirates \u{2066}+971\u{2069}",
-            "Singapore \u{2066}+65\u{2069}"
+            "🇮🇳 India \u{2066}+91\u{2069}",
+            "🇦🇪 United Arab Emirates \u{2066}+971\u{2069}",
+            "🇸🇬 Singapore \u{2066}+65\u{2069}"
         ])
         let arabic = Locale(identifier: "ar")
         let india = try #require(SampleCallingCodes.all.first)
-        let title = SampleCallingCodes.title(of: india, in: arabic)
         let name = try #require(arabic.localizedString(forRegionCode: "IN"))
-        #expect(title.hasPrefix(name))
-        #expect(title.hasSuffix("\u{2066}+" + 91.formatted(.number.grouping(.never).locale(arabic)) + "\u{2069}"))
+        let digits = 91.formatted(.number.grouping(.never).locale(arabic))
+        #expect(SampleCallingCodes.choiceTitle(of: india, in: arabic) == "🇮🇳 \(name) \u{2066}+\(digits)\u{2069}")
     }
 
     @Test("Interests stop at five: the limit state has all five chosen")

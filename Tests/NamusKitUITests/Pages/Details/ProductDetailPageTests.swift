@@ -3,10 +3,10 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// A product's page: choosing its variants, its size chart, checking delivery to a postal code, its price against its
-/// MRP and the declarations the sample makes, one rating for the header and the breakdown, a product other than the
-/// featured one, its reviews and reporting one, a failed load, the wishlist, what it writes, and its drawing in both
-/// directions.
+/// A product's page: choosing its variants, its size chart, a product sold out, checking delivery to a postal code, its
+/// price against its MRP and the declarations the sample makes, one rating for the header and the breakdown, a product
+/// other than the featured one, its reviews and reporting one, a failed load, the wishlist, what it writes, and its
+/// drawing in both directions.
 @MainActor
 struct ProductDetailPageTests {
     @Test("Adding to the cart before a size and a colour are chosen shows which are missing, and adds nothing")
@@ -188,6 +188,15 @@ struct ProductDetailPageTests {
         choices.ratingFilter = 5
         #expect(choices.unreviewedRating == nil)
         #expect(!choices.shownReviews.isEmpty)
+    }
+
+    /// The breakdown offered no way to write a review, under a line that invited one where there were none yet.
+    @Test("The breakdown offers to write a review, with reviews or none yet", arguments: [
+        ProductDetailState.variants, .noReviews
+    ])
+    func write(state: ProductDetailState) {
+        let reviews = ProductReviews(choices: .constant(ProductDetailChoices(state)), reporting: .constant(nil)) {}
+        #expect(PageChecks.holds("onWrite", in: reviews.body))
     }
 
     @Test("A review reported says so where it shows")

@@ -83,13 +83,15 @@ struct AppLock: Equatable {
     }
 }
 
-/// The lock over the app as it opens: Face ID first, where the device offers it, then the passcode pad, which counts
-/// wrong passcodes, says how many tries are left and waits a minute after five. Once unlocked, the chats take its
-/// place.
+/// The lock over the app as it opens, here over the chats: Face ID first, where the device offers it, then the
+/// passcode pad, which counts wrong passcodes, says how many tries are left and waits a minute after five. While it
+/// shows, it covers the chats, which take nothing a person does, and hides the bar above them; once unlocked, the lock
+/// goes and the chats show as they were.
 ///
-/// It fills the lock template with a ``NumberPad`` that checks the passcode once every digit is in, the template's
-/// Face ID button where the device offers it, and a note under the pad with the tries left. The sample's Face ID is
-/// cancelled as the lock shows, as when people look away, and unlocks when asked again.
+/// It draws the chats, then fills the lock template over them with a ``NumberPad`` that checks the passcode once every
+/// digit is in and takes no digits while an unlock runs, the template's Face ID button where the device offers it,
+/// and a note under the pad with the tries left. The sample's Face ID is cancelled as the lock shows, as when people
+/// look away, and unlocks when asked again.
 struct LockPage: View {
     @State private var lock: AppLock
 
@@ -100,44 +102,23 @@ struct LockPage: View {
     }
 
     var body: some View {
-        if lock.isUnlocked {
+        ZStack {
             InboxPage(state: .gallery)
-        } else if lock.offersBiometrics {
-            LockTemplate { proxy in
-                pad(proxy)
-            } brand: {
-                LockBrand(offersBiometrics: true)
-            } biometrics: {
-                Label(String("Unlock with Face ID"), systemImage: "faceid")
-            } note: { _ in
-                note
-            } unlock: { method in
-                try unlock(with: method)
-            }
-        } else {
-            LockTemplate { proxy in
-                pad(proxy)
-            } brand: {
-                LockBrand(offersBiometrics: false)
-            } note: { _ in
-                note
-            } unlock: { method in
-                try unlock(with: method)
-            }
-        }
-    }
-
-    /// The passcode pad, which asks the lock to check the passcode once every digit is in.
-    private func pad(_ proxy: LockProxy) -> some View {
-        NumberPad(
-            code: $lock.code,
-            length: AppLock.passcode.count,
-            rejections: lock.failures,
-            lockedUntil: lock.lockedUntil
-        )
-        .onChange(of: lock.code) { _, code in
-            if code.count == AppLock.passcode.count {
-                proxy.unlock(with: .passcode)
+                .modifier(UnderTheLock(isLocked: !lock.isUnlocked))
+            if !lock.isUnlocked {
+                LockTemplate { proxy in
+                    LockPad(code: $lock.code, failures: lock.failures, lockedUntil: lock.lockedUntil, proxy: proxy)
+                } brand: {
+                    LockBrand(offersBiometrics: lock.offersBiometrics)
+                } biometrics: {
+                    if lock.offersBiometrics {
+                        Label(String("Unlock with Face ID"), systemImage: "faceid")
+                    }
+                } note: { _ in
+                    note
+                } unlock: { method in
+                    try unlock(with: method)
+                }
             }
         }
     }
@@ -162,6 +143,51 @@ struct LockPage: View {
         case .biometrics:
             try lock.checkBiometrics()
         }
+    }
+}
+
+/// The lock's passcode pad, as the page fills the template's pad with it: it asks the lock to check the passcode once
+/// every digit is in, and takes no digits while an unlock runs, as ``LockProxy/isUnlocking`` asks of a pad.
+struct LockPad: View {
+    /// The digits typed.
+    @Binding var code: String
+    /// How many wrong passcodes the lock counted, which the pad shows as its refusals.
+    let failures: Int
+    /// When the pad takes digits again after too many wrong passcodes; nil while it takes them.
+    let lockedUntil: Date?
+    /// The template's proxy: whether an unlock runs, and the unlock with the passcode.
+    let proxy: LockProxy
+
+    var body: some View {
+        NumberPad(code: $code, length: AppLock.passcode.count, rejections: failures, lockedUntil: lockedUntil)
+            .disabled(proxy.isUnlocking)
+            .onChange(of: code) { _, code in
+                if code.count == AppLock.passcode.count {
+                    proxy.unlock(with: .passcode)
+                }
+            }
+    }
+}
+
+/// The app under the lock while it shows. The template takes every touch and keeps VoiceOver inside it; the app takes
+/// the rest away itself: it's turned off, so a keyboard's focus, Switch Control and Voice Control act on none of it,
+/// and its bar is hidden, so the lock covers the whole screen: the navigation bar on iOS, the window's toolbar on
+/// macOS. Once unlocked, the app takes what people do again and its bar comes back. The gallery's switchers sit outside
+/// the app, under its navigation, and stay.
+struct UnderTheLock: ViewModifier {
+    /// Whether the lock shows over the app.
+    let isLocked: Bool
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content
+            .disabled(isLocked)
+            .toolbarVisibility(isLocked ? .hidden : .automatic, for: .navigationBar)
+        #else
+        content
+            .disabled(isLocked)
+            .toolbarVisibility(isLocked ? .hidden : .automatic, for: .windowToolbar)
+        #endif
     }
 }
 

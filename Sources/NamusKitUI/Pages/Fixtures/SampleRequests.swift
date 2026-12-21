@@ -25,6 +25,17 @@ enum SampleRequestKind: CaseIterable, Equatable {
         case (.horoscope, false): "You asked for their horoscope"
         }
     }
+
+    /// What sending the request is called, in the app's words, wherever it's offered: on the profile's bar or a
+    /// gated section, and on a row whose request ran out, so one act keeps one name.
+    var sendTitle: String {
+        switch self {
+        case .interest: "Send Interest"
+        case .photos: "Request Photos"
+        case .contact: "Request Contact Details"
+        case .horoscope: "Request Horoscope"
+        }
+    }
 }
 
 /// One request between the person using the app and one of the sample's people: who it's with, who made it, what it

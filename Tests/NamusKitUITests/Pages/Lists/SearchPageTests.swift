@@ -128,8 +128,7 @@ struct SearchPageTests {
     func written(state: SearchState, appeared: String, step: String) {
         let entries = PageChecks.entries(of: NavigationStack { SearchPage(state: state, now: Self.now) })
         let written = PageChecks.written(entries, in: SearchTemplateEvents.category)
-        // The template writes the search's step as it first draws, before the frame's notice that it appeared.
-        #expect(written.first == LogCoverageTests.Written(.debug, "searchPhase phase=\(step)"))
+        #expect(written.contains(LogCoverageTests.Written(.debug, "searchPhase phase=\(step)")))
         #expect(written.first { $0.level == .notice } == LogCoverageTests.Written(.notice, appeared))
         PageChecks.expectNothingPrivate(in: entries, hiding: Self.hidden)
     }

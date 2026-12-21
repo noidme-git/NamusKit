@@ -2,7 +2,8 @@ import SwiftUI
 
 /// One item of a conversation in its author's bubble, at its place in its run: what it holds, who wrote it in a group,
 /// what it answers, how far it got and its reactions. A swipe from its leading edge, or VoiceOver's Reply, answers
-/// it; its menu replies, edits the person's own words, and starts selecting; while selecting, a tap ticks it.
+/// it; its menu replies, edits the person's own words, and starts selecting; while selecting, a tap ticks it. A tap on
+/// the person's own reaction takes it back.
 ///
 /// It takes a plain ``ChatEntry`` and compares by it alone, so what the person types, or a change to another item,
 /// leaves it as it is. Everything it does goes to the page through `perform`.
@@ -10,8 +11,6 @@ struct ChatItem: View, Equatable {
     private let entry: ChatEntry
     private let onQuoteTap: (() -> Void)?
     private let perform: (ChatAction) -> Void
-
-    @Environment(\.resolvedTheme) private var theme
 
     /// The row of `entry`, whose quote a tap opens through `onQuoteTap`, and which asks the page through `perform`.
     init(entry: ChatEntry, onQuoteTap: (() -> Void)? = nil, perform: @escaping (ChatAction) -> Void) {
@@ -38,7 +37,7 @@ struct ChatItem: View, Equatable {
             quote: entry.quote,
             reactions: message.reactions,
             onQuoteTap: onQuoteTap,
-            onReactionTap: { perform(.react(id, $0)) },
+            onReactionTap: { perform(.tapReaction(id, $0)) },
             onRetry: message.status == .failed ? { perform(.retry(id)) } : nil,
             content: { ChatItemContent(entry: entry, perform: perform) }
         )
@@ -61,7 +60,6 @@ struct ChatItem: View, Equatable {
             isSelecting: entry.isSelecting,
             isSelected: Binding { entry.isSelected } set: { _ in perform(.toggleSelection(id)) }
         )
-        .padding(.top, entry.run.continuesPrevious ? theme.spacing.xxSmall : theme.spacing.small)
     }
 }
 
@@ -84,13 +82,13 @@ private struct ChatItemContent: View {
                 Text(Self.linked(words, address: link.address))
             }
         case .photo(let image):
-            MediaThumbnail(ImageReference(id: image)) { perform(.open(image)) }
+            MediaThumbnail(ImageReference(id: image)) { perform(.open(id, index: 0)) }
                 .aspectRatio(SampleChats.photoShape, contentMode: .fit)
-        case .viewOncePhoto(let isOpened):
-            MediaThumbnail(nil, viewOnce: isOpened ? .opened : .unopened) { perform(.openViewOnce(id)) }
+        case .viewOncePhoto(_, let isOpened):
+            MediaThumbnail(nil, viewOnce: isOpened ? .opened : .unopened) { perform(.open(id, index: 0)) }
         case .video(let image, let length, let transfer):
             MediaThumbnail(ImageReference(id: image), kind: .video(length: length), transfer: transfer) {
-                perform(.open(image))
+                perform(.open(id, index: 0))
             } onStartTransfer: {
                 perform(.startTransfer(id))
             } onCancelTransfer: {
@@ -100,14 +98,18 @@ private struct ChatItemContent: View {
             }
             .aspectRatio(SampleChats.photoShape, contentMode: .fit)
         case .album(let images):
-            MediaMosaic(images.map { GalleryItem(id: $0, image: ImageReference(id: $0)) }) { index in
-                perform(.open(images.indices.contains(index) ? images[index] : id))
+            MediaMosaic(
+                images.enumerated().map { place, image in
+                    GalleryItem(id: ChatMediaItem.id(of: id, at: place), image: ImageReference(id: image))
+                }
+            ) { index in
+                perform(.open(id, index: index))
             }
         case .voice(let length):
             voice(length: length)
         case .document(let name, let detail, let transfer):
             FileCard(name, detail: Text(verbatim: detail), transfer: transfer) {
-                perform(.open(id))
+                perform(.open(id, index: 0))
             } onStartTransfer: {
                 perform(.startTransfer(id))
             } onCancelTransfer: {
@@ -117,21 +119,21 @@ private struct ChatItemContent: View {
             }
         case .place(let name, let address):
             LocationCard(PlaceSummary(id: id, name: Text(verbatim: name), address: Text(verbatim: address))) {
-                perform(.open(id))
+                perform(.open(id, index: 0))
             }
         case .liveLocation(let until, let updated):
             LocationCard(
                 PlaceSummary(id: id, name: Text(verbatim: entry.author?.title ?? "You")),
                 sharing: .live(until: until, updated: updated)
             ) {
-                perform(.open(id))
+                perform(.open(id, index: 0))
             }
         case .contact(let contactID):
             let contact = SampleChats.contact(contactID)
             SharedContactCard(contact.title, colorSeed: contact.id, relation: contact.isSaved ? .known : .unknown) {
-                perform(.open(id))
+                perform(.open(id, index: 0))
             } onAction: { _ in
-                perform(.open(id))
+                perform(.open(id, index: 0))
             }
         case .poll(let poll):
             PollCard(

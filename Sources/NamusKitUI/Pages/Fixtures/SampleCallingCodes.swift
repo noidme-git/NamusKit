@@ -46,19 +46,19 @@ enum SampleCallingCodes {
         }
     }
 
-    /// `code` as the dialog lists it, in `locale`: the region's name, then its digits after a "+" in the locale's
-    /// numbering, inside a left-to-right isolate (U+2066 to U+2069), so the "+" leads them in a right-to-left
-    /// language too.
-    static func title(of code: CallingCode, in locale: Locale) -> String {
+    /// `code` as the dialog lists it, in `locale`: its flag, the region's name, and the code as the kit draws it
+    /// (``CallingCode/shown(in:)``), such as "🇮🇳 India +91", the "+" before the digits in a right-to-left language
+    /// too.
+    static func choiceTitle(of code: CallingCode, in locale: Locale) -> String {
         let name = locale.localizedString(forRegionCode: code.region.identifier) ?? code.region.identifier
-        let digits = code.number.formatted(.number.grouping(.never).locale(locale))
-        return "\(name) \u{2066}+\(digits)\u{2069}"
+        return [code.flag, name, code.shown(in: locale)].compactMap(\.self).joined(separator: " ")
     }
 
-    /// `number` after `code`, as a line about where a code went says it: "+91 9000000100", inside a left-to-right
-    /// isolate, so it reads the same way in a right-to-left language.
-    static func fullNumber(_ number: String, after code: CallingCode) -> String {
-        "\u{2066}+\(code.number) \(number)\u{2069}"
+    /// `number` after `code`, in `locale`, as a line about where a code went says it, such as "+91 9000000100": the
+    /// code as the kit draws it, then the number, the whole inside a left-to-right isolate (U+2066 to U+2069), so it
+    /// reads the same way in a right-to-left language.
+    static func fullNumber(_ number: String, after code: CallingCode, in locale: Locale) -> String {
+        "\u{2066}\(code.shown(in: locale)) \(number)\u{2069}"
     }
 }
 
@@ -69,7 +69,7 @@ extension View {
     }
 }
 
-/// The samples' dialog of calling codes, each by its region's name and code in the reader's language.
+/// The samples' dialog of calling codes, each by its flag, its region's name and its code in the reader's language.
 private struct SampleCallingCodeDialog: ViewModifier {
     @Binding var isPresented: Bool
     @Binding var selection: CallingCode
@@ -79,7 +79,7 @@ private struct SampleCallingCodeDialog: ViewModifier {
     func body(content: Content) -> some View {
         content.confirmationDialog(String("Country code"), isPresented: $isPresented, titleVisibility: .visible) {
             ForEach(SampleCallingCodes.all, id: \.self) { code in
-                Button(SampleCallingCodes.title(of: code, in: locale)) {
+                Button(SampleCallingCodes.choiceTitle(of: code, in: locale)) {
                     selection = code
                 }
             }

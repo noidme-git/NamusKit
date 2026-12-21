@@ -22,11 +22,11 @@ enum OrderDetailState: PageState {
 ///
 /// It fills the detail template with a ``ShipmentTimeline`` whose heading says when the order arrives, arrived or what
 /// happened instead, with the items' photos, a problem at the door where a delivery failed, and "Need help?", which
-/// opens the app's help; the items as ``ListRow``s with their quantity and price, as checkout's review shows them; the
+/// opens the app's help, a stand-in here; the items, each an ``OrderItemRow`` as checkout's review shows them; the
 /// ``AddressCard`` it goes to; and a ``PriceBreakdown`` of what checkout charged, every fee a line of its own. Its
 /// ``ActionBar`` offers what the order allows: cancelling, until it ships, and returning the items, for a week after
-/// delivery, the last day said beside the button. Each asks first and says what happens to the money. A real return
-/// asks which items and why, on its own steps; the sample returns them all.
+/// delivery, the last day said beside the button. Each asks first and says where the money goes back to. A real
+/// return asks which items and why, on its own steps; the sample returns them all.
 struct OrderDetailPage: View {
     @State private var order: PlacedOrder
     @State private var isConfirmingCancel = false
@@ -50,11 +50,7 @@ struct OrderDetailPage: View {
             }
             Section {
                 ForEach(order.contents.items) { item in
-                    ListRow(
-                        Text(verbatim: item.product.name),
-                        subtitle: Text(verbatim: "Quantity \(item.quantity)"),
-                        trailing: { PriceText(SampleShop.rupees(item.product.price * Decimal(item.quantity))) }
-                    )
+                    OrderItemRow(item: item)
                 }
             } header: {
                 Text(verbatim: "Items")
@@ -106,7 +102,7 @@ struct OrderDetailPage: View {
             }
             Button(String("Keep Order"), role: .cancel) {}
         } message: {
-            Text(verbatim: "What you paid goes back to your \(order.paidWith) within five days.")
+            Text(verbatim: order.cancelNotice)
         }
         .confirmationDialog(
             Text(verbatim: "Return all items?"),
@@ -118,11 +114,21 @@ struct OrderDetailPage: View {
             }
             Button(String("Keep Items"), role: .cancel) {}
         } message: {
-            Text(verbatim: "A courier collects them from your door tomorrow. Your refund follows once they reach us.")
+            Text(verbatim: order.returnNotice)
         }
         .sheet(isPresented: $isShowingHelp) {
-            OrderHelp()
+            Self.help
         }
+    }
+
+    /// The app's help with an order, which stays in the app: who answers, and when.
+    static var help: StandInSheet {
+        StandInSheet(
+            title: "Help with this order",
+            heading: "We're here to help",
+            systemImage: "questionmark.bubble",
+            message: "Our team answers questions about orders every day, from 8 am to 10 pm."
+        )
     }
 
     /// The tracking's heading, its date as the reader's locale writes it.
@@ -168,26 +174,17 @@ private struct OrderDetailHeader: View {
     }
 }
 
-/// A stand-in for the app's help with an order, which stays in the app: who answers, and when, and a way out.
-struct OrderHelp: View {
-    @Environment(\.dismiss) private var dismiss
+/// One item of an order, as checkout's review and the order's page list it: the product's name, how many, and what
+/// they cost together.
+struct OrderItemRow: View {
+    let item: CartContents.Item
 
     var body: some View {
-        NavigationStack {
-            EmptyState(
-                Text(verbatim: "We're here to help"),
-                systemImage: "questionmark.bubble",
-                description: Text(verbatim: "Our team answers questions about orders every day, from 8 am to 10 pm.")
-            )
-            .navigationTitle(Text(verbatim: "Help with this order"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(String("Close")) {
-                        dismiss()
-                    }
-                }
-            }
-        }
+        ListRow(
+            Text(verbatim: item.product.name),
+            subtitle: Text(verbatim: "Quantity \(item.quantity)"),
+            trailing: { PriceText(SampleShop.rupees(item.total)) }
+        )
     }
 }
 

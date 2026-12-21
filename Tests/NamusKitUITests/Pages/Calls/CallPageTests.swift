@@ -4,14 +4,15 @@ import Testing
 @testable import NamusKitUI
 
 /// A call's screen: each state's phase, controls and status; answering, declining, ending, calling again and closing;
-/// the toggles; a group of four; a weak link; the call made small; a call from a conversation; what it writes, and its
-/// drawing in both directions and at the largest text size.
+/// the toggles; a group of four; a weak link; when it can be made small, and leaving its screen; the call made small
+/// over its conversation; a call from a conversation; what it writes, and its drawing in both directions and at the
+/// largest text size.
 @MainActor
 struct CallPageTests {
     private let now = SampleChats.moment
 
     @Test("Each state is the call in its phase", arguments: [
-        (CallState.incoming, CallPhase.incoming),
+        (CallPageState.incoming, CallPhase.incoming),
         (.ringing, .outgoing),
         (.connectedVoice, .connected),
         (.video, .connected),
@@ -21,7 +22,7 @@ struct CallPageTests {
         (.minimized, .connected),
         (.ended, .ended)
     ])
-    func phases(state: CallState, phase: CallPhase) {
+    func phases(state: CallPageState, phase: CallPhase) {
         #expect(OngoingCall(state, now: now).phase == phase)
     }
 
@@ -107,7 +108,7 @@ struct CallPageTests {
         #expect(OngoingCall(.video, now: now).notice == nil)
     }
 
-    @Test("Made small, the call shows as a bar; ending it from the bar shows the call ended")
+    @Test("Made small, the call shows as a bar; ending it from the bar shows the call ended, full size")
     func minimized() {
         var call = OngoingCall(.minimized, now: now)
         #expect(call.isMinimized)
@@ -116,12 +117,38 @@ struct CallPageTests {
         #expect(call.phase == .ended)
     }
 
-    @Test("Made small, the call sits over its own conversation, or a new one with someone the person hasn't written to")
-    func conversationUnderTheBar() {
-        #expect(OngoingCall(.minimized, now: now).conversation(at: now).id == SampleChats.featured.id)
-        let farhan = OngoingCall(.ringing, now: now).conversation(at: now)
-        #expect(farhan.subject == .person(SampleChats.contact("c102")))
-        #expect(farhan.messages.isEmpty)
+    @Test("A call can be made small while it goes on and is full size; not while it rings here, nor once it's over")
+    func minimizing() {
+        #expect(!OngoingCall(.incoming, now: now).canMinimize)
+        #expect(!OngoingCall(.ended, now: now).canMinimize)
+        #expect(!OngoingCall(.minimized, now: now).canMinimize, "it's small already")
+        #expect(OngoingCall(.ringing, now: now).canMinimize)
+        #expect(OngoingCall(.connectedVoice, now: now).canMinimize)
+        #expect(OngoingCall(.reconnecting, now: now).canMinimize)
+    }
+
+    @Test("Leaving the screen another way than its controls makes a live call small, and closes one that's over")
+    func leaving() {
+        var live = OngoingCall(.connectedVoice, now: now)
+        #expect(live.showsScreen)
+        live.leave()
+        #expect(live.isMinimized)
+        #expect(live.isLive, "leaving never ends the call")
+        #expect(!live.showsScreen)
+        var over = OngoingCall(.ended, now: now)
+        over.leave()
+        #expect(over.isClosed)
+        #expect(!over.showsScreen)
+    }
+
+    @Test("The minimized state is the conversation the call was started from, holding the call made small")
+    func minimizedState() {
+        let entries = PageChecks.entries(of: NavigationStack { CallPage(state: .minimized, now: now) })
+        #expect(PageChecks.written(entries, in: OngoingBarEvents.category).first
+            == LogCoverageTests.Written(.notice, "appeared time=running stop=true"))
+        #expect(PageChecks.written(entries, in: ConversationTemplateEvents.category)
+            .contains(LogCoverageTests.Written(.notice, "appeared phase=loaded")))
+        #expect(PageChecks.written(entries, in: CallTemplateEvents.category).isEmpty, "no call screen under the bar")
     }
 
     @Test("A call from a conversation rings the person, or everyone in the group, with video where asked")
@@ -135,24 +162,34 @@ struct CallPageTests {
         #expect(group.others.count == 4)
     }
 
-    @Test("Each state writes its phase, and nothing written carries who's on the call", arguments: [
-        (CallState.incoming, "callPhase phase=incoming"),
-        (.ringing, "callPhase phase=outgoing"),
-        (.connectedVoice, "callPhase phase=connected"),
-        (.group, "callPhase phase=connected"),
-        (.reconnecting, "callPhase phase=reconnecting"),
-        (.minimized, "callPhase phase=connected"),
-        (.ended, "callPhase phase=ended")
-    ])
-    func states(state: CallState, phase: String) {
+    @Test(
+        "Each state writes its phase, or its bar made small, and nothing written carries who's on the call",
+        arguments: CallPageState.allCases
+    )
+    func states(state: CallPageState) {
         let entries = PageChecks.entries(of: NavigationStack { CallPage(state: state, now: now) })
-        let written = PageChecks.written(entries, in: CallTemplateEvents.category)
-        #expect(written.contains(LogCoverageTests.Written(.notice, phase)))
+        let (category, line) = Self.written(by: state)
+        #expect(PageChecks.written(entries, in: category).contains(LogCoverageTests.Written(.notice, line)))
         PageChecks.expectNothingPrivate(in: entries, hiding: PageChecks.chatWords)
     }
 
-    @Test("Each state draws inside a phone's screen, left to right and right to left", arguments: CallState.allCases)
-    func draws(state: CallState) throws {
+    /// What each state writes as it shows: the call's phase, or, made small, its bar over the conversation.
+    private static func written(by state: CallPageState) -> (category: String, line: String) {
+        switch state {
+        case .incoming: (CallTemplateEvents.category, "callPhase phase=incoming")
+        case .ringing: (CallTemplateEvents.category, "callPhase phase=outgoing")
+        case .connectedVoice, .video, .group, .videoPaused: (CallTemplateEvents.category, "callPhase phase=connected")
+        case .reconnecting: (CallTemplateEvents.category, "callPhase phase=reconnecting")
+        case .ended: (CallTemplateEvents.category, "callPhase phase=ended")
+        case .minimized: (OngoingBarEvents.category, "appeared time=running stop=true")
+        }
+    }
+
+    @Test(
+        "Each state draws inside a phone's screen, left to right and right to left",
+        arguments: CallPageState.allCases
+    )
+    func draws(state: CallPageState) throws {
         try PageChecks.expectDraws(CallPage(state: state, now: now))
     }
 
