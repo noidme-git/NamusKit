@@ -5,10 +5,14 @@ import Testing
 @testable import NamusKitUI
 
 /// The lock over the app: what each state opens with, the passcode that unlocks and the wrong ones it counts, the
-/// minute's wait after five, the sample's Face ID, what each state writes (never the passcode or a digit typed), and
-/// its drawing in both directions and at the largest text size.
+/// minute's wait after five, the sample's Face ID, the chats it covers, which take nothing while it shows and show as
+/// they were once unlocked, its pad turned off while an unlock runs, what each state writes (never the passcode or a
+/// digit typed), and its drawing in both directions and at the largest text size. The drawn states are drawn now, on
+/// the real clock the pad reads: a lockout's minute outlasts a drawing.
 @MainActor
 struct LockPageTests {
+    typealias Written = LogCoverageTests.Written
+
     private static let now = SampleChats.moment
 
     /// What a log must never hold: the passcode, and the digits typed.
@@ -65,35 +69,122 @@ struct LockPageTests {
         #expect(lock.isUnlocked)
     }
 
-    @Test("Each state locks as it's drawn, and nothing written carries the passcode or a digit",
+    @Test("Each state locks as it's drawn, its pad waiting only once locked out, and nothing written holds a digit",
           arguments: LockState.allCases)
     func written(state: LockState) {
-        let entries = PageChecks.entries(of: NavigationStack { LockPage(state: state, now: Self.now) })
+        let entries = PageChecks.entries(of: NavigationStack { LockPage(state: state, now: .now) })
         let written = PageChecks.written(entries, in: LockTemplateEvents.category)
         #expect(Array(written.prefix(2)) == [
-            LogCoverageTests.Written(.notice, "appeared phase=loaded"),
-            LogCoverageTests.Written(.notice, "locked")
+            Written(.notice, "appeared phase=loaded"),
+            Written(.notice, "locked")
         ])
+        let pad = PageChecks.written(entries, in: NumberPadEvents.category)
+        #expect(pad.contains(Written(.debug, "lockChanged isLocked=true")) == (state == .lockedOut))
         PageChecks.expectNothingPrivate(in: entries, hiding: Self.hidden)
+    }
+
+    @Test("While it shows, the lock is drawn over the chats, which are there under it", arguments: LockState.allCases)
+    func overTheChats(state: LockState) {
+        let entries = PageChecks.entries(of: NavigationStack { LockPage(state: state, now: .now) })
+        let chats = PageChecks.written(entries, in: ListTemplateEvents.category)
+        #expect(chats.contains(Written(.notice, "appeared phase=loaded")))
+        #expect(PageChecks.written(entries, in: LockTemplateEvents.category).contains(Written(.notice, "locked")))
+    }
+
+    /// A view as the tests see it: red while it takes what people do, blue once something around it turns it off.
+    private struct EnabledProbe: View {
+        @Environment(\.isEnabled) private var isEnabled
+
+        var body: some View {
+            ComponentDirection.probe(isEnabled ? ComponentDirection.red : ComponentDirection.blue)
+        }
+    }
+
+    @Test("While it shows, the chats under it take nothing people do; once it's unlocked, they take it again")
+    func underTheLock() throws {
+        let page = LockPage(state: .passcode, now: .now).body
+        #expect(PageChecks.stored(UnderTheLock.self, in: page).map(\.isLocked) == [true])
+        for isLocked in [true, false] {
+            let probe = EnabledProbe().modifier(UnderTheLock(isLocked: isLocked)).frame(width: 60, height: 30)
+            let pixels = try ComponentDirection.draw(probe, in: .solid, direction: .leftToRight)
+            #expect((pixels.centreColumn(of: ComponentDirection.blue) != nil) == isLocked)
+            #expect((pixels.centreColumn(of: ComponentDirection.red) != nil) == !isLocked)
+        }
+    }
+
+    @Test("Once Face ID unlocks, the lock goes and the chats under it show as they were, drawn since the lock showed")
+    func unlocking() async throws {
+        let log = ComponentLog()
+        func page(_ phase: ScenePhase) -> some View {
+            NavigationStack { LockPage(state: .biometrics, now: .now) }
+                .frame(width: PageChecks.width, height: PageChecks.height)
+                .environment(\.scenePhase, phase)
+                .log(log.log)
+        }
+        let stage = Stage(page(.background))
+        func move(to phase: ScenePhase) async {
+            stage.show(page(phase))
+            await settle()
+            stage.show(page(phase))
+            await settle()
+        }
+        // Asked as the app turns active, the sample's Face ID is cancelled; asked again on coming back, it unlocks.
+        await move(to: .active)
+        await move(to: .background)
+        await move(to: .active)
+        let lock = PageChecks.written(log.sink.entries, in: LockTemplateEvents.category)
+        #expect(lock.contains(Written(.info, "unlocked method=biometrics")))
+        #expect(lock.last == Written(.notice, "disappeared"))
+        let chats = PageChecks.written(log.sink.entries, in: ListTemplateEvents.category).filter { $0.level == .notice }
+        #expect(chats == [Written(.notice, "appeared phase=loaded")], "drawn once, and never taken away")
+        let appeared = try #require(log.sink.entries.firstIndex {
+            $0.category == ListTemplateEvents.category && $0.message == "appeared phase=loaded"
+        })
+        let unlocked = try #require(log.sink.entries.firstIndex {
+            $0.category == LockTemplateEvents.category && $0.message == "unlocked method=biometrics"
+        })
+        #expect(appeared < unlocked, "the chats were under the lock before it unlocked")
+    }
+
+    @Test("While an unlock runs, the pad takes no digits: it's drawn turned off, as a pad that takes none is")
+    func padWhileUnlocking() throws {
+        func pad(isUnlocking: Bool) -> some View {
+            LockPad(
+                code: .constant(""),
+                failures: 0,
+                lockedUntil: nil,
+                proxy: LockProxy(isUnlocking: isUnlocking, failedAttempts: 0) { _ in }
+            )
+            .frame(width: PageChecks.width, height: PageChecks.height)
+        }
+        let checking = try ComponentDirection.draw(pad(isUnlocking: true), in: .solid, direction: .leftToRight)
+        let turnedOff = try ComponentDirection.draw(
+            pad(isUnlocking: false).disabled(true),
+            in: .solid,
+            direction: .leftToRight
+        )
+        let taking = try ComponentDirection.draw(pad(isUnlocking: false), in: .solid, direction: .leftToRight)
+        #expect(checking.matches(turnedOff))
+        #expect(!checking.matches(taking))
     }
 
     @Test("Each state draws inside a phone's screen, left to right and right to left", arguments: LockState.allCases)
     func draws(state: LockState) throws {
-        try PageChecks.expectDraws(LockPage(state: state, now: Self.now))
+        try PageChecks.expectDraws(LockPage(state: state, now: .now))
     }
 
     @Test("At the largest text size the lock still draws inside a phone's screen, in both directions",
-          arguments: [LockState.biometrics, .wrongPasscode])
+          arguments: [LockState.biometrics, .wrongPasscode, .lockedOut])
     func largestText(state: LockState) throws {
         try PageChecks.expectDraws(
-            LockPage(state: state, now: Self.now).environment(\.dynamicTypeSize, .accessibility5)
+            LockPage(state: state, now: .now).environment(\.dynamicTypeSize, .accessibility5)
         )
     }
 
-    @Test("VoiceOver reads the lock as a modal container, so it never reaches the app behind it")
+    @Test("The lock is read as a modal container over the chats")
     func accessibility() {
         let applied = AppliedAccessibilityReading.values(
-            in: LockPage(state: .biometrics, now: Self.now).frame(width: PageChecks.width, height: PageChecks.height)
+            in: LockPage(state: .biometrics, now: .now).frame(width: PageChecks.width, height: PageChecks.height)
         )
         #expect(applied.contains(TemplateFrameLook.frame))
         #expect(applied.contains(LockTemplateLook.cover))
