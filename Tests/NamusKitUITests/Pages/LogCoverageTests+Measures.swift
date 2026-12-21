@@ -50,6 +50,7 @@ extension LogCoverageTests {
     static func settingDuty(of sample: SettingSample) -> Duty {
         switch sample {
         case .themePicker, .themePickerDark: .writes(.themePicker)
+        case .themePickerSurfaces: .writes(.themePicker)
         }
     }
 

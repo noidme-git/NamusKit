@@ -178,6 +178,11 @@ extension AccessibilityCoverageTests {
                 name: ThemePickerLook.choiceAccessibility(.highContrast, isSelected: true),
                 target: ButtonChromeLook.labelAccessibility
             )
+        case .themePickerSurfaces:
+            .control(
+                name: ThemePickerLook.choiceAccessibility(.solid, isSelected: true),
+                target: ButtonChromeLook.labelAccessibility
+            )
         }
     }
 
