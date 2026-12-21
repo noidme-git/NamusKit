@@ -12,6 +12,7 @@ struct ButtonLoadingTests {
         case primary
         case secondary
         case floating
+        case floatingTinted
     }
 
     /// A button in `style`, with `label`, working on its action while `isLoading`.
@@ -22,6 +23,27 @@ struct ButtonLoadingTests {
         case .primary: button.buttonStyle(.primary).buttonLoading(isLoading)
         case .secondary: button.buttonStyle(.secondary).buttonLoading(isLoading)
         case .floating: button.buttonStyle(.floating).buttonLoading(isLoading)
+        case .floatingTinted: button.buttonStyle(.floating(tint: .accent)).buttonLoading(isLoading)
+        }
+    }
+
+    /// The colour `style` draws its label in, in `palette`, enabled: the tone's content colour on a fill, its text
+    /// colour on its quiet surface, and the primary text on a floating surface of the solid theme's own.
+    static func labelColour(_ style: Style, in palette: Palette<SRGBColor>) -> SRGBColor {
+        switch style {
+        case .primary, .floatingTinted: palette.accent.onFill
+        case .secondary: palette.accent.text
+        case .floating: palette.primaryText
+        }
+    }
+
+    /// A label whose words are squares drawn in the tint where they are, the colour a loading button's spinner takes,
+    /// beside a symbol.
+    static func tintProbe() -> some View {
+        Label {
+            Text(verbatim: "■■■").foregroundStyle(.tint)
+        } icon: {
+            Image(systemName: "location.fill")
         }
     }
 
@@ -65,6 +87,50 @@ struct ButtonLoadingTests {
             in: Button(String("Use my current location")) {}.buttonStyle(.secondary).buttonLoading(false)
         )
         #expect(!idle.contains(busy))
+    }
+
+    /// Every view the kit hides from VoiceOver is hidden through `viewAccessibility(_:)`
+    /// (``ViewAccessibilitySourceTests``), so the hidden values a button applies are all VoiceOver skips of it. The
+    /// label's unseen copy, which keeps its room, was hidden too, so a label of words alone left the button with no
+    /// name while it loaded.
+    @Test(
+        "While loading, VoiceOver skips only the spinner: a label of words alone stays the button's name",
+        arguments: Style.allCases
+    )
+    func wordsStayReadable(style: Style) {
+        func hidden(isLoading: Bool) -> Int {
+            let button = Self.button(style, isLoading: isLoading) { Text(verbatim: "Use my current location") }
+            return AppliedAccessibilityReading.values(in: button).filter(\.isHidden).count
+        }
+        #expect(hidden(isLoading: false) == 0)
+        #expect(hidden(isLoading: true) == 1, "the spinner, and not the words")
+    }
+
+    /// The floating style left the spinner the system's grey, which shows at well under 3:1 on an accent fill.
+    @Test(
+        "While loading, the spinner takes the colour the style draws its label in, so it reads on the button",
+        arguments: Style.allCases
+    )
+    func spinnerColour(style: Style) throws {
+        let palette = Theme.solid.palette(for: .light)
+        let loading = try Self.draw(Self.button(style, isLoading: true, label: Self.tintProbe))
+        #expect(!loading.rows(showing: Self.labelColour(style, in: palette)).isEmpty)
+    }
+
+    @Test(
+        "An icon-only label stays icon-only while it loads: its words don't show, and it keeps its size",
+        arguments: Style.allCases
+    )
+    func iconOnlyStaysIconOnly(style: Style) throws {
+        func button(isLoading: Bool) -> some View {
+            Self.button(style, isLoading: isLoading, label: Self.labelled).labelStyle(.iconOnly)
+        }
+        let idle = try Self.draw(button(isLoading: false))
+        let loading = try Self.draw(button(isLoading: true))
+        #expect(idle.rows(showing: ComponentDirection.red).isEmpty, "the symbol alone while idle")
+        #expect(loading.rows(showing: ComponentDirection.red).isEmpty, "the spinner alone while it loads")
+        #expect(loading.width == idle.width)
+        #expect(loading.height == idle.height)
     }
 
     @Test("In progress is announced once, as loading starts: not again while it lasts, nor as it ends")

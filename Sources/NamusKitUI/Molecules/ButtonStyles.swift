@@ -202,7 +202,7 @@ struct SolidButtonChrome: View {
         let tone = ButtonColors.tone(tone, role: configuration.role)
         // A loading button takes no taps, but keeps the look of one that can be tapped.
         let colors = ButtonColors.colors(emphasis, tone: tone, isEnabled: isEnabled || isLoading, in: theme.palette)
-        ButtonBusyLabel(content: configuration.label, spinnerTint: colors.label)
+        ButtonBusyLabel(content: configuration.label, spinnerTint: AnyShapeStyle(colors.label))
             .textLook(.controlLabel(metrics.textStyle))
             .multilineTextAlignment(.center)
             .foregroundStyle(colors.label)
@@ -218,8 +218,8 @@ struct SolidButtonChrome: View {
 
 /// A button on a floating surface: the surface the theme gives its backdrop's role, interactive, in the theme's button
 /// shape unless the style gives one. The surface colours the label for what it draws, from the button's role and
-/// state. Pressed, it dims, and settles as a solid button does unless the surface is Liquid Glass, which answers the
-/// press itself.
+/// state, and a loading button's spinner takes the same colour. Pressed, it dims, and settles as a solid button does
+/// unless the surface is Liquid Glass, which answers the press itself.
 struct FloatingButtonChrome: View {
     let configuration: ButtonStyleConfiguration
     let backdrop: FloatingButtonStyle.Backdrop
@@ -235,20 +235,20 @@ struct FloatingButtonChrome: View {
     var body: some View {
         let metrics = ButtonMetrics(controlSize, sizes: theme.sizes)
         let shape = shape ?? theme.corners.button
-        ButtonBusyLabel(content: configuration.label, spinnerTint: nil)
+        // A loading button takes no taps, but keeps the look of one that can be tapped.
+        let surface = SurfaceRequest(
+            role: backdrop.role,
+            tint: tint,
+            isInteractive: true,
+            content: SurfaceContent(role: configuration.role, isEnabled: isEnabled || isLoading)
+        )
+        let labelColour = SurfaceLook(surface, in: theme).foreground.shapeStyle
+        ButtonBusyLabel(content: configuration.label, spinnerTint: labelColour)
             .textLook(.controlLabel(metrics.textStyle))
             .multilineTextAlignment(.center)
             .padding(.vertical, metrics.padding.vertical)
             .padding(.horizontal, metrics.horizontalPadding(in: shape))
-            .surface(
-                SurfaceRequest(
-                    role: backdrop.role,
-                    tint: tint,
-                    isInteractive: true,
-                    content: SurfaceContent(role: configuration.role, isEnabled: isEnabled || isLoading)
-                ),
-                in: shape
-            )
+            .surface(surface, in: shape)
             .focusRing(isFocused: isFocused, in: shape)
             .viewAccessibility(ButtonChromeLook.labelAccessibility)
             .pressResponse(isPressed: configuration.isPressed, settles: !theme.drawsGlass(for: backdrop.role))

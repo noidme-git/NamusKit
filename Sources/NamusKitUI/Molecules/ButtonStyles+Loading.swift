@@ -16,14 +16,15 @@ extension View {
     /// ``FloatingButtonStyle``. A `Label`'s words stay where they were, beside the spinner, and keep their size; a
     /// label without a symbol, such as words alone, waits behind the spinner, which keeps its room. The button keeps
     /// its width and its look, as one people can tap, so nothing around it moves; a button that's disabled as well
-    /// shows as loading. While loading, a `Label` shows its title and symbol side by side, as a button's label does,
-    /// whatever label style is set: give an icon-only button an `Image`, which the spinner replaces whole.
+    /// shows as loading. A `Label` keeps the label style set around the button: an icon-only one shows the spinner
+    /// alone, in its symbol's room.
     ///
-    /// VoiceOver reads the button by its own label, as before, with "In progress" as its value while it loads, and
-    /// hears "In progress" once as loading starts; it isn't announced again while it lasts, nor as it ends. The
-    /// spinner moves as the system's does. It writes nothing to the log: the button's action writes what it does.
+    /// VoiceOver reads the button by its own label, as before, words alone included, with "In progress" as its value
+    /// while it loads, and hears "In progress" once as loading starts; it isn't announced again while it lasts, nor as
+    /// it ends. The spinner moves as the system's does. It writes nothing to the log: the button's action writes what
+    /// it does.
     ///
-    /// - Made of: the system's spinner, in the label's colour on the solid styles.
+    /// - Made of: the system's spinner, in the colour the style draws the label in.
     /// - Used by: an app's buttons whose action takes a moment, such as finding the current location.
     public func buttonLoading(_ isLoading: Bool) -> some View {
         modifier(ButtonLoadingModifier(isLoading: isLoading))
@@ -66,10 +67,13 @@ private struct ButtonLoadingModifier: ViewModifier {
 
 /// A kit button's label, as `buttonLoading(_:)` asks: as it is while idle; while loading, a `Label`'s symbol gives way
 /// to a spinner and its words stay, and any other label waits behind a spinner, keeping its room.
+///
+/// VoiceOver reads one copy of the label, so the button keeps its name: the one laid out unseen, which keeps the
+/// label's room. The copy drawn over it and the spinner are hidden from it.
 struct ButtonBusyLabel<Content: View>: View {
     let content: Content
-    /// The spinner's colour: the label's, or the system's where it's nil.
-    let spinnerTint: Color?
+    /// The spinner's colour: the one the style draws the label in, so it reads on the button as the words do.
+    let spinnerTint: AnyShapeStyle
 
     @Environment(\.isButtonLoading) private var isLoading
 
@@ -80,10 +84,11 @@ struct ButtonBusyLabel<Content: View>: View {
             content
                 .labelStyle(ButtonBusyLabelStyle())
                 .opacity(0)
-                .accessibilityHidden(true)
                 .overlayPreferenceValue(ButtonBusySymbolKey.self) { hasSymbol in
                     if hasSymbol {
-                        content.labelStyle(ButtonBusyLabelStyle())
+                        content
+                            .labelStyle(ButtonBusyLabelStyle())
+                            .viewAccessibility(.hidden)
                     } else {
                         ButtonSpinner()
                     }
@@ -95,7 +100,8 @@ struct ButtonBusyLabel<Content: View>: View {
     }
 }
 
-/// A `Label` in a loading button: its title and, in its symbol's place and room, a spinner.
+/// A `Label` in a loading button: its title and, in its symbol's place and room, a spinner, laid out by the label style
+/// set around the button, so an icon-only label stays icon-only.
 private struct ButtonBusyLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         Label {
@@ -105,7 +111,6 @@ private struct ButtonBusyLabelStyle: LabelStyle {
                 .opacity(0)
                 .overlay { ButtonSpinner() }
         }
-        .labelStyle(.titleAndIcon)
         .preference(key: ButtonBusySymbolKey.self, value: true)
     }
 }
@@ -125,6 +130,6 @@ private struct ButtonSpinner: View {
     var body: some View {
         ProgressView()
             .controlSize(.small)
-            .accessibilityHidden(true)
+            .viewAccessibility(.hidden)
     }
 }
