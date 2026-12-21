@@ -11,6 +11,7 @@ enum InputSample: String, CaseIterable {
     case rangeSliderSingle
     case chipGroup
     case chipGroupScrolling
+    case chipGroupMarked
     case filterToken
     case sortMenu
     case pollOptionRow
@@ -90,6 +91,9 @@ struct InputSampleView: View {
                 layout: .scrolling
             )
             .frame(width: Self.rowWidth)
+        case .chipGroupMarked:
+            ChipGroup(Text(verbatim: "Topics"), options: Self.topics, selection: .constant(["Battery"]))
+                .frame(width: Self.rowWidth)
         case .filterToken:
             FilterToken(Text(verbatim: "Red"), id: "colour.red") {}
         case .sortMenu:
@@ -306,6 +310,30 @@ struct InputSampleView: View {
 }
 
 extension InputSampleView {
+    /// A product's review topics, each marked with what reviewers felt about it but the last.
+    static let topics = [
+        topic("Battery", count: 128, symbol: "hand.thumbsup.fill", tone: .success, feeling: "Mostly positive"),
+        topic("Camera", count: 64, symbol: "hand.raised.fill", tone: .warning, feeling: "Mixed"),
+        topic("Heating", count: 21, symbol: "hand.thumbsdown.fill", tone: .danger, feeling: "Mostly negative"),
+        FilterFacet.Option(id: "Design", title: Text(verbatim: "Design"), count: 40)
+    ]
+
+    /// A review topic called `title`, marked with what reviewers felt about it: `symbol` in `tone`, read as `feeling`.
+    private static func topic(
+        _ title: String,
+        count: Int,
+        symbol: String,
+        tone: Tone,
+        feeling: String
+    ) -> FilterFacet.Option {
+        FilterFacet.Option(
+            id: title,
+            title: Text(verbatim: title),
+            count: count,
+            mark: FilterFacet.OptionMark(systemImage: symbol, tone: tone, accessibilityLabel: Text(verbatim: feeling))
+        )
+    }
+
     /// A form of preferences over the rating and the price, with the rating a must.
     static var preferenceForm: some View {
         PreferenceForm(

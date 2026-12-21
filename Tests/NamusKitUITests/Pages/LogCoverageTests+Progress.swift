@@ -203,6 +203,8 @@ extension LogCoverageTests {
             .writes(.rangeSlider)
         case .chipGroup, .chipGroupScrolling:
             .writes(.chipGroup)
+        case .chipGroupMarked:
+            .writes(.chipGroup)
         case .filterToken:
             .writes(.filterToken)
         case .sortMenu:
@@ -342,6 +344,14 @@ extension LogCoverageTests {
         }
         let stage = Stage(group(["Jazz"]))
         stage.show(group(["Jazz", "Travel"]))
+        // An option the app marks draws its mark, and writes nothing of it.
+        let mark = FilterFacet.OptionMark(
+            systemImage: appText,
+            tone: .success,
+            accessibilityLabel: Text(verbatim: appText)
+        )
+        let marked = [FilterFacet.Option(id: "Marked", title: Text(verbatim: appText), mark: mark)]
+        _ = Stage(ChipGroup(appText, options: marked, selection: .constant(Set<String>())).log(log))
         // Each chip is a system toggle, which nothing off screen can toggle: its binding sets the selection through
         // toggleChip, run here as the binding runs it.
         let chosen = HeldValue<Set<String>>(["Jazz", "Travel"])

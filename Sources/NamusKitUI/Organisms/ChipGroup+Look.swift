@@ -7,16 +7,28 @@ enum ChipGroupLook {
         ViewAccessibility(element: .container, label: .words(.given(title)))
     }
 
-    /// What VoiceOver hears of a chip besides its title, as a toggle: "Unavailable" as its value where its option can't
-    /// be had now, as a swatch picker's colour that can't be had reads; nothing more otherwise. A chip that shows its
-    /// option's count reads it after the title, "Navy, 12", so Voice Control answers to `countedTitle`, the title
-    /// alone, as people say it. One value either way, so a chip keeps its identity, and VoiceOver's focus, as its
-    /// option comes and goes.
-    static func chipAccessibility(isUnavailable: Bool, countedTitle: Text? = nil) -> ViewAccessibility {
+    /// What VoiceOver hears of a chip besides its title, as a toggle: the app's words for its option's `mark`, then
+    /// "Unavailable" where its option can't be had now, as a swatch picker's colour that can't be had reads, as its
+    /// value; nothing more otherwise. A chip that shows its option's count reads it after the title, "Navy, 12", so
+    /// Voice Control answers to `countedTitle`, the title alone, as people say it. One value either way, so a chip
+    /// keeps its identity, and VoiceOver's focus, as its option comes and goes.
+    static func chipAccessibility(
+        isUnavailable: Bool,
+        countedTitle: Text? = nil,
+        mark: Text? = nil
+    ) -> ViewAccessibility {
         ViewAccessibility(
-            value: isUnavailable ? .kit(KitWords.unavailable) : nil,
+            value: value(isUnavailable: isUnavailable, mark: mark),
             inputLabels: countedTitle.map { [.given($0)] } ?? []
         )
+    }
+
+    /// What a chip reads after its title: the words for its option's `mark`, then "Unavailable", with the language's
+    /// pause between them; nil for neither.
+    private static func value(isUnavailable: Bool, mark: Text?) -> ViewAccessibility.Words? {
+        guard let mark else { return isUnavailable ? .kit(KitWords.unavailable) : nil }
+        let parts = isUnavailable ? [mark, Text(KitWords.unavailable)] : [mark]
+        return SpokenList.joined(parts).map { .given($0) }
     }
 
     /// The look of an option's count after its title in a chip: the secondary role, at the size of the chip's title,

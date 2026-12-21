@@ -191,6 +191,13 @@ extension AccessibilityCoverageTests {
             .element(ChipGroupLook.accessibility(title: Text(verbatim: "Interests")))
         case .chipGroupScrolling:
             .element(ChipGroupLook.accessibility(title: Text(verbatim: "Size")))
+        case .chipGroupMarked:
+            // A marked chip reads its title and count, then the app's words for its mark.
+            .element(ChipGroupLook.chipAccessibility(
+                isUnavailable: false,
+                countedTitle: Text(verbatim: "Camera"),
+                mark: Text(verbatim: "Mixed")
+            ))
         case .filterToken:
             .control(
                 name: IconButton(

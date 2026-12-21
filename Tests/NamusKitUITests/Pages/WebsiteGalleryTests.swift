@@ -253,6 +253,7 @@ extension WebsiteGalleryTests {
         "content.deliveryPromiseLine", "content.deliveryPromiseLineCompact", "content.deliveryPromiseLineUnavailable",
         "content.factListLines",
         "input.chipGroup", "input.chipGroupScrolling", "input.choiceGroup", "input.choiceGroupMultiple",
+        "input.chipGroupMarked",
         "input.facetSectionCounts", "input.facetSectionToggle",
         "input.filterBar", "input.filterToken", "input.optionSearchList", "input.optionSearchListSingle",
         "input.optionSearchListGrouped", "input.paymentMethodRow", "input.pollOptionRow",
