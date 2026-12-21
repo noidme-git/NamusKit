@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitTesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -11,7 +12,7 @@ struct FindBarTests {
 
     static let english = Locale(identifier: "en_US")
 
-    static func bar(text: String = "station", current: Int = 1, total: Int = 12) -> some View {
+    static func bar(text: String = "station", current: Int = 1, total: Int? = 12) -> some View {
         FindBar(text: .constant(text), current: current, total: total) {} onNext: {}
             .frame(width: 360)
     }
@@ -19,18 +20,21 @@ struct FindBarTests {
     @Test("Up goes back while there is a match before, down goes on while there is one after; with none, neither")
     func steps() {
         let first = Position(current: 0, total: 12, hasWords: true)
-        #expect(!first.hasPrevious)
+        #expect(first.hasPrevious == false)
         #expect(first.hasNext)
         let between = Position(current: 5, total: 12, hasWords: true)
         #expect(between.hasPrevious && between.hasNext)
         let last = Position(current: 11, total: 12, hasWords: true)
         #expect(last.hasPrevious)
-        #expect(!last.hasNext)
+        #expect(last.hasNext == false)
         let none = Position(current: 0, total: 0, hasWords: true)
-        #expect(!none.hasPrevious && !none.hasNext)
+        #expect([none.hasPrevious, none.hasNext] == [false, false])
         #expect(Position(current: 20, total: 3, hasWords: true).current == 2, "kept within the matches")
         #expect(Position(current: -1, total: 3, hasWords: true).current == 0)
         #expect(Position(current: 4, total: -2, hasWords: true) == none, "a total below 0 reads as none")
+        let searching = Position(current: 4, total: nil, hasWords: true)
+        #expect([searching.hasPrevious, searching.hasNext] == [false, false], "while the app searches, neither")
+        #expect(searching.current == 0)
     }
 
     @Test("It shows 2 of 12, or No results, and nothing while the field is empty; VoiceOver hears Result 2 of 12")
@@ -44,6 +48,9 @@ struct FindBarTests {
         #expect(Look.spokenWords(shown).map { String(localized: $0) } == "Result 2 of 12")
         #expect(Look.spokenWords(nothing).map { String(localized: $0) } == "No results")
         #expect(Look.spokenWords(empty) == nil)
+        let searching = Position(current: 0, total: nil, hasWords: true)
+        #expect(Look.shownWords(searching) == nil, "while the app searches, it shows nothing")
+        #expect(Look.spokenWords(searching) == nil)
         #expect(AccessibilityWords(Look.positionAccessibility(shown)).label == "Result 2 of 12")
         #expect(String(localized: Look.promptWords) == "Find")
         #expect(String(localized: Look.previousWords) == "Previous result")
@@ -61,7 +68,8 @@ struct FindBarTests {
         Look.next(first, source: .returnKey, events: events) { steps.append("next") }
         Look.previous(last, events: events) { steps.append("previous") }
         Look.previous(first, events: events) { steps.append("previous") }
-        Look.next(last, source: .returnKey, events: events) { steps.append("next") }
+        let pastLast = Look.next(last, source: .returnKey, events: events) { steps.append("next") }
+        #expect(pastLast == false, "there's no match after the last to go to")
         #expect(steps == ["next", "next", "previous"])
         #expect(log.written == [
             Written(.info, "nextTapped source=button"),
@@ -72,28 +80,75 @@ struct FindBarTests {
 
     @Test("How many matches there are is written at debug in bands, as it appears and as the band changes")
     func bands() {
-        let bands = [-3, 0, 1, 2, 9, 10, 400].map(Look.MatchBand.init)
-        #expect(bands == [.none, .none, .one, .few, .few, .many, .many])
+        let bands = [-3, 0, 1, 2, 9, 10, 400, nil].map { Look.MatchBand($0) }
+        #expect(bands == [.none, .none, .one, .few, .few, .many, .many, .searching])
         let log = ComponentLog()
         let stage = Stage(Self.bar(total: 12).log(log.log))
         stage.show(Self.bar(current: 2, total: 14).log(log.log))
         stage.show(Self.bar(current: 0, total: 0).log(log.log))
-        #expect(log.written == [Written(.debug, "matches band=many"), Written(.debug, "matches band=none")])
-        #expect(!log.written.contains { $0.message.contains("station") || $0.message.contains("12") })
+        stage.show(Self.bar(current: 0, total: nil).log(log.log))
+        #expect(log.written == [
+            Written(.debug, "matches band=many"),
+            Written(.debug, "matches band=none"),
+            Written(.debug, "matches band=searching")
+        ])
+        #expect(log.written.contains { $0.message.contains("station") || $0.message.contains("12") } == false)
     }
 
-    @Test("As the position changes, VoiceOver hears where the bar stands, and nothing once the field is empty")
+    @Test("VoiceOver hears where the bar stands, and nothing while the field is empty or the app searches")
     func announcements() {
         let heard = HeardAnnouncements()
         let announcer = Announcer { heard.announce($0) }
-        let empty = Position(current: 0, total: 0, hasWords: false)
-        let found = Position(current: 0, total: 12, hasWords: true)
-        let stepped = Position(current: 1, total: 12, hasWords: true)
-        let nothing = Position(current: 0, total: 0, hasWords: true)
-        for (old, new) in [(empty, found), (found, stepped), (stepped, stepped), (stepped, nothing), (nothing, empty)] {
-            Look.announce(from: old, to: new, locale: Self.english, announcer: announcer)
+        let said = [
+            Position(current: 1, total: 12, hasWords: true),
+            Position(current: 0, total: 0, hasWords: true),
+            Position(current: 0, total: 0, hasWords: false),
+            Position(current: 0, total: nil, hasWords: true)
+        ].map { Look.announce($0, locale: Self.english, announcer: announcer) }
+        #expect(said == [true, true, false, false])
+        #expect(heard.words == ["Result 2 of 12", "No results"])
+    }
+
+    @Test("A step is the same words and count with another match shown; typing, a new count or a search isn't")
+    func stepOrNot() {
+        /// The bar with `words` typed, at match `current` of `total`.
+        func at(_ words: String, _ current: Int, _ total: Int?) -> Look.Search {
+            Look.Search(words: words, position: Position(current: current, total: total, hasWords: !words.isEmpty))
         }
-        #expect(heard.words == ["Result 1 of 12", "Result 2 of 12", "No results"])
+        #expect(Look.isStep(from: at("station", 0, 12), to: at("station", 1, 12)))
+        #expect(Look.isStep(from: at("station", 5, 12), to: at("station", 4, 12)))
+        #expect(Look.isStep(from: at("station", 0, 12), to: at("station", 0, 12)) == false, "nothing moved")
+        #expect(Look.isStep(from: at("statio", 0, 12), to: at("station", 1, 12)) == false, "the words changed")
+        #expect(Look.isStep(from: at("station", 0, 12), to: at("station", 1, 14)) == false, "the count changed")
+        #expect(Look.isStep(from: at("station", 0, nil), to: at("station", 1, 12)) == false, "the count came in")
+    }
+
+    @Test("Return goes to the match after; at the last, or with none, it has where the bar stands said at once")
+    func submit() {
+        let log = ComponentLog()
+        let events = FindBarEvents(log: log.log)
+        var stepped = 0
+        var said: [Position] = []
+        let first = Position(current: 0, total: 3, hasWords: true)
+        let last = Position(current: 2, total: 3, hasWords: true)
+        let nothing = Position(current: 0, total: 0, hasWords: true)
+        for position in [first, last, nothing] {
+            Look.submit(position, events: events, onNext: { stepped += 1 }, announce: { said.append($0) })
+        }
+        #expect(stepped == 1)
+        #expect(said == [last, nothing])
+        #expect(log.written == [Written(.info, "nextTapped source=return")])
+    }
+
+    @Test("Typing rests after a second on the clock it's given; a keystroke first ends the wait")
+    func settles() async {
+        let clock = ImmediateClock()
+        #expect(await Look.settles(stopwatch: Stopwatch(clock)))
+        #expect(clock.sleeps == [Look.typingSettles])
+        #expect(Look.typingSettles == .seconds(1))
+        let wait = Task { await Look.settles(stopwatch: Stopwatch(ManualClock())) }
+        wait.cancel()
+        #expect(await wait.value == false)
     }
 
     @Test("VoiceOver reads where the bar stands as one element, in words")

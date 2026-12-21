@@ -8,7 +8,9 @@ import SwiftUI
 /// while focused. The magnifying glass sits at the leading edge and the clear button, the kit's borderless
 /// ``IconButton``, at the trailing one, shown only while there are words to clear; clearing keeps the field focused, so
 /// people can type again. While the app is searching (`isSubmitting`), a ring turns in place of the clear button.
-/// Return submits, and the keyboard's return key says "Search". The symbols come from ``SearchFieldTokens``.
+/// Return submits, and the keyboard's return key says "Search". The symbols come from ``SearchFieldTokens``. Where the
+/// app gives its own focus, `isFocused`, it can put the keyboard in the field, as a find bar does when it opens, and
+/// read whether it's there.
 ///
 /// ```swift
 /// SearchField("Search brands", text: $query) {
@@ -18,6 +20,10 @@ import SwiftUI
 /// SearchField(LocalizedStringResource("Search", bundle: #bundle), text: $query, isSubmitting: isSearching) {
 ///     Task { await search(query) }
 /// }
+///
+/// @FocusState private var isSearching: Bool
+/// SearchField("Search brands", text: $query, isFocused: $isSearching)
+///     .onAppear { isSearching = true }
 /// ```
 ///
 /// Use it where the search belongs to part of a screen. For a whole screen's search, use SwiftUI's `searchable`, which
@@ -43,6 +49,7 @@ public struct SearchField: View {
     private let prompt: Text
     private let text: Binding<String>
     private let isSubmitting: Bool
+    private let appFocus: FocusState<Bool>.Binding?
     private let onSubmit: () -> Void
 
     /// Creates a search field prompted by a localized string from the app's main bundle.
@@ -51,14 +58,23 @@ public struct SearchField: View {
     ///   - promptKey: What the field searches, shown until people type, such as "Search brands".
     ///   - text: The words people type.
     ///   - isSubmitting: Whether the app is searching for what was submitted; false by default.
+    ///   - isFocused: The app's focus for the field, which puts the keyboard in it when set and says whether it's
+    ///     there; nil, the default, for the field's own.
     ///   - onSubmit: What submitting the words does.
     public init(
         _ promptKey: LocalizedStringKey,
         text: Binding<String>,
         isSubmitting: Bool = false,
+        isFocused: FocusState<Bool>.Binding? = nil,
         onSubmit: @escaping () -> Void = {}
     ) {
-        self.init(prompt: Text(promptKey), text: text, isSubmitting: isSubmitting, onSubmit: onSubmit)
+        self.init(
+            prompt: Text(promptKey),
+            text: text,
+            isSubmitting: isSubmitting,
+            isFocused: isFocused,
+            onSubmit: onSubmit
+        )
     }
 
     /// Creates a search field prompted by a localized string resource, such as one from a package's own bundle.
@@ -67,9 +83,16 @@ public struct SearchField: View {
         _ promptResource: LocalizedStringResource,
         text: Binding<String>,
         isSubmitting: Bool = false,
+        isFocused: FocusState<Bool>.Binding? = nil,
         onSubmit: @escaping () -> Void = {}
     ) {
-        self.init(prompt: Text(promptResource), text: text, isSubmitting: isSubmitting, onSubmit: onSubmit)
+        self.init(
+            prompt: Text(promptResource),
+            text: text,
+            isSubmitting: isSubmitting,
+            isFocused: isFocused,
+            onSubmit: onSubmit
+        )
     }
 
     /// Creates a search field prompted by a string shown as it is.
@@ -78,9 +101,16 @@ public struct SearchField: View {
         _ prompt: Prompt,
         text: Binding<String>,
         isSubmitting: Bool = false,
+        isFocused: FocusState<Bool>.Binding? = nil,
         onSubmit: @escaping () -> Void = {}
     ) {
-        self.init(prompt: Text(prompt), text: text, isSubmitting: isSubmitting, onSubmit: onSubmit)
+        self.init(
+            prompt: Text(prompt),
+            text: text,
+            isSubmitting: isSubmitting,
+            isFocused: isFocused,
+            onSubmit: onSubmit
+        )
     }
 
     /// Creates a search field prompted by a `Text` you have formatted or styled.
@@ -89,20 +119,30 @@ public struct SearchField: View {
     ///   - prompt: What the field searches, shown until people type.
     ///   - text: The words people type.
     ///   - isSubmitting: Whether the app is searching for what was submitted; false by default.
+    ///   - isFocused: The app's focus for the field, which puts the keyboard in it when set and says whether it's
+    ///     there; nil, the default, for the field's own.
     ///   - onSubmit: What submitting the words does.
     public init(
         _ prompt: Text,
         text: Binding<String>,
         isSubmitting: Bool = false,
+        isFocused: FocusState<Bool>.Binding? = nil,
         onSubmit: @escaping () -> Void = {}
     ) {
-        self.init(prompt: prompt, text: text, isSubmitting: isSubmitting, onSubmit: onSubmit)
+        self.init(prompt: prompt, text: text, isSubmitting: isSubmitting, isFocused: isFocused, onSubmit: onSubmit)
     }
 
-    private init(prompt: Text, text: Binding<String>, isSubmitting: Bool, onSubmit: @escaping () -> Void) {
+    private init(
+        prompt: Text,
+        text: Binding<String>,
+        isSubmitting: Bool,
+        isFocused: FocusState<Bool>.Binding?,
+        onSubmit: @escaping () -> Void
+    ) {
         self.prompt = prompt
         self.text = text
         self.isSubmitting = isSubmitting
+        appFocus = isFocused
         self.onSubmit = onSubmit
     }
 
@@ -110,7 +150,12 @@ public struct SearchField: View {
     @Environment(\.locale) private var locale
     @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
-    @FocusState private var isFocused: Bool
+    @FocusState private var ownFocus: Bool
+
+    /// The field's focus: the app's, where it gave one, else the field's own.
+    private var isFocused: FocusState<Bool>.Binding {
+        appFocus ?? $ownFocus
+    }
 
     /// The search field.
     public var body: some View {
@@ -121,7 +166,7 @@ public struct SearchField: View {
                 prompt
             }
             .textFieldStyle(.plain)
-            .focused($isFocused)
+            .focused(isFocused)
             .submitLabel(.search)
             .autocorrectionDisabled()
             .onSubmit {
@@ -130,8 +175,8 @@ public struct SearchField: View {
             .viewAccessibility(SearchFieldLook.fieldAccessibility)
             trailing(tokens: tokens)
         }
-        .fieldLayout(isFocused: isFocused, isInvalid: false)
-        .onChange(of: isFocused) { _, isFocused in
+        .fieldLayout(isFocused: isFocused.wrappedValue, isInvalid: false)
+        .onChange(of: isFocused.wrappedValue) { _, isFocused in
             SearchFieldEvents(log: log).focusChanged(isFocused: isFocused)
         }
         .onChange(of: isSubmitting) { _, isSubmitting in
@@ -161,7 +206,7 @@ public struct SearchField: View {
                 role: nil
             ) {
                 SearchFieldLook.clear(text, events: SearchFieldEvents(log: log))
-                isFocused = true
+                isFocused.wrappedValue = true
             }
             .controlSize(.small)
         case .none:
