@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The samples of the components about buying and orders: the offers on an order, its delivery slot, its installment
 /// plans, a question about a product, a shop's categories, a person's saved collections, shelves of products, a
-/// stored balance put towards an order, and a shop's aisles beside what each holds.
+/// stored balance put towards an order, a shop's aisles beside what each holds, and one product's offers from
+/// several providers.
 enum ShopSample: String, CaseIterable {
     case promotionList
     case slotPicker
@@ -16,6 +17,8 @@ enum ShopSample: String, CaseIterable {
     case storedBalanceRow
     case storedBalanceRowUnavailable
     case railSplit
+    case listingRow
+    case listingRowOutOfStock
 }
 
 /// One of the shop samples, drawn with the theme above it.
@@ -116,6 +119,32 @@ struct ShopSampleView: View {
                 }
             }
             .frame(width: Self.width, height: 320)
+        case .listingRow:
+            // The featured offer of a phone, with its free delivery, its provider and how they're rated.
+            ListingRow(
+                price: Price(amount: 79_900, currencyCode: "INR"),
+                delivery: DeliveryEstimate(isDeliverable: true, title: Text(verbatim: "Free delivery")),
+                provider: Text(verbatim: "Sold by Corner Shop"),
+                rating: RatingSummary(average: 4.3, count: 1_204),
+                highlight: Highlight(Text(verbatim: "Featured offer")),
+                addTitle: Text(verbatim: "Add to cart"),
+                index: 0,
+                onAdd: {},
+                onOpenProvider: {}
+            )
+            .frame(width: Self.width)
+        case .listingRowOutOfStock:
+            // Another provider's offer, out of stock: its price unavailable, and no add button.
+            ListingRow(
+                price: Price(amount: 78_000, currencyCode: "INR"),
+                provider: Text(verbatim: "Sold by Hill Road Traders"),
+                addTitle: Text(verbatim: "Add to cart"),
+                index: 1,
+                isAvailable: false,
+                onAdd: {},
+                onOpenProvider: {}
+            )
+            .frame(width: Self.width)
         }
     }
 

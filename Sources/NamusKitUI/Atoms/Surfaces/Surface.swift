@@ -53,6 +53,7 @@ extension View {
     ///   ``RatingBreakdown``, ``ReactionPicker``, ``RecordingBar``, ``RequestActionBar``, ``ReviewRow``,
     ///   ``SafetyMenu``'s report form,
     ///   ``SheetTemplate``'s sheet,
+    ///   ``ListingRow``,
     ///   ``SearchField``, ``SecurityCodeCard``, ``ShipmentTimeline``, ``ShutterButton``, ``SuggestionChips``,
     ///   ``SwatchPicker``, ``SwipeStamp``, ``ThemePicker``,
     ///   ``ThumbnailStrip``,

@@ -22,6 +22,9 @@ extension AccessibilityCoverageTests {
         )
     }
 
+    /// The words of the listing rows' add button in the shop samples.
+    static let addToCart = Text(verbatim: "Add to cart")
+
     /// What VoiceOver gets from one of the shop samples.
     static func shopReading(of sample: ShopSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
@@ -67,6 +70,12 @@ extension AccessibilityCoverageTests {
         case .railSplit:
             // The rail first, each entry a button with its place, the chosen one selected; then the pane's parts.
             .element(RailSplitLook.entryAccessibility(index: 0, count: 4, isChosen: true))
+        case .listingRow:
+            // One button, read by the offer's words in order, that opens the provider and offers the app's add.
+            .element(ListingRowLook.accessibility(addTitle: Self.addToCart, canAdd: true, isAdding: false))
+        case .listingRowOutOfStock:
+            // One button that opens the provider, with no add to offer.
+            .element(ListingRowLook.accessibility(addTitle: Self.addToCart, canAdd: false, isAdding: false))
         }
     }
 }

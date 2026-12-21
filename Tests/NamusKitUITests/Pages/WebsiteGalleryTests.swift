@@ -336,7 +336,8 @@ extension WebsiteGalleryTests {
         "shop.collectionCard",
         "shop.shelf", "shop.shelfLoading", "shop.shelfFailed",
         "shop.storedBalanceRow", "shop.storedBalanceRowUnavailable",
-        "shop.railSplit"
+        "shop.railSplit",
+        "shop.listingRow", "shop.listingRowOutOfStock"
     ]
 }
 #endif

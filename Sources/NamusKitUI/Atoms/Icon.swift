@@ -42,6 +42,7 @@ import SwiftUI
 ///   ``ReviewRow``, ``SafetyMenu``, ``SearchField``, ``SearchSuggestionRow``, ``SelectionMark``, ``SortMenu``,
 ///   ``SponsoredMark``, ``StepMarker``, ``SuggestionChips``, ``SwatchPicker``, ``SymbolToggleStyle``, ``ThreadRow``,
 ///   ``ThumbnailStrip``'s video marks,
+///   ``ListingRow``'s highlight,
 ///   ``TimestampLine``, ``VariantPicker``, ``VerificationBadge``, ``VerificationList``, ``VoiceClipPlayer``,
 ///   ``ThresholdNote``'s and
 ///   ``CompletenessCard``'s checkmarks, ``PlaceRow``'s checkmark, ``FormTemplate``'s summary of what to fix,

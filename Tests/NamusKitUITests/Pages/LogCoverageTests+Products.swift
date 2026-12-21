@@ -177,6 +177,7 @@ extension LogCoverageTests {
         case .shelf, .shelfLoading, .shelfFailed: .writes(.shelf)
         case .storedBalanceRow, .storedBalanceRowUnavailable: .writes(.storedBalanceRow)
         case .railSplit: .writes(.railSplit)
+        case .listingRow, .listingRowOutOfStock: .writes(.listingRow)
         }
     }
 
@@ -301,6 +302,31 @@ extension LogCoverageTests {
         let isOn = HeldValue(false)
         StoredBalanceRowLook.isOn(isOn.binding, events: StoredBalanceRowEvents(log: log)).wrappedValue = true
         return [Written(.debug, "unavailable"), Written(.info, "toggled isOn=true")]
+    }
+
+    /// Draws a ``ListingRow`` with the app's text in every line, then opens its provider and adds it through the
+    /// seam its buttons and VoiceOver's actions call, and returns what it writes. Its delivery line writes its own.
+    static func driveListingRow(_ log: Log) -> [Written] {
+        let words = Text(verbatim: appText)
+        _ = Stage(
+            ListingRow(
+                price: Price(amount: 499, currencyCode: "INR"),
+                delivery: DeliveryEstimate(isDeliverable: true, title: words),
+                provider: words,
+                rating: RatingSummary(average: 4.3, count: 12),
+                highlight: Highlight(words),
+                addTitle: words,
+                index: 3,
+                onAdd: {},
+                onOpenProvider: {}
+            )
+            .frame(width: 360)
+            .log(log)
+        )
+        let events = ListingRowEvents(log: log)
+        ListingRowLook.run(.openProvider, index: 3, canAdd: true, events: events) { _ in }
+        ListingRowLook.run(.add, index: 3, canAdd: true, events: events) { _ in }
+        return [Written(.info, "providerOpened index=3"), Written(.info, "addTapped index=3")]
     }
 
     /// Draws a ``CategoryTile`` titled with the app's text, then opens it through the seam its button calls, and

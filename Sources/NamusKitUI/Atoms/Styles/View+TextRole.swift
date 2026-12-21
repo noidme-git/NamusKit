@@ -40,6 +40,7 @@ extension View {
     ///   ``StoredBalanceRow``,
     ///   ``RailSplit``,
     ///   ``SheetTemplate``'s title,
+    ///   ``ListingRow``'s provider,
     ///   ``Toast``, ``VoiceClipPlayer``, and an app's own text.
     public func textRole(_ role: TextRole) -> some View {
         textLook(role.look)

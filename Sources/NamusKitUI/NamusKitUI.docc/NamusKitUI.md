@@ -653,6 +653,7 @@ it's made of and what uses it.
 - ``QuestionAnswerRow``
 - ``InstallmentPlanPicker``
 - ``StoredBalanceRow``
+- ``ListingRow``
 - ``CategoryTile``
 - ``CollectionCard``
 - ``Shelf``
