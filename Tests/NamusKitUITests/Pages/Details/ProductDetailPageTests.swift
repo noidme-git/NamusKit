@@ -190,6 +190,15 @@ struct ProductDetailPageTests {
         #expect(!choices.shownReviews.isEmpty)
     }
 
+    /// The breakdown offered no way to write a review, under a line that invited one where there were none yet.
+    @Test("The breakdown offers to write a review, with reviews or none yet", arguments: [
+        ProductDetailState.variants, .noReviews
+    ])
+    func write(state: ProductDetailState) {
+        let reviews = ProductReviews(choices: .constant(ProductDetailChoices(state)), reporting: .constant(nil)) {}
+        #expect(PageChecks.holds("onWrite", in: reviews.body))
+    }
+
     @Test("A review reported says so where it shows")
     func report() throws {
         var choices = ProductDetailChoices(.variants)

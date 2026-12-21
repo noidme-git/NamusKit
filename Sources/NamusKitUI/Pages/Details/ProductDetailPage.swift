@@ -185,16 +185,17 @@ struct ProductDetailChoices: Equatable {
 /// It fills the detail template with a ``ProductGallery``, a ``PriceLabel`` that shows the MRP inclusive of taxes and
 /// the discount on it, a ``RatingIndicator``, a ``VariantPicker`` that marks a sold-out size and the dimensions still
 /// to choose and opens the size chart, a ``DataTable`` in centimetres or inches with the size chosen highlighted, a
-/// ``DeliveryCheck``, two ``FactList``s, a ``RatingBreakdown`` that picks the ``ReviewRow``s shown, with a link to
-/// every review and a ``ReportForm`` behind each review's Report, and an ``ActionBar`` whose button can't add a
-/// sold-out size. The header's rating and the breakdown show the same summary. A product other than the featured one
-/// shows only what the sample knows of it. Its menu's heart, a toggle in ``SymbolToggleStyle``, saves the product to
-/// the wishlist; a load that failed shows an ``EmptyState`` that tries again.
+/// ``DeliveryCheck``, two ``FactList``s, a ``RatingBreakdown`` that picks the ``ReviewRow``s shown and offers to write
+/// one, with a link to every review and a ``ReportForm`` behind each review's Report, and an ``ActionBar`` whose button
+/// can't add a sold-out size. The header's rating and the breakdown show the same summary. A product other than the
+/// featured one shows only what the sample knows of it. Its menu's heart, a toggle in ``SymbolToggleStyle``, saves the
+/// product to the wishlist; a load that failed shows an ``EmptyState`` that tries again.
 struct ProductDetailPage: View {
     private let product: SampleProduct
     @State private var choices: ProductDetailChoices
     @State private var isShowingSizeChart = false
     @State private var reporting: ReviewReport?
+    @State private var isWriting = false
 
     /// The page of `product` in `state`: the shop's featured kurta by default. The state and the product set the page
     /// up once, as it opens; the shell draws a state it switches to afresh, with `.id(state)`.
@@ -236,7 +237,9 @@ struct ProductDetailPage: View {
             }
             if choices.listing.showsReviews {
                 Section {
-                    ProductReviews(choices: $choices, reporting: $reporting)
+                    ProductReviews(choices: $choices, reporting: $reporting) {
+                        isWriting = true
+                    }
                 } header: {
                     Text(verbatim: "Ratings and reviews")
                 }
@@ -280,6 +283,9 @@ struct ProductDetailPage: View {
             ReviewReportSheet { _ in
                 choices.report(report.id)
             }
+        }
+        .sheet(isPresented: $isWriting) {
+            ReviewsPage.writing
         }
     }
 }
@@ -347,14 +353,15 @@ struct ProductDetailHeader: View {
     }
 }
 
-/// A product's ratings and the reviews of the rating chosen, each with a way to report it, with a link to every
-/// review; a line saying a rating chosen has no reviews, or that there are none yet.
-private struct ProductReviews: View {
+/// A product's ratings, with a way to write a review, and the reviews of the rating chosen, each with a way to report
+/// it, with a link to every review; a line saying a rating chosen has no reviews, or that there are none yet.
+struct ProductReviews: View {
     @Binding var choices: ProductDetailChoices
     @Binding var reporting: ReviewReport?
+    let write: () -> Void
 
     var body: some View {
-        RatingBreakdown(choices.ratings, selection: $choices.ratingFilter)
+        RatingBreakdown(choices.ratings, selection: $choices.ratingFilter, onWrite: write)
         if choices.listing.reviews.isEmpty {
             Text(verbatim: "No reviews yet. Bought it? Tell others what you think.")
                 .textRole(.secondary)
