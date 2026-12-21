@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the components people fill in forms with: the phone number field, the form field, the cooldown
-/// button, the report form and the delivery check.
+/// button, the report form, the delivery check and the address form.
 enum FormSample: String, CaseIterable {
     case phoneField
     case phoneFieldInvalid
@@ -17,6 +17,8 @@ enum FormSample: String, CaseIterable {
     case deliveryCheck
     case deliveryCheckDeliverable
     case deliveryCheckUnavailable
+    case addressForm
+    case addressFormErrors
 }
 
 /// One of the form samples, drawn with the theme above it.
@@ -100,6 +102,69 @@ struct FormSampleView: View {
                 notes: [Text(verbatim: "We don't deliver to islands yet.")]
             )) { _ in }
             .frame(width: Self.fieldWidth)
+        case .addressForm:
+            AddressFormSample(address: AddressFormSample.filled, code: Self.india)
+                .frame(width: Self.fieldWidth)
+        case .addressFormErrors:
+            AddressFormSample(address: AddressFormSample.unfinished, code: Self.india, showsProblems: true)
+                .frame(width: Self.fieldWidth)
         }
+    }
+}
+
+/// An address form with its own address and focus, as a form's state holds them: every kind of part, in a shop's
+/// words, and, with `showsProblems`, the problems a shop's checks find.
+private struct AddressFormSample: View {
+    /// A delivery address filled in.
+    static let filled = PostalAddress(
+        id: "sample-home",
+        label: "Home",
+        recipientName: "Asha Rao",
+        phoneNumber: "98765 43210",
+        lines: ["Flat 4B, Lake View Apartments", "2nd Cross Road"],
+        landmark: "Near the post office",
+        city: "Bengaluru",
+        region: "Karnataka",
+        postalCode: "560038",
+        countryCode: "IN",
+        isDefault: true
+    )
+    /// A delivery address started, with no city and a postal code too short.
+    static let unfinished = PostalAddress(id: "sample-new", recipientName: "Asha Rao", postalCode: "5600")
+    /// The regions the sample's shop delivers to.
+    static let regions = ["Karnataka", "Kerala", "Tamil Nadu", "Telangana"]
+
+    @State private var address: PostalAddress
+    @FocusState private var focus: AddressForm.Part?
+    private let code: CallingCode
+    private let showsProblems: Bool
+
+    init(address: PostalAddress, code: CallingCode, showsProblems: Bool = false) {
+        _address = State(initialValue: address)
+        self.code = code
+        self.showsProblems = showsProblems
+    }
+
+    var body: some View {
+        AddressForm(address: $address, fields: [
+            .recipientName(Text(verbatim: "Full name"), isRequired: true),
+            .phoneNumber(Text(verbatim: "Mobile number"), code: code, isRequired: true) {},
+            .line(0, Text(verbatim: "Flat, house, building"), isRequired: true),
+            .line(1, Text(verbatim: "Area, street")),
+            .landmark(Text(verbatim: "Landmark")),
+            .postalCode(
+                Text(verbatim: "PIN code"),
+                isRequired: true,
+                error: showsProblems ? ValidationMessage(String("Enter a 6-digit PIN code"), reason: .tooShort) : nil
+            ),
+            .city(
+                Text(verbatim: "Town or city"),
+                isRequired: true,
+                error: showsProblems ? ValidationMessage(String("Enter a town or city"), reason: .missing) : nil
+            ),
+            .region(Text(verbatim: "State"), options: Self.regions, prompt: Text(verbatim: "Choose a state")),
+            .label(Text(verbatim: "Save as"), options: ["Home", "Work"]),
+            .isDefault(Text(verbatim: "Use as my default address"))
+        ], focus: $focus)
     }
 }

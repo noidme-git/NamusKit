@@ -543,6 +543,9 @@ it's made of and what uses it.
 - ``PermissionPrompt``
 - ``ReportForm``
 - ``ReportForm/Reason``
+- ``AddressForm``
+- ``AddressForm/Part``
+- ``AddressForm/Field``
 - ``GatedContent``
 
 ### Organisms: entry, feedback and people

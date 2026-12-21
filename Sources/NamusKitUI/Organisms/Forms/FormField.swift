@@ -42,7 +42,8 @@ import SwiftUI
 ///
 /// - Made of: the label in a text role, a text field or a secure field in the kit's field layout, an ``IconButton``
 ///   to show or hide it, an error in ``CaptionLabelStyle`` with an ``Icon``, the help in a text role, and a counter.
-/// - Used by: ``ReportForm``'s details, and an app's sign-up, profile, address and report forms.
+/// - Used by: ``ReportForm``'s details, ``AddressForm``'s typed parts, and an app's sign-up, profile, address
+///   and report forms.
 public struct FormField: View {
     private let label: Text
     private let text: Binding<String>
@@ -269,7 +270,9 @@ public struct FormField: View {
 }
 
 /// A form field's label, with its required mark: skipped by VoiceOver, which reads both with the input.
-private struct FormFieldLabel: View {
+///
+/// - Used by: ``FormField``, and, through ``LabelledInput``, ``AddressForm`` for its inputs that aren't typed in.
+struct FormFieldLabel: View {
     let label: Text
     let isRequired: Bool
     let role: TextRole
@@ -292,7 +295,9 @@ private struct FormFieldLabel: View {
 }
 
 /// What's under a form field's input: its error or help, and its counter.
-private struct FormFieldFooter: View {
+///
+/// - Used by: ``FormField``, and, through ``LabelledInput``, ``AddressForm`` for its inputs that aren't typed in.
+struct FormFieldFooter: View {
     let help: Text?
     let error: ValidationMessage?
     let count: Int
