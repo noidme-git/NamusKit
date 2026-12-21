@@ -89,20 +89,6 @@ public struct InstallmentPlan: Sendable, Hashable, Identifiable {
         self.ineligibleReason = ineligibleReason
     }
 
-    /// Whether two plans are the same in every field, their reasons too.
-    public static func == (lhs: InstallmentPlan, rhs: InstallmentPlan) -> Bool {
-        lhs.id == rhs.id
-            && lhs.paymentCount == rhs.paymentCount
-            && lhs.payment == rhs.payment
-            && lhs.interval == rhs.interval
-            && lhs.interest == rhs.interest
-            && lhs.annualInterestRate == rhs.annualInterestRate
-            && lhs.total == rhs.total
-            && lhs.isInterestWaived == rhs.isInterestWaived
-            && lhs.isEligible == rhs.isEligible
-            && lhs.ineligibleReason == rhs.ineligibleReason
-    }
-
     /// Hashes the identifier: equal plans have equal identifiers, so they hash alike.
     public func hash(into hasher: inout Hasher) {
         hasher.combine(id)
