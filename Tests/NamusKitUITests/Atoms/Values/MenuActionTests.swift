@@ -31,6 +31,22 @@ struct MenuActionTests {
         let symbolled = MenuAction(id: "share", String("Share"), systemImage: "square.and.arrow.up") {}
         #expect(try width(symbolled) > width(titled))
     }
+
+    @Test("An item that can't be chosen now shows the app's reason under its title, which a menu shows as its subtitle")
+    func reason() throws {
+        func drawn(_ reason: Text?) throws -> Pixels {
+            let chat = Text(verbatim: "Chat")
+            let item = MenuActionButton(chat, systemImage: "bubble.left", role: nil, reason: reason) {}
+            return try ComponentDirection.draw(VStack { item }, in: .solid, direction: .leftToRight)
+        }
+        let withReason = try drawn(ComponentDirection.probe(ComponentDirection.blue))
+        #expect(!withReason.rows(showing: ComponentDirection.blue).isEmpty, "the reason shows")
+        let without = try drawn(nil)
+        #expect(without.rows(showing: ComponentDirection.blue).isEmpty)
+        let item = MenuAction(id: "chat", String("Chat"), systemImage: "bubble.left") {}
+        let fromItem = try ComponentDirection.draw(MenuActionButton(item: item) {}, in: .solid, direction: .leftToRight)
+        #expect(fromItem.matches(without), "an app's item draws as the same title and symbol do")
+    }
 }
 
 /// What a test's menu items ran, first first.
