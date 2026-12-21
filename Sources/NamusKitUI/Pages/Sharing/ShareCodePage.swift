@@ -11,8 +11,8 @@ enum ShareCodeState: PageState {
 }
 
 /// A code people scan to reach the person using the app or to join one of their groups, as the page keeps it: whose
-/// it is, and the link it holds, which a reset replaces with one never used before. Its links stand for the app's
-/// server's, on a domain kept for examples, so none leads anywhere.
+/// it is, what it's called, and the link it holds, which a reset replaces with one never used before. Its links stand
+/// for the app's server's, on a domain kept for examples, so none leads anywhere.
 struct InviteCode: Equatable {
     /// Whose code it is.
     enum Owner: Equatable {
@@ -48,12 +48,25 @@ struct InviteCode: Equatable {
         Self.token(firstNumber + resets)
     }
 
-    /// The link the code holds: a contact's on the "add" path, a group's on the "join" path.
-    var link: String {
+    /// What the code is called, as the screen's title and the code's label: the person's own, or a group's.
+    var name: String {
         switch owner {
-        case .person: "https://\(Self.host)/add/\(token)"
-        case .group: "https://\(Self.host)/join/\(token)"
+        case .person: "Your code"
+        case .group: "Group code"
         }
+    }
+
+    /// The link the code holds, on ``host``: a contact's on the "add" path, a group's on the "join" path, then the
+    /// ``token``. One value the page shares as it is, and draws and copies as its text.
+    var link: URL {
+        var link = URLComponents()
+        link.scheme = "https"
+        link.host = Self.host
+        link.path = "/\(path)/\(token)"
+        guard let url = link.url else {
+            preconditionFailure("An https link to a host, with a path that starts with a slash, is always a URL.")
+        }
+        return url
     }
 
     /// Whether the person may reset the link: their own, always; a group's only as one of its admins, which the
@@ -71,6 +84,14 @@ struct InviteCode: Equatable {
     mutating func reset() {
         guard canReset else { return }
         resets += 1
+    }
+
+    /// The link's path before the token: what the server does with it, for the owner.
+    private var path: String {
+        switch owner {
+        case .person: "add"
+        case .group: "join"
+        }
     }
 
     /// Where the owner's links are numbered from: the person's from zero, each group's from a block of its own, so no
@@ -95,9 +116,9 @@ struct InviteCode: Equatable {
 /// scanning someone else's, and a reset that makes a new link and code once they confirm it. A group's invite code is
 /// shared the same way, but only its admins may reset it, so the page offers no reset there and says why.
 ///
-/// It fills the share-code template with a ``QRCodeImage`` of the link, a ``CopyableText`` of it, a `ShareLink`, and a
-/// button that opens the app's scanner, which stays in the app: the page shows a stand-in. After a reset, a
-/// ``Banner`` says the old link and code no longer work.
+/// It fills the share-code template with a ``QRCodeImage`` of the link, a ``CopyableText`` of it, a `ShareLink` of the
+/// link itself, and a button that opens the app's scanner, which stays in the app: the page shows a stand-in, under
+/// the button's words. After a reset, a ``Banner`` says the old link and code no longer work.
 struct ShareCodePage: View {
     @State private var code: InviteCode
     @State private var showsResetNotice: Bool
@@ -112,32 +133,46 @@ struct ShareCodePage: View {
     }
 
     var body: some View {
+        let link = code.link
         ShareCodeTemplate(
             resetTitle: code.canReset ? Text(verbatim: "Reset Link") : nil,
             resetMessage: code.canReset ? Text(verbatim: Self.resetMessage) : nil,
             code: {
-                QRCodeImage(code.link, label: Text(verbatim: code.owner == .person ? "Your code" : "Group code"))
+                QRCodeImage(link.absoluteString, label: Text(verbatim: code.name))
             },
             header: {
                 ShareCodeHeader(owner: code.owner, showsResetNotice: $showsResetNotice)
             },
             link: {
-                CopyableText(code.link, label: Text(verbatim: "Link"))
+                CopyableText(link.absoluteString, label: Text(verbatim: "Link"))
             },
             share: {
-                ShareLink(item: code.link)
+                ShareLink(item: link)
             },
             scan: {
-                Button(String("Scan a Code"), systemImage: "qrcode.viewfinder") {
+                Button(Self.scanTitle, systemImage: "qrcode.viewfinder") {
                     isScanning = true
                 }
             },
             reset: code.canReset ? resetLink : nil
         )
-        .navigationTitle(Text(verbatim: code.owner == .person ? "Your code" : "Group link"))
+        .navigationTitle(Text(verbatim: code.name))
         .sheet(isPresented: $isScanning) {
-            ShareCodeScanner()
+            Self.scanner
         }
+    }
+
+    /// What scanning someone else's code is called: the button's words, and the title of the scanner it opens.
+    static let scanTitle = "Scan a Code"
+
+    /// The app's scanner, which stays in the app: what it asks people to do.
+    static var scanner: StandInSheet {
+        StandInSheet(
+            title: scanTitle,
+            heading: "Point your camera at a code",
+            systemImage: "qrcode.viewfinder",
+            message: "It's read as soon as it's inside the frame."
+        )
     }
 
     /// What a reset does, asked before it runs.
@@ -193,29 +228,6 @@ private struct ShareCodeHeader: View {
         Text(verbatim: name)
             .textRole(.title)
             .viewAccessibility(ViewAccessibility(traits: .isHeader))
-    }
-}
-
-/// A stand-in for the app's scanner, which stays in the app: what it asks people to do, and a way out.
-private struct ShareCodeScanner: View {
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            EmptyState(
-                Text(verbatim: "Point your camera at a code"),
-                systemImage: "qrcode.viewfinder",
-                description: Text(verbatim: "It's read as soon as it's inside the frame.")
-            )
-            .navigationTitle(Text(verbatim: "Scan a code"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(String("Close")) {
-                        dismiss()
-                    }
-                }
-            }
-        }
     }
 }
 

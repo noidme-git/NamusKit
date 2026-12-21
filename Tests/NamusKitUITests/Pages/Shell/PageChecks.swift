@@ -52,17 +52,23 @@ enum PageChecks {
         }
     }
 
-    /// Whether `view`, a page's built view, gives its template a pull to refresh: a stored `refresh` that isn't nil,
-    /// read off the view's value, as ``WebsiteGallery/shownWords(in:)`` reads its words; never through a class.
+    /// Whether `view`, a page's built view, gives its template a pull to refresh: a stored `refresh` that isn't nil.
     static func pullsToRefresh(_ view: Any) -> Bool {
+        holds("refresh", in: view)
+    }
+
+    /// Whether `view`, a page's built view, stores an optional under `label` that isn't nil, such as the `refresh` or
+    /// the `reset` a page gives its template, read off the view's value, as ``WebsiteGallery/shownWords(in:)`` reads
+    /// its words; never through a class.
+    static func holds(_ label: String, in view: Any) -> Bool {
         func search(_ value: Any, depth: Int) -> Bool {
             guard depth < 32 else { return false }
             let mirror = Mirror(reflecting: value)
             guard mirror.displayStyle != .class else { return false }
             return mirror.children.contains { child in
-                if child.label == "refresh" {
-                    let refresh = Mirror(reflecting: child.value)
-                    if refresh.displayStyle == .optional, !refresh.children.isEmpty {
+                if child.label == label {
+                    let stored = Mirror(reflecting: child.value)
+                    if stored.displayStyle == .optional, !stored.children.isEmpty {
                         return true
                     }
                 }
