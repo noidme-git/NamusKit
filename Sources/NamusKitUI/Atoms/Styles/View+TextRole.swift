@@ -20,6 +20,7 @@ extension View {
     ///   ``CategoryTile``,
     ///   ``ChoiceGroup``, ``CodeGroupsText``, ``CompletenessCard``, ``Composer``, ``CouponField``, ``DataTable``,
     ///   ``DeliveryCheck``, ``DetailTemplate``, ``ExpandableText``, ``FacetSection``, ``FactRow``, ``FeatureRow``,
+    ///   ``FactList``,
     ///   ``FileCard``, ``Footnote``, ``FormField``, ``FormTemplate``, ``GatedContent``, ``InfoTemplate``, ``LinkCard``,
     ///   ``ListRow``, ``LocationCard``,
     ///   ``InstallmentPlanPicker``,

@@ -37,7 +37,7 @@ extension LogCoverageTests {
         case .factRow, .factRowConcealed, .factRowEmphasized:
             // The row only draws; the concealment over a hidden value writes as it's hidden or shown.
             .writes(.concealed)
-        case .factList, .factListCollapsed:
+        case .factList, .factListCollapsed, .factListLines:
             .writes(.factList)
         case .locationLine, .locationLineStatuses: .writes(.locationLine)
         case .disclosureRow, .disclosureRowExpanded, .disclosureRowStyle: .writes(.disclosureRow)

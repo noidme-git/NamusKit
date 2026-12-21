@@ -55,6 +55,8 @@ extension LogCoverageTests {
             Fact(id: "\(index)", label: Text(verbatim: appText), value: .shown(Text(verbatim: appText)))
         }
         _ = Stage(FactList(appText, facts: facts, collapsedCount: 1).log(log))
+        // Lines alone write as facts do: nothing until a person shows all, and never a line.
+        _ = Stage(FactList(appText, lines: [Text(verbatim: appText)], collapsedCount: 0).log(log))
         let isShowingAll = HeldValue(false)
         FactListLook.showAll(
             isShowingAll.binding,

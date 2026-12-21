@@ -65,6 +65,7 @@ extension AccessibilityCoverageTests {
         )
     }
 
+    // swiftlint:disable function_body_length
     /// What VoiceOver gets from one of the content samples.
     static func contentReading(of sample: ContentSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
@@ -90,6 +91,9 @@ extension AccessibilityCoverageTests {
             .element(ConcealedLook.coverAccessibility(label: Text(ConcealedLook.hidden)))
         case .factList, .factListCollapsed:
             .element(FactRowLook.accessibility)
+        case .factListLines:
+            // Each line one element, its bullet hidden.
+            .element(FactListLook.lineAccessibility)
         case .locationLine:
             .control(name: LocationLineLook.accessibility(.set), target: ButtonChromeLook.labelAccessibility)
         case .locationLineStatuses:
@@ -118,6 +122,7 @@ extension AccessibilityCoverageTests {
             deliveryPromise
         }
     }
+    // swiftlint:enable function_body_length
 
     /// A delivery promise line: one element, read by its words in the order drawn, whatever it shows; the cut-off's
     /// time reads on focus, never aloud. The words are the sample's that can't deliver: the others' are worked out

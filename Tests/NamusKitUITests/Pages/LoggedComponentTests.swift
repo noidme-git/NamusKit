@@ -167,7 +167,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case permissionPrompt
     /// ``ReportForm``: how many reasons it shows; sending, stopping for details and failing are driven by its tests.
     case reportForm
-    /// ``FactList``: all the facts shown.
+    /// ``FactList``: all the facts or lines shown.
     case factList
     /// ``PriceBreakdown``: how many lines it shows, and the details hidden or shown.
     case priceBreakdown
