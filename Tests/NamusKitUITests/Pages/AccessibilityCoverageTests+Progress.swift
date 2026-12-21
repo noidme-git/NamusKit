@@ -276,7 +276,7 @@ extension AccessibilityCoverageTests {
     /// A poll option's row for `option`, with `share` of the votes once the results show: one button.
     private static func poll(_ option: PollOption, share: Double?) -> Reading {
         .control(
-            name: PollOptionRowLook.accessibility(option: option, share: share),
+            name: PollOptionRowLook.accessibility(option: option, share: share, isClosed: false),
             target: ButtonChromeLook.labelAccessibility
         )
     }
