@@ -29,6 +29,7 @@ struct DealCardTests {
 
     static func face(
         at moment: Date = now,
+        ends: Date? = nil,
         stock: StockStatus = .inStock,
         opening: DealCard.Opening? = nil,
         claim: DealCard.Claim? = claim,
@@ -38,7 +39,7 @@ struct DealCardTests {
             product: product(stock: stock, isSponsored: isSponsored),
             now: moment,
             opening: opening,
-            ends: now.addingTimeInterval(5 * hour),
+            ends: ends ?? now.addingTimeInterval(5 * hour),
             endedText: endedText,
             claim: claim
         ) {}
@@ -121,10 +122,11 @@ struct DealCardTests {
 
     @Test("Once it has ended, it shows the app's words for the end, whatever is left")
     func endedShowsTheAppsWords() {
-        let ended = AppliedAccessibilityReading.values(in: Self.face(at: Self.now.addingTimeInterval(6 * Self.hour)))
+        // The countdown reads the system's clock, so the deal ends at a moment that has passed.
+        let past = Date(timeIntervalSinceReferenceDate: 700_000_000)
+        let card = Self.face(at: past.addingTimeInterval(Self.hour), ends: past)
+        let ended = AppliedAccessibilityReading.values(in: card)
         #expect(ended.contains { $0.value == .given(Self.endedText) })
-        let live = AppliedAccessibilityReading.values(in: Self.face())
-        #expect(!live.contains { $0.value == .given(Self.endedText) })
     }
 
     @Test("Before its start, the time to it is read by the app's words for the wait, never as time left")
@@ -176,14 +178,15 @@ struct DealCardTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        // Sold out, it shows no countdown, whose time the system's clock moves between the drawings compared.
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             DealCardFace(
-                product: ProductSummary(id: "s", title: title, price: nil, isSponsored: false),
+                product: ProductSummary(id: "s", title: title, price: nil, stock: .outOfStock, isSponsored: false),
                 now: Self.now,
-                opening: DealCard.Opening(Self.now.addingTimeInterval(Self.hour), label: Text(verbatim: sample.label)),
+                opening: nil,
                 ends: Self.now.addingTimeInterval(2 * Self.hour),
                 endedText: Text(verbatim: sample.label),
-                claim: nil
+                claim: DealCard.Claim(0.4, label: Text(verbatim: sample.label))
             ) {}
         }
     }

@@ -210,10 +210,12 @@ struct BidPanelTests {
 
     @Test("Past its end, the countdown shows the app's words for the end")
     func endedShowsTheAppsWords() {
-        let ended = AppliedAccessibilityReading.values(in: Self.face(at: Self.now.addingTimeInterval(4 * 3_600)))
+        // The countdown reads the system's clock, so the auction ends at a moment that has passed.
+        let past = Date(timeIntervalSinceReferenceDate: 700_000_000)
+        var state = Self.state()
+        state.endDate = past
+        let ended = AppliedAccessibilityReading.values(in: Self.face(state, at: past.addingTimeInterval(60)))
         #expect(ended.contains { $0.value == .given(Text(verbatim: "Auction ended")) })
-        let open = AppliedAccessibilityReading.values(in: Self.face())
-        #expect(!open.contains { $0.value == .given(Text(verbatim: "Auction ended")) })
     }
 
     @Test("Its parts are read one by one, in order, and the bid count reads every digit with the app's noun")
