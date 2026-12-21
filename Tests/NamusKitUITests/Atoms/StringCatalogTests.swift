@@ -132,7 +132,7 @@ struct StringCatalogTests {
         // A media viewer's pages.
         "Photos and videos",
         // A form of preferences.
-        "Must match", "Shows only what matches it",
+        "Must match", "Shows only what matches it", "%@ must match",
         // A long list's index.
         "Index",
         // A composer's attach button.
@@ -154,7 +154,7 @@ struct StringCatalogTests {
         // A list of completions floating by a field.
         "%lld suggestions",
         // A grid of a person's own photos.
-        "Make Main Photo", "Move Earlier", "Move Later", "Hide From Others", "Show to Others", "Add Photo",
+        "Make Main Photo", "Move Earlier", "Move Later", "Hide from Others", "Show to Others", "Add Photo",
         "Hidden from others",
         // A list of offers on an order.
         "View terms",
@@ -169,7 +169,7 @@ struct StringCatalogTests {
         // A row of photos and videos under a heading.
         "See all",
         // A card of a collection of saved things.
-        "%lld items", "Shared", "Private", "Share"
+        "%lld items", "Shared", "Private", "Share", "Share %@"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
@@ -344,11 +344,11 @@ struct StringCatalogTests {
     }
 
     /// The words with two numbers whose first is a count, part of the total the second is: a language's words may
-    /// agree with the count, as Telugu's verb does with "1 of 5 left".
-    static let countsOfTotals: Set<String> = ["%lld of %lld left", "%lld of %lld digits entered"]
+    /// agree with the count, as Telugu's verb does with "1 of 5 left", and English's with "1 of 9 matches".
+    static let countsOfTotals: Set<String> = ["%lld of %lld left", "%lld of %lld digits entered", "%lld of %lld match"]
 
     /// "Only %lld left" was one string, so Hindi, Tamil and Telugu said "1" with the verb for many; so did Telugu's
-    /// "1 of 5 left", and "1 of 6 digits entered" in Hindi, Tamil and Telugu.
+    /// "1 of 5 left", "1 of 6 digits entered" in Hindi, Tamil and Telugu, and "1 of 9 match" in all four languages.
     ///
     /// A word with one number has a form for one and for others. A count with its total, ``countsOfTotals``, varies by
     /// the plural of its first number, through a substitution, since the String Catalog compiler must be told which

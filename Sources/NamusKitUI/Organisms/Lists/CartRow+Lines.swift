@@ -1,9 +1,12 @@
 import SwiftUI
 
-/// The symbol a cart row's offers note draws.
+/// The symbols a cart row's offers note and what stops a line being ordered draw.
 extension CartRowLook {
     /// The symbol before a line's offers note: an offer's, the one the offers list draws before each offer.
     static let offersSymbol = PromotionListLook.symbol
+
+    /// The symbol before what stops a line being ordered: a warning's, as a delivery that can't be made shows.
+    static let issueSymbol = "exclamationmark.triangle.fill"
 }
 
 /// A cart row's words: everything its line says, from the leading edge, as one element that VoiceOver reads in the
@@ -11,13 +14,13 @@ extension CartRowLook {
 ///
 /// The name; the line's highlights, in the app's order, wrapping as they need; the options, unless their chip shows
 /// them; who provides it; when and for how much it can be delivered, in the compact style, with no time left to a
-/// cut-off, so a cart stays still; in a summary, how many; the price, with the app's words before the original price;
-/// what the app says of its offers, after an offer's symbol, in the success tone; the stock where it isn't plainly in
-/// stock; how the price changed since the line was added; the extras attached to it, indented, where the row doesn't
-/// draw them with their own "Remove"; what stops the line being ordered, after a warning's symbol, in the warning tone;
-/// and, among an order's lines, why the line can't be chosen. Each shows only where the app gives it.
-/// Among an order's lines, which say nothing about buying, the delivery, the offers, the stock, the price's change and
-/// what stops the line being ordered stay out.
+/// cut-off, so a cart stays still; on a line of an order, how many, where the app gives it; the price, with the app's
+/// words before the original price; what the app says of its offers, after an offer's symbol, in the success tone; the
+/// stock where it isn't plainly in stock; how the price changed since the line was added; the extras attached to it,
+/// indented, where the row doesn't draw them with their own "Remove"; and last, what stops the line being ordered,
+/// after a warning's symbol, in the warning tone. Each shows only where the app gives it. On a line of an order, bought
+/// or about to be, which says nothing about buying it, the delivery, the offers, the stock and the price's change stay
+/// out.
 ///
 /// Where their chip shows the options, they aren't among the words: the chip is a control, drawn after all of them, so
 /// the options come after everything else the line says, who provides it, its delivery and its price among them. So do
@@ -33,17 +36,15 @@ struct CartRowWords: View {
     let spacing: CGFloat
     /// Whether the options show among the words: they do unless their chip shows them.
     let showsDetails: Bool
-    /// Whether the words say what buying the line needs: its delivery, its offers, its stock, its price's change and
-    /// what stops it being ordered. Among an order's lines, they don't.
-    let showsBuying: Bool
-    /// How many of the line a summary's order holds, said before the price; nil outside a summary, where the stepper
-    /// says it.
+    /// Whether the line is of an order, whose words leave out what buying it needs: its delivery, its offers, its
+    /// stock and its price's change.
+    let isOrdered: Bool
+    /// How many of the line an order holds, said before the price; nil where the app gives none, and in the cart,
+    /// where the stepper says it.
     let quantity: Int?
     /// The extras attached to the line that show among the words, before what stops it being ordered: none where the
     /// row draws them with their own "Remove".
     let addOns: [CartLine.AddOn]
-    /// Why the line can't be chosen among an order's lines, shown last; nil where it can be, or the row isn't choosing.
-    let reason: Text?
 
     @Environment(\.resolvedTheme) private var theme
 
@@ -72,7 +73,7 @@ struct CartRowWords: View {
                     .textRole(.caption)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if showsBuying, let delivery = line.delivery {
+            if !isOrdered, let delivery = line.delivery {
                 DeliveryPromiseLine(delivery, style: .compact)
             }
             if let quantity {
@@ -81,7 +82,7 @@ struct CartRowWords: View {
             if let price = line.price {
                 PriceLabel(price, original: line.originalPrice, originalCaption: line.originalCaption)
             }
-            if showsBuying, let offersNote = line.offersNote {
+            if !isOrdered, let offersNote = line.offersNote {
                 Label {
                     offersNote
                 } icon: {
@@ -89,10 +90,10 @@ struct CartRowWords: View {
                 }
                 .labelStyle(CaptionLabelStyle(tone: .success))
             }
-            if showsBuying, line.stock.resolved != .inStock {
+            if !isOrdered, line.stock.resolved != .inStock {
                 StockStatusText(line.stock)
             }
-            if showsBuying, let change = CartRowLook.priceChange(of: line) {
+            if !isOrdered, let change = CartRowLook.priceChange(of: line) {
                 Label {
                     Text(CartRowLook.priceChangeWords(change, style: PriceFormat.shownStyle(for: change.previous)))
                 } icon: {
@@ -104,18 +105,13 @@ struct CartRowWords: View {
             if !addOns.isEmpty {
                 CartRowAddOnLines(addOns: addOns)
             }
-            if showsBuying, let issue = line.issue {
+            if let issue = line.issue {
                 Label {
                     issue
                 } icon: {
                     Icon(systemImage: CartRowLook.issueSymbol, coloring: .inherited)
                 }
                 .labelStyle(CaptionLabelStyle(tone: .warning))
-            }
-            if let reason {
-                reason
-                    .textRole(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -154,11 +154,12 @@ struct AccountDeletion: Equatable {
 /// say, and Delete Account, held to confirm; then whether it went, never done before the server says so, with the
 /// date and a reference once it has, and Try Again where it failed.
 ///
-/// It fills the form template with ``ListRow``s of what's deleted, a ``ChoiceGroup`` of reasons, a ``FormField`` for
-/// anything else, within its limit, and a ``HoldToConfirmButton`` in its bar that saves the form; people who don't
-/// hold, with VoiceOver or a keyboard, are asked to confirm instead. Then it fills the outcome template, which asks the
-/// server again while the deletion is pending, with a ``FactRow`` of the date and a ``CopyableText`` of the reference
-/// over an ``ActionBar``. Once confirmed, there's no way back to the form.
+/// It fills the form template with ``ListRow``s of what's deleted, a ``ChoiceGroup`` of reasons, which writes nothing
+/// to the log, a ``FormField`` for anything else, within its limit, and a ``HoldToConfirmButton`` in its bar that saves
+/// the form; people who don't hold, with VoiceOver or a keyboard, are asked to confirm instead. Then it fills the
+/// outcome template, which asks the server again while the deletion is pending, with a ``FactRow`` of the date and a
+/// ``CopyableText`` of the reference over an ``ActionBar``, which offers Close while the deletion is pending, as it
+/// carries on without the page. Once confirmed, there's no way back to the form.
 struct DeleteAccountPage: View {
     @State private var deletion: AccountDeletion
     @FocusState private var focus: DeletionField?
@@ -199,6 +200,8 @@ struct DeleteAccountPage: View {
                 Text(verbatim: Self.notice)
             }
             Section {
+                // The reasons are a fixed list, so the position of the one chosen, which the group writes, says why the
+                // person is leaving: the group writes nothing here.
                 ChoiceGroup(
                     Text(verbatim: "Why are you leaving?"),
                     options: AccountDeletion.reasons,
@@ -206,6 +209,7 @@ struct DeleteAccountPage: View {
                 ) { reason in
                     Text(verbatim: reason.title)
                 }
+                .log(.disabled)
                 FormField(
                     Text(verbatim: DeletionField.details.title),
                     text: $deletion.details,
@@ -251,7 +255,7 @@ struct DeleteAccountPage: View {
                         secondary: BarAction(String("Keep My Account")) { dismiss() }
                     )
                 case .pending:
-                    EmptyView()
+                    ActionBar(primary: BarAction(String("Close")) { dismiss() })
                 }
             },
             refresh: refresh
@@ -282,20 +286,23 @@ struct DeleteAccountPage: View {
     /// What happens next, or what went wrong and what to do about it.
     private static func detail(of status: OutcomeStatus) -> String {
         switch status {
-        case .pending: "No one can see your profile while it's deleted. This takes a moment."
+        case .pending:
+            "No one can see your profile while it's deleted. This takes a moment, and carries on if you close this."
         case .success: "Your profile, photos, matches and conversations are gone. Thank you for being here."
         case .failure: "Nothing was deleted. Check your connection, then try again."
         }
     }
 }
 
-/// The form's bar: Delete Account in the danger tone, held to confirm, across the bar.
-private struct DeleteAccountBar: View {
+/// The form's bar: Delete Account in the danger tone, held to confirm, across the bar, with an ``ActionBar``'s space
+/// around it, on the bar's surface down to the screen's bottom edge, so the form never shows through below it.
+struct DeleteAccountBar: View {
     let delete: () -> Void
 
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
+        let metrics = ActionBarMetrics(theme.components.actionBar, in: theme)
         HoldToConfirmButton(
             String("Delete Account"),
             tone: .danger,
@@ -304,7 +311,9 @@ private struct DeleteAccountBar: View {
             delete()
         }
         .frame(maxWidth: .infinity)
-        .padding(theme.spacing.medium)
+        .padding(.vertical, metrics.padding.vertical)
+        .padding(.horizontal, metrics.padding.horizontal)
+        .surface(.bar, extendingInto: .bottom)
     }
 }
 

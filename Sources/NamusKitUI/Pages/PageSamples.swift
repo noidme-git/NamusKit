@@ -162,7 +162,7 @@ struct PageSampleRoot: View {
         case .notifications: PagePreview(sample) { (state: NotificationsState) in NotificationsPage(state: state) }
         case .conversation: PagePreview(sample) { (state: ConversationState) in ConversationPage(state: state) }
         case .inbox: PagePreview(sample) { (state: InboxState) in InboxPage(state: state) }
-        case .call: PagePreview(sample) { (state: CallState) in CallPage(state: state) }
+        case .call: PagePreview(sample) { (state: CallPageState) in CallPage(state: state) }
         case .calls: PagePreview(sample) { (state: CallsState) in CallsPage(state: state) }
         case .info: PagePreview(sample) { (state: InfoState) in InfoPage(state: state) }
         case .settings: PagePreview(sample) { (state: SettingsState) in SettingsPage(state: state) }

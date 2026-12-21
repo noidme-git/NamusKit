@@ -151,6 +151,16 @@ struct PlacedOrder: Equatable {
         "\(contents.method?.title ?? "original payment") account"
     }
 
+    /// What cancelling does with the money, as the question before it says: where it goes back to, and when.
+    var cancelNotice: String {
+        "What you paid goes back to your \(paidWith) within five days."
+    }
+
+    /// What returning involves, as the question before it says: the pickup, and where the refund goes back to.
+    var returnNotice: String {
+        "A courier collects them from your door tomorrow. Your refund goes back to your \(paidWith) once they reach us."
+    }
+
     /// Cancels the order, where it can still be: what was paid goes back.
     mutating func cancel() {
         guard canCancel else { return }

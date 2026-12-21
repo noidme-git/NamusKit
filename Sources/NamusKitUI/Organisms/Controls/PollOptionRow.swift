@@ -23,8 +23,9 @@ import SwiftUI
 /// ```
 ///
 /// VoiceOver reads each row as one button: the option's words, selected where it's the person's choice, then, once
-/// the results show, its votes and its share, "Tea, selected, 4 votes, 40 percent". Voice Control answers to its words,
-/// and it takes the keyboard's focus ring. A closed poll's rows are dimmed.
+/// the results show, its votes and its share, "Tea, selected, 4 votes, 40 percent"; activating it votes, as a tap does,
+/// through the same seam, until the poll closes. Voice Control answers to its words, and it takes the keyboard's focus
+/// ring. A closed poll's rows are dimmed.
 ///
 /// It writes to the log under "ui.poll-option-row": at info a tap, with the option's place; at debug each change of
 /// whether the person chose it. Never the words, the votes or who voted.
@@ -78,9 +79,8 @@ public struct PollOptionRow: View {
         let tokens = theme.components.pollOptionRow
         let share = option.share(of: total)
         let spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.medium)
-        Button {
-            PollOptionRowLook.tap(index: index, events: PollOptionRowEvents(log: log), onTap: onTap)
-        } label: {
+        let accessibility = PollOptionRowLook.accessibility(option: option, share: share, isClosed: isClosed)
+        Button(action: vote) {
             HStack(spacing: spacing) {
                 SelectionMark(isSelected: option.isChosen, style: style)
                 Group {
@@ -107,16 +107,29 @@ public struct PollOptionRow: View {
         }
         .buttonStyle(MarkButtonStyle(focusShape: SurfaceShape.roundedRectangle(radius: theme.corners.small)))
         .disabled(isClosed)
-        .viewAccessibility(PollOptionRowLook.accessibility(option: option, share: share))
+        .viewAccessibility(accessibility) { (_: PollOptionRowLook.Action) in
+            vote()
+        }
         .haptic(.selection, trigger: option.isChosen)
         .onChange(of: option.isChosen) { _, isChosen in
             PollOptionRowEvents(log: log).chosen(isChosen, index: index)
         }
     }
+
+    /// Writes the tap, then votes: what a tap and VoiceOver's activation do.
+    private func vote() {
+        PollOptionRowLook.tap(index: index, events: PollOptionRowEvents(log: log), onTap: onTap)
+    }
 }
 
 /// What a poll option's row shows of its result, what VoiceOver hears of it, and what a tap does.
 enum PollOptionRowLook {
+    /// What activating the row asks of it.
+    enum Action: Hashable, Sendable {
+        /// Vote for the option, or change the vote, as a tap does.
+        case vote
+    }
+
     /// The text role of the option's words, with or without the results.
     static let titleRole = TextRole.body
 
@@ -133,8 +146,9 @@ enum PollOptionRowLook {
     }
 
     /// What VoiceOver hears of the row: one button, the option's words, selected where the person chose it, with its
-    /// votes and share as its value once the results show; Voice Control answers to its words.
-    static func accessibility(option: PollOption, share: Double?) -> ViewAccessibility {
+    /// votes and share as its value once the results show; Voice Control answers to its words. Until the poll closes,
+    /// activating it votes, as a tap does.
+    static func accessibility(option: PollOption, share: Double?, isClosed: Bool) -> ViewAccessibility {
         let value: ViewAccessibility.Words? = if let share, let votes = option.voteCount {
             .given(result(votes: votes, share: share))
         } else {
@@ -144,6 +158,7 @@ enum PollOptionRowLook {
             label: .words(.given(option.title)),
             value: value,
             traits: option.isChosen ? .isSelected : [],
+            activation: isClosed ? nil : ViewAccessibility.ActionValue(Action.vote),
             inputLabels: [.given(option.title)]
         )
     }

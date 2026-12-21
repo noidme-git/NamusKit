@@ -48,14 +48,28 @@ enum ComponentDirection {
 
     /// `view` drawn in `family`, light, in `direction`, as Reduce Transparency draws it, at two pixels a point.
     static func draw(_ view: some View, in family: Theme.Family, direction: LayoutDirection) throws -> Pixels {
-        let framed = view
+        let image = try #require(OffscreenDrawing.image(of: framed(view, in: family, direction: direction), scale: 2))
+        return try #require(Pixels(image))
+    }
+
+    #if os(macOS)
+    /// `view` drawn as ``draw(_:in:direction:)`` draws it, once it has settled in a window: what a test of where a
+    /// scroll view scrolls to draws, since one drawn alone shows its top.
+    static func drawSettled(_ view: some View, in family: Theme.Family, direction: LayoutDirection) throws -> Pixels {
+        let framed = framed(view, in: family, direction: direction)
+        let image = try #require(OffscreenDrawing.settledImage(of: framed, scale: 2))
+        return try #require(Pixels(image))
+    }
+    #endif
+
+    /// `view` with 8 points of room around it, in `family`, light, in `direction`, as Reduce Transparency draws it.
+    private static func framed(_ view: some View, in family: Theme.Family, direction: LayoutDirection) -> some View {
+        view
             .padding(8)
             .theme(family.theme)
             .environment(\.colorScheme, .light)
             .environment(\.layoutDirection, direction)
             .environment(\._accessibilityReduceTransparency, true)
-        let image = try #require(OffscreenDrawing.image(of: framed, scale: 2))
-        return try #require(Pixels(image))
     }
 
     /// The middle of the columns anything is drawn in.

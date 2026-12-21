@@ -5,8 +5,9 @@ import Testing
 @testable import NamusKitUI
 
 /// The share-code page: the person's own code and a group's, each holding a link of its own on a domain kept for
-/// examples; a reset that makes a new link, never one used before, and only of the person's own; what each state writes
-/// (never a link, a token or a name); and its drawing in both directions and at the largest text size.
+/// examples, and each called one name; a reset that makes a new link, never one used before, and only of the person's
+/// own, which alone offers one; the scanner under the button's words; what each state writes (never a link, a token or
+/// a name); and its drawing in both directions and at the largest text size.
 @MainActor
 struct ShareCodePageTests {
     /// What a log must never hold: every link and token the states show, before and after a reset, the domain, and
@@ -15,7 +16,7 @@ struct ShareCodePageTests {
         var reset = InviteCode(.linkReset)
         reset.reset()
         let codes = ShareCodeState.allCases.map(InviteCode.init) + [reset]
-        return codes.flatMap { [$0.link, $0.token] }
+        return codes.flatMap { [$0.link.absoluteString, $0.token] }
             + [InviteCode.host, ProfileDraft.Fields().name]
             + SampleChats.groups.map(\.name)
     }
@@ -24,8 +25,10 @@ struct ShareCodePageTests {
     func states() {
         let codes = ShareCodeState.allCases.map(InviteCode.init)
         #expect(Set(codes.map(\.link)).count == codes.count)
-        #expect(codes.allSatisfy { $0.link.hasPrefix("https://\(InviteCode.host)/") })
-        #expect(codes.allSatisfy { $0.link.hasSuffix("/\($0.token)") })
+        #expect(codes.allSatisfy { $0.link.scheme == "https" && $0.link.host() == InviteCode.host })
+        #expect(codes.map { Array($0.link.pathComponents.dropLast()) } == [["/", "add"], ["/", "add"], ["/", "join"]])
+        #expect(codes.allSatisfy { $0.link.lastPathComponent == $0.token })
+        #expect(codes.allSatisfy { $0.link.absoluteString == "https://\(InviteCode.host)\($0.link.path())" })
         #expect(codes.map(\.canReset) == [true, true, false])
         #expect(codes.map(\.wasReset) == [false, true, false])
         #expect(codes.map(\.owner) == [.person, .person, .group(SampleChats.group("g201"))])
@@ -53,6 +56,33 @@ struct ShareCodePageTests {
         code.reset()
         #expect(code.link == link)
         #expect(!code.wasReset)
+    }
+
+    /// The screen called a group's code "Group link", its label "Group code"; the scan button said "Scan a Code", the
+    /// scanner it opened "Scan a code". The screen's title and the code's label are now both the code's name.
+    @Test("Each code is called one name, its screen's title and its label; the scanner is titled as its button says")
+    func names() {
+        #expect(ShareCodeState.allCases.map { InviteCode($0).name } == ["Your code", "Your code", "Group code"])
+        let group = WebsiteGallery.shownWords(in: ShareCodePage(state: .groupInvite).body)
+        #expect(group.contains(InviteCode(.groupInvite).name))
+        #expect(group.contains(ShareCodePage.scanTitle))
+        #expect(ShareCodePage.scanner.title == ShareCodePage.scanTitle)
+    }
+
+    /// Nothing checked that a group's code, which only its admins may reset, offers no reset.
+    @Test("The person's own code offers Reset Link and runs it; a group's offers neither")
+    func resetOffered() {
+        let own = ShareCodePage(state: .yourCode).body
+        #expect(WebsiteGallery.shownWords(in: own).contains("Reset Link"))
+        #expect(PageChecks.holds("reset", in: own))
+        let group = ShareCodePage(state: .groupInvite).body
+        #expect(!WebsiteGallery.shownWords(in: group).contains("Reset Link"))
+        #expect(!PageChecks.holds("reset", in: group))
+    }
+
+    @Test("The scanner's stand-in draws inside a phone's screen, in both directions")
+    func scanner() throws {
+        try PageChecks.expectDraws(ShareCodePage.scanner)
     }
 
     @Test("Each state writes that its screen shows, and nothing written carries a link, a token or a name",

@@ -31,7 +31,9 @@ import SwiftUI
 ///   size towards the leading edge to cancel it, or slide up to lock it and let go, then tap to send it. A recording
 ///   under half a second is too short: it's cancelled, with the theme's warning haptic. Where the system takes the
 ///   touch, as an alert, a call or Control Centre does, a held recording is cancelled and announced, so nothing
-///   records without a finger or a lock holding it. ``SendButtonTokens`` change both half seconds.
+///   records without a finger or a lock holding it. ``SendButtonTokens`` change both half seconds. Where the app
+///   ends a recording without the button, as a recording bar's Delete does, it says so through `isRecording`: a
+///   recording the button holds ends with it, so the next tap sends the draft rather than a recording that's gone.
 ///
 /// VoiceOver and Voice Control call it "Send", "Record voice message" or "Save"; it never names the gesture. With
 /// VoiceOver, activating the microphone starts a locked recording, announced as "Recording", with "Send" and "Cancel"
@@ -84,6 +86,7 @@ public struct SendButton: View {
     }
 
     private let mode: Mode
+    private let isRecording: Bool?
     private let onSend: () -> Void
     private let onSchedule: (() -> Void)?
     private let onRecord: (RecordingEvent) -> Void
@@ -92,28 +95,41 @@ public struct SendButton: View {
     ///
     /// - Parameters:
     ///   - mode: What it does now.
+    ///   - isRecording: Whether the app's recorder is recording, where something besides the button can end a
+    ///     recording, as a recording bar's Delete or Send does; nil, the default, where only the button ends one. As
+    ///     it turns false, a recording the button holds, held or locked, ends with it.
     ///   - onSend: What a tap does in send and save mode: send the draft, or save the item being edited.
     ///   - onSchedule: What holding Send does, such as asking when to send; nil, the default, for no sending later.
     ///   - onRecord: What happens to a recording in record mode; nothing by default.
     public init(
         mode: Mode,
+        isRecording: Bool? = nil,
         onSend: @escaping () -> Void,
         onSchedule: (() -> Void)? = nil,
         onRecord: @escaping (RecordingEvent) -> Void = { _ in }
     ) {
-        self.init(mode: mode, onSend: onSend, onSchedule: onSchedule, onRecord: onRecord, gesture: SendButtonGesture())
+        self.init(
+            mode: mode,
+            isRecording: isRecording,
+            onSend: onSend,
+            onSchedule: onSchedule,
+            onRecord: onRecord,
+            gesture: SendButtonGesture()
+        )
     }
 
     /// The button, as the public initialiser makes it, its press and slide already at `gesture`, such as a locked
     /// recording.
     init(
         mode: Mode,
+        isRecording: Bool? = nil,
         onSend: @escaping () -> Void,
         onSchedule: (() -> Void)?,
         onRecord: @escaping (RecordingEvent) -> Void,
         gesture: SendButtonGesture
     ) {
         self.mode = mode
+        self.isRecording = isRecording
         self.onSend = onSend
         self.onSchedule = onSchedule
         self.onRecord = onRecord
@@ -153,6 +169,12 @@ public struct SendButton: View {
             // the next touch starts afresh.
             guard !isDown else { return }
             run(gesture.touchCancelled(), source: .gesture)
+        }
+        .onChange(of: isRecording) { _, isRecording in
+            // The app's recorder stopped without the button: the recording ends here too, with nothing to send.
+            if isRecording == false {
+                gesture.recordingEnded()
+            }
         }
     }
 

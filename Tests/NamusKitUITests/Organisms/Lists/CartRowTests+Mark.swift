@@ -45,8 +45,8 @@ extension CartRowTests {
         #expect(!log.written.contains { $0.message.contains("Cotton") || $0.message.contains("line-1") })
     }
 
-    /// Choosing an order's lines makes the whole row one target, which turns its own controls off: in the cart the
-    /// stepper and the buttons have to go on working beside the mark.
+    /// A choice group's row, where an order's lines are chosen, makes the whole line one target, which turns its own
+    /// controls off: in the cart the stepper and the buttons have to go on working beside the mark.
     @Test("The checkbox leaves the row a group whose stepper and buttons still work")
     func markLeavesControls() throws {
         var removed = 0
@@ -80,7 +80,7 @@ extension CartRowTests {
         let mark = CartRowLook.markAccessibility(title: Self.shirt.title, isSelected: false)
         #expect(CartRowLook.wordsAccessibility.sortPriority > mark.sortPriority)
         #expect(mark.sortPriority > 0, "before the controls drawn after it, which keep the default")
-        #expect(CartRowLook.photoAccessibility(.failed).sortPriority < 0)
+        #expect(CartRowLook.photoAccessibility(.failed, isOrdered: false).sortPriority < 0)
     }
 
     @Test("Without a binding, a line in the cart has no checkbox, and nothing to choose")

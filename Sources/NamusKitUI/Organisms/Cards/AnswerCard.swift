@@ -25,9 +25,9 @@ import SwiftUI
 ///   words whole.
 ///
 /// VoiceOver reads the question as a heading, so the headings rotor moves from one answer to the next, then the
-/// answer, then the heart, as a toggle named Like, selected while it's liked, then Comment, each its own element.
-/// Every part wraps and grows with Dynamic Type, and starts at the leading edge, so the card mirrors in right-to-left
-/// languages.
+/// answer, then Comment, then the heart, as a toggle named Like, selected while it's liked, each its own element, in
+/// the order they're laid out. Every part wraps and grows with Dynamic Type, and starts at the leading edge, so the
+/// card mirrors in right-to-left languages.
 ///
 /// It writes to the log under "ui.answer-card", at info, a like given or taken back and a tap on Comment. Never the
 /// question or the answer. Its parts write their own: the heart and Comment their taps, Read more its own.

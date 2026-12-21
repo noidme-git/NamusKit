@@ -84,7 +84,7 @@ extension CartRowTests {
         [
             try drawsRed(inCart(line)),
             try drawsRed(CartRow(savedForLater: line, onMoveToCart: {}, onRemove: {}).frame(width: 360)),
-            try drawsRed(CartRow(choosing: line, isSelected: .constant(false)).frame(width: 360))
+            try drawsRed(CartRow(line).frame(width: 360))
         ]
     }
 
@@ -187,7 +187,7 @@ extension CartRowTests {
     }
 
     @Test("The delivery shows in the cart and saved for later; among an order's lines, nothing about buying shows")
-    func deliveryNotWhileChoosing() throws {
+    func deliveryNotOrdered() throws {
         #expect(try Self.formsDrawingRed(Self.saying(Self.red, as: .delivery)) == [true, true, false])
     }
 
@@ -258,7 +258,7 @@ extension CartRowTests {
     }
 
     @Test("The offers note shows in the cart and saved for later; among an order's lines, nothing about buying shows")
-    func offersNotWhileChoosing() throws {
+    func offersNotOrdered() throws {
         #expect(try Self.formsDrawingRed(Self.saying(Self.red, as: .offersNote)) == [true, true, false])
     }
 
@@ -298,10 +298,9 @@ extension CartRowTests {
             line: Self.detailed,
             spacing: 4,
             showsDetails: true,
-            showsBuying: true,
+            isOrdered: false,
             quantity: 2,
-            addOns: [],
-            reason: nil
+            addOns: []
         )
         let values = AppliedAccessibilityReading.values(in: words)
         #expect(values.filter { $0 == CartRowLook.wordsAccessibility }.count == 1, "one element of words")

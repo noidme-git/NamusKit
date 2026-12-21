@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The samples of the components that show something: the price label, the rating indicator, the loaded image, the
 /// failed empty state, the action bar, the allowance meter, a message's receipt rows, a product's card, a cart's rows,
-/// an order's line chosen to return, and a review's row.
+/// an order's lines to choose the returns from, a review's row, a list of offers, a question's row with its top
+/// answer, the tiles of categories and the cards of saved collections.
 enum DisplaySample: String, CaseIterable {
     case priceLabel
     case priceLabelDiscounted
@@ -38,8 +39,14 @@ enum DisplaySample: String, CaseIterable {
     case cartRowChoosing
     case cartRowSelectable
     case cartRowDetailed
+    case cartRowSummary
+    case cartRowExtras
     case reviewRow
     case reviewRowReported
+    case promotionList
+    case questionAnswerRow
+    case categoryTile
+    case collectionCard
 }
 
 /// One of the display samples, drawn with the theme above it.
@@ -270,7 +277,7 @@ struct DisplaySampleView: View {
                 .frame(width: Self.barWidth)
                 .imageLoader(loader)
         case .cartRowChoosing:
-            CartRow(choosing: Self.cartLine, isSelected: .constant(true))
+            ReturnLinesSample()
                 .frame(width: Self.barWidth)
                 .imageLoader(loader)
         case .cartRowSelectable:
@@ -281,6 +288,23 @@ struct DisplaySampleView: View {
             CartRowDetailedSample()
                 .frame(width: Self.barWidth)
                 .imageLoader(loader)
+        case .cartRowSummary:
+            // A line of an order about to be placed: how many, and what stops it being ordered.
+            CartRow(Self.summaryLine, quantity: 2)
+                .frame(width: Self.barWidth)
+                .imageLoader(loader)
+        case .cartRowExtras:
+            // At the most one order may hold, installation attached, which the app removes, and the app's own action.
+            CartRow(
+                Self.extrasLine,
+                quantity: .constant(2),
+                onSaveForLater: {},
+                actions: [MenuAction(id: "share", Text(verbatim: "Share"), perform: {})],
+                onRemoveAddOn: { _ in },
+                onRemove: {}
+            )
+            .frame(width: Self.barWidth)
+            .imageLoader(loader)
         case .reviewRow:
             ReviewRowSample()
                 .frame(width: Self.barWidth)
@@ -288,6 +312,40 @@ struct DisplaySampleView: View {
         case .reviewRowReported:
             ReviewRow(Self.reportedReview, isHelpful: .constant(false)) {}
                 .frame(width: Self.barWidth)
+        case .promotionList:
+            // Apply and Remove are the app's work: the sample's do nothing.
+            PromotionList(
+                String("Offers"),
+                promotions: Self.offers,
+                endedTitle: Text(verbatim: "Used and expired"),
+                onApply: { _ in },
+                onRemove: { _ in }
+            )
+            .frame(width: Self.sectionWidth)
+        case .questionAnswerRow:
+            QuestionAnswerRow(
+                Self.question,
+                isHelpful: .constant(true),
+                onSeeAllAnswers: {},
+                onAnswer: {},
+                onReport: {}
+            )
+            .frame(width: Self.sectionWidth)
+        case .categoryTile:
+            // The first tile the category shown; the pictures placeholders, as while they load.
+            HStack(alignment: .top) {
+                CategoryTile(String("Shoes"), image: nil, isSelected: true) {}
+                CategoryTile(String("Home and kitchen"), image: nil) {}
+                CategoryTile(String("Books"), image: nil) {}
+            }
+            .frame(width: Self.sectionWidth)
+        case .collectionCard:
+            // A shared list with Share, and a private one with no covers yet, which shows the placeholder.
+            HStack(alignment: .top) {
+                CollectionCard(String("Birthday ideas"), count: 12, covers: [], isShared: true) {} onShare: {}
+                CollectionCard(String("Kitchen"), count: 1, covers: []) {}
+            }
+            .frame(width: Self.sectionWidth)
         }
     }
 }
@@ -331,6 +389,33 @@ private struct CartRowSample: View {
     }
 }
 
+/// An order's lines in a group a person chooses the ones to return from, the shirt chosen and the trousers past their
+/// window, as an app's state would hold them.
+private struct ReturnLinesSample: View {
+    /// Trousers bought in the shirt's order, past the window for returning them.
+    static let closedLine = CartLine(
+        id: "sample-line-closed",
+        title: Text(verbatim: "Linen trousers"),
+        details: Text(verbatim: "Sand, 32"),
+        image: ImageReference(id: "sample-photo"),
+        price: Price(amount: 1_299, currencyCode: "INR")
+    )
+
+    @State private var returned: Set<CartLine.ID> = [DisplaySampleView.cartLine.id]
+
+    var body: some View {
+        ChoiceGroup(
+            String("Items to return"),
+            options: [DisplaySampleView.cartLine, Self.closedLine],
+            selection: $returned
+        ) { line in
+            CartRow(line)
+        } disabledReason: { line in
+            line.id == Self.closedLine.id ? Text(verbatim: "Return window closed on 3 Dec") : nil
+        }
+    }
+}
+
 /// A cart's row the person chose, in a cart where people choose the lines to buy now and change their options: its
 /// checkbox and its stepper change what it shows, as an app's state would.
 private struct CartRowSelectableSample: View {
@@ -357,24 +442,7 @@ private struct CartRowDetailedSample: View {
 
     var body: some View {
         let day = start.addingTimeInterval(2 * 24 * 60 * 60)
-        CartRow(Self.line(arrivingOn: day), quantity: $quantity, onSaveForLater: {}, onRemove: {})
-    }
-
-    /// The shirt in stock, delivered free on `day`.
-    private static func line(arrivingOn day: Date) -> CartLine {
-        var line = DisplaySampleView.cartLine
-        line.previousPrice = nil
-        line.stock = .inStock
-        line.highlights = [Highlight(Text(verbatim: "Quality checked"), systemImage: "checkmark.seal", tone: .success)]
-        line.provider = Text(verbatim: "Sold by Seller A")
-        line.delivery = DeliveryEstimate(
-            isDeliverable: true,
-            title: Text(verbatim: "Free delivery"),
-            arrival: day...day
-        )
-        line.originalCaption = Text(verbatim: "MRP")
-        line.offersNote = Text(verbatim: "2 offers applied · 1 available")
-        return line
+        CartRow(DisplaySampleView.detailedLine(arrivingOn: day), quantity: $quantity, onSaveForLater: {}, onRemove: {})
     }
 }
 

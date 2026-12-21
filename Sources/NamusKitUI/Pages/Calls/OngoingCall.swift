@@ -2,8 +2,9 @@ import Foundation
 import SwiftUI
 
 /// The states a call is shown in: ringing here; ringing the other person; connected by voice; one to one with video; a
-/// group of four; reconnecting; with the other person's video paused for a weak link; made small; and over.
-enum CallState: PageState {
+/// group of four; reconnecting; with the other person's video paused for a weak link; made small, a bar over the
+/// conversation it was started from; and over.
+enum CallPageState: PageState {
     case incoming
     case ringing
     case connectedVoice
@@ -14,42 +15,43 @@ enum CallState: PageState {
     case minimized
     case ended
 
-    static let gallery = CallState.connectedVoice
+    static let gallery = CallPageState.connectedVoice
 }
 
-/// A call the person starts from a conversation's bar or its info: voice, or video.
+/// A call the person starts from a conversation's info: voice, or video.
 enum StartedCall: Hashable {
     case voice
     case video
 }
 
-/// One person on a call, as their tile shows them.
-struct CallParticipant: Identifiable, Equatable {
-    /// Who they are.
-    let id: String
-    /// Their name.
-    let name: String
-    /// Their photo, for their tile while their video is off.
-    var photo: ImageReference?
-    /// Their video: on, off, or paused for a weak link.
-    var video = ParticipantVideo.off
-    /// Whether their microphone is off.
-    var isMuted = false
-    /// Whether they're speaking.
-    var isSpeaking = false
-}
-
 /// A call as its screen keeps it: who it's with, where it is, when it connected and ended, the person's microphone,
-/// speaker and camera, and whether it's made small. A value the page keeps; every control goes through
-/// ``press(_:at:)``, and the controls, the status and the notice are worked out from it.
+/// speaker and camera, and whether it's made small. A value its owner keeps, the conversation it was started from or
+/// the page it stands alone on; every control goes through ``press(_:at:)``, and the controls, the status and the
+/// notice are worked out from it.
 struct OngoingCall: Equatable {
+    /// One person on a call, as their tile shows them.
+    struct Participant: Identifiable, Equatable {
+        /// Who they are.
+        let id: String
+        /// Their name.
+        let name: String
+        /// Their photo, for their tile while their video is off.
+        var photo: ImageReference?
+        /// Their video: on, off, or paused for a weak link.
+        var video = ParticipantVideo.off
+        /// Whether their microphone is off.
+        var isMuted = false
+        /// Whether they're speaking.
+        var isSpeaking = false
+    }
+
     /// How long a call with video waits, untouched, before its controls fade: as long as the kit's call controls wait.
     static let chromeWait = Duration.seconds(5)
 
     /// Who the call is with: a person, or a group.
     let subject: SampleChatSubject
     /// The other people on it, in the order they joined.
-    private(set) var others: [CallParticipant]
+    private(set) var others: [Participant]
     /// Where the call is.
     private(set) var phase = CallPhase.outgoing
     /// When it connected; nil before it did.
@@ -74,14 +76,14 @@ struct OngoingCall: Equatable {
         self.subject = subject
         isCameraOn = hasVideo
         others = switch subject {
-        case .person(let contact): [CallParticipant(id: contact.id, name: contact.title, photo: contact.photo)]
+        case .person(let contact): [Participant(id: contact.id, name: contact.title, photo: contact.photo)]
         case .group(let group):
-            group.members.map(SampleChats.contact).map { CallParticipant(id: $0.id, name: $0.title, photo: $0.photo) }
+            group.members.map(SampleChats.contact).map { Participant(id: $0.id, name: $0.title, photo: $0.photo) }
         }
     }
 
     /// The call in `state`, at `now`.
-    init(_ state: CallState, now: Date) {
+    init(_ state: CallPageState, now: Date) {
         let video = state == .video || state == .videoPaused
         self.init(calling: Self.subject(for: state), hasVideo: video)
         phase = .connected
@@ -113,7 +115,7 @@ struct OngoingCall: Equatable {
     }
 
     /// Who a state's call is with: the featured person, a friend it rings, a friend on video, or the walking group.
-    private static func subject(for state: CallState) -> SampleChatSubject {
+    private static func subject(for state: CallPageState) -> SampleChatSubject {
         switch state {
         case .ringing: .person(SampleChats.contact("c102"))
         case .video, .videoPaused: .person(SampleChats.contact("c103"))
@@ -128,8 +130,8 @@ struct OngoingCall: Equatable {
     }
 
     /// The person, last among the tiles.
-    var you: CallParticipant {
-        CallParticipant(id: "you", name: "You", video: isCameraOn ? .on : .off, isMuted: isMuted)
+    var you: Participant {
+        Participant(id: "you", name: "You", video: isCameraOn ? .on : .off, isMuted: isMuted)
     }
 
     /// Whether anyone's video shows, the person's own or another's.
@@ -179,15 +181,30 @@ struct OngoingCall: Equatable {
         phase == .reconnecting || others.contains { $0.video == .paused } ? "Poor connection" : nil
     }
 
-    /// The conversation the call made small sits over: the one with who the call is with at `now`, or a new one with
-    /// nothing in it where the person hasn't written to them.
-    func conversation(at now: Date) -> SampleChat {
-        SampleChats.chats(at: now).first { $0.id == subject.id } ?? SampleChat(subject: subject, messages: [])
+    /// Whether the call goes on: from ringing until it ends.
+    var isLive: Bool {
+        phase != .ended
     }
 
-    /// Whether the person may make the call small: while it goes on.
+    /// Whether the person may make the call small: while it goes on, past ringing here, and while it's full size. A
+    /// screen offers it only where a conversation holds the call and shows its bar.
     var canMinimize: Bool {
         !isMinimized && phase != .incoming && phase != .ended
+    }
+
+    /// Whether the call's screen shows: while it's full size, until the person closes it once it's over.
+    var showsScreen: Bool {
+        !isMinimized && !isClosed
+    }
+
+    /// The person left the call's screen another way than its controls, as Back does: a call that goes on is made
+    /// small, so leaving never ends it; one that's over is closed.
+    mutating func leave() {
+        if isLive {
+            isMinimized = true
+        } else {
+            isClosed = true
+        }
     }
 
     /// Does what `control` asks, at `date`: Accept connects; Decline and End end the call and make it full again;

@@ -3,9 +3,9 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// The first run: the page each state opens on, the notifications prompt before and after the system asks, finishing
-/// it, what each state writes (never what a page says), and its drawing in both directions and at the largest text
-/// size.
+/// The first run: the page each state opens on, the notifications prompt before and after the system asks, what the
+/// last page offers for each answer, finishing it, what each state writes (never what a page says), and its drawing in
+/// both directions and at the largest text size.
 @MainActor
 struct OnboardingPageTests {
     /// What the pages say, which a log must never hold.
@@ -20,24 +20,46 @@ struct OnboardingPageTests {
         #expect(FirstRun.pageCount == 3)
     }
 
-    @Test("Asking shows the system's question, whose answer the prompt then shows; Settings turns it on after a no")
-    func asking() {
-        var firstRun = FirstRun(.permission)
-        firstRun.answer(.authorized)
-        #expect(firstRun.notifications == .authorized)
-        var denied = FirstRun(.denied)
-        denied.answer(.authorized)
-        #expect(denied.notifications.allowsUse)
+    @Test(
+        "Before the system asks, the last page offers nothing past the prompt's Continue; then Get Started or Continue",
+        arguments: [
+            (OnboardingState.welcome, nil as String?),
+            (.features, nil),
+            (.permission, nil),
+            (.denied, "Continue"),
+            (.allowed, "Get Started")
+        ]
+    )
+    func finishTitle(state: OnboardingState, title: String?) {
+        #expect(FirstRun(state).finishTitle == title)
     }
 
-    @Test("Finishing leaves the first run, allowed or not: the prompt never stands in the way")
+    @Test("Continue asks the sample's system, which allows; Open Settings after a no turns them on; then Get Started")
+    func asking() {
+        var asked = FirstRun(.permission)
+        asked.askForNotifications()
+        #expect(asked.notifications == .authorized)
+        #expect(asked.finishTitle == "Get Started")
+        var turnedOn = FirstRun(.denied)
+        turnedOn.turnOnNotificationsInSettings()
+        #expect(turnedOn.notifications == .authorized)
+        #expect(turnedOn.finishTitle == "Get Started")
+    }
+
+    @Test("Nothing finishes the first run before the system has asked; once it has, finishing leaves, allowed or not")
     func finishing() {
-        for state in OnboardingState.allCases {
-            var firstRun = FirstRun(state)
-            #expect(!firstRun.isComplete)
-            firstRun.complete()
-            #expect(firstRun.isComplete)
+        for state in [OnboardingState.welcome, .features, .permission] {
+            var unasked = FirstRun(state)
+            unasked.complete()
+            #expect(!unasked.isComplete, "\(state)")
         }
+        for state in [OnboardingState.denied, .allowed] {
+            var answered = FirstRun(state)
+            #expect(!answered.isComplete)
+            answered.complete()
+            #expect(answered.isComplete, "\(state)")
+        }
+        #expect(FirstRun(.denied).notifications == .denied, "a no still finishes, without notifications")
     }
 
     @Test("Each state is drawn on its page, and nothing written carries what a page says", arguments: [

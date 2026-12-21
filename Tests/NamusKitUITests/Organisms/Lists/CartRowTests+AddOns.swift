@@ -99,7 +99,7 @@ extension CartRowTests {
         #expect(values.filter(\.isControl).count == plain.filter(\.isControl).count + 2, "two more buttons")
     }
 
-    @Test("Without the app's removal, saved, in a summary or chosen, add-ons only say what they are, among the words")
+    @Test("Without the app's removal, saved or on a line of an order, add-ons only say what they are, among the words")
     func addOnsReadOnly() throws {
         let plain = AppliedAccessibilityReading.values(in: Self.inCart(Self.detailed))
         let attached = AppliedAccessibilityReading.values(in: Self.inCart(Self.withAddOns))
@@ -108,7 +108,7 @@ extension CartRowTests {
         #expect(try Self.formsDrawingRed(Self.addOnSaying(Self.red)) == [true, true, true])
         #expect(try Self.drawsRed(Self.inSummary(Self.addOnSaying(Self.red))))
         let summary = AppliedAccessibilityReading.values(in: Self.inSummary(Self.withAddOns))
-        #expect(!summary.contains { $0.isControl }, "a summary stays one element of words")
+        #expect(!summary.contains { $0.isControl }, "a line of an order stays one element of words")
     }
 
     @Test("An add-on the person didn't attach never shows, in any form")
@@ -222,13 +222,13 @@ extension CartRowTests {
     }
 
     @Test(
-        "With add-ons, in the cart and in a summary, the rows draw whole in every theme, in either direction",
+        "With add-ons, in the cart and on a line of an order, the rows draw whole in every theme, in either direction",
         arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func addOnsDraw(family: Theme.Family, direction: LayoutDirection) throws {
         let rows = VStack(spacing: 8) {
             CartRow(Self.withAddOns, quantity: .constant(1), onRemoveAddOn: { _ in }, onRemove: {})
-            CartRow(summary: Self.withAddOns, quantity: 1)
+            CartRow(Self.withAddOns, quantity: 1)
         }
         .padding(20)
         try ComponentDirection.expectDraws(rows, width: 400, height: 720, family: family, direction: direction)

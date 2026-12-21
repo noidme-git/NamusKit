@@ -63,6 +63,7 @@ public struct RequestRow: View {
     private let warning: Text?
     private let isNew: Bool
     private let actions: Set<RequestAction>
+    private let sendTitle: Text?
     private let onOpen: () -> Void
     private let perform: @MainActor (RequestAction) async throws -> Void
 
@@ -78,6 +79,8 @@ public struct RequestRow: View {
     ///   - isNew: Whether the person hasn't seen it yet: it carries the unread dot. Not by default.
     ///   - actions: The actions the app supports; each shows only where it applies to the request as it stands. All
     ///     of them by default.
+    ///   - sendTitle: What sending is called, in the app's words, such as "Send interest", on its swipe and among
+    ///     VoiceOver's actions: the same words as its ``RequestActionBar``'s. The kit's "Send request" by default.
     ///   - onOpen: What a tap on the row opens, such as the person's profile.
     ///   - perform: How the app performs the action the person chose, once a decline is confirmed; throw to say it
     ///     failed. The row waits on it, then shows the request where the app's `status` says it stands.
@@ -89,6 +92,7 @@ public struct RequestRow: View {
         warning: Text? = nil,
         isNew: Bool = false,
         actions: Set<RequestAction> = Set(RequestAction.allCases),
+        sendTitle: Text? = nil,
         onOpen: @escaping () -> Void,
         perform: @escaping @MainActor (RequestAction) async throws -> Void
     ) {
@@ -99,6 +103,7 @@ public struct RequestRow: View {
         self.warning = warning
         self.isNew = isNew
         self.actions = actions
+        self.sendTitle = sendTitle
         self.onOpen = onOpen
         self.perform = perform
     }
@@ -122,7 +127,7 @@ public struct RequestRow: View {
                         choose(action, events: events)
                     } label: {
                         Label {
-                            Text(action.title)
+                            RequestActionBarLook.title(of: action, sendTitle: sendTitle)
                         } icon: {
                             Image(systemName: action.systemImage)
                         }
@@ -171,7 +176,10 @@ public struct RequestRow: View {
         }
         .buttonStyle(MarkButtonStyle(focusShape: theme.corners.control))
         .viewAccessibility(
-            RequestRowLook.openAccessibility(named: RequestRowLook.namedActions(status: status, offered: actions))
+            RequestRowLook.openAccessibility(
+                named: RequestRowLook.namedActions(status: status, offered: actions),
+                sendTitle: sendTitle
+            )
         ) { (action: RequestAction) in
             choose(action, events: events)
         }

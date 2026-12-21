@@ -210,20 +210,6 @@ extension LogCoverageTests {
         ]
     }
 
-    /// What one of the shop samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
-    /// `ShopSampleView`.
-    static func shopDuty(of sample: ShopSample) -> Duty {
-        switch sample {
-        case .promotionList: .writes(.promotionList)
-        case .slotPicker: .writes(.slotPicker)
-        case .questionAnswerRow: .writes(.questionAnswerRow)
-        case .installmentPlanPicker: .writes(.installmentPlanPicker)
-        case .categoryTile: .writes(.categoryTile)
-        case .collectionCard: .writes(.collectionCard)
-        case .cartRowSummary, .cartRowExtras: .writes(.cartRow)
-        }
-    }
-
     /// Draws offers in the app's text, in a group, with a last day, in use and ended, then shows every offer, opens an
     /// offer's terms, applies one, which fails, and removes one through the seams Show all, View terms, Apply and
     /// Remove call, and returns what they write. A code's copy writes its own, and so does the section of offers that
@@ -308,7 +294,7 @@ extension LogCoverageTests {
             question: Text(verbatim: appText),
             topAnswer: Text(verbatim: appText),
             answerCount: 3,
-            helpfulCount: 2,
+            otherHelpfulCount: 2,
             date: Date(timeIntervalSince1970: 1_765_000_000),
             answeredBy: .purchase
         )

@@ -1,44 +1,60 @@
 import NamusKitCore
 import SwiftUI
 
-/// A moment worth marking between people, over the screen: a mutual match, a request accepted, a connection made,
-/// with the faces of who it's between, the app's words and its next steps.
+/// A moment worth marking between people, over the other person's photo or video: a mutual match, a request
+/// accepted, a connection made, with the faces of who it's between, the app's words and its next steps.
 ///
 /// The app passes the title, such as "It's a match", a line under it, the faces, and one or two actions, such as "Send
-/// a message" and "Keep browsing". The overlay fills the space it's given, such as the screen's or the other person's
-/// photo's, on the surface the theme gives what sits over photos and video, in a rectangle. The faces sit in an
+/// a message" and "Keep browsing", and shows it over the other person's photo or video. It fills the space it's given
+/// there on the surface the theme gives what sits over photos and video, in a rectangle. The faces sit in an
 /// ``AvatarStack``, the words centred under them in a few large words and a line of running text, both in the
 /// surface's colour, and the actions below, the first in the ``PrimaryButtonStyle`` and the second in the
 /// ``SecondaryButtonStyle``. Where it doesn't all fit, as at the largest text sizes, it scrolls. It plays the theme's
-/// success haptic as it shows, and comes and goes in a fade, which whoever shows it times, such as with
-/// `withAnimation(theme.motion.animation(.emphasized))`.
+/// success haptic as it shows. It fades in and out where whoever shows it animates the change, such as with
+/// `withAnimation(theme.motion.animation(.emphasized))`; a full-screen cover brings it in as the system presents one.
+///
+/// Show it only over a photo or a video. Its surface is made for media: in the glass and immersive themes it's clear
+/// glass over a light dimming layer, with white words, so over the app's own screens, which are often light, its words
+/// don't reach the contrast text needs.
+///
+/// Show it above the screen's bars, as a full-screen cover does on iOS: then VoiceOver, the keyboard and touches stay
+/// in it while it shows. Laid over one screen in place, the bars around that screen, such as a tab bar or a back
+/// button, stay where people reach them, and a person can leave it by them.
 ///
 /// ```swift
-/// .overlay {
-///     if let match {
-///         CelebrationOverlay(
-///             Text("It's a match"),
-///             message: Text("You and \(match.name) like each other."),
-///             people: [Avatar(me.name, image: me.photo, size: .extraLarge),
-///                      Avatar(match.name, image: match.photo, size: .extraLarge)],
-///             primary: BarAction("Send a message") { openConversation(with: match) },
-///             secondary: BarAction("Keep browsing") { self.match = nil }
-///         )
+/// .fullScreenCover(item: $match) { match in
+///     CelebrationOverlay(
+///         Text("It's a match"),
+///         message: Text("You and \(match.name) like each other."),
+///         people: [Avatar(me.name, image: me.photo, size: .extraLarge),
+///                  Avatar(match.name, image: match.photo, size: .extraLarge)],
+///         primary: BarAction("Send a message") {
+///             self.match = nil
+///             openConversation(with: match)
+///         },
+///         secondary: BarAction("Keep browsing") { self.match = nil }
+///     )
+///     .background {
+///         LoadedImage(match.photo, contentMode: .fill)
+///             .ignoresSafeArea()
 ///     }
 /// }
 /// ```
 ///
 /// - States: with a line under the title or without; one action or two.
-/// - Interactions: a tap on either action; VoiceOver's escape runs the second.
+/// - Interactions: a tap on either action; VoiceOver's escape and the Escape key run the second, where it can be
+///   taken.
 ///
-/// While it shows, VoiceOver stays inside it, so the screen behind isn't reached. As it appears, VoiceOver moves to its
-/// title, read as a heading, since the title is the app's words, which the kit can't speak for it; the line under it
-/// and the actions follow, and the faces, read by name, come before it. Escape runs the second action, where there is
-/// one. Every part wraps and grows with Dynamic Type, and it mirrors in right-to-left languages.
+/// VoiceOver reads it as a group marked modal, which keeps VoiceOver from the views beside it in their container, but
+/// not from the views around that container, such as the bars of a screen it's laid over. As it appears, it asks
+/// VoiceOver to move to its title, read as a heading, since the title is the app's words, which the kit can't speak for
+/// it; the line under it and the actions follow, and the faces, read by name, come before it. VoiceOver's escape, and
+/// the Escape key once the keyboard's focus is in it, run the second action, where there's one that can be taken.
+/// Every part wraps and grows with Dynamic Type, and it mirrors in right-to-left languages.
 ///
 /// It writes to the log under "ui.celebration-overlay": at notice as it shows, with how many faces, and as it goes; at
-/// info a tap on either action, the second with whether its button or VoiceOver's escape asked. Never its words or
-/// whose faces show.
+/// info a tap on either action, the second with whether its button, VoiceOver's escape or the Escape key asked. Never
+/// its words or whose faces show.
 ///
 /// Don't use it for a result someone waits on, such as a payment going through: that's a screen of its own. Don't use
 /// it for every small success: a ``Toast`` says those.
@@ -62,7 +78,8 @@ public struct CelebrationOverlay: View {
     ///   - people: The faces of who it's between, such as the person using the app and the other person; none shows
     ///     no faces.
     ///   - primary: The next step, such as "Send a message".
-    ///   - secondary: Another, such as "Keep browsing", which VoiceOver's escape also runs; nil, the default, for none.
+    ///   - secondary: Another, such as "Keep browsing", which VoiceOver's escape and the Escape key also run; nil, the
+    ///     default, for none.
     public init(
         _ title: Text,
         message: Text? = nil,
@@ -85,7 +102,7 @@ public struct CelebrationOverlay: View {
     /// The overlay.
     public var body: some View {
         let events = CelebrationOverlayEvents(log: log)
-        let accessibility = CelebrationOverlayLook.accessibility(canEscape: secondary != nil)
+        let accessibility = CelebrationOverlayLook.accessibility(canEscape: CelebrationOverlayLook.escapes(secondary))
         // Measured by height only, so the words wrap to the width the overlay gives them.
         ViewThatFits(in: .vertical) {
             content(events: events, centres: true)
@@ -97,9 +114,10 @@ public struct CelebrationOverlay: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .surface(.overlayOnMedia, in: Rectangle())
         .viewAccessibility(accessibility) { (_: CelebrationOverlayLook.Escape) in
-            if let secondary {
-                CelebrationOverlayLook.secondary(secondary, source: .escape, events: events)
-            }
+            CelebrationOverlayLook.escape(secondary, source: .escape, events: events)
+        }
+        .onKeyPress(.escape) {
+            CelebrationOverlayLook.escape(secondary, source: .keyboard, events: events) ? .handled : .ignored
         }
         .haptic(.success, trigger: hasAppeared)
         .motionTransition(.opacity)

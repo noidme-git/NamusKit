@@ -5,9 +5,11 @@ import Testing
 @testable import NamusKitUI
 
 /// Signing in with a mobile number and the code sent to it: the number each calling code takes, a number or code the
-/// sample refuses and why, the wait before a new code, the consent that starts off, going back to change the number,
+/// sample refuses and why, the wait before a new code, the consent that starts off and agrees to the terms alone, the
+/// privacy notice under it, each step's heading in its step, where the code went, going back to change the number,
 /// what each state writes (never the number or a code), and its drawing in both directions and at the largest text
-/// size.
+/// size. The drawn states are drawn now, on the real clock the cooldown button reads: their waits, 15 and 30 seconds,
+/// outlast a drawing.
 @MainActor
 struct SignInPageTests {
     private static let now = SampleChats.moment
@@ -26,6 +28,33 @@ struct SignInPageTests {
     @Test("The consent starts off: no one agrees to the terms before they tick them")
     func consent() {
         #expect(!SignInDraft(.phone, now: Self.now).agrees)
+    }
+
+    @Test("The checkbox agrees to the terms alone; the note under it is the privacy notice, in full a tap away")
+    func consentWords() throws {
+        let page = SignInPage(state: .phone, now: Self.now).body
+        let label = try #require(Self.stored(named: "consentLabel", in: page))
+        #expect(WebsiteGallery.shownWords(in: label) == ["I agree to the Terms of Service"])
+        let note = try #require(PageChecks.stored(Footnote.self, in: page).first)
+        let words = WebsiteGallery.shownWords(in: note)
+        #expect(words.first == "Your number is only used to sign you in. Messaging rates may apply.")
+        #expect(words.count == 2, "the notice in full, behind Learn more")
+    }
+
+    @Test("Each step's heading sits in its step, changing with it; the brand slot, the app's mark, is left out",
+          arguments: SignInState.allCases)
+    func headings(state: SignInState) throws {
+        let brand = try #require(Self.stored(named: "brand", in: SignInPage(state: state, now: Self.now).body))
+        #expect(brand is EmptyView)
+    }
+
+    @Test("The code step says where the code went: the kit's calling code, then the number, kept left to right")
+    func fullNumber() {
+        let draft = SignInDraft(.code, now: Self.now)
+        #expect(draft.fullNumber(in: Locale(identifier: "en")) == "\u{2066}\u{2066}+91\u{2069} 9000000100\u{2069}")
+        let arabic = Locale(identifier: "ar")
+        let digits = 91.formatted(.number.grouping(.never).locale(arabic))
+        #expect(draft.fullNumber(in: arabic) == "\u{2066}\u{2066}+\(digits)\u{2069} 9000000100\u{2069}")
     }
 
     @Test("A number its code doesn't take is refused and said why; a good one sends a code, and another waits")
@@ -94,31 +123,34 @@ struct SignInPageTests {
         #expect(draft.refusal == nil)
     }
 
-    @Test("Each state is drawn on its step, and nothing written carries the number or a code", arguments: [
-        (SignInState.phone, "identifier"),
-        (.invalidNumber, "identifier"),
-        (.code, "code"),
-        (.wrongCode, "code"),
-        (.resendReady, "code")
-    ])
-    func written(state: SignInState, step: String) {
-        let entries = PageChecks.entries(of: NavigationStack { SignInPage(state: state, now: Self.now) })
+    @Test("Each state is drawn on its step, a new code waiting or ready, and nothing written carries a number or code",
+          arguments: [
+              (SignInState.phone, "identifier", nil as String?),
+              (.invalidNumber, "identifier", nil),
+              (.code, "code", "cooling"),
+              (.wrongCode, "code", "cooling"),
+              (.resendReady, "code", "ready")
+          ])
+    func written(state: SignInState, step: String, resend: String?) {
+        let entries = PageChecks.entries(of: NavigationStack { SignInPage(state: state, now: .now) })
         let written = PageChecks.written(entries, in: SignInTemplateEvents.category)
         #expect(written.first == LogCoverageTests.Written(.notice, "appeared phase=loaded"))
         #expect(written.contains(LogCoverageTests.Written(.notice, "step step=\(step)")))
+        let button = PageChecks.written(entries, in: CooldownButtonEvents.category)
+        #expect(button == (resend.map { [LogCoverageTests.Written(.debug, "phaseChanged phase=\($0)")] } ?? []))
         PageChecks.expectNothingPrivate(in: entries, hiding: Self.typed)
     }
 
     @Test("Each state draws inside a phone's screen, left to right and right to left", arguments: SignInState.allCases)
     func draws(state: SignInState) throws {
-        try PageChecks.expectDraws(SignInPage(state: state, now: Self.now))
+        try PageChecks.expectDraws(SignInPage(state: state, now: .now))
     }
 
     @Test("At the largest text size both steps still draw inside a phone's screen, in both directions",
           arguments: [SignInState.invalidNumber, .wrongCode])
     func largestText(state: SignInState) throws {
         try PageChecks.expectDraws(
-            SignInPage(state: state, now: Self.now).environment(\.dynamicTypeSize, .accessibility5)
+            SignInPage(state: state, now: .now).environment(\.dynamicTypeSize, .accessibility5)
         )
     }
 
@@ -128,5 +160,25 @@ struct SignInPageTests {
             in: SignInPage(state: .phone, now: Self.now).frame(width: PageChecks.width, height: PageChecks.height)
         )
         #expect(applied.contains(TemplateFrameLook.frame))
+    }
+
+    /// The value `view`, a page's built view, stores as `label`, such as what the page gives the template's slot of
+    /// that name, read off the view's value as `PageChecks.stored(_:in:)` reads its parts; never through a class.
+    private static func stored(named label: String, in view: Any) -> Any? {
+        func find(in value: Any, depth: Int) -> Any? {
+            guard depth < 64 else { return nil }
+            let mirror = Mirror(reflecting: value)
+            guard mirror.displayStyle != .class else { return nil }
+            for child in mirror.children {
+                if child.label == label {
+                    return child.value
+                }
+                if let found = find(in: child.value, depth: depth + 1) {
+                    return found
+                }
+            }
+            return nil
+        }
+        return find(in: view, depth: 0)
     }
 }

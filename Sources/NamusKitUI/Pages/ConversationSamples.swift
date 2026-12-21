@@ -131,7 +131,7 @@ struct ConversationSampleView: View {
                 Badge(systemImage: "crown.fill", tone: .warning)
             }
         case .bubbleDeleted:
-            Bubble(deletedOn: .leading, run: .first, date: Self.moment, sender: Self.sender)
+            Bubble.deleted(side: .leading, run: .first, date: Self.moment, sender: Self.sender)
                 .frame(width: Self.bubbleWidth)
         case .bubbleEmoji:
             Bubble(side: .trailing, date: Self.moment, status: .read, style: .emoji) {
@@ -154,9 +154,9 @@ struct ConversationSampleView: View {
                 run: .first,
                 date: Self.moment,
                 sender: Self.sender,
+                footer: Text(verbatim: "Nos vemos a las seis"),
                 onReply: {},
-                content: { Text(verbatim: Self.message) },
-                footer: { Text(verbatim: "Nos vemos a las seis") }
+                content: { Text(verbatim: Self.message) }
             )
             .frame(width: Self.bubbleWidth)
         }

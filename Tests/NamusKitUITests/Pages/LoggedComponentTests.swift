@@ -195,8 +195,9 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     /// ``ProductCard``: appeared and opened, saved, added and explained, with how.
     case productCard
     /// ``CartRow``: saved for later, moved to the cart and removed, its options tapped to change them, the app's
-    /// actions chosen and its extras removed by their places, or chosen, in the cart or among an order's lines; a line
-    /// that can't be bought, a changed price, what stops a line being ordered, the app's words about its limit.
+    /// actions chosen and its extras removed by their places, or chosen with its checkbox in the cart; a line that
+    /// can't be bought, a changed price, what stops a line being ordered, the app's words about its limit. A line of an
+    /// order writes only what stops it being ordered; the ``ChoiceGroup`` it's chosen in writes the choice.
     case cartRow
     /// ``VariantPicker``: options chosen and cleared, unavailable ones, the size chart, and what's missing.
     case variantPicker
@@ -256,8 +257,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case pollCard
     /// ``LocationCard``: where its sharing stands as it appears and changes, a tap that opens it, and Stop sharing.
     case locationCard
-    /// ``MediaViewer``: shown and closed, with how, the pages it rests on, the bars hidden and shown, and actions by
-    /// their kind.
+    /// ``MediaViewer``: shown and closed, with how, the pages it rests on, the bars hidden and shown, a gallery's small
+    /// pictures tapped, and actions by their kind.
     case mediaViewer
     /// ``VerificationList``: how many checks are verified as it appears and changes, and each tap to verify.
     case verificationList

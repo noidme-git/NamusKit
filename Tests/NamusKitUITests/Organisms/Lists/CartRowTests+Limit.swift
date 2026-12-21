@@ -41,14 +41,14 @@ extension CartRowTests {
         #expect(CartRowLook.showsLimitNote(none, quantity: 1), "a line holds one at least, its limit then")
     }
 
-    @Test("Drawn in the cart, the limit note shows at the limit and not under it; saved, in a summary or chosen, never")
+    @Test("Drawn in the cart, the limit note shows at the limit and not under it; saved or on an order's line, never")
     func limitNoteForms() throws {
         let line = Self.limited(note: Self.red)
         #expect(try Self.drawsRed(Self.inCart(line, quantity: 4)))
         #expect(try !Self.drawsRed(Self.inCart(line, quantity: 3)))
         #expect(try !Self.drawsRed(CartRow(savedForLater: line, onMoveToCart: {}, onRemove: {}).frame(width: 360)))
         #expect(try !Self.drawsRed(Self.inSummary(line, quantity: 4)))
-        #expect(try !Self.drawsRed(CartRow(choosing: line, isSelected: .constant(false)).frame(width: 360)))
+        #expect(try !Self.drawsRed(CartRow(line).frame(width: 360)))
     }
 
     @Test(

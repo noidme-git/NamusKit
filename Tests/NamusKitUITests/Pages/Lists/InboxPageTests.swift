@@ -4,13 +4,14 @@ import Testing
 @testable import NamusKitUI
 
 /// The inbox of conversations: pinned first then the newest, each row's marks, the filters, reading, pinning, muting,
-/// archiving and deleting, opening a conversation, editing several at once, the archived ones, each state's phase,
-/// what it writes, and its drawing in both directions and at the largest text size.
+/// archiving and deleting, which asks first, opening a conversation, the archive of the same inbox, each state's phase,
+/// what it writes, and its drawing in both directions and at the largest text size. Editing is in
+/// `InboxPageTests+Editing.swift`.
 @MainActor
 struct InboxPageTests {
-    private let now = SampleChats.moment
+    let now = SampleChats.moment
 
-    private func thread(_ id: String, in inbox: ChatInbox) throws -> ThreadSummary {
+    func thread(_ id: String, in inbox: ChatInbox) throws -> ThreadSummary {
         try #require(inbox.threads.first { $0.id == id })
     }
 
@@ -21,7 +22,7 @@ struct InboxPageTests {
             "c101", "g201", "c110", "c103", "g203", "c104", "g202", "c106", "c107", "c108"
         ])
         #expect(inbox.archivedCount == 2)
-        #expect(ChatInbox(.archived, now: now).threads.map(\.id) == ["c105", "g204"])
+        #expect(inbox.threads(in: .archived).map(\.id) == ["c105", "g204"])
     }
 
     @Test("Each row says what's going on: unread, a mention, typing, a draft, muted, pinned, marked unread, the ticks")
@@ -78,8 +79,60 @@ struct InboxPageTests {
         #expect(!inbox.threads.contains { $0.id == "c104" })
         #expect(inbox.archivedCount == 3)
         inbox.perform(.delete, on: "c106")
+        #expect(inbox.pendingDeletion == .chat("c106"))
+        #expect(inbox.pendingDeletion?.question == "Delete this chat?")
+        #expect(inbox.threads.contains { $0.id == "c106" }, "Delete asks first")
+        inbox.confirmDeletion(.chat("c106"))
         #expect(!inbox.threads.contains { $0.id == "c106" })
+        #expect(inbox.pendingDeletion == nil)
         #expect(inbox.archivedCount == 3)
+    }
+
+    @Test("Closing Delete's question keeps the chat; the answer deletes it, whichever way the question closed first")
+    func deletingAsksFirst() {
+        var inbox = ChatInbox(.chats, now: now)
+        inbox.perform(.delete, on: "c103")
+        inbox.cancelDeletion()
+        #expect(inbox.pendingDeletion == nil)
+        #expect(inbox.threads.contains { $0.id == "c103" })
+        inbox.perform(.delete, on: "c103")
+        inbox.cancelDeletion()
+        inbox.confirmDeletion(.chat("c103"))
+        #expect(!inbox.threads.contains { $0.id == "c103" }, "the dialog cleared its question, then ran Delete")
+    }
+
+    @Test("Archiving a chat puts it in the archive of the same inbox at once, counted as the Archived row counts it")
+    func archive() {
+        var inbox = ChatInbox(.chats, now: now)
+        inbox.perform(.archive, on: "c108")
+        #expect(inbox.threads(in: .archived).map(\.id).contains("c108"))
+        #expect(inbox.threads(in: .archived).count == inbox.archivedCount)
+        #expect(inbox.archivedCount == 3)
+        #expect(!inbox.threads.contains { $0.id == "c108" })
+        #expect(inbox.phase(of: .archived) == .loaded)
+    }
+
+    @Test("The archive offers no Archive; the inbox's own rows offer everything")
+    func archiveActions() {
+        let inbox = ChatInbox(.chats, now: now)
+        #expect(!inbox.actions(in: .archived).contains(.archive))
+        #expect(inbox.actions(in: .archived).contains(.delete))
+        #expect(inbox.actions(in: .all) == Set(ThreadAction.allCases))
+        #expect(inbox.actions(in: .unread) == Set(ThreadAction.allCases))
+    }
+
+    @Test("Each list asks only about its own: a chat in the archive's, those ticked in the inbox's")
+    func deletionsByList() {
+        var inbox = ChatInbox(.chats, now: now)
+        inbox.perform(.delete, on: "c105")
+        #expect(inbox.pendingDeletion(in: .archived) == .chat("c105"))
+        #expect(inbox.pendingDeletion(in: .all) == nil, "the inbox's list under the archive's asks nothing")
+        inbox.cancelDeletion()
+        inbox.startEditing()
+        inbox.toggleSelection("c103")
+        inbox.deleteSelected()
+        #expect(inbox.pendingDeletion(in: .all) == .selected(1))
+        #expect(inbox.pendingDeletion(in: .archived) == nil)
     }
 
     @Test("A filter with nothing left in it shows the empty state")
@@ -106,28 +159,6 @@ struct InboxPageTests {
         #expect(ChatThread(joseph).draft == "Can you send the trail map")
     }
 
-    @Test("Editing ticks conversations; Archive and Delete act on those ticked, then editing ends")
-    func editing() {
-        var inbox = ChatInbox(.editing, now: now)
-        #expect(inbox.isEditing)
-        #expect(inbox.selection == ["c104", "c108"])
-        inbox.archiveSelected()
-        #expect(inbox.archivedCount == 4)
-        #expect(!inbox.isEditing)
-        #expect(inbox.selection.isEmpty)
-
-        var other = ChatInbox(.chats, now: now)
-        other.startEditing()
-        other.selection = ["c110"]
-        other.deleteSelected()
-        #expect(!other.threads.contains { $0.id == "c110" })
-        #expect(!other.isEditing)
-        other.startEditing()
-        other.selection = ["c103"]
-        other.endEditing()
-        #expect(other.selection.isEmpty, "Done keeps nothing ticked")
-    }
-
     @Test("Each state is shown in its phase; a failed load loads again", arguments: [
         (InboxState.chats, ContentPhase.loaded),
         (.unread, .loaded),
@@ -146,21 +177,26 @@ struct InboxPageTests {
         }
     }
 
-    @Test("Each state is drawn under its template's phase, and nothing written carries the conversations' words",
-          arguments: [
-              (InboxState.chats, "appeared phase=loaded"),
-              (.editing, "appeared phase=loaded"),
-              (.archived, "appeared phase=loaded"),
-              (.empty, "appeared phase=empty"),
-              (.offline, "appeared phase=offline"),
-              (.failed, "appeared phase=failed"),
-              (.loading, "appeared phase=loading")
-          ])
-    func states(state: InboxState, appeared: String) {
+    @Test(
+        "Each state is drawn under its template's phase, and nothing written carries the conversations' words",
+        arguments: InboxState.allCases
+    )
+    func states(state: InboxState) {
         let entries = PageChecks.entries(of: NavigationStack { InboxPage(state: state, now: now) })
         let written = PageChecks.written(entries, in: ListTemplateEvents.category)
-        #expect(written.first == LogCoverageTests.Written(.notice, appeared))
+        #expect(written.first == LogCoverageTests.Written(.notice, "appeared phase=\(Self.phase(of: state))"))
         PageChecks.expectNothingPrivate(in: entries, hiding: PageChecks.chatWords)
+    }
+
+    /// The phase each state's template appears in, as the log names it.
+    private static func phase(of state: InboxState) -> String {
+        switch state {
+        case .chats, .unread, .groups, .editing, .archived: "loaded"
+        case .empty: "empty"
+        case .offline: "offline"
+        case .failed: "failed"
+        case .loading: "loading"
+        }
     }
 
     @Test("Each state draws inside a phone's screen, left to right and right to left", arguments: InboxState.allCases)

@@ -3,12 +3,12 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// A line of a checkout's or an order's summary: what it is, how many and what it costs, read-only, one element of
-/// words; and what stops a line being ordered as it is, last among its words, wherever the row is about buying it.
+/// A line of an order in a checkout's or an order's summary: what it is, how many and what it costs, read-only, one
+/// element of words; and what stops a line being ordered as it is, last among its words, in every form.
 extension CartRowTests {
-    /// `line` in an order's summary, `quantity` of it, as wide as a phone's row.
+    /// `line` as a line of an order's summary, `quantity` of it, as wide as a phone's row.
     static func inSummary(_ line: CartLine, quantity: Int = 2) -> some View {
-        CartRow(summary: line, quantity: quantity).frame(width: 360)
+        CartRow(line, quantity: quantity).frame(width: 360)
     }
 
     /// `line`, with `words` as what stops it being ordered.
@@ -28,12 +28,13 @@ extension CartRowTests {
 
     // MARK: - The summary (X52)
 
-    /// A summary has nothing to act on: a control in it would read as one more stop with nothing to do.
-    @Test("A summary reads as its words, one element, in the row's group, with no control, action or adjustment")
+    /// A summary has nothing to act on: a control in it would read as one more stop with nothing to do. The summary
+    /// was a second read-only form on the cart's card, read as a group, beside the line of an order.
+    @Test("A summary reads as its words, one element, with no group, control, action or adjustment")
     func summaryOneElement() {
         let values = AppliedAccessibilityReading.values(in: Self.inSummary(Self.withIssue(Self.red)))
         #expect(values.filter { $0 == CartRowLook.wordsAccessibility }.count == 1, "the words, one element")
-        #expect(values.filter { $0 == CartRowLook.rowAccessibility }.count == 1, "the row's group alone: no stepper")
+        #expect(!values.contains(CartRowLook.rowAccessibility), "no group: a line of an order, with no card")
         #expect(!values.contains { $0.isControl }, "no stepper, button or checkbox")
         #expect(values.flatMap(\.actions).isEmpty, "no action")
         #expect(!values.contains { $0.adjustment != nil }, "nothing to adjust")
@@ -52,7 +53,7 @@ extension CartRowTests {
         #expect(quantity < price, "read before the price")
     }
 
-    @Test("In the cart, saved for later and among an order's lines, no quantity line shows: the stepper says how many")
+    @Test("Only a line of an order given how many says Quantity; in the cart, the stepper says how many")
     func quantityOnlyInSummary() {
         func saysQuantity(_ row: some View) -> Bool {
             AppliedAccessibilityReading.values(in: row).contains { value in
@@ -63,7 +64,7 @@ extension CartRowTests {
         #expect(saysQuantity(Self.inSummary(Self.shirt, quantity: 1)))
         #expect(!saysQuantity(Self.inCart(Self.shirt)))
         #expect(!saysQuantity(CartRow(savedForLater: Self.shirt, onMoveToCart: {}, onRemove: {}).frame(width: 360)))
-        #expect(!saysQuantity(CartRow(choosing: Self.shirt, isSelected: .constant(false)).frame(width: 360)))
+        #expect(!saysQuantity(CartRow(Self.shirt).frame(width: 360)))
     }
 
     @Test(
@@ -91,7 +92,7 @@ extension CartRowTests {
     func summaryLargest(textSize: DynamicTypeSize) throws {
         let line = Self.withIssue(Text(verbatim: "Can't be delivered to 560001"))
         try ComponentScripts.expectInside(
-            CartRow(summary: line, quantity: 2),
+            CartRow(line, quantity: 2),
             textSize: textSize,
             width: ComponentScripts.narrowWidth
         )
@@ -103,8 +104,8 @@ extension CartRowTests {
     )
     func summaryDraws(family: Theme.Family, direction: LayoutDirection) throws {
         let rows = VStack(spacing: 8) {
-            CartRow(summary: Self.withIssue(Text(verbatim: "Can't be delivered to 560001")), quantity: 2)
-            CartRow(summary: Self.soldOut, quantity: 1)
+            CartRow(Self.withIssue(Text(verbatim: "Can't be delivered to 560001")), quantity: 2)
+            CartRow(Self.soldOut, quantity: 1)
         }
         .padding(20)
         try ComponentDirection.expectDraws(rows, width: 400, height: 640, family: family, direction: direction)
@@ -112,14 +113,16 @@ extension CartRowTests {
 
     // MARK: - What stops a line being ordered (X52)
 
+    /// A line of an order shows no offers note, so its last part before the issue is an extra attached to it.
     @Test(
-        "The issue shows last among the words, under the offers note, in the cart and in a summary, either direction",
+        "The issue shows last among the words, in the cart under the offers note, in a summary under the extras",
         arguments: ComponentDirection.directions
     )
     func issueLast(direction: LayoutDirection) throws {
-        let line = Self.withIssue(Self.red, in: Self.saying(Self.blue, as: .offersNote))
+        let inCart = Self.withIssue(Self.red, in: Self.saying(Self.blue, as: .offersNote))
+        let ordered = Self.withIssue(Self.red, in: Self.addOnSaying(Self.blue))
         for family in [Theme.Family.solid, .outlined] {
-            for row in [AnyView(Self.inCart(line)), AnyView(Self.inSummary(line))] {
+            for row in [AnyView(Self.inCart(inCart)), AnyView(Self.inSummary(ordered))] {
                 let issue = try Self.redAgainstBlue(in: row, family: family, direction: direction)
                 let isUnder = if case .below = issue { true } else { false }
                 #expect(isUnder, "\(family), \(direction): \(issue)")
@@ -153,10 +156,11 @@ extension CartRowTests {
         #expect(direction == .leftToRight ? symbol < words : symbol > words, "the symbol comes first")
     }
 
-    @Test("The issue shows in the cart, saved for later and in a summary; among an order's lines, it doesn't")
+    /// Choosing an order's lines once hid the issue; a line of an order, the summary's form too, shows it.
+    @Test("The issue shows in the cart, saved for later and on a line of an order, with or without how many")
     func issueForms() throws {
         let line = Self.withIssue(Self.red)
-        #expect(try Self.formsDrawingRed(line) == [true, true, false])
+        #expect(try Self.formsDrawingRed(line) == [true, true, true])
         #expect(try Self.drawsRed(Self.inSummary(line)))
     }
 
@@ -226,19 +230,18 @@ extension CartRowTests {
         #expect(!log.written.contains { $0.message.contains("560001") || $0.message.contains("line-1") })
     }
 
-    @Test("A summary writes its issue as the cart does; among an order's lines, where it doesn't show, nothing")
+    @Test("A line of an order writes its issue as the cart does, and nothing about buying it, sold out though it is")
     func issueShownByForm() {
-        let issued = Self.withIssue(Text(verbatim: "Can't be delivered to 560001"))
-        let summary = ComponentLog()
-        _ = Stage(Self.inSummary(issued).log(summary.log))
-        #expect(summary.sink.entries.filter { $0.category == CartRowEvents.category }.map(Written.init) == [
-            Written(.debug, "issueShown")
-        ])
-        let choosing = ComponentLog()
-        _ = Stage(CartRow(choosing: issued, isSelected: .constant(false)).frame(width: 360).log(choosing.log))
-        #expect(choosing.sink.entries.filter { $0.category == CartRowEvents.category }.isEmpty)
+        let issued = Self.withIssue(Text(verbatim: "Can't be delivered to 560001"), in: Self.soldOut)
+        for row in [AnyView(Self.inSummary(issued)), AnyView(CartRow(issued).frame(width: 360))] {
+            let log = ComponentLog()
+            _ = Stage(row.log(log.log))
+            let own = log.sink.entries.filter { $0.category == CartRowEvents.category }.map(Written.init)
+            #expect(own == [Written(.debug, "issueShown")], "no stock warning: a line of an order shows none")
+        }
     }
 
+    /// A line of an order has no card's padding, so the marks under its last line, the issue, drew past its frame.
     @Test(
         "The issue's words, in Hindi, Tamil and Telugu, show whole at every text size on a narrow phone",
         arguments: ScriptSample.all
@@ -246,7 +249,22 @@ extension CartRowTests {
     func issueScripts(sample: ScriptSample) throws {
         for textSize in ScriptRenderingTests.textSizes {
             try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { words in
-                CartRow(summary: Self.withIssue(words), quantity: 2)
+                CartRow(Self.withIssue(words), quantity: 2)
+            }
+        }
+    }
+
+    /// The marks over its first line, the title, drew past the top of its frame, as the issue's did at the bottom.
+    @Test(
+        "A line of an order's title, in Hindi, Tamil and Telugu, shows whole at every text size on a narrow phone",
+        arguments: ScriptSample.all
+    )
+    func orderedTitleScripts(sample: ScriptSample) throws {
+        for textSize in ScriptRenderingTests.textSizes {
+            try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { words in
+                var line = Self.shirt
+                line.title = words
+                return CartRow(line)
             }
         }
     }

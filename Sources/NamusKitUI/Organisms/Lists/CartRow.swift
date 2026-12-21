@@ -3,8 +3,8 @@ import SwiftUI
 
 /// A line of a shopping cart, or of the list saved for later: its photo, its name and options, what it costs, whether
 /// it can still be bought and whether its price changed, with how many to buy and ways to save it or remove it. Or a
-/// line of an order a person chooses, such as to return it or to cancel it. Or a line of a checkout's or an order's
-/// summary, which only says what it is, how many and what it costs.
+/// line of an order, such as in a checkout's summary or an order's details, which shows what was bought, and how many
+/// where the app gives it, and nothing more.
 ///
 /// The row draws the app's ``CartLine`` as it is, each part where the app gives it: the name; the line's highlights,
 /// such as a quality check it passed, in the app's order, wrapping as they need; the options; who provides it, in the
@@ -30,33 +30,38 @@ import SwiftUI
 /// the stepper and the buttons go on working. Where the app lets people change a line's options in the cart, such as
 /// its colour or its size, the options leave the words and show as a chip with a chevron after all of them, who
 /// provides it, its delivery and its price among them, which tells the app to show the choices; a line that can't be
-/// bought keeps it, so people can choose options in stock. Choosing the lines of an order, the row has a checkbox at
-/// its leading edge, and a tap anywhere on it chooses the line or unchooses it, as
-/// ``SwiftUI/View/selectableRow(isSelecting:isSelected:)`` does; it shows nothing about buying the line: no stepper, no
-/// buttons, no delivery, no offers, no stock, no change of price and nothing that stops it being ordered. Its
-/// highlights and who provides it still show. A line that can't be chosen shows the app's reason under its words, such
-/// as "Return window closed on 3 Dec", and no checkbox. In a summary, the row says "Quantity" and how many the order
-/// holds, as the app gives it, before the price, and has no stepper, no checkbox, no chip and no buttons.
+/// bought keeps it, so people can choose options in stock.
+///
+/// A line of an order, `CartRow(line)`, shows its photo and its words alone, with no card of its own: no stepper, no
+/// buttons, no checkbox, no chip, no delivery, no offers, no stock and no change of price, since none of them is
+/// anything to act on once it's bought. Its highlights, who provides it, its extras and what stops it being ordered
+/// still show. Given how many of it the order holds, `CartRow(line, quantity: 2)`, it says "Quantity" and the number
+/// before the price, as a checkout's summary lists a line. To let a person choose some of an order's lines, such as the
+/// ones to return, make each the content of a ``ChoiceGroup`` row: the group draws everything about choosing, the card,
+/// the checkbox, the tap, and why a line can't be chosen, such as "Return window closed on 3 Dec".
 ///
 /// ```swift
 /// CartRow(line, quantity: $quantity, onSaveForLater: { cart.saveForLater(line) }, onRemove: { cart.remove(line) })
 /// CartRow(line, quantity: $quantity, isSelected: $isChosen, onChangeVariant: { editing = line }) { cart.remove(line) }
 /// CartRow(savedForLater: line, onMoveToCart: { cart.moveToCart(line) }, onRemove: { cart.unsave(line) })
-/// CartRow(choosing: line, isSelected: $isReturned)
-/// CartRow(summary: line, quantity: 2)
+/// CartRow(line, quantity: order.quantity(of: line))
+///
+/// ChoiceGroup("Items to return", options: order.lines, selection: $returned) { line in
+///     CartRow(line)
+/// } disabledReason: { line in
+///     line.canReturn ? nil : Text("Return window closed on 3 Dec")
+/// }
 /// ```
 ///
 /// - States: on sale, few left, out of stock or not sold here, price changed, updating (the stepper waits), saved for
 ///   later; with or without highlights, who provides it, a delivery, words before the original price and an offers
 ///   note; in the cart, chosen or not, where the app lets people choose, and with options people can change, where
-///   the app lets them, and at the line's limit, with the app's words about it; while choosing, chosen or not, or not
-///   to be chosen, with the app's reason; in a summary, with
-///   how many; with or without what stops the line being ordered, but while choosing.
+///   the app lets them, and at the line's limit, with the app's words about it; with or without what stops the line
+///   being ordered; a line of an order, with or without how many.
 /// - Interactions: the stepper sets how many; the buttons save the line for later, move it to the cart, remove it or
-///   one of its extras, or run the app's actions;
-///   in the cart, the checkbox chooses the line or unchooses it, and the options' chip asks the app to show the
-///   choices. To let people take a removal back, show a ``Toast`` with "Undo", which owns the undo and its time. While
-///   choosing, a tap anywhere on the row chooses the line or unchooses it.
+///   one of its extras, or run the app's actions; in the cart, the checkbox chooses the line or unchooses it, and the
+///   options' chip asks the app to show the choices. To let people take a removal back, show a ``Toast`` with "Undo",
+///   which owns the undo and its time. A line of an order has none of its own.
 ///
 /// VoiceOver reads the row as a group: its words as one element, in the order drawn, the delivery read as it is and
 /// never counting down, then, in the cart, the checkbox where there is one, a toggle named by the line's title,
@@ -67,20 +72,22 @@ import SwiftUI
 /// change that reached the limit and never moves, and a change the app makes takes no one anywhere. Then "Save for
 /// later" or "Move to cart", "Remove" and the app's actions, each a button of its own, which Voice Control answers to
 /// by name; the drawn note isn't read again. The photo is left out, since the name says what it is, unless it failed to
-/// load: then its "Couldn't load" button, which tries again, is read after the row's controls. While choosing,
-/// VoiceOver reads the row as one button, by its words, selected while the line is chosen, which activating chooses or
-/// unchooses; a line that can't be chosen reads as its words and the reason, one element. A summary reads as its words,
-/// one element, what stops the line being ordered last. The words wrap at every text size, the photo goes over the
-/// words at accessibility sizes, the buttons wrap onto the next line where they don't fit, and every part starts at the
-/// leading edge, so it mirrors in right-to-left languages. It looks the way ``CartRowTokens`` and the theme say: its
-/// photo's side, its spacing and its padding.
+/// load: then its "Couldn't load" button, which tries again, is read after the row's controls. A line of an order reads
+/// as its words, one element, such as "Cotton shirt, Indigo, M, Quantity, 2, ₹499", what stops it being ordered last,
+/// its photo left out even where it failed to load, which shows the failed placeholder alone, so a row the line is the
+/// content of keeps every tap; in a ``ChoiceGroup`` row, it's what the row's button reads. The words wrap at every text
+/// size, the photo goes over the words at accessibility sizes, the buttons wrap onto the next line where they don't
+/// fit, and every part starts at the leading edge, so it mirrors in right-to-left languages. It looks the way
+/// ``CartRowTokens`` and the theme say: its photo's side, its spacing and its padding.
+///
 /// It writes to the log under "ui.cart-row": at info, a person saving the line for later, moving it to the cart,
 /// removing it, removing one of its extras or choosing one of the app's actions, each by its place, tapping its
-/// options to change them, or choosing it or unchoosing it, in the cart or among an order's lines, with whether it's
-/// chosen now, each with its identifier redacted; at warning, a line in the cart, saved or in a summary that shows and
-/// can't be bought; at debug, a price shown that changed, the way it went, and what stops the line being ordered and
-/// the limit note, each once each time it shows. Never the line's words, its price or its identifier as it is. Its
-/// parts write their own: the stepper each change of the quantity, the photo its loads, the delivery what it shows.
+/// options to change them, or turning its checkbox in the cart, with whether it's chosen now, each with its identifier
+/// redacted; at warning, a line in the cart or saved that shows and can't be bought; at debug, a price shown that
+/// changed, the way it went, and what stops the line being ordered and the limit note, each once each time it shows.
+/// Never the line's words, its price or its identifier as it is. A line of an order writes only what stops it being
+/// ordered, at debug, as it shows: the ``ChoiceGroup`` it's chosen in writes the choice. Its parts write their own:
+/// the stepper each change of the quantity, the photo its loads, the delivery what it shows.
 ///
 /// Don't use it for a product people haven't put in the cart: that's a ``ProductCard``.
 ///
@@ -90,11 +97,11 @@ import SwiftUI
 ///   ``CaptionLabelStyle`` with an ``Icon``, the extras in a text role with a ``PriceText``, a ``QuantityStepper`` and
 ///   buttons, the app's actions as its menus draw them and the extras' "Remove" with a spinner, in the
 ///   ``TextButtonStyle``, in a ``FlowStack``, the limit note in a text role, on the card's surface; in the cart, a
-///   ``SelectionMark`` of the checkbox
-///   kind in a button, with the theme's selection haptic, and the options in a ``Chip``'s chrome with an ``Icon``
-///   after them, as a button; while choosing, ``SwiftUI/View/selectableRow(isSelecting:isSelected:)``; in a summary,
-///   the kit's word "Quantity" and the number in a text role.
-/// - Used by: an app's carts, lists saved for later, and checkout and order summaries.
+///   ``SelectionMark`` of the checkbox kind in a button, with the theme's selection haptic, and the options in a
+///   ``Chip``'s chrome with an ``Icon`` after them, as a button; on a line of an order, the kit's word "Quantity" and
+///   the number in a text role, inside a ``TextMarkRoom`` above and below.
+/// - Used by: an app's carts, lists saved for later, checkout and order summaries, order details, and, in a
+///   ``ChoiceGroup``, the lines of an order a person returns or cancels.
 public struct CartRow: View {
     private let line: CartLine
     private let placement: CartRowPlacement
@@ -157,22 +164,17 @@ public struct CartRow: View {
         placement = .saved(onMoveToCart: onMoveToCart, onRemove: onRemove)
     }
 
-    /// Creates a row for choosing a line of an order, such as to return it or to cancel it.
+    /// Creates a row for a line of an order: its photo and its words alone, with no card, nothing to act on, and
+    /// nothing about buying it, as a checkout's summary or an order's details list it, or as the content of a
+    /// ``ChoiceGroup`` row a person chooses it in.
     ///
     /// - Parameters:
     ///   - line: What the row shows: the product, and the price the app gives, such as what was paid.
-    ///   - isSelected: Whether the line is chosen, which a tap anywhere on the row changes.
-    ///   - reason: Why the line can't be chosen, such as "Return window closed on 3 Dec", shown under its words in
-    ///     place of the checkbox; nil, the default, where it can be.
-    public init(choosing line: CartLine, isSelected: Binding<Bool>, reason: Text? = nil) {
+    ///   - quantity: How many of it the order holds, said as "Quantity" and the number before the price, as the app
+    ///     gives it. Nil, the default, says none.
+    public init(_ line: CartLine, quantity: Int? = nil) {
         self.line = line
-        placement = .choosing(isSelected: isSelected, reason: reason)
-    }
-
-    /// A row showing `line` in `placement`: what each form's initialiser makes.
-    init(line: CartLine, placement: CartRowPlacement) {
-        self.line = line
-        self.placement = placement
+        placement = .ordered(quantity: quantity)
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -180,10 +182,44 @@ public struct CartRow: View {
     /// Where the photo's load is, as the photo reports it.
     @State private var photoStage = LoadedImageStage.loading
 
-    /// The row.
+    /// The row: a line of an order as what was bought alone; a line in the cart or saved on its card, with its
+    /// controls. Each writes once each time what stops the line being ordered shows.
     public var body: some View {
         let metrics = CartRowMetrics(theme.components.cartRow, in: theme)
         let events = CartRowEvents(log: log)
+        form(metrics: metrics, events: events)
+            .onChange(of: line.issue != nil, initial: true) { _, isShown in
+                if isShown {
+                    events.issueShown()
+                }
+            }
+    }
+
+    /// A line of an order, its photo and its words alone, with room above and below for the marks some scripts draw
+    /// past their lines, as it has no card's padding; a line in the cart or saved, on its card.
+    @ViewBuilder
+    private func form(metrics: CartRowMetrics, events: CartRowEvents) -> some View {
+        if case .ordered(let quantity) = placement {
+            layout(metrics: metrics, events: events) {
+                CartRowWords(
+                    line: line,
+                    spacing: metrics.spacing,
+                    showsDetails: true,
+                    isOrdered: true,
+                    quantity: quantity,
+                    addOns: CartRowLook.attached(line.addOns)
+                )
+            }
+            .textMarkRoom(.vertical)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            onCard(metrics: metrics, events: events)
+        }
+    }
+
+    /// A line in the cart or saved for later, on its card: its words, then the options' chip, the extras' rows, the
+    /// controls and the limit note, where each shows. It writes what the line shows about buying it.
+    private func onCard(metrics: CartRowMetrics, events: CartRowEvents) -> some View {
         let range = CartRowLook.quantityRange(for: line)
         let offers = CartRowLook.offers(
             isSaved: placement.isSaved,
@@ -191,31 +227,26 @@ public struct CartRow: View {
             canBuy: range != nil
         )
         let variant = CartRowLook.variantChip(details: line.details, changesVariant: placement.onChangeVariant != nil)
-        choosable(events: events) {
-            layout(metrics: metrics, events: events) {
-                CartRowWords(
-                    line: line,
-                    spacing: metrics.spacing,
-                    showsDetails: variant == nil,
-                    showsBuying: !placement.isChoosing,
-                    quantity: placement.summaryQuantity,
-                    addOns: placement.onRemoveAddOn == nil ? CartRowLook.attached(line.addOns) : [],
-                    reason: placement.reason
-                )
-                if let variant, let onChangeVariant = placement.onChangeVariant {
-                    CartRowVariantChip(details: variant) {
-                        CartRowLook.changeVariant(id: line.id, events: events, handler: onChangeVariant)
-                    }
+        return layout(metrics: metrics, events: events) {
+            CartRowWords(
+                line: line,
+                spacing: metrics.spacing,
+                showsDetails: variant == nil,
+                isOrdered: false,
+                quantity: nil,
+                addOns: placement.onRemoveAddOn == nil ? CartRowLook.attached(line.addOns) : []
+            )
+            if let variant, let onChangeVariant = placement.onChangeVariant {
+                CartRowVariantChip(details: variant) {
+                    CartRowLook.changeVariant(id: line.id, events: events, handler: onChangeVariant)
                 }
-                if let onRemoveAddOn = placement.onRemoveAddOn, !CartRowLook.attached(line.addOns).isEmpty {
-                    CartRowAddOns(addOns: line.addOns, lineID: line.id, events: events, remove: onRemoveAddOn)
-                }
-                if placement.showsControls {
-                    controls(range: range, offers: offers, events: events)
-                }
-                if let limitNote = shownLimitNote {
-                    CartRowLimitNote(note: limitNote)
-                }
+            }
+            if let onRemoveAddOn = placement.onRemoveAddOn, !CartRowLook.attached(line.addOns).isEmpty {
+                CartRowAddOns(addOns: line.addOns, lineID: line.id, events: events, remove: onRemoveAddOn)
+            }
+            controls(range: range, offers: offers, events: events)
+            if let limitNote = shownLimitNote {
+                CartRowLimitNote(note: limitNote)
             }
         }
         .padding(metrics.padding)
@@ -223,15 +254,10 @@ public struct CartRow: View {
         .surface(.card)
         .viewAccessibility(CartRowLook.rowAccessibility)
         .onAppear {
-            showNotices(events: events)
+            CartRowLook.shown(line, events: events)
         }
         .onChange(of: CartRowNotices(line)) {
-            showNotices(events: events)
-        }
-        .onChange(of: CartRowLook.showsIssue(line, isChoosing: placement.isChoosing), initial: true) { _, isShown in
-            if isShown {
-                events.issueShown()
-            }
+            CartRowLook.shown(line, events: events)
         }
         .onChange(of: shownLimitNote != nil, initial: true) { _, isShown in
             if isShown {
@@ -246,28 +272,6 @@ public struct CartRow: View {
               CartRowLook.showsLimitNote(line, quantity: cart.quantity.wrappedValue)
         else { return nil }
         return line.limitNote
-    }
-
-    /// `content` as one target that chooses the line, while it can be chosen; as it is otherwise.
-    @ViewBuilder
-    private func choosable(events: CartRowEvents, @ViewBuilder content: () -> some View) -> some View {
-        if case .choosing(let isSelected, .none) = placement {
-            content()
-                .selectableRow(
-                    isSelecting: true,
-                    isSelected: CartRowLook.choosing(isSelected, id: line.id, events: events)
-                )
-        } else {
-            content()
-        }
-    }
-
-    /// Writes what the line shows about buying it, in the cart, saved or in a summary; nothing while choosing, where it
-    /// shows none.
-    private func showNotices(events: CartRowEvents) {
-        if !placement.isChoosing {
-            CartRowLook.shown(line, events: events)
-        }
     }
 
     /// The photo, with the checkbox before it where there is one, beside the words and the controls under them; at
@@ -304,13 +308,15 @@ public struct CartRow: View {
     }
 
     /// The product's photo, a square of the tokens' side; a placeholder where the app gives none. VoiceOver skips it
-    /// unless it failed to load, where its button that tries again is the row's last element.
+    /// unless it failed to load, where its button that tries again is the row's last element; on a line of an order,
+    /// which has no such button, always.
     private func photo(metrics: CartRowMetrics) -> some View {
-        LoadedImage(line.image)
+        let isOrdered = placement.isOrdered
+        return LoadedImage(line.image, failure: CartRowLook.photoFailure(isOrdered: isOrdered))
             .frame(width: metrics.imageSide, height: metrics.imageSide)
             .clipped()
             .hearsLoadedImage($photoStage)
-            .viewAccessibility(CartRowLook.photoAccessibility(photoStage))
+            .viewAccessibility(CartRowLook.photoAccessibility(photoStage, isOrdered: isOrdered))
     }
 
     /// The stepper, or "Move to cart", then "Save for later" and "Remove", then the app's actions in the cart, wrapping
@@ -379,6 +385,7 @@ private struct CartRowNotices: Equatable {
     VStack {
         CartRow(line, quantity: $quantity, onSaveForLater: {}, onRemove: {})
         CartRow(savedForLater: line, onMoveToCart: {}, onRemove: {})
+        CartRow(line, quantity: 2)
     }
     .padding()
 }

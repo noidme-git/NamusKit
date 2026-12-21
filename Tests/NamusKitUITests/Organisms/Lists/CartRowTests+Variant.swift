@@ -122,7 +122,7 @@ extension CartRowTests {
         plain.details = nil
         #expect(!hasChip(Self.changeable(plain)))
         #expect(!hasChip(CartRow(savedForLater: Self.shirt, onMoveToCart: {}, onRemove: {})))
-        #expect(!hasChip(CartRow(choosing: Self.shirt, isSelected: .constant(false))))
+        #expect(!hasChip(CartRow(Self.shirt)))
         let both = AppliedAccessibilityReading.values(in: Self.changeable(isSelected: .constant(true)))
         #expect(both.contains(Self.shirtChip))
         #expect(both.contains(CartRowLook.markAccessibility(title: Self.shirt.title, isSelected: true)))

@@ -43,6 +43,11 @@ struct CartContents: Equatable {
             product.id
         }
 
+        /// What the line costs, in rupees: the product's price for each of them.
+        var total: Decimal {
+            product.price * Decimal(quantity)
+        }
+
         /// The line as a cart row shows it.
         var line: CartLine {
             CartLine(
@@ -148,7 +153,7 @@ struct CartContents: Equatable {
 
     /// What the lines that can be bought cost, in rupees.
     var subtotal: Decimal {
-        available.reduce(0) { $0 + $1.product.price * Decimal($1.quantity) }
+        available.reduce(0) { $0 + $1.total }
     }
 
     /// What they save on their MRP, in rupees.

@@ -19,6 +19,7 @@ extension View {
     /// - Used by: ``ActionTile``, ``CardStack``, ``CartRow``, ``CelebrationOverlay``, ``ChipGroup``,
     ///   ``ChipToggleStyle``,
     ///   ``CopyableText``, ``DeliveryCheck``, ``NumberPad``, ``OptionSearchList``, ``PageIndicator``, ``PeoplePicker``,
+    ///   ``MediaViewer``,
     ///   ``PollOptionRow``, ``ProductCard``, ``ProductGallery``, ``QuantityStepper``, ``RangeSlider``,
     ///   ``RatingPicker``, ``ReactionPicker``, ``RequestActionBar``, ``SelectionMarkToggleStyle``, ``SendButton``,
     ///   ``ShutterButton``, ``SignInTemplate``, ``StepFlowTemplate``, ``SuggestionChips``, ``SwatchPicker``,

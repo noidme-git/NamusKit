@@ -50,8 +50,8 @@ struct AnswerCardTests {
         #expect(Look.commentWords.key == "answer-card.comment")
     }
 
-    @Test("VoiceOver reads the question as a heading, then the answer, the heart as a toggle, selected while liked")
-    func accessibility() {
+    @Test("VoiceOver reads the question as a heading, the answer, Comment, then the heart, selected while liked")
+    func accessibility() throws {
         let applied = AppliedAccessibilityReading.values(in: Self.card(isLiked: true))
         #expect(applied.contains(Look.questionAccessibility(Self.question)))
         #expect(Look.questionAccessibility(Self.question).traits.contains(.isHeader))
@@ -61,6 +61,24 @@ struct AnswerCardTests {
         #expect(applied.contains { AccessibilityWords($0).label == "Comment" })
         let notLiked = AppliedAccessibilityReading.values(in: Self.card(isLiked: false))
         #expect(notLiked.contains(SymbolToggleLook.accessibility(isOn: false)))
+        // Comment, then the heart, in the order they're laid out at the trailing edge, so read in that order.
+        let comment = try #require(applied.firstIndex { AccessibilityWords($0).label == "Comment" })
+        let heart = try #require(applied.firstIndex(of: SymbolToggleLook.accessibility(isOn: true)))
+        #expect(comment < heart)
+    }
+
+    @Test("The heart's tone is the answer card tokens', set on the theme or on a part of the app, else the accent")
+    func likeTone() {
+        #expect(Look.likeTone(in: ResolvedTheme(theme: .solid, settings: .standard)) == .accent)
+        let themed = Theme(components: Theme.Components(answerCard: AnswerCardTokens(likeTone: .danger)))
+        #expect(Look.likeTone(in: ResolvedTheme(theme: themed, settings: .standard)) == .danger)
+        // A part of the app's, as componentTokens(_:_:) sets it, over the theme's.
+        var environment = EnvironmentValues()
+        environment.theme = themed
+        environment.componentOverrides = Theme.Components(answerCard: AnswerCardTokens(likeTone: .success))
+        #expect(Look.likeTone(in: environment.resolvedTheme) == .success)
+        // An override that leaves the tone out keeps the one under it.
+        #expect(AnswerCardTokens(likeTone: .danger).overridden(by: AnswerCardTokens()).likeTone == .danger)
     }
 
     @Test("Without a binding there's no heart, and without an action no Comment button")

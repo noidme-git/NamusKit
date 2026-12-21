@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// What a cart row does while a person chooses lines: in the cart, with its checkbox, such as to buy some of them now,
-/// or among an order's lines, such as the ones to return or to cancel.
+/// What a cart row's checkbox does in the cart, where the app lets people choose lines, such as to buy some of them
+/// now, while each line's stepper and buttons go on working. Choosing an order's lines, where the whole row is one
+/// target, is a ``ChoiceGroup``'s.
 extension CartRowLook {
     /// What activating the checkbox in the cart runs, as a tap does.
     enum MarkAction: Hashable, Sendable {
@@ -17,16 +18,6 @@ extension CartRowLook {
         accessibility.activation = ViewAccessibility.ActionValue(MarkAction.toggle)
         accessibility.sortPriority = 1
         return accessibility
-    }
-
-    /// `isSelected`, as a tap on the row or VoiceOver's activation changes it: each change a person makes is written
-    /// to `events`, with the line's `id` redacted, before the app's binding takes it.
-    static func choosing(_ isSelected: Binding<Bool>, id: String, events: CartRowEvents) -> Binding<Bool> {
-        Binding {
-            isSelected.wrappedValue
-        } set: { isOn in
-            choose(isOn, id: id, events: events, isSelected: isSelected)
-        }
     }
 
     /// What choosing the line `id` does: writes whether it's chosen now, `isOn`, then sets `isSelected`.

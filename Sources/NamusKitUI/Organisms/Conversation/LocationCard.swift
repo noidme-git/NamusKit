@@ -6,10 +6,10 @@ import SwiftUI
 ///
 /// The app passes the place as a ``PlaceSummary``, with the snapshot it made; the kit draws no live map and is given no
 /// coordinates. Where the app gives the face of who's sharing, it's the pin, as a live location shows whose it is; else
-/// the place's symbol is. A tap opens the place through the app, such as on its map. A live location turns ended at its
-/// end by itself, and the app can end it sooner. On one's own live location, the app gives `onStop`, and Stop sharing
-/// shows under it while it's live. The card draws on the surface it sits on, such as a ``Bubble``'s, and has none of
-/// its own.
+/// the place's symbol is, over the map on the theme's surface over media, so it shows on any map. A tap opens the
+/// place through the app, such as on its map. A live location turns ended at its end by itself, and the app can end it
+/// sooner. On one's own live location, the app gives `onStop`, and Stop sharing shows under it while it's live. The
+/// card draws on the surface it sits on, such as a ``Bubble``'s, and has none of its own.
 ///
 /// ```swift
 /// LocationCard(message.place, sharing: .live(until: share.end, updated: share.lastMove)) {
@@ -23,8 +23,9 @@ import SwiftUI
 ///   without a snapshot, the pin then leading the name.
 /// - Interactions: a tap on the card, or VoiceOver's activation of it, runs `onOpen`; Stop sharing runs `onStop`.
 ///
-/// VoiceOver reads the card as one button by the place's name, with its address and where a live location stands as
-/// its value, "Corner Café, 12 Market Road, Live until 15:30, Updated 2 min. ago"; Voice Control answers to the name.
+/// VoiceOver reads the card as one button by the place's name, with whose location it is, where the app gives the
+/// sharer, its address and where a live location stands as its value, "Corner Café, Asha Rao, 12 Market Road, Live
+/// until 15:30, Updated 2 min. ago"; Voice Control answers to the name.
 /// Stop sharing follows as its own button. Times are in the person's locale and time zone, and how long ago it moved
 /// updates once a minute without announcing it. Every line wraps and grows with Dynamic Type, and it mirrors in
 /// right-to-left languages. The space between its parts comes from ``LocationCardTokens``.
@@ -35,8 +36,9 @@ import SwiftUI
 ///
 /// Don't use it to pick a place from a list, which is a ``PlaceRow``, or to show a live map: the app keeps that.
 ///
-/// - Made of: a ``LoadedImage`` of the snapshot with an ``Icon`` or the sharer's ``Avatar`` over it, the name and the
-///   address in text roles, a `Label` in the ``CaptionLabelStyle``, and Stop sharing in the ``TextButtonStyle``.
+/// - Made of: a ``LoadedImage`` of the snapshot with an ``Icon`` on the surface over media, or the sharer's ``Avatar``,
+///   over it, the name and the address in text roles, a `Label` in the ``CaptionLabelStyle``, and Stop sharing in the
+///   ``TextButtonStyle``.
 /// - Used by: an app's shared places and live locations in conversations and groups.
 public struct LocationCard: View {
     /// What a card shares: a place, once, or where someone is as they move.
@@ -60,8 +62,8 @@ public struct LocationCard: View {
     /// - Parameters:
     ///   - place: The place, with the snapshot of its map the app made.
     ///   - sharing: Whether it's a place, or a live location and until when; a place by default.
-    ///   - sharer: The face of who's sharing, such as `Avatar(name, image: photo, size: .small)`, drawn as the pin;
-    ///     nil, the default, for the place's symbol.
+    ///   - sharer: The face of who's sharing, such as `Avatar(name, image: photo, size: .small)`, drawn as the pin and
+    ///     read by its name first in the card's value; nil, the default, for the place's symbol.
     ///   - onOpen: What a tap on the card does, such as showing the place on the app's map.
     ///   - onStop: What Stop sharing does on one's own live location; nil, the default, for no button.
     public init(
@@ -114,7 +116,7 @@ private struct LocationCardFace: View {
         let phase = LocationCardLook.phase(sharing, at: now)
         let status = LocationCardLook.status(sharing, at: now, calendar: calendar, timeZone: timeZone, locale: locale)
         let open = { LocationCardLook.open(events: events, onOpen: onOpen) }
-        let details = [place.address].compactMap(\.self) + status.map { Text($0) }
+        let details = LocationCardLook.details(sharer: sharer?.name, address: place.address, status: status)
         let accessibility = LocationCardLook.accessibility(name: place.name, details: details)
         VStack(alignment: .leading, spacing: spacing) {
             Button(action: open) {
@@ -155,7 +157,7 @@ private struct LocationCardFace: View {
                         LoadedImage(snapshot)
                     }
                     .overlay {
-                        pin(symbol: symbol, textStyle: .title)
+                        mapPin(symbol: symbol)
                     }
                     .clipShape(LoadedImageLook.clipShape(theme.components.loadedImage, in: theme))
             }
@@ -169,13 +171,27 @@ private struct LocationCardFace: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The pin: the sharer's face where the app gave one, else the place's symbol in the accent at `textStyle`.
+    /// The pin leading the name where there's no map: the sharer's face where the app gave one, else the place's symbol
+    /// in the accent at `textStyle`.
     @ViewBuilder
     private func pin(symbol: String, textStyle: Font.TextStyle) -> some View {
         if let sharer {
             sharer
         } else {
             Icon(systemImage: symbol, coloring: .accent, textStyle: textStyle)
+        }
+    }
+
+    /// The pin over the map: the sharer's face where the app gave one, else the place's symbol on the theme's surface
+    /// over media, in the colour that surface gives, so it shows over a map of any colour, the accent's too.
+    @ViewBuilder
+    private func mapPin(symbol: String) -> some View {
+        if let sharer {
+            sharer
+        } else {
+            Icon(systemImage: symbol, coloring: .inherited, textStyle: .title)
+                .padding(theme.spacing.xSmall)
+                .surface(LocationCardLook.pinSurface, in: Circle())
         }
     }
 

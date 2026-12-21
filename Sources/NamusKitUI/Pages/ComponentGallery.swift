@@ -59,8 +59,6 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     /// A sample of a component about people's profiles and the requests between them: a request's action bar and
     /// its row, a profile's tile, photo gallery and sections, and the safety menu.
     case profile(ProfileSample)
-    /// A sample of a component about buying and orders: the offers on an order.
-    case shop(ShopSample)
     /// A sample of a template: a screen's layout, with its slots filled.
     case template(TemplateSample)
     /// A page: a template wired to sample data and state, in the state the gallery shows.
@@ -84,7 +82,6 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
             + MediaSample.allCases.map(Self.media)
             + SettingSample.allCases.map(Self.setting)
             + ProfileSample.allCases.map(Self.profile)
-            + ShopSample.allCases.map(Self.shop)
             + TemplateSample.allCases.map(Self.template)
             + PageSample.allCases.map(Self.page)
     }
@@ -118,7 +115,6 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
         case .media(let sample): sample.rawValue
         case .setting(let sample): sample.rawValue
         case .profile(let sample): sample.rawValue
-        case .shop(let sample): sample.rawValue
         case .template(let sample): sample.rawValue
         case .page(let sample): sample.rawValue
         }
@@ -153,7 +149,6 @@ struct ComponentSampleView: View {
         case .media(let sample): MediaSampleView(sample: sample)
         case .setting(let sample): SettingSampleView(sample: sample)
         case .profile(let sample): ProfileSampleView(sample: sample)
-        case .shop(let sample): ShopSampleView(sample: sample)
         case .template(let sample): TemplateSampleView(sample: sample)
         case .page(let sample): PageSampleView(sample: sample)
         }
