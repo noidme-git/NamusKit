@@ -5,8 +5,8 @@ import SwiftUI
 /// flow of steps on its second step, with its progress and bar; a contact's info page; a settings page; a form with a
 /// field in error; a search, with results and before anything is typed; an order's outcome; a sign-in; a call; a deck
 /// of cards; a conversation; an onboarding's first page; an app's lock; a code to share; photos about to be sent; a
-/// place to send; a sheet of choices with its bar; a shop's aisles beside what the chosen one holds; and a
-/// camera scanning.
+/// place to send; a sheet of choices with its bar; a shop's aisles beside what the chosen one holds; a camera
+/// scanning; and a stream that's on now.
 enum TemplateSample: String, CaseIterable {
     case listTemplate
     case listTemplateLoading
@@ -34,6 +34,7 @@ enum TemplateSample: String, CaseIterable {
     case sheetTemplate
     case categoryBrowserTemplate
     case cameraTemplate
+    case liveStreamTemplate
 }
 
 /// The fields of the form sample.
@@ -153,6 +154,9 @@ struct TemplateSampleView: View {
         case .cameraTemplate:
             Self.camera
                 .frame(width: Self.width, height: Self.height)
+        case .liveStreamTemplate:
+            Self.liveStream
+                .frame(width: Self.width, height: Self.height)
         }
     }
 
@@ -239,7 +243,7 @@ struct TemplateSampleView: View {
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .outcomeTemplate, .signInTemplate,
              .callTemplate, .discoveryTemplate, .conversationTemplate, .onboardingTemplate, .lockTemplate,
              .shareCodeTemplate, .mediaSendTemplate, .placePickerTemplate, .sheetTemplate, .categoryBrowserTemplate,
-             .cameraTemplate:
+             .cameraTemplate, .liveStreamTemplate:
             // Drawn by the body itself, as a screen or as a utility.
             EmptyView()
         }
@@ -351,7 +355,7 @@ extension TemplateSampleView {
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
              .formTemplate, .searchTemplate, .searchTemplateIdle, .onboardingTemplate, .lockTemplate,
              .shareCodeTemplate, .mediaSendTemplate, .placePickerTemplate, .sheetTemplate, .categoryBrowserTemplate,
-             .cameraTemplate:
+             .cameraTemplate, .liveStreamTemplate:
             // Drawn by the body itself, as a page or as a utility.
             EmptyView()
         }
@@ -458,15 +462,15 @@ extension TemplateSampleView {
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
              .formTemplate, .searchTemplate, .searchTemplateIdle, .outcomeTemplate, .signInTemplate, .callTemplate,
              .discoveryTemplate, .conversationTemplate, .sheetTemplate, .categoryBrowserTemplate,
-             .cameraTemplate:
+             .cameraTemplate, .liveStreamTemplate:
             // Drawn by the body itself, as a page or as a screen.
             EmptyView()
         }
     }
 }
 
-/// The samples of the templates for browsing and buying, and over a camera, apart from the view's body so
-/// it stays short.
+/// The samples of the templates for browsing and buying, and over a camera or a stream, apart from the
+/// view's body so it stays short.
 extension TemplateSampleView {
     /// A shop's aisles in the rail, Fruit chosen, and what Fruit holds beside them, under the shop's search.
     static var categoryBrowser: some View {
@@ -494,6 +498,28 @@ extension TemplateSampleView {
                 .frame(width: 220, height: 220)
         } controls: {
             ShutterButton(isRecording: .constant(false)) {} onVideoStart: {} onVideoStop: {}
+        }
+    }
+
+    /// A stream that's on now: its host and how many watch, a product pinned over its chat.
+    static var liveStream: some View {
+        LiveStreamTemplate(phase: .live) {
+            // A stand-in for the app's player, which stays in the app.
+            ImagePlaceholder()
+        } header: {
+            HStack {
+                Avatar("Asha Rao", size: .small)
+                Text(verbatim: "Asha Rao")
+                Spacer()
+                CountText(1_240)
+            }
+        } pinned: { _ in
+            ListRow(Text(verbatim: "Linen shirt"), subtitle: Text(verbatim: "₹1,240"))
+        } chat: {
+            VStack(alignment: .leading) {
+                Text(verbatim: "Is it in blue?")
+                Text(verbatim: "Love the colour")
+            }
         }
     }
 

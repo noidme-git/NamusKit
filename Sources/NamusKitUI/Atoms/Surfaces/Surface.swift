@@ -66,7 +66,7 @@ extension View {
     ///   `fieldSurface(isFocused:isInvalid:)`, the templates ``CallTemplate``, ``CameraTemplate``,
     ///   ``CategoryBrowserTemplate``, ``ConversationTemplate``,
     ///   ``DetailTemplate``, ``DiscoveryTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``,
-    ///   ``ListTemplate``, ``LockTemplate``, ``MediaSendTemplate``, ``OnboardingTemplate``,
+    ///   ``ListTemplate``, ``LiveStreamTemplate``, ``LockTemplate``, ``MediaSendTemplate``, ``OnboardingTemplate``,
     ///   ``OutcomeTemplate``,
     ///   ``PlacePickerTemplate``, ``SearchTemplate``, ``SettingsTemplate``, ``ShareCodeTemplate``, ``SignInTemplate``
     ///   and ``StepFlowTemplate``, for a screen's background, its pinned bar and the cards of grouped sections, and an

@@ -28,6 +28,7 @@ extension LogCoverageTests {
         case .sheetTemplate: .writes(.sheetTemplate)
         case .categoryBrowserTemplate: .writes(.categoryBrowserTemplate)
         case .cameraTemplate: .writes(.cameraTemplate)
+        case .liveStreamTemplate: .writes(.liveStreamTemplate)
         }
     }
     // swiftlint:enable cyclomatic_complexity

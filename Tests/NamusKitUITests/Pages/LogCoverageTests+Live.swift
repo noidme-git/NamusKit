@@ -46,4 +46,37 @@ extension LogCoverageTests {
         ]
     }
 
+    /// Draws a ``LiveStreamTemplate`` before it starts, with a reminder turned on, then live, with its product opened,
+    /// then ended, then gone.
+    static func driveLiveStreamTemplate(_ log: Log) -> [Written] {
+        func stream(_ phase: StreamPhase, isShown: Bool = true) -> some View {
+            Shown(isShown: isShown) {
+                LiveStreamTemplate(phase: phase) {
+                    Text(verbatim: appText)
+                } header: {
+                    Text(verbatim: appText)
+                } chat: {
+                    Text(verbatim: appText)
+                }
+                .frame(width: 390, height: 640)
+            }
+            .log(log)
+        }
+        let proxy = LiveStreamProxy(events: LiveStreamTemplateEvents(log: log))
+        let stage = Stage(stream(.upcoming))
+        proxy.reminder(isOn: .constant(false)).wrappedValue = true
+        stage.show(stream(.live))
+        proxy.openProduct {}
+        stage.show(stream(.ended))
+        stage.show(stream(.ended, isShown: false))
+        return [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.notice, "streamShown phase=upcoming"),
+            Written(.info, "reminderToggled isOn=true"),
+            Written(.notice, "streamShown phase=live"),
+            Written(.info, "productOpened"),
+            Written(.notice, "streamShown phase=ended"),
+            Written(.notice, "disappeared")
+        ]
+    }
 }

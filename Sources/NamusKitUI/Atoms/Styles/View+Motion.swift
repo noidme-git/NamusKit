@@ -20,9 +20,9 @@ extension View {
     /// - Used by: ``CallControls``, ``MediaGrid``, ``MediaViewer``, ``ParticipantGrid``, ``RatingPicker``,
     ///   ``SendButton``, ``ShutterButton``, ``StatusTimeline``, `concealed(_:label:)`,
     ///   `selectableRow(isSelecting:isSelected:)`, ``SignInTemplate`` and ``StepFlowTemplate`` as their steps change,
-    ///   the templates' full-bleed stage, which ``CallTemplate``, ``CameraTemplate``, ``DiscoveryTemplate`` and
-    ///   ``MediaSendTemplate`` are drawn on, as its chrome fades where a template hides it, as a video call's does,
-    ///   ``ConversationTemplate`` as
+    ///   the templates' full-bleed stage, which ``CallTemplate``, ``CameraTemplate``, ``DiscoveryTemplate``,
+    ///   ``LiveStreamTemplate`` and ``MediaSendTemplate`` are drawn on, as its chrome fades where a template hides it,
+    ///   as a video call's does, ``ConversationTemplate`` as
     ///   its jump button comes and goes, ``PlacePickerTemplate`` as its panel grows for a search, and an app's own
     ///   changes.
     public func motion<Value: Equatable>(_ motion: Motion, value: Value) -> some View {

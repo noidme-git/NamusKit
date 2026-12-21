@@ -40,8 +40,9 @@ they start, ``LockTemplate`` covers an app while it's locked, ``ShareCodeTemplat
 link, ``MediaSendTemplate`` lays out photos and videos full screen with a caption before they're sent,
 ``PlacePickerTemplate`` lays out the app's map over a panel of places to send, ``SheetTemplate`` draws a sheet
 over the screen with a title, Close and a bar, at the ``SheetDetent``s the app chooses,
-``CategoryBrowserTemplate`` lays out an app's categories in a rail beside the chosen one's pane, and
-``CameraTemplate`` frames the app's camera with its controls and results, by its ``CameraMode``.
+``CategoryBrowserTemplate`` lays out an app's categories in a rail beside the chosen one's pane,
+``CameraTemplate`` frames the app's camera with its controls and results, by its ``CameraMode``, and
+``LiveStreamTemplate`` frames the app's stream with its header, pinned product and chat, by its ``StreamPhase``.
 
 The components write what people do with them, what they show and what fails to NamusKitCore's `Log`, once an app
 gives them one with `log(_:)`, and never the text the app gave them. See <doc:Logging>.
@@ -740,6 +741,9 @@ it's made of and what uses it.
 - ``MediaSendProxy``
 - ``CameraTemplate``
 - ``CameraMode``
+- ``LiveStreamTemplate``
+- ``LiveStreamProxy``
+- ``StreamPhase``
 
 ### Templates: sheets
 

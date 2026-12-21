@@ -362,6 +362,7 @@ extension LogCoverageTests {
         case .sheetTemplate: driveSheetTemplate(log)
         case .categoryBrowserTemplate: driveCategoryBrowserTemplate(log)
         case .cameraTemplate: driveCameraTemplate(log)
+        case .liveStreamTemplate: driveLiveStreamTemplate(log)
         case .page: drivePage(log)
         case .tip: driveTip(log)
         }
