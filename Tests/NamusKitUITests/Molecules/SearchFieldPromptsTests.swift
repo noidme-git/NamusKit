@@ -96,13 +96,16 @@ struct SearchFieldPromptsTests {
         #expect(typed.centreColumn(of: ComponentDirection.red) == nil, "the words take the prompt's place")
     }
 
+    /// The turns were four seconds long and started five seconds before the drawing, so a stall of three seconds
+    /// between building the field and drawing it, as a loaded machine can give, drew the first prompt's next turn.
     @Test("Drawn at the second prompt's turn, only it shows: the text field draws no prompt of its own under it")
     func drawnTurn() throws {
         let prompts = [ComponentDirection.red, ComponentDirection.blue].map { ComponentDirection.probe($0) }
-        var field = SearchField(text: .constant(""), prompts: prompts)
-        field.rotation?.start = Date.now.addingTimeInterval(-5)
+        // Ten-minute turns, started fifteen minutes ago: the second's turn lasts five minutes past the drawing.
+        var field = SearchField(text: .constant(""), prompts: prompts, interval: .seconds(600))
+        field.rotation?.start = Date.now.addingTimeInterval(-900)
         let drawn = try ComponentDirection.draw(field.frame(width: 300), in: .solid, direction: .leftToRight)
-        #expect(drawn.centreColumn(of: ComponentDirection.blue) != nil, "the second prompt's turn, four seconds in")
+        #expect(drawn.centreColumn(of: ComponentDirection.blue) != nil, "the second prompt's turn, half through it")
         #expect(drawn.centreColumn(of: ComponentDirection.red) == nil, "the first waits, and the field shows no name")
     }
 
