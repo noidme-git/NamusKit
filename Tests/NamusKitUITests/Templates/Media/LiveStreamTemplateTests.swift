@@ -78,31 +78,65 @@ struct LiveStreamTemplateTests {
         #expect(pinned < chat)
     }
 
-    @Test("A long chat takes at most its share of the screen, so the stream shows above it")
-    func chatKeepsStreamInView() throws {
-        let view = LiveStreamTemplate(phase: .live) {
+    /// A stream whose long chat, drawn blue, fills what it's given, at `textSize`, in `theme`.
+    static func longChat(textSize: DynamicTypeSize = .large, theme: Theme = .solid) -> some View {
+        LiveStreamTemplate(phase: .live) {
             Color.black
         } header: {
             EmptyView()
         } chat: {
             ScrollView {
-                ComponentDirection.probe(ComponentDirection.blue)
+                Color(ComponentDirection.blue)
                     .frame(maxWidth: .infinity, minHeight: 2_000)
-                    .background(Color(ComponentDirection.blue))
             }
         }
         .frame(width: 390, height: 640)
-        let pixels = try ComponentDirection.draw(view, in: .solid, direction: .leftToRight)
-        let chat = try #require(pixels.rows(showing: ComponentDirection.blue).first)
-        #expect(Double(chat) >= Double(pixels.height) * (1 - LiveStreamTemplateLook.chatShare) - 2)
+        .theme(theme)
+        .environment(\.dynamicTypeSize, textSize)
     }
 
-    @Test("VoiceOver reads the header first, the stream as the app's player makes it, then the chat on its own")
+    /// The share was a number of the template's own, two fifths at every text size, outside the theme: at the largest
+    /// sizes a pinned product and a composer were squeezed into it.
+    @Test(
+        "A long chat takes at most the theme's share of a panel, the larger one at accessibility sizes",
+        arguments: [(DynamicTypeSize.large, 0.5), (.accessibility5, 0.75)]
+    )
+    func chatTakesThemesShare(textSize: DynamicTypeSize, share: Double) throws {
+        let pixels = try ComponentDirection.draw(Self.longChat(textSize: textSize), in: .solid, direction: .leftToRight)
+        let chat = try #require(pixels.rows(showing: ComponentDirection.blue).first)
+        // Drawn at two pixels a point inside eight points of room: the screen's rows are 16 to 1296.
+        let (top, height) = (16.0, 1_280.0)
+        let panelTop = top + height * (1 - share)
+        // The bar's own margin above the chat, and a few pixels for rounding.
+        let margin = 2 * Theme.Family.solid.theme.spacing.small + 8
+        #expect(Double(chat) >= panelTop - 2, "the chat from \(chat), the panel from \(panelTop)")
+        #expect(Double(chat) <= panelTop + margin, "the chat from \(chat), the panel from \(panelTop)")
+    }
+
+    @Test("The chat's share is the app's theme's")
+    func chatShareFromTheme() throws {
+        var theme = Theme.solid
+        theme.layout.panelShare = 0.25
+        let pixels = try ComponentDirection.draw(Self.longChat(theme: theme), in: .solid, direction: .leftToRight)
+        let chat = try #require(pixels.rows(showing: ComponentDirection.blue).first)
+        #expect(Double(chat) >= 16 + 1_280 * 0.75 - 2, "the chat from \(chat)")
+    }
+
+    /// The doc said the chat was a group of its own, but it sat in the bottom bar's one container with the pinned
+    /// product, so a swipe went from the card straight into the messages.
+    @Test("VoiceOver reads the header first, the stream as the app's player makes it, then the chat as a group")
     func readingOrder() {
         let applied = AppliedAccessibilityReading.values(in: Self.stream())
         #expect(applied.contains(TemplateStageLook.chrome(isShown: true, readsFirst: true)))
         #expect(applied.contains(TemplateStageLook.chrome(isShown: true)))
         #expect(applied.contains(TemplateFrameLook.frame))
+        // One container more than before it starts, when there's no chat: the chat's own.
+        let containers = { (values: [ViewAccessibility]) in
+            values.count { $0 == LiveStreamTemplateLook.chatAccessibility }
+        }
+        let upcoming = AppliedAccessibilityReading.values(in: Self.stream(.upcoming))
+        #expect(containers(applied) == containers(upcoming) + 1)
+        #expect(LiveStreamTemplateLook.chatAccessibility.element == .container)
     }
 
     @Test("It writes its phase at notice as it shows and as it changes, and goes, never the app's words")

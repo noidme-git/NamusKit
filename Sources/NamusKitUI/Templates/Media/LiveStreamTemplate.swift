@@ -14,7 +14,9 @@ import SwiftUI
 /// - `pinned`: while it's live and once it's ended, the product the host shows, such as a compact ``ProductCard``
 ///   with its add, built with the proxy, which writes a product opened.
 /// - `chat`: while it's live and once it's ended, the app's timeline and ``Composer``, or the timeline alone for
-///   people who can't write in it. It takes at most two fifths of the screen, so the stream shows above it.
+///   people who can't write in it. With the pinned product it takes at most the theme's share of the screen for a
+///   panel, ``Theme/Layout/panelShare``, and the larger ``Theme/Layout/stackedPanelShare`` at accessibility text
+///   sizes, so the stream shows above it.
 /// - `upcoming`: before it starts, in the chat's place, such as a list of what's coming with a reminder for each,
 ///   built with the proxy, which writes a reminder turned on or off.
 ///
@@ -30,7 +32,7 @@ import SwiftUI
 ///     StreamChat(messages, canWrite: stream.canWrite)
 /// } upcoming: { proxy in
 ///     ForEach(schedule) { show in
-///         Toggle("Remind me", isOn: proxy.reminder(isOn: $reminders[show.id]))
+///         Toggle("Remind me", isOn: proxy.reminder(isOn: $reminders[show.id, default: false]))
 ///     }
 /// }
 /// ```
@@ -39,9 +41,9 @@ import SwiftUI
 /// - Interactions: the app's header, player, pinned product, chat and reminders.
 ///
 /// VoiceOver reads the header first, then the player as the app made it, then the pinned product, which the app's card
-/// names, and the chat as a group of its own, which people move into to read: the template never announces a message
-/// as it comes. The bars take the screen's width, so their words wrap at accessibility text sizes, and every part
-/// mirrors in right-to-left languages but the stream. The template writes to the log under
+/// names, and the chat as a group of its own, apart from the product, which people move into to read: the template
+/// never announces a message as it comes. The bars take the screen's width, so their words wrap at accessibility text
+/// sizes, and every part mirrors in right-to-left languages but the stream. The template writes to the log under
 /// "ui.live-stream-template": at notice as it appears and goes, and the stream's phase as it shows and changes,
 /// `upcoming`, `live` or `ended`; at info a product opened and a reminder turned on or off, through the proxy. Never
 /// the stream, the host, a message or a product.
@@ -106,6 +108,7 @@ public struct LiveStreamTemplate<Stream: View, Header: View, Pinned: View, Chat:
                         if LiveStreamTemplateLook.showsChat(phase) {
                             pinned(proxy)
                             chat
+                                .viewAccessibility(LiveStreamTemplateLook.chatAccessibility)
                         } else {
                             upcoming(proxy)
                         }
@@ -113,7 +116,10 @@ public struct LiveStreamTemplate<Stream: View, Header: View, Pinned: View, Chat:
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, arrangement.margin)
                     .padding(.vertical, theme.spacing.small)
-                    .frame(maxHeight: screen.size.height * LiveStreamTemplateLook.chatShare, alignment: .bottom)
+                    .frame(
+                        maxHeight: screen.size.height * theme.layout.panelShare(stacksContent: theme.stacksContent),
+                        alignment: .bottom
+                    )
                 }
             }
         }
@@ -156,10 +162,10 @@ public struct LiveStreamProxy {
     }
 }
 
-/// A stream screen's rules: what shows in each phase and how much of the screen its chat takes. Pure value code.
+/// A stream screen's rules: what shows in each phase, and what VoiceOver makes of the chat. Pure value code.
 enum LiveStreamTemplateLook {
-    /// The most of the screen's height the pinned product and the chat take together, so the stream shows above them.
-    static let chatShare = 0.4
+    /// The chat: a group of its own, apart from the pinned product, which VoiceOver moves into to read the messages.
+    static let chatAccessibility = ViewAccessibility(element: .container)
 
     /// Whether the chat and the pinned product show in `phase`: while it's live and once it's ended; before it starts,
     /// what's coming shows in their place.
