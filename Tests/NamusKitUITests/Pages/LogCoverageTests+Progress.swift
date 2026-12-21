@@ -23,6 +23,8 @@ extension LogCoverageTests {
             .writes(.dealCard)
         case .bidPanel, .bidPanelWon:
             .writes(.bidPanel)
+        case .bidHistory:
+            .writes(.bidHistoryList)
         }
     }
 

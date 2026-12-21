@@ -537,6 +537,8 @@ it's made of and what uses it.
 - ``BarAction``
 - ``BidPanel``
 - ``BidPanel/Words``
+- ``BidHistoryList``
+- ``BidHistoryList/Bid``
 
 ### Organisms: forms, features and held-back content
 

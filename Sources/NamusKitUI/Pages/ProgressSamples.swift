@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The samples of the components that show where something is: pages, deadlines, steps and histories, the bar for
 /// something still going on, such as a call, a deal's card while it runs and before it opens, and an auction's bid
-/// panel while it runs and once it's won.
+/// panel while it runs and once it's won, and its bids.
 enum ProgressSample: String, CaseIterable {
     case pageIndicator
     case pageIndicatorWindowed
@@ -22,6 +22,7 @@ enum ProgressSample: String, CaseIterable {
     case dealCardUpcoming
     case bidPanel
     case bidPanelWon
+    case bidHistory
 }
 
 /// One of the progress samples, drawn with the theme above it.
@@ -104,6 +105,9 @@ struct ProgressSampleView: View {
                 .frame(width: Self.width)
         case .bidPanelWon:
             BidSample(standing: .won)
+                .frame(width: Self.width)
+        case .bidHistory:
+            BidHistoryList(Self.bids, empty: Text(verbatim: "No bids yet"))
                 .frame(width: Self.width)
         }
     }

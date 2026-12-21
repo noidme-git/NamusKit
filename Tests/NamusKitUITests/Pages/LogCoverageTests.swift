@@ -337,6 +337,7 @@ extension LogCoverageTests {
         case .thumbnailStrip: driveThumbnailStrip(log)
         case .collectionCard: driveCollectionCard(log)
         case .orderRow: driveOrderRow(log)
+        case .bidHistoryList: driveBidHistoryList(log)
         case .addressForm: driveAddressForm(log)
         case .reviewComposer: driveReviewComposer(log)
         case .providerCard: driveProviderCard(log)

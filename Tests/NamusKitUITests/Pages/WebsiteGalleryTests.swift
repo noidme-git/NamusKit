@@ -345,7 +345,8 @@ extension WebsiteGalleryTests {
         "display.cartRowDetailed",
         "display.cartRowSummary",
         "display.cartRowExtras",
-        "display.orderRow"
+        "display.orderRow",
+        "progress.bidHistory"
     ]
 }
 #endif

@@ -308,6 +308,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case captureControls
     /// ``OrderRow``: a person opening the order, and each of the app's actions chosen, by its place.
     case orderRow
+    /// ``BidHistoryList``: how many bids it shows, as it appears and as that changes, and that it went.
+    case bidHistoryList
     /// ``ListTemplate``: its phase, a failure shown, pulls and requests for more, and how many rows it shows.
     case listTemplate
     /// ``GridTemplate``: its phase, a failure shown, pulls and requests for more, and how many columns it lays out.
@@ -497,6 +499,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .bidPanel: BidPanelEvents.category
         case .captureControls: CaptureControlsEvents.category
         case .orderRow: OrderRowEvents.category
+        case .bidHistoryList: BidHistoryListEvents.category
         case .listTemplate: ListTemplateEvents.category
         case .gridTemplate: GridTemplateEvents.category
         case .detailTemplate: DetailTemplateEvents.category

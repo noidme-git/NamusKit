@@ -26,4 +26,26 @@ extension LogCoverageTests {
             Written(.info, "actionTapped index=1 order=<redacted>")
         ]
     }
+
+    /// Draws a ``BidHistoryList`` whose bids' words and identifiers are the app's text, as it appears, then as it gains
+    /// a bid and goes, through the seam its showing calls, and returns what it writes.
+    static func driveBidHistoryList(_ log: Log) -> [Written] {
+        let bid = BidHistoryList.Bid(
+            id: appText,
+            bidder: Text(verbatim: appText),
+            amount: Price(amount: 12_500, currencyCode: "INR"),
+            date: Date(timeIntervalSinceReferenceDate: 820_000_000)
+        )
+        var second = bid
+        second.id = "second"
+        _ = Stage(BidHistoryList([bid, second], empty: Text(verbatim: appText)).frame(width: 360).log(log))
+        let events = BidHistoryListEvents(log: log)
+        events.changed(3)
+        events.disappeared()
+        return [
+            Written(.debug, "shown count=2"),
+            Written(.debug, "changed count=3"),
+            Written(.debug, "disappeared")
+        ]
+    }
 }
