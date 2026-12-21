@@ -111,16 +111,9 @@ extension TipCardStyle {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                IconButton(
-                    title: Text(KitWords.close),
-                    otherNames: [Text(KitWords.dismiss)],
-                    systemImage: "xmark",
-                    style: .borderless,
-                    role: .close
-                ) {
+                InPlaceCloseButton(tone: .accent) {
                     Self.close(close, events: TipCardEvents(log: log))
                 }
-                .controlSize(.small)
             }
             .padding(theme.spacing.medium)
             .surface(.card)

@@ -359,8 +359,8 @@ private struct BannerWords: View {
     }
 }
 
-/// The X that closes a banner: the kit's borderless ``IconButton``, small, in the banner's tone, which reads on its
-/// surface. The banner goes in the theme's standard motion, or fades with reduced motion.
+/// The X that closes a banner: the kit's ``InPlaceCloseButton``, in the banner's tone, which reads on its surface.
+/// The banner goes in the theme's standard motion, or fades with reduced motion.
 struct BannerCloseButton: View {
     let isPresented: Binding<Bool>
     let tone: Tone
@@ -369,16 +369,9 @@ struct BannerCloseButton: View {
     @EnvironmentLog private var log
 
     var body: some View {
-        IconButton(
-            title: Text(KitWords.close),
-            otherNames: [Text(KitWords.dismiss)],
-            systemImage: "xmark",
-            style: .borderless(tone),
-            role: .close
-        ) {
+        InPlaceCloseButton(tone: tone) {
             Self.close(isPresented, motion: theme.motion, events: BannerEvents(log: log))
         }
-        .controlSize(.small)
     }
 
     /// What the button does: writes that a person closed the banner to `events`, and sets `isPresented` to `false`,
