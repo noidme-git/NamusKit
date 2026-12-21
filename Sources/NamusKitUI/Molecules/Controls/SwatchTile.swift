@@ -5,8 +5,9 @@ import SwiftUI
 ///
 /// The face is a ``Swatch``'s, at a tile's side: ringed in the accent while chosen, struck through while it can't be
 /// had. A tile that can't be had is dimmed as well, so it reads apart without colour. The face grows with Dynamic Type
-/// as a swatch's does, up to half as large again, and the name and price wrap under it within its width, centred, as
-/// many lines as they need.
+/// as a swatch's does, up to half as large again; the tile keeps the face's width until the text outgrows it, then
+/// widens with the text, so the name and price under it, centred, wrap between words on as many lines as they need
+/// and never break inside one.
 ///
 /// It only draws: VoiceOver skips it, since the button around it reads the option's name and price, and it writes
 /// nothing to the log.
@@ -49,15 +50,23 @@ struct SwatchTile<Face: View>: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)
         }
-        .frame(width: metrics.side)
+        .frame(width: SwatchTileLook.width(baseSide: side, textScale: textScale, swatchSide: metrics.side))
         .textMarkRoom([.bottom, .horizontal])
         .opacity(SwatchTileLook.opacity(isAvailable: isAvailable, in: theme.opacities))
         .viewAccessibility(.hidden)
     }
 }
 
-/// How a swatch tile shows what it can't be had.
+/// How wide a swatch tile is, and how it shows what it can't be had.
 enum SwatchTileLook {
+    /// The width of a tile whose face is `baseSide` across at the default text size, while text is drawn at
+    /// `textScale` times that size: its swatch's side, `swatchSide`, until the text outgrows the face, which stops
+    /// growing at half as large again; past that, its base side grown as far as the text, so a name or a price at the
+    /// largest sizes keeps whole words.
+    static func width(baseSide: CGFloat, textScale: CGFloat, swatchSide: CGFloat) -> CGFloat {
+        max(swatchSide, DynamicTypeGrowth.withText.scaled(baseSide, textScale: textScale))
+    }
+
     /// The tile's opacity: whole, or the theme's disabled one while the option can't be had.
     static func opacity(isAvailable: Bool, in opacities: Theme.Opacities) -> Double {
         isAvailable ? 1 : opacities.disabled
