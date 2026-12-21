@@ -26,7 +26,7 @@ enum ConversationState: PageState {
 
 /// One conversation as its page keeps it: who it's with, its items oldest first, what the person is writing and what
 /// the composer is doing, the items ticked, each voice message's player, and the call the person started from it. A
-/// value the page keeps; every send, reply, edit, reaction, vote, recording and deletion goes through
+/// value the page keeps; every send, reply, edit, reaction, vote, recording, deletion and opening goes through
 /// ``perform(_:at:)``, a call starts through ``startCall(hasVideo:)``, and what the timeline shows is worked out from
 /// it.
 struct ChatThread: Equatable {
@@ -153,11 +153,15 @@ struct ChatThread: Equatable {
         return true
     }
 
-    /// Does what `action` asks, at `date`.
-    mutating func perform(_ action: ChatAction, at date: Date) {
+    /// Does what `action` asks, at `date`, and returns the full screen it opens, for the page to show: the
+    /// conversation's photos and videos at the one opened, or a photo seen once, alone. A photo seen once is marked
+    /// opened only once the full screen holds it, so it shows once, then it's used up. Nil for every other action,
+    /// and for a picture the conversation doesn't hold, or a photo seen once already opened.
+    @discardableResult
+    mutating func perform(_ action: ChatAction, at date: Date) -> ChatMedia? {
         switch action {
         case .send, .sendItem, .cancelComposing, .reply, .edit: compose(action, at: date)
-        case .retry, .tapReaction, .vote, .openViewOnce, .startTransfer, .cancelTransfer, .retryTransfer: change(action)
+        case .retry, .tapReaction, .vote, .startTransfer, .cancelTransfer, .retryTransfer: change(action)
         case .startRecording, .lockRecording, .sendRecording, .discardRecording: record(action, at: date)
         case .select, .toggleSelection, .endSelecting, .delete: select(action)
         case .deleteSelected, .confirmDeletion, .cancelDeletion: delete(action)
@@ -166,9 +170,17 @@ struct ChatThread: Equatable {
             if loadPhase == .failed {
                 loadPhase = .loaded
             }
-        case .open:
-            // What an item holds opens on a page of its own; the conversation stays as it is.
-            break
+        case .open(let id, let index):
+            return open(id, at: index)
+        }
+        return nil
+    }
+
+    /// Sends `contents`, made somewhere else, such as what the send screen or the place picker hands back, as the
+    /// person's newest items, in order.
+    mutating func send(_ contents: [SampleMessageContent], at date: Date) {
+        for content in contents {
+            perform(.sendItem(content), at: date)
         }
     }
 }
@@ -220,7 +232,7 @@ extension ChatThread {
         composing = .writing
     }
 
-    /// Changes one item: a retry, a reaction, a vote, a photo seen once, or a download.
+    /// Changes one item: a retry, a reaction, a vote, or a download.
     private mutating func change(_ action: ChatAction) {
         switch action {
         case .retry(let id):
@@ -232,12 +244,6 @@ extension ChatThread {
                 guard case .poll(var poll) = message.content else { return }
                 poll.vote(for: option)
                 message.content = .poll(poll)
-            }
-        case .openViewOnce(let id):
-            update(id) { message in
-                if message.content == .viewOncePhoto(isOpened: false) {
-                    message.content = .viewOncePhoto(isOpened: true)
-                }
             }
         case .startTransfer(let id), .retryTransfer(let id):
             update(id) { $0.content = Self.content($0.content, transfer: .waiting) }
@@ -324,6 +330,20 @@ extension ChatThread {
         default:
             break
         }
+    }
+
+    /// The full screen that opening the picture at `index` of the item `id` shows: built first, then a photo seen once
+    /// in it marked opened, so it's shown before it's used up; nil where the item holds no such picture.
+    private mutating func open(_ id: String, at index: Int) -> ChatMedia? {
+        guard let media = ChatMedia(mediaItems, opening: id, at: index) else { return nil }
+        if media.showing?.access == .viewOnce {
+            update(id) { message in
+                if case .viewOncePhoto(let picture, isOpened: false) = message.content {
+                    message.content = .viewOncePhoto(picture, isOpened: true)
+                }
+            }
+        }
+        return media
     }
 
     /// Deletes the items `ids` for the person, keeping who wrote each, so a quote of one still names its author.

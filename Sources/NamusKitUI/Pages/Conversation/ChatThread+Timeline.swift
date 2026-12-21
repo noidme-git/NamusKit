@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 /// What the conversation's page shows of it: its timeline's rows, where it opens, its phase, the send button's mode,
-/// who's named where, quotes, and each row's entry.
+/// who's named where, quotes, each row's entry, and its photos and videos full screen.
 extension ChatThread {
     /// The timeline's rows, oldest first, with the days in `calendar`: the conversation's notes, each day over its
     /// items, the unread divider over the first unread item, and each item at its place in its run.
@@ -136,6 +136,14 @@ extension ChatThread {
             isSelecting: isSelecting,
             isSelected: selection.contains(message.id)
         )
+    }
+
+    /// Every photo and video the conversation holds, oldest first, each with who sent it named as the conversation
+    /// names them: "You" for the person.
+    var mediaItems: [ChatMediaItem] {
+        messages.flatMap { message in
+            ChatMediaItem.items(in: message, sender: message.author.map { contact($0).title } ?? "You")
+        }
     }
 
     /// The notes a conversation with `subject` opens with: a group's making, or that a conversation with one person is

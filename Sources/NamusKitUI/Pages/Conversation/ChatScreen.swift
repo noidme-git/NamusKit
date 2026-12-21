@@ -3,12 +3,13 @@ import SwiftUI
 /// A conversation as every conversation page fills its template: the timeline's rows, each item in its author's
 /// bubble; who's typing at its foot; the composer, which replies, edits, comments, records a voice message or says why
 /// the person can't write, under the page's own accessory; Delete, which asks first, and Cancel in its place while
-/// selecting; the jump back to the newest; and a failure with a way to try again.
+/// selecting; the jump back to the newest; a failure with a way to try again; and the conversation's photos and
+/// videos full screen, opened at the one tapped, or a photo seen once alone, once.
 ///
 /// The page brings only what's its own: the title, the banners, a row of its own before the items, the composer's
-/// accessory, what shows while nothing has been written, what opening an item's photo or file does, and what the
-/// composer's attach offers. Every action goes to the ``ChatThread`` it's given, so the page and its tests share one
-/// set of rules.
+/// accessory, what shows while nothing has been written, and what the composer's attach offers. Every action goes to
+/// the ``ChatThread`` it's given, so the page and its tests share one set of rules: the conversation says what a tap
+/// opens, and the screen shows it.
 struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Empty: View>: View {
     @Binding private var thread: ChatThread
     private let introID: String?
@@ -17,14 +18,16 @@ struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Emp
     private let intro: Intro
     private let accessory: Accessory
     private let empty: Empty
-    private let open: (String) -> Void
     private let onAttach: (() -> Void)?
+
+    /// The photos and videos shown full screen; nil while none are.
+    @State private var viewing: ChatMedia?
 
     @Environment(\.calendar) private var calendar
 
     /// The conversation `thread`, titled by `header`, under `banners`, with `intro` as its first row where `introID`
-    /// names it, `accessory` over the composer, `empty` while nothing has been written, `open` run for an item whose
-    /// photo, video or file the person opens, and `onAttach` for the composer's attach, with none for no attach.
+    /// names it, `accessory` over the composer, `empty` while nothing has been written, and `onAttach` for the
+    /// composer's attach, with none for no attach.
     init(
         thread: Binding<ChatThread>,
         introID: String? = nil,
@@ -33,7 +36,6 @@ struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Emp
         @ViewBuilder intro: () -> Intro = { EmptyView() },
         @ViewBuilder accessory: () -> Accessory = { EmptyView() },
         @ViewBuilder empty: () -> Empty,
-        open: @escaping (String) -> Void = { _ in },
         onAttach: (() -> Void)? = nil
     ) {
         _thread = thread
@@ -43,7 +45,6 @@ struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Emp
         self.intro = intro()
         self.accessory = accessory()
         self.empty = empty()
-        self.open = open
         self.onAttach = onAttach
     }
 
@@ -90,6 +91,15 @@ struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Emp
         .confirmationDialog(Text(verbatim: deleteQuestion), isPresented: asksToDelete, titleVisibility: .visible) {
             Button(String("Delete for Me"), role: .destructive) { perform(.confirmDeletion) }
             Button(String("Cancel"), role: .cancel) { perform(.cancelDeletion) }
+        }
+        .presentsFullScreen(isPresented: Binding { viewing != nil } set: { if !$0 { viewing = nil } }) {
+            viewing = nil
+        } content: {
+            if let viewing {
+                ChatMediaPage(media: viewing) { action in
+                    perform(action)
+                }
+            }
         }
     }
 
@@ -158,17 +168,10 @@ struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Emp
         thread.selection.count == 1 ? "Delete this message?" : "Delete \(thread.selection.count) messages?"
     }
 
-    /// Does `action` now: opening what an item holds is the page's, and a photo seen once is opened as it's seen: the
-    /// page shows it as it is, then the conversation marks it opened.
+    /// Does `action` now, in the conversation, and shows the photos and videos full screen where it opens them.
     private func perform(_ action: ChatAction) {
-        switch action {
-        case .open(let id):
-            open(id)
-        case .openViewOnce(let id):
-            open(id)
-            thread.perform(action, at: .now)
-        default:
-            thread.perform(action, at: .now)
+        if let media = thread.perform(action, at: .now) {
+            viewing = media
         }
     }
 }

@@ -39,7 +39,7 @@ struct MediaSendPageTests {
         let send = MediaSend(.viewOnce)
         #expect(send.canViewOnce)
         #expect(send.isViewOnce)
-        #expect(send.contents == [.viewOncePhoto(isOpened: false)])
+        #expect(send.contents == [.viewOncePhoto("pick-1", isOpened: false)], "the photo picked goes, to be seen once")
         var album = MediaSend(.album)
         #expect(!album.canViewOnce)
         album.isViewOnce = true
@@ -61,6 +61,13 @@ struct MediaSendPageTests {
         send.remove(at: 0)
         #expect(send.isEmpty)
         #expect(send.contents.isEmpty)
+    }
+
+    @Test("Each pick hands over pictures no earlier pick held, the third of each a video")
+    func picks() {
+        #expect(MediaSend.picked(2).map(\.id) == ["pick-1", "pick-2"])
+        #expect(MediaSend.picked(3, after: 2).map(\.id) == ["pick-3", "pick-4", "pick-5"])
+        #expect(MediaSend.picked(3, after: 2).map(\.kind) == [.photo, .photo, .video(length: .seconds(18))])
     }
 
     @Test("Each option has its place: View Once first while it's offered, then HD")

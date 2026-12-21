@@ -63,11 +63,11 @@ struct MediaSend: Equatable {
         }
     }
 
-    /// What the person picked, as the system's picker hands it over: the first `count` of the sample's pictures, the
-    /// third a video.
-    static func picked(_ count: Int) -> [GalleryItem] {
+    /// What the person picked, as the system's picker hands it over: `count` of the sample's pictures after the
+    /// `earlier` ones a conversation already took, so each pick's are new; the third of each pick a video.
+    static func picked(_ count: Int, after earlier: Int = 0) -> [GalleryItem] {
         (0..<count).map { offset in
-            let id = "pick-\(offset + 1)"
+            let id = "pick-\(earlier + offset + 1)"
             return GalleryItem(
                 id: id, image: ImageReference(id: id), kind: offset == 2 ? .video(length: .seconds(18)) : .photo
             )
@@ -96,7 +96,7 @@ struct MediaSend: Equatable {
         let photos = items.filter { $0.kind == .photo }.map(\.id)
         var contents: [SampleMessageContent] = []
         if canViewOnce, isViewOnce {
-            contents.append(.viewOncePhoto(isOpened: false))
+            contents.append(.viewOncePhoto(photos[0], isOpened: false))
         } else if photos.count == 1 {
             contents.append(.photo(photos[0]))
         } else if photos.count > 1 {

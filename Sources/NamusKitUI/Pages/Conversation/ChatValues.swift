@@ -117,11 +117,11 @@ enum ChatAction: Equatable {
     case delete(String)
     /// Stop selecting.
     case endSelecting
-    /// Open what an item holds, by its identity: a photo's or a video's own, each of an album's photos', else the
-    /// item's, for its file, its place or the person it shares. The page's, not the thread's.
-    case open(String)
-    /// Open a photo that can be seen once.
-    case openViewOnce(String)
+    /// Open what the item holds, at a place among its pictures: 0 for its photo, its video or its photo seen once,
+    /// each of an album's photos its own. A photo or a video opens the conversation's photos and videos full screen
+    /// there, and a photo seen once opens alone, once. A file, a place or a person shared opens on a page an app
+    /// gives it, which the samples have none of.
+    case open(String, index: Int)
     /// Start a download.
     case startTransfer(String)
     /// Stop a download.

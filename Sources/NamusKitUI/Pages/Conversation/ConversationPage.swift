@@ -7,27 +7,31 @@ import SwiftUI
 /// place. The bar's buttons start a video or a voice call, and the person or group in it opens their info. A photo or
 /// a video opens the conversation's photos and videos full screen, at the one tapped; a photo seen once opens alone.
 /// The composer's attach offers photos and videos, which open the screen to send them, as if the system's picker had
-/// handed two over, and a location, which opens the place picker; what they send comes in as the person's newest.
+/// handed two new ones over, and a location, which opens the place picker; what they send comes in as the person's
+/// newest.
 ///
 /// A call started here is the conversation's own: its screen comes over the conversation, and made small, it's a bar
 /// over the conversation's items that goes back to it or ends it. While it's the conversation's, the conversation
 /// starts no other call and hides Back, so leaving never drops it; the person ends it, then closes it.
 ///
 /// It fills a ``ChatScreen`` with a ``PersonTitle``, ``Banner``s in the bar style, an ``OngoingBar`` for the call made
-/// small and an ``EmptyState`` for none; the screen draws the items, the composer, the selection and the jump back to
-/// the newest. The call's screen is a ``CallScreen``, the full screen a ``ChatMediaPage``, the send screen a
-/// ``MediaSendPage`` and the picker a ``PlacePickerPage``.
+/// small and an ``EmptyState`` for none; the screen draws the items, the composer, the selection, the jump back to
+/// the newest and the full screen. The call's screen is a ``CallScreen``, the send screen a ``MediaSendPage`` and the
+/// picker a ``PlacePickerPage``.
 struct ConversationPage: View {
+    /// How many photos and videos the sample's picker hands over each time.
+    private static let pickCount = 2
+
     @State private var thread: ChatThread
     @State private var showsStrangerNote = true
     /// Whether the person opened the info of who the conversation is with.
     @State private var showsInfo = false
-    /// The photos and videos shown full screen; nil while none are.
-    @State private var viewing: ChatMedia?
     /// Whether attach is asking what to share.
     @State private var asksWhatToAttach = false
     /// What the person is attaching; nil while they aren't.
     @State private var attaching: ChatAttachment?
+    /// How many photos and videos the person sent from the sample's picker, so each pick hands over new ones.
+    @State private var pickedCount = 0
 
     /// The conversation in `state`, at `now`. The state sets the page up once, as it opens; the shell draws a state it
     /// switches to afresh, with `.id(state)`.
@@ -69,8 +73,6 @@ struct ConversationPage: View {
                 systemImage: "message",
                 description: Text(verbatim: "Send a message to start the conversation.")
             )
-        } open: { id in
-            viewing = ChatMedia(messages: thread.messages, opening: id)
         } onAttach: {
             asksWhatToAttach = true
         }
@@ -97,15 +99,6 @@ struct ConversationPage: View {
         .navigationDestination(isPresented: $showsInfo) {
             InfoPage(subject: thread.subject, isInCall: thread.isInCall)
         }
-        .presentsFullScreen(isPresented: Binding { viewing != nil } set: { if !$0 { viewing = nil } }) {
-            viewing = nil
-        } content: {
-            if let viewing {
-                ChatMediaPage(media: viewing) { action in
-                    thread.perform(action, at: .now)
-                }
-            }
-        }
         .confirmationDialog(Text(verbatim: "Share"), isPresented: $asksWhatToAttach, titleVisibility: .visible) {
             Button(String("Photos and Videos")) { attaching = .media }
             Button(String("Location")) { attaching = .place }
@@ -115,15 +108,16 @@ struct ConversationPage: View {
             attaching = nil
         } content: {
             NavigationStack {
-                MediaSendPage(send: MediaSend(picked: MediaSend.picked(2), to: thread.subject)) { contents in
-                    send(contents)
+                MediaSendPage(send: MediaSend(picked: picked, to: thread.subject)) { contents in
+                    pickedCount += Self.pickCount
+                    thread.send(contents, at: .now)
                 }
             }
         }
         .sheet(isPresented: isAttaching(.place)) {
             NavigationStack {
                 PlacePickerPage { content in
-                    send([content])
+                    thread.send([content], at: .now)
                 }
             }
         }
@@ -165,11 +159,9 @@ struct ConversationPage: View {
         }
     }
 
-    /// Sends `contents` as the person's newest items, in order.
-    private func send(_ contents: [SampleMessageContent]) {
-        for content in contents {
-            thread.perform(.sendItem(content), at: .now)
-        }
+    /// What the sample's picker hands over: photos and videos none of the person's earlier picks held.
+    private var picked: [GalleryItem] {
+        MediaSend.picked(Self.pickCount, after: pickedCount)
     }
 
     /// The person, with whether they're around or typing; or the group, with who's in it or who's typing.

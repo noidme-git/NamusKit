@@ -105,8 +105,8 @@ struct ChatThreadItemTests {
     @Test("A photo to see once opens once; a download starts and stops only when asked, and never finishes by itself")
     func mediaAndFiles() throws {
         var thread = ChatThread(.oneToOne, now: now)
-        thread.perform(.openViewOnce("m14"), at: now)
-        #expect(try message("m14", in: thread).content == .viewOncePhoto(isOpened: true))
+        thread.perform(.open("m14", index: 0), at: now)
+        #expect(try message("m14", in: thread).content == .viewOncePhoto(SampleChats.fairPass, isOpened: true))
         thread.perform(.startTransfer("m7"), at: now)
         guard case .document(_, _, let transfer) = try message("m7", in: thread).content else { return }
         #expect(transfer == .waiting)

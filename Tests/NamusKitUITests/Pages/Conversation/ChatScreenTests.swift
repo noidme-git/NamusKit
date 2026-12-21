@@ -90,9 +90,8 @@ struct ChatScreenTests {
         var thread = ChatThread(.oneToOne, now: now)
         var send = MediaSend(picked: MediaSend.picked(2), to: thread.subject)
         send.caption = "From today"
-        for content in send.contents + [PlacePicker(.placeChosen).content(at: now)] {
-            thread.perform(.sendItem(content), at: now)
-        }
+        thread.send(send.contents, at: now)
+        thread.send([PlacePicker(.placeChosen).content(at: now)], at: now)
         let newest = Array(thread.messages.suffix(3))
         #expect(newest.map(\.content) == [
             .album(["pick-1", "pick-2"]),

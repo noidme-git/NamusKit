@@ -12,15 +12,19 @@ enum ChatMediaState: PageState {
     static let gallery = ChatMediaState.photos
 }
 
-/// One photo or video of a conversation, as its full screen holds it: the picture's identity, the item it came in,
-/// who sent it and when, whether it's a video, and what the person may do with it beyond looking.
+/// One photo or video of a conversation, as its full screen holds it: the item it came in and its place there, its
+/// picture, who sent it and when, whether it's a video, and what the person may do with it beyond looking.
 struct ChatMediaItem: Equatable, Identifiable {
-    /// The picture's identity.
-    let id: String
     /// The item it came in.
     let message: String
-    /// Who sent it: a contact's identifier, or nil for the person.
-    let author: String?
+    /// Its place among the item's pictures: 0 for a photo, a video or a photo seen once, each of an album's photos its
+    /// own.
+    let index: Int
+    /// The picture's identity, as the viewer loads it. Another item may hold the same picture, as a photo sent again
+    /// does, so the full screen knows each photo and video by its ``id``.
+    let picture: String
+    /// Who sent it, by name: "You" for the person.
+    let sender: String
     /// When it was sent.
     let date: Date
     /// A photo, or a video with its length.
@@ -28,32 +32,46 @@ struct ChatMediaItem: Equatable, Identifiable {
     /// What the person may do with it beyond looking.
     let access: MediaViewerItem.Access
 
-    /// The photos and videos `message` holds: its photo, its video, each of its album's photos, or its photo seen
-    /// once while it's still unopened; protected where the item is.
-    static func items(in message: SampleMessage) -> [ChatMediaItem] {
+    /// Its identity on the full screen: the item it came in and its place there, which no other photo or video of the
+    /// conversation shares, though its picture may.
+    var id: String {
+        Self.id(of: message, at: index)
+    }
+
+    /// The identity of the picture at `index` of the item `message`, as the full screen and an album's tiles know it.
+    static func id(of message: String, at index: Int) -> String {
+        "\(message)#\(index)"
+    }
+
+    /// The photos and videos `message` holds, sent by `sender`: its photo, its video, each of its album's photos, or
+    /// its photo seen once while it's still unopened; protected where the item is.
+    static func items(in message: SampleMessage, sender: String) -> [ChatMediaItem] {
         let access: MediaViewerItem.Access = message.flags.contains(.protected) ? .protected : .open
-        func item(_ id: String, _ kind: GalleryItem.Kind, _ access: MediaViewerItem.Access) -> ChatMediaItem {
-            ChatMediaItem(id: id, message: message.id, author: message.author, date: message.date, kind: kind,
-                          access: access)
+        func item(_ index: Int, _ picture: String, _ kind: GalleryItem.Kind, _ access: MediaViewerItem.Access)
+            -> ChatMediaItem {
+            ChatMediaItem(
+                message: message.id, index: index, picture: picture, sender: sender, date: message.date, kind: kind,
+                access: access
+            )
         }
         switch message.content {
-        case .photo(let image): return [item(image, .photo, access)]
-        case .video(let image, let length, _): return [item(image, .video(length: length), access)]
-        case .album(let images): return images.map { item($0, .photo, access) }
-        case .viewOncePhoto(isOpened: false): return [item(message.id, .photo, .viewOnce)]
+        case .photo(let image): return [item(0, image, .photo, access)]
+        case .video(let image, let length, _): return [item(0, image, .video(length: length), access)]
+        case .album(let images): return images.enumerated().map { item($0.offset, $0.element, .photo, access) }
+        case .viewOncePhoto(let image, isOpened: false): return [item(0, image, .photo, .viewOnce)]
         default: return []
         }
     }
 
-    /// The picture, as the viewer and its pages draw it.
+    /// The picture, as the viewer and its pages draw it, known by the item's ``id``.
     var galleryItem: GalleryItem {
-        GalleryItem(id: id, image: ImageReference(id: id), kind: kind)
+        GalleryItem(id: id, image: ImageReference(id: picture), kind: kind)
     }
 }
 
 /// A conversation's photos and videos shown full screen, as the page keeps them: every one, oldest first, or a photo
 /// seen once alone; the one showing; and the video's player. Deleting removes every photo of the item the one showing
-/// came in. Swiping to another pauses the video.
+/// came in. Swiping to another pauses the video. A conversation opens it through ``ChatThread/perform(_:at:)``.
 struct ChatMedia: Equatable {
     /// The photos and videos, oldest first.
     private(set) var items: [ChatMediaItem]
@@ -66,26 +84,26 @@ struct ChatMedia: Equatable {
     /// Whether the video plays without sound.
     var isMuted = false
 
-    /// The photos and videos of `messages`, opened at the one `id` names: a photo seen once alone, and only before
-    /// it's opened; nil where `id` names none.
-    init?(messages: [SampleMessage], opening id: String) {
-        let all = messages.flatMap(ChatMediaItem.items(in:))
-        guard let opened = all.first(where: { $0.id == id }) else { return nil }
+    /// `all`, a conversation's photos and videos oldest first, opened at the picture at `index` of the item `message`:
+    /// a photo seen once alone, and only before it's opened; nil where that item holds no such picture.
+    init?(_ all: [ChatMediaItem], opening message: String, at index: Int) {
+        guard let opened = all.first(where: { $0.message == message && $0.index == index }) else { return nil }
         items = opened.access == .viewOnce ? [opened] : all.filter { $0.access != .viewOnce }
-        selection = items.firstIndex { $0.id == id } ?? 0
+        selection = items.firstIndex { $0.id == opened.id } ?? 0
     }
 
-    /// The featured conversation's photos and videos in `state`, at `now`: opened at an album's second photo, at the
-    /// video paused part of the way in, at the protected stall map, or at the photo seen once.
+    /// The featured conversation's photos and videos in `state`, at `now`, opened as a tap in the conversation opens
+    /// them: at an album's second photo, at the video paused part of the way in, at the protected stall map, or at
+    /// the photo seen once.
     init(_ state: ChatMediaState, now: Date) {
-        let messages = SampleChats.Messages(now: now).featured(upTo: "m17")
-        let opening = switch state {
-        case .photos: "stall-2"
-        case .video: "hall-walk"
-        case .protected: SampleChats.stallMap
-        case .viewOnce: "m14"
+        var thread = ChatThread(.oneToOne, now: now)
+        let opening: ChatAction = switch state {
+        case .photos: .open("m11", index: 1)
+        case .video: .open("m10", index: 0)
+        case .protected: .open("m3", index: 0)
+        case .viewOnce: .open("m14", index: 0)
         }
-        let media = ChatMedia(messages: messages, opening: opening)
+        let media = thread.perform(opening, at: now)
         items = media?.items ?? []
         selection = media?.selection ?? 0
         if state == .video {
@@ -221,12 +239,7 @@ struct ChatMediaPage: View {
 
     /// `item` as the viewer shows it: its picture, who sent it, "You" for the person, and when.
     private func viewerItem(_ item: ChatMediaItem) -> MediaViewerItem {
-        MediaViewerItem(
-            item.galleryItem,
-            author: Text(verbatim: item.author.map { SampleChats.contact($0).title } ?? "You"),
-            date: item.date,
-            access: item.access
-        )
+        MediaViewerItem(item.galleryItem, author: Text(verbatim: item.sender), date: item.date, access: item.access)
     }
 
     /// Goes back to the conversation to answer the item the one showing came in.

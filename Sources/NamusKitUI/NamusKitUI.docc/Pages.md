@@ -153,9 +153,10 @@ and the calls list calls back and opens the same info. They hold to how people e
   the conversation it was started from, as the person left it, one tap from full and one from ending; that
   conversation starts no second call, and hides Back until the call is closed, so leaving never drops a call.
 - A blocked person can't be called from their info, and their info offers Unblock.
-- A photo or a video opens the conversation's photos and videos full screen, at the one tapped; a photo seen once
-  shows alone, once. A protected photo can't be saved or sent on, Delete asks first and names what goes, and Reply
-  goes back to the conversation.
+- A photo or a video opens the conversation's photos and videos full screen, at the one tapped, in every
+  conversation; a photo seen once shows alone, once, and is used up only as it shows. Each is known by the item it
+  came in and its place there, so a photo sent twice opens and goes as the one tapped. A protected photo can't be
+  saved or sent on, Delete asks first and names what goes, and Reply goes back to the conversation.
 - Photos and videos picked to send are looked over first: one photo goes as a photo, or to be seen once; more go as
   an album; removing the last closes the screen. A conversation that keeps its media in the app offers no options.
 - A place goes from a picker that starts on where the person is, finds places by name, and shares a live location

@@ -165,8 +165,8 @@ enum SampleMessageContent: Sendable, Equatable {
     case link(String, SampleLink)
     /// A photo, by its image's identifier.
     case photo(String)
-    /// A photo that can be seen once, opened or not yet.
-    case viewOncePhoto(isOpened: Bool)
+    /// A photo that can be seen once, by its image's identifier, opened or not yet.
+    case viewOncePhoto(String, isOpened: Bool)
     /// A video, by its image's identifier, its length and how far it has arrived.
     case video(String, length: Duration, transfer: TransferState)
     /// Photos sent together, by their images' identifiers.
