@@ -63,7 +63,8 @@ public struct PagedFeedTemplate<
     /// - Parameters:
     ///   - items: The feed's items, a page each, in order.
     ///   - position: The item whose page shows; nil for the first, before people page. The template sets it as
-    ///     people page, and pages to it as the app sets it.
+    ///     people page, and pages to it as the app sets it. The template keeps the page on screen itself, so its
+    ///     pause, mute and log follow the page people see even where the app passes a constant.
     ///   - pinnedSheet: The item whose pinned sheet shows; nil while it's closed. Set it to open it.
     ///   - label: What VoiceOver reads of an item's page, such as its caption.
     ///   - actions: The actions an item's page offers VoiceOver by name, such as Like and Share: the overlay's
@@ -84,6 +85,8 @@ public struct PagedFeedTemplate<
     ) {
         self.items = items
         _position = position
+        // Only the first: after it, the page on screen and the app's position follow each other as they change.
+        _shown = State(initialValue: position.wrappedValue)
         _pinnedSheet = pinnedSheet
         self.label = label
         self.actions = actions
@@ -92,6 +95,9 @@ public struct PagedFeedTemplate<
         self.sheet = sheet
     }
 
+    /// The item whose page is on screen, as people paged or the app last set its position: nil for the first. What
+    /// the pause, the mute and the log follow, whether or not the app's position follows it.
+    @State private var shown: Item.ID?
     /// Whether each page's video may play now, as the autoplay gate and the pause last left it.
     @State private var mayPlay: [Item.ID: Bool] = [:]
     /// Whether the sound is off: on as the feed first shows, for every page.
@@ -103,12 +109,12 @@ public struct PagedFeedTemplate<
     /// The feed.
     public var body: some View {
         let ids = items.map(\.id)
-        let current = position ?? ids.first
+        let current = shown ?? ids.first
         let events = PagedFeedTemplateEvents(log: log)
         TemplateScreen(PagedFeedTemplateEvents.self) { arrangement in
             PagedFeedPages(
                 items: items,
-                position: $position,
+                position: $shown,
                 mayPlay: $mayPlay,
                 isMuted: isMuted,
                 margin: arrangement.margin,
@@ -131,7 +137,19 @@ public struct PagedFeedTemplate<
                     .presentationDetents([.medium, .large])
             }
         }
-        .onChange(of: PagedFeedTemplateLook.index(of: position, in: ids), initial: true) { _, index in
+        .onChange(of: position) { _, position in
+            // The app's nil asks for the first page, as it does before people page.
+            let asked = position ?? ids.first
+            if asked != shown {
+                shown = asked
+            }
+        }
+        .onChange(of: shown) { _, shown in
+            if position != shown {
+                position = shown
+            }
+        }
+        .onChange(of: PagedFeedTemplateLook.index(of: shown, in: ids), initial: true) { _, index in
             if let index {
                 events.page(index)
             }
@@ -203,7 +221,8 @@ extension PagedFeedTemplate where Sheet == EmptyView {
 }
 
 /// The feed's pages: one to the screen, edge to edge under the safe areas, in a vertical scroll view that pages as the
-/// system pages, each a ``PagedFeedPage``.
+/// system pages, each a ``PagedFeedPage``. The page on screen, `position`, is the one mostly in view, as autoplay reads
+/// it, however the scroll got there; the scroll view pages to it as it's set.
 private struct PagedFeedPages<Item: Identifiable, Page: View, Overlay: View>: View {
     let items: [Item]
     @Binding var position: Item.ID?
@@ -233,6 +252,11 @@ private struct PagedFeedPages<Item: Identifiable, Page: View, Overlay: View>: Vi
                             overlay(item)
                         }
                         .containerRelativeFrame([.horizontal, .vertical])
+                        .onScrollVisibilityChange(threshold: AutoplayState.visibleShare) { isMostlyInView in
+                            if isMostlyInView, position != item.id {
+                                position = item.id
+                            }
+                        }
                     }
                 }
                 .scrollTargetLayout()
