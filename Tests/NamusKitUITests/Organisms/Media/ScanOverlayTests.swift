@@ -47,12 +47,33 @@ struct ScanOverlayTests {
 
     // MARK: - Where the frames go
 
+    /// The metrics with the theme's own tokens.
+    static let standard = ScanOverlayMetrics(ScanOverlayTokens())
+
     @Test("The aim frame is a square in the middle, three fifths of the overlay's shorter side")
     func aimArea() {
-        #expect(Self.isClose(ScanOverlayLook.aimArea(in: Self.size), CGRect(x: 60, y: 110, width: 180, height: 180)))
-        let wide = ScanOverlayLook.aimArea(in: CGSize(width: 400, height: 300))
+        #expect(Self.isClose(Self.standard.aimArea(in: Self.size), CGRect(x: 60, y: 110, width: 180, height: 180)))
+        let wide = Self.standard.aimArea(in: CGSize(width: 400, height: 300))
         #expect(Self.isClose(wide, CGRect(x: 110, y: 60, width: 180, height: 180)))
-        #expect(ScanOverlayLook.aimArea(in: .zero).isEmpty)
+        #expect(Self.standard.aimArea(in: .zero).isEmpty)
+    }
+
+    @Test("The theme's tokens size the aim frame: a share of the shorter side above 0 and at most 1, else three fifths")
+    func aimTokens() {
+        let wide = ScanOverlayMetrics(ScanOverlayTokens(aimShare: 0.9))
+        #expect(Self.isClose(wide.aimArea(in: Self.size), CGRect(x: 15, y: 65, width: 270, height: 270)))
+        #expect(ScanOverlayMetrics(ScanOverlayTokens(aimShare: 1.5)).aimShare == 1, "never past the overlay")
+        #expect(ScanOverlayMetrics(ScanOverlayTokens(aimShare: 0)).aimShare == 0.6, "a frame of nothing aims nowhere")
+        #expect(ScanOverlayMetrics(ScanOverlayTokens(aimShare: -1)).aimShare == 0.6)
+        #expect(ScanOverlayMetrics(ScanOverlayTokens(aimShare: .nan)).aimShare == 0.6)
+    }
+
+    @Test("What the app found can be made on another actor, such as its detection's, and handed to the overlay")
+    func foundIsSendable() async {
+        let found = Self.codes[1]
+        let handedBack = await Task.detached { found }.value
+        #expect(handedBack == found)
+        #expect(handedBack != Self.codes[0])
     }
 
     @Test("A found area, a share of the overlay from its top-left corner, is placed in points and kept inside it")
@@ -98,11 +119,14 @@ struct ScanOverlayTests {
 
     @Test("The view is dimmed around the aim frame while aiming or after nothing was found, all over while unavailable")
     func dimming() {
-        let aim = ScanOverlayLook.aimArea(in: Self.size)
-        #expect(ScanOverlayLook.dimming(.aiming, in: Self.size) == .around(aim))
-        #expect(ScanOverlayLook.dimming(.notFound, in: Self.size) == .around(aim))
-        #expect(ScanOverlayLook.dimming(.unavailable, in: Self.size) == .whole)
-        #expect(ScanOverlayLook.dimming(.found, in: Self.size) == nil, "what was found shows clearly wherever it is")
+        let aim = Self.standard.aimArea(in: Self.size)
+        func dimming(_ phase: ScanOverlay.Phase) -> ScanOverlayLook.Dimming? {
+            ScanOverlayLook.dimming(phase, in: Self.size, metrics: Self.standard)
+        }
+        #expect(dimming(.aiming) == .around(aim))
+        #expect(dimming(.notFound) == .around(aim))
+        #expect(dimming(.unavailable) == .whole)
+        #expect(dimming(.found) == nil, "what was found shows clearly wherever it is")
     }
 
     @Test("Frames move to what was found in the theme's quick motion, and jump where motion is reduced")
@@ -155,13 +179,24 @@ struct ScanOverlayTests {
 
     @Test("VoiceOver moves to the hint as it appears and as the phase changes; once found, it hears how many instead")
     func cues() {
-        #expect(ScanOverlayLook.cue(from: nil, to: .aiming, count: 0) == .readHint)
-        #expect(ScanOverlayLook.cue(from: nil, to: .found, count: 2) == .readHint, "the hint first, as it appears")
+        #expect(ScanOverlayLook.cue(from: nil, to: .aiming, count: 0) == .readHint(.aiming))
+        #expect(ScanOverlayLook.cue(from: nil, to: .found, count: 2) == .readHint(.found), "the hint, as it appears")
         #expect(ScanOverlayLook.cue(from: .aiming, to: .found, count: 2) == .announceFound(2))
-        #expect(ScanOverlayLook.cue(from: .found, to: .notFound, count: 0) == .readHint)
-        #expect(ScanOverlayLook.cue(from: .notFound, to: .aiming, count: 0) == .readHint)
-        #expect(ScanOverlayLook.cue(from: .aiming, to: .unavailable, count: 0) == .readHint)
+        #expect(ScanOverlayLook.cue(from: .found, to: .notFound, count: 0) == .readHint(.notFound))
+        #expect(ScanOverlayLook.cue(from: .notFound, to: .aiming, count: 0) == .readHint(.aiming))
+        #expect(ScanOverlayLook.cue(from: .aiming, to: .unavailable, count: 0) == .readHint(.unavailable))
         #expect(ScanOverlayLook.cue(from: .found, to: .found, count: 3) == nil, "found is announced once")
+    }
+
+    /// The hint VoiceOver was on as the overlay appeared stays focused while the person waits: asking for focus on it
+    /// again with the same value asks for nothing, so a phase's new words were never read.
+    @Test("Aiming, then nothing found while VoiceOver stays on the hint: focus is asked for on the new phase's hint")
+    func hintReadAgainOnItsOwnPhase() {
+        let appeared = ScanOverlayLook.cue(from: nil, to: .aiming, count: 0)
+        let notFound = ScanOverlayLook.cue(from: .aiming, to: .notFound, count: 0)
+        #expect(appeared == .readHint(.aiming))
+        #expect(notFound == .readHint(.notFound))
+        #expect(appeared != notFound, "a new focus request, for the new phase's hint")
     }
 
     @Test("How many were found is announced in the person's language: 1 found, 2 found")
@@ -312,6 +347,24 @@ extension ScanOverlayTests {
         let unavailable = try drawn(.unavailable)
         #expect(unavailable.isVisible(inside: middle) && unavailable.isVisible(inside: corner), "\(family)")
         #expect(!(try drawn(.found)).isVisible(inside: corner), "\(family): nothing dimmed once found")
+    }
+
+    @Test(
+        "A part of the app that widens the aim frame, as for a long, thin code, leaves more of the view clear",
+        arguments: Theme.Family.allCases
+    )
+    func aimFrameFromTokens(family: Theme.Family) throws {
+        func drawn(_ tokens: ScanOverlayTokens) throws -> Pixels {
+            let overlay = ScanOverlay(phase: .aiming, selection: .constant(nil), hint: Text(verbatim: ""))
+                .frame(width: 200, height: 300)
+                .componentTokens(\.scanOverlay, tokens)
+            return try ComponentDirection.draw(overlay, in: family, direction: .leftToRight)
+        }
+        // Three fifths aims from 40 to 160 points across; nine tenths from 10 to 190, and 60 to 240 down, its corners
+        // reaching 45 points along each side. Between 15 and 35 across, halfway down, only the wider frame is clear.
+        let edge = PixelFrame(left: 8 + 15, top: 8 + 140, width: 20, height: 20).scaled(by: 2)
+        #expect(try drawn(ScanOverlayTokens()).isVisible(inside: edge), "\(family): dimmed past the standard frame")
+        #expect(!(try drawn(ScanOverlayTokens(aimShare: 0.9))).isVisible(inside: edge), "\(family): clear inside")
     }
 
     @Test(

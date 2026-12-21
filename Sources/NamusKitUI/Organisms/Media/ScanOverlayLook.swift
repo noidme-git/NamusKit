@@ -3,9 +3,6 @@ import SwiftUI
 
 /// Where a scan overlay's frames go, what it dims, how its frames move, what VoiceOver hears and what a tap does.
 enum ScanOverlayLook {
-    /// The side of the frame where to aim, as a share of the overlay's shorter side.
-    static let aimShare: CGFloat = 0.6
-
     /// Which frame it is, so a frame keeps its identity as it moves.
     enum Frame: Hashable {
         /// The frame where to aim, in the middle until something is found, then around the first thing found.
@@ -34,8 +31,10 @@ enum ScanOverlayLook {
 
     /// What VoiceOver does as the overlay appears or its phase changes.
     enum Cue: Equatable {
-        /// Moves to the hint, which it reads: the app's words, which the kit can't speak for it.
-        case readHint
+        /// Moves to the hint of this phase, which it reads: the app's words, which the kit can't speak for it. Each
+        /// phase's hint is an element of its own, and the focus asked for names the phase, so a hint that changes
+        /// under VoiceOver's focus is read again.
+        case readHint(ScanOverlay.Phase)
         /// Announces how many things were found, and stays where it was.
         case announceFound(Int)
     }
@@ -43,12 +42,6 @@ enum ScanOverlayLook {
     /// The phase shown for `phase`: found only where the app found something, else aiming.
     static func shown(_ phase: ScanOverlay.Phase, found: [ScanOverlay.Found]) -> ScanOverlay.Phase {
         phase == .found && found.isEmpty ? .aiming : phase
-    }
-
-    /// Where to aim in an overlay of `size`, in points: a square in the middle, ``aimShare`` of the shorter side.
-    static func aimArea(in size: CGSize) -> CGRect {
-        let side = min(size.width, size.height) * aimShare
-        return CGRect(x: (size.width - side) / 2, y: (size.height - side) / 2, width: side, height: side)
     }
 
     /// `area`, a share of the overlay from its top-left corner, in points in an overlay of `size`: the part of it
@@ -84,17 +77,17 @@ enum ScanOverlayLook {
         }
     }
 
-    /// Where `placement` sits in an overlay of `size`, in points.
-    static func frame(of placement: Placement, in size: CGSize) -> CGRect {
-        placement.area.map { area($0, in: size) } ?? aimArea(in: size)
+    /// Where `placement` sits in an overlay of `size`, in points, where to aim as `metrics` say.
+    static func frame(of placement: Placement, in size: CGSize, metrics: ScanOverlayMetrics) -> CGRect {
+        placement.area.map { area($0, in: size) } ?? metrics.aimArea(in: size)
     }
 
-    /// What's dimmed in `phase`, in an overlay of `size`: all but where to aim while aiming and once nothing was
-    /// found; the whole view while the camera is unavailable; nothing once something is found, so it shows clearly
-    /// wherever it is.
-    static func dimming(_ phase: ScanOverlay.Phase, in size: CGSize) -> Dimming? {
+    /// What's dimmed in `phase`, in an overlay of `size`: all but where to aim, as `metrics` say, while aiming and
+    /// once nothing was found; the whole view while the camera is unavailable; nothing once something is found, so it
+    /// shows clearly wherever it is.
+    static func dimming(_ phase: ScanOverlay.Phase, in size: CGSize, metrics: ScanOverlayMetrics) -> Dimming? {
         switch phase {
-        case .aiming, .notFound: .around(aimArea(in: size))
+        case .aiming, .notFound: .around(metrics.aimArea(in: size))
         case .unavailable: .whole
         case .found: nil
         }
@@ -129,12 +122,12 @@ enum ScanOverlayLook {
     }
 
     /// What VoiceOver does as the phase shown goes from `old`, nil as the overlay appears, to `new`, with `count`
-    /// things found: reads the hint as it appears; announces how many once something is found; moves to the hint
-    /// again as any other phase comes; nothing while the phase stays.
+    /// things found: reads the hint as it appears; announces how many once something is found; moves to the new
+    /// phase's hint as any other phase comes; nothing while the phase stays.
     static func cue(from old: ScanOverlay.Phase?, to new: ScanOverlay.Phase, count: Int) -> Cue? {
-        guard let old else { return .readHint }
+        guard let old else { return .readHint(new) }
         guard old != new else { return nil }
-        return new == .found ? .announceFound(count) : .readHint
+        return new == .found ? .announceFound(count) : .readHint(new)
     }
 
     /// "2 found": how many things the camera found, which VoiceOver announces.
@@ -178,6 +171,26 @@ enum ScanOverlayLook {
 
     /// The hint's look: running text, in the colour of the surface it's on.
     static let hintText = TextLook(.body, coloring: .inherited)
+}
+
+/// How a scan overlay sizes where to aim, from its tokens in a theme.
+struct ScanOverlayMetrics: Hashable {
+    /// The side of the square where to aim, as a share of the overlay's shorter side.
+    let aimShare: CGFloat
+
+    /// A scan overlay's metrics with `tokens`: their share where it's above 0, at most 1; otherwise the standard one.
+    init(_ tokens: ScanOverlayTokens) {
+        aimShare = tokens.aimShare.flatMap { $0 > 0 && $0.isFinite ? min($0, 1) : nil } ?? Self.standardAimShare
+    }
+
+    /// The share where to aim when the tokens give none: three fifths of the shorter side.
+    static let standardAimShare: CGFloat = 0.6
+
+    /// Where to aim in an overlay of `size`, in points: a square in the middle, ``aimShare`` of the shorter side.
+    func aimArea(in size: CGSize) -> CGRect {
+        let side = min(size.width, size.height) * aimShare
+        return CGRect(x: (size.width - side) / 2, y: (size.height - side) / 2, width: side, height: side)
+    }
 }
 
 /// What a scan overlay writes to the log, under "ui.scan-overlay": the phase it shows, as it appears and as it

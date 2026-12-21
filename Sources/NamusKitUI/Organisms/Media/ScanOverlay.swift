@@ -9,8 +9,9 @@ import SwiftUI
 /// one is chosen, and a hint in its own words for the phase, such as "Point at a code" while aiming, or "No code found.
 /// Hold steady." once nothing was found.
 ///
-/// While aiming, a ``ViewfinderFrame`` shows where to point: a square in the middle, three fifths as wide as the
-/// view's shorter side, with the view around it dimmed as the theme dims what's behind words over a photo. Once
+/// While aiming, a ``ViewfinderFrame`` shows where to point: a square in the middle, by default three fifths as wide
+/// as the view's shorter side, as ``ScanOverlayTokens`` set, with the view around it dimmed as the theme dims what's
+/// behind words over a photo. Once
 /// something is found, that frame moves to the first thing found, each other thing found gets a frame of its own, and
 /// nothing is dimmed; the chosen one's frame is heavier. Once nothing was found, the frame shows where to aim again,
 /// with Try Again under the hint where the app gives it. While the camera can't be used, the whole view is dimmed under
@@ -29,12 +30,19 @@ import SwiftUI
 /// )
 /// ```
 ///
+/// Two things are the app's to do. Keep `found` steady while what it found drops out of the picture for a frame or
+/// two, as detection does, by smoothing its own detection: each turn back to found announces it again and each turn
+/// away moves VoiceOver to the hint. And once it has acted on a choice, such as opening the code chosen, set the
+/// selection back to nil: a tap on the thing already chosen changes nothing, so the same code can be chosen again only
+/// once nothing is.
+///
 /// - States: aiming; found, one thing or several; one chosen; nothing found; the camera unavailable.
 /// - Interactions: a tap on a found thing chooses it; Try Again once nothing was found.
 ///
 /// The frames move to what was found in the theme's quick motion, and jump there with Reduce Motion. As the overlay
 /// appears, and each time its phase changes, VoiceOver moves to the hint, since it's the app's words, which the kit
-/// can't speak for it; once something is found, VoiceOver announces how many instead, such as "2 found", once. The
+/// can't speak for it: each phase's hint is an element of its own, so it's read even where VoiceOver was already on
+/// the last one. Once something is found, VoiceOver announces how many instead, such as "2 found", once. The
 /// hint and Try Again are read first; then each thing found, a button read by the app's name, Selected while it's
 /// chosen, taking taps over at least the minimum area; the frames and the dimming are skipped. Areas are where things
 /// are in the picture, so they don't mirror in right-to-left languages; the hint and Try Again follow the language,
@@ -48,7 +56,7 @@ import SwiftUI
 ///
 /// - Made of: ``ViewfinderFrame``s, a dimming as dark as a legibility scrim, a button over each thing found, the app's
 ///   hint in the body text look on the overlay-on-media `surface(_:in:isSelected:isFocused:isInvalid:isInteractive:)`,
-///   and Try Again in the ``FloatingButtonStyle`` over media.
+///   and Try Again in the ``FloatingButtonStyle`` over media; the aim frame's size from ``ScanOverlayTokens``.
 /// - Used by: an app's camera views, where it scans a code or finds things to choose.
 public struct ScanOverlay: View {
     /// What a scan is at.
@@ -64,8 +72,9 @@ public struct ScanOverlay: View {
         case unavailable
     }
 
-    /// Something the app found in the camera's picture: what the app knows it by, where it is, and its name.
-    public struct Found: Identifiable {
+    /// Something the app found in the camera's picture: what the app knows it by, where it is, and its name. It's
+    /// `Sendable`, so the app's detection may make it on another actor and hand it to the view's.
+    public struct Found: Identifiable, Sendable, Equatable {
         /// What the app knows it by: the selection holds it once it's chosen.
         public let id: String
         /// Where it is, as a share of the overlay's width and height from its top-left corner, each from 0 to 1, such
@@ -100,7 +109,8 @@ public struct ScanOverlay: View {
     /// - Parameters:
     ///   - phase: What the scan is at.
     ///   - found: What the app found, shown in the found phase; with nothing in it, the overlay shows where to aim.
-    ///   - selection: The identifier of the thing found that's chosen, or nil for none.
+    ///   - selection: The identifier of the thing found that's chosen, or nil for none: set it back to nil once the
+    ///     app has acted on the choice, so the same thing can be chosen again.
     ///   - hint: What to do, in the app's words for the phase, such as "Point at a code".
     ///   - onRetry: What Try Again does once nothing was found, such as looking again; nil, the default, for no Try
     ///     Again.
@@ -122,15 +132,17 @@ public struct ScanOverlay: View {
     @Environment(\.announcer) private var announcer
     @Environment(\.locale) private var locale
     @EnvironmentLog private var log
-    @AccessibilityFocusState private var isReadingHint: Bool
+    /// The phase whose hint VoiceOver is asked to read: a new phase is a new value, so it's asked again.
+    @AccessibilityFocusState private var readingHint: Phase?
 
     /// The overlay.
     public var body: some View {
         let events = ScanOverlayEvents(log: log)
         let shown = ScanOverlayLook.shown(phase, found: found)
+        let metrics = ScanOverlayMetrics(theme.components.scanOverlay)
         ZStack(alignment: .bottom) {
             GeometryReader { proxy in
-                marks(shown, in: proxy.size, events: events)
+                marks(shown, in: proxy.size, metrics: metrics, events: events)
             }
             // Where things are in the picture, which doesn't mirror.
             .environment(\.layoutDirection, .leftToRight)
@@ -152,11 +164,16 @@ public struct ScanOverlay: View {
         }
     }
 
-    /// The dimming, the frames and the buttons over what was found, in `phase`, laid out in `size`.
-    private func marks(_ phase: Phase, in size: CGSize, events: ScanOverlayEvents) -> some View {
+    /// The dimming, the frames and the buttons over what was found, in `phase`, laid out in `size` as `metrics` say.
+    private func marks(
+        _ phase: Phase,
+        in size: CGSize,
+        metrics: ScanOverlayMetrics,
+        events: ScanOverlayEvents
+    ) -> some View {
         let placements = ScanOverlayLook.placements(phase: phase, found: found, chosen: selection.wrappedValue)
         return ZStack(alignment: .topLeading) {
-            if let dimming = ScanOverlayLook.dimming(phase, in: size) {
+            if let dimming = ScanOverlayLook.dimming(phase, in: size, metrics: metrics) {
                 ScanDimming(dimming: dimming, radius: theme.corners.large)
                     .fill(Color.black.opacity(LegibilityScrimLook.opacity(in: theme)), style: FillStyle(eoFill: true))
                     .allowsHitTesting(false)
@@ -164,7 +181,7 @@ public struct ScanOverlay: View {
             }
             ZStack(alignment: .topLeading) {
                 ForEach(placements) { placement in
-                    let frame = ScanOverlayLook.frame(of: placement, in: size)
+                    let frame = ScanOverlayLook.frame(of: placement, in: size, metrics: metrics)
                     ViewfinderFrame(isChosen: placement.isChosen)
                         .frame(width: frame.width, height: frame.height)
                         .position(x: frame.midX, y: frame.midY)
@@ -211,7 +228,10 @@ public struct ScanOverlay: View {
                 .padding(.horizontal, theme.spacing.medium)
                 .padding(.vertical, theme.spacing.small)
                 .surface(.overlayOnMedia, in: SurfaceShape.roundedRectangle(radius: theme.corners.medium))
-                .accessibilityFocused($isReadingHint)
+                .accessibilityFocused($readingHint, equals: phase)
+                // Each phase's hint is an element of its own, which the focus asked for names: VoiceOver doesn't read
+                // again an element it's on whose words change, nor move to one it's on.
+                .id(phase)
             if phase == .notFound, let onRetry {
                 Button {
                     ScanOverlayLook.retry(events: events, onRetry: onRetry)
@@ -226,11 +246,11 @@ public struct ScanOverlay: View {
         .viewAccessibility(ScanOverlayLook.panelAccessibility)
     }
 
-    /// Moves VoiceOver to the hint, or announces how many were found, as `cue` says.
+    /// Moves VoiceOver to the hint of the phase `cue` names, or announces how many were found, as `cue` says.
     private func perform(_ cue: ScanOverlayLook.Cue?) {
         switch cue {
-        case .readHint:
-            isReadingHint = true
+        case .readHint(let phase):
+            readingHint = phase
         case .announceFound(let count):
             ScanOverlayLook.announceFound(count, locale: locale, announcer: announcer)
         case nil:

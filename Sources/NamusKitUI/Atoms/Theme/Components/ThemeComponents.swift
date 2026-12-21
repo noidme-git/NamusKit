@@ -285,6 +285,8 @@ extension Theme {
         public var collectionCard = CollectionCardTokens()
         /// How far a list of completions by a field reaches past it before its rows scroll.
         public var completionList = CompletionListTokens()
+        /// How large a scan overlay's aim frame is.
+        public var scanOverlay = ScanOverlayTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}
