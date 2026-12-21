@@ -9,9 +9,9 @@ import SwiftUI
 ///     .componentTokens(\.badge, BadgeTokens(changeScale: 1.25))
 /// ```
 ///
-/// However large the scale, a badge grows only while the theme moves things: where Reduce Motion is on, or the
-/// theme's motion is reduced, or the app turned its movement off with `badgeTransition(_:)`, its count changes in
-/// place. A scale below 1 never shrinks it.
+/// However large the scale, a badge grows only inside a change of its count that the app animates, and only while the
+/// theme moves things: where Reduce Motion is on, or the theme's motion is reduced, or the app turned its movement off
+/// with `badgeTransition(_:)`, its count changes in place. A scale below 1 never shrinks it.
 public struct BadgeTokens: Sendable, Hashable {
     /// How large a count badge grows for a moment as its count changes, as a scale of its size: 1.2 grows it by a
     /// fifth, and 1 doesn't grow it. Nil: 1.15.

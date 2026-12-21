@@ -9,11 +9,13 @@ import SwiftUI
 /// `badgeProminence` is decreased (for example, a muted conversation). Its words stay on one line, and wrap at the
 /// accessibility text sizes rather than being cut short.
 ///
-/// When its count changes, its digits roll to the new count, up or down as it moves, and it grows for a moment, in
-/// the theme's quick motion; where Reduce Motion is on, or the theme's motion is reduced, the count changes in place.
-/// `badgeTransition(.none)` keeps the badges of a part of an app still, and ``BadgeTokens`` set how much they grow. A
-/// count badge comes and goes with the change that shows or hides it: where that change is animated, it arrives grown
-/// and settles, or fades where motion is reduced.
+/// The badge has no animation of its own. When the app changes its count inside an animation, as `withAnimation`
+/// does, its digits roll to the new count, up or down as it moves, and it grows for a moment, timed by that
+/// animation; a count the app sets without animation changes in place. Where Reduce Motion is on, or the theme's
+/// motion is reduced, the count changes in place even inside the app's animation; `badgeTransition(.none)` keeps the
+/// badges of a part of an app still in the same way, and ``BadgeTokens`` set how much they grow. A count badge comes
+/// and goes with the change that shows or hides it: where that change is animated, it arrives grown and settles, or
+/// fades where motion is reduced.
 ///
 /// ```swift
 /// Badge(count: unread)
@@ -21,6 +23,8 @@ import SwiftUI
 /// Badge(discount: product.price.discountFraction(from: product.mrp))
 /// Badge(count: unread).badgeProminence(.decreased)
 /// Badge("Mentioned", systemImage: "at")
+///
+/// withAnimation(theme.motion.animation(.quick)) { cart.add(item) }  // the cart's badge rolls and grows
 /// ```
 ///
 /// VoiceOver reads its count or words; a count above the maximum as "More than 99", a discount as "50 percent off",
@@ -259,21 +263,17 @@ public struct Badge: View {
     }
 
     /// A count badge: its count, or the maximum with a plus sign, in one view whichever it shows, so the digits roll
-    /// from one to the other; it grows for a moment as the count changes, and arrives grown where its arrival is
-    /// animated.
+    /// from one to the other. It moves only as the app's animated change moves it, as ``BadgeCountMotion`` says: its
+    /// digits roll and it grows on the way, or, where it keeps still, the app's animation is taken off its count. It
+    /// arrives grown where its arrival is animated.
     private func counted(_ count: BadgeCount) -> some View {
-        let moves = transition.moves
-        let scale = BadgeMetrics.changeScale(theme.components.badge, motion: theme.motion, transition: transition)
-        let motion = theme.motion
+        let motion = BadgeCountMotion(tokens: theme.components.badge, motion: theme.motion, transition: transition)
+        let shown = Double(count.shown)
         return capsule(Self.countText(count))
-            .motionNumberChange(Double(count.shown), rolls: moves)
-            .animation(moves ? motion.animation(.quick) : nil, value: count)
-            .phaseAnimator(BadgeGrowth.allCases, trigger: count) { content, phase in
-                content.scaleEffect(phase == .grown ? scale : 1)
-            } animation: { _ in
-                motion.animation(.quick)
-            }
-            .motionTransition(.scale(scale).combined(with: .opacity))
+            .motionNumberChange(shown, rolls: motion.moves)
+            .modifier(BadgeGrowEffect(count: shown, peak: motion.growScale))
+            .transaction(value: count) { motion.time(&$0) }
+            .motionTransition(.scale(motion.growScale).combined(with: .opacity))
     }
 
     /// What a count badge shows: the count, or the maximum with a plus sign.
@@ -315,27 +315,8 @@ enum BadgeMetrics {
     }
 
     /// How large a count badge grows for a moment as its count changes, unless its tokens say otherwise: a small grow.
+    /// ``BadgeCountMotion`` decides when it grows.
     static let changeScale: CGFloat = 1.15
-
-    /// How large a count badge with `tokens` grows as its count changes, in `motion`, for `transition`: the tokens'
-    /// scale, or the kit's, never below 1; and 1, no grow, where motion is reduced or the badge doesn't move.
-    static func changeScale(
-        _ tokens: BadgeTokens,
-        motion: Theme.MotionStyle,
-        transition: BadgeTransition
-    ) -> CGFloat {
-        guard transition.moves, !motion.fadesTransitions else { return 1 }
-        let scale = tokens.changeScale ?? changeScale
-        return scale.isNaN ? 1 : max(scale, 1)
-    }
-}
-
-/// Where a count badge is in the grow its count's change starts: at rest, then grown, then at rest again.
-enum BadgeGrowth: CaseIterable {
-    /// Its own size.
-    case resting
-    /// Grown by its change scale.
-    case grown
 }
 
 /// What a count badge shows.
