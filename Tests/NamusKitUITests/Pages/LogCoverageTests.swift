@@ -323,6 +323,7 @@ extension LogCoverageTests {
         case .mediaViewer: driveMediaViewer(log)
         case .verificationList: driveVerificationList(log)
         case .findBar: driveFindBar(log)
+        case .voiceSearchOverlay: driveVoiceSearchOverlay(log)
         case .matchBreakdown: driveMatchBreakdown(log)
         case .answerCard: driveAnswerCard(log)
         case .celebrationOverlay: driveCelebrationOverlay(log)

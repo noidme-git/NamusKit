@@ -264,6 +264,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case verificationList
     /// ``FindBar``: how many matches there are, in bands, and each step, with how it was asked for.
     case findBar
+    /// ``VoiceSearchOverlay``: each phase it shows, a denial, and Stop, Close, Try Again and a language chosen.
+    case voiceSearchOverlay
     /// ``MatchBreakdown``: a person hiding or showing the criteria.
     case matchBreakdown
     /// ``AnswerCard``: a like given or taken back, and a tap on Comment.
@@ -464,6 +466,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .mediaViewer: MediaViewerEvents.category
         case .verificationList: VerificationListEvents.category
         case .findBar: FindBarEvents.category
+        case .voiceSearchOverlay: VoiceSearchOverlayEvents.category
         case .matchBreakdown: MatchBreakdownEvents.category
         case .answerCard: AnswerCardEvents.category
         case .celebrationOverlay: CelebrationOverlayEvents.category

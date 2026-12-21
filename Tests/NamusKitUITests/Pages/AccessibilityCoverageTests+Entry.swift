@@ -50,6 +50,9 @@ extension AccessibilityCoverageTests {
         case .completionList:
             // The field, then the list as a group whose escape closes it, each row a button.
             .element(CompletionListLook.accessibility)
+        case .voiceSearchOverlay:
+            // A group of its parts, whose escape closes it: Close, the transcript, Stop.
+            .element(VoiceSearchOverlayLook.accessibility)
         }
     }
 

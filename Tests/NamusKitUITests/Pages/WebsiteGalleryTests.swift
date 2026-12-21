@@ -276,6 +276,7 @@ extension WebsiteGalleryTests {
         "entry.searchSuggestionRowPhoto",
         "entry.couponField", "entry.couponFieldApplied", "entry.couponFieldRejected", "entry.numberPad",
         "entry.numberPadLocked", "entry.findBar", "entry.findBarNoResults", "entry.completionList",
+        "entry.voiceSearchOverlay",
         "feedback.histogramRow", "feedback.histogramRowEmpty", "feedback.histogramRowSelected",
         "feedback.swipeActionBar", "feedback.swipeActionBarBoosted", "feedback.swipeActionBarCounted",
         "feedback.cardStack", "feedback.cardStackEmpty",

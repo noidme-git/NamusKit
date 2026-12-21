@@ -678,6 +678,7 @@ it's made of and what uses it.
 
 - ``FindBar``
 - ``SwiftUI/View/completionList(isPresented:items:edge:onChoose:row:)``
+- ``VoiceSearchOverlay``
 
 ### Templates: lists and grids
 

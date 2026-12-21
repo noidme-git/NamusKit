@@ -5,7 +5,7 @@ import SwiftUI
 /// before the item runs. The one place an app's menu item is drawn, so every component's menu, and every row that
 /// shows the items as buttons in its own style, shows them alike.
 ///
-/// - Used by: ``AddressCard`` and ``CartRow``.
+/// - Used by: ``AddressCard``, ``CartRow`` and ``VoiceSearchOverlay``'s languages.
 struct MenuActionButton: View {
     /// The app's item.
     let item: MenuAction

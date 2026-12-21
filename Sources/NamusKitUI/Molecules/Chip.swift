@@ -41,7 +41,9 @@ import SwiftUI
 /// - Made of: the theme's chip surface and an ``Icon`` before the title; the accessory is the caller's.
 /// - Used by: ``CartRow``'s options, ``ChipToggleStyle``, ``FilterToken``, ``ReactionStrip``, ``SuggestionChips``,
 ///   ``SwatchPicker``,
-///   ``TagList``, ``VoiceClipPlayer``, and an app's tags, filters and reactions.
+///   ``TagList``, ``VoiceClipPlayer``,
+///   ``VoiceSearchOverlay``'s language,
+///   and an app's tags, filters and reactions.
 public struct Chip<Accessory: View>: View {
     private let title: Text
     private let systemImage: String?

@@ -35,7 +35,7 @@ import SwiftUI
 /// - Used by: ``SecurityCodeCard``'s Mark as verified, ``ActionBar``'s main action, such as ``PermissionPrompt``'s
 ///   Continue and Open Settings, ``CelebrationOverlay``'s first action, ``EmptyState``'s retry, ``LockTemplate``'s
 ///   unlock button, ``ReportForm``'s Send report,
-///   ``BundlePicker``'s add, and an app's main actions.
+///   ``BundlePicker``'s add, ``VoiceSearchOverlay``'s Try Again, and an app's main actions.
 public struct PrimaryButtonStyle: ButtonStyle {
     private let tone: Tone
     private let shape: ButtonBorderShape?
