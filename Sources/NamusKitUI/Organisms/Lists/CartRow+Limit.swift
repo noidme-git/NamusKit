@@ -7,7 +7,7 @@ extension CartRowLook {
     /// and the quantity is at the line's limit or above it, as when the app lowered it there. Where the stock left
     /// stops the quantity first, the stock's own words say so.
     static func showsLimitNote(_ line: CartLine, quantity: Int) -> Bool {
-        line.limitNote != nil && quantityRange(for: line) != nil && quantity >= max(line.maximumQuantity, 1)
+        line.limitNote != nil && line.stock.isAvailable && quantity >= max(line.maximumQuantity, 1)
     }
 }
 
