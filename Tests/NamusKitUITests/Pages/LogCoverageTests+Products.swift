@@ -48,7 +48,7 @@ extension LogCoverageTests {
             title: Text(verbatim: appText),
             details: Text(verbatim: appText),
             provider: Text(verbatim: appText),
-            marks: [Highlight(Text(verbatim: appText))],
+            highlights: [Highlight(Text(verbatim: appText))],
             price: Price(amount: 499, currencyCode: "INR"),
             originalPrice: Price(amount: 999, currencyCode: "INR"),
             originalCaption: Text(verbatim: appText),

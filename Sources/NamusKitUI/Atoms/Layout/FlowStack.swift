@@ -22,7 +22,7 @@ import SwiftUI
 /// Don't use it for a long list: it lays out every view at once, so a long one belongs in a `List` or a lazy grid.
 ///
 /// - Made of: a SwiftUI `Layout`, spaced by the theme's spacing; the views are the caller's.
-/// - Used by: ``AddressCard``, ``CartRow``'s controls and marks, ``CollectionCard``'s count,
+/// - Used by: ``AddressCard``, ``CartRow``'s controls and highlights, ``CollectionCard``'s count,
 ///   ``InstallmentPlanPicker``'s plan names, ``ProfileCard``'s
 ///   and ``ProfileTile``'s presence lines, ``QuestionAnswerRow``'s and ``ReviewRow``'s buttons, ``TagList``,
 ///   ``DeliveryPromiseLine``'s lines, ``PromotionList``'s codes with their Apply or Remove, and an app's chips, tags,

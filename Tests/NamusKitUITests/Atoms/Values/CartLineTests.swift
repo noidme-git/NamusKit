@@ -18,20 +18,20 @@ struct CartLineTests {
         isAttached: true
     )
 
-    @Test("A line has no provider, caption, notes, marks, delivery, add-ons or issue unless the app gives them")
+    @Test("A line has no provider, caption, notes, highlights, delivery, add-ons or issue unless the app gives them")
     func nothingMoreByDefault() {
         let line = Self.shirt
         #expect(line.provider == nil)
         #expect(line.originalCaption == nil)
         #expect(line.offersNote == nil)
         #expect(line.limitNote == nil)
-        #expect(line.marks.isEmpty)
+        #expect(line.highlights.isEmpty)
         #expect(line.delivery == nil)
         #expect(line.addOns.isEmpty)
         #expect(line.issue == nil)
     }
 
-    @Test("A line keeps what the app gives, its marks and its add-ons in the app's order")
+    @Test("A line keeps what the app gives, its highlights and its add-ons in the app's order")
     func keepsWhatTheAppGives() {
         let checked = Highlight(Text(verbatim: "Quality checked"), systemImage: "checkmark.seal")
         let ships = Highlight(Text(verbatim: "Ships from the store"), tone: .success)
@@ -42,7 +42,7 @@ struct CartLineTests {
             title: Text(verbatim: "Washing machine"),
             details: Text(verbatim: "7 kg, white"),
             provider: Text(verbatim: "Sold by Example Store"),
-            marks: [checked, ships],
+            highlights: [checked, ships],
             price: Price(amount: 24_990, currencyCode: "INR"),
             originalPrice: Price(amount: 29_990, currencyCode: "INR"),
             originalCaption: Text(verbatim: "MRP"),
@@ -53,7 +53,7 @@ struct CartLineTests {
             issue: Text(verbatim: "Doesn't deliver to the address chosen")
         )
         #expect(line.provider == Text(verbatim: "Sold by Example Store"))
-        #expect(line.marks == [checked, ships])
+        #expect(line.highlights == [checked, ships])
         #expect(line.originalCaption == Text(verbatim: "MRP"))
         #expect(line.offersNote == Text(verbatim: "2 offers applied"))
         #expect(line.delivery == delivery)
@@ -71,7 +71,7 @@ struct CartLineTests {
             ("originalCaption", { $0.originalCaption = Text(verbatim: "MRP") }),
             ("offersNote", { $0.offersNote = Text(verbatim: "1 offer available") }),
             ("limitNote", { $0.limitNote = Text(verbatim: "Limit 2 per order") }),
-            ("marks", { $0.marks = [Highlight(Text(verbatim: "Quality checked"))] }),
+            ("highlights", { $0.highlights = [Highlight(Text(verbatim: "Quality checked"))] }),
             ("delivery", { $0.delivery = DeliveryEstimate(isDeliverable: true) }),
             ("addOns", { $0.addOns = [Self.installation] }),
             ("issue", { $0.issue = Text(verbatim: "No longer sold") })

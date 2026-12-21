@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// One line of a cart, or of a list saved for later: the product, the options chosen, what it costs, whether it can
-/// still be bought, and what it cost when it was added; and, where the app has them, who provides it, its marks, when
-/// it can be delivered, the extras attached to it and its notes.
+/// still be bought, and what it cost when it was added; and, where the app has them, who provides it, its highlights,
+/// when it can be delivered, the extras attached to it and its notes.
 ///
 /// The app passes in everything as it has it, and keeps the quantity itself. Every price is for one of the product,
 /// whatever the quantity: `price`, `originalPrice` and `previousPrice` alike, so a change in how many never reads as a
@@ -35,8 +35,9 @@ public struct CartLine: Sendable, Equatable, Identifiable {
     public var details: Text?
     /// Who sells or provides it, in the app's own sentence, such as which store it's sold by; nil for none.
     public var provider: Text?
-    /// Short marks about the line, in the app's words and order, such as a quality check it passed; none by default.
-    public var marks: [Highlight]
+    /// Short highlights about the line, in the app's words and order, such as a quality check it passed; none by
+    /// default.
+    public var highlights: [Highlight]
     /// The product's photo; nil to show a placeholder.
     public var image: ImageReference?
     /// What one of the product costs now, whatever the quantity; nil when there's no price to show.
@@ -74,7 +75,7 @@ public struct CartLine: Sendable, Equatable, Identifiable {
     ///   - title: The product's name.
     ///   - details: The options chosen; none by default.
     ///   - provider: Who sells or provides it, in the app's sentence; none by default.
-    ///   - marks: Short marks about the line, in order; none by default.
+    ///   - highlights: Short highlights about the line, in order; none by default.
     ///   - image: The product's photo; none by default.
     ///   - price: What one of the product costs now, whatever the quantity, or nil for no price.
     ///   - originalPrice: What one cost before, or its list price; none by default.
@@ -92,7 +93,7 @@ public struct CartLine: Sendable, Equatable, Identifiable {
         title: Text,
         details: Text? = nil,
         provider: Text? = nil,
-        marks: [Highlight] = [],
+        highlights: [Highlight] = [],
         image: ImageReference? = nil,
         price: Price?,
         originalPrice: Price? = nil,
@@ -110,7 +111,7 @@ public struct CartLine: Sendable, Equatable, Identifiable {
         self.title = title
         self.details = details
         self.provider = provider
-        self.marks = marks
+        self.highlights = highlights
         self.image = image
         self.price = price
         self.originalPrice = originalPrice

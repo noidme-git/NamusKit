@@ -6,9 +6,9 @@ import SwiftUI
 /// line of an order a person chooses, such as to return it or to cancel it. Or a line of a checkout's or an order's
 /// summary, which only says what it is, how many and what it costs.
 ///
-/// The row draws the app's ``CartLine`` as it is, each part where the app gives it: the name; the line's marks, such as
-/// a quality check it passed, in the app's order, wrapping as they need; the options; who provides it, in the app's
-/// sentence, such as which store sells it; when and for how much it can be delivered, as a compact
+/// The row draws the app's ``CartLine`` as it is, each part where the app gives it: the name; the line's highlights,
+/// such as a quality check it passed, in the app's order, wrapping as they need; the options; who provides it, in the
+/// app's sentence, such as which store sells it; when and for how much it can be delivered, as a compact
 /// ``DeliveryPromiseLine`` shows it, with no time left to a cut-off, so the cart stays still; the price as a
 /// ``PriceLabel`` shows it, with the app's words before the original price, such as "MRP"; what the app says of the
 /// line's offers, after an offer's symbol, in the success tone; the stock in words unless it's in stock; and, where the
@@ -31,10 +31,10 @@ import SwiftUI
 /// choices; a line that can't be bought keeps it, so people can choose options in stock. Choosing the lines of an
 /// order, the row has a checkbox at its leading edge, and a tap anywhere on it chooses the line or unchooses it, as
 /// ``SwiftUI/View/selectableRow(isSelecting:isSelected:)`` does; it shows nothing about buying the line: no stepper, no
-/// buttons, no delivery, no offers, no stock, no change of price and nothing that stops it being ordered. Its marks and
-/// who provides it still show. A line that can't be chosen shows the app's reason under its words, such as "Return
-/// window closed on 3 Dec", and no checkbox. In a summary, the row says "Quantity" and how many the order holds, as the
-/// app gives it, before the price, and has no stepper, no checkbox, no chip and no buttons.
+/// buttons, no delivery, no offers, no stock, no change of price and nothing that stops it being ordered. Its
+/// highlights and who provides it still show. A line that can't be chosen shows the app's reason under its words, such
+/// as "Return window closed on 3 Dec", and no checkbox. In a summary, the row says "Quantity" and how many the order
+/// holds, as the app gives it, before the price, and has no stepper, no checkbox, no chip and no buttons.
 ///
 /// ```swift
 /// CartRow(line, quantity: $quantity, onSaveForLater: { cart.saveForLater(line) }, onRemove: { cart.remove(line) })
@@ -45,8 +45,8 @@ import SwiftUI
 /// ```
 ///
 /// - States: on sale, few left, out of stock or not sold here, price changed, updating (the stepper waits), saved for
-///   later; with or without marks, who provides it, a delivery, words before the original price and an offers note;
-///   in the cart, chosen or not, where the app lets people choose, and with options people can change, where
+///   later; with or without highlights, who provides it, a delivery, words before the original price and an offers
+///   note; in the cart, chosen or not, where the app lets people choose, and with options people can change, where
 ///   the app lets them, and at the line's limit, with the app's words about it; while choosing, chosen or not, or not
 ///   to be chosen, with the app's reason; in a summary, with
 ///   how many; with or without what stops the line being ordered, but while choosing.
@@ -82,7 +82,7 @@ import SwiftUI
 ///
 /// Don't use it for a product people haven't put in the cart: that's a ``ProductCard``.
 ///
-/// - Made of: a ``LoadedImage``, the name, the options and who provides it in text roles, the marks in the
+/// - Made of: a ``LoadedImage``, the name, the options and who provides it in text roles, the highlights in the
 ///   ``CaptionLabelStyle`` with an ``Icon``, in a ``FlowStack``, a compact ``DeliveryPromiseLine``, a ``PriceLabel``, a
 ///   ``StockStatusText``, the offers note, the price's change and what stops the line being ordered in the
 ///   ``CaptionLabelStyle`` with an ``Icon``, the extras in a text role with a ``PriceText``, a ``QuantityStepper`` and

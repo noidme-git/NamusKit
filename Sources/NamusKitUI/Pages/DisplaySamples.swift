@@ -365,7 +365,7 @@ private struct CartRowDetailedSample: View {
         var line = DisplaySampleView.cartLine
         line.previousPrice = nil
         line.stock = .inStock
-        line.marks = [Highlight(Text(verbatim: "Quality checked"), systemImage: "checkmark.seal", tone: .success)]
+        line.highlights = [Highlight(Text(verbatim: "Quality checked"), systemImage: "checkmark.seal", tone: .success)]
         line.provider = Text(verbatim: "Sold by Seller A")
         line.delivery = DeliveryEstimate(
             isDeliverable: true,

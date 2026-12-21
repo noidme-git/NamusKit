@@ -9,13 +9,13 @@ extension CartRowLook {
 /// A cart row's words: everything its line says, from the leading edge, in the order VoiceOver reads them as the row's
 /// one element of words.
 ///
-/// The name; the line's marks, in the app's order, wrapping as they need; the options, unless their chip shows them;
-/// who provides it; when and for how much it can be delivered, in the compact style, with no time left to a cut-off,
-/// so a cart stays still; in a summary, how many; the price, with the app's words before the original price; what the
-/// app says of its offers, after an offer's symbol, in the success tone; the stock where it isn't plainly in stock; how
-/// the price changed since the line was added; the extras attached to it, indented, where the row doesn't draw them
-/// with their own "Remove"; what stops the line being ordered, after a warning's symbol, in the warning tone; and,
-/// among an order's lines, why the line can't be chosen. Each shows only where the app gives it.
+/// The name; the line's highlights, in the app's order, wrapping as they need; the options, unless their chip shows
+/// them; who provides it; when and for how much it can be delivered, in the compact style, with no time left to a
+/// cut-off, so a cart stays still; in a summary, how many; the price, with the app's words before the original price;
+/// what the app says of its offers, after an offer's symbol, in the success tone; the stock where it isn't plainly in
+/// stock; how the price changed since the line was added; the extras attached to it, indented, where the row doesn't
+/// draw them with their own "Remove"; what stops the line being ordered, after a warning's symbol, in the warning tone;
+/// and, among an order's lines, why the line can't be chosen. Each shows only where the app gives it.
 /// Among an order's lines, which say nothing about buying, the delivery, the offers, the stock, the price's change and
 /// what stops the line being ordered stay out.
 ///
@@ -48,12 +48,12 @@ struct CartRowWords: View {
                 .textRole(.body)
                 .lineLimit(theme.stacksContent ? nil : 2)
                 .fixedSize(horizontal: false, vertical: true)
-            if !line.marks.isEmpty {
+            if !line.highlights.isEmpty {
                 FlowStack(lineSpacing: \.xSmall) {
-                    // Placed by their order: a line's marks are drawn as one list, never moved, added to or animated
-                    // one by one, and a highlight has no key of its own.
-                    ForEach(line.marks.enumerated(), id: \.offset) { _, mark in
-                        HighlightLabel(highlight: mark)
+                    // Placed by their order: a line's highlights are drawn as one list, never moved, added to or
+                    // animated one by one, and a highlight has no key of its own.
+                    ForEach(line.highlights.enumerated(), id: \.offset) { _, highlight in
+                        HighlightLabel(highlight: highlight)
                     }
                 }
             }

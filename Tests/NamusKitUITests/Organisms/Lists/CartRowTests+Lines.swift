@@ -3,14 +3,14 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// What a line says besides its name, options and price, where the app gives it: its marks after its name, who
+/// What a line says besides its name, options and price, where the app gives it: its highlights after its name, who
 /// provides it and when it can be delivered under its options, the app's words before its original price, and what the
 /// app says of its offers under the price. Each is drawn among the row's words, from the leading edge, so VoiceOver
 /// reads it in the order drawn; among an order's lines, the delivery and the offers stay out, with the rest of buying.
 extension CartRowTests {
     /// A part of what a line says that the app gives, drawn only where it does.
     enum Said: String, CaseIterable, Sendable {
-        case marks
+        case highlights
         case provider
         case delivery
         case originalCaption
@@ -22,7 +22,7 @@ extension CartRowTests {
         var line = shirt
         line.stock = .inStock
         line.previousPrice = nil
-        line.marks = [Highlight(Text(verbatim: "Quality checked"), systemImage: "checkmark.seal")]
+        line.highlights = [Highlight(Text(verbatim: "Quality checked"), systemImage: "checkmark.seal")]
         line.provider = Text(verbatim: "Sold by Seller A")
         line.delivery = DeliveryEstimate(isDeliverable: true, title: Text(verbatim: "Free delivery"))
         line.originalCaption = Text(verbatim: "MRP")
@@ -34,7 +34,7 @@ extension CartRowTests {
     static func saying(_ words: Text, as part: Said, in line: CartLine = detailed) -> CartLine {
         var line = line
         switch part {
-        case .marks: line.marks = [Highlight(words)]
+        case .highlights: line.highlights = [Highlight(words)]
         case .provider: line.provider = words
         case .delivery: line.delivery = DeliveryEstimate(isDeliverable: true, title: words)
         case .originalCaption: line.originalCaption = words
@@ -88,41 +88,41 @@ extension CartRowTests {
         ]
     }
 
-    // MARK: - Its marks (X49)
+    // MARK: - Its highlights (X49)
 
     @Test(
-        "A line's marks show under its title and over its options, from the leading edge, in either direction",
+        "A line's highlights show under its title and over its options, from the leading edge, in either direction",
         arguments: ComponentDirection.directions
     )
-    func marksAfterTitle(direction: LayoutDirection) throws {
-        var titled = Self.saying(Self.red, as: .marks)
+    func highlightsAfterTitle(direction: LayoutDirection) throws {
+        var titled = Self.saying(Self.red, as: .highlights)
         titled.title = Self.blue
-        var optioned = Self.saying(Self.blue, as: .marks)
+        var optioned = Self.saying(Self.blue, as: .highlights)
         optioned.details = Self.red
         for family in [Theme.Family.solid, .outlined] {
-            let marks = try Self.redAgainstBlue(in: Self.inCart(titled), family: family, direction: direction)
-            #expect(marks == .below(.leading), "\(family), \(direction): \(marks)")
+            let highlights = try Self.redAgainstBlue(in: Self.inCart(titled), family: family, direction: direction)
+            #expect(highlights == .below(.leading), "\(family), \(direction): \(highlights)")
             let options = try Self.redAgainstBlue(in: Self.inCart(optioned), family: family, direction: direction)
             #expect(options == .below(.leading), "\(family), \(direction): \(options)")
         }
     }
 
     @Test(
-        "Two short marks share a line, in the app's order, in either direction",
+        "Two short highlights share a line, in the app's order, in either direction",
         arguments: ComponentDirection.directions
     )
-    func marksFlow(direction: LayoutDirection) throws {
+    func highlightsFlow(direction: LayoutDirection) throws {
         var line = Self.detailed
-        line.marks = [Highlight(Self.blue), Highlight(Self.red)]
+        line.highlights = [Highlight(Self.blue), Highlight(Self.red)]
         for family in [Theme.Family.solid, .outlined] {
             let second = try Self.redAgainstBlue(in: Self.inCart(line), family: family, direction: direction)
             #expect(second == .after, "\(family), \(direction): \(second)")
         }
     }
 
-    @Test("A line's marks show in the cart, saved for later and among an order's lines")
-    func marksInEveryForm() throws {
-        #expect(try Self.formsDrawingRed(Self.saying(Self.red, as: .marks)) == [true, true, true])
+    @Test("A line's highlights show in the cart, saved for later and among an order's lines")
+    func highlightsInEveryForm() throws {
+        #expect(try Self.formsDrawingRed(Self.saying(Self.red, as: .highlights)) == [true, true, true])
     }
 
     // MARK: - Who provides it (X43)
@@ -238,7 +238,7 @@ extension CartRowTests {
         }
     }
 
-    /// Nothing else on the line is in the success tone: no discount, no drop in price, a mark in the accent's.
+    /// Nothing else on the line is in the success tone: no discount, no drop in price, a highlight in the accent's.
     @Test(
         "The offers note is drawn after a symbol in the success tone, so it shows by more than its words",
         arguments: ComponentDirection.directions
@@ -270,7 +270,7 @@ extension CartRowTests {
             AppliedAccessibilityReading.values(in: Self.inCart(line))
         }
         var plain = Self.detailed
-        plain.marks = []
+        plain.highlights = []
         plain.provider = nil
         plain.delivery = nil
         plain.originalCaption = nil
@@ -284,7 +284,7 @@ extension CartRowTests {
 
     @Test(
         "The app's words on each new line, in Hindi, Tamil and Telugu, show whole at every text size on a narrow phone",
-        arguments: [Said.marks, .provider, .delivery, .offersNote], ScriptSample.all
+        arguments: [Said.highlights, .provider, .delivery, .offersNote], ScriptSample.all
     )
     func linesScripts(part: Said, sample: ScriptSample) throws {
         for textSize in ScriptRenderingTests.textSizes {
