@@ -72,8 +72,19 @@ extension PromotionListTests {
         let groups = PromotionListLook.groups(of: arrangement.live)
         #expect(groups.map { $0.promotions.map(\.id) } == [["cashback"], ["card", "upi"], ["first"]])
         #expect(groups.map(\.title) == [nil, Text(verbatim: "Bank offers"), Text(verbatim: "Coupons")])
-        #expect(groups.map(\.id) == [0, 1, 2])
+        #expect(groups.map(\.id) == ["cashback", "card", "first"], "each run by the offer that starts it")
         #expect(PromotionListLook.groups(of: Self.offers).count == 1, "no group: one run under the list's title")
+    }
+
+    /// A run known by its place took another run's views when an offer before it ended, and lost what they held.
+    @Test("A run of offers keeps its identity when an offer before it ends, as the offer leading it stays the same")
+    func groupIdentity() {
+        let live = PromotionListLook.groups(of: PromotionListLook.arranged(Self.grouped).live)
+        var ended = Self.grouped
+        ended[3].status = .expired
+        let after = PromotionListLook.groups(of: PromotionListLook.arranged(ended).live)
+        #expect(live.map(\.id) == ["cashback", "card", "first"])
+        #expect(after.map(\.id) == ["card", "first"], "the bank offers' run is the same run, now first")
     }
 
     /// The rule `Promotion.group` gives the app: the kit compares titles, never their words, which change with the

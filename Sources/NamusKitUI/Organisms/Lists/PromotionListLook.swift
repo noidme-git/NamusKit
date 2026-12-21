@@ -39,8 +39,10 @@ enum PromotionListLook {
     /// One run of offers under one heading: the app's group title, or nil for the offers in no group, which the
     /// list's own title heads.
     struct OfferGroup: Identifiable {
-        /// Its place among the list's groups.
-        let id: Int
+        /// The identifier of the offer that starts the run, so the run keeps its views, and what they hold, such as a
+        /// code just copied or terms opened, while offers before it come and go: it stays while that offer leads the
+        /// run, and Show all only adds runs after it.
+        let id: Promotion.ID
         /// The app's group title; nil for the offers in no group.
         let title: Text?
         /// Its offers, in the order drawn.
@@ -79,7 +81,7 @@ enum PromotionListLook {
                     promotions: last.promotions + [promotion]
                 )
             } else {
-                groups.append(OfferGroup(id: groups.count, title: promotion.group, promotions: [promotion]))
+                groups.append(OfferGroup(id: promotion.id, title: promotion.group, promotions: [promotion]))
             }
         }
         return groups
