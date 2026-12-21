@@ -138,6 +138,8 @@ buttons in a toolbar. For that, each component with tokens has a tokens type, wh
 | ``ThumbnailStrip`` | ``ThumbnailStripTokens`` | Each picture's side, spacing |
 | ``CollectionCard`` | ``CollectionCardTokens`` | Padding, the space between its covers |
 | `completionList(isPresented:items:edge:onChoose:row:)` | ``CompletionListTokens`` | How far the list reaches before its rows scroll, the same at every density |
+| ``ScanOverlay`` | ``ScanOverlayTokens`` | The aim frame's side, as a share of the overlay's shorter side |
+| ``CelebrationOverlay`` | ``CelebrationOverlayTokens`` | The sparkle's size as it shows and once it has burst, as scales of what it's behind |
 | ``BundlePicker`` | ``BundlePickerTokens`` | Each photo's side, the space between a photo and its plus mark |
 
 A value you leave out keeps the theme's, worked out where the component is drawn. Lengths are in points at the
