@@ -38,11 +38,11 @@ struct PromotionListWork: Hashable {
         failed = went ? nil : id
     }
 
-    /// The app changed the offer `id`, as its status moved on: a failure of it no longer stands.
-    mutating func changed(_ id: Promotion.ID) {
-        if failed == id {
-            failed = nil
-        }
+    /// The app's offers went from `old` to `new`: a failure of an offer the app changed, as its status moved on, or no
+    /// longer gives, no longer stands; a change to another offer leaves it.
+    mutating func promotionsChanged(from old: [Promotion], to new: [Promotion]) {
+        guard let failed, old.first(where: { $0.id == failed }) != new.first(where: { $0.id == failed }) else { return }
+        self.failed = nil
     }
 }
 

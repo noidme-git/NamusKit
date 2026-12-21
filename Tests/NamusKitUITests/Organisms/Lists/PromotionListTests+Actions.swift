@@ -48,6 +48,37 @@ enum PromotionApplyFailure: Error {
     case declined
 }
 
+/// The offers an app holds, which a test changes as the app does once an offer's status moves on.
+@MainActor
+@Observable
+final class HeldOffers {
+    /// The offers, in the order they show.
+    var promotions: [Promotion]
+
+    /// Holds `promotions`.
+    init(_ promotions: [Promotion]) {
+        self.promotions = promotions
+    }
+}
+
+/// A list of the offers `offers` holds as they stand, all shown, where `gate` applies and removes them, as wide as a
+/// phone.
+struct HeldOfferList: View {
+    let offers: HeldOffers
+    let gate: PromotionWorkGate
+
+    var body: some View {
+        PromotionList(
+            String("Offers"),
+            promotions: offers.promotions,
+            collapsedCount: nil,
+            onApply: { try await gate.apply($0) },
+            onRemove: { await gate.remove($0) }
+        )
+        .frame(width: 360)
+    }
+}
+
 /// Apply and Remove: the app's own async work, on one offer at a time, each button waiting while it works, and an
 /// Apply that may fail, which says so under the offer until another starts or the app changes the offer.
 extension PromotionListTests {
@@ -235,7 +266,7 @@ extension PromotionListTests {
         gate.finish()
     }
 
-    @Test("The app works on one offer at a time; a failure stands until another starts or the app changes the offer")
+    @Test("The app works on one offer at a time; a failure stands until another starts")
     func work() {
         var work = PromotionListWork()
         let first = work.start("save-100")
@@ -244,15 +275,78 @@ extension PromotionListTests {
         #expect(!second && work.working == "save-100", "one at a time")
         work.end("save-100", went: false)
         #expect(work.working == nil && work.failed == "save-100")
-        work.changed("bank")
-        #expect(work.failed == "save-100", "another offer's change leaves it")
-        work.changed("save-100")
-        #expect(work.failed == nil, "the app moved the offer on")
-        work.end("save-100", went: false)
         let another = work.start("bank")
         #expect(another && work.failed == nil, "another starting clears it")
         work.end("bank", went: true)
         #expect(work.failed == nil && !work.isWorking)
+    }
+
+    /// The failure is the only sign on screen that an Apply didn't go through: it has to clear once the app moves on.
+    @Test("A failure stands until the app changes that offer or stops giving it; a change to another leaves it")
+    func failureCleared() {
+        var work = PromotionListWork()
+        func fail() {
+            _ = work.start("save-100")
+            work.end("save-100", went: false)
+        }
+        fail()
+        work.promotionsChanged(from: Self.offers, to: Self.offers)
+        #expect(work.failed == "save-100", "nothing changed")
+        var other = Self.offers
+        other[0].detail = Text(verbatim: "Up to ₹2,000 on orders over ₹5,000")
+        work.promotionsChanged(from: Self.offers, to: other)
+        #expect(work.failed == "save-100", "another offer changed")
+        var moved = Self.offers
+        moved[1].status = .applied
+        work.promotionsChanged(from: Self.offers, to: moved)
+        #expect(work.failed == nil, "the app moved the failed offer on")
+        fail()
+        let gone = Self.offers.filter { $0.id != "save-100" }
+        work.promotionsChanged(from: Self.offers, to: gone)
+        #expect(work.failed == nil, "the app no longer gives the offer")
+        work.promotionsChanged(from: gone, to: Self.offers)
+        #expect(work.failed == nil, "back, with nothing failed")
+    }
+
+    /// The words under the offer are the one sign on screen that Apply failed; the announcement is VoiceOver's alone.
+    @Test("A failed Apply draws its words in the danger tone under the offer, until the app changes that offer")
+    func failureDrawn() async throws {
+        let gate = PromotionWorkGate()
+        let held = HeldOffers(Self.offers)
+        let drawn = DrawnAccessibility(
+            HeldOfferList(offers: held, gate: gate).environment(\.colorScheme, .light),
+            theme: Theme.Family.solid.theme
+        )
+        let danger = Theme.Family.solid.theme.palette(for: .light).danger.text
+        func inDanger() throws -> Int {
+            let pixels = try #require(drawn.draw().flatMap(Pixels.init))
+            return pixels.count(of: danger, inColumns: 0..<pixels.width)
+        }
+        #expect(try inDanger() == 0, "nothing failed yet")
+        try drawn.activate(named: "Apply")
+        for _ in 0..<20 where gate.applied.isEmpty {
+            await Task.yield()
+            drawn.redraw()
+        }
+        gate.finish(failing: PromotionApplyFailure.declined)
+        var settled = 0
+        while try inDanger() == 0, settled < 20 {
+            await Task.yield()
+            settled += 1
+        }
+        #expect(try inDanger() > 0, "the failure, drawn under the offer")
+        held.promotions[0].detail = Text(verbatim: "Up to ₹2,000 on orders over ₹5,000")
+        for _ in 0..<3 {
+            await Task.yield()
+            drawn.redraw()
+        }
+        #expect(try inDanger() > 0, "another offer's change leaves it")
+        held.promotions[1].terms = Text(verbatim: "Valid twice for each account, until 31 December.")
+        for _ in 0..<3 {
+            await Task.yield()
+            drawn.redraw()
+        }
+        #expect(try inDanger() == 0, "the app changed the offer, so it no longer stands")
     }
 
     @Test("Apply and Remove write the offer's place as they start; nothing while another works, or for an offer gone")

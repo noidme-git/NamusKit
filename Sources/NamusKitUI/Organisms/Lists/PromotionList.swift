@@ -217,9 +217,7 @@ public struct PromotionList: View {
             focused = .offer(first)
         }
         .onChange(of: promotions) { old, new in
-            for promotion in new where old.first(where: { $0.id == promotion.id }) != promotion {
-                work.changed(promotion.id)
-            }
+            work.promotionsChanged(from: old, to: new)
         }
     }
 
