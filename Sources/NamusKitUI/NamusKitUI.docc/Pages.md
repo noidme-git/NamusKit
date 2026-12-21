@@ -131,8 +131,8 @@ edits their own. They hold to the same honesty, and keep people's privacy:
   and warns in the last hours, and the match leaves the strip, and no longer opens, the moment its day ends, however
   long the page has been open. A conversation opened is read.
 - A match's conversation opens on the match: the same ring and time left, and their voice prompt, which plays and
-  takes a comment, quoted as one. Icebreakers wait in the field, never sent for the person; once anyone writes, the
-  match no longer expires.
+  takes a comment, quoted as one. Icebreakers wait in the field, never sent for the person, and go the moment the
+  match expires; once anyone writes, the match no longer expires.
 - Deleting the account happens inside the app, as App Review asks: it says what goes and that a subscription isn't
   cancelled with it, asks why without needing an answer, and is held to confirm, or confirmed in a question for
   VoiceOver and keyboards. It's never shown as done before the server says so, and can be closed while it's pending,

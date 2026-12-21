@@ -83,9 +83,9 @@ struct MatchListPageTests {
     func drawnOnTheSchedule() {
         let list = MatchList(.expiring, now: Self.moment)
         let page = MatchListPage(state: .expiring, now: Self.moment)
-        #expect(PageChecks.stored(MatchListSchedule.self, in: page.body) == [list.schedule])
+        #expect(PageChecks.stored(MatchExpirySchedule.self, in: page.body) == [list.schedule])
         let grid = NewMatchesGrid(list: .constant(list))
-        #expect(PageChecks.stored(MatchListSchedule.self, in: grid.body) == [list.schedule])
+        #expect(PageChecks.stored(MatchExpirySchedule.self, in: grid.body) == [list.schedule])
     }
 
     @Test("Conversations show the newest first, with how many are unread")
