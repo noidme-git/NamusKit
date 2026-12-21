@@ -30,8 +30,6 @@ struct PlaybackButton: View {
         switch state {
         case .loading:
             PlaybackRing(backdrop: backdrop)
-        case .playing:
-            PlayPauseButton(isPlaying: true, backdrop: backdrop, play: play, pause: pause)
         case .failed:
             IconButton(
                 title: Text(KitWords.tryAgain),
@@ -41,15 +39,17 @@ struct PlaybackButton: View {
             ) {
                 play()
             }
-        case .idle, .paused, .ended:
-            PlayPauseButton(isPlaying: false, backdrop: backdrop, play: play, pause: pause)
+        case .idle, .playing, .paused, .ended:
+            // One button through play and pause, so it keeps VoiceOver's and the keyboard's focus as it toggles.
+            PlayPauseButton(isPlaying: state == .playing, backdrop: backdrop, play: play, pause: pause)
         }
     }
 }
 
 /// The button that pauses what plays and plays what doesn't: Pause while it plays, Play otherwise, borderless in the
-/// app's content and floating over media. VoiceOver reads it as a button named Pause or Play, and Voice Control
-/// answers to the same name; its taps are written by ``IconButton``.
+/// app's content and floating over media. It's one button whose name, symbol and action follow the state, so a press
+/// that toggles it keeps VoiceOver's, the keyboard's and Switch Control's place on it. VoiceOver reads it as a button
+/// named Pause or Play, and Voice Control answers to the same name; its taps are written by ``IconButton``.
 ///
 /// - Made of: an ``IconButton``.
 /// - Used by: ``PlaybackButton``, so ``VoiceClipPlayer`` and ``MediaControls``; and ``Carousel``, for pages that move
@@ -62,22 +62,15 @@ struct PlayPauseButton: View {
     let pause: () -> Void
 
     var body: some View {
-        if isPlaying {
-            IconButton(
-                title: Text(KitWords.pause),
-                systemImage: "pause.fill",
-                style: PlaybackButtonLook.style(over: backdrop, tone: nil),
-                role: nil
-            ) {
+        IconButton(
+            title: Text(PlaybackButtonLook.title(isPlaying: isPlaying)),
+            systemImage: PlaybackButtonLook.systemImage(isPlaying: isPlaying),
+            style: PlaybackButtonLook.style(over: backdrop, tone: nil),
+            role: nil
+        ) {
+            if isPlaying {
                 pause()
-            }
-        } else {
-            IconButton(
-                title: Text(KitWords.play),
-                systemImage: "play.fill",
-                style: PlaybackButtonLook.style(over: backdrop, tone: nil),
-                role: nil
-            ) {
+            } else {
                 play()
             }
         }
@@ -93,6 +86,16 @@ enum PlaybackButtonLook {
         case .content: tone.map(IconButton.Style.borderless) ?? .borderless
         case .media: .floating(over: .media, tint: tone)
         }
+    }
+
+    /// The play and pause button's name: "Pause" while it plays, "Play" otherwise.
+    static func title(isPlaying: Bool) -> LocalizedStringResource {
+        isPlaying ? KitWords.pause : KitWords.play
+    }
+
+    /// The play and pause button's symbol: pause while it plays, play otherwise.
+    static func systemImage(isPlaying: Bool) -> String {
+        isPlaying ? "pause.fill" : "play.fill"
     }
 }
 
