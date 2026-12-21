@@ -6,12 +6,12 @@ import Testing
 @MainActor
 struct RecordingBarTests {
     /// A fixed moment the tests measure recordings to.
-    static let now = Date(timeIntervalSince1970: 1_796_000_000)
+    nonisolated static let now = Date(timeIntervalSince1970: 1_796_000_000)
     /// Levels of a short recording, loud in the middle.
     static let levels: [Double] = [0.1, 0.4, 0.8, 0.6, 0.2, 0.05]
 
-    /// The three phases a recording goes through, 12 seconds in.
-    static let allPhases: [RecordingPhase] = [
+    /// The three phases a recording goes through, 12 seconds in: also the arguments of the tests run in each.
+    nonisolated static let allPhases: [RecordingPhase] = [
         .held(since: now.addingTimeInterval(-12)),
         .locked(since: now.addingTimeInterval(-12)),
         .paused(length: .seconds(12))
@@ -156,7 +156,8 @@ struct RecordingBarTests {
         #expect(controls.count >= 2)
     }
 
-    @Test("Given the app's player, the bar on hold shows it in place of its own status")
+    /// On hold with the app's player, the bar dropped its ring and "Recording paused": only the player showed.
+    @Test("Given the app's player, the bar on hold shows it after the ring, read as Recording paused, with no time")
     func preview() {
         let marker = ViewAccessibility.reading(.given(Text(verbatim: "The app's player")))
         let pausedStatus = RecordingBarLook.statusAccessibility(.paused(length: .seconds(9)), now: Self.now)
@@ -166,6 +167,9 @@ struct RecordingBarTests {
             })
         )
         #expect(withPlayer.contains(marker))
+        #expect(withPlayer.contains(RecordingBarLook.pausedAccessibility), "the ring marks the hold")
+        #expect(AccessibilityWords(RecordingBarLook.pausedAccessibility).label == "Recording paused")
+        #expect(RecordingBarLook.pausedAccessibility.value == nil, "the player reads the length")
         #expect(!withPlayer.contains(pausedStatus))
         // While it records, the player waits for the hold: the status shows.
         let recording = AppliedAccessibilityReading.values(
@@ -207,16 +211,32 @@ struct RecordingBarTests {
         )
     }
 
-    @Test("Locked, with every button, it stays inside a narrow phone's width at the largest text size")
-    func largest() throws {
+    @Test(
+        "In every phase, with every button, it stays inside a narrow phone's width at the largest text size",
+        arguments: RecordingBarTests.allPhases
+    )
+    func largest(phase: RecordingPhase) throws {
         try ComponentScripts.expectInside(
             RecordingBar(
-                phase: .locked(since: Self.now),
+                phase: phase,
                 levels: Self.levels,
                 onDelete: {},
                 onPause: {},
+                onResume: {},
                 onSend: {}
             ),
+            textSize: .accessibility5,
+            width: ComponentScripts.narrowWidth
+        )
+    }
+
+    @Test("On hold with the app's player, the ring and the player stay inside a narrow phone at the largest size")
+    func largestWithPlayer() throws {
+        try ComponentScripts.expectInside(
+            RecordingBar(phase: .paused(length: .seconds(12)), onDelete: {}, onResume: {}, onSend: {}, preview: {
+                Text(verbatim: "The app's player, 0:12")
+                    .fixedSize(horizontal: false, vertical: true)
+            }),
             textSize: .accessibility5,
             width: ComponentScripts.narrowWidth
         )

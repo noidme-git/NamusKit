@@ -24,14 +24,20 @@ struct MediaViewerTests {
         MediaViewerItem(Self.secret, access: .viewOnce)
     ]
 
-    @Test("A view-once item shows alone; any other shows among all the items")
+    /// The identifiers of the items the pages hold while the item at `selection` among `items` shows.
+    static func pages(_ items: [MediaViewerItem] = items, showing selection: Int) -> [String] {
+        MediaViewerPages(items, showing: selection).places.map { items[$0].id }
+    }
+
+    /// The pages held every item while an open one showed, so a swipe reached a view-once item the app hadn't opened.
+    @Test("A view-once item shows alone, and is never a swipe away from another, which shows among the rest")
     func pages() {
-        #expect(MediaViewerLook.pages(Self.items, showing: 0).map(\.id) == ["beach", "clip", "secret"])
-        #expect(MediaViewerLook.pages(Self.items, showing: 1).map(\.id) == ["beach", "clip", "secret"])
-        #expect(MediaViewerLook.pages(Self.items, showing: 2).map(\.id) == ["secret"])
+        #expect(Self.pages(showing: 0) == ["beach", "clip"])
+        #expect(Self.pages(showing: 1) == ["beach", "clip"])
+        #expect(Self.pages(showing: 2) == ["secret"])
         // A selection outside the items shows the nearest end, as the pages do.
-        #expect(MediaViewerLook.pages(Self.items, showing: 9).map(\.id) == ["secret"])
-        #expect(MediaViewerLook.pages([], showing: 0).isEmpty)
+        #expect(Self.pages(showing: 9) == ["secret"])
+        #expect(MediaViewerPages([], showing: 0).places.isEmpty)
     }
 
     @Test("A protected or view-once item offers no action that takes it out of the app", arguments: [

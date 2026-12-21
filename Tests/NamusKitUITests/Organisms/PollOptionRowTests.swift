@@ -18,15 +18,22 @@ struct PollOptionRowTests {
 
     @Test("VoiceOver reads one button: the words, selected for the person's choice, then votes and share once shown")
     func spokenWords() {
-        let shown = PollOptionRowLook.accessibility(option: Self.tea, share: 0.4)
+        let shown = PollOptionRowLook.accessibility(option: Self.tea, share: 0.4, isClosed: false)
         #expect(shown.spokenGivenLabel == "Tea")
         #expect(shown.traits.contains(.isSelected))
         #expect(shown.value?.spokenEnglish == "4 votes, 40%")
         #expect(shown.inputLabels.map(\.spokenEnglish) == ["Tea"])
         let coffee = PollOption(id: "c", title: Text(verbatim: "Coffee"))
-        let hidden = PollOptionRowLook.accessibility(option: coffee, share: nil)
+        let hidden = PollOptionRowLook.accessibility(option: coffee, share: nil, isClosed: false)
         #expect(hidden.value == nil)
         #expect(!hidden.traits.contains(.isSelected))
+    }
+
+    @Test("Activating the row votes, as a tap does, until the poll closes")
+    func activation() {
+        #expect(PollOptionRowLook.accessibility(option: Self.tea, share: 0.4, isClosed: false).activation
+            == ViewAccessibility.ActionValue(PollOptionRowLook.Action.vote))
+        #expect(PollOptionRowLook.accessibility(option: Self.tea, share: 0.4, isClosed: true).activation == nil)
     }
 
     @Test("As drawn, the row is a kit button, taking the keyboard's focus ring, read as its reading says")
@@ -34,14 +41,14 @@ struct PollOptionRowTests {
         let row = PollOptionRow(Self.tea, total: 10, index: 0) {}
         let applied = AppliedAccessibilityReading.values(in: row)
         #expect(applied.contains(ButtonChromeLook.labelAccessibility))
-        let expected = PollOptionRowLook.accessibility(option: Self.tea, share: 0.4)
+        let expected = PollOptionRowLook.accessibility(option: Self.tea, share: 0.4, isClosed: false)
         #expect(applied.contains { AccessibilityWords($0) == AccessibilityWords(expected) })
     }
 
     @Test("Results shown before anyone has voted read as none, \"0 votes, 0%\", not as results hidden")
     func noVotesYet() {
         let none = PollOption(id: "tea", title: Text(verbatim: "Tea"), voteCount: 0)
-        let reading = PollOptionRowLook.accessibility(option: none, share: none.share(of: 0))
+        let reading = PollOptionRowLook.accessibility(option: none, share: none.share(of: 0), isClosed: false)
         #expect(reading.value?.spokenEnglish == "0 votes, 0%")
         let applied = AppliedAccessibilityReading.values(in: PollOptionRow(none, total: 0, index: 0) {})
         #expect(applied.contains { AccessibilityWords($0) == AccessibilityWords(reading) })

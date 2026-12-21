@@ -53,10 +53,51 @@ extension ThumbnailStripTests {
 
     @Test("See all shows only where the app gives it an action")
     func seeAllOnlyWithAnAction() {
-        func plain(_ strip: some View) -> Int {
-            AppliedAccessibilityReading.values(in: strip).count { $0 == ViewAccessibility() }
+        let seeAll = SectionHeaderLook.actionAccessibility(title: Text(ThumbnailStripLook.seeAllWords), name: nil)
+        func actions(_ strip: some View) -> Int {
+            AppliedAccessibilityReading.values(in: strip).count { $0 == seeAll }
         }
-        #expect(plain(Self.titled(seeAll: {})) == plain(Self.titled()) + 1, "one more button: See all")
+        #expect(actions(Self.titled(seeAll: {})) == actions(Self.titled()) + 1, "one more button: See all")
+    }
+
+    /// See all was proven only through the look's seam, so a body that ran the app's action itself would have lost
+    /// the log's entry with every test green.
+    @Test("Activating the drawn See all is written at info, then runs the app's action")
+    func drawnSeeAll() throws {
+        let log = ComponentLog()
+        let seen = HeldValue(0)
+        let drawn = DrawnAccessibility(
+            ThumbnailStrip(String("Media, links and docs"), count: 24, items: Self.latest) { _ in } onSeeAll: {
+                seen.value += 1
+            }
+            .frame(width: 320)
+            .log(log.log)
+        )
+        let seeAll = SectionHeaderLook.actionAccessibility(title: Text(ThumbnailStripLook.seeAllWords), name: nil)
+        try drawn.activate { $0 == seeAll }
+        #expect(seen.value == 1)
+        let own = log.sink.entries.filter { $0.category == ThumbnailStripEvents.category }.map { Written($0) }
+        #expect(own == [Written(.info, "seeAllTapped")])
+    }
+
+    /// The row built every picture it was given, so an app that passed a conversation's 500 items started 500 loads
+    /// for the few on the screen.
+    @Test("A long strip loads the pictures near the screen, not every item it's given")
+    func longStrip() async {
+        let loader = FakeImageLoader(.image)
+        let many = (0..<60).map { GalleryItem(id: "photo-\($0)", image: ImageReference(id: "photo-\($0)")) }
+        let drawn = DrawnAccessibility(
+            ThumbnailStrip(String("Media"), count: 60, items: many) { _ in }
+                .frame(width: 320)
+                .imageLoader(loader)
+        )
+        // The settle window: as long as the first loads take to start, and more.
+        for _ in 0..<20 {
+            await Task.yield()
+            drawn.redraw()
+        }
+        #expect(!loader.pixelSizes.isEmpty, "the pictures on the screen load")
+        #expect(loader.pixelSizes.count < 20, "\(loader.pixelSizes.count) of 60 loaded")
     }
 
     @Test("VoiceOver reads the title and count as one heading, then each picture as a button with its place")

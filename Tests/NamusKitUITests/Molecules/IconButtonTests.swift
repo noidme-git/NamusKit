@@ -184,4 +184,26 @@ struct IconButtonAccessibilityTests {
         #expect(taps == 1)
         #expect(log.written.count == 1)
     }
+
+    /// Several buttons alike on a screen, as each card's Share in a grid, all read "Share": VoiceOver didn't say what
+    /// each one acts on.
+    @Test("A spoken name is read in place of the name; Voice Control answers to the name, then to it, then the others")
+    func spokenName() throws {
+        let log = ComponentLog()
+        var taps = 0
+        let button = IconButton(
+            title: Text(verbatim: "Share"),
+            spokenName: Text(verbatim: "Share Birthday ideas"),
+            otherNames: [Text(verbatim: "Send")],
+            systemImage: "square.and.arrow.up",
+            style: .floating,
+            role: nil
+        ) { taps += 1 }
+        let words = AccessibilityWords(button.accessibility)
+        #expect(words.label == "Share Birthday ideas")
+        #expect(words.inputLabels == ["Share", "Share Birthday ideas", "Send"], "the name it shows first")
+        try DrawnAccessibility(button.log(log.log)).activate(named: "Share Birthday ideas")
+        #expect(taps == 1)
+        #expect(log.written == [LogCoverageTests.Written(.info, "tapped style=floating role=none")])
+    }
 }

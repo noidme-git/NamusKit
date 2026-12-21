@@ -6,8 +6,9 @@ import SwiftUI
 /// the colour of the surface the stack sits on. At most `maximum` faces show; the people past them are counted in a
 /// ``Badge`` at the trailing end, such as "+3", which counts the `total` the app gives where it shows only some of
 /// them, such as the first three of 120 likes. How far the faces overlap, the cut-out's surface and the count's tone
-/// come from ``AvatarStackTokens``. Each face is the app's ``Avatar``, at the size it gives, and the stack grows with
-/// Dynamic Type as they do.
+/// come from ``AvatarStackTokens``; a kit view that holds a stack and knows the surface under it, such as a
+/// ``PollCard`` given a bubble's, gives the cut-outs that surface instead. Each face is the app's ``Avatar``, at the
+/// size it gives, and the stack grows with Dynamic Type as they do.
 ///
 /// ```swift
 /// AvatarStack(going.map { Avatar($0.name, image: $0.photo, size: .small) }, maximum: 3)
@@ -31,6 +32,7 @@ public struct AvatarStack: View {
     private let maximum: Int
     private let total: Int?
     private let label: Text?
+    private let surface: SurfaceRole?
 
     /// Creates a stack of faces.
     ///
@@ -41,10 +43,17 @@ public struct AvatarStack: View {
     ///     as many as `avatars` holds.
     ///   - label: What VoiceOver reads, such as "Liked by 5"; nil, the default, for the names and how many more.
     public init(_ avatars: [Avatar], maximum: Int = 3, total: Int? = nil, label: Text? = nil) {
+        self.init(avatars, maximum: maximum, total: total, label: label, on: nil)
+    }
+
+    /// Creates a stack of faces on `surface`, where the kit view that holds it knows the surface under it, such as a
+    /// poll card's in a bubble: the cut-outs are drawn in it, over the tokens' surface. Nil keeps the tokens'.
+    init(_ avatars: [Avatar], maximum: Int = 3, total: Int? = nil, label: Text? = nil, on surface: SurfaceRole?) {
         self.avatars = avatars
         self.maximum = max(maximum, 1)
         self.total = total
         self.label = label
+        self.surface = surface
     }
 
     /// Creates a stack of faces read by a localized string from the app's main bundle.
@@ -86,13 +95,13 @@ public struct AvatarStack: View {
         let shown = Array(avatars.prefix(layout.shown))
         let diameter = shown.first?.size.diameter(density: theme.density, textScale: textScale) ?? 0
         let cutOut = AvatarStackLook.cutOutWidth(theme.borders).points(displayScale: displayScale)
-        let surface = SurfaceRequest(role: tokens.cutOutSurface ?? .background)
+        let cutOutSurface = SurfaceRequest(role: AvatarStackLook.cutOutSurface(on: surface, tokens: tokens))
         HStack(spacing: -AvatarStackLook.overlap(tokens, diameter: diameter)) {
             ForEach(shown.indices, id: \.self) { index in
                 shown[index]
                     .padding(cutOut)
                     .background {
-                        Color.clear.surface(surface, in: SurfaceShape.circle)
+                        Color.clear.surface(cutOutSurface, in: SurfaceShape.circle)
                     }
                     .zIndex(Double(shown.count - index))
             }
@@ -100,7 +109,7 @@ public struct AvatarStack: View {
                 Badge(AvatarStackLook.overflowText(layout.overflow), tone: tokens.overflowTone ?? .accent)
                     .padding(cutOut)
                     .background {
-                        Color.clear.surface(surface, in: SurfaceShape.capsule)
+                        Color.clear.surface(cutOutSurface, in: SurfaceShape.capsule)
                     }
             }
         }
@@ -140,6 +149,12 @@ enum AvatarStackLook {
     static func overlap(_ tokens: AvatarStackTokens, diameter: CGFloat) -> CGFloat {
         let share = TokenSafety.share(tokens.overlap ?? standardOverlap)
         return min(share, maximumOverlap) * max(diameter, 0)
+    }
+
+    /// The surface the cut-out around each face is drawn in: the one under the stack where the view holding it gives
+    /// it, else the tokens', else the screen's background.
+    static func cutOutSurface(on surface: SurfaceRole?, tokens: AvatarStackTokens) -> SurfaceRole {
+        surface ?? tokens.cutOutSurface ?? .background
     }
 
     /// The width of the cut-out around each face: the theme's emphasized edge, which is at least thin, as the presence

@@ -12,7 +12,8 @@ import SwiftUI
 /// ```
 public struct MediaGridTokens: Sendable, Hashable {
     /// The least side of a tile: the grid fits as many columns as tiles this wide allow, and at accessibility text
-    /// sizes tiles twice as wide, so fewer. Nil: 88 points, four columns across most phones.
+    /// sizes tiles twice as wide, so fewer. Never below the least tap area, ``HitArea/minimumSize``, as each tile is a
+    /// tap target. Nil: 88 points, four columns across most phones.
     public var tileMinimumSide: CGFloat?
     /// The space between tiles, across and down. Nil: the theme's extra-extra-small space.
     public var spacing: CGFloat?

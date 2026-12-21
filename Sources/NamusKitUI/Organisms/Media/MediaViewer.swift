@@ -11,7 +11,9 @@ import SwiftUI
 /// the home indicator. Over them, a bar at the top holds the X button, the item's author and date, and "View once" on
 /// a view-once item; a bar at the bottom holds its caption, cut to a few lines with "Read more", and the app's
 /// ``MediaViewerAction``s. A protected or a view-once item offers none of the actions that take it out of the app; a
-/// view-once item shows alone, with no other a swipe away.
+/// view-once item shows alone, with no other a swipe away, and is never a swipe away from another: it shows only where
+/// the app's selection opens it. A caption a person shows whole stays whole on its own item; the next item's starts
+/// cut.
 ///
 /// ```swift
 /// .fullScreenCover(item: $viewing) { start in
@@ -26,34 +28,41 @@ import SwiftUI
 /// - States: the bars shown or hidden; a photo fitting or zoomed, which stops the paging so a drag moves the photo; a
 ///   video in the app's player; an open, a protected or a view-once item.
 /// - Interactions: a swipe across the pages; a tap on the media hides the bars and shows them again; a pinch, a double
-///   tap and a pan on a photo; a swipe down on a photo, the X button or VoiceOver's escape closes it; the actions'
-///   buttons. The bars come and go in the theme's motion, a fade while Reduce Motion is on.
+///   tap and a pan on a photo; a swipe down on a photo, the X button or VoiceOver's escape closes it; a tap on a
+///   gallery's small picture, which plays the theme's selection haptic as it changes the item; the actions' buttons.
+///   The bars come and go in the theme's motion, a fade while Reduce Motion is on.
 ///
 /// VoiceOver reads the top bar first, the X button, then the author and the date as one element and "View once" where
 /// it is; then the pages, a group named "Photos and videos" holding the item showing, a photo adjustable to zoom, and
-/// the page indicator, adjustable to change items; then the caption and the actions, each a button by its own name.
+/// the page indicator, adjustable to change items; then the caption, a gallery's small pictures, each a button read
+/// by its kind, its label and its place, the one showing as selected, and the actions, each a button by its own name.
 /// The bars never hide while VoiceOver or Switch Control runs, and VoiceOver's escape closes the viewer from anywhere.
 /// The bars wrap their words at every text size and start at the leading edge, so they mirror in right-to-left
 /// languages, as the pages do. Their padding and spacing come from ``MediaViewerTokens``.
 ///
 /// It writes to the log under "ui.media-viewer": at notice that it showed, with the index and the count, and how a
-/// person closed it, the X button, the picture or VoiceOver's escape; at info each tap that hid or showed the bars and
-/// each action tapped, by its kind and index; at debug each page it came to rest on. Its pages, photos and caption
-/// write their own. Never an item's words, its identifier or what it shows.
+/// person closed it, the X button, the picture or VoiceOver's escape; at info each tap that hid or showed the bars,
+/// each small picture tapped in a gallery's strip, by its index, and each action tapped, by its kind and index; at
+/// debug each page it came to rest on. Its pages, photos and caption write their own. Never an item's words, its
+/// identifier or what it shows.
 ///
 /// Don't use it for a photo that stays in its place in a screen: that's a ``ZoomableImage`` on its own, or a
 /// ``ProductGallery``'s pages. It plays no video itself: the app's player does, in its slot.
 ///
 /// - Made of: a ``Carousel`` of ``ZoomableImage`` pages or the app's player; bars on the theme's bar surface, with an
 ///   ``IconButton`` to close, the author in a text role, a ``TimestampText``, an ``Icon`` with "View once", an
-///   ``ExpandableText`` caption, and the app's actions as ``IconButton``s.
-/// - Used by: ``ProductGallery``'s and ``ReviewRow``'s photos shown full screen, and an app's photo and video viewers.
+///   ``ExpandableText`` caption, a gallery's small pictures as a ``ThumbnailStrip`` draws them, and the app's actions
+///   as ``IconButton``s.
+/// - Used by: ``ProductGallery``'s and ``ReviewRow``'s photos shown full screen, with their small pictures to jump to
+///   one, and an app's photo and video viewers.
 public struct MediaViewer<Video: View>: View {
     private let items: [MediaViewerItem]
     private let selection: Binding<Int>
     private let actions: [MediaViewerAction]
     private let onDismiss: () -> Void
     private let video: (MediaViewerItem) -> Video
+    /// Whether the bottom bar shows the pages' small pictures, to jump to one: a gallery's pictures full screen.
+    private var showsThumbnails = false
 
     /// Creates a media viewer whose videos play in the app's own player.
     ///
@@ -86,6 +95,10 @@ public struct MediaViewer<Video: View>: View {
     @State private var isChromeShown = true
     /// Whether the photo showing is zoomed in, which stops the paging.
     @State private var isZoomed = false
+    /// Which item's caption shows whole, so the next item's starts cut.
+    @State private var captions = MediaViewerCaptionExpansion()
+    /// The items a person moved to with a tap on a small picture, which the selection haptic follows.
+    @State private var moves = PositionMoves()
 
     /// The pages, and the bars over them while they show.
     public var body: some View {
@@ -94,11 +107,10 @@ public struct MediaViewer<Video: View>: View {
         let assistive = isVoiceOverRunning || isSwitchControlRunning
         let showsChrome = MediaViewerLook.showsChrome(isChromeShown, assistiveTechnologyRuns: assistive)
         let index = CarouselLook.shown(selection.wrappedValue, count: items.count)
-        let pages = MediaViewerLook.pages(items, showing: index)
+        let pages = MediaViewerPages(items, showing: index)
         let current = items.indices.contains(index) ? items[index] : nil
-        let offered = actions.filter { action in
-            current.map { MediaViewerLook.offers(action.kind, on: $0.access) } ?? false
-        }
+        let offered = current.map { MediaViewerLook.offered(actions, on: $0.access) } ?? []
+        let thumbnails = showsThumbnails && pages.places.count > 1 ? pages.places.map { items[$0].media } : []
         VStack(spacing: 0) {
             if showsChrome, let current {
                 MediaViewerTopBar(item: current, metrics: metrics) {
@@ -108,8 +120,8 @@ public struct MediaViewer<Video: View>: View {
             }
             Carousel(
                 Text(MediaViewerLook.titleWords),
-                pages,
-                selection: pages.count == items.count ? selection : .constant(0)
+                pages.places.map { items[$0] },
+                selection: pages.selection(following: selection)
             ) { item in
                 MediaViewerPage(item: item, playsVideo: Video.self != EmptyView.self, video: video) {
                     MediaViewerLook.dismiss(.picture, events: events, onDismiss: onDismiss)
@@ -120,12 +132,24 @@ public struct MediaViewer<Video: View>: View {
             .scrollDisabled(isZoomed)
             .onZoomChange { isZoomed = $0 }
             .frame(maxHeight: .infinity)
-            if showsChrome, let current, current.caption != nil || !offered.isEmpty {
-                MediaViewerBottomBar(item: current, index: index, actions: offered, metrics: metrics, events: events)
-                    .motionTransition(.opacity)
+            if showsChrome, let current, current.caption != nil || !offered.isEmpty || !thumbnails.isEmpty {
+                MediaViewerBottomBar(
+                    item: current,
+                    index: index,
+                    isCaptionWhole: captionBinding(for: current.id),
+                    thumbnails: thumbnails,
+                    page: pages.page(showing: index),
+                    offers: offered,
+                    metrics: metrics,
+                    events: events
+                ) { page in
+                    MediaViewerLook.tapThumbnail(page, of: pages, selection: selection, events: events, moves: &moves)
+                }
+                .motionTransition(.opacity)
             }
         }
         .motion(.standard, value: showsChrome)
+        .haptic(.selection, trigger: moves)
         // Under the status bar and the home indicator too, so the presenter's background never shows as a band.
         .surface(.background, extendingInto: .all)
         .viewAccessibility(MediaViewerLook.accessibility) { (_: MediaViewerLook.Action) in
@@ -136,6 +160,16 @@ public struct MediaViewer<Video: View>: View {
         }
         .onChange(of: index) { _, index in
             events.page(index: index)
+        }
+    }
+
+    /// Whether the caption of the item `id` shows whole, as its "Read more" and "Read less" turn it: its own, so the
+    /// next item's caption starts cut.
+    private func captionBinding(for id: MediaViewerItem.ID) -> Binding<Bool> {
+        Binding {
+            captions.isWhole(id)
+        } set: { isWhole in
+            captions.set(isWhole, for: id)
         }
     }
 }
@@ -157,6 +191,14 @@ extension MediaViewer where Video == EmptyView {
         onDismiss: @escaping () -> Void
     ) {
         self.init(items, selection: selection, actions: actions, onDismiss: onDismiss) { _ in EmptyView() }
+    }
+
+    /// A gallery's pictures full screen: each a photo, a video's frame among them, with their small pictures in the
+    /// bottom bar to jump to one, as the gallery has under its pages, the one showing ringed. ``ProductGallery`` and
+    /// ``ReviewRow`` open their pictures in it.
+    init(gallery items: [GalleryItem], selection: Binding<Int>, onDismiss: @escaping () -> Void) {
+        self.init(items.map { MediaViewerItem($0) }, selection: selection, onDismiss: onDismiss)
+        showsThumbnails = true
     }
 }
 
@@ -227,25 +269,38 @@ private struct MediaViewerTopBar: View {
     }
 }
 
-/// The viewer's bottom bar: the item's caption, then the app's actions offered on it.
+/// The viewer's bottom bar: the item's caption, a gallery's small pictures, then the app's actions offered on it.
 private struct MediaViewerBottomBar: View {
     let item: MediaViewerItem
     let index: Int
-    let actions: [MediaViewerAction]
+    /// Whether the caption shows whole: the viewer keeps it for each item.
+    let isCaptionWhole: Binding<Bool>
+    /// The pages' small pictures, in a gallery's viewer; none in any other.
+    let thumbnails: [GalleryItem]
+    /// The page showing, which its small picture rings.
+    let page: Int
+    let offers: [MediaViewerOffer]
     let metrics: MediaViewerMetrics
     let events: MediaViewerEvents
+    /// Jumps to the page of a small picture a person tapped.
+    let jump: (Int) -> Void
+
+    @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
         VStack(alignment: .leading, spacing: metrics.spacing) {
             if let caption = item.caption {
-                ExpandableText(caption)
+                ExpandableText(caption, isExpanded: isCaptionWhole)
             }
-            if !actions.isEmpty {
+            if !thumbnails.isEmpty {
+                let strip = ThumbnailStripMetrics(theme.components.thumbnailStrip, in: theme)
+                ThumbnailRow(items: thumbnails, selection: page, side: strip.side, spacing: strip.spacing, open: jump)
+            }
+            if !offers.isEmpty {
                 HStack(spacing: metrics.spacing) {
-                    ForEach(actions.indices, id: \.self) { position in
-                        let action = actions[position]
-                        IconButton(action.title, systemImage: action.systemImage, role: action.role) {
-                            MediaViewerLook.tap(action, index: index, events: events)
+                    ForEach(offers) { offer in
+                        IconButton(offer.action.title, systemImage: offer.action.systemImage, role: offer.action.role) {
+                            MediaViewerLook.tap(offer.action, index: index, events: events)
                         }
                         .frame(maxWidth: .infinity)
                     }

@@ -16,15 +16,17 @@ enum MatchBreakdownLook {
         Counts(matching: criteria.count(where: { $0.match == .matches }), total: criteria.count)
     }
 
-    /// "7 of 9 match": the header's count.
+    /// "7 of 9 match", or "1 of 9 matches": the header's count, whose words agree with how many match, in each
+    /// language's form for one and for several.
     static func countWords(_ counts: Counts) -> LocalizedStringResource {
         LocalizedStringResource(
             "\(counts.matching) of \(counts.total) match",
             bundle: #bundle,
             comment: """
                 Under the title of a breakdown of how well something matches what a person asked for, such as a \
-                profile against their partner preferences: how many of the criteria match, then how many there are. \
-                Use %1$lld and %2$lld to change their order.
+                profile against their partner preferences: how many of the criteria match, then how many there are, \
+                such as 7 of 9 match. Translators may put the numbers in the order the language reads them. The one \
+                form is for a single criterion that matches.
                 """
         )
     }

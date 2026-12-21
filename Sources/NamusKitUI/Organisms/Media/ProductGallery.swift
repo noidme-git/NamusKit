@@ -6,8 +6,9 @@ import SwiftUI
 ///
 /// The app gives the pictures, as ``GalleryItem``s, and the index of the one showing, which moves both ways: a swipe,
 /// a tap on the indicator or on a small picture changes it, and the app may set it. A tap on a photo shows the
-/// pictures full screen in a ``MediaViewer``, from that one, to zoom into and swipe between, and its X button, a swipe
-/// down or VoiceOver's escape closes it; the page shown full screen is the one showing after. A tap on a video asks the
+/// pictures full screen in a ``MediaViewer``, from that one, to zoom into and swipe between, with their small pictures
+/// under them to jump to one, and its X button, a swipe down or VoiceOver's escape closes it; the page shown full
+/// screen is the one showing after. A tap on a video asks the
 /// app to play it, through `onPlayVideo`; without it, a video's frame shows full screen as a photo does. Full screen
 /// plays nothing, even given `onPlayVideo`: a video swiped to there shows as its frame. A hidden video, one the person
 /// may not see yet, opens full screen with its lock, as a hidden photo does, never asking the app to play it. With one
@@ -38,7 +39,8 @@ import SwiftUI
 ///
 /// It writes to the log under "ui.product-gallery": at info a small picture tapped and a video a person asked to play,
 /// with their index; at notice the photos shown full screen, with the index, and closed again. Its pages, indicator,
-/// pictures and zoom write their own. Never a picture's identifier or what it shows.
+/// pictures and zoom write their own, and the viewer full screen its small pictures tapped. Never a picture's
+/// identifier or what it shows.
 ///
 /// Don't use it for photos in a conversation, which open one at a time: that's ``MediaThumbnail``. Don't use it for a
 /// person's profile photos, which may be hidden until allowed.
@@ -98,7 +100,7 @@ public struct ProductGallery: View {
         .presentsFullScreen(isPresented: $isFullScreen) {
             events.fullScreenDismissed()
         } content: {
-            MediaViewer(items.map { MediaViewerItem($0) }, selection: selection) {
+            MediaViewer(gallery: items, selection: selection) {
                 isFullScreen = false
             }
         }

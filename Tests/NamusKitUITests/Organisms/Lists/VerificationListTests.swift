@@ -110,6 +110,23 @@ struct VerificationListTests {
         #expect(!AppliedAccessibilityReading.values(in: verifiedOnly).contains { !$0.inputLabels.isEmpty })
     }
 
+    /// A row that acts was a button VoiceOver activated by the system's own action: the tests couldn't reach it.
+    @Test("Drawn, activating a row that acts starts its check as a tap does, with its kind; the others don't act")
+    func activation() throws {
+        let log = ComponentLog()
+        var started: [VerificationKind] = []
+        let drawn = DrawnAccessibility(Self.list { started.append($0) }.log(log.log))
+        for names: [String?] in [["Phone number", "Verify"], ["Email", "Try Again"]] {
+            try drawn.activate { AccessibilityWords($0).inputLabels == names }
+        }
+        #expect(started == [.phone, .email])
+        #expect(log.written.filter { $0.level == .info } == [
+            Written(.info, "verifyTapped kind=phone"),
+            Written(.info, "verifyTapped kind=email")
+        ])
+        #expect(drawn.applied.count { $0.activation != nil } == 2, "a check verified or in review has nothing to do")
+    }
+
     @Test(
         "The list draws whole in every theme, from the leading edge in either direction",
         arguments: Theme.Family.allCases, ComponentDirection.directions
