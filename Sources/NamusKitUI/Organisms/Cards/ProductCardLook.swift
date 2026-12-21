@@ -3,8 +3,8 @@ import SwiftUI
 
 /// What a product card offers, what VoiceOver hears of it, what its actions do, and its words.
 ///
-/// Pure value code but ``open(_:events:onOpen:)``, ``perform(_:from:with:events:)`` and ``saved(_:events:)``, which
-/// write what a person does to the log.
+/// Pure value code but ``open(_:events:onOpen:)``, ``perform(_:from:with:events:)``, ``run(menuItem:in:events:)`` and
+/// ``saved(_:events:)``, which write what a person does to the log.
 enum ProductCardLook {
     /// The control size of the plus button that puts the product in the cart, which its room on the card follows.
     static let addButtonSize = ControlSize.small
@@ -21,6 +21,15 @@ enum ProductCardLook {
         case explain
         /// Load the photo again once it failed: VoiceOver's "Try Again", as on every control a photo is drawn in.
         case retry
+    }
+
+    /// What the card's menu and VoiceOver's actions run: one of the card's own actions, or one of the app's menu items,
+    /// by its identifier.
+    enum Choice: Hashable, Sendable {
+        /// One of the card's own actions.
+        case own(Action)
+        /// The app's menu item with this identifier.
+        case menuItem(MenuAction.ID)
     }
 
     /// How a person chose an action: the card's own toggle or button, its menu, or VoiceOver's actions.
@@ -75,12 +84,18 @@ enum ProductCardLook {
 
     /// What VoiceOver hears of the card besides its words, which its button reads, its photo's among them: "Saved" as
     /// its value while the product `isSaved`, and the `offers` as actions by name, then "Try Again" once the photo, as
-    /// `photo` reads it, failed to load.
-    static func accessibility(offers: [Action], isSaved: Bool?, photo: LoadedImageReading? = nil) -> ViewAccessibility {
+    /// `photo` reads it, failed to load, then the app's `menuItems` by their titles.
+    static func accessibility(
+        offers: [Action],
+        isSaved: Bool?,
+        photo: LoadedImageReading? = nil,
+        menuItems: [MenuAction] = []
+    ) -> ViewAccessibility {
         ViewAccessibility(
             value: isSaved == true ? .kit(saved) : nil,
-            actions: offers.map { ViewAccessibility.NamedAction(.kit(name(of: $0)), runs: $0) }
-                + (photo?.actions(retry: Action.retry) ?? [])
+            actions: offers.map { ViewAccessibility.NamedAction(.kit(name(of: $0)), runs: Choice.own($0)) }
+                + (photo?.actions(retry: Choice.own(.retry)) ?? [])
+                + menuItems.map { ViewAccessibility.NamedAction(.given($0.title), runs: Choice.menuItem($0.id)) }
         )
     }
 
@@ -163,6 +178,15 @@ enum ProductCardLook {
             handlers.onRetry?()
             return nil
         }
+    }
+
+    /// Runs the app's item with the identifier `id`, written to `events` first by its place in `menuItems`; nothing
+    /// where the menu no longer holds it, so a menu whose items changed never runs one in place of another.
+    @MainActor
+    static func run(menuItem id: MenuAction.ID, in menuItems: [MenuAction], events: ProductCardEvents) {
+        guard let index = menuItems.firstIndex(where: { $0.id == id }) else { return }
+        events.menuItemChosen(index: index)
+        menuItems[index].perform()
     }
 
     /// `isSaved`, as the save toggle on the card changes it: each change a person makes is written to `events` before
@@ -250,7 +274,8 @@ enum ProductCardLook {
 
 /// What a product card writes to the log, under "ui.product-card": that it appeared, with the product's identifier
 /// redacted, a person opening it, saving or unsaving it, adding it to the cart, and asking why it shows, with how they
-/// chose to. Never the product's name, its price or its identifier as it is.
+/// chose to, and choosing one of the app's menu items, by its place in the menu. Never the product's name, its price,
+/// its identifier as it is or an item's words.
 struct ProductCardEvents {
     private let log: Log
 
@@ -285,6 +310,11 @@ struct ProductCardEvents {
     /// A person asked why the sponsored product shows, from `source`.
     func explainTapped(source: ProductCardLook.Source) {
         log.info("explainTapped source=\(public: source.rawValue)")
+    }
+
+    /// A person chose the app's menu item at `index` in the card's menu, or among VoiceOver's actions.
+    func menuItemChosen(index: Int) {
+        log.info("menuItemChosen index=\(index)")
     }
 }
 

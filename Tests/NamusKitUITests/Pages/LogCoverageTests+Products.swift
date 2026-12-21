@@ -3,9 +3,9 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension LogCoverageTests {
-    /// Draws a ``ProductCard`` for a product named and identified with the app's text, then opens, saves, adds and
-    /// asks why it shows through the seams its button, its heart, its plus button, its menu and VoiceOver's actions
-    /// call, and returns what it writes.
+    /// Draws a ``ProductCard`` for a product named and identified with the app's text, then opens, saves, adds, asks
+    /// why it shows and chooses one of the app's items through the seams its button, its heart, its plus button, its
+    /// menu and VoiceOver's actions call, and returns what it writes.
     static func driveProductCard(_ log: Log) -> [Written] {
         let product = ProductSummary(
             id: appText,
@@ -25,13 +25,16 @@ extension LogCoverageTests {
         ProductCardLook.perform(.add, from: .control, with: .init(onAdd: {}), events: events)
         ProductCardLook.perform(.unsave, from: .menu, with: .init(isSaved: isSaved.binding), events: events)
         ProductCardLook.perform(.explain, from: .accessibility, with: .init(onExplain: {}), events: events)
+        let items = [MenuAction(id: appText, String(appText)) {}]
+        ProductCardLook.run(menuItem: appText, in: items, events: events)
         return [
             Written(.debug, "appeared item=<redacted>"),
             Written(.info, "opened item=<redacted>"),
             Written(.info, "saveToggled isOn=true source=control"),
             Written(.info, "quickAdded source=control"),
             Written(.info, "saveToggled isOn=false source=menu"),
-            Written(.info, "explainTapped source=accessibility")
+            Written(.info, "explainTapped source=accessibility"),
+            Written(.info, "menuItemChosen index=0")
         ]
     }
 

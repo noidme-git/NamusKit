@@ -1,0 +1,62 @@
+import SwiftUI
+
+/// The colours a product comes in, on its card: a swatch for each, up to `maximum`, and a count of the rest, read by
+/// VoiceOver as how many there are.
+///
+/// - Used by: ``ProductCard``.
+struct ProductCardSwatches: View {
+    /// The product's colours, each once, in the app's order.
+    let fills: [SwatchFill]
+    /// How many show before the rest are counted.
+    let maximum: Int
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        let row = ProductCardLook.swatchRow(count: fills.count, maximum: maximum)
+        if !fills.isEmpty {
+            HStack(spacing: theme.spacing.xxSmall) {
+                ForEach(fills.prefix(row.shown), id: \.self) { fill in
+                    FilledSwatch(fill: fill)
+                }
+                if row.more > 0 {
+                    Text(KitWords.overflow(row.more))
+                        .textRole(.caption)
+                }
+            }
+            .controlSize(.mini)
+            .viewAccessibility(.reading(.kit(ProductCardLook.colours(fills.count))))
+        }
+    }
+}
+
+/// The heart on a product's card that saves the product: on a floating control's surface over a tile's photo, or as it
+/// is beside a list card's words. VoiceOver skips it, as the card offers saving among its actions.
+///
+/// - Used by: ``ProductCard``.
+struct ProductCardSaveToggle: View {
+    /// Whether the product is saved, as the card writes a person's change of it.
+    let isOn: Binding<Bool>
+    /// The symbol's tone while the product is saved.
+    let tone: Tone
+    /// Whether it floats over the photo, on a surface of its own.
+    let isFloating: Bool
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        let toggle = Toggle(isOn: isOn) {
+            Text(ProductCardLook.save)
+        }
+        .toggleStyle(.symbol(ProductCardLook.saveSymbol, tone: tone))
+        if isFloating {
+            toggle
+                .padding(theme.spacing.xxSmall)
+                .surface(.floatingControl, in: Circle())
+                .viewAccessibility(.hidden)
+        } else {
+            toggle
+                .viewAccessibility(.hidden)
+        }
+    }
+}

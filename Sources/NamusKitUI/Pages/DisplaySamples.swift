@@ -29,6 +29,7 @@ enum DisplaySample: String, CaseIterable {
     case productCardCompact
     case productCardSoldOut
     case productCardLoading
+    case productCardAccessory
     case promotionTile
     case promotionTileApplied
     case promotionTileUnavailable
@@ -76,6 +77,11 @@ struct DisplaySampleView: View {
         isSponsored: true,
         swatches: [.color(.indigo), .color(.red), .color(.green), .color(.black), .color(.white), .color(.gray)]
     )
+    /// The app's two items in a product card's menu, after the card's own.
+    static let productMenuItems = [
+        MenuAction(id: "similar", String("More like this"), systemImage: "square.grid.2x2") {},
+        MenuAction(id: "hide", String("Not interested"), systemImage: "eye.slash") {}
+    ]
     /// The same shirt, not sponsored and sold out.
     static var soldOut: ProductSummary {
         var product = product
@@ -233,6 +239,10 @@ struct DisplaySampleView: View {
             ProductCard(Self.product) {}
                 .skeleton(true)
                 .frame(width: Self.cardWidth)
+        case .productCardAccessory:
+            ProductCardAccessorySample()
+                .frame(width: Self.cardWidth)
+                .imageLoader(loader)
         case .promotionTile:
             PromotionTile(
                 Text(verbatim: "Card offers"),
@@ -313,6 +323,29 @@ private struct ProductCardSample: View {
             onAdd: { isInCart = true },
             onExplainSponsored: {},
             onOpen: {}
+        )
+    }
+}
+
+/// A product's card with the app's compare toggle under its words and two items of the app's in its menu, the toggle
+/// changing as an app's state would.
+private struct ProductCardAccessorySample: View {
+    @State private var isCompared = false
+
+    var body: some View {
+        ProductCard(
+            DisplaySampleView.product,
+            isSaved: .constant(false),
+            onAdd: {},
+            onExplainSponsored: {},
+            menuItems: DisplaySampleView.productMenuItems,
+            onOpen: {},
+            accessory: {
+                Toggle(isOn: $isCompared) {
+                    Text(verbatim: "Compare")
+                }
+                .toggleStyle(.selectionMark)
+            }
         )
     }
 }

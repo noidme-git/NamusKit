@@ -307,6 +307,9 @@ extension AccessibilityCoverageTests {
             productCard(offers: [.unsave], isSaved: true)
         case .productCardLoading:
             .element(SkeletonAccessibility(isLoading: true).loading ?? .hidden)
+        case .productCardAccessory:
+            // The app's compare toggle reads after the card, as its own element.
+            productCard(offers: [.save, .add, .explain], isSaved: false, menuItems: DisplaySampleView.productMenuItems)
         case .promotionTile, .promotionTileApplied, .promotionTileUnavailable:
             // The system reads a card button by its content, the words in the order drawn, "dimmed" while disabled.
             .control(name: nil, target: ButtonChromeLook.labelAccessibility)
