@@ -3,16 +3,20 @@ import SwiftUI
 /// What a cart row does while a person chooses lines: in the cart, with its checkbox, such as to buy some of them now,
 /// or among an order's lines, such as the ones to return or to cancel.
 extension CartRowLook {
-    /// What VoiceOver hears of the checkbox in the cart: the line's `title`, as a toggle, selected while the line is
-    /// chosen, the first of the row's controls, read after its words; activating it turns the line to the other, as
-    /// a tap does. Voice Control answers to the title too.
+    /// What activating the checkbox in the cart runs, as a tap does.
+    enum MarkAction: Hashable, Sendable {
+        /// Turn the checkbox over: choose the line, or unchoose it.
+        case toggle
+    }
+
+    /// What VoiceOver hears of the checkbox in the cart: a toggle named by the line's `title`, selected while the line
+    /// is chosen, the first of the row's controls, read after its words. Activating it runs ``MarkAction/toggle``, as a
+    /// tap does, which turns over what the app holds when it runs. Voice Control answers to the title too.
     static func markAccessibility(title: Text, isSelected: Bool) -> ViewAccessibility {
-        ViewAccessibility(
-            label: .words(.given(title)),
-            traits: isSelected ? [.isToggle, .isSelected] : .isToggle,
-            activation: ViewAccessibility.ActionValue(!isSelected),
-            sortPriority: 1
-        )
+        var accessibility = ViewAccessibility.toggle(isOn: isSelected, label: .words(.given(title)))
+        accessibility.activation = ViewAccessibility.ActionValue(MarkAction.toggle)
+        accessibility.sortPriority = 1
+        return accessibility
     }
 
     /// `isSelected`, as a tap on the row or VoiceOver's activation changes it: each change a person makes is written
@@ -38,30 +42,34 @@ extension CartRowLook {
 struct CartRowMark: View {
     /// The line's title, which names the checkbox.
     let title: Text
-    /// Whether the line is chosen.
-    let isSelected: Bool
-    /// What a tap, or VoiceOver's activation, does: chooses the line or unchooses it, as the value says.
-    let choose: (Bool) -> Void
+    /// Whether the line is chosen: the app's, which a tap or VoiceOver's activation turns over.
+    @Binding var isSelected: Bool
+    /// The line's identifier, which the log writes redacted.
+    let lineID: String
+    /// What the row writes to.
+    let events: CartRowEvents
 
     /// How many times a person turned it, which plays the haptic.
     @State private var turns = 0
 
     var body: some View {
+        let accessibility = CartRowLook.markAccessibility(title: title, isSelected: isSelected)
         Button {
-            turn(to: !isSelected)
+            toggle()
         } label: {
             SelectionMark(isSelected: isSelected, style: .multiple)
         }
         .buttonStyle(MarkButtonStyle())
-        .viewAccessibility(CartRowLook.markAccessibility(title: title, isSelected: isSelected)) { (isOn: Bool) in
-            turn(to: isOn)
+        .viewAccessibility(accessibility) { (_: CartRowLook.MarkAction) in
+            toggle()
         }
         .haptic(.selection, trigger: turns)
     }
 
-    /// Chooses the line or unchooses it, as `isOn` says, for a person's tap or activation.
-    private func turn(to isOn: Bool) {
+    /// What a person's tap or activation does: chooses the line where the app holds it unchosen now, and unchooses it
+    /// otherwise, written first.
+    private func toggle() {
         turns += 1
-        choose(isOn)
+        CartRowLook.choose(!isSelected, id: lineID, events: events, isSelected: $isSelected)
     }
 }

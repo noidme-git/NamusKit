@@ -299,9 +299,7 @@ public struct CartRow: View {
     private func leading(metrics: CartRowMetrics, events: CartRowEvents) -> some View {
         HStack(spacing: metrics.padding) {
             if let isSelected = placement.isSelected {
-                CartRowMark(title: line.title, isSelected: isSelected.wrappedValue) { isOn in
-                    CartRowLook.choose(isOn, id: line.id, events: events, isSelected: isSelected)
-                }
+                CartRowMark(title: line.title, isSelected: isSelected, lineID: line.id, events: events)
             }
             photo(metrics: metrics)
         }

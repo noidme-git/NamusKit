@@ -20,25 +20,27 @@ extension CartRowTests {
         #expect(unticked.traits == .isToggle)
         #expect(ticked.traits == [.isToggle, .isSelected])
         #expect(unticked.activation != nil, "activating it chooses the line, as a tap does")
+        #expect(unticked.activation == ticked.activation, "one action, which turns over what the app holds then")
         #expect(AppliedAccessibilityReading.values(in: Self.marked(.constant(false))).contains(unticked))
         #expect(AppliedAccessibilityReading.values(in: Self.marked(.constant(true))).contains(ticked))
     }
 
-    /// Each drawn from where it starts: the app's binding here isn't state the drawing watches.
-    @Test(
-        "Activating the checkbox chooses the line or unchooses it, written at info with the line redacted",
-        arguments: [false, true]
-    )
-    func markChooses(isChosen: Bool) throws {
+    /// Twice on one drawing, as a second activation can come before the row draws again: each turns over what the app
+    /// holds when it runs, never what the row last drew.
+    @Test("Activating the checkbox chooses the line, then unchooses it, each written at info with the line redacted")
+    func markChooses() throws {
         let log = ComponentLog()
-        let isSelected = HeldValue(isChosen)
+        let isSelected = HeldValue(false)
         let drawn = DrawnAccessibility(Self.marked(isSelected.binding).log(log.log))
         try drawn.activate { $0.traits.contains(.isToggle) }
-        #expect(isSelected.value == !isChosen)
+        #expect(isSelected.value, "chosen")
+        try drawn.activate { $0.traits.contains(.isToggle) }
+        #expect(!isSelected.value, "unchosen")
         let own = log.sink.entries.filter { $0.category == CartRowEvents.category }.map(Written.init)
         #expect(own == [
             Written(.debug, "priceChangedShown direction=down"),
-            Written(.info, "chosen isOn=\(!isChosen) item=<redacted>")
+            Written(.info, "chosen isOn=true item=<redacted>"),
+            Written(.info, "chosen isOn=false item=<redacted>")
         ])
         #expect(!log.written.contains { $0.message.contains("Cotton") || $0.message.contains("line-1") })
     }
