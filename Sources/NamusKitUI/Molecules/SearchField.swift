@@ -206,7 +206,11 @@ public struct SearchField: View {
             }
             .viewAccessibility(SearchFieldLook.fieldAccessibility)
             .overlay(alignment: .leading) {
-                SearchFieldRotatingPrompt(rotation: rotation, isShown: text.wrappedValue.isEmpty, isFocused: isFocused)
+                SearchFieldRotatingPrompt(
+                    rotation: rotation,
+                    isShown: text.wrappedValue.isEmpty,
+                    isFocused: isFocused.wrappedValue
+                )
             }
             trailing(tokens: tokens)
             SearchFieldAccessories(accessories: accessories, placement: .inside)
