@@ -50,7 +50,10 @@ import SwiftUI
 ///
 /// A score out of a number, such as an average rating out of 5, reads ``Reading/outOf(_:)``: inside the ring it shows
 /// "4.3" where the app gives no value label of its own, and VoiceOver reads "4.3 out of 5" in place of a percentage.
-/// The score is the gauge's share of that number, to one decimal and rounded down, so it reads 5 only when it's full.
+/// The score is the gauge's share of that number, so give the gauge a range from 0 to the number, `in: 0...5`: on a
+/// range that starts anywhere else, such as a scale from 1 to 5, it reads short of the value. It's written as a
+/// ``RatingIndicator`` writes an average, to the nearest tenth with one decimal, "4.3" or "5.0", so a ring and a
+/// rating of the same average say the same.
 ///
 /// ```swift
 /// Gauge(value: rating.average, in: 0...5) {
@@ -80,34 +83,31 @@ public struct RingGaugeStyle: GaugeStyle {
     public enum Reading: Sendable, Hashable {
         /// A whole percentage, rounded down, read as "86 percent"; inside the ring, the app's value label.
         case percent
-        /// A score out of `maximum`, such as a rating out of 5: the gauge's share of it, to one decimal and rounded
-        /// down, shown as "4.3" where the app gives no value label, and read as "4.3 out of 5".
+        /// A score out of `maximum`, such as a rating out of 5: the gauge's share of it, so the gauge's range runs from
+        /// 0 to `maximum`. It's written as a rating indicator writes an average, to the nearest tenth with one
+        /// decimal: shown as "4.3" where the app gives no value label, and read as "4.3 out of 5".
         case outOf(Int)
 
         /// The score shown for a gauge filled to `fraction`, or `nil` for a percentage, which shows the app's label.
         func shownText(fraction: Double) -> Text? {
             guard case .outOf(let maximum) = self else { return nil }
-            return Text(Self.score(fraction, of: maximum), format: Self.scoreStyle)
+            return Text(Self.score(fraction, of: maximum), format: RatingIndicatorLook.averageStyle)
         }
 
         /// What VoiceOver hears of a gauge filled to `fraction`: a whole percentage, or "4.3 out of 5".
         func spokenValue(fraction: Double) -> ViewAccessibility.Words {
             guard case .outOf(let maximum) = self else { return PercentReading.spokenValue(fraction) }
+            let score = Self.score(fraction, of: maximum)
             return .kit(LocalizedStringResource(
-                "\(Self.score(fraction, of: maximum), format: Self.scoreStyle) out of \(maximum, format: .number)",
+                "\(score, format: RatingIndicatorLook.averageStyle) out of \(maximum, format: .number)",
                 bundle: #bundle,
                 comment: "VoiceOver's reading of a score shown in a ring, then the most it can be: 4.3 out of 5."
             ))
         }
 
-        /// How a score is written: to one decimal, with none where it's whole, as 4.3 or 5.
-        static let scoreStyle = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...1))
-
-        /// `fraction`, kept within 0 to 1, of `maximum`, rounded down to one decimal, so a score reads the most only
-        /// when it's full. It allows for floating-point error as a percentage does, so 0.86 of 5 is 4.3.
+        /// `fraction`, kept within 0 to 1, of `maximum`: the gauge's value, where its range runs from 0 to `maximum`.
         static func score(_ fraction: Double, of maximum: Int) -> Double {
-            let tenths = (GaugeLook.fraction(fraction) * Double(max(maximum, 0)) * 10 + PercentReading.percentTolerance)
-            return tenths.rounded(.down) / 10
+            GaugeLook.fraction(fraction) * Double(max(maximum, 0))
         }
     }
 
