@@ -43,7 +43,11 @@ extension CartRowTests {
                 price: Price(amount: 499, currencyCode: "INR"),
                 isAttached: true
             ),
-            CartLine.AddOn(id: "wrap", title: Text(verbatim: "Gift wrap"), price: Price(amount: 49, currencyCode: "INR")),
+            CartLine.AddOn(
+                id: "wrap",
+                title: Text(verbatim: "Gift wrap"),
+                price: Price(amount: 49, currencyCode: "INR")
+            ),
             CartLine.AddOn(
                 id: "warranty",
                 title: Text(verbatim: "Extended warranty"),
@@ -64,7 +68,8 @@ extension CartRowTests {
 
     /// `line` in the cart, where `removals` removes its add-ons, as wide as a phone's row.
     static func removing(_ line: CartLine, through removals: AddOnRemovals) -> some View {
-        CartRow(line, quantity: .constant(1), onRemoveAddOn: { await removals.remove($0) }) {}.frame(width: 360)
+        CartRow(line, quantity: .constant(1), onRemoveAddOn: { await removals.remove($0) }, onRemove: {})
+            .frame(width: 360)
     }
 
     // MARK: - Add-ons (X50)
@@ -94,7 +99,7 @@ extension CartRowTests {
         #expect(values.filter(\.isControl).count == plain.filter(\.isControl).count + 2, "two more buttons")
     }
 
-    @Test("Without the app's removal, or saved, in a summary or chosen, add-ons only say what they are, among the words")
+    @Test("Without the app's removal, saved, in a summary or chosen, add-ons only say what they are, among the words")
     func addOnsReadOnly() throws {
         let plain = AppliedAccessibilityReading.values(in: Self.inCart(Self.detailed))
         let attached = AppliedAccessibilityReading.values(in: Self.inCart(Self.withAddOns))
@@ -184,9 +189,23 @@ extension CartRowTests {
         let addOns = Self.withAddOns.addOns
         #expect(!CartRowLook.removeAddOn("wrap", in: addOns, lineID: "line-1", removing: [], events: events))
         #expect(!CartRowLook.removeAddOn("gone", in: addOns, lineID: "line-1", removing: [], events: events))
-        #expect(!CartRowLook.removeAddOn("install", in: addOns, lineID: "line-1", removing: ["install"], events: events))
+        let again = CartRowLook.removeAddOn(
+            "install",
+            in: addOns,
+            lineID: "line-1",
+            removing: ["install"],
+            events: events
+        )
+        #expect(!again)
         #expect(log.written.isEmpty)
-        #expect(CartRowLook.removeAddOn("install", in: addOns, lineID: "line-1", removing: ["warranty"], events: events))
+        let another = CartRowLook.removeAddOn(
+            "install",
+            in: addOns,
+            lineID: "line-1",
+            removing: ["warranty"],
+            events: events
+        )
+        #expect(another)
         #expect(log.written == [Written(.info, "addOnRemoved index=0 item=<redacted>")])
     }
 
@@ -197,7 +216,7 @@ extension CartRowTests {
     func addOnScripts(sample: ScriptSample) throws {
         for textSize in ScriptRenderingTests.textSizes {
             try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
-                CartRow(Self.addOnSaying(title), quantity: .constant(1), onRemoveAddOn: { _ in }) {}
+                CartRow(Self.addOnSaying(title), quantity: .constant(1), onRemoveAddOn: { _ in }, onRemove: {})
             }
         }
     }
@@ -208,7 +227,7 @@ extension CartRowTests {
     )
     func addOnsDraw(family: Theme.Family, direction: LayoutDirection) throws {
         let rows = VStack(spacing: 8) {
-            CartRow(Self.withAddOns, quantity: .constant(1), onRemoveAddOn: { _ in }) {}
+            CartRow(Self.withAddOns, quantity: .constant(1), onRemoveAddOn: { _ in }, onRemove: {})
             CartRow(summary: Self.withAddOns, quantity: 1)
         }
         .padding(20)

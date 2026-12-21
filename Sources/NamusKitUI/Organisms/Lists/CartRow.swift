@@ -14,29 +14,27 @@ import SwiftUI
 /// line's offers, after an offer's symbol, in the success tone; the stock in words unless it's in stock; and, where the
 /// app gives what the line cost when it was added, the change from it, "Price dropped from ₹599" or "Price went up from
 /// ₹399", each price for one of the product, as ``CartLine`` says; the extras the person attached, such as
-/// installation, each indented with what it costs; and last, what stops the line being ordered as it
-/// is, such as an address it can't be delivered to, in the app's words, after a warning's symbol, in the warning tone.
-/// In the cart a
+/// installation, each indented with what it costs; and last, what stops the line being ordered as it is, such as an
+/// address it can't be delivered to, in the app's words, after a warning's symbol, in the warning tone. In the cart a
 /// ``QuantityStepper`` sets how many, from one to the line's limit or the stock left, whose trash removes the line at
 /// one; a line that can't be bought shows no stepper. The app keeps its quantity within that range: one above it, as
 /// when the stock falls, shows as the app holds it, with the plus disabled, so the person can bring it down. Once the
 /// quantity is at the line's limit, or the app holds it above, the app's words about that limit, such as "Up to 4 per
-/// order", show under the controls, where the app gives them. Saved for
-/// later, "Move to cart" takes the stepper's place while it can be bought. "Save for later", where the app offers it,
-/// and "Remove" follow, then, in the cart, the app's own actions, such as "Buy this now", in its order. Where the app
-/// removes extras in the cart, each extra is a row of its own under the words, with a "Remove" that waits, a spinner
-/// in its word's place, while the app removes it. An extra the person didn't attach never shows. Where the app lets people choose lines in the cart, such as to buy some of them now, a checkbox
-/// beside the photo, at the row's leading edge, chooses the line or unchooses it, and the stepper and the buttons go on
-/// working. Where the app lets people change a line's options in the cart, such as its colour or its size, the options
-/// show as a chip with a chevron after the row's words, which tells the app to show the choices; a line that can't be
-/// bought keeps it, so people can choose options in stock. Choosing the lines of an order, the row has a checkbox at
-/// its leading edge, and a tap anywhere
-/// on it chooses the line or unchooses it, as ``SwiftUI/View/selectableRow(isSelecting:isSelected:)`` does; it shows
-/// nothing about buying the line: no stepper, no buttons, no delivery, no offers, no stock, no change of price and
-/// nothing that stops it being ordered. Its marks and who provides it still show. A line that can't be
-/// chosen shows the app's reason under its words, such as "Return window closed on 3 Dec", and no checkbox. In a
-/// summary, the row says "Quantity" and how many the order holds, as the app gives it, before the price, and has no
-/// stepper, no checkbox, no chip and no buttons.
+/// order", show under the controls, where the app gives them. Saved for later, "Move to cart" takes the stepper's place
+/// while it can be bought. "Save for later", where the app offers it, and "Remove" follow, then, in the cart, the app's
+/// own actions, such as "Buy this now", in its order. Where the app removes extras in the cart, each extra is a row of
+/// its own under the words, with a "Remove" that waits, a spinner in its word's place, while the app removes it. An
+/// extra the person didn't attach never shows. Where the app lets people choose lines in the cart, such as to buy some
+/// of them now, a checkbox beside the photo, at the row's leading edge, chooses the line or unchooses it, and the
+/// stepper and the buttons go on working. Where the app lets people change a line's options in the cart, such as its
+/// colour or its size, the options show as a chip with a chevron after the row's words, which tells the app to show the
+/// choices; a line that can't be bought keeps it, so people can choose options in stock. Choosing the lines of an
+/// order, the row has a checkbox at its leading edge, and a tap anywhere on it chooses the line or unchooses it, as
+/// ``SwiftUI/View/selectableRow(isSelecting:isSelected:)`` does; it shows nothing about buying the line: no stepper, no
+/// buttons, no delivery, no offers, no stock, no change of price and nothing that stops it being ordered. Its marks and
+/// who provides it still show. A line that can't be chosen shows the app's reason under its words, such as "Return
+/// window closed on 3 Dec", and no checkbox. In a summary, the row says "Quantity" and how many the order holds, as the
+/// app gives it, before the price, and has no stepper, no checkbox, no chip and no buttons.
 ///
 /// ```swift
 /// CartRow(line, quantity: $quantity, onSaveForLater: { cart.saveForLater(line) }, onRemove: { cart.remove(line) })
@@ -59,16 +57,16 @@ import SwiftUI
 ///   choosing, a tap anywhere on the row chooses the line or unchooses it.
 ///
 /// VoiceOver reads the row as a group: its words as one element, in the order drawn, the delivery read as it is and
-/// never counting down, then, in the cart, the checkbox where there is one, a toggle named by the line's title, selected
-/// while the line is chosen, then the options' chip where there is one, a button named by the options that says it
-/// changes them, then each extra's words and its "Remove", named by the extra, such as "Remove Installation", which
-/// says "In progress" while the app removes it, then the stepper, as its own adjustable element, then "Save for later"
-/// or "Move to cart", "Remove" and the app's actions, each a button of its own, which Voice Control answers to by name,
-/// then the limit note, where it shows, the app's words as one element: VoiceOver moves to it as it comes to show,
-/// once, since the kit can't speak the app's words, and never as a row appears with it. The photo is left out, since
-/// the name says what it is, unless it failed to load: then its "Couldn't load" button, which tries again, is read
-/// after the row's controls. While choosing, VoiceOver reads the row as one button, by its words, selected while the
-/// line is chosen, which activating chooses or unchooses; a line that can't be chosen reads as its words and the
+/// never counting down, then, in the cart, the checkbox where there is one, a toggle named by the line's title,
+/// selected while the line is chosen, then the options' chip where there is one, a button named by the options that
+/// says it changes them, then each extra's words and its "Remove", named by the extra, such as "Remove Installation",
+/// which says "In progress" while the app removes it, then the stepper, as its own adjustable element, then "Save for
+/// later" or "Move to cart", "Remove" and the app's actions, each a button of its own, which Voice Control answers to
+/// by name, then the limit note, where it shows, the app's words as one element: VoiceOver moves to it as it comes to
+/// show, once, since the kit can't speak the app's words, and never as a row appears with it. The photo is left out,
+/// since the name says what it is, unless it failed to load: then its "Couldn't load" button, which tries again, is
+/// read after the row's controls. While choosing, VoiceOver reads the row as one button, by its words, selected while
+/// the line is chosen, which activating chooses or unchooses; a line that can't be chosen reads as its words and the
 /// reason, one element. A summary reads as its words, one element, what stops the line being ordered last. The words
 /// wrap at every text size, the photo goes over the words at accessibility sizes, the buttons wrap onto the next line
 /// where they don't fit, and every part starts at the leading edge, so it mirrors in right-to-left languages. It looks

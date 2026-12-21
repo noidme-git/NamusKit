@@ -7,7 +7,10 @@ import Testing
 /// style, each its own element, which VoiceOver and Voice Control reach by its title, written by its place.
 extension CartRowTests {
     /// The app's two actions, buying the line now and sharing it, each noting its run in `ran`.
-    static func appActions(_ ran: HeldValue<[String]>, buyTitle: Text = Text(verbatim: "Buy this now")) -> [MenuAction] {
+    static func appActions(
+        _ ran: HeldValue<[String]>,
+        buyTitle: Text = Text(verbatim: "Buy this now")
+    ) -> [MenuAction] {
         [
             MenuAction(id: "buy", buyTitle) { ran.value.append("buy") },
             MenuAction(id: "share", Text(verbatim: "Share"), systemImage: "square.and.arrow.up") {
@@ -31,14 +34,16 @@ extension CartRowTests {
         let plain = AppliedAccessibilityReading.values(in: Self.inCart(Self.detailed, actions: []))
         #expect(values.filter(\.isControl).count == plain.filter(\.isControl).count + 2, "two buttons of their own")
         func index(of title: String) throws -> Int {
-            try #require(values.firstIndex { $0.activation != nil && AccessibilityWords($0).label == title }, "\(title)")
+            let found = values.firstIndex { $0.activation != nil && AccessibilityWords($0).label == title }
+            return try #require(found, "\(title)")
         }
         let stepper = try #require(values.firstIndex { $0.adjustment != nil })
         let buy = try index(of: "Buy this now")
         let share = try index(of: "Share")
         #expect(stepper < buy && buy < share, "after the stepper, in the app's order")
         #expect(AccessibilityWords(values[share]).inputLabels == ["Share"], "Voice Control answers to its title")
-        #expect(!values.flatMap(\.actions).contains { $0.name.spokenEnglish == "Buy this now" }, "not the words' action")
+        let named = values.flatMap(\.actions).map { $0.name.spokenEnglish }
+        #expect(!named.contains("Buy this now"), "not the words' action")
         #expect(ran.value.isEmpty, "drawing runs nothing")
     }
 

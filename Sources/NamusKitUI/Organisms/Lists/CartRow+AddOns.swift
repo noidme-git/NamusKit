@@ -37,9 +37,9 @@ extension CartRowLook {
         )
     }
 
-    /// Whether the removal of the extra `id` among the line's `addOns` starts, where it's attached and isn't among those
-    /// the app is `removing` already; one that starts is written to `events` by its place among the line's extras, the
-    /// line `lineID` redacted, never the extra's identifier.
+    /// Whether the removal of the extra `id` among the line's `addOns` starts, where it's attached and isn't among
+    /// those the app is `removing` already; one that starts is written to `events` by its place among the line's
+    /// extras, the line `lineID` redacted, never the extra's identifier.
     static func removeAddOn(
         _ id: CartLine.AddOn.ID,
         in addOns: [CartLine.AddOn],
