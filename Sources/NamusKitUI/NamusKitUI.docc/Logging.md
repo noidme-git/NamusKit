@@ -58,7 +58,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.autoplay` | `autoplaysWhenVisible(_:)` | `allowed` at debug, each time whether a video may play by itself changes: `isOn=true`, or `isOn=false` with why, `outOfView`, `settings` or `pausedByPerson`; never which setting holds it, or the video |
 | `ui.symbol-toggle` | ``SymbolToggleStyle`` | `toggled` when a person taps it, `changed` whenever its value changes |
 | `ui.qr-code` | ``QRCodeImage`` | `drawn`, `tooLong` when the string doesn't fit a code, `drawFailed`, once for each string; `copied` when someone copies it; never the string or its length |
-| `ui.selection-mark-toggle` | ``SelectionMarkToggleStyle`` | `toggled` when a person taps it, `changed` whenever its value changes |
+| `ui.selection-mark-toggle` | ``SelectionMarkToggleStyle`` | `toggled` when a person taps it, `changed` whenever its value changes, with `isMixed=true` while it stands for values some of which are on |
 | `ui.rating-picker` | ``RatingPicker`` | `valueChanged` at debug whenever the rating changes; `rated`, with the stars and how (`tap`, `drag`, `accessibility` or `keyboard`), and `cleared` when a person changes it |
 | `ui.page-indicator` | ``PageIndicator`` | `pageChanged` at debug whenever the page changes; `dotTapped` for a tap that steps a page toward it, `scrubbed` for a drag that ends on another page, or `adjusted` with `accessibility` or `keyboard`, with the page a person goes to |
 | `ui.step-progress` | ``StepProgress`` | `currentChanged` at debug, with the step's number and status, as the task moves on or fails, and as it's announced; `stepTapped`, with the number of a step a person goes back to |

@@ -122,6 +122,19 @@ struct SelectionMarkToggleMixedTests {
         #expect(applied().contains(SelectionMarkToggleLook.accessibility(isOn: true)))
     }
 
+    /// The haptic played on each change of the mark, so ticking one row under "Select all" played the row's haptic
+    /// and a second one as "Select all" turned mixed, in the same tap. A haptic can't be felt off a device, so the
+    /// check reads what the style triggers it on.
+    @Test("Its haptic plays for a person's own tap, never for a change the app makes, mixed or not")
+    func hapticFollowsThePerson() throws {
+        let path = "Molecules/Controls/SelectionMarkToggleStyle.swift"
+        let file = try #require(try KitSources.files(withExtension: "swift").first { $0.path == path })
+        let code = KitSources.code(of: file.text)
+        #expect(code.contains(".haptic(.selection, trigger: turns)"), "the person's turns trigger it")
+        #expect(!code.contains(".haptic(.selection, trigger: selection)"), "not the mark, which the app also moves")
+        #expect(!code.contains(".haptic(.selection, trigger: isOn)"), "nor the value, which the app also sets")
+    }
+
     @Test("Its log's change says when it turns mixed; on and off are written as before")
     func logsMixed() {
         let log = ComponentLog()

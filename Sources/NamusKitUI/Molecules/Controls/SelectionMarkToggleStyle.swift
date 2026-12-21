@@ -9,9 +9,10 @@ import SwiftUI
 /// beside it in the theme's body type and wraps over as many lines as it needs; at accessibility text sizes the mark
 /// sits above the label instead, as the system's own toggles stack. The label's words meet the row's top and bottom,
 /// so it keeps room above and below them for the marks Devanagari, Tamil and Telugu draw past a line's box, as
-/// ``TextMarkRoom`` keeps. A tap anywhere on the row turns it over, over at least ``HitArea/minimumSize``; each change
-/// plays the theme's selection haptic and moves in its quick motion, or fades where motion is reduced. Disabled, as
-/// `.disabled(true)` makes it, the mark and the label take the kit's disabled colour.
+/// ``TextMarkRoom`` keeps. A tap anywhere on the row turns it over, over at least ``HitArea/minimumSize``; each tap
+/// plays the theme's selection haptic, and a change the app makes plays none. Each change moves in the theme's quick
+/// motion, or fades where motion is reduced. Disabled, as `.disabled(true)` makes it, the mark and the label take the
+/// kit's disabled colour.
 ///
 /// ```swift
 /// @State private var sharesLocation = false
@@ -68,6 +69,9 @@ struct SelectionMarkToggle: View {
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @EnvironmentLog private var log
+    /// How many times a person turned it, which plays the haptic: a change the app makes, such as "Select all" turning
+    /// mixed as a person ticks one of its rows, plays none.
+    @State private var turns = 0
 
     var body: some View {
         let isOn = configuration.isOn
@@ -78,6 +82,7 @@ struct SelectionMarkToggle: View {
             stackedSpacing: theme.spacing.xSmall
         )
         Button {
+            turns += 1
             ToggleEvents(log: log, category: Self.category).toggle(configuration.$isOn)
         } label: {
             layout {
@@ -93,7 +98,7 @@ struct SelectionMarkToggle: View {
         }
         .buttonStyle(MarkButtonStyle())
         .viewAccessibility(SelectionMarkToggleLook.accessibility(isOn: isOn, isMixed: configuration.isMixed))
-        .haptic(.selection, trigger: selection)
+        .haptic(.selection, trigger: turns)
         .onChange(of: selection) { _, selection in
             ToggleEvents(log: log, category: Self.category)
                 .changed(isOn: selection == .selected, isMixed: selection == .mixed)
