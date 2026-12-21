@@ -102,7 +102,8 @@ own empty and failure content, or a bar saying it's offline over the content it 
 where something people asked for stands, such as a payment: done, failed, or pending until the app's server knows.
 A ``SignInStep`` says where a sign-in is, and a ``SignInRejection`` why the app refused a step. A ``CallPhase``
 says where a call is, from its first ring to its end. An ``UnlockMethod`` says how people unlock an app's lock.
-A ``VoiceSearchPhase`` says where a search by voice is, with the app's words for each phase.
+A ``VoiceSearchPhase`` says where a search by voice is, with the app's words for each phase, and a
+``GeneratedAnswerPhase`` where an answer the app's model writes is, with its words as they come.
 
 ### Honest values
 
@@ -212,3 +213,4 @@ they change.
 - ``CallPhase``
 - ``UnlockMethod``
 - ``VoiceSearchPhase``
+- ``GeneratedAnswerPhase``

@@ -81,4 +81,26 @@ extension LogCoverageTests {
             Written(.debug, "shown options=1 hasCutoff=false")
         ]
     }
+
+    /// Draws a ``GeneratedAnswerCard`` done, with the app's text as its disclosure, answer, rating and citation, which
+    /// writes its phase, then chooses the rating and taps Try Again through the seams its buttons call, and returns
+    /// what it writes.
+    static func driveGeneratedAnswerCard(_ log: Log) -> [Written] {
+        let feedback = [MenuAction(id: appText, Text(verbatim: appText), systemImage: "hand.thumbsup") {}]
+        _ = Stage(
+            GeneratedAnswerCard(
+                disclosure: Highlight(Text(verbatim: appText)),
+                phase: .done(Text(verbatim: appText)),
+                feedback: feedback,
+                onRetry: {},
+                citations: { Text(verbatim: appText) }
+            )
+            .frame(width: 360)
+            .log(log)
+        )
+        let events = GeneratedAnswerCardEvents(log: log)
+        GeneratedAnswerCardLook.rate(appText, in: feedback, events: events)
+        GeneratedAnswerCardLook.retry(events: events) {}
+        return [Written(.debug, "phase name=done"), Written(.info, "rated index=0"), Written(.info, "retried")]
+    }
 }

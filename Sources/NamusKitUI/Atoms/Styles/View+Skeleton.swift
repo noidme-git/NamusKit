@@ -23,7 +23,8 @@ extension View {
     /// - Used by: ``LoadedImage``; the template frame, for a template's placeholders while its app gives it a phase
     ///   that's loading, in every template whose content loads: ``ConversationTemplate``, ``DetailTemplate``,
     ///   ``DiscoveryTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``,
-    ///   ``SearchTemplate`` and ``SettingsTemplate``; and an app's rows and cards while their content loads.
+    ///   ``SearchTemplate`` and ``SettingsTemplate``; ``GeneratedAnswerCard`` while it waits; and an app's rows and
+    ///   cards while their content loads.
     public func skeleton(_ isLoading: Bool) -> some View {
         modifier(SkeletonModifier(isLoading: isLoading))
     }

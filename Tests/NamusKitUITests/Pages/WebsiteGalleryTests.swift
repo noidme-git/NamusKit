@@ -272,6 +272,7 @@ extension WebsiteGalleryTests {
         "common.featureRow", "common.featureRowPlain", "common.gatedContentLocked", "common.gatedContentRequested",
         "common.gatedContentUnlocked", "common.notificationRow", "common.notificationRowRead",
         "common.permissionPrompt", "common.permissionPromptDenied",
+        "common.generatedAnswerCard", "common.generatedAnswerCardGenerating",
         "entry.codeField", "entry.codeFieldAlphanumeric", "entry.codeFieldInvalid", "entry.codeFieldTyped",
         "entry.searchSuggestionRowPhoto",
         "entry.couponField", "entry.couponFieldApplied", "entry.couponFieldRejected", "entry.numberPad",

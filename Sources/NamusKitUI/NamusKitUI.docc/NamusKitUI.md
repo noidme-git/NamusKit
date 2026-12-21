@@ -671,6 +671,7 @@ it's made of and what uses it.
 - ``VerificationList``
 - ``MatchBreakdown``
 - ``AnswerCard``
+- ``GeneratedAnswerCard``
 - ``CelebrationOverlay``
 - ``PhotoSlotGrid``
 

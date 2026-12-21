@@ -54,6 +54,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case locationLine
     /// ``DisclosureRow`` and ``DisclosureRowStyle``: each time a person opens or closes it.
     case disclosureRow
+    /// ``GeneratedAnswerCard``: each phase it shows, a rating chosen, by its place, and Try Again.
+    case generatedAnswerCard
     /// ``PromotionTile``: a tap, by its place in the row.
     case promotionTile
     /// ``DeliveryPromiseLine``: how many options it shows, and whether a cut-off shows with them.
@@ -368,6 +370,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .expandableText: ExpandableTextEvents.category
         case .locationLine: LocationLineEvents.category
         case .disclosureRow: DisclosureRowEvents.category
+        case .generatedAnswerCard: GeneratedAnswerCardEvents.category
         case .promotionTile: PromotionTileEvents.category
         case .deliveryPromiseLine: DeliveryPromiseLineEvents.category
         case .quantityStepper: QuantityStepperEvents.category
