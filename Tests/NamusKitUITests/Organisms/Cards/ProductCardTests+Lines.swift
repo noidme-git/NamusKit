@@ -23,23 +23,32 @@ extension ProductCardTests {
         DeliveryEstimate(isDeliverable: true, title: title)
     }
 
-    /// The card left out a product's notes and its delivery, which the app gave for the lines after the price.
-    @Test("A list card draws three notes and leaves out the rest, in the order the app gave them")
+    /// The card left out a product's notes and its delivery, which the app gave for the lines after the price. Each of
+    /// the first three notes is a probe of its own colour, so a card that drew one note, or drew them out of order,
+    /// fails.
+    @Test("A list card draws the first three notes, each under the one before, and leaves out the rest")
     func listNotes() throws {
+        let (first, second, third, fourth) = (
+            ComponentDirection.red, ComponentDirection.blue, InfoTemplateTests.green, InfoTemplateTests.yellow
+        )
         var product = Self.shirt
-        product.notes = [
-            Highlight(ComponentDirection.probe(ComponentDirection.blue, squares: 1)),
-            Highlight(ComponentDirection.probe(ComponentDirection.blue, squares: 1)),
-            Highlight(ComponentDirection.probe(ComponentDirection.blue, squares: 1)),
-            Highlight(ComponentDirection.probe(ComponentDirection.red))
-        ]
+        product.notes = [first, second, third, fourth].map { Highlight(ComponentDirection.probe($0, squares: 1)) }
         let list = try ComponentDirection.draw(
             ProductCard(product, onOpen: {}).productCardStyle(.list).frame(width: 340),
             in: .solid,
             direction: .leftToRight
         )
-        #expect(list.centreColumn(of: ComponentDirection.blue) != nil, "the first three")
-        #expect(list.centreColumn(of: ComponentDirection.red) == nil, "no fourth note on a list card")
+        for (note, before) in [(second, first), (third, second)] {
+            let placement = try PartPlacement.of(
+                note,
+                against: before,
+                in: list,
+                direction: .leftToRight,
+                tolerance: PartPlacement.textTolerance
+            )
+            #expect(placement == .below(.leading), "\(note) under \(before)")
+        }
+        #expect(list.centreColumn(of: fourth) == nil, "no fourth note on a list card")
     }
 
     @Test(
@@ -54,26 +63,39 @@ extension ProductCardTests {
     }
 
     @Test(
-        "The delivery line, then the notes, come after the price from the leading edge, in every theme and direction",
+        "The delivery line comes under the price, then the notes, from the leading edge, in every theme and direction",
         arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func linesInOrder(family: Theme.Family, direction: LayoutDirection) throws {
-        var product = Self.shirt
-        product.delivery = Self.promise(ComponentDirection.probe(ComponentDirection.red))
-        product.notes = [Highlight(ComponentDirection.probe(ComponentDirection.blue))]
+        // The price is the one part left in the primary text colour: the name is a probe, and nothing else shows.
+        let price = family.theme.palette(for: .light).primaryText
+        let (delivery, note) = (ComponentDirection.red, ComponentDirection.blue)
+        let product = ProductSummary(
+            id: "p",
+            title: ComponentDirection.probe(InfoTemplateTests.yellow),
+            price: Price(amount: 499, currencyCode: "INR"),
+            notes: [Highlight(ComponentDirection.probe(note))],
+            delivery: Self.promise(ComponentDirection.probe(delivery)),
+            isSponsored: false
+        )
         let pixels = try ComponentDirection.draw(
             ProductCard(product, onOpen: {}).productCardStyle(.list).frame(width: 340),
             in: family,
             direction: direction
         )
-        let placement = try PartPlacement.of(
-            ComponentDirection.blue,
-            against: ComponentDirection.red,
+        let underPrice = try PartPlacement.of(delivery, against: price, in: pixels, direction: direction)
+        guard case .below = underPrice else {
+            Issue.record("the delivery line isn't under the price: \(underPrice), \(family), \(direction)")
+            return
+        }
+        let notes = try PartPlacement.of(
+            note,
+            against: delivery,
             in: pixels,
             direction: direction,
             tolerance: PartPlacement.textTolerance
         )
-        #expect(placement == .below(.leading), "\(family), \(direction)")
+        #expect(notes == .below(.leading), "\(family), \(direction)")
     }
 
     @Test("A grid card draws the first note alone, and a compact card neither the notes nor the delivery line")

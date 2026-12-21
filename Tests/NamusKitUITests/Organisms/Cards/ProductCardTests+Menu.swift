@@ -93,7 +93,7 @@ extension ProductCardTests {
     func accessoryPlaced(style: ProductCardStyle, direction: LayoutDirection) throws {
         var product = Self.shirt
         product.title = ComponentDirection.probe(ComponentDirection.red)
-        for family in [Theme.Family.solid, .outlined] {
+        for family in Theme.Family.allCases {
             let card = ProductCard(
                 product,
                 isSaved: .constant(false),
@@ -114,6 +114,40 @@ extension ProductCardTests {
                 tolerance: PartPlacement.textTolerance
             )
             #expect(placement == .below(.leading), "\(style), \(family), \(direction)")
+        }
+    }
+
+    /// The plus is the one part drawn in the accent's fill, and the stepper's plus and minus the only ones in its text
+    /// colour: the name and the price are words, and the accessory a probe.
+    @Test(
+        "The cart's control, the plus or the stepper, sits after the accessory on its line, in both directions",
+        arguments: ComponentDirection.directions
+    )
+    func controlBesideAccessory(direction: LayoutDirection) throws {
+        let accent = Theme.Family.solid.theme.palette(for: .light).accent
+        let product = ProductSummary(
+            id: "p",
+            title: Text(verbatim: "Shirt"),
+            price: Price(amount: 499, currencyCode: "INR"),
+            isSponsored: false
+        )
+        for (quantity, control) in [(0, accent.fill), (2, accent.text)] {
+            let card = ProductCard(
+                product,
+                cartQuantity: .constant(quantity),
+                onAdd: {},
+                onOpen: {},
+                accessory: { ComponentDirection.probe(ComponentDirection.blue, squares: 1) }
+            )
+            let pixels = try ComponentDirection.draw(
+                card.productCardStyle(.list).frame(width: 340),
+                in: .solid,
+                direction: direction
+            )
+            let placement = try PartPlacement.of(
+                control, against: ComponentDirection.blue, in: pixels, direction: direction
+            )
+            #expect(placement == .after, "\(quantity) in the cart, \(direction)")
         }
     }
 
