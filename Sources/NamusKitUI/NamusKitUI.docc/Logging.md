@@ -228,6 +228,9 @@ The conversation's shapes, marks and text write nothing either: ``BubbleShape``,
 None of them writes a length, a distance, a code or a watermark's text. ``ScaleIndicator`` writes nothing: it shows
 where the app's value sits, and the app writes the change that moves it.
 
+``LiveProgressTemplate`` writes nothing of its own: it draws the steps and the arrival its Live Activity's state holds,
+the app writes its updates, and its ``StepProgress`` the change of step.
+
 ### Levels
 
 | Level | What the kit writes |

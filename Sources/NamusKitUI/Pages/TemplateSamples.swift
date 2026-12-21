@@ -6,7 +6,7 @@ import SwiftUI
 /// field in error; a search, with results and before anything is typed; an order's outcome; a sign-in; a call; a deck
 /// of cards; a conversation; an onboarding's first page; an app's lock; a code to share; photos about to be sent; a
 /// place to send; a sheet of choices with its bar; a shop's aisles beside what the chosen one holds; a camera
-/// scanning; and a stream that's on now.
+/// scanning; a stream that's on now; and an order's progress on the lock screen.
 enum TemplateSample: String, CaseIterable {
     case listTemplate
     case listTemplateLoading
@@ -35,6 +35,7 @@ enum TemplateSample: String, CaseIterable {
     case categoryBrowserTemplate
     case cameraTemplate
     case liveStreamTemplate
+    case liveProgressTemplate
 }
 
 /// The fields of the form sample.
@@ -157,6 +158,9 @@ struct TemplateSampleView: View {
         case .liveStreamTemplate:
             Self.liveStream
                 .frame(width: Self.width, height: Self.height)
+        case .liveProgressTemplate:
+            Self.liveProgress
+                .frame(width: Self.width)
         }
     }
 
@@ -243,7 +247,7 @@ struct TemplateSampleView: View {
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .outcomeTemplate, .signInTemplate,
              .callTemplate, .discoveryTemplate, .conversationTemplate, .onboardingTemplate, .lockTemplate,
              .shareCodeTemplate, .mediaSendTemplate, .placePickerTemplate, .sheetTemplate, .categoryBrowserTemplate,
-             .cameraTemplate, .liveStreamTemplate:
+             .cameraTemplate, .liveStreamTemplate, .liveProgressTemplate:
             // Drawn by the body itself, as a screen or as a utility.
             EmptyView()
         }
@@ -355,7 +359,7 @@ extension TemplateSampleView {
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
              .formTemplate, .searchTemplate, .searchTemplateIdle, .onboardingTemplate, .lockTemplate,
              .shareCodeTemplate, .mediaSendTemplate, .placePickerTemplate, .sheetTemplate, .categoryBrowserTemplate,
-             .cameraTemplate, .liveStreamTemplate:
+             .cameraTemplate, .liveStreamTemplate, .liveProgressTemplate:
             // Drawn by the body itself, as a page or as a utility.
             EmptyView()
         }
@@ -462,15 +466,15 @@ extension TemplateSampleView {
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
              .formTemplate, .searchTemplate, .searchTemplateIdle, .outcomeTemplate, .signInTemplate, .callTemplate,
              .discoveryTemplate, .conversationTemplate, .sheetTemplate, .categoryBrowserTemplate,
-             .cameraTemplate, .liveStreamTemplate:
+             .cameraTemplate, .liveStreamTemplate, .liveProgressTemplate:
             // Drawn by the body itself, as a page or as a screen.
             EmptyView()
         }
     }
 }
 
-/// The samples of the templates for browsing and buying, and over a camera or a stream, apart from the
-/// view's body so it stays short.
+/// The samples of the templates for browsing and buying, over a camera or a stream, and of a Live Activity, apart
+/// from the view's body so it stays short.
 extension TemplateSampleView {
     /// A shop's aisles in the rail, Fruit chosen, and what Fruit holds beside them, under the shop's search.
     static var categoryBrowser: some View {
@@ -523,4 +527,21 @@ extension TemplateSampleView {
         }
     }
 
+    /// An order's progress on the lock screen: packed, arriving on a fixed day.
+    static var liveProgress: some View {
+        LiveProgressTemplate(
+            .lockScreen,
+            stages: [
+                ProgressStep(id: "placed", title: Text(verbatim: "Placed"), status: .complete),
+                ProgressStep(id: "packed", title: Text(verbatim: "Packed"), status: .current),
+                ProgressStep(id: "sent", title: Text(verbatim: "Sent"), status: .upcoming),
+                ProgressStep(id: "arrived", title: Text(verbatim: "Arrived"), status: .upcoming)
+            ],
+            arrival: nil
+        ) {
+            Text(verbatim: "Your order")
+        } brand: {
+            Icon(systemImage: "shippingbox.fill")
+        }
+    }
 }

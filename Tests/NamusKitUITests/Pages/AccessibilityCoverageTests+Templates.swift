@@ -13,6 +13,9 @@ extension AccessibilityCoverageTests {
              .mediaSendTemplate, .placePickerTemplate, .categoryBrowserTemplate, .cameraTemplate,
              .liveStreamTemplate:
             .element(TemplateFrameLook.frame)
+        case .liveProgressTemplate:
+            // A Live Activity's view, not a screen: its steps read as their bar does.
+            .element(StepProgressLook.accessibility)
         case .sheetTemplate:
             // The sheet's chrome, not the frame: a container whose escape closes it.
             .element(SheetChromeLook.accessibility)

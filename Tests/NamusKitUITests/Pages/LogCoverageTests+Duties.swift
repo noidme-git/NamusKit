@@ -63,6 +63,7 @@ extension LogCoverageTests {
         case timestampLine, callHeader, participantTile
         case scaleIndicator
         case textButtonStyle
+        case liveProgressTemplate
 
         /// Why it writes nothing.
         var reason: String {
@@ -187,6 +188,9 @@ extension LogCoverageTests {
             case .textButtonStyle:
                 "TextButtonStyle only draws a button as its words in a tone; the action the app or the owning "
                     + "component gives the button writes the tap."
+            case .liveProgressTemplate:
+                "LiveProgressTemplate only draws the steps and the arrival its activity's state holds; the app writes "
+                    + "its updates, and its step bar the change of step."
             }
         }
     }

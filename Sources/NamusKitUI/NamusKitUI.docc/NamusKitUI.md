@@ -43,6 +43,7 @@ over the screen with a title, Close and a bar, at the ``SheetDetent``s the app c
 ``CategoryBrowserTemplate`` lays out an app's categories in a rail beside the chosen one's pane,
 ``CameraTemplate`` frames the app's camera with its controls and results, by its ``CameraMode``, and
 ``LiveStreamTemplate`` frames the app's stream with its header, pinned product and chat, by its ``StreamPhase``.
+``LiveProgressTemplate`` draws something on its way in each of a Live Activity's layouts.
 
 The components write what people do with them, what they show and what fails to NamusKitCore's `Log`, once an app
 gives them one with `log(_:)`, and never the text the app gave them. See <doc:Logging>.
@@ -744,6 +745,11 @@ it's made of and what uses it.
 - ``LiveStreamTemplate``
 - ``LiveStreamProxy``
 - ``StreamPhase``
+
+### Templates: activities
+
+- ``LiveProgressTemplate``
+- ``LiveProgressLayout``
 
 ### Templates: sheets
 
