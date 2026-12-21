@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The samples of the components about buying and orders: the offers on an order, its delivery slot, its installment
-/// plans, a question about a product, a shop's categories, a person's saved collections, and shelves of products.
+/// plans, a question about a product, a shop's categories, a person's saved collections, shelves of products, and a
+/// stored balance put towards an order.
 enum ShopSample: String, CaseIterable {
     case promotionList
     case slotPicker
@@ -12,6 +13,8 @@ enum ShopSample: String, CaseIterable {
     case shelf
     case shelfLoading
     case shelfFailed
+    case storedBalanceRow
+    case storedBalanceRowUnavailable
 }
 
 /// One of the shop samples, drawn with the theme above it.
@@ -79,6 +82,25 @@ struct ShopSampleView: View {
             ) { product in
                 ProductCard(product) {}
             } onRetry: {}
+            .frame(width: Self.width)
+        case .storedBalanceRow:
+            // A gift card's balance put towards the order: what it pays, and what's left to pay another way.
+            StoredBalanceRow(
+                Text(verbatim: "Gift card balance"),
+                available: Text(verbatim: "₹500 available"),
+                applied: Text(verbatim: "₹200 applied"),
+                remainder: Text(verbatim: "Pay ₹300 another way"),
+                isOn: .constant(true)
+            )
+            .frame(width: Self.width)
+        case .storedBalanceRowUnavailable:
+            // Store credit this order can't use, with the app's reason under it.
+            StoredBalanceRow(
+                Text(verbatim: "Store credit"),
+                available: Text(verbatim: "₹80 available"),
+                isOn: .constant(false),
+                unavailableReason: Text(verbatim: "Can't be used with pay on delivery")
+            )
             .frame(width: Self.width)
         }
     }

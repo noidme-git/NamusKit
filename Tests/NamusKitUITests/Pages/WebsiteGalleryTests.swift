@@ -334,7 +334,8 @@ extension WebsiteGalleryTests {
         "media.thumbnailStrip",
         "display.cartRowChoosing",
         "shop.collectionCard",
-        "shop.shelf", "shop.shelfLoading", "shop.shelfFailed"
+        "shop.shelf", "shop.shelfLoading", "shop.shelfFailed",
+        "shop.storedBalanceRow", "shop.storedBalanceRowUnavailable"
     ]
 }
 #endif

@@ -650,6 +650,7 @@ it's made of and what uses it.
 - ``SlotPicker``
 - ``QuestionAnswerRow``
 - ``InstallmentPlanPicker``
+- ``StoredBalanceRow``
 - ``CategoryTile``
 - ``CollectionCard``
 - ``Shelf``

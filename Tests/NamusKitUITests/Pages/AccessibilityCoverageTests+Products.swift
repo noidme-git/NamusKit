@@ -23,7 +23,7 @@ extension AccessibilityCoverageTests {
     }
 
     /// What VoiceOver gets from one of the shop samples.
-    static func shopReading(of sample: ShopSample) -> Reading {
+    static func shopReading(of sample: ShopSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .promotionList:
             // The title a heading with Show all; each offer one element, then its code's copy button, then View terms.
@@ -53,6 +53,17 @@ extension AccessibilityCoverageTests {
         case .shelfFailed:
             // The title a heading; then the app's line and Try Again, which the system reads as words and a button.
             .element(SectionHeaderLook.titleAccessibility)
+        case .storedBalanceRow:
+            // One toggle, read by the balance's name and all its lines, selected while it's on.
+            .element(SelectionMarkToggleLook.accessibility(isOn: true))
+        case .storedBalanceRowUnavailable:
+            // One toggle, its lines read as its label and the app's reason as its value.
+            .element(
+                StoredBalanceRowLook.accessibility(
+                    reason: Text(verbatim: "Can't be used with pay on delivery"),
+                    isUpdating: false
+                )
+            )
         }
     }
 }

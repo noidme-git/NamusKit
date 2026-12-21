@@ -202,6 +202,7 @@ extension LogCoverageTests {
         case .categoryTile: .writes(.categoryTile)
         case .collectionCard: .writes(.collectionCard)
         case .shelf, .shelfLoading, .shelfFailed: .writes(.shelf)
+        case .storedBalanceRow, .storedBalanceRowUnavailable: .writes(.storedBalanceRow)
         }
     }
 
@@ -305,6 +306,27 @@ extension LogCoverageTests {
         let events = InstallmentPlanPickerEvents(log: log)
         InstallmentPlanPickerLook.choose("open", in: plans, selection: selection.binding, events: events)
         return [Written(.debug, "ineligibleShown count=1"), Written(.info, "planChosen payments=3")]
+    }
+
+    /// Draws a ``StoredBalanceRow`` with the app's text in every line, which can't be used for the app's reason, then
+    /// turns it on through the seam its toggle calls, and returns what it writes. Its toggle writes its own taps.
+    static func driveStoredBalanceRow(_ log: Log) -> [Written] {
+        let words = Text(verbatim: appText)
+        _ = Stage(
+            StoredBalanceRow(
+                words,
+                available: words,
+                applied: words,
+                remainder: words,
+                isOn: .constant(false),
+                unavailableReason: words
+            )
+            .frame(width: 360)
+            .log(log)
+        )
+        let isOn = HeldValue(false)
+        StoredBalanceRowLook.isOn(isOn.binding, events: StoredBalanceRowEvents(log: log)).wrappedValue = true
+        return [Written(.debug, "unavailable"), Written(.info, "toggled isOn=true")]
     }
 
     /// Draws a ``CategoryTile`` titled with the app's text, then opens it through the seam its button calls, and
