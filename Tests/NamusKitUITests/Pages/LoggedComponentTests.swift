@@ -346,6 +346,9 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case sheetTemplate
     /// ``CategoryBrowserTemplate``: its phase, loaded or offline, as it appears and goes.
     case categoryBrowserTemplate
+    /// ``CameraTemplate``: its phase as it appears and goes, its mode as it shows and changes, a camera it can't use,
+    /// and how many results, in bands.
+    case cameraTemplate
     /// The pages' shell: a page and its state as it appears and goes, and each state and look it switches to.
     case page
     /// ``TipCardStyle``: each tip shown, its identifier redacted, each action tapped, by its place, and a tip closed.
@@ -512,6 +515,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .placePickerTemplate: PlacePickerTemplateEvents.category
         case .sheetTemplate: SheetTemplateEvents.category
         case .categoryBrowserTemplate: CategoryBrowserTemplateEvents.category
+        case .cameraTemplate: CameraTemplateEvents.category
         case .page: PageEvents.category
         case .tip: TipCardEvents.category
         }

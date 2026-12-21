@@ -63,7 +63,7 @@ extension View {
     ///   ``Toast``, ``TransferOverlay``,
     ///   ``TypingIndicator``, ``VerificationList``, ``VoiceClipPlayer``,
     ///   `completionList(isPresented:items:edge:onChoose:row:)`, `concealed(_:label:)`,
-    ///   `fieldSurface(isFocused:isInvalid:)`, the templates ``CallTemplate``,
+    ///   `fieldSurface(isFocused:isInvalid:)`, the templates ``CallTemplate``, ``CameraTemplate``,
     ///   ``CategoryBrowserTemplate``, ``ConversationTemplate``,
     ///   ``DetailTemplate``, ``DiscoveryTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``,
     ///   ``ListTemplate``, ``LockTemplate``, ``MediaSendTemplate``, ``OnboardingTemplate``,

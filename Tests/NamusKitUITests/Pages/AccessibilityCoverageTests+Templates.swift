@@ -10,7 +10,7 @@ extension AccessibilityCoverageTests {
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate, .formTemplate,
              .searchTemplate, .searchTemplateIdle, .outcomeTemplate, .signInTemplate, .callTemplate,
              .discoveryTemplate, .conversationTemplate, .onboardingTemplate, .lockTemplate, .shareCodeTemplate,
-             .mediaSendTemplate, .placePickerTemplate, .categoryBrowserTemplate:
+             .mediaSendTemplate, .placePickerTemplate, .categoryBrowserTemplate, .cameraTemplate:
             .element(TemplateFrameLook.frame)
         case .sheetTemplate:
             // The sheet's chrome, not the frame: a container whose escape closes it.
