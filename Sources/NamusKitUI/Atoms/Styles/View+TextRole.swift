@@ -34,6 +34,7 @@ extension View {
     ///   ``QuantityStepper``, ``QuotaMeter``, ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``,
     ///   ``ReceiptRow``, ``RecordingBar``, ``ReportForm``, ``RequestActionBar``, ``RequestRow``, ``ReviewRow``,
     ///   ``RingGaugeStyle``, ``RingProgressViewStyle``, ``ScaleIndicator``, ``SearchTemplate``, ``SectionHeader``,
+    ///   ``Shelf``,
     ///   ``SettingsTemplate``, ``SharedContactCard``, ``ShipmentTimeline``, ``SignInTemplate``, ``SortMenu``,
     ///   ``StatusTimeline``, ``StepProgress``, ``StockStatusText``, ``SwatchPicker``, ``ThemePicker``, ``ThreadRow``,
     ///   ``Toast``, ``VoiceClipPlayer``, and an app's own text.

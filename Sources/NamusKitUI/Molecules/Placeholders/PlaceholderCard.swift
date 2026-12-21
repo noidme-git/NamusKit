@@ -8,7 +8,8 @@ import SwiftUI
 /// loads.
 ///
 /// - Made of: ``SkeletonBlock``s.
-/// - Used by: ``GridTemplate``, for each card of its grid while the app's cards load.
+/// - Used by: ``GridTemplate``, for each card of its grid while the app's cards load, and ``Shelf``, for each card of
+///   its row.
 struct PlaceholderCard: View {
     /// How wide the card is, in points: the side of its square picture.
     let side: CGFloat

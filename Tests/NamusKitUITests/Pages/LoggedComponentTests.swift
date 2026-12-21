@@ -290,6 +290,9 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case thumbnailStrip
     /// ``CollectionCard``: a person opening it and sharing it.
     case collectionCard
+    /// ``Shelf``: what it shows, with a band of how many cards, a failure shown, See all, Try Again, and a scroll to
+    /// its last card.
+    case shelf
     /// ``ListTemplate``: its phase, a failure shown, pulls and requests for more, and how many rows it shows.
     case listTemplate
     /// ``GridTemplate``: its phase, a failure shown, pulls and requests for more, and how many columns it lays out.
@@ -472,6 +475,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .categoryTile: CategoryTileEvents.category
         case .thumbnailStrip: ThumbnailStripEvents.category
         case .collectionCard: CollectionCardEvents.category
+        case .shelf: ShelfEvents.category
         case .listTemplate: ListTemplateEvents.category
         case .gridTemplate: GridTemplateEvents.category
         case .detailTemplate: DetailTemplateEvents.category

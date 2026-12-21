@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the components about buying and orders: the offers on an order, its delivery slot, its installment
-/// plans, a question about a product, a shop's categories, and a person's saved collections.
+/// plans, a question about a product, a shop's categories, a person's saved collections, and shelves of products.
 enum ShopSample: String, CaseIterable {
     case promotionList
     case slotPicker
@@ -9,6 +9,9 @@ enum ShopSample: String, CaseIterable {
     case installmentPlanPicker
     case categoryTile
     case collectionCard
+    case shelf
+    case shelfLoading
+    case shelfFailed
 }
 
 /// One of the shop samples, drawn with the theme above it.
@@ -53,8 +56,42 @@ struct ShopSampleView: View {
                 CollectionCard(String("Kitchen"), count: 1, covers: []) {}
             }
             .frame(width: Self.width)
+        case .shelf:
+            // Products picked for the person: two whole cards and a quarter of the next, with See all.
+            Shelf(String("Picks for you"), items: Self.picks) { product in
+                ProductCard(product) {}
+                    .productCardStyle(.compact)
+            } onSeeAll: {}
+            .frame(width: Self.width)
+        case .shelfLoading:
+            // The same shelf while the products load: placeholder cards.
+            Shelf(String("Picks for you"), items: [ProductSummary](), phase: .loading) { product in
+                ProductCard(product) {}
+            }
+            .frame(width: Self.width)
+        case .shelfFailed:
+            // The same shelf once the products failed to load: the app's line, with Try Again.
+            Shelf(
+                String("Picks for you"),
+                items: [ProductSummary](),
+                phase: .failed,
+                failure: Text(verbatim: "Your picks didn't load.")
+            ) { product in
+                ProductCard(product) {}
+            } onRetry: {}
+            .frame(width: Self.width)
         }
     }
+
+    /// Five products picked for a person: the gallery's shirt in five colours, none of them sponsored.
+    static let picks: [ProductSummary] = ["Indigo", "Red", "Green", "Black", "White"].enumerated()
+        .map { index, colour in
+            var product = DisplaySampleView.product
+            product.id = "pick-\(index)"
+            product.subtitle = Text(verbatim: colour)
+            product.isSponsored = false
+            return product
+        }
 
     /// Three monthly plans, the shortest chosen with its interest waived, and the longest not open to this purchase.
     static let plans: [InstallmentPlan] = {

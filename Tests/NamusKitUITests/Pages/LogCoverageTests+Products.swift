@@ -195,6 +195,7 @@ extension LogCoverageTests {
         case .installmentPlanPicker: .writes(.installmentPlanPicker)
         case .categoryTile: .writes(.categoryTile)
         case .collectionCard: .writes(.collectionCard)
+        case .shelf, .shelfLoading, .shelfFailed: .writes(.shelf)
         }
     }
 
@@ -319,5 +320,41 @@ extension LogCoverageTests {
         CollectionCardLook.open(events: events) {}
         CollectionCardLook.share(events: events) {}
         return [Written(.info, "opened"), Written(.info, "shareTapped")]
+    }
+
+    /// Draws a ``Shelf`` loading, then with three cards, then failed; runs See all and Try Again through the seams its
+    /// buttons call, and a scroll that brings its last card into view through the seam its scroll view calls; and
+    /// returns what it writes: what it shows, with a band of how many cards, the failure at warning, each of those,
+    /// and, as the drawing goes, that it went. Never its title, a card's words or an item's identifier; its heading
+    /// writes its own action.
+    static func driveShelf(_ log: Log) -> [Written] {
+        let items = (0..<3).map { ShelfTests.Item(id: "\(appText)-\($0)") }
+        func shelf(_ phase: ContentPhase) -> some View {
+            Shelf(Text(verbatim: appText), items: items, phase: phase, failure: Text(verbatim: appText)) { _ in
+                Text(verbatim: appText)
+            } onRetry: {} onSeeAll: {}
+            .frame(width: 360)
+            .log(log)
+        }
+        let stage = Stage(shelf(.loading))
+        stage.show(shelf(.loaded))
+        stage.show(shelf(.failed))
+        let events = ShelfEvents(log: log)
+        ShelfLook.seeAll(events: events) {}
+        ShelfLook.retry(events: events) {}
+        var scroll = ShelfScroll()
+        ShelfLook.lastCard(isShown: false, scroll: &scroll, events: events)
+        scroll.step(.interacting)
+        ShelfLook.lastCard(isShown: true, scroll: &scroll, events: events)
+        return [
+            Written(.debug, "appeared shown=loading count=none"),
+            Written(.debug, "changed shown=cards count=few"),
+            Written(.debug, "changed shown=failed count=none"),
+            Written(.warning, "failedShown"),
+            Written(.info, "seeAllTapped"),
+            Written(.info, "retryTapped"),
+            Written(.debug, "scrolledToEnd"),
+            Written(.debug, "disappeared")
+        ]
     }
 }

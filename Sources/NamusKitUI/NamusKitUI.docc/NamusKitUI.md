@@ -652,6 +652,7 @@ it's made of and what uses it.
 - ``InstallmentPlanPicker``
 - ``CategoryTile``
 - ``CollectionCard``
+- ``Shelf``
 
 ### Organisms: profiles and requests
 

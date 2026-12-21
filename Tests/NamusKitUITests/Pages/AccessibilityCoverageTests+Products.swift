@@ -32,6 +32,16 @@ extension AccessibilityCoverageTests {
         case .collectionCard:
             // Each card one button read by its words, its covers hidden; Share a button of its own.
             .element(CollectionCardLook.cardAccessibility)
+        case .shelf:
+            // The title a heading with See all; then the cards a group named by the title, with how many it holds,
+            // each card read as it reads anywhere.
+            .element(ShelfLook.cardsAccessibility(title: Text(verbatim: "Picks for you"), count: 5))
+        case .shelfLoading:
+            // The title a heading; then the placeholder cards one Loading element.
+            .element(SkeletonAccessibility(isLoading: true).loading ?? .hidden)
+        case .shelfFailed:
+            // The title a heading; then the app's line and Try Again, which the system reads as words and a button.
+            .element(SectionHeaderLook.titleAccessibility)
         }
     }
 }

@@ -28,6 +28,7 @@ import SwiftUI
 ///   ``OptionSearchList``'s and ``PeoplePicker``'s Clear all, ``PhoneField``'s calling code,
 ///   ``PollCard``'s View votes, ``ReviewRow``'s Report, ``SectionHeader``, ``ShareCodeTemplate``'s reset,
 ///   ``SharedContactCard``'s actions,
+///   ``Shelf``'s Try Again,
 ///   ``PromotionList``'s View terms,
 ///   ``QuestionAnswerRow``'s See all, Answer and Report,
 ///   ``ShipmentTimeline``'s help,
