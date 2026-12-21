@@ -13,10 +13,25 @@ import Testing
 struct PlacePickerPageTests {
     private let now = SampleChats.moment
 
-    /// What a log must never hold: the places' names and addresses and what the person typed.
+    /// What a log must never hold: the places' names, addresses and distances, as each row shows them and in metres,
+    /// and what the person typed.
     private var hidden: [String] {
         let places = SamplePlaces.nearby + SamplePlaces.elsewhere + [SamplePlaces.here]
+        let away = SamplePlaces.nearby + SamplePlaces.elsewhere
         return places.flatMap { [$0.name, $0.address] } + ["lib", "Observatory"]
+            + away.flatMap(Self.distanceWords)
+    }
+
+    /// `place`'s distance as its row shows it, in kilometres and in miles, and in metres, plain and grouped.
+    private static func distanceWords(_ place: SamplePlace) -> [String] {
+        let floor = Measurement(value: 1, unit: UnitLength.kilometers)
+        let shown = ["en_IN", "en_US"].map(Locale.init(identifier:)).compactMap { locale in
+            ShownDistance(place.distance, floor: floor, locale: locale).flatMap {
+                DistanceFormat.words($0, width: .abbreviated, locale: locale).spokenEnglish
+            }
+        }
+        let metres = Int(place.metres)
+        return shown + ["\(metres)", metres.formatted(.number.locale(Locale(identifier: "en_IN"))), "\(metres) m"]
     }
 
     @Test("The current location is chosen first, and Send sends it as a place, the map on it")
@@ -53,7 +68,9 @@ struct PlacePickerPageTests {
 
     @Test("A search that matches nothing shows no rows, and spaces alone aren't a search")
     func noResults() {
-        #expect(PlacePicker(.noResults).completions.isEmpty)
+        let nothing = PlacePicker(.noResults)
+        #expect(nothing.isSearching, "a search was typed")
+        #expect(nothing.completions.isEmpty)
         var picker = PlacePicker(.nearby)
         picker.query = "   "
         #expect(!picker.isSearching)
