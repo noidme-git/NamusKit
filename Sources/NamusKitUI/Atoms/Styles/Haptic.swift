@@ -20,6 +20,7 @@ extension View {
     ///   ``ChipToggleStyle``, ``CopyableText``, ``CheckedField``, ``DeliveryCheck``, ``NumberPad``,
     ///   ``OptionSearchList``, ``PageIndicator``, ``PeoplePicker``,
     ///   ``MediaViewer``,
+    ///   ``RailSplit``,
     ///   ``PollOptionRow``, ``ProductCard``, ``ProductGallery``, ``QuantityStepper``, ``RangeSlider``,
     ///   ``RatingPicker``, ``ReactionPicker``, ``RequestActionBar``, ``SelectionMarkToggleStyle``, ``SendButton``,
     ///   ``ShutterButton``, ``SignInTemplate``, ``StepFlowTemplate``, ``SuggestionChips``, ``SwatchPicker``,

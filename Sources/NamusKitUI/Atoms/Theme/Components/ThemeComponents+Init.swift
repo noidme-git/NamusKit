@@ -129,6 +129,7 @@ extension Theme.Components {
     ///   - collectionCard: How a collection's card spaces its words and its covers.
     ///   - completionList: How far a list of completions by a field reaches past it before its rows scroll.
     ///   - shelf: How a shelf fits its cards into its width.
+    ///   - railSplit: How a rail of choices shares its split with the pane beside it.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -255,7 +256,8 @@ extension Theme.Components {
         thumbnailStrip: ThumbnailStripTokens = ThumbnailStripTokens(),
         collectionCard: CollectionCardTokens = CollectionCardTokens(),
         completionList: CompletionListTokens = CompletionListTokens(),
-        shelf: ShelfTokens = ShelfTokens()
+        shelf: ShelfTokens = ShelfTokens(),
+        railSplit: RailSplitTokens = RailSplitTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -383,5 +385,6 @@ extension Theme.Components {
         self.collectionCard = collectionCard
         self.completionList = completionList
         self.shelf = shelf
+        self.railSplit = railSplit
     }
 }

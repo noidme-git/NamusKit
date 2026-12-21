@@ -14,14 +14,19 @@ import SwiftUI
 struct ContentLine: View {
     let words: Text
     let onRetry: (() -> Void)?
+    /// VoiceOver's focus on the words, where the view showing the line moves it; nil for the line's own.
+    let wordsFocus: AccessibilityFocusState<Bool>.Binding?
 
-    /// The app's `words`, with Try Again running `onRetry` where there is one.
-    init(_ words: Text, onRetry: (() -> Void)? = nil) {
+    /// The app's `words`, with Try Again running `onRetry` where there is one. Given `wordsFocus`, VoiceOver's focus on
+    /// the words is the view around the line's, which moves it there, as a rail split does as a person's choice shows.
+    init(_ words: Text, onRetry: (() -> Void)? = nil, wordsFocus: AccessibilityFocusState<Bool>.Binding? = nil) {
         self.words = words
         self.onRetry = onRetry
+        self.wordsFocus = wordsFocus
     }
 
     @Environment(\.resolvedTheme) private var theme
+    @AccessibilityFocusState private var isWordsFocused: Bool
 
     var body: some View {
         let layout = theme.sideBySideLayout(
@@ -34,6 +39,7 @@ struct ContentLine: View {
                 .textRole(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityFocused(wordsFocus ?? $isWordsFocused)
             if let onRetry {
                 Button(action: onRetry) {
                     Text(KitWords.tryAgain)

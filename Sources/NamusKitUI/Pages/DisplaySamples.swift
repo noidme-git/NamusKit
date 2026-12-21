@@ -573,12 +573,7 @@ extension DisplaySampleView {
             RailSplit(items: Self.aisles, selection: .constant("Fruit")) { aisle in
                 Label(aisle.id, systemImage: aisle.symbol)
             } pane: { aisle in
-                VStack(alignment: .leading, spacing: 8) {
-                    SectionHeader(Text(verbatim: aisle.id))
-                    ForEach(["Apples", "Bananas", "Mangoes", "Oranges"], id: \.self) { name in
-                        Text(verbatim: name)
-                    }
-                }
+                AisleSample(name: aisle.id)
             }
             .frame(width: Self.sectionWidth, height: 320)
         case .listingRow:

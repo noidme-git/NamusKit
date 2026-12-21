@@ -37,6 +37,7 @@ import SwiftUI
 ///   ``ProfileTile``,
 ///   ``PhotoSlotGrid``,
 ///   ``PromotionList``,
+///   ``RailSplit``'s chips,
 ///   ``QuoteBlock``, ``RatingSymbol``, ``ReactionPicker``, ``RecordingBar``, ``ReportForm``,
 ///   ``RequestRow``'s warning,
 ///   ``ReviewRow``, ``SafetyMenu``, ``SearchField``, ``SearchSuggestionRow``, ``SelectionMark``, ``SortMenu``,

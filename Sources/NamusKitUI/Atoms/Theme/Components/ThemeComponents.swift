@@ -287,6 +287,8 @@ extension Theme {
         public var completionList = CompletionListTokens()
         /// How a shelf fits its cards into its width: how much of the next card shows.
         public var shelf = ShelfTokens()
+        /// How a rail of choices shares its split with the pane beside it.
+        public var railSplit = RailSplitTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

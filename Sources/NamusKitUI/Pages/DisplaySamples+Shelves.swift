@@ -33,3 +33,20 @@ struct SampleAisle: Identifiable {
     let id: String
     let symbol: String
 }
+
+/// What an aisle holds, as an app's pane beside a rail: the aisle's heading over its products, the theme's small space
+/// apart.
+struct AisleSample: View {
+    let name: String
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: theme.spacing.small) {
+            SectionHeader(Text(verbatim: name))
+            ForEach(["Apples", "Bananas", "Mangoes", "Oranges"], id: \.self) { product in
+                Text(verbatim: product)
+            }
+        }
+    }
+}

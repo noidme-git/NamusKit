@@ -336,6 +336,7 @@ it's made of and what uses it.
 - ``CollectionCardTokens``
 - ``CompletionListTokens``
 - ``ShelfTokens``
+- ``RailSplitTokens``
 
 ### Atoms: colour and contrast
 

@@ -48,41 +48,52 @@ struct RailSplitTests {
         #expect(applied.contains(RailSplitLook.entryAccessibility(index: 2, count: 3, isChosen: false)))
     }
 
-    @Test("A person's choice is written with its place, then the app's selection takes it; the chosen one, nothing")
+    @Test("A person's choice is written with its place, then the app's selection takes it, with the selection haptic")
     func choosing() {
         let log = ComponentLog()
         let events = RailSplitEvents(log: log.log)
         let selection = HeldValue("aisle-0")
-        RailSplitLook.choose("aisle-2", at: 2, selection: selection.binding, events: events)
-        RailSplitLook.choose("aisle-2", at: 2, selection: selection.binding, events: events)
+        #expect(RailSplitLook.choose("aisle-2", at: 2, selection: selection.binding, events: events) == .selection)
+        #expect(RailSplitLook.choose("aisle-2", at: 2, selection: selection.binding, events: events) == nil,
+                "the chosen one again: nothing")
         #expect(selection.value == "aisle-2")
         #expect(log.written == [Written(.info, "chosen index=2")])
         #expect(log.sink.entries.allSatisfy { $0.category == RailSplitEvents.category })
     }
 
-    @Test("At accessibility sizes a chip turns its entry on; turned off, the chosen one stays, as one is always chosen")
-    func chipChoice() {
-        let log = ComponentLog()
-        let events = RailSplitEvents(log: log.log)
-        let selection = HeldValue("aisle-0")
-        let chosen = RailSplitLook.chipIsOn("aisle-0", at: 0, selection: selection.binding, events: events)
-        let other = RailSplitLook.chipIsOn("aisle-1", at: 1, selection: selection.binding, events: events)
-        #expect(chosen.wrappedValue && !other.wrappedValue)
-        chosen.wrappedValue = false
-        #expect(selection.value == "aisle-0")
-        other.wrappedValue = true
-        #expect(selection.value == "aisle-1")
-        #expect(log.written == [Written(.info, "chosen index=1")])
-    }
-
-    @Test("The rail takes a quarter of the split, at most the theme's narrowest grid column")
+    @Test("The rail takes a quarter of the split, or the tokens' share, at most the theme's narrowest grid column")
     func railWidth() {
         let layout = Theme.Layout.standard
-        #expect(RailSplitLook.railWidth(in: 360, layout: layout, sizeClass: .compact) == 90)
-        #expect(RailSplitLook.railWidth(in: 1_024, layout: layout, sizeClass: .regular) == 180)
-        #expect(RailSplitLook.railWidth(in: 800, layout: layout, sizeClass: .compact) == 144)
-        #expect(RailSplitLook.railWidth(in: 0, layout: layout, sizeClass: nil) == 72, "half a column before a width")
-        #expect(RailSplitLook.railWidth(in: .infinity, layout: layout, sizeClass: nil) == 72)
+        let standard = RailSplitTokens()
+        #expect(RailSplitLook.railWidth(in: 360, layout: layout, sizeClass: .compact, tokens: standard) == 90)
+        #expect(RailSplitLook.railWidth(in: 1_024, layout: layout, sizeClass: .regular, tokens: standard) == 180)
+        #expect(RailSplitLook.railWidth(in: 800, layout: layout, sizeClass: .compact, tokens: standard) == 144)
+        #expect(RailSplitLook.railWidth(in: 0, layout: layout, sizeClass: nil, tokens: standard) == 72,
+                "half a column before a width")
+        #expect(RailSplitLook.railWidth(in: .infinity, layout: layout, sizeClass: nil, tokens: standard) == 72)
+        let third = RailSplitTokens(railShare: 0.3)
+        #expect(RailSplitLook.railWidth(in: 360, layout: layout, sizeClass: .compact, tokens: third) == 108)
+        let tooMuch = RailSplitTokens(railShare: 3)
+        #expect(RailSplitLook.railWidth(in: 360, layout: layout, sizeClass: .compact, tokens: tooMuch) == 144,
+                "a share past the whole is kept to it, then capped at the narrowest column")
+        let none = RailSplitTokens(railShare: -1)
+        #expect(RailSplitLook.railWidth(in: 360, layout: layout, sizeClass: .compact, tokens: none) == 0)
+    }
+
+    @Test(
+        "Once a person's choice shows its pane, VoiceOver moves to its \"Loading\" or the app's line; loaded, it stays",
+        arguments: [
+            (ContentPhase.loading, true, true, RailSplitLook.PaneFocus.loading as RailSplitLook.PaneFocus?),
+            (.empty, true, false, .line),
+            (.empty, false, true, nil),
+            (.failed, false, true, .line),
+            (.failed, true, false, nil),
+            (.loaded, true, true, nil),
+            (.offline(lastUpdated: nil), true, true, nil)
+        ]
+    )
+    func paneFocus(phase: ContentPhase, hasEmpty: Bool, hasFailure: Bool, focus: RailSplitLook.PaneFocus?) {
+        #expect(RailSplitLook.paneFocus(for: phase, hasEmpty: hasEmpty, hasFailure: hasFailure) == focus)
     }
 
     @Test("Drawn with a failed pane, it writes so at warning, with the chosen one's place, once; loaded, nothing")
@@ -145,14 +156,16 @@ struct RailSplitTests {
         #expect(loading.centreColumn(of: ComponentDirection.blue) == nil)
         let applied = AppliedAccessibilityReading.values(in: Self.split(phase: .loading))
         #expect(applied.contains(SkeletonAccessibility(isLoading: true).loading ?? .hidden))
-        let line = ComponentDirection.probe(ComponentDirection.blue, squares: 2)
+        // The app's line is green, so a split that drew the pane, blue, in its place fails.
+        let line = ComponentDirection.probe(InfoTemplateTests.green, squares: 2)
         for phase in [ContentPhase.empty, .failed] {
             let drawn = try ComponentDirection.draw(
                 Self.split(phase: phase, failure: phase == .failed ? line : nil, empty: phase == .empty ? line : nil),
                 in: .solid,
                 direction: .leftToRight
             )
-            #expect(drawn.centreColumn(of: ComponentDirection.blue) != nil, "\(phase)")
+            #expect(drawn.centreColumn(of: InfoTemplateTests.green) != nil, "\(phase): the app's line")
+            #expect(drawn.centreColumn(of: ComponentDirection.blue) == nil, "\(phase): no pane")
         }
         let offline = try ComponentDirection.draw(
             Self.split(phase: .offline(lastUpdated: nil)),

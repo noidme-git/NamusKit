@@ -1,65 +1,92 @@
 import NamusKitCore
 import SwiftUI
 
-/// How wide a rail beside its pane is, what VoiceOver hears of its entries, and what a choice and Try Again do.
+/// How wide a rail beside its pane is, what VoiceOver hears of its entries, what a choice and Try Again do, and where
+/// VoiceOver's focus goes in a pane a person chose.
 enum RailSplitLook {
-    /// The share of the split's width the rail takes, before the theme's narrowest grid column caps it: a quarter,
-    /// so a phone held upright keeps most of its width for the pane.
-    static let railShare: CGFloat = 0.25
-
     /// How many rows of placeholders stand for a pane while it loads, under the line for its heading.
     static let placeholderRows = 4
 
-    /// The rail's width in a split `width` points wide: ``railShare`` of it, at most the narrowest column of
-    /// `layout`'s grid at that width and `sizeClass`; half a compact column before the split has a width.
-    static func railWidth(in width: CGFloat, layout: Theme.Layout, sizeClass: UserInterfaceSizeClass?) -> CGFloat {
+    /// The side of the picture in each placeholder row at `density`, while text is drawn at `textScale` times its
+    /// default size: a list row's leading picture, a medium ``Avatar``'s, which follows the theme's density and grows
+    /// with the text within its limit.
+    static func placeholderSide(density: Theme.Density, textScale: CGFloat) -> CGFloat {
+        Avatar.Size.medium.diameter(density: density, textScale: textScale)
+    }
+
+    /// The rail's width in a split `width` points wide: the share `tokens` give of it, a quarter unless they say
+    /// otherwise, at most the narrowest column of `layout`'s grid at that width and `sizeClass`; half a compact column
+    /// before the split has a width.
+    static func railWidth(
+        in width: CGFloat,
+        layout: Theme.Layout,
+        sizeClass: UserInterfaceSizeClass?,
+        tokens: RailSplitTokens
+    ) -> CGFloat {
         guard width.isFinite, width > 0 else {
             return max(TokenSafety.length(layout.compact.minimumColumnWidth) / 2, 1)
         }
         let metrics = layout[layout.widthClass(forWidth: width, sizeClass: sizeClass)]
-        return min(width * railShare, max(TokenSafety.length(metrics.minimumColumnWidth), 1))
+        let share = TokenSafety.share(tokens.railShare ?? RailSplitTokens.standardRailShare)
+        return min(width * share, max(TokenSafety.length(metrics.minimumColumnWidth), 1))
     }
 
     /// What VoiceOver hears of the entry at `index` of `count`: the app's words, as the button reads them, then its
-    /// place, "3 of 12", selected while `isChosen`.
+    /// place, "3 of 12", selected while `isChosen`. Activating it, as VoiceOver, Voice Control and Full Keyboard Access
+    /// do, runs ``EntryAction/choose``, the entry's own tap, so it's written alike.
     static func entryAccessibility(index: Int, count: Int, isChosen: Bool) -> ViewAccessibility {
         ViewAccessibility(
             value: .given(KitWords.part(Text(index + 1, format: .number), of: Text(count, format: .number))),
-            traits: isChosen ? .isSelected : []
+            traits: isChosen ? .isSelected : [],
+            activation: ViewAccessibility.ActionValue(EntryAction.choose)
         )
+    }
+
+    /// What activating an entry asks for.
+    enum EntryAction: Hashable, Sendable {
+        /// Choose it, as a tap does.
+        case choose
     }
 
     /// The rail, or the chips in its place: read before the pane.
     static let railAccessibility = ViewAccessibility(sortPriority: 1)
 
-    /// The pane: a container whose parts read as the app made them, where VoiceOver moves after a choice.
+    /// The pane: a container whose parts read as the app made them.
     static let paneAccessibility = ViewAccessibility(element: .container)
 
-    /// A person chose the item `id`, at `index`: written to `events` before the app's `selection` takes it; the one
-    /// already chosen writes nothing and changes nothing.
-    static func choose<ID: Hashable>(_ id: ID, at index: Int, selection: Binding<ID>, events: RailSplitEvents) {
-        guard selection.wrappedValue != id else { return }
-        events.chosen(index: index)
-        selection.wrappedValue = id
-    }
-
-    /// Whether the chip for the item `id`, at `index`, is on: while it's the one chosen. Turned on, it's chosen, as
-    /// ``choose(_:at:selection:events:)`` chooses, then `onChoose` runs; turned off, nothing changes, as one is always
-    /// chosen.
-    @MainActor
-    static func chipIsOn<ID: Hashable>(
+    /// A person chose the item `id`, at `index`: written to `events` before the app's `selection` takes it. Returns
+    /// the theme's haptic that marks the choice, selection, the same in the rail and the chips; the one already chosen
+    /// writes nothing, changes nothing and returns none.
+    @discardableResult
+    static func choose<ID: Hashable>(
         _ id: ID,
         at index: Int,
         selection: Binding<ID>,
-        events: RailSplitEvents,
-        onChoose: @escaping @MainActor () -> Void = {}
-    ) -> Binding<Bool> {
-        Binding { @MainActor in
-            selection.wrappedValue == id
-        } set: { @MainActor isOn in
-            guard isOn else { return }
-            choose(id, at: index, selection: selection, events: events)
-            onChoose()
+        events: RailSplitEvents
+    ) -> Theme.HapticEvent? {
+        guard selection.wrappedValue != id else { return nil }
+        events.chosen(index: index)
+        selection.wrappedValue = id
+        return .selection
+    }
+
+    /// The part of a pane the kit draws, which VoiceOver's focus can move to.
+    enum PaneFocus: Hashable, Sendable {
+        /// The placeholders, read as one "Loading" element.
+        case loading
+        /// The app's line where the pane is empty or failed.
+        case line
+    }
+
+    /// Where VoiceOver's focus goes once the pane a person chose appears, as it stands in `phase`: to its "Loading"
+    /// element, or to the app's empty or failed line where the app gave one (`hasEmpty`, `hasFailure`). Nil for a
+    /// loaded pane, whose parts are the app's, and for a phase that shows nothing: VoiceOver stays on the entry chosen.
+    static func paneFocus(for phase: ContentPhase, hasEmpty: Bool, hasFailure: Bool) -> PaneFocus? {
+        switch phase {
+        case .loading: .loading
+        case .empty: hasEmpty ? .line : nil
+        case .failed: hasFailure ? .line : nil
+        case .loaded, .offline: nil
         }
     }
 
@@ -70,17 +97,19 @@ enum RailSplitLook {
     }
 }
 
-/// A rail at the leading edge, as wide as ``RailSplitLook/railWidth(in:layout:sizeClass:)`` makes it for the width
-/// given, and the pane after it, `spacing` apart, both as tall as the split: laid out in one pass, and mirrored in
-/// right-to-left languages, as every layout is.
+/// A rail at the leading edge, as wide as ``RailSplitLook/railWidth(in:layout:sizeClass:tokens:)`` makes it for the
+/// width given, and the pane after it, `spacing` apart, both as tall as the split: laid out in one pass, and mirrored
+/// in right-to-left languages, as every layout is.
 struct RailSplitLayout: Layout {
     let spacing: CGFloat
     let layout: Theme.Layout
     let sizeClass: UserInterfaceSizeClass?
+    let tokens: RailSplitTokens
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard subviews.count == 2 else { return .zero }
-        let rail = RailSplitLook.railWidth(in: proposal.width ?? 0, layout: layout, sizeClass: sizeClass)
+        let width = proposal.width ?? 0
+        let rail = RailSplitLook.railWidth(in: width, layout: layout, sizeClass: sizeClass, tokens: tokens)
         let paneWidth = proposal.width.map { max($0 - rail - spacing, 0) }
         let railSize = subviews[0].sizeThatFits(ProposedViewSize(width: rail, height: proposal.height))
         let paneSize = subviews[1].sizeThatFits(ProposedViewSize(width: paneWidth, height: proposal.height))
@@ -92,7 +121,7 @@ struct RailSplitLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard subviews.count == 2 else { return }
-        let rail = RailSplitLook.railWidth(in: bounds.width, layout: layout, sizeClass: sizeClass)
+        let rail = RailSplitLook.railWidth(in: bounds.width, layout: layout, sizeClass: sizeClass, tokens: tokens)
         subviews[0].place(
             at: bounds.origin,
             anchor: .topLeading,

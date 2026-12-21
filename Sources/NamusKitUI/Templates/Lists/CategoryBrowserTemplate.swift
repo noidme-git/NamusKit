@@ -37,10 +37,11 @@ import SwiftUI
 /// - Interactions: search; choose a category; scroll the rail or the pane; Try Again.
 ///
 /// VoiceOver reads the search first, then the rail, each category with its place, "3 of 12", the chosen one
-/// selected, then the pane; choosing moves VoiceOver into the pane. The rail sits at the leading edge, so on the right
-/// in right-to-left languages. The template writes to the log under "ui.category-browser-template": at notice as it
-/// appears and goes, loaded or offline. Its rail split writes each choice, by its place, a failed pane and Try Again,
-/// under "ui.rail-split"; never a category's words or identifier.
+/// selected, then the pane; once a choice shows a pane that's loading, empty or failed, VoiceOver moves to it, as the
+/// ``RailSplit`` says. The rail sits at the leading edge, so on the right in right-to-left languages. The template
+/// writes to the log under "ui.category-browser-template": at notice as it appears and goes, loaded or offline. Its
+/// rail split writes each choice, by its place, a failed pane and Try Again, under "ui.rail-split"; never a category's
+/// words or identifier.
 ///
 /// Don't use it for a few categories that filter one list, which is a ``ChipGroup`` above a ``GridTemplate``, or for
 /// a category's own page of products, which is a ``GridTemplate``.
