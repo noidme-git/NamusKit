@@ -4,8 +4,10 @@ import SwiftUI
 /// wrong, with Try Again at its trailing edge where the app can load again, under the line at accessibility text
 /// sizes.
 ///
-/// The words run to the line's edges, so it keeps the theme's text-mark room around them. It writes nothing to the
-/// log: the view that shows it writes a failure shown and Try Again under its own category.
+/// The words run to the line's edges, so it keeps the theme's text-mark room around them. VoiceOver reads the words,
+/// then Try Again as a button; activating it, as VoiceOver, Voice Control and Full Keyboard Access do, runs the same
+/// `onRetry` as a tap. It writes nothing to the log: the view that shows it writes a failure shown and Try Again under
+/// its own category.
 ///
 /// - Made of: the app's words in a text role and a ``TextButtonStyle`` button, side by side as the theme lays them out.
 /// - Used by: ``Shelf``, under its title, and ``RailSplit``, in its pane.
@@ -37,8 +39,24 @@ struct ContentLine: View {
                     Text(KitWords.tryAgain)
                 }
                 .buttonStyle(TextButtonStyle())
+                .viewAccessibility(ContentLineLook.retryAccessibility) { (_: ContentLineLook.Action) in
+                    onRetry()
+                }
             }
         }
         .textMarkRoom()
+    }
+}
+
+/// What VoiceOver and Voice Control know a content line's Try Again by besides its words.
+enum ContentLineLook {
+    /// Try Again: activating it, as VoiceOver's double tap, Voice Control's "Tap" and Full Keyboard Access do, runs
+    /// ``Action/retry``, the button's own tap, so the view showing the line writes and runs it alike.
+    static let retryAccessibility = ViewAccessibility(activation: ViewAccessibility.ActionValue(Action.retry))
+
+    /// What activating a content line's Try Again asks for.
+    enum Action: Hashable, Sendable {
+        /// Load again, as a tap does.
+        case retry
     }
 }
