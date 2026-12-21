@@ -24,6 +24,7 @@ extension View {
     ///   ``ShutterButton``, ``SignInTemplate``, ``StepFlowTemplate``, ``SuggestionChips``, ``SwatchPicker``,
     ///   ``SwipeActionBar``, ``SymbolToggleStyle``, ``VoiceClipPlayer``,
     ///   ``TabStrip``,
+    ///   ``OutcomeTemplate`` as a success first shows,
     ///   `edgeSwipeAction(edge:systemImage:label:threshold:perform:)`, `holdAction(duration:progress:label:perform:)`,
     ///   `snapsToCorners(allowed:corner:)`, and an app's own controls.
     public func haptic(_ event: Theme.HapticEvent, trigger: some Equatable) -> some View {

@@ -33,6 +33,10 @@ import SwiftUI
 /// }
 /// ```
 ///
+/// The first time a success shows, as the screen opens on it or as a pending outcome settles, its check draws itself in
+/// with the system's draw-on effect, or fades in under Reduce Motion, and the theme's success haptic plays; a screen
+/// people come back to shows its success still and quiet.
+///
 /// VoiceOver reads the template as a container: the status first, as an image named "Success", "Failed" or
 /// "Pending", then the title, as a heading, the detail, each fact, and the bar. A status that changes while the screen
 /// shows is announced in those words, and VoiceOver stays where it was.
@@ -48,7 +52,7 @@ import SwiftUI
 ///
 /// - Made of: the template frame, a centred scroll view of an ``IconTile`` of a named ``Icon``, the title and detail
 ///   in the theme's text roles, and the facts as grouped rows on the theme's card surface with a ``Separator``
-///   between them.
+///   between them; the theme's motion draws a success's check in, and its haptics play the success.
 /// - Used by: an app's payment, order, booking, report and request results.
 public struct OutcomeTemplate<Facts: View, Bar: View>: View {
     private let title: Text
@@ -61,6 +65,8 @@ public struct OutcomeTemplate<Facts: View, Bar: View>: View {
 
     /// How many refreshes have run while this screen showed, so each starts the next wait.
     @State private var refreshes = 0
+    /// Whether this screen has celebrated a success, so a screen people come back to shows it still.
+    @State private var hasCelebrated = false
 
     /// Creates an outcome titled by a localized string from the app's main bundle.
     public init(
@@ -152,8 +158,14 @@ public struct OutcomeTemplate<Facts: View, Bar: View>: View {
         let events = OutcomeTemplateEvents(log: log)
         TemplateScreen(OutcomeTemplateEvents.self) { arrangement in
             TemplateCentredColumn(inset: arrangement.readableInset(in: arrangement.width)) {
-                OutcomeTemplateContent(title: title, status: status, detail: detail, facts: facts)
-                    .padding(.vertical, theme.spacing.xLarge)
+                OutcomeTemplateContent(
+                    title: title,
+                    status: status,
+                    symbolIsDrawn: OutcomeTemplateLook.symbolIsDrawn(status, hasCelebrated: hasCelebrated),
+                    detail: detail,
+                    facts: facts
+                )
+                .padding(.vertical, theme.spacing.xLarge)
             }
         } bottom: {
             bar
@@ -162,7 +174,11 @@ public struct OutcomeTemplate<Facts: View, Bar: View>: View {
             OutcomeTemplateLook.shown(status, previous: previous, events: events) {
                 OutcomeTemplateLook.announce(status, in: locale, through: announcer)
             }
+            if OutcomeTemplateLook.celebrates(status, hasCelebrated: hasCelebrated) {
+                hasCelebrated = true
+            }
         }
+        .haptic(.success, trigger: hasCelebrated)
         .onChange(of: refreshes) {
             events.refreshed(status)
         }
@@ -176,11 +192,12 @@ public struct OutcomeTemplate<Facts: View, Bar: View>: View {
     }
 }
 
-/// The outcome's content, centred one part under another: the status's symbol, the title as a heading, the detail,
-/// then the facts.
+/// The outcome's content, centred one part under another: the status's symbol, drawn in through the theme's motion
+/// once `symbolIsDrawn`, the title as a heading, the detail, then the facts.
 private struct OutcomeTemplateContent<Facts: View>: View {
     let title: Text
     let status: OutcomeStatus
+    let symbolIsDrawn: Bool
     let detail: Text?
     let facts: Facts
 
@@ -194,6 +211,7 @@ private struct OutcomeTemplateContent<Facts: View>: View {
                 fill: symbol.tone,
                 in: .circle
             )
+            .motionSymbolDraw(isDrawn: symbolIsDrawn)
             VStack(spacing: theme.spacing.small) {
                 title
                     .textRole(.title)
@@ -275,6 +293,17 @@ enum OutcomeTemplateLook {
                     """
             )
         }
+    }
+
+    /// Whether `status`, shown on a screen that has or hasn't celebrated a success, celebrates now, its check drawn in
+    /// and the success haptic played: the first success a screen shows, and never another.
+    static func celebrates(_ status: OutcomeStatus, hasCelebrated: Bool) -> Bool {
+        status == .success && !hasCelebrated
+    }
+
+    /// Whether `status`'s symbol shows drawn: every symbol but a success's check, until the screen celebrates it.
+    static func symbolIsDrawn(_ status: OutcomeStatus, hasCelebrated: Bool) -> Bool {
+        status != .success || hasCelebrated
     }
 
     /// Whether an outcome in `status` refreshes: only while pending, and only where the app gave a refresh.
