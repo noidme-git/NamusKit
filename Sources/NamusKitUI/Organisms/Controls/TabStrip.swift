@@ -27,7 +27,7 @@ import SwiftUI
 ///
 /// - Made of: a chip for each tab, as a ``Chip`` draws it, or its title in the text roles over a line in the accent,
 ///   with a ``CountText`` after the title where it has a count, each a button, in a horizontal scroll view.
-/// - Used by: an app's feed categories, shop sections and deals by kind.
+/// - Used by: ``TabbedTemplate``'s tabs, and an app's feed categories, shop sections and deals by kind.
 public struct TabStrip<Item: Hashable>: View {
     /// How a tab strip draws its tabs.
     public enum Style: Sendable, Hashable, CaseIterable {

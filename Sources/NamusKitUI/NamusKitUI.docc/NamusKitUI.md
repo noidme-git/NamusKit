@@ -744,7 +744,8 @@ it's made of and what uses it.
 - ``MediaSendTemplate``
 - ``MediaSendProxy``
 
-### Templates: chrome that follows the scroll
+### Templates: tabs, and chrome that follows the scroll
 
+- ``TabbedTemplate``
 - ``SwiftUI/View/foldsOnScroll()``
 - ``SwiftUI/View/revealsBarOnceScrolledPast()``
