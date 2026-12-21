@@ -1,0 +1,186 @@
+# Pages
+
+See the kit's parts working together: whole screens, each a template filled with the kit's components and wired to
+sample data, in every state a person meets it in.
+
+## Overview
+
+A page is the level above the templates. It fills one template with organisms and molecules, keeps what a person
+changes in one value, and draws the state it's given from sample data. Pages are internal: the kit's gallery and its
+tests use them to show and to check how the parts fit, and an app builds its own screens the same way, from its own
+data, words and actions.
+
+### Where pages sit
+
+The pages' folder holds the shell and the pages, the pages by the template they fill, as the templates' folders are:
+
+| Folder | What's in it |
+|---|---|
+| `Pages/Shell` | The shell a page opens in, the gallery of every page, and the log console |
+| `Pages/Lists` | Pages that fill a list, grid or search template: products, the cart, requests, notifications, chats, calls, search, a product's reviews, matches |
+| `Pages/Details` | Pages that fill the detail or info template: a product's page, a profile, a chat's info, an order |
+| `Pages/Flows` | Pages that fill a step flow, outcome, sign-in or onboarding: checkout, an order's outcome, signing in, the first run, deleting the account |
+| `Pages/Media` | Pages that fill the discovery or media-send template, or are the media viewer: a deck of profiles, sending picked photos and videos, and a conversation's photos and videos full screen |
+| `Pages/Forms` | Pages that fill the form or settings template: editing one's own profile, and the app's settings |
+| `Pages/Conversation` | Pages that fill the conversation template through one shared screen: a conversation with one person or a group, with a seller about one product, and with a match |
+| `Pages/Calls` | Pages that fill the call template: a voice, video or group call |
+| `Pages/Security` | Pages that fill the lock template: the lock over the app |
+| `Pages/Sharing` | Pages that fill the share-code template: a person's code to scan, and a group's |
+| `Pages/Places` | Pages that fill the place-picker template: a place to send, or where one is, shared live |
+| `Pages/Fixtures` | The pages' sample data: a made-up shop, people, chats and calls, with invented names, places and numbers |
+
+`PageSamples.swift` lists the pages, each in its folder, and draws each in its gallery state, so the component
+gallery and the website's gallery show it with the kit's other samples.
+
+### How a page is made
+
+Each page has three parts, and a test for each before the code:
+
+- **Its states**, an enumeration that conforms to `PageState`: every moment of the screen worth seeing, such as
+  loading, results, a product sold out or a failure, and the one its gallery sample starts in.
+- **Its value**, a structure that holds what a person changes on the page, such as the filters chosen, a cart's
+  lines or the step checkout is at, and works out what the page shows from it: totals, the phase, which actions are
+  open. Every change goes through it, so tests drive a page's rules without drawing it.
+- **Its view**, which fills the template from the value and draws nothing of its own: the theme decides every
+  colour, font, size and corner, and the components every look and motion. Its words are developer words, passed
+  as they are with `Text(verbatim:)`, so the kit's string catalogue gains nothing from a page.
+
+Each page has a preview that opens it in the shell, and one gallery sample in its gallery state.
+
+### The shell
+
+`PageShell` draws a page in a navigation stack with three switchers in a bar under the stack, so every page pushed
+onto it keeps them:
+
+- **Look**: the built-in theme family, light or dark, right to left, and the accessibility settings every page must
+  answer: Increase Contrast, Reduce Transparency, Reduce Motion, Differentiate Without Color and the largest text.
+- **State**: every state the page can be shown in.
+- **Log**: the console, in a sheet, with every entry written below the shell from the level chosen up.
+
+The shell forces each accessibility setting through the same path the theme reads the system's settings by, so the
+kit's parts on a page draw as they do on a phone with the setting on; the system's own controls follow the phone's
+settings, not the shell's. Every switch applies at once, with no transition: the shell adds no motion of its own.
+`PageGallery` lists every page by its folder and opens each in the shell.
+
+### Accessibility
+
+Every page is read by VoiceOver as its template's container, in the template's order, and its bar of actions as an
+action bar; the conversation's photos and videos full screen, which is the media viewer itself, as the viewer's
+container, which VoiceOver's escape closes. The tests draw every state of every page inside a phone's screen, left
+to right and right to left, at the default text size and at the largest; its components keep their own labels,
+traits and reading order. Nothing on a page is told by colour alone: a sold-out product, a paid placement, a step
+done, a payment pending, each says so in words.
+
+### Logging
+
+The shell writes under "ui.page": the page, its state, the theme's family and the appearance as it appears, each state
+and look it switches to, and the page going. It never writes a page's words, and never the accessibility settings it
+forces on, which can say something about a person's health. Their templates and components write what happens on pages,
+under their own categories. A page writes under "ui.page" only what a person does that no component writes for it, as an
+app writes its own actions: clearing every filter from the empty grid's button, with how many applied, and choosing one
+of the requests' segments, by its place. The console is given the log at the root, outside the theme, as an app gives
+its log, so it holds every entry a page writes.
+
+### The shop's pages
+
+The first pages are a shop's way from a product to an order: the product grid opens a product's page, and the cart
+goes through checkout to the order's outcome. They hold to an honest shop:
+
+- A paid placement is marked as one on its card, and says why it's there.
+- A product sold out shows as sold out, never hidden, and can't be added.
+- A price shows against its MRP, inclusive of taxes, with the declarations the sample makes about the product; what
+  a listing must declare is for the app to know.
+- Every fee is a line of the summary from the cart on, and the summary's lines add up to its total; no fee appears
+  at the last step.
+- Nothing is chosen for a person that costs them: gift wrap starts off, and a coupon is applied only when they
+  apply it.
+- A way to pay that can't be used for an order, such as paying on delivery over its limit, is turned off with its
+  reason.
+- A payment is never shown as paid before the shop says so, and nothing on a pending payment asks people to pay
+  twice.
+- An order's page follows it to the door: each stage, a delivery that failed and when it's tried again, and what
+  it cost, every fee a line. It can be cancelled until it ships and returned for a week after delivery, the last day
+  said; each asks first and says where the money goes.
+- A product's reviews open from its page, the most helpful first: each star level shows its share of the ratings and
+  each topic how many reviews mention it, filters that match nothing say so with a way back, and a review can be
+  reported, giving a reason.
+- A conversation with a seller keeps the product pinned over it, with its price and whether it's still for sale. It
+  suggests questions before the first one, offers below the price once the seller answers, and answers to the
+  seller's own price; a product sold out takes no offers. It opens with a note on paying safely.
+
+### The people's pages
+
+The next pages are a matchmaking app's: a deck of profiles to swipe through opens a person's whole profile; the
+requests between people, received, sent and accepted, and the notifications open the same profile; and a person
+edits their own. They hold to the same honesty, and keep people's privacy:
+
+- A photo or detail a person keeps back is concealed, and never reaches the screen until they let it. On a profile,
+  photos, family details and a horoscope are each asked for on their own, and show once an interest between the two
+  is accepted, which connects them; contact details aren't asked for. In the requests, each request is answered in
+  its own row, and answering one opens nothing else.
+- Photos shown to someone carry that viewer's member ID as a watermark.
+- Contact details show only once two people are connected, and each view spends one of the month's real
+  allowance, which the page shows with when it renews.
+- Highlights and boosts show their real allowances; once today's highlights are spent, a swipe up means nothing.
+- Swipes are physical, the same in every language, and every swipe is a button and a VoiceOver action too.
+- Declining a request, removing a photo and blocking a person each ask first, with a way back where there is one.
+- One's own number is shown to no one until one turns that on.
+- A new match waits a day for someone to write: its ring empties as the day runs out, the time left says so in words
+  and warns in the last hours, and the match leaves the strip when its day ends.
+- A match's conversation opens on the match: the same ring and time left, and their voice prompt, which plays and
+  takes a comment, quoted as one. Icebreakers wait in the field, never sent for the person; once anyone writes, the
+  match no longer expires.
+- Deleting the account happens inside the app, as App Review asks: it says what goes and that a subscription isn't
+  cancelled with it, asks why without needing an answer, and is held to confirm, or confirmed in a question for
+  VoiceOver and keyboards. It's never shown as done before the server says so, and a failure says nothing was
+  deleted. Nothing written carries why someone left.
+
+### The messenger's pages
+
+The messenger's pages are a chat app's: the inbox opens a conversation, the conversation opens a call and its info,
+and the calls list calls back and opens the same info. They hold to how people expect a messenger to behave:
+
+- A conversation opens where the person stopped reading, under a line that counts what's new, and its items show
+  whether they're sending, sent, delivered or read, failed with a way to try again, edited or forwarded.
+- Every content kind the kit draws appears: text and links, photos and albums, a video, a voice message, a file, a
+  place, a contact, a poll, and a photo that can be seen once.
+- Deleting messages or chats and blocking a person ask first; unblocking doesn't, since it takes nothing away.
+- A stranger's conversation warns before anything is shared, and a group only its admins write to says why.
+- A call shows only the controls that work in its phase, says when the link is weak, and once made small stays one
+  tap from full and one from ending; the conversation under it starts no second call.
+- A blocked person can't be called from their info, and their info says how to take it back.
+- A photo or a video opens the conversation's photos and videos full screen, at the one tapped; a photo seen once
+  shows alone, once. A protected photo can't be saved or sent on, Delete asks first and names what goes, and Reply
+  goes back to the conversation.
+- Photos and videos picked to send are looked over first: one photo goes as a photo, or to be seen once; more go as
+  an album; removing the last closes the screen. A conversation that keeps its media in the app offers no options.
+- A place goes from a picker that starts on where the person is, finds places by name, and shares a live location
+  only for a length the person chooses, starting at the shortest. The map stays the app's; nothing written carries a
+  place, an address or a distance.
+
+### The everyday pages
+
+Most apps have the same few screens around their own: settings, signing in, a first run, a search, a lock and a code
+to share. The messenger's are the samples, and they hold to how people expect those screens to behave:
+
+- Settings are searched by a setting's name or what it's about, and the notes under the sections step aside while a
+  search runs. Media waits for Wi-Fi, and only contacts see when the person was last on, until they choose otherwise.
+- Signing in asks for a number and then the code sent to it. The terms start unticked; a number or code that's
+  refused says why under its field; a new code is a short wait away; and the number can be changed from the code.
+- The first run shows what the app does and asks for notifications last, through the system's own question, and it
+  can be left for later: the prompt never stands in the way.
+- The search finds chats by their names and messages by their words, newest first, shows a few of each under All
+  with the rest behind See All, and keeps the searches whose results were opened; clearing them asks first.
+- The lock offers Face ID first, then a passcode pad that counts wrong passcodes, says how many tries are left and
+  waits a minute after five. Nothing behind it shows through, and VoiceOver never reaches it.
+- A code to share holds a link of its own, to copy or send. Resetting it asks first, makes a link never used before
+  and says the old one no longer works; a group's link is reset only by its admins, and says so.
+- None of them writes what was typed: a number, a code, a passcode or a search.
+
+### Adding a page
+
+1. Write its tests: its value's rules, its states' phases and entries, its drawing in both directions and how
+   VoiceOver reads it.
+2. Add its states, its value and its view in the folder of the template it fills.
+3. Add it to `PageSample`, in its folder, with its gallery sample and its shell.
+4. Add its duty to the log coverage tests and its reading to the accessibility coverage tests.
