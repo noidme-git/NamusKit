@@ -28,6 +28,8 @@ struct TemplateSectionReport {
     var rowTapped: (@MainActor (TemplateRowPosition) -> Void)?
     /// Called with a section's position each time any of it comes into view, or it leaves it.
     var sectionVisibility: (@MainActor (_ section: Int, _ isVisible: Bool) -> Void)?
+    /// Called with a collapsible section's position and whether it opened, each time a person opens or closes it.
+    var sectionToggled: (@MainActor (_ section: Int, _ isExpanded: Bool) -> Void)?
 
     /// A report that tells `sighted` the position of each section the first time any of it comes into view, and never
     /// again: going out of view, coming back, or the template drawn anew say nothing more. `seen` keeps the sections
@@ -51,12 +53,14 @@ struct TemplateSectionReport {
 /// and behave alike.
 ///
 /// The template hands over the app's `Section`s as the app gave them; rows outside a section form one of their own.
-/// Each header reads as a heading, as ``TemplateSectionHeading`` decides. Each row is drawn as the app made it, at the
-/// full width, and a button or link in it draws as the row itself: its label's own look, the whole row taking taps,
-/// dimmed while pressed, with the theme's focus ring. A plain label takes the accent, or the danger tone for a
-/// destructive button, as the kit's other buttons do; a ``ListRow`` keeps its own colours. A button that the app gives
-/// a style of its own keeps it, and isn't reported; so does a button in a header or a footer. Plain sections and their
-/// rows are built as they come near the screen; grouped ones at once.
+/// Each header reads as a heading, as ``TemplateSectionHeading`` decides. A section the app made collapsible, with
+/// `collapsibleSection(isExpanded:)`, and gave a header, has that header drawn as a disclosure row that opens and
+/// closes it, in ``DisclosureRowStyle``, and its rows and footer under it while it's open. Each row is drawn as the app
+/// made it, at the full width, and a button or link in it draws as the row itself: its label's own look, the whole row
+/// taking taps, dimmed while pressed, with the theme's focus ring. A plain label takes the accent, or the danger tone
+/// for a destructive button, as the kit's other buttons do; a ``ListRow`` keeps its own colours. A button that the app
+/// gives a style of its own keeps it, and isn't reported; so does a button in a header or a footer. Plain sections and
+/// their rows are built as they come near the screen; grouped ones at once.
 ///
 /// It reads the sections twice, with `Group(sections:)`: once as the app made them, for the headers and footers, and
 /// once with ``TemplateRowButtonStyle`` given to every button in them, for the rows. SwiftUI draws a section's views
@@ -80,6 +84,7 @@ struct TemplateSectionList<Sections: View>: View {
                             header: made.header,
                             rows: section.content,
                             footer: made.footer,
+                            expansion: made.containerValues.sectionExpansion,
                             index: index,
                             style: style,
                             report: report
@@ -111,11 +116,13 @@ private struct TemplateStack<Content: View>: View {
     }
 }
 
-/// One section: its header, its rows, then its footer.
+/// One section: its header, its rows, then its footer; where the app made it collapsible and it has a header, the
+/// header a disclosure row, with the rows and the footer under it while it's open.
 private struct TemplateSection: View {
     let header: SubviewsCollection
     let rows: SubviewsCollection
     let footer: SubviewsCollection
+    let expansion: Binding<Bool>?
     let index: Int
     let style: TemplateSectionStyle
     let report: TemplateSectionReport
@@ -124,22 +131,42 @@ private struct TemplateSection: View {
 
     var body: some View {
         let inset = style == .grouped ? theme.spacing.medium : 0
-        VStack(alignment: .leading, spacing: theme.spacing.small) {
-            if !header.isEmpty {
-                TemplateSectionHeading(header: header)
-                    .textRole(.headline)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, inset)
-            }
-            TemplateRows(rows: rows, section: index, style: style, rowTapped: report.rowTapped)
-            if !footer.isEmpty {
-                footer
-                    .textRole(.footnote)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, inset)
+        Group {
+            if let expansion, TemplateSectionsLook.collapses(expansion: expansion, hasHeader: !header.isEmpty) {
+                DisclosureGroup(isExpanded: TemplateSectionsLook.expansion(expansion, section: index, report: report)) {
+                    VStack(alignment: .leading, spacing: theme.spacing.small) {
+                        rowsAndFooter(inset: inset)
+                    }
+                } label: {
+                    TemplateSectionHeading(header: header)
+                        .padding(.leading, inset)
+                }
+                .disclosureGroupStyle(DisclosureRowStyle())
+            } else {
+                VStack(alignment: .leading, spacing: theme.spacing.small) {
+                    if !header.isEmpty {
+                        TemplateSectionHeading(header: header)
+                            .textRole(.headline)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, inset)
+                    }
+                    rowsAndFooter(inset: inset)
+                }
             }
         }
         .modifier(TemplateSectionVisibility(index: index, report: report.sectionVisibility))
+    }
+
+    /// The section's rows, then its footer as a footnote, at the card's inner margin where it's grouped.
+    @ViewBuilder
+    private func rowsAndFooter(inset: CGFloat) -> some View {
+        TemplateRows(rows: rows, section: index, style: style, rowTapped: report.rowTapped)
+        if !footer.isEmpty {
+            footer
+                .textRole(.footnote)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, inset)
+        }
     }
 }
 

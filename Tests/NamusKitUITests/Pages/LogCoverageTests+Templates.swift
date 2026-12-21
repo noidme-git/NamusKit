@@ -241,12 +241,15 @@ extension LogCoverageTests {
         let stage = Stage(settings(query: "", rows: 3))
         stage.show(settings(query: "", rows: 3))
         kept.handles.last?.tap.tapped?()
+        // A collapsible section opened, through the seam its header's binding reports to.
+        SettingsTemplateLook.report(log: log).sectionToggled?(0, true)
         stage.show(settings(query: appText, rows: 1))
         stage.show(settings(query: appText, rows: 0))
         stage.show(settings(query: appText, rows: 0, isShown: false))
         return [
             Written(.notice, "appeared phase=loaded"),
             Written(.info, "rowTapped section=0 index=2"),
+            Written(.info, "sectionToggled section=0 isExpanded=true"),
             Written(.debug, "searched resultCount=1"),
             Written(.debug, "searched resultCount=0"),
             Written(.notice, "disappeared")

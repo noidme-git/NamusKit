@@ -106,7 +106,8 @@ public struct DisclosureRow<Content: View>: View {
 ///
 /// - Made of: the label in the headline role and an ``Icon`` chevron, in a button with no chrome of its own, inside
 ///   room for script marks; the content; and a ``Separator``.
-/// - Used by: ``DisclosureRow``, and an app's disclosure groups.
+/// - Used by: ``DisclosureRow``; the collapsible sections of ``DetailTemplate``, ``FormTemplate``, ``InfoTemplate``,
+///   ``SearchTemplate`` and ``SettingsTemplate``; and an app's disclosure groups.
 public struct DisclosureRowStyle: DisclosureGroupStyle {
     /// Creates the style.
     public init() {}

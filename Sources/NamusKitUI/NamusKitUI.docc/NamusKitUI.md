@@ -702,6 +702,7 @@ it's made of and what uses it.
 ### Templates: settings and forms
 
 - ``SettingsTemplate``
+- ``SwiftUI/View/collapsibleSection(isExpanded:)``
 - ``FormTemplate``
 - ``FormProxy``
 - ``FormProblem``
