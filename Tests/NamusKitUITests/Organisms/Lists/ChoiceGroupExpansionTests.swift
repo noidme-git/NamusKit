@@ -154,6 +154,23 @@ struct ChoiceGroupExpansionTests {
         ])
     }
 
+    /// A choice was made inside the theme's animation, so every view of the app's that read the selection moved with
+    /// it, such as a Pay button's words, and so did every choice of a row with nothing to open.
+    @Test("The rows move only as what's open under them changes: a choice between rows with nothing to open moves none")
+    func movesOnlyAsContentOpens() {
+        let opens = ["upi"]
+        func open(_ chosen: Set<String>) -> [String] {
+            ChoiceGroupLook.openRows(ChoiceGroupTests.methods, chosen: chosen) { method in
+                method.reason == nil && opens.contains(method.id)
+            }
+        }
+        #expect(open([]) == [])
+        #expect(open(["upi"]) == ["upi"], "UPI's content opens: the rows move")
+        #expect(open(["card"]) == open([]), "card has nothing to open: from none chosen, nothing moves")
+        #expect(open(["cash"]) == [], "cash can't be chosen, so it opens nothing")
+        #expect(open(["card", "upi"]) == ["upi"], "in the options' order, the open ones alone")
+    }
+
     /// A group whose selection its own state keeps, as an app's screen does.
     private struct Screen: View {
         @State private var chosen: String?

@@ -40,6 +40,16 @@ enum ChoiceGroupLook {
         return outcome
     }
 
+    /// The identities of the `options` whose content shows under them with `chosen` chosen: each chosen one that
+    /// `opens`, which can be chosen and has content, in the options' order. The rows move only as this changes.
+    static func openRows<Option: Identifiable>(
+        _ options: [Option],
+        chosen: Set<Option.ID>,
+        opens: (Option) -> Bool
+    ) -> [Option.ID] {
+        options.filter { chosen.contains($0.id) && opens($0) }.map(\.id)
+    }
+
     /// Which row VoiceOver moves into after a tap on the row for option `id` came to `outcome`: `id`, where the tap
     /// chose it and its row `opens` content under itself, so VoiceOver follows the person into it as it shows; nil
     /// where the tap chose nothing new, cleared the row, or chose one with nothing to open.

@@ -139,9 +139,10 @@ public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View, Expa
 
     /// This group with `content` under each chosen row, such as the apps to pay from under UPI, or a card's security
     /// code under the card: it opens as the row is chosen and closes as another is, in the theme's standard motion, as
-    /// a disclosure's content does. It sits outside the button that chooses the row, so its own controls take their
-    /// own taps, and lines up with the row's content. A row that can't be chosen opens nothing, even where the app
-    /// chose it.
+    /// a disclosure's content does. Only the group's rows move, and only as what's open under them changes: a choice
+    /// between rows with nothing to open moves nothing, and nothing of the app's that reads the selection moves with
+    /// it. It sits outside the button that chooses the row, so its own controls take their own taps, and lines up with
+    /// the row's content. A row that can't be chosen opens nothing, even where the app chose it.
     ///
     /// VoiceOver hears the row as expanded while its content shows, and a person's choice of the row moves VoiceOver
     /// into the content, a group read in its own order.
@@ -200,6 +201,9 @@ public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View, Expa
                     choiceRow(option, at: index, isSelected: chosen.contains(option.id), metrics: metrics)
                 }
             }
+            // The content opens and closes in the theme's standard motion, as a disclosure's does: the rows alone,
+            // and only as what's open changes, never the app's views that read the selection.
+            .animation(theme.motion.animation(.standard), value: openRows(chosen: chosen))
             .surface(.card)
         }
         .viewAccessibility(ChoiceGroupLook.accessibility(title: title))
@@ -268,19 +272,26 @@ public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View, Expa
         }
     }
 
-    /// Chooses `option`, at `index`, by the group's rule: where chosen rows open content, in the theme's standard
-    /// motion, keeping a row whose content opens so VoiceOver moves into it.
+    /// The rows whose content shows under them with `chosen` chosen: none where no row opens.
+    private func openRows(chosen: Set<Option.ID>) -> [Option.ID] {
+        guard let expansion else { return [] }
+        return ChoiceGroupLook.openRows(options, chosen: chosen) { option in
+            disabledReason(option) == nil && expansion(option) != nil
+        }
+    }
+
+    /// Chooses `option`, at `index`, by the group's rule, keeping a row whose content opens so VoiceOver moves into it.
     private func choose(_ option: Option, at index: Int) {
         let choices = options.map { ChoiceGroupOption(id: $0.id, isEnabled: disabledReason($0) == nil) }
         let events = ChoiceGroupEvents(log: log)
-        guard let expansion else {
-            ChoiceGroupLook.choose(option.id, at: index, selection: selection, options: choices, events: events)
-            return
-        }
-        // The content opens and closes in the theme's standard motion, as a disclosure's does.
-        let outcome = withAnimation(theme.motion.animation(.standard)) {
-            ChoiceGroupLook.choose(option.id, at: index, selection: selection, options: choices, events: events)
-        }
+        let outcome = ChoiceGroupLook.choose(
+            option.id,
+            at: index,
+            selection: selection,
+            options: choices,
+            events: events
+        )
+        guard let expansion else { return }
         movesReadingTo = ChoiceGroupLook.reading(
             option.id,
             after: outcome,
