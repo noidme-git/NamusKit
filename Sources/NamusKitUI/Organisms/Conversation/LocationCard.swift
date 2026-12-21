@@ -182,16 +182,13 @@ private struct LocationCardFace: View {
         }
     }
 
-    /// The pin over the map: the sharer's face where the app gave one, else the place's symbol on the theme's surface
-    /// over media, in the colour that surface gives, so it shows over a map of any colour, the accent's too.
+    /// The pin over the map: the sharer's face where the app gave one, else the place's symbol as the kit's map pin.
     @ViewBuilder
     private func mapPin(symbol: String) -> some View {
         if let sharer {
             sharer
         } else {
-            Icon(systemImage: symbol, coloring: .inherited, textStyle: .title)
-                .padding(theme.spacing.xSmall)
-                .surface(LocationCardLook.pinSurface, in: Circle())
+            MapPin(symbol: symbol)
         }
     }
 
