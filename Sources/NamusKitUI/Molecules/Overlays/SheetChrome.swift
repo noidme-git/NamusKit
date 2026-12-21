@@ -10,8 +10,9 @@ enum SheetCloseSource: Hashable, Sendable, CaseIterable {
     case elsewhere
 }
 
-/// The frame of a sheet the kit draws: the one owner of how a kit sheet looks, stands and closes, which
-/// ``SheetTemplate`` and ``Footnote``'s explanation share.
+/// The frame of a sheet the kit draws: the one owner of how ``SheetTemplate``'s and ``Footnote``'s sheets look, stand
+/// and close. ``FilterSheet`` and ``SafetyMenu``'s report form, which keep their titles and buttons in a navigation
+/// bar, still draw their own sheets on the ``SurfaceRole/sheet`` surface.
 ///
 /// A header holds the title, a heading at the leading edge, which VoiceOver reads first, and the close button at the
 /// trailing edge, stacked under the title at accessibility text sizes; or the close button alone. Under it the

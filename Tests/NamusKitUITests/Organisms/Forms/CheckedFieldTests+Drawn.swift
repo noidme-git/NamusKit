@@ -156,7 +156,7 @@ private struct CheckedFieldModelView: View {
 
     var body: some View {
         CheckedField(
-            Text(verbatim: "UPI ID"),
+            Text(verbatim: "Payment ID"),
             text: Binding(get: { model.text }, set: { model.text = $0 }),
             actionTitle: actionTitle,
             validate: validate

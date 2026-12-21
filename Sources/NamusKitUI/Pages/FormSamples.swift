@@ -104,7 +104,7 @@ struct FormSampleView: View {
         case .checkedField:
             // A payment ID typed and waiting for the app's check.
             CheckedField(
-                Text(verbatim: "UPI ID"),
+                Text(verbatim: "Payment ID"),
                 text: .constant("asha@bank"),
                 actionTitle: Text(verbatim: "Verify")
             ) { _ in

@@ -11,10 +11,10 @@ import SwiftUI
 /// account holder's name or the city, or ``Outcome/rejected(_:)``, with the reason. Where `check` throws, as when the
 /// network fails, the field says "Couldn't do that. Try again." An answer shows while the field holds the value it
 /// answers: as soon as the value changes, the field is back to waiting for a check. A refusal or a failure gives the
-/// field danger's edge and plays the theme's warning haptic.
+/// field danger's edge; a refusal, by the app's rule or its check, plays the theme's warning haptic.
 ///
 /// ```swift
-/// CheckedField("UPI ID", text: $upiID, actionTitle: Text("Verify")) { id in
+/// CheckedField("Payment ID", text: $paymentID, actionTitle: Text("Verify")) { id in
 ///     let account = try await payments.verify(id)
 ///     return account.map { .accepted(Text($0.holderName)) }
 ///         ?? .rejected(ValidationMessage("No account has this ID", reason: .unavailable))
@@ -261,7 +261,7 @@ struct CheckedFieldLineView: View {
     @Previewable @State var id = "asha@bank"
     ThemesPreview {
         VStack(alignment: .leading, spacing: 16) {
-            CheckedField(Text(verbatim: "UPI ID"), text: $id, actionTitle: Text(verbatim: "Verify")) { _ in
+            CheckedField(Text(verbatim: "Payment ID"), text: $id, actionTitle: Text(verbatim: "Verify")) { _ in
                 .accepted(Text(verbatim: "Asha Kumar"))
             }
             CheckedField(
