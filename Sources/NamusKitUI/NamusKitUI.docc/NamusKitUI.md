@@ -743,3 +743,8 @@ it's made of and what uses it.
 - ``DiscoveryTemplate``
 - ``MediaSendTemplate``
 - ``MediaSendProxy``
+
+### Templates: chrome that follows the scroll
+
+- ``SwiftUI/View/foldsOnScroll()``
+- ``SwiftUI/View/revealsBarOnceScrolledPast()``

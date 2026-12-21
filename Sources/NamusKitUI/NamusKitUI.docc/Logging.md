@@ -197,6 +197,11 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.place-picker-template` | ``PlacePickerTemplate`` | `appeared` and `disappeared`; `placeChosen` at info, with the list the place is in, `current`, `nearby` or `completions`, and its position in it from 0; `liveLengthChosen` at info, with the length's position from 0; `recentred` at info; never a place, its coordinates, its distance, what people typed or the app's words. The rows and the search write their own, as a ``PlaceRow`` and a ``SearchField`` do |
 | `ui.page` | the pages' shell, in the kit's own gallery, and a page's own buttons | `appeared` at notice, with the page, its state, the theme's family and the appearance; `stateChanged` and `themeChanged` at debug, as the shell switches them; `disappeared` at notice, with the page; `filtersCleared` at info, with how many filters applied, from the empty product grid's button; `segmentChosen` at info, with the segment's place, as a person chooses one of the requests' segments; never a page's words, and never the accessibility settings the shell forces on |
 
+A template whose top bar has parts marked with `foldsOnScroll()` writes `chrome` at debug, under its own category,
+with `folded` or `shown`, once each time those parts fold or come back; one whose content marks a view with
+`revealsBarOnceScrolledPast()` writes `barShown` at debug each time the held bar comes in. Neither writes how far
+people scrolled or what the parts show.
+
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
 ``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, ``FeatureRow``, a call's
 ``ParticipantTile``, the button styles

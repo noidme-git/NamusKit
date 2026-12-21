@@ -26,6 +26,10 @@ extension View {
     ///   drawn on, as its chrome fades where a template hides it, as a video call's does, ``ConversationTemplate`` as
     ///   its jump button comes and goes, ``PlacePickerTemplate`` as its panel grows for a search, and an app's own
     ///   changes.
+    ///   The templates' screen, as the top bar's folding parts fold and the held bottom bar comes in, which
+    ///   ``DetailTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``, ``LockTemplate``,
+    ///   ``OnboardingTemplate``, ``OutcomeTemplate``, ``SearchTemplate``, ``SettingsTemplate`` and
+    ///   ``ShareCodeTemplate`` are drawn on too.
     public func motion<Value: Equatable>(_ motion: Motion, value: Value) -> some View {
         modifier(MotionModifier(motion: motion, value: value))
     }
@@ -54,6 +58,10 @@ extension View {
     ///   `concealed(_:label:)`, `selectableRow(isSelecting:isSelected:)`, `toast(item:edge:duration:content:)`,
     ///   ``ConversationTemplate``'s jump button, ``SignInTemplate``'s and ``StepFlowTemplate``'s steps,
     ///   ``DisclosureRowStyle``'s content, and an app's views that come and go.
+    ///   The templates' screen, as the held bottom bar comes in, which ``CallTemplate``, ``DetailTemplate``,
+    ///   ``DiscoveryTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``,
+    ///   ``LockTemplate``, ``MediaSendTemplate``, ``OnboardingTemplate``, ``OutcomeTemplate``,
+    ///   ``PlacePickerTemplate``, ``SearchTemplate``, ``SettingsTemplate`` and ``ShareCodeTemplate`` are drawn on.
     public func motionTransition(_ transition: some Transition) -> some View {
         modifier(MotionTransitionModifier(transition: AnyTransition(transition)))
     }
