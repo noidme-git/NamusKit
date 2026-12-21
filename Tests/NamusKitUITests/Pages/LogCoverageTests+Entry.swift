@@ -8,7 +8,7 @@ extension LogCoverageTests {
         switch sample {
         case .searchField, .searchFieldWithText, .searchFieldSubmitting:
             .writes(.searchField)
-        case .searchFieldAccessories, .searchFieldAccessoryUnavailable, .searchFieldButton:
+        case .searchFieldAccessories, .searchFieldAccessoryUnavailable, .searchFieldButton, .searchFieldPrompts:
             .writes(.searchField)
         case .searchSuggestionRow, .searchSuggestionRowRecent, .searchSuggestionRowCategory:
             .writes(.searchSuggestionRow)

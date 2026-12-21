@@ -27,7 +27,9 @@ import SwiftUI
 /// trailing edge, after the clear button, and move under the field at the accessibility text sizes, so it keeps its
 /// width for the words. One the app can't run now, such as while its permission is denied, is dimmed with the app's
 /// reason. The button form looks like the field and opens the app's search, for a home or results screen's header:
-/// `SearchField("Search products") { isSearching = true }`. Pressed, it dims, as every kit control does.
+/// `SearchField("Search products") { isSearching = true }`. Pressed, it dims, as every kit control does. Given
+/// several prompts, such as the app's suggestions, they take turns in the empty field, a slow cross-fade apart, and
+/// stay on the first while it's focused, under Reduce Motion and while VoiceOver runs, which reads only the first.
 ///
 /// VoiceOver reads the field as a search field, by its prompt, with the words typed as its value; the clear button is
 /// "Clear text", which Voice Control also answers to as "Clear". A turning ring reads "In progress", and VoiceOver
@@ -58,6 +60,8 @@ public struct SearchField: View {
     var accessories: [Accessory] = []
     /// What a tap does, for the button form, which opens the app's search; nil for a field people type in.
     var opensSearch: (() -> Void)?
+    /// The prompts that take turns while the field is empty; nil for one prompt, which the text field shows.
+    var rotation: SearchFieldRotation?
 
     /// Creates a search field prompted by a localized string from the app's main bundle.
     ///
@@ -144,7 +148,7 @@ public struct SearchField: View {
         let tokens = theme.components.searchField
         HStack(spacing: theme.spacing.small) {
             Icon(systemImage: tokens.searchSymbol ?? SearchFieldLook.searchSymbol)
-            TextField(text: text, prompt: prompt) {
+            TextField(text: text, prompt: SearchFieldLook.fieldPrompt(prompt, rotation: rotation)) {
                 prompt
             }
             .textFieldStyle(.plain)
@@ -155,6 +159,9 @@ public struct SearchField: View {
                 SearchFieldLook.submit(text.wrappedValue, events: SearchFieldEvents(log: log), onSubmit: onSubmit)
             }
             .viewAccessibility(SearchFieldLook.fieldAccessibility)
+            .overlay(alignment: .leading) {
+                SearchFieldRotatingPrompt(rotation: rotation, isShown: text.wrappedValue.isEmpty, isFocused: isFocused)
+            }
             trailing(tokens: tokens)
             SearchFieldAccessories(accessories: accessories, placement: .inside)
         }

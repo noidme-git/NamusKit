@@ -9,6 +9,7 @@ enum EntrySample: String, CaseIterable {
     case searchFieldAccessories
     case searchFieldAccessoryUnavailable
     case searchFieldButton
+    case searchFieldPrompts
     case searchSuggestionRow
     case searchSuggestionRowRecent
     case searchSuggestionRowCategory
@@ -37,6 +38,8 @@ struct EntrySampleView: View {
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
     private static let prompt = "Search brands"
     private static let query = "Red shoes"
+    /// The prompt as a `Text`, the first of the sample's prompts that take turns.
+    private static var promptText: Text { Text(verbatim: prompt) }
     /// The reason the sample's microphone is dimmed.
     static var microphoneReason: Text { Text(verbatim: "Microphone access is off in Settings") }
     private static let suggestion = "Red running shoes"
@@ -80,6 +83,10 @@ struct EntrySampleView: View {
         case .searchFieldButton:
             // A home screen's header: the button opens the app's search page.
             SearchField(Self.prompt) {}
+                .frame(width: Self.width)
+        case .searchFieldPrompts:
+            // The app's suggestions take turns while the field is empty.
+            SearchField(text: .constant(""), prompts: [Self.promptText, Text(verbatim: "Search colours")])
                 .frame(width: Self.width)
         case .searchSuggestionRow:
             SearchSuggestionRow(Self.suggestion, highlights: [0..<3], index: 0, onFill: {}, onChoose: {})

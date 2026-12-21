@@ -77,9 +77,7 @@ struct SearchFieldButton: View {
                 } label: {
                     HStack(spacing: theme.spacing.small) {
                         Icon(systemImage: tokens.searchSymbol ?? SearchFieldLook.searchSymbol)
-                        prompt
-                            .textLook(SearchFieldLook.promptLook)
-                            .lineLimit(1)
+                        SearchFieldLook.prompt(prompt)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }

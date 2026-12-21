@@ -18,6 +18,7 @@ extension View {
     ///
     /// - Made of: the theme's animation for the motion, reduced when motion is reduced.
     /// - Used by: ``CallControls``, ``MediaGrid``, ``MediaViewer``, ``ParticipantGrid``, ``RatingPicker``,
+    ///   ``SearchField``'s prompts as they take turns,
     ///   ``SendButton``, ``ShutterButton``, ``StatusTimeline``, `concealed(_:label:)`,
     ///   `selectableRow(isSelecting:isSelected:)`, ``SignInTemplate`` and ``StepFlowTemplate`` as their steps change,
     ///   the templates' full-bleed stage, which ``CallTemplate``, ``DiscoveryTemplate`` and ``MediaSendTemplate`` are
@@ -45,6 +46,7 @@ extension View {
     /// - Made of: the transition given, or an opacity fade where motion is reduced.
     /// - Used by: ``CallControls``,
     ///   ``Badge``'s count as it comes and goes,
+    ///   ``SearchField``'s prompts as they take turns,
     ///   ``CelebrationOverlay``, ``JumpButton``, ``MediaViewer``, ``ReactionPicker``, ``TypingIndicator``,
     ///   ``MediaGrid``'s checkboxes,
     ///   `completionList(isPresented:items:edge:onChoose:row:)`,
