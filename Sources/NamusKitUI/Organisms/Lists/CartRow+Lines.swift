@@ -1,14 +1,21 @@
 import SwiftUI
 
+/// What a cart row's words say besides the line's name, options and price, where the app gives it.
+extension CartRowLook {
+    /// The symbol before a line's offers note: an offer's, the one the offers list draws before each offer.
+    static let offersSymbol = PromotionListLook.symbol
+}
+
 /// A cart row's words: everything its line says, from the leading edge, in the order VoiceOver reads them as the row's
 /// one element of words.
 ///
 /// The name; the line's marks, in the app's order, wrapping as they need; the options, unless their chip shows them;
-/// who provides it; when and for how much it can be delivered, in the compact style, with no time left to a cut-off, so
-/// a cart stays still; the price, with the app's words before the original price; the stock where it isn't plainly in
-/// stock; how the price changed since the line was added; and, among an order's lines, why the line can't be chosen.
-/// Each shows only where the app gives it. Among an order's lines, which say nothing about buying, the delivery, the
-/// stock and the price's change stay out.
+/// who provides it; when and for how much it can be delivered, in the compact style, with no time left to a cut-off,
+/// so a cart stays still; the price, with the app's words before the original price; what the app says of its offers,
+/// after an offer's symbol, in the success tone; the stock where it isn't plainly in stock; how the price changed since
+/// the line was added; and, among an order's lines, why the line can't be chosen. Each shows only where the app gives
+/// it. Among an order's lines, which say nothing about buying, the delivery, the offers, the stock and the price's
+/// change stay out.
 ///
 /// None of its parts is an element or an action of its own. The delivery writes what it shows to the log; the rest only
 /// draw.
@@ -19,7 +26,7 @@ struct CartRowWords: View {
     let spacing: CGFloat
     /// Whether the options show among the words: they do unless their chip shows them.
     let showsDetails: Bool
-    /// Whether the words say what buying the line needs: its delivery, its stock and its price's change.
+    /// Whether the words say what buying the line needs: its delivery, its offers, its stock and its price's change.
     /// Among an order's lines, they don't.
     let showsBuying: Bool
     /// Why the line can't be chosen among an order's lines, shown last; nil where it can be, or the row isn't choosing.
@@ -57,6 +64,14 @@ struct CartRowWords: View {
             }
             if let price = line.price {
                 PriceLabel(price, original: line.originalPrice, originalCaption: line.originalCaption)
+            }
+            if showsBuying, let offersNote = line.offersNote {
+                Label {
+                    offersNote
+                } icon: {
+                    Icon(systemImage: CartRowLook.offersSymbol, coloring: .inherited)
+                }
+                .labelStyle(CaptionLabelStyle(tone: .success))
             }
             if showsBuying, line.stock.resolved != .inStock {
                 StockStatusText(line.stock)

@@ -83,7 +83,7 @@ enum PromotionListLook {
     /// code, which is a button of its own.
     static let offerAccessibility = ViewAccessibility(element: .combined)
 
-    /// The symbol before each offer.
+    /// The symbol of an offer: before each offer in the list, and before a cart row's offers note.
     static let symbol = "tag"
 
     /// "View terms": the button under an offer that shows its terms.

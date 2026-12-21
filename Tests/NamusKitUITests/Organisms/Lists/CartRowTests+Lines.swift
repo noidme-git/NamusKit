@@ -3,10 +3,10 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// What a line says besides its name, options and price, where the app gives it: its marks after its name, who provides
-/// it and when it can be delivered under its options, and the app's words before its original price. Each is drawn
-/// among the row's words, from the leading edge, so VoiceOver reads it in the order drawn; among an order's lines, the
-/// delivery stays out, with the rest of buying.
+/// What a line says besides its name, options and price, where the app gives it: its marks after its name, who
+/// provides it and when it can be delivered under its options, the app's words before its original price, and what the
+/// app says of its offers under the price. Each is drawn among the row's words, from the leading edge, so VoiceOver
+/// reads it in the order drawn; among an order's lines, the delivery and the offers stay out, with the rest of buying.
 extension CartRowTests {
     /// A part of what a line says that the app gives, drawn only where it does.
     enum Said: String, CaseIterable, Sendable {
@@ -213,5 +213,52 @@ extension CartRowTests {
             let isUnder = if case .below = caption { true } else { false }
             #expect(isUnder, "\(family), \(direction): \(caption)")
         }
+    }
+
+    // MARK: - What the app says of its offers (X47)
+
+    @Test(
+        "The offers note shows under the price, on the leading side, in either direction",
+        arguments: ComponentDirection.directions
+    )
+    func offersUnderPrice(direction: LayoutDirection) throws {
+        var line = Self.saying(Self.red, as: .offersNote)
+        line = Self.saying(Self.blue, as: .originalCaption, in: line)
+        for family in [Theme.Family.solid, .outlined] {
+            let note = try Self.redAgainstBlue(in: Self.inCart(line), family: family, direction: direction)
+            let isUnder = if case .below = note { true } else { false }
+            #expect(isUnder, "\(family), \(direction): \(note)")
+            try ComponentDirection.expect(
+                ComponentDirection.red,
+                isLeading: true,
+                in: Self.inCart(line),
+                family: family,
+                direction: direction
+            )
+        }
+    }
+
+    /// Nothing else on the line is in the success tone: no discount, no drop in price, a mark in the accent's.
+    @Test(
+        "The offers note is drawn after a symbol in the success tone, so it shows by more than its words",
+        arguments: ComponentDirection.directions
+    )
+    func offersTone(direction: LayoutDirection) throws {
+        let success = Theme.Family.solid.theme.palette(for: .light).success.text
+        var plain = Self.detailed
+        plain.originalPrice = nil
+        plain.offersNote = nil
+        let noted = Self.saying(Self.red, as: .offersNote, in: plain)
+        let withoutNote = try ComponentDirection.draw(Self.inCart(plain), in: .solid, direction: direction)
+        #expect(withoutNote.rows(showing: success).isEmpty, "nothing else in the success tone")
+        let withNote = try ComponentDirection.draw(Self.inCart(noted), in: .solid, direction: direction)
+        let symbol = try #require(withNote.centreColumn(of: success), "the symbol draws in the success tone")
+        let words = try #require(withNote.centreColumn(of: ComponentDirection.red), "the note's words draw")
+        #expect(direction == .leftToRight ? symbol < words : symbol > words, "the symbol comes first")
+    }
+
+    @Test("The offers note shows in the cart and saved for later; among an order's lines, nothing about buying shows")
+    func offersNotWhileChoosing() throws {
+        #expect(try Self.formsDrawingRed(Self.saying(Self.red, as: .offersNote)) == [true, true, false])
     }
 }
