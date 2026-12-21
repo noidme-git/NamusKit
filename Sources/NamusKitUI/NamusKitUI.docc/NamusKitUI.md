@@ -332,6 +332,7 @@ it's made of and what uses it.
 - ``CompletionListTokens``
 - ``WatermarkTokens``
 - ``StepMarkerTokens``
+- ``FilledTrackTokens``
 
 ### Atoms: colour and contrast
 

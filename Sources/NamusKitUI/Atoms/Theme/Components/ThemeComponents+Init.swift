@@ -130,6 +130,7 @@ extension Theme.Components {
     ///   - completionList: How far a list of completions by a field reaches past it before its rows scroll.
     ///   - watermark: How watermarks look.
     ///   - stepMarker: How wide step markers are.
+    ///   - filledTrack: How thick the filled track is.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -257,7 +258,8 @@ extension Theme.Components {
         collectionCard: CollectionCardTokens = CollectionCardTokens(),
         completionList: CompletionListTokens = CompletionListTokens(),
         watermark: WatermarkTokens = WatermarkTokens(),
-        stepMarker: StepMarkerTokens = StepMarkerTokens()
+        stepMarker: StepMarkerTokens = StepMarkerTokens(),
+        filledTrack: FilledTrackTokens = FilledTrackTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -386,5 +388,6 @@ extension Theme.Components {
         self.completionList = completionList
         self.watermark = watermark
         self.stepMarker = stepMarker
+        self.filledTrack = filledTrack
     }
 }

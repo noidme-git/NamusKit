@@ -211,4 +211,26 @@ struct ComponentTokensTests {
             #expect(family.theme.components == Theme.Components(), "\(family)")
         }
     }
+
+    // MARK: - Sizes the density leaves alone
+
+    @Test("A watermark's, a step marker's and a track's tokens merge value by value, and are named where they differ")
+    func densityFreeTokens() {
+        let theme = Theme.Components(
+            watermark: WatermarkTokens(opacity: 0.3),
+            stepMarker: StepMarkerTokens(diameter: 28),
+            filledTrack: FilledTrackTokens(thickness: 6)
+        )
+        let part = Theme.Components(
+            watermark: WatermarkTokens(edgeBlur: 2),
+            filledTrack: FilledTrackTokens(thickness: 8)
+        )
+        let merged = theme.overridden(by: part)
+        #expect(merged.watermark == WatermarkTokens(opacity: 0.3, edgeBlur: 2))
+        #expect(merged.stepMarker == StepMarkerTokens(diameter: 28))
+        #expect(merged.filledTrack == FilledTrackTokens(thickness: 8))
+        #expect(merged.names(differingFrom: theme) == ["watermark", "filledTrack"])
+        #expect(theme.overriddenNames == ["watermark", "stepMarker", "filledTrack"])
+    }
+
 }

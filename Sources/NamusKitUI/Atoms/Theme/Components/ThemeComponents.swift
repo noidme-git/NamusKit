@@ -289,6 +289,8 @@ extension Theme {
         public var watermark = WatermarkTokens()
         /// How wide step markers are: ``StepMarker``.
         public var stepMarker = StepMarkerTokens()
+        /// How thick the filled track is under sliders, scales, capacity gauges and page indicators' bars.
+        public var filledTrack = FilledTrackTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}
