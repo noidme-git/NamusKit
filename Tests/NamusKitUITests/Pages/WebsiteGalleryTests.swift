@@ -63,6 +63,7 @@ struct WebsiteGalleryTests {
             "common.tipCard", "common.tipCardPlain",
             "entry.copyableText", "entry.copyableTextLabelled", "entry.searchField", "entry.searchFieldSubmitting",
             "entry.searchFieldWithText", "entry.searchSuggestionRow", "entry.searchSuggestionRowCategory",
+            "entry.searchFieldAccessories", "entry.searchFieldAccessoryUnavailable", "entry.searchFieldButton",
             "entry.searchSuggestionRowRecent", "entry.searchSuggestionRowScope",
             "feedback.toast", "feedback.toastWithAction", "feedback.toastWithLeading",
             "chat.inlineNotice", "chat.inlineNoticeAction", "chat.inlineNoticeBand", "chat.inlineNoticeDay",

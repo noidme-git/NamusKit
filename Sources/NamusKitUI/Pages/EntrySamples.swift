@@ -6,6 +6,9 @@ enum EntrySample: String, CaseIterable {
     case searchField
     case searchFieldWithText
     case searchFieldSubmitting
+    case searchFieldAccessories
+    case searchFieldAccessoryUnavailable
+    case searchFieldButton
     case searchSuggestionRow
     case searchSuggestionRowRecent
     case searchSuggestionRowCategory
@@ -34,6 +37,8 @@ struct EntrySampleView: View {
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
     private static let prompt = "Search brands"
     private static let query = "Red shoes"
+    /// The reason the sample's microphone is dimmed.
+    static var microphoneReason: Text { Text(verbatim: "Microphone access is off in Settings") }
     private static let suggestion = "Red running shoes"
     private static let recent = "Red sandals"
     private static let categorySuggestion = "Footwear"
@@ -56,6 +61,25 @@ struct EntrySampleView: View {
                 .frame(width: Self.width)
         case .searchFieldSubmitting:
             SearchField(Self.prompt, text: .constant(Self.query), isSubmitting: true)
+                .frame(width: Self.width)
+        case .searchFieldAccessories:
+            SearchField(Self.prompt, text: .constant(""), accessories: [
+                SearchField.Accessory(String("Search by voice"), systemImage: "mic") {},
+                SearchField.Accessory(String("Search by photo"), systemImage: "camera") {}
+            ])
+            .frame(width: Self.width)
+        case .searchFieldAccessoryUnavailable:
+            SearchField(Self.prompt, text: .constant(""), accessories: [
+                SearchField.Accessory(
+                    String("Search by voice"),
+                    systemImage: "mic",
+                    disabledReason: Self.microphoneReason
+                ) {}
+            ])
+            .frame(width: Self.width)
+        case .searchFieldButton:
+            // A home screen's header: the button opens the app's search page.
+            SearchField(Self.prompt) {}
                 .frame(width: Self.width)
         case .searchSuggestionRow:
             SearchSuggestionRow(Self.suggestion, highlights: [0..<3], index: 0, onFill: {}, onChoose: {})

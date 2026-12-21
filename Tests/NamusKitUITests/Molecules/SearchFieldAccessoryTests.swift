@@ -1,0 +1,140 @@
+import NamusKitCore
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+/// A search field with buttons of the app's inside its trailing edge, such as a microphone and a camera: read after
+/// the field, by name, at most two, one the app can't use dimmed with its reason, and under the field at the
+/// accessibility text sizes.
+@MainActor
+struct SearchFieldAccessoryTests {
+    /// A field of the app's, with `accessories` inside it.
+    static func field(_ accessories: [SearchField.Accessory], text: String = "") -> SearchField {
+        SearchField(String("Search products"), text: .constant(text), accessories: accessories)
+    }
+
+    /// The app's microphone button, which runs `perform`, dimmed with `reason` where it gives one.
+    static func microphone(
+        reason: Text? = nil,
+        perform: @escaping @MainActor () -> Void = {}
+    ) -> SearchField.Accessory {
+        SearchField.Accessory(String("Microphone"), systemImage: "mic", disabledReason: reason, perform: perform)
+    }
+
+    /// The app's camera button, which runs `perform`.
+    static func camera(perform: @escaping @MainActor () -> Void = {}) -> SearchField.Accessory {
+        SearchField.Accessory(String("Camera"), systemImage: "camera", perform: perform)
+    }
+
+    /// The names VoiceOver reads of the accessories `field` draws, in the order it reads them.
+    static func accessoryNames(in field: some View) -> [String] {
+        AppliedAccessibilityReading.values(in: field).compactMap { $0.label.words?.spokenEnglish }
+    }
+
+    @Test("VoiceOver reads the field first, then each accessory by name, in the order the app gave them")
+    func readsAfterTheField() throws {
+        let applied = AppliedAccessibilityReading.values(in: Self.field([Self.microphone(), Self.camera()]))
+        #expect(applied.compactMap { $0.label.words?.spokenEnglish } == ["Microphone", "Camera"])
+        let field = try #require(applied.firstIndex(of: SearchFieldLook.fieldAccessibility))
+        let microphone = try #require(applied.firstIndex { $0.label.words?.spokenEnglish == "Microphone" })
+        #expect(field < microphone)
+    }
+
+    @Test("At most two accessories show: any more are left out")
+    func atMostTwo() {
+        let assistant = SearchField.Accessory(String("Assistant"), systemImage: "sparkles") {}
+        let three = [Self.microphone(), Self.camera(), assistant]
+        #expect(SearchFieldLook.shownAccessories(three).count == 2)
+        #expect(Self.accessoryNames(in: Self.field(three)) == ["Microphone", "Camera"])
+    }
+
+    @Test("The accessories stay beside the clear button while there are words to clear")
+    func besideTheClearButton() {
+        let names = Self.accessoryNames(in: Self.field([Self.microphone()], text: "Red shoes"))
+        #expect(names == ["Clear text", "Microphone"])
+    }
+
+    @Test("An accessory the app can't use reads its name, then the app's reason, and does nothing when activated")
+    func unavailable() throws {
+        let log = ComponentLog()
+        var runs = 0
+        let reason = Text(verbatim: "Microphone access is off in Settings")
+        let field = Self.field([Self.microphone(reason: reason) { runs += 1 }]).log(log.log)
+        let drawn = DrawnAccessibility(field)
+        #expect(drawn.applied.contains(SearchFieldLook.reasonAccessibility(reason)))
+        #expect(SearchFieldLook.reasonAccessibility(reason).hint == .given(reason))
+        try drawn.activate(named: "Microphone")
+        #expect(runs == 0, "a dimmed accessory never runs")
+        #expect(log.written.isEmpty)
+    }
+
+    @Test("An accessory the app can use reads no reason")
+    func available() {
+        let applied = AppliedAccessibilityReading.values(in: Self.field([Self.camera()]))
+        #expect(!applied.contains { $0.hint != nil })
+    }
+
+    @Test("Tapping an accessory writes its place among them, never its name, then runs it")
+    func tapWritesItsPlace() throws {
+        let log = ComponentLog()
+        var tapped: [String] = []
+        let field = Self.field([
+            Self.microphone { tapped.append("microphone") },
+            Self.camera { tapped.append("camera") }
+        ]).log(log.log)
+        try DrawnAccessibility(field).activate(named: "Camera")
+        #expect(tapped == ["camera"])
+        #expect(log.written == [
+            LogCoverageTests.Written(.info, "tapped style=borderless role=none"),
+            LogCoverageTests.Written(.info, "accessoryTapped index=1")
+        ])
+        #expect(log.sink.entries.allSatisfy { !$0.message.contains("Camera") })
+    }
+
+    @Test("The accessories sit inside the field's line, and under it at the accessibility text sizes")
+    func placement() {
+        #expect(SearchFieldAccessories.Placement.inside.shows(stacksContent: false))
+        #expect(!SearchFieldAccessories.Placement.under.shows(stacksContent: false))
+        #expect(!SearchFieldAccessories.Placement.inside.shows(stacksContent: true))
+        #expect(SearchFieldAccessories.Placement.under.shows(stacksContent: true))
+    }
+
+    @Test("Drawn, the accessory shares the magnifying glass's line, and goes under it at the accessibility sizes",
+          arguments: [DynamicTypeSize.large, .accessibility2])
+    func drawnPlacement(size: DynamicTypeSize) throws {
+        let family = Theme.Family.solid
+        let palette = family.theme.palette(for: .light)
+        let field = Self.field([Self.camera()])
+            .frame(width: 300)
+            .environment(\.dynamicTypeSize, size)
+        let pixels = try ComponentDirection.draw(field, in: family, direction: .leftToRight)
+        let glass = pixels.rows(showing: palette.icon)
+        let accessory = pixels.rows(showing: palette.accent.text)
+        let glassBottom = try #require(glass.last)
+        let accessoryTop = try #require(accessory.first)
+        if size.isAccessibilitySize {
+            #expect(accessoryTop > glassBottom, "under the field: \(accessoryTop) after \(glassBottom)")
+        } else {
+            #expect(accessoryTop < glassBottom, "on the field's line: \(accessoryTop) before \(glassBottom)")
+        }
+    }
+
+    @Test("The accessories sit at the trailing edge, after the magnifying glass, in both directions, in every theme",
+          arguments: Theme.Family.allCases, ComponentDirection.directions)
+    func trailing(family: Theme.Family, direction: LayoutDirection) throws {
+        let palette = family.theme.palette(for: .light)
+        let field = Self.field([Self.camera()]).frame(width: 300)
+        try ComponentDirection.expect(palette.icon, before: palette.accent.text, in: field, family: family,
+                                      direction: direction)
+    }
+
+    @Test("A field with accessories draws inside its frame in every theme and both directions",
+          arguments: Theme.Family.allCases, ComponentDirection.directions)
+    func draws(family: Theme.Family, direction: LayoutDirection) throws {
+        let field = VStack {
+            Self.field([Self.microphone(), Self.camera()])
+            Self.field([Self.microphone(reason: Text(verbatim: "Off"))], text: "Red shoes")
+        }
+        try ComponentDirection.expectDraws(field, width: 300, height: 120, family: family, direction: direction)
+    }
+}

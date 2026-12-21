@@ -485,6 +485,7 @@ it's made of and what uses it.
 ### Molecules: entry and feedback
 
 - ``SearchField``
+- ``SearchField/Accessory``
 - ``SearchSuggestionRow``
 - ``CopyableText``
 - ``Toast``
