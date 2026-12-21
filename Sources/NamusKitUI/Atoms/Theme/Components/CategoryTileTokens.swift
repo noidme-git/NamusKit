@@ -12,7 +12,8 @@ import SwiftUI
 ///     .componentTokens(\.categoryTile, CategoryTileTokens(aspectRatio: 4.0 / 3.0))
 /// ```
 public struct CategoryTileTokens: Sendable, Hashable {
-    /// The space between the card's edge and its picture and title. Nil: the theme's small space.
+    /// The space between the card's edge and its picture and title, and between the picture's corner and its badge.
+    /// Nil: the theme's small space.
     public var padding: CGFloat?
     /// The space between the picture and the title. Nil: the theme's extra-small space.
     public var spacing: CGFloat?
@@ -22,7 +23,8 @@ public struct CategoryTileTokens: Sendable, Hashable {
     /// Creates category tile tokens; each value left out keeps the theme's.
     ///
     /// - Parameters:
-    ///   - padding: The space between the card's edge and its content.
+    ///   - padding: The space between the card's edge and its content, and inside the picture's corner around its
+    ///     badge.
     ///   - spacing: The space between the picture and the title.
     ///   - aspectRatio: The picture's width over its height.
     public init(padding: CGFloat? = nil, spacing: CGFloat? = nil, aspectRatio: CGFloat? = nil) {

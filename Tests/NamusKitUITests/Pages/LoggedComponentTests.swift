@@ -291,7 +291,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case questionAnswerRow
     /// ``InstallmentPlanPicker``: the plan chosen, by its payments, and how many show as not to be chosen.
     case installmentPlanPicker
-    /// ``CategoryTile``: a person opening it.
+    /// ``CategoryTile``: a person opening it, available or not.
     case categoryTile
     /// ``ThumbnailStrip``: each picture opened, by its place, and See all.
     case thumbnailStrip

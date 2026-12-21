@@ -250,6 +250,8 @@ extension LogCoverageTests {
             .writes(.emptyState)
         case .actionBar, .actionBarLoading, .actionBarPrimaryDisabled, .actionBarDisabledReason:
             .writes(.actionBar)
+        case .categoryTileMarked:
+            .writes(.categoryTile)
         case .quotaMeter, .quotaMeterExhausted, .quotaMeterUnlimited:
             .writes(.quotaMeter)
         case .receiptRow, .receiptRowMember:

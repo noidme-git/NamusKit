@@ -11,9 +11,9 @@ struct CategoryTileTests {
     func open() {
         let log = ComponentLog()
         var opened = 0
-        Look.open(events: CategoryTileEvents(log: log.log)) { opened += 1 }
+        Look.open(isAvailable: true, events: CategoryTileEvents(log: log.log)) { opened += 1 }
         #expect(opened == 1)
-        #expect(log.written == [Written(.info, "opened")])
+        #expect(log.written == [Written(.info, "opened isAvailable=true")])
     }
 
     @Test("VoiceOver reads it as one button by its title, selected while it's the category shown; its picture hidden")

@@ -18,6 +18,7 @@ enum DisplaySample: String, CaseIterable {
     case actionBarLoading
     case actionBarPrimaryDisabled
     case actionBarDisabledReason
+    case categoryTileMarked
     case quotaMeter
     case quotaMeterExhausted
     case quotaMeterUnlimited
@@ -204,6 +205,9 @@ struct DisplaySampleView: View {
         case .actionBarDisabledReason:
             ReturnClosedBarSample()
                 .frame(width: Self.barWidth)
+        case .categoryTileMarked:
+            MarkedCategoryTilesSample()
+                .frame(width: Self.rowWidth)
         case .quotaMeter:
             RenewingQuotaSample()
                 .frame(width: Self.rowWidth)
@@ -366,6 +370,16 @@ private struct ReturnClosedBarSample: View {
             ) {},
             secondary: BarAction(Text(verbatim: "Exchange")) {}
         )
+    }
+}
+
+/// A new category with the app's badge, beside one that can't be shopped now.
+private struct MarkedCategoryTilesSample: View {
+    var body: some View {
+        HStack(alignment: .top) {
+            CategoryTile(String("Fresh"), image: nil, badge: Text(verbatim: "NEW")) {}
+            CategoryTile(String("Gifts"), image: nil, isAvailable: false) {}
+        }
     }
 }
 

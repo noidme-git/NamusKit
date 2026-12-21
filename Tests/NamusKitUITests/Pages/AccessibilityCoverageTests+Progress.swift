@@ -305,6 +305,9 @@ extension AccessibilityCoverageTests {
             )
         case .actionBarDisabledReason:
             disabledReason("Return window closed on 2 Dec")
+        case .categoryTileMarked:
+            // Each tile one button read by its title, then its badge's words or Unavailable.
+            .element(CategoryTileLook.accessibility(isSelected: false, badge: Text(verbatim: "NEW")))
         case .quotaMeter:
             .element(QuotaMeterLook.accessibility(
                 .limited(remaining: 3, total: 5),

@@ -262,7 +262,7 @@ extension WebsiteGalleryTests {
         "input.variantPicker", "input.variantPickerMissing", "input.facetSection", "input.facetSectionRange",
         "input.facetSectionRating", "input.facetSectionSearchable", "input.filterSheet", "input.preferenceForm",
         "display.actionBar", "display.actionBarLoading", "display.actionBarPrimaryDisabled",
-        "display.actionBarDisabledReason",
+        "display.actionBarDisabledReason", "display.categoryTileMarked",
         "display.emptyStateFailure", "display.loadedImage", "display.loadedImageConcealed",
         "display.priceBreakdown", "display.priceLabel", "display.priceLabelDiscounted",
         "display.priceLabelUnavailable", "display.quotaMeter", "display.quotaMeterExhausted",
