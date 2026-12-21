@@ -110,8 +110,16 @@ enum LocationCardLook {
         canStop && phase == .live
     }
 
-    /// What VoiceOver hears of the card: one button by the place's name, with `details`, its address and where the
-    /// sharing stands, as its value; a double tap opens it, and Voice Control answers to the name.
+    /// What VoiceOver reads after the place's name, in order: whose location it is, where the app gives the sharer's
+    /// name, the address, then where the sharing stands, as "Asha Rao, 12 Market Road, Live until 15:30".
+    static func details(sharer: String?, address: Text?, status: [LocalizedStringResource]) -> [Text] {
+        let name = sharer.flatMap { $0.isEmpty ? nil : Text(verbatim: $0) }
+        return [name, address].compactMap(\.self) + status.map { Text($0) }
+    }
+
+    /// What VoiceOver hears of the card: one button by the place's name, with `details`, whose location it is, its
+    /// address and where the sharing stands, as its value; a double tap opens it, and Voice Control answers to the
+    /// name.
     static func accessibility(name: Text, details: [Text]) -> ViewAccessibility {
         ViewAccessibility(
             element: .ignoringParts,

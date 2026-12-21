@@ -23,8 +23,9 @@ import SwiftUI
 ///   without a snapshot, the pin then leading the name.
 /// - Interactions: a tap on the card, or VoiceOver's activation of it, runs `onOpen`; Stop sharing runs `onStop`.
 ///
-/// VoiceOver reads the card as one button by the place's name, with its address and where a live location stands as
-/// its value, "Corner Café, 12 Market Road, Live until 15:30, Updated 2 min. ago"; Voice Control answers to the name.
+/// VoiceOver reads the card as one button by the place's name, with whose location it is, where the app gives the
+/// sharer, its address and where a live location stands as its value, "Corner Café, Asha Rao, 12 Market Road, Live
+/// until 15:30, Updated 2 min. ago"; Voice Control answers to the name.
 /// Stop sharing follows as its own button. Times are in the person's locale and time zone, and how long ago it moved
 /// updates once a minute without announcing it. Every line wraps and grows with Dynamic Type, and it mirrors in
 /// right-to-left languages. The space between its parts comes from ``LocationCardTokens``.
@@ -61,8 +62,8 @@ public struct LocationCard: View {
     /// - Parameters:
     ///   - place: The place, with the snapshot of its map the app made.
     ///   - sharing: Whether it's a place, or a live location and until when; a place by default.
-    ///   - sharer: The face of who's sharing, such as `Avatar(name, image: photo, size: .small)`, drawn as the pin;
-    ///     nil, the default, for the place's symbol.
+    ///   - sharer: The face of who's sharing, such as `Avatar(name, image: photo, size: .small)`, drawn as the pin and
+    ///     read by its name first in the card's value; nil, the default, for the place's symbol.
     ///   - onOpen: What a tap on the card does, such as showing the place on the app's map.
     ///   - onStop: What Stop sharing does on one's own live location; nil, the default, for no button.
     public init(
@@ -115,7 +116,7 @@ private struct LocationCardFace: View {
         let phase = LocationCardLook.phase(sharing, at: now)
         let status = LocationCardLook.status(sharing, at: now, calendar: calendar, timeZone: timeZone, locale: locale)
         let open = { LocationCardLook.open(events: events, onOpen: onOpen) }
-        let details = [place.address].compactMap(\.self) + status.map { Text($0) }
+        let details = LocationCardLook.details(sharer: sharer?.name, address: place.address, status: status)
         let accessibility = LocationCardLook.accessibility(name: place.name, details: details)
         VStack(alignment: .leading, spacing: spacing) {
             Button(action: open) {

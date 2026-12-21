@@ -122,18 +122,23 @@ struct LocationCardTests {
         try ComponentDirection.expectDraws(all, width: 300, height: 760, family: family, direction: direction)
     }
 
-    @Test("The sharer's face is the pin where the app gives one, and the card still opens by the place's name")
+    /// The sharer's face sat inside the card's one element, which reads only the words it's given: VoiceOver never
+    /// said whose location it was.
+    @Test("VoiceOver reads whose location it is first, where the app gives the sharer; it opens by the place's name")
     func sharer() throws {
         var opened = 0
-        let sharing = LocationCard.Sharing.live(until: .now.addingTimeInterval(3_600), updated: .now)
         let card = DrawnAccessibility(
-            LocationCard(Self.place, sharing: sharing, sharer: Avatar("Asha Rao", size: .small)) { opened += 1 }
+            LocationCard(Self.place, sharing: .ended, sharer: Avatar("Asha Rao", size: .small)) { opened += 1 }
         )
-        #expect(card.applied.contains(AvatarLook.accessibility(name: "Asha Rao")))
+        let shared = try #require(card.applied.first { AccessibilityWords($0).label == "Corner Café" })
+        #expect(AccessibilityWords(shared).value == "Asha Rao, 12 Market Road, Live location ended")
         try card.activate { AccessibilityWords($0).label == "Corner Café" }
         #expect(opened == 1)
-        let symbol = DrawnAccessibility(LocationCard(Self.place, sharing: sharing) {})
-        #expect(!symbol.applied.contains(AvatarLook.accessibility(name: "Asha Rao")))
+        let symbol = DrawnAccessibility(LocationCard(Self.place, sharing: .ended) {})
+        let unshared = try #require(symbol.applied.first { AccessibilityWords($0).label == "Corner Café" })
+        #expect(AccessibilityWords(unshared).value == "12 Market Road, Live location ended")
+        let nameless = Look.details(sharer: "", address: nil, status: [])
+        #expect(nameless.isEmpty, "a face with no name adds nothing to read")
     }
 
     @Test(
