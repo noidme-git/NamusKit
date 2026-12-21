@@ -56,16 +56,23 @@ extension CarouselLook {
         return max(page + 1, 0)
     }
 
-    /// The wait for the next page while the carousel shows `page` of `count` and moves on `advance`, `isInView`:
-    /// `interval` while it moves on by itself and at least half of it shows in its scroll view, and none otherwise.
+    /// Whether a carousel shows to the person, so its pages may move on: at least half of it in its scroll view,
+    /// `isInView`, in the scene in front of them, at `scenePhase`; not in the background or behind the app switcher,
+    /// nor outside any scene, which reads as the background.
+    static func isShowing(isInView: Bool, scenePhase: ScenePhase) -> Bool {
+        isInView && scenePhase == .active
+    }
+
+    /// The wait for the next page while the carousel shows `page` of `count` and moves on `advance`: `interval` while
+    /// it moves on by itself and ``isShowing(isInView:scenePhase:)``, and none otherwise.
     static func timer(
         page: Int,
         count: Int,
         interval: Duration?,
         advance: CarouselAdvance?,
-        isInView: Bool
+        isShowing: Bool
     ) -> CarouselTimer {
-        CarouselTimer(page: page, count: count, interval: advance == .playing && isInView ? interval : nil)
+        CarouselTimer(page: page, count: count, interval: advance == .playing && isShowing ? interval : nil)
     }
 
     /// Waits `interval` on `stopwatch`: true once it has passed, false where the wait was cut short, as it is when

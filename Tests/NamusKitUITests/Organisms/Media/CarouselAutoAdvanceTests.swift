@@ -80,13 +80,17 @@ struct CarouselAutoAdvanceTests {
         #expect(CarouselLook.isPlaying(nil) == nil)
     }
 
-    @Test("It waits only while it moves on and at least half of it shows; the page, the pages and the wait restart it")
+    @Test("It waits only while it moves on, at least half of it shows and its app is in front; each change restarts it")
     func timer() {
-        func timer(_ advance: CarouselAdvance?, isInView: Bool = true) -> CarouselTimer {
-            CarouselLook.timer(page: 1, count: 3, interval: .seconds(5), advance: advance, isInView: isInView)
+        func timer(_ advance: CarouselAdvance?, isShowing: Bool = true) -> CarouselTimer {
+            CarouselLook.timer(page: 1, count: 3, interval: .seconds(5), advance: advance, isShowing: isShowing)
         }
         #expect(timer(.playing) == CarouselTimer(page: 1, count: 3, interval: .seconds(5)))
-        #expect(timer(.playing, isInView: false).interval == nil, "out of view, it waits for nothing")
+        #expect(timer(.playing, isShowing: false).interval == nil, "out of sight, it waits for nothing")
+        #expect(CarouselLook.isShowing(isInView: true, scenePhase: .active))
+        #expect(!CarouselLook.isShowing(isInView: false, scenePhase: .active), "less than half in its scroll view")
+        #expect(!CarouselLook.isShowing(isInView: true, scenePhase: .background), "the app in the background")
+        #expect(!CarouselLook.isShowing(isInView: true, scenePhase: .inactive), "behind the app switcher")
         #expect(timer(.stopped(.paused)).interval == nil)
         #expect(timer(.still).interval == nil)
         #expect(timer(nil).interval == nil)
