@@ -19,16 +19,6 @@ enum SlotPickerLook {
         }
     }
 
-    /// How full a window is, as its chip says it.
-    enum Note: Equatable {
-        /// Open, with nothing to say.
-        case available
-        /// Open, with the app's words on how little is left.
-        case limited
-        /// Fully booked: struck through, "Full", and not to be chosen.
-        case full
-    }
-
     /// The days `slots` start on, counted in `calendar`, earliest first, each with its windows' places in the app's
     /// order.
     static func days(of slots: [TimeSlot], calendar: Calendar) -> [Day] {
@@ -53,18 +43,15 @@ enum SlotPickerLook {
         return days.firstIndex { day in day.slots.contains { slots[$0].isBookable } } ?? 0
     }
 
-    /// How full `slot` is.
-    static func note(of slot: TimeSlot) -> Note {
-        switch slot.availability {
-        case .available: .available
-        case .limited: .limited
-        case .full: .full
-        }
-    }
-
     /// Whether a person can choose `slot`: when it isn't full. A full one already chosen can still be cleared.
     static func isTakingChoice(_ slot: TimeSlot) -> Bool {
         slot.isBookable
+    }
+
+    /// The identifiers of `day`'s full windows among `slots`: the ones its windows' chip group strikes through and
+    /// follows with "Full" (``fullWords``).
+    static func fullWindows(of day: Day, in slots: [TimeSlot]) -> Set<TimeSlot.ID> {
+        Set(day.slots.map { slots[$0] }.filter { !isTakingChoice($0) }.map(\.id))
     }
 
     /// Shows the day whose chip is `id`, from `days`: written to `events` by its place first. Nil, a tap on the day
@@ -110,7 +97,8 @@ enum SlotPickerLook {
         }
     }
 
-    /// A day's chip: "Sat, 20 Dec", in `calendar` and `timeZone`.
+    /// A day's chip, where the app gives no words of its own for the day: "Sun, 20 Dec", in `calendar` and
+    /// `timeZone`.
     static func dayStyle(calendar: Calendar, timeZone: TimeZone) -> Date.FormatStyle {
         Date.FormatStyle(calendar: calendar, timeZone: timeZone).weekday(.abbreviated).day().month(.abbreviated)
     }
@@ -121,7 +109,8 @@ enum SlotPickerLook {
     }
 
     /// What `slot`'s chip says, the same shown and read: its hours, then its fee, "Free" for none, then the app's
-    /// words where few are left. A full window's hours are struck through and followed by "Full", without a fee.
+    /// words where few are left. A full window says its hours alone, without a fee: its chip group strikes them
+    /// through and follows them with "Full" (``fullWindows(of:in:)``).
     static func title(of slot: TimeSlot, calendar: Calendar, timeZone: TimeZone) -> Text {
         let hours = Text(
             slot.interval.start..<slot.interval.end,
@@ -130,7 +119,7 @@ enum SlotPickerLook {
         let parts: [Text] = switch slot.availability {
         case .available: [hours] + fee(of: slot)
         case .limited(let words): [hours] + fee(of: slot) + [words]
-        case .full: [hours.strikethrough(), Text(fullWords)]
+        case .full: [hours]
         }
         return SpokenList.joined(parts) ?? hours
     }
@@ -140,7 +129,7 @@ enum SlotPickerLook {
         slot.fee.map { [PriceFormat.shownValue($0, zero: .free)] } ?? []
     }
 
-    /// "Full": after the struck-through hours of a window that's fully booked.
+    /// "Full": after the struck-through hours of a window that's fully booked, which its chip group draws and reads.
     static var fullWords: LocalizedStringResource {
         LocalizedStringResource(
             "Full",
