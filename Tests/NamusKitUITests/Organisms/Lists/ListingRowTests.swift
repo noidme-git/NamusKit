@@ -39,19 +39,35 @@ struct ListingRowTests {
 
     @Test("VoiceOver reads one button that opens the provider, offering the app's add while it can add")
     func reading() {
-        let ready = ListingRowLook.accessibility(addTitle: Self.addWords, canAdd: true, isAdding: false)
+        let provider = Text(verbatim: "Sold by Corner Shop")
+        func reading(canAdd: Bool, isAdding: Bool) -> ViewAccessibility {
+            ListingRowLook.accessibility(
+                provider: provider,
+                addTitle: Self.addWords,
+                canAdd: canAdd,
+                isAdding: isAdding
+            )
+        }
+        let ready = reading(canAdd: true, isAdding: false)
         #expect(ready.activation == ViewAccessibility.ActionValue(ListingRowLook.Action.openProvider))
         #expect(ready.actions.map(\.name.spokenEnglish) == ["Add to cart"])
         #expect(ready.value == nil)
-        let adding = ListingRowLook.accessibility(addTitle: Self.addWords, canAdd: false, isAdding: true)
+        let adding = reading(canAdd: false, isAdding: true)
         #expect(adding.actions.isEmpty)
         #expect(adding.value?.spokenEnglish == "In progress")
-        let gone = ListingRowLook.accessibility(addTitle: Self.addWords, canAdd: false, isAdding: false)
+        let gone = reading(canAdd: false, isAdding: false)
         #expect(gone.actions.isEmpty)
         #expect(gone.value == nil)
-        #expect(AppliedAccessibilityReading.values(in: Self.row()).contains(ready))
-        #expect(AppliedAccessibilityReading.values(in: Self.row(isAdding: true)).contains(adding))
-        #expect(AppliedAccessibilityReading.values(in: Self.row(isAvailable: false)).contains(gone))
+        #expect(AppliedAccessibilityReading.values(in: Self.row(provider: provider)).contains(ready))
+        #expect(AppliedAccessibilityReading.values(in: Self.row(provider: provider, isAdding: true)).contains(adding))
+        let outOfStock = AppliedAccessibilityReading.values(in: Self.row(provider: provider, isAvailable: false))
+        #expect(outOfStock.contains(gone))
+    }
+
+    @Test("Voice Control knows the offer by the provider's words, not its whole reading")
+    func voiceControlName() {
+        let applied = AppliedAccessibilityReading.values(in: Self.row(provider: Text(verbatim: "Sold by Corner Shop")))
+        #expect(applied.contains { $0.inputLabels.map(\.spokenEnglish) == ["Sold by Corner Shop"] })
     }
 
     @Test("It adds only while it's in stock and the app isn't adding it already")
@@ -161,8 +177,9 @@ struct ListingRowTests {
             direction: .leftToRight,
             tolerance: PartPlacement.textTolerance
         )
-        // The caption's label style draws its words a little in from the edge, so only being under counts.
-        #expect(placement != .after && placement != .elsewhere)
+        // The provider's words start where the highlight's do, as the price's and the delivery's do: room for marks
+        // above and below the line, none at its sides.
+        #expect(placement == .below(.leading), "\(placement)")
     }
 
     @Test(

@@ -15,7 +15,8 @@ import SwiftUI
 ///     .labelStyle(.caption(tone: .success))
 /// ```
 ///
-/// VoiceOver reads the words and skips the icon, which says the same thing. Don't use it for something people tap;
+/// A label with no icon draws its words alone, from the leading edge. VoiceOver reads the words and skips the icon,
+/// which says the same thing. Don't use it for something people tap;
 /// put the label in a button, which gives it a tap area and a press response. It only draws, and writes nothing to
 /// the log.
 ///

@@ -35,7 +35,8 @@ import SwiftUI
 ///
 /// VoiceOver reads the offer as one button, in the order drawn: "79,900 Indian rupees, Free delivery, Sold by Corner
 /// Shop, Rated 4.3 out of 5", which opens the provider, and offers the app's add by its words as an action while the
-/// offer can be added; "In progress" is its value while the app adds it. The add button stands after the words, and
+/// offer can be added; "In progress" is its value while the app adds it. Voice Control knows the offer by the
+/// provider's words, which are short enough to say. The add button stands after the words, and
 /// under them at accessibility text sizes; the words wrap and start at the leading edge, so the row mirrors in
 /// right-to-left languages. It stands on the theme's card surface, with the theme's spacing and text roles.
 ///
@@ -127,7 +128,12 @@ public struct ListingRow: View {
             }
             .buttonStyle(MarkButtonStyle(focusShape: theme.corners.control))
             .viewAccessibility(
-                ListingRowLook.accessibility(addTitle: addTitle, canAdd: canAdd, isAdding: isAdding)
+                ListingRowLook.accessibility(
+                    provider: provider,
+                    addTitle: addTitle,
+                    canAdd: canAdd,
+                    isAdding: isAdding
+                )
             ) { (action: ListingRowLook.Action) in
                 run(action, canAdd: canAdd, events: events)
             }
@@ -154,9 +160,11 @@ public struct ListingRow: View {
                 DeliveryPromiseLine(delivery, style: .compact)
             }
             FlowStack(spacing: \.xSmall) {
+                // Room for the marks some scripts draw above and below a line; none at its sides, so the provider's
+                // words start at the leading edge, as the lines above it do.
                 provider
                     .textRole(.secondary)
-                    .textMarkRoom()
+                    .textMarkRoom(.vertical)
                 if let rating {
                     RatingIndicator(rating, style: .compact)
                 }
@@ -210,12 +218,14 @@ enum ListingRowLook {
     }
 
     /// What VoiceOver hears of the offer's button besides its words: its activation opens the provider; it offers
-    /// the app's add, by `addTitle`, while it `canAdd`; "In progress" is its value while the app adds it.
-    static func accessibility(addTitle: Text, canAdd: Bool, isAdding: Bool) -> ViewAccessibility {
+    /// the app's add, by `addTitle`, while it `canAdd`; "In progress" is its value while the app adds it. Voice
+    /// Control knows it by the app's `provider` words, a name short enough to say, where its whole reading isn't.
+    static func accessibility(provider: Text, addTitle: Text, canAdd: Bool, isAdding: Bool) -> ViewAccessibility {
         ViewAccessibility(
             value: isAdding ? InProgressAnnouncement.value : nil,
             activation: ViewAccessibility.ActionValue(Action.openProvider),
-            actions: canAdd ? [ViewAccessibility.NamedAction(.given(addTitle), runs: Action.add)] : []
+            actions: canAdd ? [ViewAccessibility.NamedAction(.given(addTitle), runs: Action.add)] : [],
+            inputLabels: [.given(provider)]
         )
     }
 

@@ -392,11 +392,12 @@ extension AccessibilityCoverageTests {
             // The rail first, each entry a button with its place, the chosen one selected; then the pane's parts.
             .element(RailSplitLook.entryAccessibility(index: 0, count: 4, isChosen: true))
         case .listingRow:
-            // One button, read by the offer's words in order, that opens the provider and offers the app's add.
-            .element(ListingRowLook.accessibility(addTitle: Self.addToCart, canAdd: true, isAdding: false))
+            // One button, read by the offer's words in order, that opens the provider and offers the app's add; Voice
+            // Control knows it by the provider's words.
+            .element(listingRow(provider: "Sold by Corner Shop", canAdd: true))
         case .listingRowOutOfStock:
             // One button that opens the provider, with no add to offer.
-            .element(ListingRowLook.accessibility(addTitle: Self.addToCart, canAdd: false, isAdding: false))
+            .element(listingRow(provider: "Sold by Hill Road Traders", canAdd: false))
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

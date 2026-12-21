@@ -39,6 +39,35 @@ struct CaptionLabelStyleTests {
         }
     }
 
+    @Test(
+        "A label with no icon draws its words from the leading edge, keeping no room for one",
+        arguments: ComponentDirection.directions
+    )
+    func noIcon(direction: LayoutDirection) throws {
+        func label(symbol: String?) -> some View {
+            Label {
+                ComponentDirection.probe(ComponentDirection.blue)
+            } icon: {
+                if let symbol {
+                    Icon(systemImage: symbol)
+                }
+            }
+            .labelStyle(.caption)
+            .frame(width: 200, alignment: .leading)
+        }
+        let alone = try ComponentDirection.draw(
+            ComponentDirection.probe(ComponentDirection.blue).textRole(.caption).frame(width: 200, alignment: .leading),
+            in: .solid,
+            direction: direction
+        )
+        let bare = try ComponentDirection.draw(label(symbol: nil), in: .solid, direction: direction)
+        let words = try #require(alone.columnSpan(showing: ComponentDirection.blue))
+        #expect(bare.columnSpan(showing: ComponentDirection.blue) == words, "where the words alone start")
+        // With an icon, the words move over to make room for it.
+        let iconned = try ComponentDirection.draw(label(symbol: "star"), in: .solid, direction: direction)
+        #expect(iconned.columnSpan(showing: ComponentDirection.blue) != words)
+    }
+
     @Test("VoiceOver reads the label as one element, its words, and skips the icon")
     func reading() {
         #expect(CaptionLabelStyle.accessibility == ViewAccessibility(element: .combined))
