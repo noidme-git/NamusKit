@@ -360,6 +360,27 @@ extension AccessibilityCoverageTests {
         case .cartRowChoosing:
             // Each line is a choice group's row: one button, its words then any reason, selected while it's chosen.
             .element(ChoiceRowLook.accessibility(isSelected: true, index: 0, isTakingTaps: true))
+        case .cartRowSelectable:
+            // A group, as in the cart, with its checkbox named by the line's title, selected while it's chosen.
+            .control(
+                name: CartRowLook.markAccessibility(title: DisplaySampleView.cartLine.title, isSelected: true),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .cartRowDetailed:
+            // A group, as in the cart: highlights, provider, delivery, price and offers read in its words, one element.
+            .element(CartRowLook.wordsAccessibility)
+        case .cartRowSummary:
+            // A line of an order: one element of words, its quantity, and what stops it being ordered last.
+            .element(CartRowLook.wordsAccessibility)
+        case .cartRowExtras:
+            // A group, as in the cart: the words; the extra and its Remove; the stepper, its limit, and each button.
+            .control(
+                name: CartRowLook.removeAddOnAccessibility(
+                    CartLine.AddOn(id: "install", title: Text(verbatim: "Installation"), price: nil, isAttached: true),
+                    isRemoving: false
+                ),
+                target: ButtonChromeLook.labelAccessibility
+            )
         case .reviewRow, .reviewRowReported:
             // The rating, title, author, date and badge are one heading; the words, photos and buttons follow.
             .element(ReviewRowLook.headerAccessibility)

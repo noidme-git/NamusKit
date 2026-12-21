@@ -4,9 +4,10 @@ import SwiftUI
 /// title where it has one, and, for an item that can't be chosen now, the app's reason under the title, which a system
 /// menu shows as the item's subtitle and VoiceOver reads after the title. `run` is what choosing it does, so the
 /// component around it writes the choice to its log before the item runs. The one place a menu item is drawn, the
-/// app's ``MenuAction``s and a bar's leading actions alike, so every component's menu shows them alike.
+/// app's ``MenuAction``s and a bar's leading actions alike, so every component's menu, and every row that shows the
+/// items as buttons in its own style, shows them alike.
 ///
-/// - Used by: ``AddressCard``, ``ActionBar``.
+/// - Used by: ``AddressCard``, ``ActionBar`` and ``CartRow``.
 struct MenuActionButton: View {
     private let title: Text
     private let systemImage: String?

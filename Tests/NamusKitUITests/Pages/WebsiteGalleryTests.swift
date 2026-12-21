@@ -345,7 +345,11 @@ extension WebsiteGalleryTests {
         "display.categoryTile",
         "media.thumbnailStrip",
         "display.cartRowChoosing",
-        "display.collectionCard"
+        "display.collectionCard",
+        "display.cartRowSelectable",
+        "display.cartRowDetailed",
+        "display.cartRowSummary",
+        "display.cartRowExtras"
     ]
 }
 #endif

@@ -30,7 +30,7 @@ import SwiftUI
 ///   ``ActionTile``'s count, ``AddressCard``, ``FilterBar``, ``JumpButton``, ``PaymentMethodRow``, ``PriceLabel``,
 ///   ``CategoryTile``'s word,
 ///   ``PhotoSlotGrid``'s main photo,
-///   ``PromotionList``'s Applied,
+///   ``PromotionList``'s Applied, Used and Expired,
 ///   ``InstallmentPlanPicker``'s No interest,
 ///   ``ProfileTile``'s New, ``ThreadRow``'s counts and mentions, ``VoiceClipPlayer``, and an app's counts, labels and
 ///   marks.

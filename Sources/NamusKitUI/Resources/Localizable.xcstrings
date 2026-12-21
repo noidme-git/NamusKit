@@ -4537,6 +4537,35 @@
         }
       }
     },
+    "Changes the options" : {
+      "comment" : "VoiceOver's hint for the button showing the options of a line in a shopping cart, such as its colour and size: activating it lets the person choose others.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes the options"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "विकल्प बदलता है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "விருப்பங்களை மாற்றும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఎంపికలను మారుస్తుంది"
+          }
+        }
+      }
+    },
     "Choose it from the actions; a double tap does nothing" : {
       "comment" : "VoiceOver's hint on a control people press and hold, read after VoiceOver says it has actions: what holding does is offered among its actions, which VoiceOver lists when you swipe up or down, and a double tap on the control deliberately does nothing. \"It\" is that action.",
       "localizations" : {
@@ -12694,6 +12723,35 @@
         }
       }
     },
+    "Valid till %@" : {
+      "comment" : "Under an offer on a purchase, such as a coupon or a bank card discount: the last day it can be used, such as Valid till 31 Dec.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valid till %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ तक मान्य"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ வரை செல்லுபடியாகும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ వరకు చెల్లుతుంది"
+          }
+        }
+      }
+    },
     "Verified purchase" : {
       "comment" : "A verification badge's words on a review: the reviewer bought what they reviewed.",
       "localizations" : {
@@ -15222,6 +15280,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "కొత్తది"
+          }
+        }
+      }
+    },
+    "promotion-list.expired" : {
+      "comment" : "A badge on an offer on a purchase, such as a coupon, whose last day to be used has passed. An adjective about the offer.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expired"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "समय समाप्त"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "காலாவதியானது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "గడువు ముగిసింది"
+          }
+        }
+      }
+    },
+    "promotion-list.used" : {
+      "comment" : "A badge on an offer on a purchase, such as a coupon, that the person already used as far as it may be used. An adjective about the offer.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "उपयोग किया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பயன்படுத்தப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఉపయోగించబడింది"
           }
         }
       }

@@ -1,10 +1,13 @@
-import Foundation
+import SwiftUI
 
 /// A plan to pay in installments, as the app or its payment provider worked it out: monthly, as in an EMI plan, or
 /// every two weeks, as in a pay-in-four plan.
 ///
 /// The kit computes nothing here and decides no eligibility: every amount and rate comes from the app, so what a
-/// person reads is what they will pay.
+/// person reads is what they will pay, and why a plan can't be chosen is the app's to say, in its own words.
+///
+/// Two plans are equal when every field is, the reason too. A plan hashes by its identifier alone, since a reason, a
+/// `Text`, can't be hashed: equal plans have equal identifiers, so they hash alike.
 ///
 /// ```swift
 /// InstallmentPlan(
@@ -21,7 +24,9 @@ import Foundation
 ///     payment: Price(amount: 25, currencyCode: "USD"),
 ///     interval: DateComponents(day: 14),
 ///     interest: Price(amount: 0, currencyCode: "USD"),
-///     total: Price(amount: 100, currencyCode: "USD")
+///     total: Price(amount: 100, currencyCode: "USD"),
+///     isEligible: false,
+///     ineligibleReason: Text("Orders over $35")
 /// )
 /// ```
 public struct InstallmentPlan: Sendable, Hashable, Identifiable {
@@ -43,6 +48,9 @@ public struct InstallmentPlan: Sendable, Hashable, Identifiable {
     public var isInterestWaived: Bool
     /// Whether the person can choose the plan for this purchase.
     public var isEligible: Bool
+    /// Why the person can't choose it, in the app's words, such as the least an order needs or a card it doesn't take,
+    /// for while it isn't eligible; nil for none.
+    public var ineligibleReason: Text?
 
     /// Creates a plan.
     ///
@@ -56,6 +64,7 @@ public struct InstallmentPlan: Sendable, Hashable, Identifiable {
     ///   - total: What the person pays in all.
     ///   - isInterestWaived: Whether the interest is waived; false by default.
     ///   - isEligible: Whether the person can choose it; true by default.
+    ///   - ineligibleReason: Why the person can't choose it; none by default.
     public init(
         id: String,
         paymentCount: Int,
@@ -65,7 +74,8 @@ public struct InstallmentPlan: Sendable, Hashable, Identifiable {
         annualInterestRate: Decimal? = nil,
         total: Price,
         isInterestWaived: Bool = false,
-        isEligible: Bool = true
+        isEligible: Bool = true,
+        ineligibleReason: Text? = nil
     ) {
         self.id = id
         self.paymentCount = paymentCount
@@ -76,5 +86,11 @@ public struct InstallmentPlan: Sendable, Hashable, Identifiable {
         self.total = total
         self.isInterestWaived = isInterestWaived
         self.isEligible = isEligible
+        self.ineligibleReason = ineligibleReason
+    }
+
+    /// Hashes the identifier: equal plans have equal identifiers, so they hash alike.
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
     }
 }
