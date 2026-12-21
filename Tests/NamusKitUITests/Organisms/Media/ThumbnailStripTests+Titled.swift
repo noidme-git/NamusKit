@@ -80,6 +80,26 @@ extension ThumbnailStripTests {
         #expect(own == [Written(.info, "seeAllTapped")])
     }
 
+    /// The row built every picture it was given, so an app that passed a conversation's 500 items started 500 loads
+    /// for the few on the screen.
+    @Test("A long strip loads the pictures near the screen, not every item it's given")
+    func longStrip() async {
+        let loader = FakeImageLoader(.image)
+        let many = (0..<60).map { GalleryItem(id: "photo-\($0)", image: ImageReference(id: "photo-\($0)")) }
+        let drawn = DrawnAccessibility(
+            ThumbnailStrip(String("Media"), count: 60, items: many) { _ in }
+                .frame(width: 320)
+                .imageLoader(loader)
+        )
+        // The settle window: as long as the first loads take to start, and more.
+        for _ in 0..<20 {
+            await Task.yield()
+            drawn.redraw()
+        }
+        #expect(!loader.pixelSizes.isEmpty, "the pictures on the screen load")
+        #expect(loader.pixelSizes.count < 20, "\(loader.pixelSizes.count) of 60 loaded")
+    }
+
     @Test("VoiceOver reads the title and count as one heading, then each picture as a button with its place")
     func accessibility() {
         let values = AppliedAccessibilityReading.values(in: Self.titled(count: 24, seeAll: {}))

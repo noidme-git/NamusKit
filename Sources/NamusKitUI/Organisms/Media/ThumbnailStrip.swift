@@ -11,10 +11,10 @@ import SwiftUI
 ///
 /// The app passes the items as ``GalleryItem``s, in the order they show, and how many there are in all, which may be
 /// more than it passes, such as 24 where it passes the latest ten; where it gives no count the heading counts the items
-/// passed, and it never counts fewer. Each picture loads through ``LoadedImage`` and is a square button that opens it
-/// through `onOpen`, by its identifier; a video's carries a small play mark. See all shows at the heading's trailing
-/// edge only where the app gives `onSeeAll`, for a screen of every item. With no items it draws nothing, not even its
-/// heading.
+/// passed, and it never counts fewer. Each picture loads through ``LoadedImage`` as it comes near the screen, so a
+/// long row loads only those in view, and is a square button that opens it through `onOpen`, by its identifier; a
+/// video's carries a small play mark. See all shows at the heading's trailing edge only where the app gives
+/// `onSeeAll`, for a screen of every item. With no items it draws nothing, not even its heading.
 ///
 /// - States: empty, which draws nothing; some items; more items than it shows, which its count and See all say.
 /// - Interactions: open a picture; See all.
