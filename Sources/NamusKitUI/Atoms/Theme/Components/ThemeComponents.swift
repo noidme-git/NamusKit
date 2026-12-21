@@ -287,6 +287,8 @@ extension Theme {
         public var completionList = CompletionListTokens()
         /// How watermarks look: how opaque their text is and how far its edge blurs (``SwiftUI/View/watermark(_:)``).
         public var watermark = WatermarkTokens()
+        /// How wide step markers are: ``StepMarker``.
+        public var stepMarker = StepMarkerTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}
