@@ -11,8 +11,7 @@ import SwiftUI
 /// loads again. A `nil` reference is an image the person may not see yet: it shows the lock, and the app keeps the
 /// image off the device until then. Given a `preview`, a small image the sender made, it shows that, scaled up and
 /// blurred, while the full image loads or stays hidden. With no loader in the environment, it shows an empty
-/// placeholder. The image fades in in the theme's motion, and tells the views around it the size it draws the picture
-/// at, which a ``ZoomableImage`` keeps a magnified photo's edges to.
+/// placeholder. The image fades in in the theme's motion.
 ///
 /// ```swift
 /// LoadedImage(product.photo)
@@ -58,6 +57,7 @@ public struct LoadedImage: View {
     private let retries: Int
     private let clip: LoadedImageClip
     private let drawScale: CGFloat
+    private let measuresPicture: Bool
 
     /// Creates a loaded image.
     ///
@@ -75,7 +75,9 @@ public struct LoadedImage: View {
     /// again counts its `retries`, each of which loads the image again; none by default. It's clipped as `clip` says:
     /// as the theme's tokens say by default, or to its frame, for a view of the kit's that draws it edge to edge. A
     /// view of the kit's that draws it larger than its frame, as a zoom does, gives the `drawScale` it draws it at, so
-    /// the loader is asked for the pixels drawn: its frame's, at 1, by default.
+    /// the loader is asked for the pixels drawn: its frame's, at 1, by default. Where `measuresPicture`, as a
+    /// ``ZoomableImage``'s own picture does, it tells the views around it the size it draws the picture at, through
+    /// `LoadedPictureSizeKey`, once the picture shows; no other image measures itself.
     init(
         _ reference: ImageReference?,
         preview: ImageReference? = nil,
@@ -83,7 +85,8 @@ public struct LoadedImage: View {
         failure: LoadedImageFailure,
         retries: Int = 0,
         clip: LoadedImageClip = .themed,
-        drawScale: CGFloat = 1
+        drawScale: CGFloat = 1,
+        measuresPicture: Bool = false
     ) {
         self.reference = reference
         self.preview = preview
@@ -92,6 +95,7 @@ public struct LoadedImage: View {
         self.retries = retries
         self.clip = clip
         self.drawScale = drawScale
+        self.measuresPicture = measuresPicture
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -103,7 +107,8 @@ public struct LoadedImage: View {
     @State private var loadedPreview: KeptImage?
     @State private var attempt = 0
     @State private var lastRequest: LoadedImageRequest?
-    /// The size the loaded picture is drawn at, as last laid out: what it tells the views around it.
+    /// The size the loaded picture is drawn at, as last laid out, where it measures it: what it tells the views around
+    /// it.
     @State private var pictureSize: CGSize?
 
     /// The image, or what stands for it.
@@ -138,9 +143,8 @@ public struct LoadedImage: View {
             image
                 .resizable()
                 .aspectRatio(contentMode: contentMode)
-                .onGeometryChange(for: CGSize.self, of: \.size) { pictureSize = $0 }
+                .modifier(LoadedPictureMeasure(isMeasured: measuresPicture, size: $pictureSize))
                 .frame(width: size.width, height: size.height)
-                .preference(key: LoadedPictureSizeKey.self, value: pictureSize)
                 .viewAccessibility(LoadedImageLook.imageAccessibility(label: reference?.accessibilityLabel))
                 .transition(.opacity)
         case .failed:
