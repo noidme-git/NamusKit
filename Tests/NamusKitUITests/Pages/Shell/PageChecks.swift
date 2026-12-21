@@ -92,6 +92,27 @@ enum PageChecks {
         return ids
     }
 
+    /// Every value of `type` stored in `view`, a page's built view, in the order its views hold them: what the page
+    /// hands its parts, such as the access it gives a gallery, read off the view's value as ``imageIDs(in:)`` reads
+    /// its images; never through a class, nor inside a value found.
+    static func stored<Value>(_ type: Value.Type, in view: Any) -> [Value] {
+        var found: [Value] = []
+        func collect(_ value: Any, depth: Int) {
+            guard depth < 64 else { return }
+            if let match = value as? Value {
+                found.append(match)
+                return
+            }
+            let mirror = Mirror(reflecting: value)
+            guard mirror.displayStyle != .class else { return }
+            for child in mirror.children {
+                collect(child.value, depth: depth + 1)
+            }
+        }
+        collect(view, depth: 0)
+        return found
+    }
+
     /// The text sizes every page is drawn at: the default, and the largest of the accessibility sizes.
     static let textSizes: [DynamicTypeSize] = [.large, .accessibility5]
 
