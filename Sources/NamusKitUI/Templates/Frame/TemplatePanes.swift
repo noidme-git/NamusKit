@@ -30,7 +30,7 @@ struct TemplatePanes<Item: Hashable, Lead: View, Pane: View>: View {
 
     @State private var position = ScrollPosition(edge: .top)
     /// Where each pane was scrolled, kept where the scroll's every step doesn't draw the panes anew.
-    @State private var offsets = TemplatePaneOffsetsBox<Item>()
+    @State private var offsets = ScrollReadingBox(TemplatePaneOffsets<Item>())
     @AccessibilityFocusState private var focusedPane: Item?
 
     @Environment(\.resolvedTheme) private var theme
@@ -60,10 +60,4 @@ struct TemplatePanes<Item: Hashable, Lead: View, Pane: View>: View {
             focusedPane = new
         }
     }
-}
-
-/// The panes' offsets kept by reference, so following each step of the scroll draws nothing.
-@MainActor
-private final class TemplatePaneOffsetsBox<Item: Hashable> {
-    var value = TemplatePaneOffsets<Item>()
 }
