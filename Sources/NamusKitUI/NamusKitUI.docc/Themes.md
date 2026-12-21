@@ -134,7 +134,7 @@ the only layer Liquid Glass belongs on.
 | ``SurfaceRole/card`` | A panel of content: a card, a grouped section, a banner | The large radius |
 | ``SurfaceRole/field`` | A text field or another input people type into | The medium radius |
 | ``SurfaceRole/chip`` | A small control or tag: a chip, a filter, a segment | A capsule, or the small radius |
-| ``SurfaceRole/bar`` | A bar of controls along an edge: a toolbar, a tab bar, a composer | A capsule, or the medium radius |
+| ``SurfaceRole/bar`` | A bar of controls along an edge that the kit or the app draws: an action bar, a filter bar, a composer. The system's tab bar and toolbars keep their own Liquid Glass, tinted by the theme | A capsule, or the medium radius |
 | ``SurfaceRole/floatingControl`` | A control that floats over content: a floating button, a toast | A capsule, or the medium radius |
 | ``SurfaceRole/sheet`` | A sheet or a panel presented over the screen | The extra-large radius |
 | ``SurfaceRole/menu`` | A menu or a popover | The large radius |
