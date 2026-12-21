@@ -184,16 +184,16 @@ extension KitWords {
     }
 
     /// "+2": a count of the things there's no room to show, after those shown, such as a message's reactions, a
-    /// product's colours, the people in a call past the tiles its grid has room for, or an album's photos past its
-    /// last tile.
+    /// product's colours, or the people in a call past the tiles its grid has room for. A count over a picture is
+    /// ``OverflowCover``'s, in its short form.
     static func overflow(_ count: Int) -> LocalizedStringResource {
         LocalizedStringResource(
             "+\(count)",
             bundle: #bundle,
             comment: """
                 A count of the things there's no room to show, after those shown, such as +2: the chip after a \
-                message's reactions, the count after the colours shown on a product's card, the tile after the \
-                people a call's grid has room for, and the count over the last tile of an album of photos and videos.
+                message's reactions, the count after the colours shown on a product's card, and the tile after the \
+                people a call's grid has room for.
                 """
         )
     }

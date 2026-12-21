@@ -39,6 +39,8 @@ extension LogCoverageTests {
             .writes(.selectionMarkToggle)
         case .scoreGauge:
             .silent(.ringGauge)
+        case .disabledReason:
+            .writes(.disabledReason)
         }
     }
 }
@@ -59,6 +61,19 @@ extension LogCoverageTests {
             Written(.debug, "concealment from=concealed to=shown"),
             Written(.debug, "concealment from=shown to=concealed")
         ]
+    }
+
+    static func driveDisabledReason(_ log: Log) -> [Written] {
+        func button(reason: String?) -> some View {
+            Button(appText) {}
+                .disabledReason(reason.map { Text(verbatim: $0) })
+                .log(log)
+        }
+        // It appears with a reason, which is lifted, then given again: two reasons shown.
+        let stage = Stage(button(reason: appText))
+        stage.show(button(reason: nil))
+        stage.show(button(reason: appText))
+        return [Written(.debug, "shown"), Written(.debug, "shown")]
     }
 
     static func driveSymbolToggle(_ log: Log) -> [Written] {

@@ -231,31 +231,11 @@ private struct MediaThumbnailMarks: View {
     /// A video's length, or, for a photo or a video without one, nothing that takes room.
     @ViewBuilder private var length: some View {
         if case .video(let length?) = kind {
-            MediaThumbnailLength(length: length)
+            VideoLengthMark(length: length)
         } else {
             Color.clear
                 .frame(width: 0, height: 0)
         }
-    }
-}
-
-/// A video's length over its picture, on the theme's surface over media, as the time beside it is. VoiceOver hears it
-/// in the thumbnail's value instead.
-private struct MediaThumbnailLength: View {
-    let length: Duration
-
-    @Environment(\.resolvedTheme) private var theme
-
-    var body: some View {
-        HStack(spacing: theme.spacing.xxSmall) {
-            Icon(systemImage: "video.fill", coloring: .inherited)
-            DurationText(length)
-        }
-        .textLook(TextLook(.caption, coloring: .inherited))
-        .padding(.horizontal, theme.spacing.xSmall)
-        .padding(.vertical, theme.spacing.xxSmall)
-        .surface(.overlayOnMedia, in: theme.corners.smallControl)
-        .viewAccessibility(.hidden)
     }
 }
 

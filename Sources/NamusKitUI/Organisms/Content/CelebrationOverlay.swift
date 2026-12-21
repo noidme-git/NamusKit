@@ -12,6 +12,9 @@ import SwiftUI
 /// ``SecondaryButtonStyle``. Where it doesn't all fit, as at the largest text sizes, it scrolls. It plays the theme's
 /// success haptic as it shows. It fades in and out where whoever shows it animates the change, such as with
 /// `withAnimation(theme.motion.animation(.emphasized))`; a full-screen cover brings it in as the system presents one.
+/// Where the app asks, a short sparkle bursts behind the faces, or the words where there are none, as it shows: once,
+/// as the theme's emphasized change, gone in under a second, as far as ``CelebrationOverlayTokens`` say. With Reduce
+/// Motion it doesn't, and the words fade in alone.
 ///
 /// Show it only over a photo or a video. Its surface is made for media: in the glass and immersive themes it's clear
 /// glass over a light dimming layer, with white words, so over the app's own screens, which are often light, its words
@@ -41,7 +44,8 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// - States: with a line under the title or without; one action or two.
+/// - States: with a line under the title or without; one action or two; sparkling as it shows, then done, or with
+///   Reduce Motion the words alone.
 /// - Interactions: a tap on either action; VoiceOver's escape and the Escape key run the second, where it can be
 ///   taken.
 ///
@@ -50,23 +54,26 @@ import SwiftUI
 /// VoiceOver to move to its title, read as a heading, since the title is the app's words, which the kit can't speak for
 /// it; the line under it and the actions follow, and the faces, read by name, come before it. VoiceOver's escape, and
 /// the Escape key once the keyboard's focus is in it, run the second action, where there's one that can be taken.
-/// Every part wraps and grows with Dynamic Type, and it mirrors in right-to-left languages.
+/// VoiceOver never hears the sparkle. Every part wraps and grows with Dynamic Type, and it mirrors in right-to-left
+/// languages.
 ///
 /// It writes to the log under "ui.celebration-overlay": at notice as it shows, with how many faces, and as it goes; at
 /// info a tap on either action, the second with whether its button, VoiceOver's escape or the Escape key asked. Never
 /// its words or whose faces show.
 ///
 /// Don't use it for a result someone waits on, such as a payment going through: that's a screen of its own. Don't use
-/// it for every small success: a ``Toast`` says those.
+/// it for every small success: a ``Toast`` says those. Don't let it sparkle over a choice a person still has to make.
 ///
 /// - Made of: an ``AvatarStack``, the words in the display and body looks in the surface's colour, buttons in the
-///   ``PrimaryButtonStyle`` and ``SecondaryButtonStyle`` with an ``Icon`` where an action has a symbol, on the
-///   overlay-on-media `surface(_:in:isSelected:isFocused:isInvalid:isInteractive:)`.
+///   ``PrimaryButtonStyle`` and ``SecondaryButtonStyle`` with an ``Icon`` where an action has a symbol, and the
+///   sparkle an ``Icon`` behind the faces, on the overlay-on-media
+///   `surface(_:in:isSelected:isFocused:isInvalid:isInteractive:)`.
 /// - Used by: an app's matches, accepted requests and connections made.
 public struct CelebrationOverlay: View {
     private let title: Text
     private let message: Text?
     private let people: [Avatar]
+    private let sparkles: Bool
     private let primary: BarAction
     private let secondary: BarAction?
 
@@ -77,6 +84,9 @@ public struct CelebrationOverlay: View {
     ///   - message: A line under it, such as "You and Ravi like each other."; nil, the default, for none.
     ///   - people: The faces of who it's between, such as the person using the app and the other person; none shows
     ///     no faces.
+    ///   - sparkles: Whether a short sparkle bursts behind the faces as it shows, once, in under a second, such as for
+    ///     a mutual match; never with Reduce Motion, where the words fade in alone. False, the default, for none. Never
+    ///     for a payment going through, nor over a choice a person still has to make.
     ///   - primary: The next step, such as "Send a message".
     ///   - secondary: Another, such as "Keep browsing", which VoiceOver's escape and the Escape key also run; nil, the
     ///     default, for none.
@@ -84,12 +94,14 @@ public struct CelebrationOverlay: View {
         _ title: Text,
         message: Text? = nil,
         people: [Avatar],
+        sparkles: Bool = false,
         primary: BarAction,
         secondary: BarAction? = nil
     ) {
         self.title = title
         self.message = message
         self.people = people
+        self.sparkles = sparkles
         self.primary = primary
         self.secondary = secondary
     }
@@ -139,6 +151,7 @@ public struct CelebrationOverlay: View {
             }
             if !people.isEmpty {
                 AvatarStack(people, maximum: people.count)
+                    .background { sparkle }
             }
             VStack(spacing: theme.spacing.small) {
                 title
@@ -153,6 +166,11 @@ public struct CelebrationOverlay: View {
                 }
             }
             .multilineTextAlignment(.center)
+            .background {
+                if people.isEmpty {
+                    sparkle
+                }
+            }
             if centres {
                 Spacer(minLength: 0)
             }
@@ -176,6 +194,14 @@ public struct CelebrationOverlay: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// The short sparkle, where the app asked for one and motion isn't reduced.
+    @ViewBuilder
+    private var sparkle: some View {
+        if CelebrationOverlayLook.playsSparkle(sparkles, motion: theme.motion) {
+            CelebrationSparkle()
+        }
     }
 
     /// An action's title, after its symbol where it has one, across the overlay's width.

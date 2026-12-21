@@ -102,7 +102,8 @@ extension ThumbnailStripTests {
 
     @Test("VoiceOver reads the title and count as one heading, then each picture as a button with its place")
     func accessibility() {
-        let values = AppliedAccessibilityReading.values(in: Self.titled(count: 24, seeAll: {}))
+        // Without See all, the last picture isn't covered by the count of the rest (see `moreReading()`).
+        let values = AppliedAccessibilityReading.values(in: Self.titled(count: 24))
         #expect(values.count { $0 == SectionHeaderLook.titleAccessibility } == 1)
         for (index, item) in Self.latest.enumerated() {
             let picture = ThumbnailStripLook.accessibility(Self.reading(item), at: index, of: 3, isSelected: false)

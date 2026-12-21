@@ -222,7 +222,8 @@ struct ChipButtonLabel<Title: View>: View {
 }
 
 /// A toggle drawn as a chip: selected, with a checkmark, while it's on. VoiceOver reports it as a toggle, and as
-/// selected while on. Each change of its value plays the theme's selection haptic.
+/// selected while on. Each change of its value plays the theme's selection haptic. A ``ChipGroup`` draws an option the
+/// app marked in the mark's tone while it's off, as a ``Chip`` draws its tone; selection wins over it.
 ///
 /// It writes to the log under "ui.chip": each tap at info, and each change of its value, by a person or by the app,
 /// at debug. Never its label.
@@ -236,18 +237,30 @@ struct ChipButtonLabel<Title: View>: View {
 /// - Made of: a ``Chip``'s chrome around the toggle's label.
 /// - Used by: ``ChipGroup``, ``QuestionAnswerRow``'s and ``ReviewRow``'s Helpful, and an app's filters and choices.
 public struct ChipToggleStyle: ToggleStyle {
+    /// The tone the chip is drawn in while it's off, such as a marked option's in a chip group; none for most.
+    private let tone: Tone?
+
     /// Creates the style.
-    public init() {}
+    public init() {
+        tone = nil
+    }
+
+    /// Creates the style for a chip drawn in `tone` while it's off, as a chip group draws an option the app marked.
+    init(tone: Tone?) {
+        self.tone = tone
+    }
 
     /// Draws the toggle.
     public func makeBody(configuration: Configuration) -> some View {
-        ChipToggle(configuration: configuration)
+        ChipToggle(configuration: configuration, tone: tone)
     }
 }
 
 /// A toggle's chip, its haptic, and what it writes to the log.
 struct ChipToggle: View {
     let configuration: ToggleStyleConfiguration
+    /// The tone the chip is drawn in while it's off; none for most.
+    let tone: Tone?
 
     /// The category its entries carry; a constant, read from anywhere.
     nonisolated static let category = "ui.chip"
@@ -264,7 +277,7 @@ struct ChipToggle: View {
         Button {
             ToggleEvents(log: log, category: Self.category).toggle(configuration.$isOn)
         } label: {
-            ChipChrome(isSelected: configuration.isOn, tone: nil, isInteractive: true, systemImage: nil) {
+            ChipChrome(isSelected: configuration.isOn, tone: tone, isInteractive: true, systemImage: nil) {
                 configuration.label
             } accessory: {
                 EmptyView()

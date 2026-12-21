@@ -21,22 +21,24 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// - States: with or without a title, words or photos; verified or not; helpful to others, and to this person;
-///   reported.
+/// - States: with or without a title, words or photos; verified or not; with the variant reviewed or without;
+///   helpful to others, and to this person; reported.
 /// - Interactions: "Read more" and "Read less"; Helpful on and off; a tap on a photo, which opens it full screen, or
 ///   on a video, which the app plays where it can; Report.
 ///
-/// VoiceOver reads the rating, the title, the writer, the date and the badge as one heading, so the headings rotor
-/// moves from review to review; then the words whole; each photo as a button read as a gallery's small picture is,
-/// by its kind, its image's label and its place, "Photo, The shirt, worn, 2 of 3"; the count, Helpful as a toggle,
-/// and Report. Each control is its own element, which Voice Control and Full Keyboard Access reach by its name. The
-/// words wrap at every text size, the parts under the rating and the buttons wrap onto the next line where they don't
-/// fit, and every part starts at the leading edge, so it mirrors in right-to-left languages. Its spacing and its photos
-/// come from ``ReviewRowTokens`` and the theme.
+/// The variant the writer reviewed, such as "Size M, Navy", shows as a caption under the writer and the date.
+///
+/// VoiceOver reads the rating, the title, the writer, the date, the badge and the variant as one heading, so the
+/// headings rotor moves from review to review; then the words whole; each photo as a button read as a gallery's small
+/// picture is, by its kind, its image's label and its place, "Photo, The shirt, worn, 2 of 3"; the count, Helpful as a
+/// toggle, and Report. Each control is its own element, which Voice Control and Full Keyboard Access reach by its name.
+/// The words wrap at every text size, the parts under the rating and the buttons wrap onto the next line where they
+/// don't fit, and every part starts at the leading edge, so it mirrors in right-to-left languages. Its spacing and its
+/// photos come from ``ReviewRowTokens`` and the theme.
 ///
 /// It writes to the log under "ui.review-row", at info: a person turning Helpful on or off, opening a photo or asking
 /// to play a video, with its index, and tapping Report, each with the review's identifier redacted. Never its words,
-/// its writer or its photos.
+/// its writer, its variant or its photos.
 /// Its parts write their own: the words shown whole or cut, the chip's taps, the photos' loads and zooms, and the
 /// small pictures tapped full screen.
 ///
@@ -117,8 +119,8 @@ public struct ReviewRow: View {
         }
     }
 
-    /// The rating, the title, and the writer, the date and the badge under them, wrapping where they don't fit: one
-    /// heading for VoiceOver.
+    /// The rating, the title, and the writer, the date and the badge under them, wrapping where they don't fit, then
+    /// the variant reviewed: one heading for VoiceOver, read in that order.
     private var header: some View {
         VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
             RatingIndicator(ReviewRowLook.rating(of: review), style: .symbols)
@@ -135,6 +137,11 @@ public struct ReviewRow: View {
                 if let verification = review.verification {
                     VerificationBadge(verification, showsCaption: true)
                 }
+            }
+            if let variant = review.variant {
+                variant
+                    .textRole(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

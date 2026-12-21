@@ -18,6 +18,9 @@ enum LocationCardLook {
         case live
         /// A live location that has stopped.
         case ended
+        /// Someone on their way with something, such as a courier with an order: it never ends by itself, and the
+        /// app says when they've arrived.
+        case courier
     }
 
     /// Where `sharing` stands at `now`: a live location ends at its end, whether or not the app has said so yet.
@@ -26,16 +29,66 @@ enum LocationCardLook {
         case .place: .place
         case .live(let end, _): now < end ? .live : .ended
         case .ended: .ended
+        case .courier: .courier
         }
     }
 
-    /// When the card updates: each minute of a live location, so how long ago it moved stays true, and at its end;
-    /// never for a place or a location that has ended.
-    static func schedule(_ sharing: LocationCard.Sharing) -> CountdownSchedule {
-        if case .live(let end, _) = sharing {
-            return CountdownSchedule(end: end, step: .minute)
+    /// The lines under the address at `moment`, in order: the app's `status`, where it gives one; a courier's
+    /// arrival; then the kit's own, as ``status(_:at:calendar:timeZone:locale:)`` writes them. Where `spoken`, they're
+    /// written as VoiceOver reads them, an arrival's days in full words.
+    static func lines(
+        _ sharing: LocationCard.Sharing,
+        status: Text?,
+        at moment: LocationCardMoment,
+        spoken: Bool = false
+    ) -> [LocationCardLine] {
+        let app = status.map { LocationCardLine(id: .app, text: $0) }
+        let arrival = arrival(sharing, at: moment, spoken: spoken).map { LocationCardLine(id: .arrival, text: $0) }
+        let kit = Self.status(
+            sharing,
+            at: moment.now,
+            calendar: moment.calendar,
+            timeZone: moment.timeZone,
+            locale: moment.locale
+        )
+        .map { LocationCardLine(id: .kit($0.key), text: Text($0)) }
+        return [app, arrival].compactMap(\.self) + kit
+    }
+
+    /// When a courier is expected, as a line of its own: the hours, "2:00 – 3:00 pm", where the window starts and ends
+    /// on the day of `moment`; else its days as an arrival's are written, "Tomorrow" or "Thu, 24 Dec". The kit adds
+    /// no words: the system's own formats write them in the moment's locale and time zone. Nil for any other sharing,
+    /// and while the app doesn't know when.
+    static func arrival(_ sharing: LocationCard.Sharing, at moment: LocationCardMoment, spoken: Bool) -> Text? {
+        guard case .courier(let arrival?) = sharing else { return nil }
+        let (now, timeZone) = (moment.now, moment.timeZone)
+        let zoned = TimestampFormat.zoned(moment.calendar, in: timeZone)
+        let words: ViewAccessibility.Words
+        if zoned.isDate(arrival.lowerBound, inSameDayAs: now), zoned.isDate(arrival.upperBound, inSameDayAs: now) {
+            let hours = Date.IntervalFormatStyle(
+                date: .omitted,
+                time: .shortened,
+                locale: moment.locale,
+                calendar: zoned,
+                timeZone: timeZone
+            )
+            words = .formatted(arrival.lowerBound..<arrival.upperBound, format: hours)
+        } else {
+            let days = ArrivalText.style(namesDays: true, now: now, calendar: moment.calendar, timeZone: timeZone)
+            words = .formatted(arrival, format: spoken ? days.spoken : days)
         }
-        return CountdownSchedule(end: .distantPast, step: .minute)
+        return words.text(in: moment.locale)
+    }
+
+    /// When the card updates: each minute of a live location, so how long ago it moved stays true, and at its end;
+    /// each minute until a courier's window ends, so a day's name turns to its hours as that day starts; never for a
+    /// place or a location that has ended.
+    static func schedule(_ sharing: LocationCard.Sharing) -> CountdownSchedule {
+        switch sharing {
+        case .live(let end, _): CountdownSchedule(end: end, step: .minute)
+        case .courier(let arrival?): CountdownSchedule(end: arrival.upperBound, step: .minute)
+        default: CountdownSchedule(end: .distantPast, step: .minute)
+        }
     }
 
     /// What the symbol over the map stands on: the theme's surface over media, whose content colour reads on its own
@@ -111,10 +164,10 @@ enum LocationCardLook {
     }
 
     /// What VoiceOver reads after the place's name, in order: whose location it is, where the app gives the sharer's
-    /// name, the address, then where the sharing stands, as "Asha Rao, 12 Market Road, Live until 15:30".
-    static func details(sharer: String?, address: Text?, status: [LocalizedStringResource]) -> [Text] {
+    /// name, the address, then the `lines` saying where it stands, as "Asha Rao, 12 Market Road, Live until 15:30".
+    static func details(sharer: String?, address: Text?, lines: [Text]) -> [Text] {
         let name = sharer.flatMap { $0.isEmpty ? nil : Text(verbatim: $0) }
-        return [name, address].compactMap(\.self) + status.map { Text($0) }
+        return [name, address].compactMap(\.self) + lines
     }
 
     /// What VoiceOver hears of the card: one button by the place's name, with `details`, whose location it is, its
@@ -189,4 +242,35 @@ struct LocationCardSpacing: Hashable {
     init(_ tokens: LocationCardTokens, in theme: ResolvedTheme) {
         spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.small)
     }
+}
+
+/// One line under a location card's address, known by what it says rather than where it sits, so a line that comes or
+/// goes leaves the others as they are.
+struct LocationCardLine: Identifiable {
+    /// Where a line's words come from.
+    enum Source: Hashable {
+        /// The app's words for where it stands.
+        case app
+        /// When a courier is expected.
+        case arrival
+        /// One of the kit's own, by its key.
+        case kit(String)
+    }
+
+    /// Where its words come from.
+    let id: Source
+    /// Its words.
+    let text: Text
+}
+
+/// The moment a location card is drawn at, and how its times are written there.
+struct LocationCardMoment {
+    /// The moment.
+    let now: Date
+    /// The calendar its days are counted in.
+    let calendar: Calendar
+    /// The time zone its times are shown in.
+    let timeZone: TimeZone
+    /// The locale its times are written in.
+    let locale: Locale
 }

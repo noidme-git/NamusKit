@@ -10,6 +10,7 @@ enum CallSample: String, CaseIterable {
     case actionTileBadged
     case actionTileProgress
     case actionTileDisabled
+    case actionTileImage
     case callHeaderRinging
     case callHeaderConnected
     case callHeaderEnded
@@ -31,6 +32,7 @@ struct CallSampleView: View {
     let sample: CallSample
 
     @Environment(\.resolvedTheme) private var theme
+    @State private var loader = SampleImageLoader()
 
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
     private static let name = "Ada Lovelace"
@@ -65,6 +67,10 @@ struct CallSampleView: View {
         case .actionTileDisabled:
             ActionTile(Text(verbatim: "Video"), systemImage: "video.fill", isOn: .constant(false))
                 .disabled(true)
+        case .actionTileImage:
+            // A service's logo, once the loader has it; the symbol until then.
+            ActionTile(Text(verbatim: "Pay"), image: ImageReference(id: "sample-logo"), systemImage: "creditcard") {}
+                .imageLoader(loader)
         case .callHeaderRinging:
             CallHeader(Self.name, status: Text(verbatim: "Ringing…"))
                 .frame(width: Self.width)

@@ -7,21 +7,30 @@ enum ChipGroupLook {
         ViewAccessibility(element: .container, label: .words(.given(title)))
     }
 
-    /// What VoiceOver hears of a chip besides its title, as a toggle: "Unavailable" as its value where its option can't
-    /// be had now, as a swatch picker's colour that can't be had reads, unless the group's `unavailableWords` say why
-    /// after the title, as a slot picker's "Full" does, which VoiceOver reads there, once; nothing more otherwise. A
-    /// chip that shows its option's count reads it after the title, "Navy, 12", so Voice Control answers to
-    /// `countedTitle`, the title alone, as people say it. One value either way, so a chip keeps its identity, and
-    /// VoiceOver's focus, as its option comes and goes.
+    /// What VoiceOver hears of a chip besides its title, as a toggle: the app's words for its option's `mark`, then
+    /// "Unavailable" where its option can't be had now, as a swatch picker's colour that can't be had reads, as its
+    /// value, unless the group's `unavailableWords` say why after the title, as a slot picker's "Full" does, which
+    /// VoiceOver reads there, once; nothing more otherwise. A chip that shows its option's count reads it after the
+    /// title, "Navy, 12", so Voice Control answers to `countedTitle`, the title alone, as people say it. One value
+    /// either way, so a chip keeps its identity, and VoiceOver's focus, as its option comes and goes.
     static func chipAccessibility(
         isUnavailable: Bool,
         unavailableWords: LocalizedStringResource? = nil,
-        countedTitle: Text? = nil
+        countedTitle: Text? = nil,
+        mark: Text? = nil
     ) -> ViewAccessibility {
         ViewAccessibility(
-            value: isUnavailable && unavailableWords == nil ? .kit(KitWords.unavailable) : nil,
+            value: value(readsUnavailable: isUnavailable && unavailableWords == nil, mark: mark),
             inputLabels: countedTitle.map { [.given($0)] } ?? []
         )
+    }
+
+    /// What a chip reads after its title: the words for its option's `mark`, then "Unavailable" where it
+    /// `readsUnavailable`, with the language's pause between them; nil for neither.
+    private static func value(readsUnavailable: Bool, mark: Text?) -> ViewAccessibility.Words? {
+        guard let mark else { return readsUnavailable ? .kit(KitWords.unavailable) : nil }
+        let parts = readsUnavailable ? [mark, Text(KitWords.unavailable)] : [mark]
+        return SpokenList.joined(parts).map { .given($0) }
     }
 
     /// What an option's chip says before its count, the same shown and read: its title; where the option can't be had

@@ -24,15 +24,15 @@ extension LogCoverageTests {
         case .securityCodeCard, .securityCodeCardVerified, .securityCodeCardChanged: .writes(.securityCodeCard)
         case .fileCard, .fileCardOnDevice: .writes(.fileCard)
         case .pollCard, .pollCardResults, .pollCardInBubble: .writes(.pollCard)
-        case .locationCard, .locationCardLive: .writes(.locationCard)
+        case .locationCard, .locationCardLive, .locationCardCourier: .writes(.locationCard)
         }
     }
 
     /// What one of the media samples writes.
-    static func mediaDuty(of sample: MediaSample) -> Duty {
+    static func mediaDuty(of sample: MediaSample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .shutterButton, .shutterButtonRecording, .shutterButtonDisabled: .writes(.shutterButton)
-        case .carousel, .carouselSegments: .writes(.carousel)
+        case .carousel, .carouselSegments, .carouselAutoAdvance: .writes(.carousel)
         case .mediaThumbnail, .mediaThumbnailVideo, .mediaThumbnailMoving, .mediaThumbnailViewOnce,
              .mediaThumbnailOpened:
             .writes(.mediaThumbnail)
@@ -43,6 +43,7 @@ extension LogCoverageTests {
         case .mediaMosaic, .mediaMosaicThree: .writes(.mediaMosaic)
         case .mediaGrid, .mediaGridSelecting: .writes(.mediaGrid)
         case .thumbnailStrip: .writes(.thumbnailStrip)
+        case .scanOverlay, .scanOverlayFound, .scanOverlayNotFound: .writes(.scanOverlay)
         }
     }
 

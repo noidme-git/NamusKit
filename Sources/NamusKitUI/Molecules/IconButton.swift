@@ -40,7 +40,8 @@ import SwiftUI
 /// - Made of: a `Button` labelled by its name and an ``Icon`` of its symbol, in the style's surface or colours from the
 ///   theme, and a ``Badge`` with its count over the symbol's corner.
 /// - Used by: ``AnswerCard``'s Comment,
-///   ``CollectionCard``,
+///   ``CollectionCard``, ``Carousel``'s Pause and Play,
+///   ``ActionBar``'s leading actions,
 ///   ``Banner``'s close button, ``Bubble``'s Try Again, ``LinkCard``, ``MediaControls``, ``MediaViewer``,
 ///   ``NumberPad``'s delete and biometrics keys, ``SwipeActionBar``'s buttons, ``DecoratedAvatar``'s edit button,
 ///   ``CallRow``, ``Composer``'s attach and camera, ``CopyableText``, ``FilterBar``, ``FilterToken``, ``FindBar``'s up

@@ -57,7 +57,8 @@ extension View {
     ///   `completionList(isPresented:items:edge:onChoose:row:)`,
     ///   `concealed(_:label:)`, `selectableRow(isSelecting:isSelected:)`, `toast(item:edge:duration:content:)`,
     ///   ``ConversationTemplate``'s jump button, ``SignInTemplate``'s and ``StepFlowTemplate``'s steps,
-    ///   ``DisclosureRowStyle``'s content, and an app's views that come and go.
+    ///   ``DisclosureRowStyle``'s content, ``ChoiceGroup``'s content under a chosen row, and an app's views that come
+    ///   and go.
     ///   The templates' screen, as the held bottom bar comes in, which ``CallTemplate``, ``DetailTemplate``,
     ///   ``DiscoveryTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``,
     ///   ``LockTemplate``, ``MediaSendTemplate``, ``OnboardingTemplate``, ``OutcomeTemplate``, ``PagedFeedTemplate``,

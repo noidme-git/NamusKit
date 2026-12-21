@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The samples of the controls, layout and overlays: the scrim, concealed content, the flow, the slider's parts
-/// and its filled track, swatches, the symbol toggle, the gauges, a code's boxes, the rings and the checkbox toggle.
+/// and its filled track, swatches, the symbol toggle, the gauges, a code's boxes, the rings, the checkbox toggle and a
+/// button disabled for a reason.
 enum ControlSample: String, CaseIterable {
     case legibilityScrim
     case concealed
@@ -30,6 +31,7 @@ enum ControlSample: String, CaseIterable {
     case selectionMarkToggleDisabled
     case selectionMarkToggleMixed
     case scoreGauge
+    case disabledReason
 }
 
 /// One of the controls' samples, drawn with the theme above it.
@@ -258,6 +260,11 @@ struct ControlSampleView: View {
                     .gaugeStyle(.ring(tone: score < 1 / 3 ? .warning : score > 2 / 3 ? .success : .accent))
                 }
             }
+        case .disabledReason:
+            Button(String("Return items")) {}
+                .buttonStyle(.secondary)
+                .disabledReason(Text(verbatim: "Return window closed on 2 Dec"))
+                .frame(width: Self.rowWidth)
         }
     }
 }

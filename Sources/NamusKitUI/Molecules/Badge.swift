@@ -40,6 +40,7 @@ import SwiftUI
 ///   small-control shape; a count changes through the theme's motion.
 /// - Used by: ``ListRow``'s trailing content, ``AvatarStack``'s count of the rest, ``SwipeActionBar``'s allowances,
 ///   ``ActionTile``'s count, ``AddressCard``, ``FilterBar``, ``JumpButton``, ``PaymentMethodRow``, ``PriceLabel``,
+///   ``CategoryTile``'s word,
 ///   ``PhotoSlotGrid``'s main photo,
 ///   ``IconButton``'s count,
 ///   ``PromotionList``'s Applied, Used and Expired,
