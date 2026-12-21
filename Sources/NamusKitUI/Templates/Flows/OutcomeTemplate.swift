@@ -35,7 +35,9 @@ import SwiftUI
 ///
 /// The first time a success shows, as the screen opens on it or as a pending outcome settles, its check draws itself in
 /// with the system's draw-on effect, or fades in under Reduce Motion, and the theme's success haptic plays; a screen
-/// people come back to shows its success still and quiet.
+/// people come back to shows its success still and quiet. Each new screen celebrates its first success, so for a
+/// success people look back on, such as an order's result opened from its history, pass `celebratesSuccess: false`
+/// and its check shows still and quiet.
 ///
 /// VoiceOver reads the template as a container: the status first, as an image named "Success", "Failed" or
 /// "Pending", then the title, as a heading, the detail, each fact, and the bar. A status that changes while the screen
@@ -62,6 +64,7 @@ public struct OutcomeTemplate<Facts: View, Bar: View>: View {
     private let facts: Facts
     private let bar: Bar
     private let refresh: (@MainActor () async -> Void)?
+    private let celebratesSuccess: Bool
 
     /// How many refreshes have run while this screen showed, so each starts the next wait.
     @State private var refreshes = 0
@@ -76,11 +79,12 @@ public struct OutcomeTemplate<Facts: View, Bar: View>: View {
         refreshInterval: Duration = .seconds(5),
         @ViewBuilder facts: () -> Facts = { EmptyView() },
         @ViewBuilder bar: () -> Bar = { EmptyView() },
-        refresh: (@MainActor () async -> Void)? = nil
+        refresh: (@MainActor () async -> Void)? = nil,
+        celebratesSuccess: Bool = true
     ) {
         self.init(
             Text(titleKey), status: status, detail: detail, refreshInterval: refreshInterval, facts: facts,
-            bar: bar, refresh: refresh
+            bar: bar, refresh: refresh, celebratesSuccess: celebratesSuccess
         )
     }
 
@@ -93,11 +97,12 @@ public struct OutcomeTemplate<Facts: View, Bar: View>: View {
         refreshInterval: Duration = .seconds(5),
         @ViewBuilder facts: () -> Facts = { EmptyView() },
         @ViewBuilder bar: () -> Bar = { EmptyView() },
-        refresh: (@MainActor () async -> Void)? = nil
+        refresh: (@MainActor () async -> Void)? = nil,
+        celebratesSuccess: Bool = true
     ) {
         self.init(
             Text(titleResource), status: status, detail: detail, refreshInterval: refreshInterval, facts: facts,
-            bar: bar, refresh: refresh
+            bar: bar, refresh: refresh, celebratesSuccess: celebratesSuccess
         )
     }
 
@@ -110,11 +115,12 @@ public struct OutcomeTemplate<Facts: View, Bar: View>: View {
         refreshInterval: Duration = .seconds(5),
         @ViewBuilder facts: () -> Facts = { EmptyView() },
         @ViewBuilder bar: () -> Bar = { EmptyView() },
-        refresh: (@MainActor () async -> Void)? = nil
+        refresh: (@MainActor () async -> Void)? = nil,
+        celebratesSuccess: Bool = true
     ) {
         self.init(
             Text(title), status: status, detail: detail, refreshInterval: refreshInterval, facts: facts,
-            bar: bar, refresh: refresh
+            bar: bar, refresh: refresh, celebratesSuccess: celebratesSuccess
         )
     }
 
@@ -129,6 +135,9 @@ public struct OutcomeTemplate<Facts: View, Bar: View>: View {
     ///   - bar: What people do next, pinned at the bottom, which draws its own surface, as an ``ActionBar`` does. None
     ///     by default.
     ///   - refresh: What the template runs after each wait while the status is pending; nil for none.
+    ///   - celebratesSuccess: Whether the first success this screen shows is celebrated, its check drawn in and the
+    ///     theme's success haptic played: true by default, for a success that just happened; false for one people
+    ///     look back on, such as an order's result opened from its history, which shows still and quiet.
     public init(
         _ title: Text,
         status: OutcomeStatus,
@@ -136,7 +145,8 @@ public struct OutcomeTemplate<Facts: View, Bar: View>: View {
         refreshInterval: Duration = .seconds(5),
         @ViewBuilder facts: () -> Facts = { EmptyView() },
         @ViewBuilder bar: () -> Bar = { EmptyView() },
-        refresh: (@MainActor () async -> Void)? = nil
+        refresh: (@MainActor () async -> Void)? = nil,
+        celebratesSuccess: Bool = true
     ) {
         self.title = title
         self.status = status
@@ -145,6 +155,7 @@ public struct OutcomeTemplate<Facts: View, Bar: View>: View {
         self.facts = facts()
         self.bar = bar()
         self.refresh = refresh
+        self.celebratesSuccess = celebratesSuccess
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -161,7 +172,11 @@ public struct OutcomeTemplate<Facts: View, Bar: View>: View {
                 OutcomeTemplateContent(
                     title: title,
                     status: status,
-                    symbolIsDrawn: OutcomeTemplateLook.symbolIsDrawn(status, hasCelebrated: hasCelebrated),
+                    symbolIsDrawn: OutcomeTemplateLook.symbolIsDrawn(
+                        status,
+                        hasCelebrated: hasCelebrated,
+                        celebratesSuccess: celebratesSuccess
+                    ),
                     detail: detail,
                     facts: facts
                 )
@@ -174,7 +189,11 @@ public struct OutcomeTemplate<Facts: View, Bar: View>: View {
             OutcomeTemplateLook.shown(status, previous: previous, events: events) {
                 OutcomeTemplateLook.announce(status, in: locale, through: announcer)
             }
-            if OutcomeTemplateLook.celebrates(status, hasCelebrated: hasCelebrated) {
+            if OutcomeTemplateLook.celebrates(
+                status,
+                hasCelebrated: hasCelebrated,
+                celebratesSuccess: celebratesSuccess
+            ) {
                 hasCelebrated = true
             }
         }
@@ -296,14 +315,16 @@ enum OutcomeTemplateLook {
     }
 
     /// Whether `status`, shown on a screen that has or hasn't celebrated a success, celebrates now, its check drawn in
-    /// and the success haptic played: the first success a screen shows, and never another.
-    static func celebrates(_ status: OutcomeStatus, hasCelebrated: Bool) -> Bool {
-        status == .success && !hasCelebrated
+    /// and the success haptic played: the first success a screen shows, and never another; none where the app says
+    /// its success isn't one to celebrate (`celebratesSuccess` false), as one people look back on.
+    static func celebrates(_ status: OutcomeStatus, hasCelebrated: Bool, celebratesSuccess: Bool) -> Bool {
+        celebratesSuccess && status == .success && !hasCelebrated
     }
 
-    /// Whether `status`'s symbol shows drawn: every symbol but a success's check, until the screen celebrates it.
-    static func symbolIsDrawn(_ status: OutcomeStatus, hasCelebrated: Bool) -> Bool {
-        status != .success || hasCelebrated
+    /// Whether `status`'s symbol shows drawn: every symbol but a success's check, until the screen celebrates it, and
+    /// a success's check at once where the app says it isn't one to celebrate.
+    static func symbolIsDrawn(_ status: OutcomeStatus, hasCelebrated: Bool, celebratesSuccess: Bool) -> Bool {
+        status != .success || hasCelebrated || !celebratesSuccess
     }
 
     /// Whether an outcome in `status` refreshes: only while pending, and only where the app gave a refresh.
