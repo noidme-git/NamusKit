@@ -68,6 +68,7 @@ struct SelectionMarkToggle: View {
 
     var body: some View {
         let isOn = configuration.isOn
+        let isEnabled = isEnabled
         let layout = theme.sideBySideLayout(
             alignment: .firstTextBaseline,
             spacing: theme.spacing.small,
@@ -90,7 +91,12 @@ struct SelectionMarkToggle: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(MarkButtonStyle())
-        .viewAccessibility(SelectionMarkToggleLook.accessibility(isOn: isOn))
+        .viewAccessibility(SelectionMarkToggleLook.accessibility(isOn: isOn)) { (_: SelectionMarkToggleLook.Action) in
+            // A disabled toggle never turns over, however it's asked.
+            if isEnabled {
+                ToggleEvents(log: log, category: Self.category).toggle(configuration.$isOn)
+            }
+        }
         .haptic(.selection, trigger: isOn)
         .onChange(of: isOn) { _, isOn in
             ToggleEvents(log: log, category: Self.category).changed(isOn: isOn)
@@ -108,9 +114,19 @@ enum SelectionMarkToggleLook {
 
     /// What VoiceOver hears of the toggle: its own label, which Voice Control and Full Keyboard Access know it by too,
     /// as a toggle, selected while it's on. Its row, the button's label, takes taps over the minimum area as every
-    /// kit button's label does (``ButtonChromeLook/labelAccessibility``).
+    /// kit button's label does (``ButtonChromeLook/labelAccessibility``). Activating it, as VoiceOver's double tap,
+    /// Voice Control's "Tap" and Full Keyboard Access do, runs ``Action/toggle``, a tap's own, so it's written alike
+    /// and does nothing while the toggle is disabled.
     static func accessibility(isOn: Bool) -> ViewAccessibility {
-        .toggle(isOn: isOn)
+        var accessibility = ViewAccessibility.toggle(isOn: isOn)
+        accessibility.activation = ViewAccessibility.ActionValue(Action.toggle)
+        return accessibility
+    }
+
+    /// What activating a checkbox toggle asks for.
+    enum Action: Hashable, Sendable {
+        /// Turn it over, as a tap does.
+        case toggle
     }
 }
 

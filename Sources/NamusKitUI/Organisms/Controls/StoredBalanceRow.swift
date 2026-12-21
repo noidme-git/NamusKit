@@ -15,7 +15,7 @@ import SwiftUI
 ///
 /// ```swift
 /// StoredBalanceRow(
-///     Text("Gift card balance"),
+///     "Gift card balance",
 ///     available: Text("\(balance, format: .currency(code: "INR")) available"),
 ///     applied: Text("\(applied, format: .currency(code: "INR")) applied"),
 ///     remainder: Text("Pay \(rest, format: .currency(code: "INR")) another way"),
@@ -52,7 +52,81 @@ public struct StoredBalanceRow: View {
     private let unavailableReason: Text?
     private let isUpdating: Bool
 
-    /// Creates a stored balance's row.
+    /// Creates a stored balance's row named by a localized string from the app's main bundle.
+    ///
+    /// - Parameters:
+    ///   - titleKey: The balance's name, such as "Gift card balance".
+    ///   - available: The app's line for what there is to use, such as "₹500 available".
+    ///   - applied: The app's line for what the balance pays on this order, shown while it's on; none by default.
+    ///   - remainder: The app's line for what's left to pay another way, shown while it's on; none by default.
+    ///   - isOn: Whether the person puts the balance towards the order, which the toggle changes.
+    ///   - unavailableReason: The app's reason the balance can't be used now; nil, the default, while it can.
+    ///   - isUpdating: Whether the app is updating the order with the balance: the toggle waits. False by default.
+    public init(
+        _ titleKey: LocalizedStringKey,
+        available: Text,
+        applied: Text? = nil,
+        remainder: Text? = nil,
+        isOn: Binding<Bool>,
+        unavailableReason: Text? = nil,
+        isUpdating: Bool = false
+    ) {
+        self.init(
+            Text(titleKey),
+            available: available,
+            applied: applied,
+            remainder: remainder,
+            isOn: isOn,
+            unavailableReason: unavailableReason,
+            isUpdating: isUpdating
+        )
+    }
+
+    /// Creates a stored balance's row named by a localized string resource.
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource,
+        available: Text,
+        applied: Text? = nil,
+        remainder: Text? = nil,
+        isOn: Binding<Bool>,
+        unavailableReason: Text? = nil,
+        isUpdating: Bool = false
+    ) {
+        self.init(
+            Text(titleResource),
+            available: available,
+            applied: applied,
+            remainder: remainder,
+            isOn: isOn,
+            unavailableReason: unavailableReason,
+            isUpdating: isUpdating
+        )
+    }
+
+    /// Creates a stored balance's row named by a string shown as it is.
+    @_disfavoredOverload
+    public init<Title: StringProtocol>(
+        _ title: Title,
+        available: Text,
+        applied: Text? = nil,
+        remainder: Text? = nil,
+        isOn: Binding<Bool>,
+        unavailableReason: Text? = nil,
+        isUpdating: Bool = false
+    ) {
+        self.init(
+            Text(title),
+            available: available,
+            applied: applied,
+            remainder: remainder,
+            isOn: isOn,
+            unavailableReason: unavailableReason,
+            isUpdating: isUpdating
+        )
+    }
+
+    /// Creates a stored balance's row named by a `Text` you have formatted or styled.
     ///
     /// - Parameters:
     ///   - title: The balance's name, such as "Gift card balance".

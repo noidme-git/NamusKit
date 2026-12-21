@@ -157,13 +157,67 @@ struct StoredBalanceRowTests {
         #expect(stacked == .below(.leading), "\(direction)")
     }
 
-    @Test("The app's reason shows under the row while it can't be used, and nowhere while it can")
+    @Test("The app's reason shows under the balance's name while it can't be used, on or off")
     func reasonShown() throws {
-        let probe = ComponentDirection.probe(ComponentDirection.blue)
-        let unavailable = try ComponentDirection.draw(Self.row(reason: probe), in: .solid, direction: .leftToRight)
-        #expect(unavailable.centreColumn(of: ComponentDirection.blue) != nil)
-        let usable = try ComponentDirection.draw(Self.row(), in: .solid, direction: .leftToRight)
-        #expect(usable.centreColumn(of: ComponentDirection.blue) == nil)
+        for isOn in [false, true] {
+            let row = Self.row(
+                ComponentDirection.probe(ComponentDirection.red),
+                isOn: .constant(isOn),
+                reason: ComponentDirection.probe(ComponentDirection.blue)
+            )
+            let pixels = try ComponentDirection.draw(row, in: .solid, direction: .leftToRight)
+            let placement = try PartPlacement.of(
+                ComponentDirection.blue,
+                against: ComponentDirection.red,
+                in: pixels,
+                direction: .leftToRight
+            )
+            guard case .below = placement else {
+                Issue.record("the reason isn't under the name: \(placement), on \(isOn)")
+                return
+            }
+        }
+    }
+
+    /// Only the rule was tested, so a row that stopped passing it to what it draws still passed.
+    @Test("Drawn and activated, as VoiceOver and Voice Control do, a balance that can't be used turns off but not on")
+    func drawnTaps() throws {
+        func activated(isOn start: Bool, reason: Text? = nil, isUpdating: Bool = false) throws -> Bool {
+            let isOn = HeldValue(start)
+            let drawn = DrawnAccessibility(Self.row(isOn: isOn.binding, reason: reason, isUpdating: isUpdating))
+            try drawn.activate { $0 == SelectionMarkToggleLook.accessibility(isOn: start) }
+            return isOn.value
+        }
+        #expect(try activated(isOn: false), "one that can be used turns on")
+        #expect(try !activated(isOn: true), "and off")
+        #expect(try !activated(isOn: false, reason: Self.reason), "one that can't be used stays off")
+        #expect(try !activated(isOn: true, reason: Self.reason), "and, on, turns off")
+        #expect(try activated(isOn: true, isUpdating: true), "it waits while the app updates it")
+    }
+
+    /// Only a `Text` named it, so a plain string or a key didn't compile, unlike the kit's other titled parts.
+    @Test("It's named by a key, a resource, a string or a Text, each drawn alike")
+    func names() throws {
+        let available = Text(verbatim: "₹500 available")
+        let rows: [AnyView] = [
+            AnyView(
+                StoredBalanceRow(LocalizedStringKey("Gift card balance"), available: available, isOn: .constant(false))
+            ),
+            AnyView(StoredBalanceRow(
+                LocalizedStringResource("Gift card balance"),
+                available: available,
+                isOn: .constant(false)
+            )),
+            AnyView(StoredBalanceRow(String("Gift card balance"), available: available, isOn: .constant(false))),
+            AnyView(StoredBalanceRow(Text(verbatim: "Gift card balance"), available: available, isOn: .constant(false)))
+        ]
+        let drawn = try rows.map {
+            try ComponentDirection.draw($0.frame(width: 320), in: .solid, direction: .leftToRight)
+        }
+        let text = try #require(drawn.last)
+        for (index, pixels) in drawn.enumerated() {
+            #expect(pixels.ink == text.ink, "initialiser \(index)")
+        }
     }
 
     @Test(
