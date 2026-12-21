@@ -156,6 +156,7 @@ struct StringCatalogTests {
         // A grid of a person's own photos.
         "Make Main Photo", "Move Earlier", "Move Later", "Hide From Others", "Show to Others", "Add Photo",
         "Hidden from others",
+        "Add video",
         // A list of offers on an order.
         "View terms",
         // A choice of a delivery, pickup or appointment window.
