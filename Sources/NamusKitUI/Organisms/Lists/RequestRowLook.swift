@@ -24,9 +24,14 @@ enum RequestRowLook {
     static let accessibility = ViewAccessibility(element: .container)
 
     /// What VoiceOver hears of the row's open button, beyond what it reads of its parts: the `named` actions, each by
-    /// its name.
-    static func openAccessibility(named: [RequestAction]) -> ViewAccessibility {
-        ViewAccessibility(actions: named.map { ViewAccessibility.NamedAction(.kit($0.title), runs: $0) })
+    /// its name, sending by the app's `sendTitle` where it gives one.
+    static func openAccessibility(named: [RequestAction], sendTitle: Text? = nil) -> ViewAccessibility {
+        ViewAccessibility(actions: named.map { action in
+            if action == .send, let sendTitle {
+                return ViewAccessibility.NamedAction(.given(sendTitle), runs: action)
+            }
+            return ViewAccessibility.NamedAction(.kit(action.title), runs: action)
+        })
     }
 
     /// What VoiceOver hears of the dot on a new request: "Unread", read first, before the name.

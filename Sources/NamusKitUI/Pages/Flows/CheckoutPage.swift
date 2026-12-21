@@ -362,11 +362,7 @@ private struct CheckoutReviewStep: View {
             }
             section("Items") {
                 ForEach(order.items) { item in
-                    ListRow(
-                        Text(verbatim: item.product.name),
-                        subtitle: Text(verbatim: "Quantity \(item.quantity)"),
-                        trailing: { PriceText(SampleShop.rupees(item.product.price * Decimal(item.quantity))) }
-                    )
+                    OrderItemRow(item: item)
                 }
             }
             Toggle(isOn: $order.giftWrap) {

@@ -118,6 +118,11 @@ struct ReviewList: Equatable {
         }
     }
 
+    /// The star level filtered to, as its token in the filters bar says it: "1 star", "4 stars"; nil for every level.
+    var starsTitle: String? {
+        stars.map { $0 == 1 ? "1 star" : "\($0) stars" }
+    }
+
     /// Whether a star level or a topic narrows the reviews.
     var isFiltered: Bool {
         stars != nil || topic != nil
@@ -167,15 +172,19 @@ struct ReviewList: Equatable {
 }
 
 /// A product's reviews: how it was rated, the reviews to read, filtered to a star level or a topic and sorted, with
-/// each one's helpful mark and a way to report it.
+/// each one's helpful mark and a way to report it, and a way to write one.
 ///
 /// It fills the list template with a ``RatingBreakdown`` whose bars filter to a star level, beside the reviews on a
-/// wide screen and above them on a narrow one; a bar of the topics reviews mention, as a ``ChipGroup`` with each
-/// topic's count, and a ``SortMenu``; and a ``ReviewRow`` for each review. Report opens the kit's ``ReportForm``, and a
-/// review reported says so. Filters that match nothing say so and offer every review back; no reviews yet says that.
+/// wide screen and above them on a narrow one, and whose "Write a review" opens a stand-in for writing one; a bar of
+/// the star level filtered to, as a ``FilterToken`` that removes it, the topics reviews mention, as a ``ChipGroup``
+/// with each topic's count, and a ``SortMenu``; and a ``ReviewRow`` for each review. Report opens the kit's
+/// ``ReportForm``, and a review reported says so. Filters that match nothing say so and offer every review back, the
+/// star level's token still there to remove alone while the breakdown is hidden; no reviews yet says that, and offers
+/// to write the first.
 struct ReviewsPage: View {
     @State private var list: ReviewList
     @State private var reporting: ReviewReport?
+    @State private var isWriting = false
 
     /// The reviews in `state`. The state sets the page up once, as it opens; the shell draws a state it switches to
     /// afresh, with `.id(state)`.
@@ -195,7 +204,9 @@ struct ReviewsPage: View {
                 ReviewFilters(list: $list)
             }
         } summary: {
-            RatingBreakdown(list.ratings, selection: $list.stars)
+            RatingBreakdown(list.ratings, selection: $list.stars) {
+                isWriting = true
+            }
         } empty: {
             if list.hasReviews {
                 EmptyState(
@@ -212,7 +223,11 @@ struct ReviewsPage: View {
                     Text(verbatim: "No reviews yet"),
                     systemImage: "text.bubble",
                     description: Text(verbatim: "Bought it? Tell others what you think.")
-                )
+                ) {
+                    Button(Self.writeTitle) {
+                        isWriting = true
+                    }
+                }
             }
         } failure: {
             EmptyState(
@@ -228,6 +243,23 @@ struct ReviewsPage: View {
                 list.report(report.id)
             }
         }
+        .sheet(isPresented: $isWriting) {
+            Self.writing
+        }
+    }
+
+    /// What writing a review is called: the breakdown's button says it, and so do the button that offers to write the
+    /// first and the screen both open.
+    static let writeTitle = "Write a review"
+
+    /// Writing a review, which the page shows as a stand-in: what it asks for.
+    static var writing: StandInSheet {
+        StandInSheet(
+            title: writeTitle,
+            heading: "Tell others what you think",
+            systemImage: "square.and.pencil",
+            message: "Rate it out of five stars, then say what you liked and what you didn't."
+        )
     }
 }
 
@@ -238,8 +270,9 @@ struct ReviewReport: Identifiable {
     let id: String
 }
 
-/// The bar above the reviews: the topics they mention, to filter to one, and their order; side by side where they fit,
-/// one over the other where they don't.
+/// The bar above the reviews: the star level filtered to, to remove it, the topics they mention, to filter to one, and
+/// their order; side by side where they fit, one over the other where they don't. The bar stays while no review
+/// matches, when the breakdown, whose bars also clear the star level, is hidden.
 private struct ReviewFilters: View {
     @Binding var list: ReviewList
 
@@ -248,12 +281,23 @@ private struct ReviewFilters: View {
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .bottom, spacing: theme.spacing.medium) {
+                stars
                 topics
                 SortMenu(options: ReviewOrder.options, selection: $list.sort)
             }
             VStack(alignment: .leading, spacing: theme.spacing.small) {
+                stars
                 topics
                 SortMenu(options: ReviewOrder.options, selection: $list.sort)
+            }
+        }
+    }
+
+    /// The star level filtered to, as a token that removes it; nothing for every level.
+    @ViewBuilder private var stars: some View {
+        if let title = list.starsTitle {
+            FilterToken(title, id: "stars") {
+                list.stars = nil
             }
         }
     }

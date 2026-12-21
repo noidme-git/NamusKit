@@ -5,9 +5,9 @@ import Testing
 @testable import NamusKitUI
 
 /// Sending photos and videos the person picked: one photo as a photo and an album's photos together, with the caption
-/// after them; view once for one photo alone; removing a photo, and closing once none are left; a protected
-/// conversation's send, with no options; what each state writes (never the caption, a picture or who it goes to); and
-/// its drawing in both directions and at the largest text size.
+/// after them; view once for one photo alone, the photo with it; each pick's own pictures; removing a photo while
+/// another stays; a protected conversation's send, with no options; what each state writes (never the caption, a
+/// picture or who it goes to); and its drawing in both directions and at the largest text size.
 @MainActor
 struct MediaSendPageTests {
     /// What a log must never hold: the caption, the pictures' identities and the conversation's people and groups.
@@ -24,13 +24,15 @@ struct MediaSendPageTests {
         #expect(send.contents == [.photo("pick-1"), .text("At the fair")])
     }
 
-    @Test("An album's photos go together as one album, and a video goes on its own after them")
+    @Test("An album's photos go together as one album, a video on its own after them, then the caption typed")
     func album() {
         let send = MediaSend(.album)
         #expect(send.items.map(\.id) == ["pick-1", "pick-2", "pick-3", "pick-4"])
+        #expect(send.caption == "At the fair")
         #expect(send.contents == [
             .album(["pick-1", "pick-2", "pick-4"]),
-            .video("pick-3", length: .seconds(18), transfer: .complete)
+            .video("pick-3", length: .seconds(18), transfer: .complete),
+            .text("At the fair")
         ])
     }
 
@@ -39,14 +41,15 @@ struct MediaSendPageTests {
         let send = MediaSend(.viewOnce)
         #expect(send.canViewOnce)
         #expect(send.isViewOnce)
-        #expect(send.contents == [.viewOncePhoto(isOpened: false)])
+        #expect(send.contents == [.viewOncePhoto("pick-1", isOpened: false)], "the photo picked goes, to be seen once")
         var album = MediaSend(.album)
         #expect(!album.canViewOnce)
         album.isViewOnce = true
-        #expect(album.contents.count == 2, "with more than one, nothing goes to be seen once")
+        #expect(!album.contents.contains { if case .viewOncePhoto = $0 { true } else { false } },
+                "with more than one, nothing goes to be seen once")
     }
 
-    @Test("Removing the photo showing shows the next one, or the last; once none are left the screen closes")
+    @Test("Removing the photo showing shows the next one, or the last; the last one left stays to be sent")
     func remove() {
         var send = MediaSend(.album)
         send.current = 3
@@ -58,9 +61,18 @@ struct MediaSendPageTests {
         #expect(send.current == 1, "the one showing stays showing")
         send.remove(at: 1)
         #expect(send.canViewOnce, "down to one, view once is offered again")
+        #expect(!send.canRemove, "the strip and Remove go with the last one")
         send.remove(at: 0)
-        #expect(send.isEmpty)
-        #expect(send.contents.isEmpty)
+        #expect(send.items.map(\.id) == ["pick-2"], "the last one stays; Cancel leaves without it")
+        #expect(send.contents.first == .photo("pick-2"))
+        #expect(!MediaSend(.onePhoto).canRemove)
+    }
+
+    @Test("Each pick hands over pictures no earlier pick held, the third of each a video")
+    func picks() {
+        #expect(MediaSend.picked(2).map(\.id) == ["pick-1", "pick-2"])
+        #expect(MediaSend.picked(3, after: 2).map(\.id) == ["pick-3", "pick-4", "pick-5"])
+        #expect(MediaSend.picked(3, after: 2).map(\.kind) == [.photo, .photo, .video(length: .seconds(18))])
     }
 
     @Test("Each option has its place: View Once first while it's offered, then HD")

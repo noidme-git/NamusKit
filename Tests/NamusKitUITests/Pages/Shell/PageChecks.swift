@@ -52,17 +52,23 @@ enum PageChecks {
         }
     }
 
-    /// Whether `view`, a page's built view, gives its template a pull to refresh: a stored `refresh` that isn't nil,
-    /// read off the view's value, as ``WebsiteGallery/shownWords(in:)`` reads its words; never through a class.
+    /// Whether `view`, a page's built view, gives its template a pull to refresh: a stored `refresh` that isn't nil.
     static func pullsToRefresh(_ view: Any) -> Bool {
+        holds("refresh", in: view)
+    }
+
+    /// Whether `view`, a page's built view, stores an optional under `label` that isn't nil, such as the `refresh` or
+    /// the `reset` a page gives its template, read off the view's value, as ``WebsiteGallery/shownWords(in:)`` reads
+    /// its words; never through a class.
+    static func holds(_ label: String, in view: Any) -> Bool {
         func search(_ value: Any, depth: Int) -> Bool {
             guard depth < 32 else { return false }
             let mirror = Mirror(reflecting: value)
             guard mirror.displayStyle != .class else { return false }
             return mirror.children.contains { child in
-                if child.label == "refresh" {
-                    let refresh = Mirror(reflecting: child.value)
-                    if refresh.displayStyle == .optional, !refresh.children.isEmpty {
+                if child.label == label {
+                    let stored = Mirror(reflecting: child.value)
+                    if stored.displayStyle == .optional, !stored.children.isEmpty {
                         return true
                     }
                 }
@@ -90,6 +96,37 @@ enum PageChecks {
         }
         collect(view, depth: 0)
         return ids
+    }
+
+    /// Every value of `type` stored in `view`, a page's built view, in the order its views hold them: what the page
+    /// hands its parts, such as the access it gives a gallery, read off the view's value as ``imageIDs(in:)`` reads
+    /// its images; never through a class, nor inside a value found.
+    static func stored<Value>(_ type: Value.Type, in view: Any) -> [Value] {
+        var found: [Value] = []
+        func collect(_ value: Any, depth: Int) {
+            guard depth < 64 else { return }
+            if let match = value as? Value {
+                found.append(match)
+                return
+            }
+            let mirror = Mirror(reflecting: value)
+            guard mirror.displayStyle != .class else { return }
+            for child in mirror.children {
+                collect(child.value, depth: depth + 1)
+            }
+        }
+        collect(view, depth: 0)
+        return found
+    }
+
+    /// Draws `drawn` again until `isDone`, letting the main actor run what the last action scheduled first, such as
+    /// a row's task performing the action a person chose: at most 20 turns, so a change that never comes fails the
+    /// test rather than holding it.
+    static func settle(_ drawn: DrawnAccessibility, until isDone: () -> Bool) async {
+        for _ in 0..<20 where !isDone() {
+            await Task.yield()
+            drawn.redraw()
+        }
     }
 
     /// The text sizes every page is drawn at: the default, and the largest of the accessibility sizes.
@@ -158,14 +195,37 @@ enum PageChecks {
         return people + [SamplePeople.viewerID]
     }
 
-    /// The words the messenger's sample data shows: names and numbers, groups, what people wrote, their files, places,
-    /// links and poll options, and their reactions. None may reach a log.
+    /// The words the messenger's sample data shows: people's names, numbers and own lines, groups and what they're
+    /// for, what people wrote and left as drafts, their files, places, links and poll options, and their reactions.
+    /// Read off the fixtures, so a word added there is checked too. None may reach a log.
     static var chatWords: [String] {
-        let messages = SampleChats.chats(at: SampleChats.moment).flatMap(\.messages)
-            + SampleChats.Messages(now: SampleChats.moment).featuredReplies
-        return SampleChats.contacts.flatMap { [$0.name, $0.phone] }
-            + SampleChats.groups.map(\.name)
-            + messages.compactMap(\.content.excerpt)
-            + ["example.com", "Old maps of the coast", "Fair grounds, Gate 2", "Saturday", "Sunday", "👍", "🎉", "❤️"]
+        let moment = SampleChats.moment
+        let sample = SampleChats.Messages(now: moment)
+        let chats = SampleChats.chats(at: moment)
+        let messages = chats.flatMap(\.messages) + sample.featured(upTo: "") + sample.trek
+        let drafts = chats.compactMap(\.draft) + ConversationState.allCases.map { ChatThread($0, now: moment).draft }
+        let words = SampleChats.contacts.flatMap { [$0.name, $0.phone, $0.about] }
+            + SampleChats.groups.flatMap { [$0.name, $0.about] }
+            + messages.flatMap { shownWords(in: $0.content) + $0.reactions.map(\.id) }
+            + drafts
+        return words.filter { !$0.isEmpty }
+    }
+
+    /// The words an item's content shows besides its excerpt: a link's address, its host, its page's title and line;
+    /// a place's address; a file's details; a poll's options.
+    private static func shownWords(in content: SampleMessageContent) -> [String] {
+        let excerpt = content.excerpt.map { [$0] } ?? []
+        switch content {
+        case .link(_, let link):
+            return excerpt + [link.address, URL(string: link.address)?.host() ?? "", link.title, link.detail]
+        case .place(_, let address):
+            return excerpt + [address]
+        case .document(_, let detail, _):
+            return excerpt + [detail]
+        case .poll(let poll):
+            return excerpt + poll.options.map(\.title)
+        default:
+            return excerpt
+        }
     }
 }

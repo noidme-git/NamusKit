@@ -14,12 +14,12 @@ enum MatchListState: PageState {
 }
 
 /// The person's matches as the page shows them at a moment: the new ones, which nobody has written to yet, each
-/// expiring as ``SampleMatch`` says unless someone writes; and the conversations, the newest first. Opening a match
-/// marks it seen.
+/// expiring as ``SampleMatch`` says unless someone writes; and the conversations, the newest first. The page draws the
+/// list at each moment of its ``schedule``, with ``at(_:)``. Opening a match marks it seen, and its conversation read.
 struct MatchList: Equatable {
     /// The moment the list is looked at.
     var now: Date
-    private let matches: [SampleMatch]
+    private var matches: [SampleMatch]
     private var loadPhase: ContentPhase
     private var seen: Set<String> = []
 
@@ -40,6 +40,18 @@ struct MatchList: Equatable {
         }
     }
 
+    /// The list looked at `date`: the new matches whose day hasn't run out by then, and what that leaves to show.
+    func at(_ date: Date) -> MatchList {
+        var list = self
+        list.now = date
+        return list
+    }
+
+    /// When the page draws the list again: as it shows, then as each new match expires, the moment it leaves.
+    var schedule: MatchExpirySchedule {
+        MatchExpirySchedule(expiries: matches.filter { $0.messages.isEmpty }.map(\.expiry))
+    }
+
     /// What the list shows: empty once loaded with no new match and no conversation.
     var phase: ContentPhase {
         loadPhase == .loaded && newMatches.isEmpty && conversations.isEmpty ? .empty : loadPhase
@@ -48,7 +60,7 @@ struct MatchList: Equatable {
     /// The matches nobody has written to yet whose day hasn't run out, the soonest to expire first.
     var newMatches: [SampleMatch] {
         matches
-            .filter { $0.messages.isEmpty && $0.expiry > now }
+            .filter { $0.messages.isEmpty && shows($0) }
             .sorted { $0.expiry < $1.expiry }
     }
 
@@ -71,10 +83,14 @@ struct MatchList: Equatable {
         seen.insert(id)
     }
 
-    /// The match `id`, to open its conversation, empty for a new one, marked seen as it opens; nil where there's none.
+    /// The match `id` as it stood, to open its conversation where the person stopped reading, empty for a new one;
+    /// marked seen, and its conversation read, as it opens. Nil where the list doesn't show it at ``now``: none by
+    /// that identifier, or a new match whose day has run out.
     mutating func open(_ id: String) -> SampleMatch? {
-        guard let match = matches.first(where: { $0.id == id }) else { return nil }
+        guard let index = matches.firstIndex(where: { $0.id == id }), shows(matches[index]) else { return nil }
+        let match = matches[index]
         seen.insert(id)
+        matches[index].firstUnread = nil
         return match
     }
 
@@ -82,86 +98,112 @@ struct MatchList: Equatable {
     mutating func reload() {
         loadPhase = .loaded
     }
+
+    /// Whether the list shows `match` at ``now``: a conversation always, a new match until its day runs out.
+    private func shows(_ match: SampleMatch) -> Bool {
+        !match.messages.isEmpty || match.expiry > now
+    }
+}
+
+/// When a match's page draws what hangs on its matches' expiries again: as it shows, then as each match still to come
+/// expires. The matches page's list draws again so a match leaves the strip, and, with nothing else left, the list's
+/// empty state shows, at that moment; a match's conversation, so its icebreakers go. In between, each match's ring and
+/// countdown keep their own time. An explicit schedule of the expiries alone would draw its first frame at the first
+/// expiry still to come, as if the page already stood then.
+struct MatchExpirySchedule: TimelineSchedule, Equatable {
+    /// When the new matches expire, in no order.
+    let expiries: [Date]
+
+    /// `startDate`, then each expiry after it, the soonest first.
+    func entries(from startDate: Date, mode: TimelineScheduleMode) -> [Date] {
+        [startDate] + Set(expiries.filter { $0 > startDate }).sorted()
+    }
 }
 
 /// The person's matches: the new ones in a strip above the conversations, the soonest to expire first, each in a ring
 /// that empties as its day runs out, with the time left in words, and See All, which shows them as profile tiles;
 /// then the conversations, the one written to last first. A match nobody writes to within a day expires and leaves the
-/// strip. A tap on a match or a conversation opens the conversation with the match.
+/// strip at that moment. A tap on a match or a conversation opens the conversation with the match, read.
 ///
-/// It fills the list template with a ``SectionHeader`` and the matches' cards in the header: each an ``Avatar`` with a
-/// progress ``AvatarRing``, the name and a ``CountdownText``; ``ThreadRow``s for the conversations; and
-/// ``EmptyState``s for none and for a failure. The grid of new matches is a ``GridTemplate`` of ``ProfileTile``s.
+/// It fills the list template, drawn at each moment of the list's ``MatchExpirySchedule``, with a ``SectionHeader`` and
+/// the matches' cards in the header: each an ``Avatar`` with a progress ``AvatarRing``, the name and a
+/// ``CountdownText``; ``ThreadRow``s for the conversations; and ``EmptyState``s for none and for a failure. The grid of
+/// new matches is a ``GridTemplate`` of ``ProfileTile``s.
 struct MatchListPage: View {
     @State private var list: MatchList
     @State private var opened: Opened<SampleMatch>?
     @State private var showsAll = false
 
-    /// The matches in `state`, looked at `now`. The state sets the page up once, as it opens; the shell draws a state
-    /// it switches to afresh, with `.id(state)`.
+    /// The matches in `state`, made at `now`, the real moment by default, from which the page's timeline draws them
+    /// as time passes. The state sets the page up once, as it opens; the shell draws a state it switches to afresh,
+    /// with `.id(state)`.
     init(state: MatchListState, now: Date = .now) {
         _list = State(initialValue: MatchList(state, now: now))
     }
 
     var body: some View {
-        ListTemplate(phase: list.phase) {
-            if !list.conversations.isEmpty {
-                Section {
-                    ForEach(list.conversations) { chat in
-                        ThreadRow(ChatInbox.summary(of: chat)) {
-                            open(chat.id)
+        TimelineView(list.schedule) { context in
+            let shown = list.at(context.date)
+            ListTemplate(phase: shown.phase) {
+                if !shown.conversations.isEmpty {
+                    Section {
+                        ForEach(shown.conversations) { chat in
+                            ThreadRow(ChatInbox.summary(of: chat)) {
+                                open(chat.id, at: context.date)
+                            }
                         }
+                    } header: {
+                        Text(verbatim: "Conversations")
                     }
-                } header: {
-                    Text(verbatim: "Conversations")
                 }
-            }
-        } header: {
-            if !list.newMatches.isEmpty {
-                NewMatchesStrip(list: list) { match in
-                    open(match.id)
-                } seeAll: {
-                    showsAll = true
+            } header: {
+                if !shown.newMatches.isEmpty {
+                    NewMatchesStrip(list: shown) { match in
+                        open(match.id, at: context.date)
+                    } seeAll: {
+                        showsAll = true
+                    }
                 }
-            }
-        } empty: {
-            EmptyState(
-                Text(verbatim: "No matches yet"),
-                systemImage: "heart",
-                description: Text(verbatim: "When someone you like likes you back, you'll find each other here.")
-            ) {
-                NavigationLink {
-                    DiscoveryPage(state: .deck)
-                } label: {
-                    Text(verbatim: "Discover People")
+            } empty: {
+                EmptyState(
+                    Text(verbatim: "No matches yet"),
+                    systemImage: "heart",
+                    description: Text(verbatim: "When someone you like likes you back, you'll find each other here.")
+                ) {
+                    NavigationLink {
+                        DiscoveryPage(state: .deck)
+                    } label: {
+                        Text(verbatim: "Discover People")
+                    }
                 }
-            }
-        } failure: {
-            EmptyState(
-                failure: Text(verbatim: "Couldn't load your matches"),
-                description: Text(verbatim: "Check your connection, then try again.")
-            ) {
-                list.reload()
+            } failure: {
+                EmptyState(
+                    failure: Text(verbatim: "Couldn't load your matches"),
+                    description: Text(verbatim: "Check your connection, then try again.")
+                ) {
+                    list.reload()
+                }
             }
         }
         .navigationTitle(Text(verbatim: "Matches"))
         .navigationDestination(item: $opened) { opened in
-            MatchChatPage(match: opened.value, now: list.now)
+            MatchChatPage(match: opened.value)
         }
         .navigationDestination(isPresented: $showsAll) {
             NewMatchesGrid(list: $list)
         }
     }
 
-    /// Opens the conversation with the match `id`.
-    private func open(_ id: String) {
+    /// Opens the conversation with the match `id`, as the list stands at `date`, the moment drawn.
+    private func open(_ id: String, at date: Date) {
+        list.now = date
         opened = list.open(id).map(Opened.init)
     }
 }
 
 /// The new matches above the conversations: how many there are and See All, over each match's card, the soonest to
 /// expire first, in a row that scrolls sideways.
-private struct NewMatchesStrip: View {
+struct NewMatchesStrip: View {
     let list: MatchList
     let onOpen: (SampleMatch) -> Void
     let seeAll: () -> Void
@@ -179,12 +221,9 @@ private struct NewMatchesStrip: View {
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: theme.spacing.medium) {
                     ForEach(list.newMatches) { match in
-                        Button {
+                        NewMatchCard(match: match) {
                             onOpen(match)
-                        } label: {
-                            NewMatchCard(match: match, list: list)
                         }
-                        .buttonStyle(.cardSurface)
                     }
                 }
                 .textMarkRoom(.vertical)
@@ -195,57 +234,91 @@ private struct NewMatchesStrip: View {
     }
 }
 
-/// A new match's card: the picture in a ring of the share of the day left, in the warning's colour in the last hours,
-/// then the name and the time left in words. VoiceOver reads the name and the time left; the ring says nothing the
-/// words don't.
-private struct NewMatchCard: View {
+/// A new match's card, a button that opens the conversation with them: their picture in a ring of the share of the
+/// day left, then the name and the time left in words. VoiceOver reads the card as one button, the name then the time
+/// left; the ring says nothing the words don't.
+struct NewMatchCard: View {
     let match: SampleMatch
-    let list: MatchList
+    let onOpen: () -> Void
 
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        VStack(spacing: theme.spacing.xxSmall) {
-            Avatar(match.person.name, colorSeed: match.id, size: .large)
-                .photo(match.person.firstVisiblePhoto(access: .unlocked))
-                .ring(.progress(
-                    match.timeLeftShare(at: list.now),
-                    tone: match.isExpiring(at: list.now) ? .warning : .accent
-                ))
-                .viewAccessibility(.hidden)
-            Text(verbatim: match.person.name)
-                .textRole(.headline)
-                .lineLimit(1)
-            CountdownText(
-                until: match.expiry,
-                endedText: Text(verbatim: "Expired"),
-                warningBelow: .seconds(SampleMatch.warningBelow)
-            )
+        Button(action: onOpen) {
+            VStack(spacing: theme.spacing.xxSmall) {
+                MatchAvatar(match: match)
+                Text(verbatim: match.person.name)
+                    .textRole(.headline)
+                    .lineLimit(1)
+                CountdownText(
+                    until: match.expiry,
+                    endedText: Text(verbatim: "Expired"),
+                    warningBelow: .seconds(SampleMatch.warningBelow)
+                )
+            }
+            .padding(theme.spacing.small)
         }
-        .padding(theme.spacing.small)
+        .buttonStyle(.cardSurface)
     }
 }
 
-/// Every new match as a profile tile, the soonest to expire first, "New" on those not opened yet. A tap opens the
-/// person's profile.
+/// A match's picture, in a ring of the share of its day left while it waits for someone to write, in the warning's
+/// tone in its last hours; once anyone has written, the picture alone. The ring is drawn again as the countdown beside
+/// it is, each minute counted back from the expiry and as the last hours start, so the two always agree, and it's
+/// empty once the day is over. The matches page's cards and a match's conversation both draw it. VoiceOver skips it:
+/// the name and the countdown beside it say who and how long.
+struct MatchAvatar: View {
+    let match: SampleMatch
+    /// Whether the match still waits for someone to write, so its ring counts down: true until anyone has.
+    var isWaiting = true
+
+    var body: some View {
+        if isWaiting {
+            TimelineView(
+                CountdownSchedule(end: match.expiry, step: .minute, warning: SampleMatch.warningBelow)
+            ) { context in
+                picture.ring(.progress(
+                    match.timeLeftShare(at: context.date),
+                    tone: match.isExpiring(at: context.date) ? .warning : .accent
+                ))
+            }
+            .viewAccessibility(.hidden)
+        } else {
+            picture
+                .viewAccessibility(.hidden)
+        }
+    }
+
+    /// The match's picture, or their initials where there's none.
+    private var picture: DecoratedAvatar {
+        Avatar(match.person.name, colorSeed: match.id, size: .large)
+            .photo(match.person.firstVisiblePhoto(access: .unlocked))
+    }
+}
+
+/// Every new match as a profile tile, the soonest to expire first, "New" on those not opened yet, drawn at each moment
+/// of the list's schedule, so a match leaves the grid as its day runs out. A tap opens the person's profile.
 struct NewMatchesGrid: View {
     @Binding var list: MatchList
     @State private var opened: String?
 
     var body: some View {
-        GridTemplate(phase: list.newMatches.isEmpty ? .empty : .loaded) {
-            ForEach(list.newMatches) { match in
-                ProfileTile(match.person.summary(photoAccess: .unlocked), isNew: list.isNew(match)) {
-                    list.see(match.id)
-                    opened = match.id
+        TimelineView(list.schedule) { context in
+            let shown = list.at(context.date)
+            GridTemplate(phase: shown.newMatches.isEmpty ? .empty : .loaded) {
+                ForEach(shown.newMatches) { match in
+                    ProfileTile(match.person.summary(photoAccess: .unlocked), isNew: list.isNew(match)) {
+                        list.see(match.id)
+                        opened = match.id
+                    }
                 }
+            } empty: {
+                EmptyState(
+                    Text(verbatim: "No new matches"),
+                    systemImage: "heart",
+                    description: Text(verbatim: "Matches nobody has written to yet show here for a day.")
+                )
             }
-        } empty: {
-            EmptyState(
-                Text(verbatim: "No new matches"),
-                systemImage: "heart",
-                description: Text(verbatim: "Matches nobody has written to yet show here for a day.")
-            )
         }
         .navigationTitle(Text(verbatim: "New matches"))
         .navigationDestination(item: $opened) { id in

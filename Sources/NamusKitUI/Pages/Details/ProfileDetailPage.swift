@@ -84,7 +84,7 @@ struct ProfileScreen: View {
                     Text(verbatim: "Horoscope"),
                     facts: person.horoscopeFacts(access: access.horoscope),
                     access: access.horoscope,
-                    requestTitle: Text(verbatim: "Request Horoscope")
+                    requestTitle: Text(verbatim: SampleRequestKind.horoscope.sendTitle)
                 ) {
                     connection.ask(for: .horoscope)
                 }
@@ -110,7 +110,7 @@ struct ProfileScreen: View {
                 access: access.photos,
                 reason: .request,
                 message: Text(verbatim: "\(person.name) shares more photos when asked."),
-                requestTitle: Text(verbatim: "Request Photos")
+                requestTitle: Text(verbatim: SampleRequestKind.photos.sendTitle)
             ) {
                 connection.ask(for: .photos)
             }
@@ -123,7 +123,7 @@ struct ProfileScreen: View {
             if shows {
                 RequestActionBar(
                     status: interest.status,
-                    sendTitle: Text(verbatim: "Send Interest"),
+                    sendTitle: Text(verbatim: SampleRequestKind.interest.sendTitle),
                     expiresAt: interest.expiresAt,
                     isSaved: $connection.isSaved
                 ) { action in

@@ -54,10 +54,7 @@ struct CallHistory: Equatable {
 
     /// What the page shows: the rows, its empty state with none to show, or the load's phase.
     var phase: ContentPhase {
-        switch loadPhase {
-        case .loaded, .offline: rows.isEmpty ? .empty : loadPhase
-        case .loading, .empty, .failed: loadPhase
-        }
+        loadPhase.shown(isEmpty: rows.isEmpty)
     }
 
     /// The call with the identifier `id`, which its row calls back; nil where there's none.

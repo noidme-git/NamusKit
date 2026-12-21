@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 /// The states the screen for sending picked photos and videos is shown in: one photo; an album of photos with a video
-/// among them; one photo to be seen once; and photos to a conversation that keeps its media in the app.
+/// among them, captioned; one photo to be seen once; and photos to a conversation that keeps its media in the app.
 enum MediaSendState: PageState {
     case onePhoto
     case album
@@ -22,8 +22,8 @@ enum MediaSendOption: Hashable {
 
 /// Photos and videos the person picked to send, as the send screen keeps them: the items, the one showing, the
 /// caption, how they go, and who they go to. One photo goes as a photo, or to be seen once; more go as an album of
-/// the photos, each video on its own after it; the caption goes after them in its own words. A conversation that
-/// keeps its media in the app takes them as they are, with no options.
+/// the photos, each video on its own after it; the caption goes after them in its own words. Any item can be taken
+/// out while another stays. A conversation that keeps its media in the app takes them as they are, with no options.
 struct MediaSend: Equatable {
     /// The items, in the order picked.
     private(set) var items: [GalleryItem]
@@ -33,7 +33,8 @@ struct MediaSend: Equatable {
     var caption = ""
     /// Whether the one photo goes to be seen once.
     var isViewOnce = false
-    /// Whether they go in full quality.
+    /// Whether they go in full quality: the app's upload honours it, as the sample's items, which carry no quality,
+    /// can't.
     var isHD = false
     /// Whether the conversation keeps its media in the app, so how they go can't change.
     let isProtected: Bool
@@ -47,7 +48,8 @@ struct MediaSend: Equatable {
         self.isProtected = isProtected
     }
 
-    /// The sample's picks in `state`: to the featured person, or to the walking group for a protected send.
+    /// The sample's picks in `state`: to the featured person, the album captioned, or to the walking group for a
+    /// protected send.
     init(_ state: MediaSendState) {
         let person = SampleChatSubject.person(SampleChats.featured)
         switch state {
@@ -55,6 +57,7 @@ struct MediaSend: Equatable {
             self.init(picked: Self.picked(1), to: person)
         case .album:
             self.init(picked: Self.picked(4), to: person)
+            caption = "At the fair"
         case .viewOnce:
             self.init(picked: Self.picked(1), to: person)
             isViewOnce = true
@@ -63,11 +66,11 @@ struct MediaSend: Equatable {
         }
     }
 
-    /// What the person picked, as the system's picker hands it over: the first `count` of the sample's pictures, the
-    /// third a video.
-    static func picked(_ count: Int) -> [GalleryItem] {
+    /// What the person picked, as the system's picker hands it over: `count` of the sample's pictures after the
+    /// `earlier` ones a conversation already took, so each pick's are new; the third of each pick a video.
+    static func picked(_ count: Int, after earlier: Int = 0) -> [GalleryItem] {
         (0..<count).map { offset in
-            let id = "pick-\(offset + 1)"
+            let id = "pick-\(earlier + offset + 1)"
             return GalleryItem(
                 id: id, image: ImageReference(id: id), kind: offset == 2 ? .video(length: .seconds(18)) : .photo
             )
@@ -79,9 +82,10 @@ struct MediaSend: Equatable {
         !isProtected && items.count == 1 && items.first?.kind == .photo
     }
 
-    /// Whether every item is gone, so the screen closes.
-    var isEmpty: Bool {
-        items.isEmpty
+    /// Whether an item can be taken out: while another stays, so there's always something to send. Cancel leaves
+    /// without sending any.
+    var canRemove: Bool {
+        items.count > 1
     }
 
     /// The options offered, in the order the screen shows them: none for a protected send.
@@ -96,7 +100,7 @@ struct MediaSend: Equatable {
         let photos = items.filter { $0.kind == .photo }.map(\.id)
         var contents: [SampleMessageContent] = []
         if canViewOnce, isViewOnce {
-            contents.append(.viewOncePhoto(isOpened: false))
+            contents.append(.viewOncePhoto(photos[0], isOpened: false))
         } else if photos.count == 1 {
             contents.append(.photo(photos[0]))
         } else if photos.count > 1 {
@@ -114,10 +118,10 @@ struct MediaSend: Equatable {
         return contents
     }
 
-    /// Takes out the item at `index`; the one showing stays showing, or, where it was this one, the next shows, or
-    /// the last.
+    /// Takes out the item at `index`, while another stays; the one showing stays showing, or, where it was this one,
+    /// the next shows, or the last.
     mutating func remove(at index: Int) {
-        guard items.indices.contains(index) else { return }
+        guard canRemove, items.indices.contains(index) else { return }
         items.remove(at: index)
         if index < current {
             current -= 1
@@ -127,9 +131,10 @@ struct MediaSend: Equatable {
 }
 
 /// Looking over photos and videos picked to send, before sending them: each full screen, swiped between; View Once
-/// for one photo alone and HD over them; the pictures in a strip, with Remove, under them; the caption, which Return
-/// sends, beside Send; and who they go to. Removing the last closes the screen, as Cancel does. Editing stays in the
-/// app. A conversation that keeps its media in the app shows no options.
+/// for one photo alone and HD over them; with more than one, the pictures in a strip, with Remove, under them; the
+/// caption, which Return sends, beside Send; and who they go to. The last one left stays until it's sent, or Cancel
+/// leaves. Editing stays in the app, and so does sending in full quality, which HD asks for. A conversation that keeps
+/// its media in the app shows no options.
 ///
 /// It fills the media-send template with a ``Carousel`` of ``LoadedImage``s, ``ActionTile``s for the options, the
 /// gallery's thumbnail strip and an ``IconButton``, and a text field on the field surface.
@@ -175,7 +180,7 @@ struct MediaSendPage: View {
                 }
             }
         } thumbnails: { proxy in
-            if send.items.count > 1 {
+            if send.canRemove {
                 HStack(spacing: theme.spacing.small) {
                     ThumbnailRow(
                         items: send.items,
@@ -200,9 +205,6 @@ struct MediaSendPage: View {
                 .textRole(.secondary)
         } remove: { index in
             send.remove(at: index)
-            if send.isEmpty {
-                dismiss()
-            }
         } send: {
             onSend(send.contents)
             dismiss()

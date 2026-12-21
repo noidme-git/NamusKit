@@ -23,11 +23,13 @@ struct GroupMember: Identifiable, Equatable {
     let about: String?
     /// Whether they're one of the group's admins.
     let isAdmin: Bool
+    /// Their profile photo, where they have one.
+    var photo: ImageReference?
 }
 
 /// A conversation's info as its page keeps it: who it's with, their own line, their number or the group's members,
-/// and whether its alerts are off and the person is blocked. A value the page keeps; muting, blocking and leaving go
-/// through it, and what the page shows is worked out from it.
+/// whether its alerts are off and the person is blocked, and whether the destructive button is asking first. A value
+/// the page keeps; muting, blocking and leaving go through it, and what the page shows is worked out from it.
 struct ChatInfo: Equatable {
     /// Who the conversation is with: a person, or a group.
     let subject: SampleChatSubject
@@ -37,6 +39,8 @@ struct ChatInfo: Equatable {
     private(set) var isBlocked = false
     /// Whether the person using the app left the group.
     private(set) var hasLeft = false
+    /// Whether the destructive button is asking before it blocks or leaves.
+    private(set) var isConfirming = false
     /// Where the load stands.
     private(set) var phase = ContentPhase.loaded
     /// Whether a call is going on, made small over the conversation the info was opened from.
@@ -77,6 +81,14 @@ struct ChatInfo: Equatable {
         subject.title
     }
 
+    /// The person's profile photo, where they have one; nil for a group, which shows its initials.
+    var photo: ImageReference? {
+        if case .person(let contact) = subject {
+            return contact.photo
+        }
+        return nil
+    }
+
     /// A group's kind and size; nil for a person, whose number shows instead.
     var subtitle: String? {
         subject.isGroup ? "Group · \(members.count) members" : nil
@@ -104,17 +116,22 @@ struct ChatInfo: Equatable {
         guard case .group(let group) = subject else { return [] }
         let others = group.members.map(SampleChats.contact).map { contact in
             GroupMember(
-                id: contact.id, name: contact.title, about: contact.about, isAdmin: group.admins.contains(contact.id)
+                id: contact.id,
+                name: contact.title,
+                about: contact.about,
+                isAdmin: group.admins.contains(contact.id),
+                photo: contact.photo
             )
         }
         return hasLeft ? others : others + [GroupMember(id: "you", name: "You", about: nil, isAdmin: false)]
     }
 
-    /// What the destructive button says: Block or Unblock for a person, Exit Group for a group.
-    var destructiveTitle: String {
+    /// What the destructive button says: Block or Unblock for a person, Exit Group for a group; nil once the person
+    /// left the group, when the info only shows it.
+    var destructiveTitle: String? {
         switch subject {
         case .person: isBlocked ? "Unblock \(title)" : "Block \(title)"
-        case .group: "Exit Group"
+        case .group: hasLeft ? nil : "Exit Group"
         }
     }
 
@@ -130,14 +147,29 @@ struct ChatInfo: Equatable {
         !isBlocked && !hasLeft && !isInCall
     }
 
-    /// Blocks the person, or unblocks them.
-    mutating func toggleBlock() {
-        isBlocked.toggle()
+    /// What the destructive button does: Block and Exit Group ask first; Unblock unblocks at once.
+    mutating func pressDestructive() {
+        if asksFirst {
+            isConfirming = true
+        } else {
+            isBlocked = false
+        }
     }
 
-    /// Leaves the group.
-    mutating func leave() {
-        hasLeft = true
+    /// Blocks the person, or leaves the group, as the question's answer does. It does so whichever way the question
+    /// closed first, so a dialog that clears its question before it runs its button still blocks or leaves.
+    mutating func confirm() {
+        isConfirming = false
+        if subject.isGroup {
+            hasLeft = true
+        } else {
+            isBlocked = true
+        }
+    }
+
+    /// Keeps things as they are, as closing the question does.
+    mutating func cancelConfirming() {
+        isConfirming = false
     }
 
     /// Loads the info again after a failure.
