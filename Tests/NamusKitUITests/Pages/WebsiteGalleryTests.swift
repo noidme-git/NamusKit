@@ -327,6 +327,7 @@ extension WebsiteGalleryTests {
         "media.carouselAutoAdvance",
         "media.scanOverlay", "media.scanOverlayFound", "media.scanOverlayNotFound",
         "profile.photoSlotGridVideo",
+        "profile.celebrationOverlaySparkle",
         "setting.themePicker", "setting.themePickerDark",
         "profile.requestActionBarNotSent", "profile.requestActionBarReceived", "profile.requestActionBarSent",
         "profile.requestActionBarAccepted", "profile.requestRowReceived", "profile.requestRowSent",

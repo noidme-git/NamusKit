@@ -25,6 +25,7 @@ enum ProfileSample: String, CaseIterable {
     case answerCard
     case answerCardPoll
     case celebrationOverlay
+    case celebrationOverlaySparkle
     case photoSlotGrid
     case photoSlotGridVideo
 }
@@ -177,13 +178,15 @@ struct ProfileSampleView: View {
                 PollCard(Text(verbatim: "Tea or coffee?"), options: Self.teaOrCoffee, total: 10) { _ in }
             } onComment: {}
             .frame(width: Self.barWidth)
-        case .celebrationOverlay:
-            // Over a stand-in for the other person's photo, the only place its words read.
+        case .celebrationOverlay, .celebrationOverlaySparkle:
+            // Over a stand-in for the other person's photo, the only place its words read; the second sparkles as it
+            // shows, where motion isn't reduced.
             MediaBackdrop {
                 CelebrationOverlay(
                     Text(verbatim: "It's a match"),
                     message: Text(verbatim: "You and Ravi like each other."),
                     people: [Avatar("Asha", size: .extraLarge), Avatar("Ravi", size: .extraLarge)],
+                    sparkles: sample == .celebrationOverlaySparkle,
                     primary: BarAction(String("Send a message")) {},
                     secondary: BarAction(String("Keep browsing")) {}
                 )

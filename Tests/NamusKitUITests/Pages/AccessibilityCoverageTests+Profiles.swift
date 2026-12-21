@@ -43,8 +43,9 @@ extension AccessibilityCoverageTests {
         case .answerCard, .answerCardPoll:
             // A group: the question as a heading, the answer, then Comment and the heart as a toggle, each its own.
             .element(AnswerCardLook.cardAccessibility)
-        case .celebrationOverlay:
-            // A group VoiceOver stays inside: the faces by name, the title as a heading, the line, then the actions.
+        case .celebrationOverlay, .celebrationOverlaySparkle:
+            // A group VoiceOver stays inside: the faces by name, the title as a heading, the line, then the actions;
+            // the sparkle never read.
             .element(CelebrationOverlayLook.accessibility(canEscape: true))
         case .photoSlotGrid:
             // Each photo a button read by its place, main and hidden, with its menu's actions by name; each upload's

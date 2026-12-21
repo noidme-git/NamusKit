@@ -30,7 +30,7 @@ extension LogCoverageTests {
             .writes(.matchBreakdown)
         case .answerCard, .answerCardPoll:
             .writes(.answerCard)
-        case .celebrationOverlay:
+        case .celebrationOverlay, .celebrationOverlaySparkle:
             .writes(.celebrationOverlay)
         case .photoSlotGrid, .photoSlotGridVideo:
             .writes(.photoSlotGrid)
