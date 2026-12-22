@@ -104,12 +104,13 @@ enum DataTableLook {
     }
 
     /// The text role of a cell: the headline for a title or a row's name, else the tokens' cell role; the emphasis
-    /// role on a highlighted row or column, so the highlight shows by weight as well as by colour.
-    static func textRole(isHeader: Bool, isHighlighted: Bool, tokens: DataTableTokens) -> TextRole {
+    /// role where it's emphasized, on a highlighted row or column, so the highlight shows by weight as well as by
+    /// colour, or in a row the app sets apart.
+    static func textRole(isHeader: Bool, isEmphasized: Bool, tokens: DataTableTokens) -> TextRole {
         if isHeader {
             return .headline
         }
-        return isHighlighted ? .emphasis : tokens.resolvedCellTextRole
+        return isEmphasized ? .emphasis : tokens.resolvedCellTextRole
     }
 
     /// What VoiceOver hears of the table: a "Table" group, with how many rows it has, whose rows keep their own words.
@@ -117,10 +118,10 @@ enum DataTableLook {
         ViewAccessibility(element: .container, label: .words(.kit(tableName)), value: .kit(rowsWords(rows)))
     }
 
-    /// What VoiceOver hears of a row: its name under the first column's title, "Size: M", then each cell under its
-    /// column's title, "Chest: 96 cm, Waist: 81 cm", an empty cell left out; "highlighted" after the cell, or the name,
-    /// in `highlightedColumn`; "Selected" where the row is highlighted; and, where it can be tapped, the name alone for
-    /// Voice Control.
+    /// What VoiceOver hears of a row: its name under the first column's title, "Size: M", then the app's words for what
+    /// sets the row apart, where it gives them, then each cell under its column's title, "Chest: 96 cm, Waist: 81 cm",
+    /// an empty cell left out; "highlighted" after the cell, or the name, in `highlightedColumn`; "Selected" where the
+    /// row is highlighted; and, where it can be tapped, the name alone for Voice Control.
     static func rowAccessibility(
         _ row: DataTable.Row,
         columns: [DataTable.Column],
@@ -134,9 +135,10 @@ enum DataTableLook {
         let cells = columns.indices.dropFirst().compactMap { column in
             cell(of: row, column: column).map { marked(headed($0, under: columns[column].title), column: column) }
         }
+        let rowName = marked(name(of: row, columns: columns), column: 0)
         return ViewAccessibility(
             element: .ignoringParts,
-            label: .words(.given(marked(name(of: row, columns: columns), column: 0))),
+            label: .words(.given(row.emphasis.flatMap { SpokenList.joined([rowName, $0]) } ?? rowName)),
             value: SpokenList.joined(cells).map(ViewAccessibility.Words.given),
             traits: isHighlighted ? .isSelected : [],
             inputLabels: isTappable ? [.given(row.header)] : []

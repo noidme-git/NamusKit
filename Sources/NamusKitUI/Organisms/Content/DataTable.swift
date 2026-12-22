@@ -33,7 +33,9 @@ import SwiftUI
 /// word wraps. A row or a column the app highlights, such as the person's size, is drawn on the theme's selected
 /// surface in the tokens' tone, its quiet colour, edged in the tone where the theme outlines selection, with heavier
 /// words; VoiceOver says a highlighted row is selected and a highlighted column's cells highlighted, so neither shows
-/// by colour alone. A cell the app leaves empty shows a dash. With more than one unit, a segmented picker over the
+/// by colour alone. A row the app sets apart with its `emphasis`, such as an attribute whose values differ in a
+/// comparison, draws its cells in the same heavier words, on no surface, and VoiceOver reads the app's words for it
+/// after the row's name. A cell the app leaves empty shows a dash. With more than one unit, a segmented picker over the
 /// table switches them; the app gives the rows in the chosen unit, since the kit never converts a value. Columns, rows
 /// and units each keep their identity, so a column the app inserts, such as "Hip" before "Waist", comes in as a new
 /// column, and the columns after it keep their own cells and heights. The table
@@ -45,19 +47,19 @@ import SwiftUI
 /// removes it; the app takes the column away. Stacked, a table with pictures or with columns to remove starts with
 /// its columns' heads, one under another, each with its picture, title and remove button, before the rows.
 ///
-/// - States: a highlighted row or column; scrolled sideways; stacked at the accessibility text sizes; each unit; empty
-///   cells; columns with pictures; columns people can remove.
+/// - States: a highlighted row or column; rows set apart; scrolled sideways; stacked at the accessibility text sizes;
+///   each unit; empty cells; columns with pictures; columns people can remove.
 /// - Interactions: scroll sideways; tap a row, when the app gives `onRowTap`; switch units; remove a column, when the
 ///   app gives `onColumnRemove`.
 ///
 /// VoiceOver reads the table as a "Table" group with how many rows it has, then row by row, each with its headers:
-/// "Size: M", then "Chest: 96 cm, Waist: 81 cm", with "highlighted" after a cell in a highlighted column, and
-/// "Selected" for a highlighted row; the titles, the pictures and the cells as drawn are left out, so nothing is read
-/// twice, and an empty cell isn't read. A row people can tap is a button, one stop for the keyboard with the theme's
-/// focus ring round its name, taking taps over at least ``HitArea/minimumSize``; Voice Control answers to its name. A
-/// press anywhere on the row dims all of it. A column's remove button is a button of its own, named "Remove" and the
-/// column's title, which Voice Control and the keyboard reach, and VoiceOver reads before the rows, as the titles' row
-/// and the stacked heads come before them.
+/// "Size: M", then "Chest: 96 cm, Waist: 81 cm", with "highlighted" after a cell in a highlighted column, "Selected"
+/// for a highlighted row, and the app's words after the name of a row it sets apart; the titles, the pictures and the
+/// cells as drawn are left out, so nothing is read twice, and an empty cell isn't read. A row people can tap is a
+/// button, one stop for the keyboard with the theme's focus ring round its name, taking taps over at least
+/// ``HitArea/minimumSize``; Voice Control answers to its name. A press anywhere on the row dims all of it. A column's
+/// remove button is a button of its own, named "Remove" and the column's title, which Voice Control and the keyboard
+/// reach, and VoiceOver reads before the rows, as the titles' row and the stacked heads come before them.
 /// It writes to the log under "ui.data-table": at debug, how many rows and columns it shows as it appears and as that
 /// changes; at info, each row tapped, each unit chosen and each column removed, by index. Never a title or a cell.
 ///
@@ -218,7 +220,7 @@ public struct DataTable: View {
                 DataTableLook.headed(words, under: column.title)
                     .textRole(DataTableLook.textRole(
                         isHeader: false,
-                        isHighlighted: isHighlighted || position == highlightedColumn,
+                        isEmphasized: isEmphasized(row: index, column: position),
                         tokens: tokens
                     ))
                     .fixedSize(horizontal: false, vertical: true)
@@ -300,7 +302,7 @@ public struct DataTable: View {
         let isHeader = index == nil || column == 0
         let role = DataTableLook.textRole(
             isHeader: isHeader,
-            isHighlighted: isHighlighted(row: index, column: column),
+            isEmphasized: isEmphasized(row: index, column: column),
             tokens: theme.components.dataTable
         )
         return (words ?? Text(verbatim: DataTableLook.emptyCell))
@@ -313,6 +315,12 @@ public struct DataTable: View {
     /// the highlight: its row's or its column's.
     private func isHighlighted(row index: Int?, column: Int) -> Bool {
         index.map { $0 == highlightedRow } == true || column == highlightedColumn
+    }
+
+    /// Whether the cell in the row at `index`, or the titles' row where it's nil, and in the column at `column` is in
+    /// the emphasis role: on the highlight, or in a row the app sets apart, which has no surface of its own.
+    private func isEmphasized(row index: Int?, column: Int) -> Bool {
+        isHighlighted(row: index, column: column) || index.map { rows[$0].emphasis != nil } == true
     }
 
     /// The title of the column at `position`, in the titles' row: its words, or, where the column has a picture or can

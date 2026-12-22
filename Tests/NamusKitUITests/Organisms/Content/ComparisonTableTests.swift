@@ -21,6 +21,10 @@ struct ComparisonTableTests {
         ])
     ]
     static let attributesTitle = Text(verbatim: "Features")
+    /// An attribute every thing has the same value for.
+    static let sameEverywhere = ComparisonTable.Attribute(id: "warranty", title: Text(verbatim: "Warranty"), values: [
+        "basic": Text(verbatim: "1 year"), "plus": Text(verbatim: "1 year"), "pro": Text(verbatim: "1 year")
+    ])
 
     @Test("The attributes' column comes first, in the app's words, then a column for each thing, in the app's order")
     func columns() {
@@ -44,13 +48,41 @@ struct ComparisonTableTests {
 
     @Test("Each attribute is a row, its values in the things' order, and a thing it has no value for is empty")
     func rows() {
-        let rows = ComparisonTableLook.rows(Self.attributes, items: Self.items)
+        let rows = ComparisonTableLook.rows(Self.attributes, items: Self.items, highlightsDifferences: false)
         #expect(rows.map(\.id) == ["battery", "storage"])
         #expect(rows.map(\.header) == [Text(verbatim: "Battery"), Text(verbatim: "Storage")])
         #expect(rows[0].cells == [
             Text(verbatim: "4000 mAh"), Text(verbatim: "5000 mAh"), Text(verbatim: "5000 mAh")
         ])
         #expect(rows[1].cells == [Text(verbatim: "64 GB"), nil, Text(verbatim: "256 GB")])
+    }
+
+    @Test("An attribute whose values differ is set apart, in the kit's words; one the same for every thing isn't")
+    func differences() {
+        let rows = ComparisonTableLook.rows(
+            Self.attributes + [Self.sameEverywhere],
+            items: Self.items,
+            highlightsDifferences: true
+        )
+        #expect(rows.map { $0.emphasis != nil } == [true, true, false], "Battery and Storage differ, Warranty doesn't")
+        #expect(rows[0].emphasis?.spokenWords == "Values differ")
+        let off = ComparisonTableLook.rows(Self.attributes, items: Self.items, highlightsDifferences: false)
+        #expect(off.allSatisfy { $0.emphasis == nil }, "where the app turns it off")
+    }
+
+    @Test("Only the things shown count: a missing value differs from a present one; one thing alone differs from none")
+    func differencesAmongShown() {
+        let plusAndPro = Array(Self.items.dropFirst())
+        let rows = ComparisonTableLook.rows(Self.attributes, items: plusAndPro, highlightsDifferences: true)
+        #expect(rows[0].emphasis == nil, "Plus and Pro have the same battery once Basic is gone")
+        #expect(rows[1].emphasis != nil, "Plus has no storage value and Pro has one")
+        let alone = ComparisonTableLook.rows(Self.attributes, items: [Self.items[0]], highlightsDifferences: true)
+        #expect(alone.allSatisfy { $0.emphasis == nil })
+        #expect(!ComparisonTableLook.differ([nil, nil, nil]), "no thing has a value: nothing to tell apart")
+        #expect(!ComparisonTableLook.differ([]))
+        #expect(ComparisonTableLook.differ([Text(verbatim: "1"), nil]))
+        #expect(ComparisonTableLook.differ([nil, Text(verbatim: "1")]))
+        #expect(!ComparisonTableLook.differ([Text(verbatim: "1"), Text(verbatim: "1")]))
     }
 
     @Test("A thing the app highlights is its column; one it doesn't show highlights nothing")
@@ -69,26 +101,44 @@ struct ComparisonTableTests {
         #expect(ComparisonTableLook.item(inColumn: 4, of: Self.items) == nil)
     }
 
-    /// The table of ``items`` and ``attributes``, with Plus highlighted, whose removals go to `removed`.
-    static func table(removed: HeldValue<[String]>? = nil) -> ComparisonTable {
+    /// The table of ``items`` and `attributes`, with Plus highlighted, whose removals go to `removed`.
+    static func table(
+        attributes: [ComparisonTable.Attribute] = Self.attributes,
+        highlightsDifferences: Bool = true,
+        removed: HeldValue<[String]>? = nil
+    ) -> ComparisonTable {
         ComparisonTable(
             Self.items,
-            attributes: Self.attributes,
+            attributes: attributes,
             attributesTitle: Self.attributesTitle,
             highlightedItem: "plus",
+            highlightsDifferences: highlightsDifferences,
             onRemove: removed.map { removed in { removed.value.append($0) } }
         )
     }
 
     @Test("VoiceOver reads a table, then each attribute with every thing's value, the highlighted one said so")
     func words() {
-        let applied = AppliedAccessibilityReading.values(in: Self.table().frame(width: 360))
-        #expect(applied.contains(DataTableLook.accessibility(rows: 2)))
+        let table = Self.table(attributes: Self.attributes + [Self.sameEverywhere])
+        let applied = AppliedAccessibilityReading.values(in: table.frame(width: 360))
+        #expect(applied.contains(DataTableLook.accessibility(rows: 3)))
         let rows = applied.filter { $0.element == .ignoringParts }.map(AccessibilityWords.init)
-        let battery = rows.first { $0.label == "Features: Battery" }
+        #expect(rows.compactMap(\.label).sorted() == [
+            "Features: Battery, Values differ", "Features: Storage, Values differ", "Features: Warranty"
+        ], "an attribute whose values differ says so after its title")
+        let battery = rows.first { $0.label?.hasPrefix("Features: Battery") == true }
         #expect(battery?.value == "Basic: 4000 mAh, Plus: 5000 mAh, highlighted, Pro: 5000 mAh")
-        let storage = rows.first { $0.label == "Features: Storage" }
+        let storage = rows.first { $0.label?.hasPrefix("Features: Storage") == true }
         #expect(storage?.value == "Basic: 64 GB, Pro: 256 GB", "a thing with no value isn't read")
+    }
+
+    @Test("Where the app doesn't highlight differences, every attribute reads by its title alone")
+    func differencesOff() {
+        let applied = AppliedAccessibilityReading.values(
+            in: Self.table(highlightsDifferences: false).frame(width: 360)
+        )
+        let labels = applied.filter { $0.element == .ignoringParts }.compactMap { AccessibilityWords($0).label }
+        #expect(labels.sorted() == ["Features: Battery", "Features: Storage"])
     }
 
     @Test("Without the app's removal there's nothing to remove; with it, each thing has its own Remove button")

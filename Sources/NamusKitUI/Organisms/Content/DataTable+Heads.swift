@@ -56,7 +56,7 @@ struct DataTableColumnHead: View {
     /// The column's title, a header's words.
     private var title: some View {
         column.title
-            .textRole(DataTableLook.textRole(isHeader: true, isHighlighted: false, tokens: theme.components.dataTable))
+            .textRole(DataTableLook.textRole(isHeader: true, isEmphasized: false, tokens: theme.components.dataTable))
     }
 
     /// The column's picture, a square of the tokens' side, which VoiceOver skips; nothing where it has none.

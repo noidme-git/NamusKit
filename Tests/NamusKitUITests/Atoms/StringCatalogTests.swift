@@ -288,7 +288,9 @@ struct StringCatalogTests { // swiftlint:disable:this type_body_length - the kit
         "location-card.updated %@": "Updated %@",
         // A camera's flash modes, read after "Flash": "On" and "Off" alone say nothing of what they're about.
         "flash-mode.off": "Off", "flash-mode.on": "On", "flash-mode.automatic": "Auto",
-        "story-viewer.next": "Next", "story-viewer.previous": "Previous" // VoiceOver's, on an update full screen
+        "story-viewer.next": "Next", "story-viewer.previous": "Previous", // VoiceOver's, on an update full screen
+        // VoiceOver's, after a comparison's attribute whose values differ among the things compared.
+        "comparison-table.differs": "Values differ"
     ]
 
     let catalog: StringCatalog

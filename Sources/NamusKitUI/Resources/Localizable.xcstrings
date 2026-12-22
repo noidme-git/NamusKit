@@ -13921,6 +13921,35 @@
         }
       }
     },
+    "comparison-table.differs" : {
+      "comment" : "What VoiceOver reads after an attribute in a comparison of a few products or plans side by side, such as Battery, when the things compared don't all have the same value for it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Values differ"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मान अलग-अलग हैं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மதிப்புகள் வேறுபடுகின்றன"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "విలువలు వేర్వేరుగా ఉన్నాయి"
+          }
+        }
+      }
+    },
     "completeness-card.complete" : {
       "comment" : "An adjective, not a verb: the word under a ring that shows how complete something is, such as a profile, with its percentage inside the ring: read as 60 percent complete.",
       "localizations" : {

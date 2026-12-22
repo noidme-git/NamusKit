@@ -25,18 +25,21 @@ import SwiftUI
 /// no value for shows the table's empty cell. Made for two to four things: more scroll sideways, as any table's
 /// columns do, while the attributes stay put. The thing the app highlights, such as the one the person came from, is
 /// its column's highlight; where the app gives `onRemove`, each thing's column has a button that removes it, and the
-/// app takes it away. At the accessibility text sizes the table stacks, as a data table does, starting with the
-/// things, each with its picture, title and remove button.
+/// app takes it away. An attribute whose values differ among the things shown, a missing value differing from a
+/// present one, is set apart: its values are drawn in the heavier words of the theme's emphasis text role, on no
+/// surface, so the highlight stays the thing's. Values compare as the texts they are, so give equal values alike, as
+/// the same words or the same number in the same format. At the accessibility text sizes the table stacks, as a data
+/// table does, starting with the things, each with its picture, title and remove button.
 ///
-/// - States: two to four things; a thing highlighted; values missing; stacked at the accessibility text sizes; things
-///   that can be removed.
+/// - States: two to four things; a thing highlighted; differences highlighted, or not, as the app chooses; values
+///   missing; stacked at the accessibility text sizes; things that can be removed.
 /// - Interactions: scroll sideways; remove a thing, when the app gives `onRemove`.
 ///
-/// VoiceOver reads it as a data table does: a "Table" group with how many attributes it has, then each attribute
-/// under the first column's title, "Features: Battery", with each thing's value under its title, "Basic: 4000 mAh,
-/// Plus: 5000 mAh, highlighted", a missing value left out; and each thing's remove button, named "Remove" and its
-/// title. It writes nothing of its own: the data table writes how many rows and columns it shows, and each column
-/// removed by its place, never a title, a value or a thing's identity.
+/// VoiceOver reads it as a data table does: a "Table" group with how many attributes it has, each thing's remove
+/// button, named "Remove" and its title, then each attribute under the first column's title, "Features: Battery",
+/// followed by "Values differ" where its values differ, with each thing's value under its title, "Basic: 4000 mAh,
+/// Plus: 5000 mAh, highlighted", a missing value left out. It writes nothing of its own: the data table writes how
+/// many rows and columns it shows, and each column removed by its place, never a title, a value or a thing's identity.
 ///
 /// Don't use it for a single thing's details: that's a ``FactList``. Keep attribute titles and values to a few words:
 /// below the accessibility sizes the attributes' column doesn't wrap, so a long title makes it wider than a phone,
@@ -94,6 +97,7 @@ public struct ComparisonTable: View {
     private let attributes: [Attribute]
     private let attributesTitle: Text
     private let highlightedItem: String?
+    private let highlightsDifferences: Bool
     private let onRemove: ((String) -> Void)?
 
     /// Creates a comparison.
@@ -105,6 +109,8 @@ public struct ComparisonTable: View {
     ///     reads it before each attribute.
     ///   - highlightedItem: The identity of a thing to highlight, such as the one the person came from; none by
     ///     default.
+    ///   - highlightsDifferences: Whether the attributes whose values differ among the things are set apart, by
+    ///     weight on screen and in words for VoiceOver; true by default.
     ///   - onRemove: What removing a thing does, given its identity: the app takes it away. Nil, the default, for a
     ///     comparison people can't change.
     public init(
@@ -112,12 +118,14 @@ public struct ComparisonTable: View {
         attributes: [Attribute],
         attributesTitle: Text,
         highlightedItem: String? = nil,
+        highlightsDifferences: Bool = true,
         onRemove: ((String) -> Void)? = nil
     ) {
         self.items = items
         self.attributes = attributes
         self.attributesTitle = attributesTitle
         self.highlightedItem = highlightedItem
+        self.highlightsDifferences = highlightsDifferences
         self.onRemove = onRemove
     }
 
@@ -126,7 +134,7 @@ public struct ComparisonTable: View {
         let items = items
         DataTable(
             columns: ComparisonTableLook.columns(items, attributesTitle: attributesTitle),
-            rows: ComparisonTableLook.rows(attributes, items: items),
+            rows: ComparisonTableLook.rows(attributes, items: items, highlightsDifferences: highlightsDifferences),
             highlightedColumn: ComparisonTableLook.highlightedColumn(of: highlightedItem, in: items),
             onColumnRemove: onRemove.map { remove in
                 { (column: Int) in
@@ -155,15 +163,43 @@ enum ComparisonTableLook {
     }
 
     /// The table's rows: one for each of `attributes`, in order, named by its title, with each of `items`' values in
-    /// the things' order; nil where the attribute has none for a thing.
-    static func rows(_ attributes: [ComparisonTable.Attribute], items: [ComparisonTable.Item]) -> [DataTable.Row] {
+    /// the things' order, nil where the attribute has none for a thing; where `highlightsDifferences`, an attribute
+    /// whose values ``differ(_:)`` is set apart in the kit's words, "Values differ".
+    static func rows(
+        _ attributes: [ComparisonTable.Attribute],
+        items: [ComparisonTable.Item],
+        highlightsDifferences: Bool
+    ) -> [DataTable.Row] {
         attributes.map { attribute in
-            DataTable.Row(
+            let values = items.map { attribute.values[$0.id] }
+            return DataTable.Row(
                 id: attribute.id,
                 header: attribute.title,
-                cells: items.map { attribute.values[$0.id] }
+                cells: values,
+                emphasis: highlightsDifferences && differ(values) ? Text(differsWords) : nil
             )
         }
+    }
+
+    /// Whether `values`, an attribute's for each thing shown, aren't all the same: a missing value differs from a
+    /// present one. Values compare as the texts they are, so equal values are built alike, as the same words or the
+    /// same number in the same format.
+    static func differ(_ values: [Text?]) -> Bool {
+        guard let first = values.first else { return false }
+        return values.contains { $0 != first }
+    }
+
+    /// "Values differ": what VoiceOver reads after an attribute whose values differ among the things compared.
+    static var differsWords: LocalizedStringResource {
+        LocalizedStringResource(
+            "comparison-table.differs",
+            defaultValue: "Values differ",
+            bundle: #bundle,
+            comment: """
+                What VoiceOver reads after an attribute in a comparison of a few products or plans side by side, such \
+                as Battery, when the things compared don't all have the same value for it.
+                """
+        )
     }
 
     /// The column, counted from the first, of the thing whose identity is `item`; nil for none or one not compared.

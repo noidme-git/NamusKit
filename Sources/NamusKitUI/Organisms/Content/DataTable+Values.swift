@@ -52,6 +52,11 @@ extension DataTable {
         /// The row's cells, in the order of the columns after the first; nil for an empty cell, and missing cells at
         /// the end are empty too.
         public var cells: [Text?]
+        /// The app's words for what sets the row apart from the others, such as "Values differ" for an attribute
+        /// whose values differ in a comparison; nil, the default, for a row like the rest. The row's cells are drawn
+        /// in the emphasis text role, on no surface, and VoiceOver reads the words after the row's name; the screen
+        /// doesn't show them.
+        public var emphasis: Text?
 
         /// Creates a row.
         ///
@@ -59,10 +64,13 @@ extension DataTable {
         ///   - id: The row's identity among the table's rows.
         ///   - header: The row's name, shown in the first column.
         ///   - cells: The row's cells, in the order of the columns after the first; nil for an empty cell.
-        public init(id: String, header: Text, cells: [Text?]) {
+        ///   - emphasis: The app's words for what sets the row apart, which VoiceOver reads after its name; none by
+        ///     default.
+        public init(id: String, header: Text, cells: [Text?], emphasis: Text? = nil) {
             self.id = id
             self.header = header
             self.cells = cells
+            self.emphasis = emphasis
         }
     }
 }
