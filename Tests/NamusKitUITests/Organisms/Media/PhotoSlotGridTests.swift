@@ -1,6 +1,7 @@
 import NamusKitCore
 import SwiftUI
 import Testing
+import UniformTypeIdentifiers
 @testable import NamusKitUI
 
 @MainActor
@@ -84,21 +85,36 @@ struct PhotoSlotGridTests {
         #expect(!log.written.contains { $0.message.contains("beach") || $0.message.contains("river") })
     }
 
-    @Test("A photo dropped on another takes its place; anything else dropped there changes nothing")
+    @Test("A photo dropped on another takes its place; a drop on itself, or of a photo since gone, changes nothing")
     func drop() {
         let log = ComponentLog()
         let events = PhotoSlotGridEvents(log: log.log)
         let photos = HeldValue(Self.photos)
-        func drop(_ items: [String], onto index: Int) -> Bool {
-            Look.drop(items, scope: "grid", onto: index, photos: photos.binding, events: events)
+        func drop(_ id: Photo.ID, onto target: Photo.ID) -> Bool {
+            let drags = [PhotoSlotDrag(scope: "grid", photoID: id)]
+            return Look.drop(drags, scope: "grid", onto: target, photos: photos.binding, events: events)
         }
-        #expect(drop([Look.dragItem(at: 0, scope: "grid")], onto: 2))
+        #expect(drop("beach", onto: "river"))
         #expect(photos.value.map(\.id) == ["hills", "river", "beach"])
-        #expect(!drop(["https://example.com/a.jpg"], onto: 1))
-        #expect(!drop([Look.dragItem(at: 1, scope: "grid")], onto: 1), "onto itself")
-        #expect(!drop([Look.dragItem(at: 7, scope: "grid")], onto: 1), "none there")
+        #expect(!drop("hills", onto: "hills"), "onto itself")
+        #expect(!drop("lake", onto: "hills"), "no longer there")
         #expect(photos.value.map(\.id) == ["hills", "river", "beach"])
         #expect(log.written == [Written(.info, "reordered from=0 to=2")])
+    }
+
+    /// A drag carried the photo's place, so where the photos changed while it went on, such as the app putting
+    /// another photo first, the drop moved whichever photo had come to that place.
+    @Test("A drop moves the photo dragged, found where it is as it drops, though the photos changed since the drag")
+    func dropAfterChange() {
+        let log = ComponentLog()
+        let photos = HeldValue(Self.photos)
+        let drag = PhotoSlotDrag(scope: "grid", photoID: "beach")
+        // The app put the river first while the beach, dragged from the first place, was on its way.
+        photos.value = [Self.photos[2], Self.photos[0], Self.photos[1]]
+        let events = PhotoSlotGridEvents(log: log.log)
+        #expect(Look.drop([drag], scope: "grid", onto: "hills", photos: photos.binding, events: events))
+        #expect(photos.value.map(\.id) == ["river", "hills", "beach"])
+        #expect(log.written == [Written(.info, "reordered from=1 to=2")])
     }
 
     /// A drag carried only a place, so with two grids on screen, or in two windows, a photo dragged from one onto the
@@ -108,9 +124,9 @@ struct PhotoSlotGridTests {
         let log = ComponentLog()
         let photos = HeldValue(Self.photos)
         let moved = Look.drop(
-            [Look.dragItem(at: 0, scope: "other")],
+            [PhotoSlotDrag(scope: "other", photoID: "beach")],
             scope: "grid",
-            onto: 2,
+            onto: "river",
             photos: photos.binding,
             events: PhotoSlotGridEvents(log: log.log)
         )
@@ -120,13 +136,15 @@ struct PhotoSlotGridTests {
         #expect(Look.newDragScope() != Look.newDragScope(), "each grid's scope is its own")
     }
 
-    @Test("What a dragged photo carries is its grid's scope and its place there, never its identifier")
-    func dragItem() {
-        #expect(Look.dragItem(at: 2, scope: "grid") == "photo-slot:grid:2")
-        #expect(Look.draggedIndex(in: ["photo-slot:grid:2"], scope: "grid") == 2)
-        #expect(Look.draggedIndex(in: ["photo-slot:grid:2"], scope: "other") == nil, "another grid's")
-        #expect(Look.draggedIndex(in: ["photo-slot:2"], scope: "grid") == nil, "no scope")
-        #expect(Look.draggedIndex(in: ["photo-slot:grid:x", "beach", "photo-slot:grid:-1"], scope: "grid") == nil)
+    /// A drag was plain text, its grid's scope and the photo's place, so another app took it as words, and text
+    /// dropped on the grid was read for a place.
+    @Test("A drag travels in a content type of its own, never as text, and only the app's own process sees it")
+    func dragType() {
+        #expect(!PhotoSlotDrag.contentType.conforms(to: .text))
+        #expect(PhotoSlotDrag.contentType != .data, "a type of its own")
+        #expect(PhotoSlotDrag.importedContentTypes() == [PhotoSlotDrag.contentType], "it takes nothing else")
+        #expect(PhotoSlotDrag.exportedContentTypes(visibility: .all).isEmpty, "no other app sees it")
+        #expect(PhotoSlotDrag.exportedContentTypes(visibility: .ownProcess) == [PhotoSlotDrag.contentType])
     }
 
     @Test("The slot that adds runs the app's action, written at info with what it adds")

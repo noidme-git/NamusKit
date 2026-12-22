@@ -1,5 +1,6 @@
 import NamusKitCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// What a photo slot grid shows and does, worked out from its photos: its slots, what each photo offers, the words
 /// it reads, and what each action changes and writes.
@@ -134,47 +135,30 @@ enum PhotoSlotGridLook {
         }
     }
 
-    /// What a dragged photo carries: the `scope` of the grid it's dragged from, a name of its own no other grid shares,
-    /// so only that grid takes it, and its place there; never its identifier, so a photo dropped in another app gives
-    /// it nothing of the person's.
-    static func dragItem(at index: Int, scope: String) -> String {
-        "\(dragPrefix)\(scope):\(index)"
-    }
-
     /// A grid's scope for the photos dragged from it: a new random name, kept as long as the grid is.
     static func newDragScope() -> String {
         UUID().uuidString
     }
 
-    /// The place of the photo `items` carry from the grid whose scope is `scope`, from ``dragItem(at:scope:)``; nil
-    /// when they carry none of that grid's, such as a photo dragged from another grid or text from another app.
-    static func draggedIndex(in items: [String], scope: String) -> Int? {
-        let prefix = "\(dragPrefix)\(scope):"
-        return items.lazy.compactMap { item -> Int? in
-            guard item.hasPrefix(prefix), let index = Int(item.dropFirst(prefix.count)), index >= 0 else {
-                return nil
-            }
-            return index
-        }.first
-    }
-
-    /// Moves the photo `items` carry to the place `index` of the photo it's dropped on, and writes it; false, changing
-    /// nothing, when they carry no photo of the grid whose scope is `scope`, or it's dropped on itself.
+    /// Moves the photo `drags` carry to the place of the photo `target` it's dropped on, both found among the photos as
+    /// they are at the drop, and writes it; false, changing nothing, when they carry no photo of the grid whose scope
+    /// is `scope`, such as one dragged from another grid, the photo is no longer there, or it's dropped on itself.
     static func drop(
-        _ items: [String],
+        _ drags: [PhotoSlotDrag],
         scope: String,
-        onto index: Int,
+        onto target: PhotoSlotGrid.Photo.ID,
         photos: Binding<[PhotoSlotGrid.Photo]>,
         events: PhotoSlotGridEvents
     ) -> Bool {
-        guard let from = draggedIndex(in: items, scope: scope),
-              photos.wrappedValue.indices.contains(from),
-              photos.wrappedValue.indices.contains(index),
-              from != index else {
+        let current = photos.wrappedValue
+        guard let drag = drags.first(where: { $0.scope == scope }),
+              let origin = current.firstIndex(where: { $0.id == drag.photoID }),
+              let destination = current.firstIndex(where: { $0.id == target }),
+              origin != destination else {
             return false
         }
-        events.reordered(from: from, to: index)
-        move(from: from, to: index, in: photos)
+        events.reordered(from: origin, to: destination)
+        move(from: origin, to: destination, in: photos)
         return true
     }
 
@@ -291,9 +275,6 @@ enum PhotoSlotGridLook {
         )
     }
 
-    /// Where a dragged photo's place starts, so the grid tells its own drags from any other words dropped on it.
-    private static let dragPrefix = "photo-slot:"
-
     /// Moves the photo at `from` to the place `to`, the others closing up around it.
     private static func move(from origin: Int, to destination: Int, in photos: Binding<[PhotoSlotGrid.Photo]>) {
         guard photos.wrappedValue.indices.contains(origin), photos.wrappedValue.indices.contains(destination) else {
@@ -301,6 +282,25 @@ enum PhotoSlotGridLook {
         }
         let photo = photos.wrappedValue.remove(at: origin)
         photos.wrappedValue.insert(photo, at: destination)
+    }
+}
+
+/// What a photo dragged within its grid carries: the grid's scope, a name of its own no other grid shares, so only
+/// that grid takes it, and the photo's identifier, so a drop moves the photo dragged though the photos changed since
+/// the drag began. It travels in a content type of its own, never as text, and only the app's own process sees it, so
+/// no other app takes it and nothing of the person's leaves the app.
+struct PhotoSlotDrag: Codable, Hashable, Transferable {
+    /// The scope of the grid the photo is dragged from.
+    let scope: String
+    /// The dragged photo's identifier.
+    let photoID: PhotoSlotGrid.Photo.ID
+
+    /// Its content type: a data type made for it, which no other app declares or reads.
+    static let contentType = UTType(mimeType: "application/x-photo-slot-drag", conformingTo: .data) ?? .data
+
+    static var transferRepresentation: some TransferRepresentation {
+        CodableRepresentation(contentType: contentType)
+            .visibility(.ownProcess)
     }
 }
 
