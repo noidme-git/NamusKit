@@ -95,4 +95,35 @@ struct GroupStoreFormerMemberTests {
         clock.advance(by: 2 * 60 * 60)
         await #expect(throws: GroupsError.senderNotAMember) { try await bob.store.open(late) }
     }
+
+    // MARK: Asking before a message opens
+
+    @Test("A member, and someone out of the group for less than the grace period, may send to it")
+    func admitsMemberAndRecentFormerMember() async throws {
+        let id = try await climbingGroup()
+        try await deliver(try await ada.store.apply(.remove(cat.id), to: id), to: [bob, cat])
+        clock.advance(by: 60)
+
+        #expect(try await bob.store.admitsMessage(from: ada.id, in: id))
+        #expect(try await bob.store.admitsMessage(from: cat.id, in: id))
+    }
+
+    @Test("Someone out of the group for longer than the grace period may no longer send to it")
+    func refusesAfterGrace() async throws {
+        let id = try await climbingGroup()
+        try await deliver(try await ada.store.apply(.remove(cat.id), to: id), to: [bob, cat])
+        clock.advance(by: 2 * 60 * 60)
+
+        #expect(try await !bob.store.admitsMessage(from: cat.id, in: id))
+        #expect(try await bob.store.admitsMessage(from: ada.id, in: id))
+    }
+
+    @Test("A group the store doesn't hold admits no one, and someone never in a group isn't admitted to it")
+    func unknownGroupAdmitsNoOne() async throws {
+        let id = try await climbingGroup()
+        let stranger = Device(clock: clock)
+
+        #expect(try await !stranger.store.admitsMessage(from: ada.id, in: id))
+        #expect(try await !bob.store.admitsMessage(from: stranger.id, in: id))
+    }
 }

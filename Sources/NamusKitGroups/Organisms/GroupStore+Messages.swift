@@ -67,6 +67,26 @@ extension GroupStore {
         }
     }
 
+    /// Whether the group with `id` takes in a message `sender` sends now, by the same rule ``open(_:)`` applies to a
+    /// message it opens: they're a member, or this store learned less than ``Limits/formerMemberGrace`` ago, by its own
+    /// clock, that they left or were taken out.
+    ///
+    /// For messages sealed some other way than ``seal(_:in:)``, such as to each member in turn, so a messenger takes in
+    /// what a group's members send by the group's own membership. False for a group the store doesn't hold.
+    public func admitsMessage(from sender: Fingerprint, in id: GroupID) throws -> Bool {
+        do {
+            guard let group = try held(id) else { return false }
+            return group.admitsMessage(
+                from: sender,
+                grace: limits.formerMemberGraceMilliseconds,
+                at: currentMilliseconds()
+            )
+        } catch {
+            log.write("Couldn't check a sender in group \(redacted: id): \(error)", at: Self.level(of: error))
+            throw error
+        }
+    }
+
     /// Opens a message whose header parsed.
     private func open(_ data: Data, header: MessageFormat.Header) throws -> GroupMessage {
         guard var group = try held(header.groupID) else { throw GroupsError.groupNotFound }

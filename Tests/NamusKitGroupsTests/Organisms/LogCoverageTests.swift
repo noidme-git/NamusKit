@@ -245,6 +245,9 @@ struct LogCoverageTests {
         #expect(try await damaged.groups().isEmpty)
         await #expect(throws: GroupsError.malformedStoredData) { try await damaged.load(group) }
         await #expect(throws: GroupsError.malformedStoredData) { try await damaged.seal(Data("Lunch".utf8), in: group) }
+        await #expect(throws: GroupsError.malformedStoredData) {
+            try await damaged.admitsMessage(from: ada.id, in: group)
+        }
         try await damaged.removeExpiredKeys()
         let locked = SwitchableSecretStore()
         locked.isAvailable = false
@@ -267,6 +270,8 @@ struct LogCoverageTests {
             category,
             "Couldn't seal a message in group \(token(group)): GroupsError.malformedStoredData"
         )
+        let unchecked = "Couldn't check a sender in group \(token(group)): GroupsError.malformedStoredData"
+        expectEntry(.error, category, unchecked)
         expectEntry(.warning, category, "Took back the history of group")
         expectEntry(.error, category, "Couldn't create a group: SwitchableSecretStore.Unavailable")
         expectNothingPersonal()
