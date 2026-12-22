@@ -123,8 +123,10 @@ struct FilterBarQuickChip: View {
     }
 }
 
-/// A quick chip's words: the choice, with "+1" after it for each option past the first, on the chip's baseline; the
-/// facet's title while nothing is chosen, and for a switch.
+/// A quick chip's words: the choice, after its symbol where it has one, a rating's star, which VoiceOver skips, and
+/// with "+1" after it for each option past the first, on the chip's baseline; the facet's title while nothing is
+/// chosen, and for a switch. The star sits in the words, not the chip's leading place, which a chosen chip gives its
+/// checkmark.
 private struct FilterBarQuickChipTitle: View {
     let chip: FilterBarLook.QuickChip
 
@@ -132,6 +134,9 @@ private struct FilterBarQuickChipTitle: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: ChipMetrics(theme.components.chip, in: theme).spacing) {
+            if let symbol = chip.words?.symbol {
+                Icon(systemImage: symbol, coloring: .inherited)
+            }
             chip.words?.shown ?? chip.facet.title
             if let more = chip.words?.more, more > 0 {
                 Text(KitWords.overflow(more))

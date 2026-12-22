@@ -7,8 +7,8 @@ import SwiftUI
 ///
 /// It reads the app's ``FilterSelection`` against its ``FilterFacet``s, in the order of the facets: each option chosen
 /// is a ``FilterToken`` titled by the option, in the order of its facet's options; a range and a least rating are one
-/// token titled by what's chosen, "500 – 2,000", money in its compact form, "₹1L – 3L", or "4 and up", its remove
-/// button named by the facet; and a switch turned on, such as "Pay on delivery", is one token titled by the
+/// token titled by what's chosen, "500 – 2,000", money in its compact form, "₹1L – 3L", or "4 and up" after a star,
+/// its remove button named by the facet; and a switch turned on, such as "Pay on delivery", is one token titled by the
 /// facet. Removing a token clears its option or its facet; "Clear all" clears every one. The filters button carries a
 /// ``Badge`` with how many facets apply, as an ``IconButton`` carries a count; a tap on the badge is the button's. The
 /// tokens scroll sideways on one line from the leading edge, so they mirror in right-to-left languages, and the sort
@@ -17,7 +17,7 @@ import SwiftUI
 ///
 /// The facets the app names in `quickFacets`, such as "Price" and "Pay on delivery", lead the tokens as chips, each
 /// titled by its facet, with a chevron, until something is chosen in it: then by the choice, "Red +1", "₹1L – 3L" or
-/// "4 and up", selected, and its facet gets no token. A tap runs `onShowFacet` with the facet, for the app to show a
+/// "★ 4 and up", selected, and its facet gets no token. A tap runs `onShowFacet` with the facet, for the app to show a
 /// ``FilterSheet`` of that one facet.
 ///
 /// ```swift
@@ -38,7 +38,7 @@ import SwiftUI
 ///
 /// VoiceOver reads the filters button, "Filters, 3 applied", then each quick chip, as a button, by its facet and then
 /// its choice, "Price, From 500 to 2,000", selected while chosen, then each token: a range's or a rating's by its
-/// facet and then its choice, each amount in full, and each token's remove button, then "Clear
+/// facet and then its choice, each amount in full and never the star, and each token's remove button, then "Clear
 /// all", then the sort menu. Voice Control answers to a quick chip by its facet. It sits on the theme's bar surface;
 /// its spacing comes from ``FilterBarTokens``.
 ///
@@ -149,6 +149,7 @@ public struct FilterBar<Sort: View>: View {
                                 title: token.title,
                                 reading: token.reading,
                                 name: token.name,
+                                systemImage: token.symbol,
                                 id: token.facetID
                             ) {
                                 FilterBarLook.remove(
@@ -224,6 +225,8 @@ enum FilterBarLook {
         /// What VoiceOver hears of it in place of its title, for a range or a rating: its facet's title, then the
         /// choice, "Price, From 500 to 2,000"; nil for an option or a switch, whose title says it.
         let reading: ViewAccessibility.Words?
+        /// The symbol before its title, which VoiceOver skips: a rating's star; none for any other.
+        var symbol: String?
 
         /// Its facet and option, which no other token of the bar shares.
         var id: FilterBarTokenID {
@@ -278,7 +281,8 @@ enum FilterBarLook {
                     optionID: nil,
                     title: words?.shown ?? facet.title,
                     name: facet.title,
-                    reading: words?.reading(after: facet.title)
+                    reading: words?.reading(after: facet.title),
+                    symbol: words?.symbol
                 )]
             }
         }

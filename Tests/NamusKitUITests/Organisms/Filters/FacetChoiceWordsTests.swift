@@ -53,6 +53,14 @@ struct FacetChoiceWordsTests {
         #expect(words.spoken.english == "4 and up")
     }
 
+    /// "4 and up" alone didn't say what was counted on a bar of chips (owner item 39).
+    @Test("A least rating leads with a filled star, which VoiceOver skips; no other kind has a symbol")
+    func ratingSymbol() throws {
+        #expect(try #require(FacetChoiceWords(.minimumRating(4), in: Self.rating)).symbol == "star.fill")
+        #expect(try #require(FacetChoiceWords(.range(500...2_000), in: Self.price)).symbol == nil)
+        #expect(try #require(FacetChoiceWords(.options(["red"]), in: Self.colour)).symbol == nil)
+    }
+
     /// A money range showed both amounts in full, "₹1,500 – ₹30,000", wider than a chip should be (owner item 39).
     @Test("A money range shows in the locale's compact form, its symbol once; VoiceOver still reads both in full")
     func compactMoney() throws {

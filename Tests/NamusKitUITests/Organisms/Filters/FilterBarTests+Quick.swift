@@ -58,6 +58,39 @@ extension FilterBarTests {
         #expect(delivery.title == Text(verbatim: "Pay on delivery") && delivery.reading == nil, "a switch as before")
     }
 
+    /// A rating's chip and token said "4 and up" with nothing to say it was stars (owner item 39).
+    @Test("A rating's quick chip and token lead its value with a star, and read as before: the star is decoration")
+    func ratingStar() throws {
+        let rating = FilterFacet(id: "rating", title: Text(verbatim: "Rating"), kind: .minimumRating())
+        var selection = Self.selection
+        selection.set(.minimumRating(4), for: rating)
+        let facets = Self.facets + [rating]
+        let chip = try #require(FilterBarLook.quickChips(selection, facets: facets, quickFacets: ["rating"]).first)
+        #expect(chip.words?.symbol == "star.fill")
+        #expect(FilterBarLook.quickChipAccessibility(chip).value?.english == "4 and up")
+        let tokens = FilterBarLook.tokens(selection, facets: facets)
+        #expect(try #require(tokens.first { $0.facetID == "rating" }).symbol == "star.fill")
+        #expect(tokens.filter { $0.facetID != "rating" }.allSatisfy { $0.symbol == nil }, "only a rating's")
+        let bar = { (quick: [FilterFacet.ID]) in
+            AppliedAccessibilityReading.values(in: FilterBar(
+                selection: .constant(selection),
+                facets: facets,
+                quickFacets: quick,
+                onShowFilters: {},
+                onShowFacet: { _ in }
+            )
+            .frame(width: 600))
+        }
+        let unstarred = FilterBar(selection: .constant(Self.selection), facets: Self.facets) {}
+        let plain = AppliedAccessibilityReading.values(in: unstarred.frame(width: 600))
+        let starredToken = bar([])
+        let starredChip = bar(["rating"])
+        let hidden = { (applied: [ViewAccessibility]) in applied.filter { $0 == .hidden }.count }
+        #expect(hidden(starredToken) > hidden(plain), "the token's star, drawn and hidden from VoiceOver")
+        #expect(hidden(starredChip) > hidden(plain), "the chip's star, drawn and hidden from VoiceOver")
+        #expect(starredChip.contains(FilterBarLook.quickChipAccessibility(chip)))
+    }
+
     @Test("A quick chip reads its facet, then its choice, selected while chosen; activating it opens the facet")
     func quickChipReading() throws {
         let chips = FilterBarLook.quickChips(
