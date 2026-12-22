@@ -219,6 +219,31 @@ struct PromptTemplateTests {
         #expect(try template.filled(with: ["a": "\u{0}\u{0}abcd"]) == "abc")
     }
 
+    /// A character keeps its first scalar and at most 30 more, the most combining marks in a row that Unicode's
+    /// Stream-Safe Text Format allows, so no value hides any length inside one character.
+    @Test func aCharacterKeepsAtMostThirtyScalarsAfterItsFirst() throws {
+        let template = try PromptTemplate("<{{value}}>")
+        let value = "a" + String(repeating: "\u{301}", count: 100) + "b"
+        #expect(try template.filled(with: ["value": value]) == "<a" + String(repeating: "\u{301}", count: 30) + "b>")
+    }
+
+    /// With a limit, a value of characters that each carry many marks takes no more than the limit's characters of
+    /// 31 scalars each.
+    @Test func theLimitBoundsAValueOfLongCharacters() throws {
+        let template = try PromptTemplate("{{a}}", maximumValueLength: 10)
+        let value = String(repeating: "a" + String(repeating: "\u{301}", count: 100), count: 300)
+        let kept = String(repeating: "a" + String(repeating: "\u{301}", count: 30), count: 10)
+        #expect(try template.filled(with: ["a": value]) == kept)
+    }
+
+    /// The limit counts the value's characters that keep something, so characters that clean away can't join the
+    /// marks between them into one character the limit doesn't bound.
+    @Test func theLimitCountsTheValuesCharactersThatStay() throws {
+        let template = try PromptTemplate("{{a}}", maximumValueLength: 5)
+        let value = "a" + String(repeating: "\u{1}\u{301}", count: 1_000)
+        #expect(try template.filled(with: ["a": value]) == "a" + String(repeating: "\u{301}", count: 4))
+    }
+
     /// Templates that read the same are equal.
     @Test func templatesThatReadTheSameAreEqual() throws {
         #expect(try PromptTemplate("Hi {{name}}") == PromptTemplate("Hi {{name}}"))
