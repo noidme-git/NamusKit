@@ -111,9 +111,13 @@ enum ScriptDrawing {
         }
     }
 
-    /// `view` in the solid family, light, at `textSize` in `locale`, drawn as Reduce Transparency draws it, and as
-    /// Differentiate Without Color does where `differentiatesWithoutColor`, `width` points wide or at its ideal width,
-    /// with ``margin`` of empty space around it; drawn until it has settled (``settled(_:)``).
+    /// `view` in the solid family, light, at `textSize` in `locale`, drawn as Reduce Transparency and Reduce Motion
+    /// draw it, and as Differentiate Without Color does where `differentiatesWithoutColor`, `width` points wide or at
+    /// its ideal width, with ``margin`` of empty space around it; drawn until it has settled (``settled(_:)``).
+    ///
+    /// Reduce Motion holds still what moves on its own, such as a placeholder's pulse or a ring that turns while a
+    /// video records, which every view in the kit stops where motion is reduced: the checks read where words sit, and
+    /// a view that never stops moving would never settle.
     static func draw(
         _ view: some View,
         textSize: DynamicTypeSize,
@@ -130,6 +134,7 @@ enum ScriptDrawing {
             .environment(\.locale, locale)
             .environment(\._accessibilityReduceTransparency, true)
             .environment(\._accessibilityDifferentiateWithoutColor, differentiatesWithoutColor)
+            .forcingAccessibility(.reducesMotion)
         return try settled {
             guard let image = OffscreenDrawing.image(of: framed, scale: scale), let pixels = Pixels(image) else {
                 throw DrawingFailed()
