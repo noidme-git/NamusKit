@@ -9,7 +9,7 @@ Arrows point down only: a kit may import kits in its own layer or below, never a
 
 | Layer | Kits |
 |---|---|
-| Scaffold | App, Renderer, Testing, RendererTesting |
+| Scaffold | App, Renderer, Testing, CoreTesting, RendererTesting |
 | Screens | ChatUI, ChatsUI, CallsUI, ContactsUI, MediaUI, SettingsUI, OnboardingUI, PlacesUI |
 | Design | UI |
 | Domain | Messaging, Contacts, Groups, Media, Calls, CallsRTC, Notifications, Search, Places, Safety, AI, Purchases |
