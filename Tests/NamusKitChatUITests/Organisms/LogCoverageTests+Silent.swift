@@ -33,9 +33,9 @@ extension LogCoverageTests {
         let model = loggedModel(service)
         await model.start()
         let written = sink.entries.count
-        _ = model.actions(for: zid("theirs"))
-        _ = model.actions(for: zid("nowhere"))
-        _ = model.message(zid("theirs"))
+        _ = model.actions(for: zkey("theirs"))
+        _ = model.actions(for: zkey("nowhere"))
+        _ = model.message(zkey("theirs"))
         _ = model.canSend
         #expect(sink.entries.count == written)
         #expect(Set(LogCoverage.silentMembers.keys) == ["actions(for:)", "message(_:)", "canSend"])
@@ -51,10 +51,6 @@ enum LogCoverage {
 
     /// The public types that don't log, and why.
     static let silentTypes: [String: String] = [
-        "MessengerConversationService": """
-            Passes each call straight to NamusKitMessaging's Messenger and MessageStore, which log it under \
-            "messaging" and "messaging.store"; the model logs the action and its outcome.
-            """,
         "ConversationService": "A seam: its implementations log what they do; the model logs every call's outcome.",
         "PeopleDirectory": "A seam the app implements over its own data: a snapshot read for each message shown.",
         "MediaDirectory": "A seam the app implements over its own data: a snapshot read for each attachment shown.",
@@ -68,7 +64,7 @@ enum LogCoverage {
         "AttachmentItem": """
             A value whose reference and file name are personal: the model logs how many a message carries.
             """,
-        "MessageItem": "A value whose words are personal: the model logs a message only by its identifier, redacted.",
+        "MessageItem": "A value whose words are personal: the model logs a message only by its key, redacted.",
         "TimelineItem": "A value: the model logs how many messages it shows.",
         "ComposerMode": "A value: the model logs a reply or an edit as it starts, ends or is saved.",
         "ComposingAuthor": "A value: the model logs who starts and stops composing, redacted.",

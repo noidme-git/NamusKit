@@ -1,6 +1,5 @@
 import Foundation
 import NamusKitChatUI
-import NamusKitMessaging
 import NamusKitUI
 import SwiftUI
 import Testing
@@ -35,13 +34,13 @@ struct ConversationModelFollowingTests {
 
     @Test("A change to a message shown replaces it")
     func changedMessage() async {
-        let original = outgoing("Hi", id: "a", at: 10, state: .queued)
+        let original = outgoing("Hi", id: "a", at: 10, status: .pending)
         let service = ScriptedConversationService(messages: [original])
         let model = makeModel(service)
         await model.start()
         #expect(model.item("a")?.status == .pending)
         var read = original
-        read.deliveryStates[asha.fingerprint] = .read
+        read.status = .read
         await service.deliver(read)
         #expect(await eventually { model.item("a")?.status == .read })
         #expect(model.shownIDs == [id("a")])
@@ -55,19 +54,19 @@ struct ConversationModelFollowingTests {
         ])
         let model = makeModel(service)
         await model.start()
-        await service.publish(.messagesRemoved([id("1")], from: chat.id))
+        await service.publish(.messagesRemoved([key("1")]))
         #expect(await eventually { model.shownIDs == [id("2")] })
     }
 
-    @Test("Changes to another conversation don't show")
+    @Test("Messages of another conversation don't show, nor does their removal hide one of this conversation's")
     func otherConversation() async {
-        let service = ScriptedConversationService()
+        let service = ScriptedConversationService(messages: [incoming("Kept", id: "k", isRead: true)])
         let model = makeModel(service)
         await model.start()
-        await service.publish(.messagesSaved([incoming("Elsewhere", id: "x", in: team.id)], in: team.id))
-        await service.publish(.messagesSaved([incoming("Smuggled", id: "y", in: team.id)], in: chat.id))
+        await service.publish(.messagesSaved([incoming("Smuggled", id: "y", in: team.id)]))
+        await service.publish(.messagesRemoved([key("k", in: team.id)]))
         await service.deliver(incoming("Here", id: "h", at: 1))
-        #expect(await eventually { model.shownIDs == [id("h")] })
+        #expect(await eventually { model.shownIDs == [id("k"), id("h")] })
     }
 
     @Test("A message older than those shown waits for its page while older ones haven't been read")
@@ -99,7 +98,7 @@ struct ConversationModelFollowingTests {
         ])
         let model = makeModel(service, conversation: chat.id)
         await model.start()
-        await service.publish(.messagesSaved([incoming("Impostor", id: "same", from: ravi, at: 2)], in: chat.id))
+        await service.publish(.messagesSaved([incoming("Impostor", id: "same", from: ravi, at: 2)]))
         await service.deliver(incoming("Marker", id: "marker", at: 3))
         #expect(await eventually { model.shownIDs.last == id("marker") })
         #expect(model.item("same")?.text == "Asha's")
@@ -113,7 +112,7 @@ struct ConversationModelFollowingTests {
         let model = makeModel(service, pageSize: 2)
         await model.start()
         await service.deliver(incoming("Re", id: "r", at: 10, inReplyTo: id("older")))
-        let quote = QuoteSummary(older, author: TestPeople().author(older.author))
+        let quote = QuoteSummary(older, author: TestPeople().author(older.key.author))
         #expect(await eventually { model.item("r")?.quote == quote })
     }
 
@@ -129,8 +128,8 @@ struct ConversationModelFollowingTests {
         await model.start()
         var deleted = older
         deleted.isDeleted = true
-        deleted.body = Message.Body(text: "")
-        await service.publish(.messagesSaved([deleted], in: chat.id))
+        deleted.body = MessageRecord.Body(text: "")
+        await service.publish(.messagesSaved([deleted]))
         #expect(await eventually {
             model.item("r")?.quote?.content == .available(kind: .deleted, excerpt: nil, thumbnail: nil)
         })
@@ -138,7 +137,7 @@ struct ConversationModelFollowingTests {
 
     @Test("A saved conversation shows, as when it stops being a request")
     func conversationSaved() async {
-        let request = Conversation(with: asha.publicIdentity, isRequest: true)
+        let request = ConversationRecord(id: chat.id, kind: .direct, person: asha.id, isRequest: true)
         let service = ScriptedConversationService(conversation: request)
         let model = makeModel(service)
         await model.start()
@@ -147,15 +146,14 @@ struct ConversationModelFollowingTests {
         #expect(await eventually { model.conversation?.isRequest == false })
     }
 
-    @Test("A conversation removed while it shows leaves the model missing and empty, its reply and typing gone",
-          arguments: [MessageStore.Change.conversationRemoved(chat.id), .allRemoved])
-    func conversationRemoved(change: MessageStore.Change) async {
+    @Test("A conversation removed while it shows leaves the model missing and empty, its reply and typing gone")
+    func conversationRemoved() async {
         let service = ScriptedConversationService(messages: [incoming("Hi", id: "a", isRead: true)])
         let model = makeModel(service)
         await model.start()
-        model.updateComposing(.text, by: asha.fingerprint)
-        model.startReply(to: id("a"))
-        await service.publish(change)
+        model.updateComposing(.text, by: asha.id)
+        model.startReply(to: key("a"))
+        await service.publish(.conversationRemoved)
         #expect(await eventually { model.phase == .missing })
         #expect(model.timeline.isEmpty)
         #expect(model.conversation == nil)
@@ -168,9 +166,9 @@ struct ConversationModelFollowingTests {
         let service = ScriptedConversationService(messages: [incoming("Hi", id: "a", at: 999, isRead: true)])
         let model = makeModel(service)
         await model.start()
-        model.startReply(to: id("a"))
-        #expect(model.composerMode.messageID == id("a"))
-        await service.publish(.messagesRemoved([id("a")], from: chat.id))
+        model.startReply(to: key("a"))
+        #expect(model.composerMode.messageKey == key("a"))
+        await service.publish(.messagesRemoved([key("a")]))
         #expect(await eventually { model.composerMode == .newMessage })
     }
 
@@ -181,11 +179,11 @@ struct ConversationModelFollowingTests {
         let model = makeModel(service)
         await model.start()
         model.draft = "Something else"
-        model.startEditing(id("a"))
+        model.startEditing(key("a", from: you))
         #expect(model.draft == "Typo")
         var deleted = mine
         deleted.isDeleted = true
-        deleted.body = Message.Body(text: "")
+        deleted.body = MessageRecord.Body(text: "")
         await service.deliver(deleted)
         #expect(await eventually { model.composerMode == .newMessage })
         #expect(model.draft == "Something else")
@@ -197,10 +195,10 @@ struct ConversationModelFollowingTests {
         let service = ScriptedConversationService(messages: [original])
         let model = makeModel(service)
         await model.start()
-        model.startReply(to: id("a"))
+        model.startReply(to: key("a"))
         var edited = original
         edited.body.text = "After"
-        edited.editDate = at(1_000)
+        edited.isEdited = true
         await service.deliver(edited)
         #expect(await eventually {
             model.composerMode.quote?.content

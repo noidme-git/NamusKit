@@ -1,14 +1,13 @@
 import Foundation
 import NamusKitChatUI
 import NamusKitCore
-import NamusKitMessaging
 import NamusKitTesting
 
 /// A model over `service` for the test's people, in UTC, dated by `now`, its composing timed on `clock`.
 @MainActor
 func makeModel(
     _ service: ScriptedConversationService,
-    conversation: Conversation.ID = chat.id,
+    conversation: ConversationRecord.ID = chat.id,
     pageSize: Int = 50,
     actionPolicy: MessageActionPolicy = MessageActionPolicy(),
     composingTimeout: Duration = .seconds(7),
@@ -55,12 +54,17 @@ func settle() async {
 
 extension ConversationModel {
     /// The identifiers of the messages the timeline shows, in order.
-    var shownIDs: [Message.ID] {
+    var shownIDs: [MessageRecord.ID] {
+        timeline.messageItems.map(\.id.id)
+    }
+
+    /// The keys of the messages the timeline shows, in order.
+    var shownKeys: [MessageRecord.Key] {
         timeline.messageItems.map(\.id)
     }
 
-    /// The item the timeline shows for the message with `text` as its identifier.
+    /// The item the timeline shows for the message with `text` as its identifier, the first if two authors use it.
     func item(_ text: String) -> MessageItem? {
-        timeline.messageItems.first { $0.id == id(text) }
+        timeline.messageItems.first { $0.id.id == id(text) }
     }
 }

@@ -1,7 +1,5 @@
 import Foundation
 import NamusKitChatUI
-import NamusKitMessaging
-import NamusKitSync
 import NamusKitUI
 import Testing
 
@@ -11,7 +9,7 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 struct ConversationModelActionsTests {
     /// An open model over `messages`, and its service.
-    func open(_ messages: [Message]) async -> (ConversationModel, ScriptedConversationService) {
+    func open(_ messages: [MessageRecord]) async -> (ConversationModel, ScriptedConversationService) {
         let service = ScriptedConversationService(messages: messages)
         let model = makeModel(service)
         await model.start()
@@ -23,17 +21,18 @@ struct ConversationModelActionsTests {
     @Test("A message's actions come from the policy, at the model's time")
     func actions() async {
         let (model, _) = await open([
-            outgoing("Mine", id: "a", at: 950, state: .delivered),
+            outgoing("Mine", id: "a", at: 950, status: .delivered),
             incoming("Theirs", id: "b", at: 960, isRead: true)
         ])
-        #expect(model.actions(for: id("a")) == [.reply, .react, .copy, .forward, .edit, .info, .delete, .remove])
-        #expect(model.actions(for: id("b")) == [.reply, .react, .copy, .forward, .remove])
-        #expect(model.actions(for: id("nowhere")).isEmpty)
+        let own: [MessageAction] = [.reply, .react, .copy, .forward, .edit, .info, .delete, .remove]
+        #expect(model.actions(for: key("a", from: you)) == own)
+        #expect(model.actions(for: key("b")) == [.reply, .react, .copy, .forward, .remove])
+        #expect(model.actions(for: key("nowhere")).isEmpty)
     }
 
     @Test("A message offers no actions before the model opens")
     func noActionsBeforeOpening() {
-        #expect(makeModel(ScriptedConversationService()).actions(for: id("a")).isEmpty)
+        #expect(makeModel(ScriptedConversationService()).actions(for: key("a")).isEmpty)
     }
 
     // MARK: Reactions
@@ -41,8 +40,8 @@ struct ConversationModelActionsTests {
     @Test("Reacting sets the person's reaction, and shows it from the stream")
     func react() async {
         let (model, service) = await open([incoming("Hi", id: "a", at: 1, isRead: true)])
-        await model.react(to: id("a"), with: "👍")
-        #expect(await service.calls.contains(.react(id("a"), emoji: "👍")))
+        await model.react(to: key("a"), with: "👍")
+        #expect(await service.calls.contains(.react(key("a"), emoji: "👍")))
         let yours = ReactionSummary(.emoji("👍"), count: 1, includesYou: true)
         #expect(await eventually { model.item("a")?.reactions == [yours] })
     }
@@ -52,8 +51,8 @@ struct ConversationModelActionsTests {
         let (model, service) = await open([
             incoming("Hi", id: "a", at: 1, isRead: true, reactions: [reaction("👍", by: you)])
         ])
-        await model.react(to: id("a"), with: "👍")
-        #expect(await service.calls.contains(.react(id("a"), emoji: nil)))
+        await model.react(to: key("a"), with: "👍")
+        #expect(await service.calls.contains(.react(key("a"), emoji: nil)))
     }
 
     @Test("Another emoji replaces the person's reaction; nil takes it back")
@@ -61,11 +60,11 @@ struct ConversationModelActionsTests {
         let (model, service) = await open([
             incoming("Hi", id: "a", at: 1, isRead: true, reactions: [reaction("👍", by: you)])
         ])
-        await model.react(to: id("a"), with: "❤️")
-        #expect(await service.calls.last == .react(id("a"), emoji: "❤️"))
+        await model.react(to: key("a"), with: "❤️")
+        #expect(await service.calls.last == .react(key("a"), emoji: "❤️"))
         #expect(await eventually { model.item("a")?.reactions.first?.id == "❤️" })
-        await model.react(to: id("a"), with: nil)
-        #expect(await service.calls.last == .react(id("a"), emoji: nil))
+        await model.react(to: key("a"), with: nil)
+        #expect(await service.calls.last == .react(key("a"), emoji: nil))
     }
 
     @Test("Taking back a reaction the person never gave sends nothing")
@@ -73,15 +72,15 @@ struct ConversationModelActionsTests {
         let (model, service) = await open([
             incoming("Hi", id: "a", at: 1, isRead: true, reactions: [reaction("👍", by: asha)])
         ])
-        await model.react(to: id("a"), with: nil)
+        await model.react(to: key("a"), with: nil)
         #expect(await service.calls.allSatisfy { if case .react = $0 { false } else { true } })
         #expect(model.failure == nil)
     }
 
     @Test("A failed message can't be reacted to, and says so")
     func reactRefused() async {
-        let (model, service) = await open([outgoing("Lost", id: "a", at: 1, state: .failed(.expired))])
-        await model.react(to: id("a"), with: "👍")
+        let (model, service) = await open([outgoing("Lost", id: "a", at: 1, status: .failed)])
+        await model.react(to: key("a", from: you), with: "👍")
         #expect(model.failure?.operation == .react)
         #expect(model.failure?.error as? ConversationError == .notAllowed(.react))
         #expect(await service.calls.allSatisfy { if case .react = $0 { false } else { true } })
@@ -90,16 +89,16 @@ struct ConversationModelActionsTests {
     @Test("A reaction that can't be sent leaves a failure")
     func reactFails() async {
         let (model, service) = await open([incoming("Hi", id: "a", at: 1, isRead: true)])
-        await service.fail(.react, with: MessagingError.invalidReaction)
-        await model.react(to: id("a"), with: "👍")
+        await service.fail(.react, with: ScriptedError())
+        await model.react(to: key("a"), with: "👍")
         #expect(model.failure?.operation == .react)
-        #expect(model.failure?.error as? MessagingError == .invalidReaction)
+        #expect(model.failure?.error as? ScriptedError == ScriptedError())
     }
 
     @Test("A message no longer shown can't be acted on, and says so")
     func notShown() async {
         let (model, _) = await open([])
-        await model.react(to: id("gone"), with: "👍")
+        await model.react(to: key("gone"), with: "👍")
         #expect(model.failure?.operation == .react)
         #expect(model.failure?.error as? ConversationError == .messageNotShown)
     }
@@ -108,17 +107,17 @@ struct ConversationModelActionsTests {
 
     @Test("A failed message is sent again")
     func resend() async {
-        let (model, service) = await open([outgoing("Lost", id: "a", at: 1, state: .failed(.refused))])
+        let (model, service) = await open([outgoing("Lost", id: "a", at: 1, status: .failed)])
         #expect(model.item("a")?.status == .failed)
-        await model.resend(id("a"))
-        #expect(await service.calls.contains(.resend(id("a"))))
+        await model.resend(key("a", from: you))
+        #expect(await service.calls.contains(.resend(key("a", from: you))))
         #expect(await eventually { model.item("a")?.status == .pending })
     }
 
     @Test("A message that didn't fail isn't sent again")
     func resendRefused() async {
-        let (model, service) = await open([outgoing("Fine", id: "a", at: 1, state: .delivered)])
-        await model.resend(id("a"))
+        let (model, service) = await open([outgoing("Fine", id: "a", at: 1, status: .delivered)])
+        await model.resend(key("a", from: you))
         #expect(await service.calls.allSatisfy { if case .resend = $0 { false } else { true } })
         #expect(model.failure?.operation == .resend)
         #expect(model.failure?.error as? ConversationError == .notAllowed(.resend))
@@ -126,27 +125,27 @@ struct ConversationModelActionsTests {
 
     @Test("Sending again that fails leaves a failure")
     func resendFails() async {
-        let (model, service) = await open([outgoing("Lost", id: "a", at: 1, state: .failed(.refused))])
+        let (model, service) = await open([outgoing("Lost", id: "a", at: 1, status: .failed)])
         await service.fail(.resend, with: ScriptedError())
-        await model.resend(id("a"))
+        await model.resend(key("a", from: you))
         #expect(model.failure?.operation == .resend)
     }
 
     @Test("Deleting the person's message for everyone leaves its placeholder")
     func delete() async {
         let (model, service) = await open([outgoing("Oops", id: "a", at: 1, reactions: [reaction("😂", by: asha)])])
-        await model.delete(id("a"))
-        #expect(await service.calls.contains(.delete(id("a"))))
+        await model.delete(key("a", from: you))
+        #expect(await service.calls.contains(.delete(key("a", from: you))))
         #expect(await eventually { model.item("a")?.isDeleted == true })
         #expect(model.item("a")?.text.isEmpty == true)
         #expect(model.item("a")?.reactions.isEmpty == true)
-        #expect(model.actions(for: id("a")) == [.remove])
+        #expect(model.actions(for: key("a", from: you)) == [.remove])
     }
 
     @Test("Someone else's message can't be deleted for everyone")
     func deleteRefused() async {
         let (model, service) = await open([incoming("Theirs", id: "a", at: 1, isRead: true)])
-        await model.delete(id("a"))
+        await model.delete(key("a"))
         #expect(model.failure?.operation == .delete)
         #expect(model.failure?.error as? ConversationError == .notAllowed(.delete))
         #expect(await service.calls.allSatisfy { if case .delete = $0 { false } else { true } })
@@ -157,7 +156,7 @@ struct ConversationModelActionsTests {
         let service = ScriptedConversationService(messages: [outgoing("Old", id: "a", at: 0)])
         let model = makeModel(service, actionPolicy: MessageActionPolicy(deletionWindow: .seconds(60)))
         await model.start()
-        await model.delete(id("a"))
+        await model.delete(key("a", from: you))
         #expect(model.failure?.operation == .delete)
     }
 
@@ -165,7 +164,7 @@ struct ConversationModelActionsTests {
     func deleteFails() async {
         let (model, service) = await open([outgoing("Oops", id: "a", at: 1)])
         await service.fail(.delete, with: ScriptedError())
-        await model.delete(id("a"))
+        await model.delete(key("a", from: you))
         #expect(model.failure?.operation == .delete)
     }
 
@@ -175,23 +174,23 @@ struct ConversationModelActionsTests {
             incoming("Theirs", id: "a", at: 1, isRead: true),
             incoming("Next", id: "b", at: 2, isRead: true)
         ])
-        await model.remove(id("a"))
-        #expect(await service.calls.contains(.removeMessage(id("a"))))
+        await model.remove(key("a"))
+        #expect(await service.calls.contains(.removeMessage(key("a"))))
         #expect(await eventually { model.shownIDs == [id("b")] })
     }
 
     @Test("A deleted message can still be removed")
     func removeDeleted() async {
         let (model, service) = await open([incoming("", id: "a", at: 1, isDeleted: true)])
-        await model.remove(id("a"))
-        #expect(await service.calls.contains(.removeMessage(id("a"))))
+        await model.remove(key("a"))
+        #expect(await service.calls.contains(.removeMessage(key("a"))))
     }
 
     @Test("A removal that fails leaves a failure")
     func removeFails() async {
         let (model, service) = await open([incoming("Theirs", id: "a", at: 1, isRead: true)])
         await service.fail(.removeMessage, with: ScriptedError())
-        await model.remove(id("a"))
+        await model.remove(key("a"))
         #expect(model.failure?.operation == .remove)
     }
 
@@ -201,10 +200,10 @@ struct ConversationModelActionsTests {
     func failures() async {
         let (model, service) = await open([incoming("Hi", id: "a", at: 1, isRead: true)])
         await service.fail(.react, with: ScriptedError())
-        await model.react(to: id("a"), with: "👍")
+        await model.react(to: key("a"), with: "👍")
         let first = model.failure
         await service.fail(.react, with: ScriptedError())
-        await model.react(to: id("a"), with: "👍")
+        await model.react(to: key("a"), with: "👍")
         #expect(model.failure != first)
         #expect(model.failure?.id != first?.id)
         model.dismissFailure()
@@ -217,10 +216,10 @@ struct ConversationModelActionsTests {
     func notOpen() async {
         let service = ScriptedConversationService(messages: [incoming("Hi", id: "a", at: 1)])
         let model = makeModel(service)
-        await model.react(to: id("a"), with: "👍")
-        await model.resend(id("a"))
-        await model.delete(id("a"))
-        await model.remove(id("a"))
+        await model.react(to: key("a"), with: "👍")
+        await model.resend(key("a"))
+        await model.delete(key("a"))
+        await model.remove(key("a"))
         #expect(await service.calls.isEmpty)
         #expect(model.failure == nil)
     }

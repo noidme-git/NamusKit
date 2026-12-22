@@ -1,4 +1,3 @@
-import NamusKitMessaging
 import NamusKitUI
 import Testing
 @testable import NamusKitChatUI
@@ -10,15 +9,15 @@ struct TimelineLayoutTests {
     }
 
     func items(
-        _ messages: [Message],
+        _ messages: [MessageRecord],
         isGroup: Bool = false,
         divider: UnreadDivider? = nil,
-        quoted: [Message] = [],
-        pending: Set<Message.ID> = []
+        quoted: [MessageRecord] = [],
+        pending: Set<MessageRecord.ID> = []
     ) -> [TimelineItem] {
-        var known: [Message.ID: Message] = [:]
+        var known: [MessageRecord.ID: MessageRecord] = [:]
         for message in quoted + messages {
-            known[message.id] = message
+            known[message.key.id] = message
         }
         return layout(isGroup: isGroup).items(
             for: messages,
@@ -42,7 +41,7 @@ struct TimelineLayoutTests {
             incoming("Three", id: "3", at: day + 60)
         ])
         #expect(timeline.map(\.id) == [
-            .day(at(0)), .message(id("1")), .message(id("2")), .day(at(day)), .message(id("3"))
+            .day(at(0)), .message(key("1")), .message(key("2")), .day(at(day)), .message(key("3"))
         ])
     }
 
@@ -74,7 +73,7 @@ struct TimelineLayoutTests {
         let divider = try #require(UnreadDivider(in: messages, unreadCount: 2))
         let timeline = items(messages, divider: divider)
         #expect(timeline.map(\.id) == [
-            .day(at(0)), .message(id("1")), .unreadDivider, .message(id("2")), .message(id("3"))
+            .day(at(0)), .message(key("1")), .unreadDivider, .message(key("2")), .message(key("3"))
         ])
         #expect(timeline.contains(.unreadDivider(count: 2)))
         #expect(timeline.messageItems.map(\.run) == [.alone, .first, .last])
@@ -113,8 +112,9 @@ struct TimelineLayoutTests {
             quoted: [older]
         )
         let people = TestPeople()
-        #expect(timeline.messageItems[1].quote == QuoteSummary(shown, author: people.author(shown.author)))
-        #expect(timeline.messageItems[2].quote == QuoteSummary(older, author: people.author(older.author)))
+        #expect(timeline.messageItems[1].quote == QuoteSummary(shown, author: people.author(shown.key.author)))
+        #expect(timeline.messageItems[2].quote == QuoteSummary(older, author: people.author(older.key.author)))
+        #expect(timeline.messageItems.map(\.inReplyTo) == [nil, shown.key, older.key])
     }
 
     @Test("A reply shows no quote while its original is looked up, and an unavailable one once it isn't found")

@@ -1,7 +1,6 @@
 import Foundation
 import NamusKitChatUI
 import NamusKitCore
-import NamusKitMessaging
 import NamusKitTesting
 import Testing
 
@@ -21,8 +20,8 @@ extension LogCoverageTests {
         #expect(await eventually { await service.heldCount(.loadPage) == 1 })
         var edited = zebraIncoming("m3", at: 3)
         edited.body.text = "zebra edited"
-        await service.publish(.messagesSaved([edited], in: chat.id))
-        await service.publish(.messagesRemoved([zid("m2")], from: chat.id))
+        await service.publish(.messagesSaved([edited]))
+        await service.publish(.messagesRemoved([zkey("m2")]))
         await service.deliver(zebraIncoming("marker", at: 100))
         #expect(await eventually { model.item("zebra-marker") != nil })
         await service.release(.loadPage)
@@ -33,7 +32,7 @@ extension LogCoverageTests {
         #expect(await eventually { await service.heldCount(.loadMessages) == 1 })
         var editedOlder = older
         editedOlder.body.text = "zebra older, edited"
-        await service.publish(.messagesSaved([editedOlder], in: chat.id))
+        await service.publish(.messagesSaved([editedOlder]))
         await service.deliver(zebraIncoming("second marker", at: 300))
         #expect(await eventually { model.item("zebra-second marker") != nil })
         await service.release(.loadMessages)
@@ -70,7 +69,7 @@ extension LogCoverageTests {
         )
         let model = loggedModel(service, pageSize: 2)
         await model.start()
-        _ = await model.loadOlderMessages(through: zid("gone"))
+        _ = await model.loadOlderMessages(through: zkey("gone"))
 
         // The history keeps the original before the messages shown, though it's dated after them.
         let unsorted = ScriptedConversationService(messages: [
@@ -80,10 +79,10 @@ extension LogCoverageTests {
         ])
         let other = loggedModel(unsorted, pageSize: 2)
         await other.start()
-        _ = await other.loadOlderMessages(through: zid("original"))
+        _ = await other.loadOlderMessages(through: zkey("original"))
 
-        expectEntry(.debug, "Message \(token(zid("gone"))) isn't in the conversation: no page reaches it")
-        expectEntry(.debug, "Message \(token(zid("original"))) is no longer among those shown: no page reaches it")
+        expectEntry(.debug, "Message \(token(zkey("gone"))) isn't in the conversation: no page reaches it")
+        expectEntry(.debug, "Message \(token(zkey("original"))) is no longer among those shown: no page reaches it")
         expectNothingPersonal()
     }
 }

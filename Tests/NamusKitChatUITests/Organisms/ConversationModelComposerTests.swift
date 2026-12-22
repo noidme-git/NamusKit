@@ -1,6 +1,5 @@
 import Foundation
 import NamusKitChatUI
-import NamusKitMessaging
 import NamusKitUI
 import NamusKitTesting
 import SwiftUI
@@ -46,14 +45,14 @@ struct ConversationModelComposerTests {
     func failedSend() async {
         let service = ScriptedConversationService(messages: [incoming("Question", id: "q", at: 999, isRead: true)])
         let model = await openModel(service)
-        await service.fail(.send, with: MessagingError.tooLarge)
-        model.startReply(to: id("q"))
+        await service.fail(.send, with: ScriptedError())
+        model.startReply(to: key("q"))
         model.draft = "Answer"
         await model.send()
         #expect(model.draft == "Answer")
-        #expect(model.composerMode.messageID == id("q"))
+        #expect(model.composerMode.messageKey == key("q"))
         #expect(model.failure?.operation == .send)
-        #expect(model.failure?.error as? MessagingError == .tooLarge)
+        #expect(model.failure?.error as? ScriptedError == ScriptedError())
     }
 
     @Test("A draft that can't be sent doesn't overwrite what the person typed since")
@@ -78,8 +77,8 @@ struct ConversationModelComposerTests {
         let service = ScriptedConversationService(messages: [question])
         let model = await openModel(service)
         model.draft = "Still typing"
-        model.startReply(to: id("q"))
-        let photo = Message.Attachment(reference: "p", contentType: "image/jpeg")
+        model.startReply(to: key("q"))
+        let photo = MessageRecord.Attachment(reference: "p", contentType: "image/jpeg")
         await model.send([photo], caption: " Here ")
         #expect(await service.calls.contains(.send(text: "Here", attachmentCount: 1, inReplyTo: id("q"))))
         #expect(model.draft == "Still typing")
@@ -113,8 +112,8 @@ struct ConversationModelComposerTests {
         let question = incoming("Dinner?", id: "q", at: 999, isRead: true)
         let service = ScriptedConversationService(messages: [question])
         let model = await openModel(service)
-        model.startReply(to: id("q"))
-        #expect(model.composerMode == .reply(id("q"), quote: QuoteSummary(question, author: asha.author)))
+        model.startReply(to: key("q"))
+        #expect(model.composerMode == .reply(key("q"), quote: QuoteSummary(question, author: asha.author)))
         model.draft = "Yes"
         await model.send()
         #expect(model.composerMode == .newMessage)
@@ -125,7 +124,7 @@ struct ConversationModelComposerTests {
     func cancelReply() async {
         let service = ScriptedConversationService(messages: [incoming("Dinner?", id: "q", at: 999, isRead: true)])
         let model = await openModel(service)
-        model.startReply(to: id("q"))
+        model.startReply(to: key("q"))
         model.draft = "Maybe"
         model.cancelReplyOrEdit()
         #expect(model.composerMode == .newMessage)
@@ -136,8 +135,8 @@ struct ConversationModelComposerTests {
     func replyRefused() async {
         let service = ScriptedConversationService(messages: [incoming("", id: "gone", at: 999, isDeleted: true)])
         let model = await openModel(service)
-        model.startReply(to: id("gone"))
-        model.startReply(to: id("nowhere"))
+        model.startReply(to: key("gone"))
+        model.startReply(to: key("nowhere"))
         #expect(model.composerMode == .newMessage)
         #expect(model.failure == nil)
     }
@@ -150,12 +149,12 @@ struct ConversationModelComposerTests {
         let service = ScriptedConversationService(messages: [mine])
         let model = await openModel(service)
         model.draft = "Half a thought"
-        model.startEditing(id("a"))
+        model.startEditing(key("a", from: you))
         #expect(model.draft == "Typo")
-        #expect(model.composerMode == .edit(id("a"), quote: QuoteSummary(mine, author: you.author)))
+        #expect(model.composerMode == .edit(key("a", from: you), quote: QuoteSummary(mine, author: you.author)))
         model.draft = "Fixed "
         await model.send()
-        #expect(await service.calls.contains(.edit(id("a"), text: "Fixed")))
+        #expect(await service.calls.contains(.edit(key("a", from: you), text: "Fixed")))
         #expect(model.composerMode == .newMessage)
         #expect(model.draft == "Half a thought")
         #expect(await eventually { model.item("a")?.text == "Fixed" && model.item("a")?.isEdited == true })
@@ -165,7 +164,7 @@ struct ConversationModelComposerTests {
     func unchangedEdit() async {
         let service = ScriptedConversationService(messages: [outgoing("Same", id: "a", at: 950)])
         let model = await openModel(service)
-        model.startEditing(id("a"))
+        model.startEditing(key("a", from: you))
         await model.send()
         #expect(model.composerMode == .newMessage)
         #expect(await service.calls.allSatisfy { if case .edit = $0 { false } else { true } })
@@ -175,10 +174,10 @@ struct ConversationModelComposerTests {
     func emptyEdit() async {
         let service = ScriptedConversationService(messages: [outgoing("Words", id: "a", at: 950)])
         let model = await openModel(service)
-        model.startEditing(id("a"))
+        model.startEditing(key("a", from: you))
         model.draft = "  "
         await model.send()
-        #expect(model.composerMode.messageID == id("a"))
+        #expect(model.composerMode.messageKey == key("a", from: you))
         #expect(await service.calls.allSatisfy { if case .edit = $0 { false } else { true } })
     }
 
@@ -187,7 +186,7 @@ struct ConversationModelComposerTests {
         let service = ScriptedConversationService(messages: [outgoing("Words", id: "a", at: 950)])
         let model = await openModel(service)
         model.draft = "Before"
-        model.startEditing(id("a"))
+        model.startEditing(key("a", from: you))
         model.cancelReplyOrEdit()
         #expect(model.draft == "Before")
         #expect(model.composerMode == .newMessage)
@@ -202,12 +201,12 @@ struct ConversationModelComposerTests {
         ])
         let model = await openModel(service)
         model.draft = "Before"
-        model.startEditing(id("a"))
-        model.startEditing(id("b"))
+        model.startEditing(key("a", from: you))
+        model.startEditing(key("b", from: you))
         #expect(model.draft == "Two")
-        model.startReply(to: id("c"))
+        model.startReply(to: key("c"))
         #expect(model.draft == "Before")
-        #expect(model.composerMode.messageID == id("c"))
+        #expect(model.composerMode.messageKey == key("c"))
     }
 
     @Test("Someone else's message, or one past its edit window, can't be edited")
@@ -217,8 +216,8 @@ struct ConversationModelComposerTests {
             outgoing("Old", id: "old", at: 0)
         ])
         let model = await openModel(service)
-        model.startEditing(id("theirs"))
-        model.startEditing(id("old"))
+        model.startEditing(key("theirs"))
+        model.startEditing(key("old", from: you))
         #expect(model.composerMode == .newMessage)
         #expect(model.draft.isEmpty)
     }
@@ -230,13 +229,13 @@ struct ConversationModelComposerTests {
         let model = makeModel(service, clock: clock, now: { clock.date })
         await model.start()
         model.draft = "Before"
-        model.startEditing(id("a"))
+        model.startEditing(key("a", from: you))
         model.draft = "Too late"
         clock.adjustDate(by: .seconds(15 * 60 + 1 - 50))
         await model.send()
         #expect(model.failure?.operation == .edit)
         #expect(model.failure?.error as? ConversationError == .notAllowed(.edit))
-        #expect(model.composerMode.messageID == id("a"))
+        #expect(model.composerMode.messageKey == key("a", from: you))
         #expect(model.draft == "Too late")
         #expect(await service.calls.allSatisfy { if case .edit = $0 { false } else { true } })
         model.cancelReplyOrEdit()
@@ -250,11 +249,11 @@ struct ConversationModelComposerTests {
         let model = await openModel(service)
         await service.fail(.edit, with: ScriptedError())
         model.draft = "Before"
-        model.startEditing(id("a"))
+        model.startEditing(key("a", from: you))
         model.draft = "New words"
         await model.send()
         #expect(model.failure?.operation == .edit)
-        #expect(model.composerMode.messageID == id("a"))
+        #expect(model.composerMode.messageKey == key("a", from: you))
         #expect(model.draft == "New words")
         model.cancelReplyOrEdit()
         #expect(model.draft == "Before")

@@ -1,6 +1,5 @@
 import Foundation
 import NamusKitChatUI
-import NamusKitMessaging
 import Testing
 
 /// Messages sent at the same moment show in the order the store keeps them, once each: a page that holds a message
@@ -9,7 +8,7 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 struct ConversationModelOrderingTests {
     /// A conversation whose "m1" and "m2" were sent at the same moment, "m1" kept first, as a store orders them.
-    func tiedHistory() -> [Message] {
+    func tiedHistory() -> [MessageRecord] {
         [
             incoming("0", id: "m0", at: 0, isRead: true),
             incoming("1", id: "m1", at: 1, isRead: true),
@@ -19,10 +18,10 @@ struct ConversationModelOrderingTests {
     }
 
     /// "m1" from ``tiedHistory()``, edited.
-    func editedTiedMessage() -> Message {
+    func editedTiedMessage() -> MessageRecord {
         var edited = tiedHistory()[1]
         edited.body.text = "Edited"
-        edited.editDate = at(500)
+        edited.isEdited = true
         return edited
     }
 
@@ -40,7 +39,7 @@ struct ConversationModelOrderingTests {
             let reading = Task { await model.loadOlderMessages() }
             #expect(await eventually { await service.heldCount(.loadPage) == 1 })
             // Reported without changing the service's history: the page brings the copy from before the edit.
-            await service.publish(.messagesSaved([editedTiedMessage()], in: chat.id))
+            await service.publish(.messagesSaved([editedTiedMessage()]))
             #expect(await eventually { model.item("m1")?.text == "Edited" })
             await service.release(.loadPage)
             await reading.value

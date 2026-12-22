@@ -1,6 +1,5 @@
 import Foundation
 import NamusKitChatUI
-import NamusKitMessaging
 import NamusKitUI
 import SwiftUI
 import Testing
@@ -12,7 +11,7 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 struct ConversationModelHistoryTests {
     /// A conversation of `count` read messages, "m0" oldest, a second apart.
-    func history(_ count: Int) -> [Message] {
+    func history(_ count: Int) -> [MessageRecord] {
         (0..<count).map { incoming("\($0)", id: "m\($0)", at: Double($0), isRead: true) }
     }
 
@@ -38,14 +37,15 @@ struct ConversationModelHistoryTests {
         await service.hold(.loadMessages)
         await service.deliver(incoming("Re", id: "r", at: 10, inReplyTo: id("older")))
         #expect(await eventually { model.item("r") != nil })
-        #expect(model.item("r")?.inReplyTo == id("older"))
+        #expect(model.item("r")?.inReplyTo == nil)
         #expect(model.item("r")?.quote == nil)
         #expect(await eventually { await service.heldCount(.loadMessages) == 1 })
         await settle()
         #expect(model.item("r")?.quote == nil)
         await service.release(.loadMessages)
-        let quote = QuoteSummary(older, author: TestPeople().author(older.author))
+        let quote = QuoteSummary(older, author: TestPeople().author(older.key.author))
         #expect(await eventually { model.item("r")?.quote == quote })
+        #expect(model.item("r")?.inReplyTo == older.key)
     }
 
     // MARK: Changes during a read
@@ -62,11 +62,11 @@ struct ConversationModelHistoryTests {
         // Reported without changing the service's history, as a store does once it has read the page.
         var edited = history(6)[3]
         edited.body.text = "Edited"
-        edited.editDate = at(500)
-        await service.publish(.messagesSaved([edited], in: chat.id))
-        await service.publish(.messagesRemoved([id("m2")], from: chat.id))
-        await service.publish(.messagesSaved([incoming("Between", id: "between", at: 2.5, isRead: true)], in: chat.id))
-        await service.publish(.messagesSaved([incoming("Too old", id: "old", at: 0.5, isRead: true)], in: chat.id))
+        edited.isEdited = true
+        await service.publish(.messagesSaved([edited]))
+        await service.publish(.messagesRemoved([key("m2")]))
+        await service.publish(.messagesSaved([incoming("Between", id: "between", at: 2.5, isRead: true)]))
+        await service.publish(.messagesSaved([incoming("Too old", id: "old", at: 0.5, isRead: true)]))
         #expect(await applyChangesSoFar(service, model))
         await service.release(.loadPage)
         await reading.value
@@ -86,11 +86,11 @@ struct ConversationModelHistoryTests {
         let reading = Task { await model.loadOlderMessages() }
         #expect(await eventually { await service.heldCount(.loadPage) == 1 })
         let reply = incoming("Re", id: "r", at: 2.5, inReplyTo: id("older"), isRead: true)
-        await service.publish(.messagesSaved([reply], in: chat.id))
+        await service.publish(.messagesSaved([reply]))
         #expect(await applyChangesSoFar(service, model))
         await service.release(.loadPage)
         await reading.value
-        let quote = QuoteSummary(older, author: TestPeople().author(older.author))
+        let quote = QuoteSummary(older, author: TestPeople().author(older.key.author))
         #expect(await eventually { model.item("r")?.quote == quote })
     }
 
@@ -105,8 +105,8 @@ struct ConversationModelHistoryTests {
         #expect(await eventually { await service.heldCount(.loadMessages) == 1 })
         var edited = older
         edited.body.text = "Edited way back"
-        edited.editDate = at(500)
-        await service.publish(.messagesSaved([edited], in: chat.id))
+        edited.isEdited = true
+        await service.publish(.messagesSaved([edited]))
         #expect(await applyChangesSoFar(service, model))
         await service.release(.loadMessages)
         #expect(await eventually {
@@ -124,11 +124,11 @@ struct ConversationModelHistoryTests {
         await service.hold(.loadMessages)
         await service.deliver(incoming("Re", id: "r", at: 10, inReplyTo: id("older")))
         #expect(await eventually { await service.heldCount(.loadMessages) == 1 })
-        await service.publish(.messagesRemoved([id("older")], from: chat.id))
+        await service.publish(.messagesRemoved([key("older")]))
         #expect(await applyChangesSoFar(service, model))
         await service.release(.loadMessages)
         #expect(await eventually { model.item("r")?.quote?.content == .unavailable })
-        #expect(await model.loadOlderMessages(through: id("older")) == false)
+        #expect(await model.loadOlderMessages(through: key("older")) == false)
         #expect(await pageReads(service) == 1)
     }
 
@@ -143,12 +143,12 @@ struct ConversationModelHistoryTests {
         await model.start()
         #expect(model.hasOlderMessages)
         #expect(model.item("r")?.quote?.content == .unavailable)
-        #expect(await model.loadOlderMessages(through: id("gone")) == false)
+        #expect(await model.loadOlderMessages(through: key("gone")) == false)
         #expect(await pageReads(service) == 1)
         #expect(model.shownIDs == [id("m4"), id("r")])
     }
 
-    @Test("Jumping to a quoted message whose lookup failed reads pages until it shows")
+    @Test("Jumping to a quoted message whose lookup failed reads pages until it shows, and its reply quotes it then")
     func jumpAfterAFailedLookup() async {
         let older = incoming("Way back", id: "older", at: -5_000, isRead: true)
         let service = ScriptedConversationService(
@@ -158,8 +158,11 @@ struct ConversationModelHistoryTests {
         let model = makeModel(service, pageSize: 2)
         await model.start()
         #expect(model.item("r")?.quote?.content == .unavailable)
-        #expect(await model.loadOlderMessages(through: id("older")))
+        #expect(model.item("r")?.inReplyTo == nil)
+        #expect(await model.loadOlderMessages(through: older.key))
         #expect(model.shownIDs.first == id("older"))
+        #expect(model.item("r")?.inReplyTo == older.key)
+        #expect(model.item("r")?.quote == QuoteSummary(older, author: TestPeople().author(older.key.author)))
     }
 
     @Test("Jumping to a quoted message dated after the oldest shown, yet not among them, reads no page")
@@ -175,7 +178,7 @@ struct ConversationModelHistoryTests {
         #expect(model.shownIDs == [id("a"), id("b")])
         #expect(model.hasOlderMessages)
         #expect(model.item("b")?.quote?.content != .unavailable)
-        #expect(await model.loadOlderMessages(through: id("q")) == false)
+        #expect(await model.loadOlderMessages(through: key("q")) == false)
         #expect(await pageReads(service) == 1)
     }
 
@@ -215,7 +218,7 @@ struct ConversationModelHistoryTests {
         await settle()
         #expect(model.timeline.isEmpty)
         await model.start()
-        let quote = QuoteSummary(older, author: TestPeople().author(older.author))
+        let quote = QuoteSummary(older, author: TestPeople().author(older.key.author))
         #expect(model.item("r")?.quote == quote)
     }
 
@@ -226,15 +229,15 @@ struct ConversationModelHistoryTests {
         let model = makeModel(service)
         await model.start()
         await service.hold(.markRead)
-        let marking = Task { await model.markRead(through: id("1")) }
+        let marking = Task { await model.markRead(through: key("1")) }
         #expect(await eventually { await service.heldCount(.markRead) == 1 })
         model.stop()
         await service.release(.markRead)
         await marking.value
         await model.start()
-        await model.markRead(through: id("2"))
+        await model.markRead(through: key("2"))
         let marks = await service.calls.filter { if case .markRead = $0 { true } else { false } }
-        #expect(marks == [.markRead(through: id("1")), .markRead(through: id("2"))])
+        #expect(marks == [.markRead(through: key("1")), .markRead(through: key("2"))])
     }
 
     @Test("A model let go stops following its conversation")

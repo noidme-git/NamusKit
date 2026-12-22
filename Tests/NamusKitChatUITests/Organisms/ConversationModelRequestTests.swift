@@ -1,6 +1,5 @@
 import Foundation
 import NamusKitChatUI
-import NamusKitMessaging
 import Testing
 
 /// A request, a conversation someone the person doesn't know started, takes no messages until it's accepted, unless
@@ -10,7 +9,7 @@ import Testing
 struct ConversationModelRequestTests {
     @Test("Nothing is sent in a request, before the person accepts it, and a failure says why")
     func requestRefusesSending() async {
-        let request = Conversation(with: asha.publicIdentity, isRequest: true)
+        let request = ConversationRecord(id: chat.id, kind: .direct, person: asha.id, isRequest: true)
         let service = ScriptedConversationService(conversation: request)
         let model = makeModel(service)
         await model.start()
@@ -25,7 +24,7 @@ struct ConversationModelRequestTests {
 
     @Test("A policy that allows answering requests sends in one")
     func requestAnswered() async {
-        let request = Conversation(with: asha.publicIdentity, isRequest: true)
+        let request = ConversationRecord(id: chat.id, kind: .direct, person: asha.id, isRequest: true)
         let service = ScriptedConversationService(conversation: request)
         let model = makeModel(service, actionPolicy: MessageActionPolicy(allowsAnsweringRequests: true))
         await model.start()
@@ -37,7 +36,7 @@ struct ConversationModelRequestTests {
 
     @Test("The composer can send once the conversation is open, and once a request is accepted")
     func canSend() async {
-        let request = Conversation(with: asha.publicIdentity, isRequest: true)
+        let request = ConversationRecord(id: chat.id, kind: .direct, person: asha.id, isRequest: true)
         let service = ScriptedConversationService(conversation: request)
         let model = makeModel(service)
         #expect(!model.canSend)

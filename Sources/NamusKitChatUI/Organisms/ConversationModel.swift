@@ -1,12 +1,10 @@
 import Foundation
 import NamusKitCore
-import NamusKitIdentity
-import NamusKitMessaging
 import NamusKitUI
 import Observation
 
 /// The brain of a conversation screen: its timeline of messages, its composer, who's typing, and every action people
-/// take on its messages, over a ``ConversationService`` such as NamusKitMessaging's.
+/// take on its messages, over the app's ``ConversationService``, in the app's own identifiers.
 ///
 /// The model draws nothing. It turns the conversation's messages into plain values for NamusKitUI's conversation
 /// views (a ``TimelineItem`` for each message, day and unread line, with the bubble's ``MessageItem``) and carries out
@@ -31,8 +29,8 @@ import Observation
 /// ```swift
 /// @State private var model = ConversationModel(
 ///     conversationID: chat.id,
-///     service: MessengerConversationService(messenger: messenger, store: store),
-///     people: People(you: identity.fingerprint, contacts: contacts),
+///     service: conversations,
+///     people: People(you: me, names: names),
 ///     log: log
 /// )
 ///
@@ -65,10 +63,10 @@ public final class ConversationModel {
     }
 
     /// The conversation the model shows.
-    public let conversationID: Conversation.ID
+    public let conversationID: ConversationRecord.ID
     /// The conversation as the store holds it, kept current while the model follows it; nil until it's read, and once
     /// it's removed.
-    public internal(set) var conversation: Conversation?
+    public internal(set) var conversation: ConversationRecord?
     /// Where the model is in opening the conversation.
     public internal(set) var phase: Phase = .idle
     /// The items to show, oldest first: each message, each day's start, and the unread line.
@@ -121,16 +119,16 @@ public final class ConversationModel {
     // MARK: State behind the timeline
 
     /// The messages shown, oldest first, at most one with each identifier.
-    @ObservationIgnored var messages: [Message] = []
+    @ObservationIgnored var messages: [MessageRecord] = []
     /// Messages replies quote that are older than those shown, by identifier.
-    @ObservationIgnored var quotedMessages: [Message.ID: Message] = [:]
+    @ObservationIgnored var quotedMessages: [MessageRecord.ID: MessageRecord] = [:]
     /// Quoted messages being looked up now: their replies show no quote yet.
-    @ObservationIgnored var pendingQuotes: Set<Message.ID> = []
+    @ObservationIgnored var pendingQuotes: Set<MessageRecord.ID> = []
     /// Quoted messages looked up and not in the conversation, or removed since: no page reaches them, and they aren't
     /// looked up again.
-    @ObservationIgnored var missingQuotes: Set<Message.ID> = []
+    @ObservationIgnored var missingQuotes: Set<MessageRecord.ID> = []
     /// Quoted messages whose lookup failed: they aren't looked up again, but a page may still reach them.
-    @ObservationIgnored var failedQuoteLookups: Set<Message.ID> = []
+    @ObservationIgnored var failedQuoteLookups: Set<MessageRecord.ID> = []
     /// Changes to messages beyond those shown that came while older history was being read, for what the read
     /// brings.
     @ObservationIgnored var heldChanges = HeldChanges()
@@ -140,12 +138,12 @@ public final class ConversationModel {
     @ObservationIgnored var unreadDivider: UnreadDivider?
     /// The draft as it was before editing began, to give back when the edit ends.
     @ObservationIgnored var draftBeforeEditing: String?
-    /// When each person composing stops showing, by their fingerprint, as the stopwatch reads.
-    @ObservationIgnored var composingDeadlines: [Fingerprint: Duration] = [:]
+    /// When each person composing stops showing, as the stopwatch reads.
+    @ObservationIgnored var composingDeadlines: [PersonID: Duration] = [:]
     /// Whether a read mark is on its way to the service.
     @ObservationIgnored var isMarkingRead = false
     /// The message to mark read through once the read mark on its way is done.
-    @ObservationIgnored var nextReadTarget: Message.ID?
+    @ObservationIgnored var nextReadTarget: MessageRecord.Key?
     /// Counts starts and stops, so work begun before the latest one drops its result.
     @ObservationIgnored var session = 0
 
@@ -181,7 +179,7 @@ public final class ConversationModel {
     ///   - now: The clock the edit and deletion windows are measured by.
     ///   - log: Where the model writes what it does, under "chat-ui.conversation".
     public init(
-        conversationID: Conversation.ID,
+        conversationID: ConversationRecord.ID,
         service: some ConversationService,
         people: some PeopleDirectory,
         media: (any MediaDirectory)? = nil,
@@ -310,16 +308,21 @@ public final class ConversationModel {
 
     // MARK: Helpers
 
-    /// The message shown with `id`, or nil.
-    public func message(_ id: Message.ID) -> Message? {
-        messages.first { $0.id == id }
+    /// The message shown with `key`, or nil.
+    public func message(_ key: MessageRecord.Key) -> MessageRecord? {
+        messages.first { $0.key == key }
+    }
+
+    /// The message shown with identifier `id`, whoever wrote it, or nil: what a reply naming `id` quotes.
+    func shownMessage(withID id: MessageRecord.ID) -> MessageRecord? {
+        messages.first { $0.key.id == id }
     }
 
     /// `page` with each identifier once, the first copy kept, as the store keeps the first a second author's copy
     /// doesn't replace.
-    func deduplicated(_ page: [Message]) -> [Message] {
-        var seen: Set<Message.ID> = []
-        return page.filter { $0.conversationID == conversationID && seen.insert($0.id).inserted }
+    func deduplicated(_ page: [MessageRecord]) -> [MessageRecord] {
+        var seen: Set<MessageRecord.ID> = []
+        return page.filter { $0.key.conversationID == conversationID && seen.insert($0.key.id).inserted }
     }
 
     /// Keeps a failure for the screen to show.

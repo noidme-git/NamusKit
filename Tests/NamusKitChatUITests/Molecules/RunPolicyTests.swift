@@ -1,6 +1,5 @@
 import Foundation
 import NamusKitChatUI
-import NamusKitMessaging
 import Testing
 
 /// Messages run together by author, direction and day, and, when the policy says, by how long between them.

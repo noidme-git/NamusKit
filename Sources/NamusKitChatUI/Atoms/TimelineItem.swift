@@ -1,7 +1,6 @@
 import Foundation
-import NamusKitMessaging
 
-/// One item in a conversation's timeline, oldest first: a message, the start of a day, or the line above the first
+/// One item in a conversation's timeline, in history order: a message, the start of a day, or the line above the first
 /// message the person hasn't read.
 ///
 /// ```swift
@@ -25,8 +24,8 @@ public enum TimelineItem: Sendable, Equatable, Identifiable {
 
     /// What identifies an item in its timeline, stable while the item stays.
     public enum ID: Sendable, Hashable {
-        /// A message, by its identifier.
-        case message(Message.ID)
+        /// A message, by its key.
+        case message(MessageRecord.Key)
         /// A day, by its start.
         case day(Date)
         /// The unread line: a timeline has at most one.

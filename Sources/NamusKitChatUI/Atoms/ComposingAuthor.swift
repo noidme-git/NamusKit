@@ -1,4 +1,4 @@
-import NamusKitIdentity
+import NamusKitCore
 import NamusKitUI
 
 /// Someone composing something in the conversation now, as its typing indicator and title show them.
@@ -12,8 +12,8 @@ public struct ComposingAuthor: Sendable, Hashable, Identifiable {
     /// What they're composing: words, a voice clip, or media.
     public var kind: Presence.Composing
 
-    /// The author's fingerprint: one person composes one thing at a time.
-    public var id: Fingerprint {
+    /// The author: one person composes one thing at a time.
+    public var id: PersonID {
         author.id
     }
 

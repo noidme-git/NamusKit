@@ -1,48 +1,47 @@
 import Foundation
 import NamusKitCore
-import NamusKitMessaging
 
 extension ConversationModel {
     // MARK: What a message allows
 
-    /// The actions the message with `id` allows now, in the order its menu lists them; none for a message the
+    /// The actions the message with `key` allows now, in the order its menu lists them; none for a message the
     /// timeline doesn't show.
     ///
     /// A query a screen asks as it builds a menu, so it writes nothing to the log; an action that's taken, or turned
     /// down, is logged then.
-    public func actions(for id: Message.ID) -> [MessageAction] {
-        guard let message = message(id), let conversation else { return [] }
+    public func actions(for key: MessageRecord.Key) -> [MessageAction] {
+        guard let message = message(key), let conversation else { return [] }
         return actionPolicy.actions(for: message, in: conversation, at: now())
     }
 
     // MARK: Composing
 
-    /// Starts a reply to the message with `id`: the composer quotes it, and ``send()`` sends the draft as its reply.
+    /// Starts a reply to the message with `key`: the composer quotes it, and ``send()`` sends the draft as its reply.
     ///
     /// An edit under way ends first, giving back the draft from before it.
-    public func startReply(to id: Message.ID) {
-        guard let message = allowedMessage(id, for: .reply) else { return }
+    public func startReply(to key: MessageRecord.Key) {
+        guard let message = allowedMessage(key, for: .reply) else { return }
         if case .edit = composerMode {
             endReplyOrEdit()
         }
-        composerMode = .reply(id, quote: composerQuote(of: message))
-        log.info("Replying to \(redacted: id)")
+        composerMode = .reply(key, quote: composerQuote(of: message))
+        log.info("Replying to \(redacted: key)")
     }
 
-    /// Starts editing the message with `id`, which the person sent: the draft becomes its words, the composer quotes
-    /// it, and ``send()`` saves the new words.
+    /// Starts editing the message with `key`, which the person sent: the draft becomes its words, the composer
+    /// quotes it, and ``send()`` saves the new words.
     ///
     /// The draft from before is kept, and given back when the edit ends.
-    public func startEditing(_ id: Message.ID) {
-        guard let message = allowedMessage(id, for: .edit) else { return }
+    public func startEditing(_ key: MessageRecord.Key) {
+        guard let message = allowedMessage(key, for: .edit) else { return }
         if case .edit = composerMode {
             // Moving from one edit to another keeps the draft from before the first.
         } else {
             draftBeforeEditing = draft
         }
         draft = message.body.text
-        composerMode = .edit(id, quote: composerQuote(of: message))
-        log.info("Editing \(redacted: id)")
+        composerMode = .edit(key, quote: composerQuote(of: message))
+        log.info("Editing \(redacted: key)")
     }
 
     /// Ends a reply or an edit without sending: an edit gives back the draft from before it.
@@ -50,12 +49,12 @@ extension ConversationModel {
         switch composerMode {
         case .newMessage:
             log.debug("Neither replying nor editing: nothing to cancel")
-        case .reply(let id, _):
+        case .reply(let key, _):
             endReplyOrEdit()
-            log.info("Cancelled the reply to \(redacted: id)")
-        case .edit(let id, _):
+            log.info("Cancelled the reply to \(redacted: key)")
+        case .edit(let key, _):
             endReplyOrEdit()
-            log.info("Cancelled editing \(redacted: id)")
+            log.info("Cancelled editing \(redacted: key)")
         }
     }
 
@@ -88,10 +87,11 @@ extension ConversationModel {
     /// unread line goes once the person sends. If the edit is turned down, as when its window closed while the person
     /// typed, the composer keeps the new words and goes on editing, with a ``failure``.
     public func send() async {
-        if case .edit(let id, _) = composerMode {
-            await saveEdit(of: id)
+        if case .edit(let key, _) = composerMode {
+            await saveEdit(of: key)
         } else {
-            await send(Message.Body(text: draft.trimmingCharacters(in: .whitespacesAndNewlines)), fromDraft: true)
+            let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+            await send(MessageRecord.Body(text: text), fromDraft: true)
         }
     }
 
@@ -101,13 +101,14 @@ extension ConversationModel {
     /// - Parameters:
     ///   - attachments: The files, by reference: the app keeps the files themselves.
     ///   - caption: Words to send with them; none by default.
-    public func send(_ attachments: [Message.Attachment], caption: String = "") async {
-        let body = Message.Body(text: caption.trimmingCharacters(in: .whitespacesAndNewlines), attachments: attachments)
+    public func send(_ attachments: [MessageRecord.Attachment], caption: String = "") async {
+        let text = caption.trimmingCharacters(in: .whitespacesAndNewlines)
+        let body = MessageRecord.Body(text: text, attachments: attachments)
         await send(body, fromDraft: false)
     }
 
     /// Sends `body`, emptying the draft when it came from it.
-    private func send(_ body: Message.Body, fromDraft: Bool) async {
+    private func send(_ body: MessageRecord.Body, fromDraft: Bool) async {
         guard phase == .ready, let conversation else {
             log.warning("Not open: nothing sent")
             return
@@ -122,9 +123,9 @@ extension ConversationModel {
             return
         }
         let mode = composerMode
-        var replyTo: Message.ID?
-        if case .reply(let id, _) = mode {
-            replyTo = id
+        var replyTo: MessageRecord.Key?
+        if case .reply(let key, _) = mode {
+            replyTo = key
             composerMode = .newMessage
         }
         if fromDraft {
@@ -135,9 +136,9 @@ extension ConversationModel {
             rebuildTimeline()
         }
         do {
-            let sent = try await service.send(body, in: conversationID, inReplyTo: replyTo)
+            let sent = try await service.send(body, in: conversationID, inReplyTo: replyTo?.id)
             log.info("""
-                Sent \(redacted: sent.id) in \(redacted: conversationID): \(body.attachments.count) attachments, a \
+                Sent \(redacted: sent.key) in \(redacted: conversationID): \(body.attachments.count) attachments, a \
                 reply \(replyTo != nil)
                 """)
         } catch {
@@ -152,31 +153,31 @@ extension ConversationModel {
         }
     }
 
-    /// Saves the draft as the new words of the message with `id`.
-    private func saveEdit(of id: Message.ID) async {
+    /// Saves the draft as the new words of the message with `key`.
+    private func saveEdit(of key: MessageRecord.Key) async {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else {
-            log.warning("The new words of \(redacted: id) are empty: the edit isn't saved")
+            log.warning("The new words of \(redacted: key) are empty: the edit isn't saved")
             return
         }
-        guard let original = allowedMessage(id, for: .edit, operation: .edit) else {
+        guard let original = allowedMessage(key, for: .edit, operation: .edit) else {
             // Still editing, so the new words stay in the composer; cancelling gives back the draft from before.
             return
         }
         endReplyOrEdit()
         guard text != original.body.text else {
-            log.debug("The words of \(redacted: id) didn't change: nothing to save")
+            log.debug("The words of \(redacted: key) didn't change: nothing to save")
             return
         }
         do {
-            try await service.edit(id, text: text)
-            log.info("Saved the new words of \(redacted: id)")
+            try await service.edit(key, text: text)
+            log.info("Saved the new words of \(redacted: key)")
         } catch {
-            log.error("Couldn't save the new words of \(redacted: id): \(error)")
-            if composerMode == .newMessage, let current = message(id) {
+            log.error("Couldn't save the new words of \(redacted: key): \(error)")
+            if composerMode == .newMessage, let current = message(key) {
                 draftBeforeEditing = draft
                 draft = text
-                composerMode = .edit(id, quote: composerQuote(of: current))
+                composerMode = .edit(key, quote: composerQuote(of: current))
             }
             report(.edit, error)
         }
@@ -184,84 +185,84 @@ extension ConversationModel {
 
     // MARK: Acting on messages
 
-    /// Reacts to the message with `id` with `emoji`, or takes the person's reaction back for nil.
+    /// Reacts to the message with `key` with `emoji`, or takes the person's reaction back for nil.
     ///
     /// Reacting with the emoji the person gave already takes it back, as tapping it again in a picker does.
-    public func react(to id: Message.ID, with emoji: String?) async {
-        guard let message = allowedMessage(id, for: .react, operation: .react) else { return }
+    public func react(to key: MessageRecord.Key, with emoji: String?) async {
+        guard let message = allowedMessage(key, for: .react, operation: .react) else { return }
         let yours = message.reactions.first { $0.author == people.you }?.emoji
         let chosen = emoji == yours ? nil : emoji
         guard chosen != yours else {
-            log.debug("No reaction to \(redacted: id) to take back")
+            log.debug("No reaction to \(redacted: key) to take back")
             return
         }
         do {
-            try await service.react(to: id, with: chosen)
-            log.info("\(public: chosen == nil ? "Took back the reaction to" : "Reacted to") \(redacted: id)")
+            try await service.react(to: key, with: chosen)
+            log.info("\(public: chosen == nil ? "Took back the reaction to" : "Reacted to") \(redacted: key)")
         } catch {
-            log.error("Couldn't react to \(redacted: id): \(error)")
+            log.error("Couldn't react to \(redacted: key): \(error)")
             report(.react, error)
         }
     }
 
-    /// Sends the message with `id` again to those it failed to reach.
-    public func resend(_ id: Message.ID) async {
-        guard allowedMessage(id, for: .resend, operation: .resend) != nil else { return }
+    /// Sends the message with `key` again to those it failed to reach.
+    public func resend(_ key: MessageRecord.Key) async {
+        guard allowedMessage(key, for: .resend, operation: .resend) != nil else { return }
         do {
-            try await service.resend(id)
-            log.info("Sending \(redacted: id) again")
+            try await service.resend(key)
+            log.info("Sending \(redacted: key) again")
         } catch {
-            log.error("Couldn't send \(redacted: id) again: \(error)")
+            log.error("Couldn't send \(redacted: key) again: \(error)")
             report(.resend, error)
         }
     }
 
-    /// Deletes the message with `id`, which the person sent, for everyone: it stays as a placeholder.
-    public func delete(_ id: Message.ID) async {
-        guard allowedMessage(id, for: .delete, operation: .delete) != nil else { return }
+    /// Deletes the message with `key`, which the person sent, for everyone: it stays as a placeholder.
+    public func delete(_ key: MessageRecord.Key) async {
+        guard allowedMessage(key, for: .delete, operation: .delete) != nil else { return }
         do {
-            try await service.delete(id)
-            log.info("Deleted \(redacted: id) for everyone")
+            try await service.delete(key)
+            log.info("Deleted \(redacted: key) for everyone")
         } catch {
-            log.error("Couldn't delete \(redacted: id) for everyone: \(error)")
+            log.error("Couldn't delete \(redacted: key) for everyone: \(error)")
             report(.delete, error)
         }
     }
 
-    /// Removes the message with `id` from this device alone; others keep their copies.
-    public func remove(_ id: Message.ID) async {
-        guard allowedMessage(id, for: .remove, operation: .remove) != nil else { return }
+    /// Removes the message with `key` from this device alone; others keep their copies.
+    public func remove(_ key: MessageRecord.Key) async {
+        guard allowedMessage(key, for: .remove, operation: .remove) != nil else { return }
         do {
-            try await service.removeMessage(id)
-            log.info("Removed \(redacted: id) from this device")
+            try await service.removeMessage(key)
+            log.info("Removed \(redacted: key) from this device")
         } catch {
-            log.error("Couldn't remove \(redacted: id) from this device: \(error)")
+            log.error("Couldn't remove \(redacted: key) from this device: \(error)")
             report(.remove, error)
         }
     }
 
-    /// The message shown with `id` when the policy allows `action` on it now; otherwise nil, after a warning, and,
+    /// The message shown with `key` when the policy allows `action` on it now; otherwise nil, after a warning, and,
     /// for an `operation` the person was told would happen, a ``ConversationError`` failure: `messageNotShown` for a
     /// message no longer shown, and `notAllowed(action)` for one that doesn't allow it, as when its edit window closed
     /// while the menu was open.
     private func allowedMessage(
-        _ id: Message.ID,
+        _ key: MessageRecord.Key,
         for action: MessageAction,
         operation: ConversationFailure.Operation? = nil
-    ) -> Message? {
+    ) -> MessageRecord? {
         guard phase == .ready, let conversation else {
-            log.warning("Message \(redacted: id): turned down \(public: action.logName), the conversation isn't open")
+            log.warning("Message \(redacted: key): turned down \(public: action.logName), the conversation isn't open")
             return nil
         }
-        guard let message = message(id) else {
-            log.warning("Message \(redacted: id): turned down \(public: action.logName), it isn't shown")
+        guard let message = message(key) else {
+            log.warning("Message \(redacted: key): turned down \(public: action.logName), it isn't shown")
             if let operation {
                 report(operation, ConversationError.messageNotShown)
             }
             return nil
         }
         guard actionPolicy.allows(action, for: message, in: conversation, at: now()) else {
-            log.warning("Message \(redacted: id): turned down \(public: action.logName), it doesn't allow it now")
+            log.warning("Message \(redacted: key): turned down \(public: action.logName), it doesn't allow it now")
             if let operation {
                 report(operation, ConversationError.notAllowed(action))
             }

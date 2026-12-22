@@ -1,14 +1,11 @@
 import Foundation
 import NamusKitChatUI
-import NamusKitIdentity
+import NamusKitCore
 import NamusKitMedia
-import NamusKitMessaging
-import NamusKitSync
-import NamusKitTesting
 import NamusKitUI
 
-// Fixtures every level's tests share: people with fixed keys, their conversations, messages made in one line, and
-// directories that name them.
+// Fixtures every level's tests share: people known by the app's own identifiers, their conversations, messages made
+// in one line, and directories that name them.
 
 /// The date tests start at: ManualClock's start, 1 January 2026, 00:00 UTC, a whole second.
 let startDate = Date(timeIntervalSince1970: 1_767_225_600)
@@ -25,47 +22,56 @@ let utc: Calendar = {
     return calendar
 }()
 
-/// Someone in a test, with keys worked out from their name.
+/// Someone in a test, whom the app knows by an identifier made from their name.
+///
+/// Every identifier the fixtures make holds "zebra", as every text the log tests write does, so a log that wrote one in
+/// the clear shows.
 struct TestPerson: Sendable {
     let name: String
-    let identity: Identity
+    let id: PersonID
 
     init(_ name: String) {
         self.name = name
-        identity = Identity(testSeed: name)
-    }
-
-    var fingerprint: Fingerprint {
-        identity.fingerprint
-    }
-
-    var publicIdentity: PublicIdentity {
-        identity.publicIdentity
+        id = PersonID(rawValue: "zebra-\(name)")!
     }
 
     /// How the test directory shows them.
     var author: AuthorSummary {
-        AuthorSummary(id: fingerprint, name: name)
+        AuthorSummary(id: id, name: name)
     }
 }
 
 /// The person viewing.
 let you = TestPerson("you")
-/// The person viewing's fingerprint, for directories, whose own `you` hides the person.
-let yourFingerprint = you.fingerprint
+/// The person viewing's identifier, for directories, whose own `you` hides the person.
+let yourID = you.id
 /// Someone the person talks to.
 let asha = TestPerson("asha")
 /// A second person, in groups.
 let ravi = TestPerson("ravi")
 
+/// A conversation identifier a test writes out.
+func conversationID(_ text: String) -> ConversationRecord.ID {
+    ConversationRecord.ID(rawValue: text)!
+}
+
 /// The conversation with Asha.
-let chat = Conversation(with: asha.publicIdentity)
+let chat = ConversationRecord(id: conversationID("zebra-chat"), kind: .direct, person: asha.id)
 /// A group with Asha and Ravi.
-let team = Conversation(group: "team", participants: [asha.publicIdentity, ravi.publicIdentity])
+let team = ConversationRecord(id: conversationID("zebra-team"), kind: .group, title: "team")
 
 /// A message identifier a test writes out.
-func id(_ text: String) -> Message.ID {
-    Message.ID(rawValue: text)!
+func id(_ text: String) -> MessageRecord.ID {
+    MessageRecord.ID(rawValue: text)!
+}
+
+/// The key of the message with identifier `text` that `person` wrote in `conversation`.
+func key(
+    _ text: String,
+    from person: TestPerson = asha,
+    in conversation: ConversationRecord.ID = chat.id
+) -> MessageRecord.Key {
+    MessageRecord.Key(conversationID: conversation, author: person.id, id: id(text))
 }
 
 /// A message from `person`, unread by default.
@@ -73,21 +79,19 @@ func incoming(
     _ text: String,
     id identifier: String = UUID().uuidString,
     from person: TestPerson = asha,
-    in conversation: Conversation.ID = chat.id,
+    in conversation: ConversationRecord.ID = chat.id,
     at seconds: TimeInterval = 0,
-    attachments: [Message.Attachment] = [],
-    inReplyTo: Message.ID? = nil,
+    attachments: [MessageRecord.Attachment] = [],
+    inReplyTo: MessageRecord.ID? = nil,
     isRead: Bool = false,
     isDeleted: Bool = false,
-    reactions: [Reaction] = []
-) -> Message {
-    Message(
-        id: id(identifier),
-        conversationID: conversation,
-        author: person.fingerprint,
+    reactions: [MessageRecord.Reaction] = []
+) -> MessageRecord {
+    MessageRecord(
+        key: key(identifier, from: person, in: conversation),
         direction: .incoming,
         sentDate: at(seconds),
-        body: Message.Body(text: text, attachments: attachments),
+        body: MessageRecord.Body(text: text, attachments: attachments),
         inReplyTo: inReplyTo,
         isDeleted: isDeleted,
         reactions: reactions,
@@ -95,49 +99,47 @@ func incoming(
     )
 }
 
-/// A message the person sent, in `state` for every participant of `conversation`.
+/// A message the person sent in `conversation`, as far as `status` says it got.
 func outgoing(
     _ text: String,
     id identifier: String = UUID().uuidString,
-    in conversation: Conversation = chat,
+    in conversation: ConversationRecord = chat,
     at seconds: TimeInterval = 0,
-    state: DeliveryState = .accepted,
-    attachments: [Message.Attachment] = [],
-    inReplyTo: Message.ID? = nil,
-    editedAt edit: TimeInterval? = nil,
+    status: DeliveryStatus = .sent,
+    attachments: [MessageRecord.Attachment] = [],
+    inReplyTo: MessageRecord.ID? = nil,
+    isEdited: Bool = false,
     isDeleted: Bool = false,
-    reactions: [Reaction] = []
-) -> Message {
-    Message(
-        id: id(identifier),
-        conversationID: conversation.id,
-        author: you.fingerprint,
+    reactions: [MessageRecord.Reaction] = []
+) -> MessageRecord {
+    MessageRecord(
+        key: key(identifier, from: you, in: conversation.id),
         direction: .outgoing,
         sentDate: at(seconds),
-        body: Message.Body(text: text, attachments: attachments),
+        body: MessageRecord.Body(text: text, attachments: attachments),
         inReplyTo: inReplyTo,
-        editDate: edit.map(at),
+        isEdited: isEdited,
         isDeleted: isDeleted,
         reactions: reactions,
-        deliveryStates: Dictionary(uniqueKeysWithValues: conversation.participants.map { ($0.fingerprint, state) })
+        status: status
     )
 }
 
 /// A reaction from `person`.
-func reaction(_ emoji: String, by person: TestPerson, at seconds: TimeInterval = 0) -> Reaction {
-    Reaction(author: person.fingerprint, emoji: emoji, date: at(seconds))
+func reaction(_ emoji: String, by person: TestPerson, at seconds: TimeInterval = 0) -> MessageRecord.Reaction {
+    MessageRecord.Reaction(author: person.id, emoji: emoji, date: at(seconds))
 }
 
 /// Names the test's people, and someone else as "Someone".
 struct TestPeople: PeopleDirectory {
-    var you = yourFingerprint
-    var names: [Fingerprint: String] = [
-        yourFingerprint: "you",
-        asha.fingerprint: asha.name,
-        ravi.fingerprint: ravi.name
+    var you = yourID
+    var names: [PersonID: String] = [
+        yourID: "you",
+        asha.id: asha.name,
+        ravi.id: ravi.name
     ]
 
-    func author(_ person: Fingerprint) -> AuthorSummary {
+    func author(_ person: PersonID) -> AuthorSummary {
         AuthorSummary(id: person, name: names[person] ?? "Someone")
     }
 }
@@ -146,7 +148,7 @@ struct TestPeople: PeopleDirectory {
 struct TestMedia: MediaDirectory {
     var descriptors: [String: MediaDescriptor]
 
-    func descriptor(for attachment: Message.Attachment) -> MediaDescriptor? {
+    func descriptor(for attachment: MessageRecord.Attachment) -> MediaDescriptor? {
         descriptors[attachment.reference]
     }
 }

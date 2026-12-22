@@ -1,5 +1,4 @@
 import Foundation
-import NamusKitMessaging
 import Testing
 @testable import NamusKitChatUI
 
@@ -14,9 +13,9 @@ struct HeldChangesTests {
         var edited = page[1]
         edited.body.text = "Edited"
         held.save(edited)
-        held.remove([id("p2")])
+        held.remove([key("p2")])
         let result = held.applied(to: page, excluding: [], reachesStart: false)
-        #expect(result.map(\.id) == [id("p0"), id("p1")])
+        #expect(result.map(\.key.id) == [id("p0"), id("p1")])
         #expect(result[1].body.text == "Edited")
         #expect(held.count == 2)
     }
@@ -24,15 +23,15 @@ struct HeldChangesTests {
     @Test("The latest change wins: a save after a removal brings a message back, a removal after a save takes it out")
     func latestWins() {
         var held = HeldChanges()
-        held.remove([id("p0")])
+        held.remove([key("p0")])
         held.save(page[0])
         held.save(page[1])
-        held.remove([id("p1")])
+        held.remove([key("p1")])
         #expect(!held.isRemoved(id("p0")))
         #expect(held.latest(id("p0")) == page[0])
         #expect(held.isRemoved(id("p1")))
         #expect(held.latest(id("p1")) == nil)
-        #expect(held.applied(to: page, excluding: [], reachesStart: false).map(\.id) == [id("p0"), id("p2")])
+        #expect(held.applied(to: page, excluding: [], reachesStart: false).map(\.key.id) == [id("p0"), id("p2")])
     }
 
     @Test("Another author's message with a read message's identifier doesn't replace it")
@@ -49,7 +48,7 @@ struct HeldChangesTests {
         held.save(incoming("Same moment", id: "same", at: 100))
         held.save(incoming("Too old", id: "old", at: 50))
         let result = held.applied(to: page, excluding: [], reachesStart: false)
-        #expect(result.map(\.id) == [id("p0"), id("same"), id("p1"), id("between"), id("p2")])
+        #expect(result.map(\.key.id) == [id("p0"), id("same"), id("p1"), id("between"), id("p2")])
     }
 
     @Test("Once the page reaches the conversation's start, an older arrival shows at the top")
@@ -57,7 +56,7 @@ struct HeldChangesTests {
         var held = HeldChanges()
         held.save(incoming("Too old", id: "old", at: 50))
         let result = held.applied(to: page, excluding: [], reachesStart: true)
-        #expect(result.first?.id == id("old"))
+        #expect(result.first?.key.id == id("old"))
     }
 
     @Test("A message shown already isn't added again")
@@ -74,7 +73,7 @@ struct HeldChangesTests {
         edited.body.text = "Edited"
         held.save(edited)
         let result = held.applied(to: page, excluding: [id("p1")], reachesStart: false)
-        #expect(result.map(\.id) == [id("p0"), id("p2")])
+        #expect(result.map(\.key.id) == [id("p0"), id("p2")])
     }
 
     @Test("An empty page adds arrivals only when it reaches the start")
@@ -82,6 +81,6 @@ struct HeldChangesTests {
         var held = HeldChanges()
         held.save(incoming("Late", id: "late", at: 5))
         #expect(held.applied(to: [], excluding: [], reachesStart: false).isEmpty)
-        #expect(held.applied(to: [], excluding: [], reachesStart: true).map(\.id) == [id("late")])
+        #expect(held.applied(to: [], excluding: [], reachesStart: true).map(\.key.id) == [id("late")])
     }
 }

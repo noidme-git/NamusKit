@@ -1,5 +1,4 @@
 import Foundation
-import NamusKitMessaging
 
 /// When messages from one author run together, so their bubbles join: a tail on the run's first message, and tighter
 /// corners inside it.
@@ -29,8 +28,8 @@ public struct RunPolicy: Sendable, Hashable {
     ///   - previous: The message just before.
     ///   - next: The message that may continue its run.
     ///   - calendar: The calendar whose days break runs.
-    public func continues(_ previous: Message, with next: Message, in calendar: Calendar) -> Bool {
-        guard previous.author == next.author,
+    public func continues(_ previous: MessageRecord, with next: MessageRecord, in calendar: Calendar) -> Bool {
+        guard previous.key.author == next.key.author,
               previous.direction == next.direction,
               calendar.isDate(previous.sentDate, inSameDayAs: next.sentDate)
         else { return false }
