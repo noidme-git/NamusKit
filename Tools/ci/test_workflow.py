@@ -12,6 +12,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
 
+# A key as the workflow writes one: a plain word, then a colon and a space or the line's end. A key in quotes, a flow
+# style mapping, an anchor or an alias isn't one.
+KEY = re.compile(r"([A-Za-z_][\w-]*):(?:\s|$)")
+
 
 def indentation(line: str) -> int:
     return len(line) - len(line.lstrip(" "))
@@ -23,29 +27,36 @@ def meaningful(lines: list[str]) -> list[str]:
 
 
 def mapping(lines: list[str]) -> dict[str, list[str]]:
-    """A block style mapping: each key at the block's own indentation, with its own line and the lines beneath it."""
+    """A block style mapping: each key at the block's own indentation, with its own line and the lines beneath it.
+    A line that is neither, or a key given twice, is refused with a ValueError, never passed over."""
     lines = meaningful(lines)
     margin = min((indentation(line) for line in lines), default=0)
     found: dict[str, list[str]] = {}
+    entry: list[str] = []
     for line in lines:
-        if indentation(line) == margin:
-            key = line.strip().split(":", 1)[0]
-            found[key] = [line]
-        elif found:
-            found[key].append(line)
+        key = KEY.match(line.strip())
+        if indentation(line) == margin and key and key.group(1) not in found:
+            entry = found[key.group(1)] = [line]
+        elif indentation(line) > margin and entry:
+            entry.append(line)
+        else:
+            raise ValueError(f"not a block style mapping's key: {line.strip()}")
     return found
 
 
 def sequence(lines: list[str]) -> list[list[str]]:
-    """A block style sequence's items, each as the lines of a mapping, its dash turned to a space."""
+    """A block style sequence's items, each as the lines of a mapping, its dash turned to a space. A line that is
+    neither an item's first nor beneath one is refused with a ValueError, never passed over."""
     lines = meaningful(lines)
     margin = min((indentation(line) for line in lines), default=0)
     items: list[list[str]] = []
     for line in lines:
         if indentation(line) == margin and line.lstrip().startswith("- "):
             items.append([line.replace("- ", "  ", 1)])
-        elif items:
+        elif indentation(line) > margin and items:
             items[-1].append(line)
+        else:
+            raise ValueError(f"not a block style sequence's item: {line.strip()}")
     return items
 
 
@@ -88,6 +99,32 @@ class Workflow:
 
     def commands(self, job: str) -> list[str]:
         return [command for step in self.steps(job) for command in script(step)]
+
+
+class ReaderTests(unittest.TestCase):
+    """The checks read the workflow in the block style it's written in. A step written another way is refused, so no
+    check passes over its action or its commands, or misreads them."""
+
+    @staticmethod
+    def workflow(step: str) -> Workflow:
+        """A workflow whose one job has `step` as its one step."""
+        lines = "".join(f"      {line}\n" for line in step.splitlines())
+        return Workflow(f"jobs:\n  build:\n    steps:\n{lines}")
+
+    def test_a_step_in_block_style_is_read(self):
+        steps = self.workflow("- name: Build\n  uses: someone/action@main").steps("build")
+        self.assertEqual([value(step.get("uses")) for step in steps], ["someone/action@main"])
+
+    def test_a_step_written_another_way_is_refused(self):
+        for step in [
+            "- { uses: someone/action@main }",
+            '- "uses": someone/action@main',
+            "-\n  uses: someone/action@main",
+            "- *build",
+            "- uses: someone/action@main\n  uses: actions/checkout@v7",
+        ]:
+            with self.subTest(step=step), self.assertRaises(ValueError):
+                self.workflow(step).steps("build")
 
 
 class WorkflowTestCase(unittest.TestCase):
@@ -153,9 +190,14 @@ class SafetyTests(WorkflowTestCase):
                     self.assertEqual(value(beneath(step["with"]).get("persist-credentials")), "false", name)
 
     def test_every_action_is_pinned_to_a_commit_with_its_tag_beside_it(self):
-        uses = re.findall(r"^\s*(?:- )?uses:\s*(.*)$", self.workflow.text, re.MULTILINE)
-        self.assertTrue(uses)
-        for action in uses:
+        actions = [
+            step["uses"][0].split(":", 1)[1].strip()
+            for name in self.workflow.jobs
+            for step in self.workflow.steps(name)
+            if "uses" in step
+        ]
+        self.assertTrue(actions)
+        for action in actions:
             self.assertRegex(action, r"^[\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+(\.\d+)*$")
 
     def test_no_command_holds_an_expression_a_pull_request_could_fill(self):
