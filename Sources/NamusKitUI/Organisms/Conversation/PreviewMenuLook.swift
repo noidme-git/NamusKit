@@ -1,10 +1,11 @@
 import NamusKitCore
 import SwiftUI
 
-/// Where a preview menu places the held item's preview, its reactions and its actions, how the item lifts, what
-/// VoiceOver hears of it, and what a choice does.
+/// Where a preview menu places the held item's preview, its reactions and its actions, how the item lifts and the
+/// menu opens, how an action looks, what VoiceOver hears of it, and what a choice does.
 ///
-/// Pure value code but ``choose(_:in:events:)``, which writes the choice to the log first.
+/// Pure value code but ``choose(_:in:events:)``, which writes the choice to the log first, and
+/// ``reactionSelection(_:chosen:)``, the reactions' binding, which closes the menu once a reaction is set.
 enum PreviewMenuLook {
     /// How a preview menu closed.
     enum DismissReason: Hashable, Sendable, CaseIterable {
