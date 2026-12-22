@@ -210,7 +210,7 @@ public final class CheckInTimer {
         reporter.onChange = { [weak self] in
             self?.reporterChanged()
         }
-        if let loaded, let unreadable = Self.unreadableStore(loaded) {
+        if let loaded, let unreadable = Self.storeError(for: loaded) {
             unreadableStore = unreadable
             log.warning("The check-ins kept from before can't be read yet: nothing changes until they can")
             return

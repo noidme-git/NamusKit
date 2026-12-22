@@ -15,7 +15,7 @@ extension CheckInTimer {
         self.saved = saved
         switch loaded {
         case .unavailable, .newerForm:
-            unreadableStore = Self.unreadableStore(loaded)
+            unreadableStore = Self.storeError(for: loaded)
             log.debug("The check-ins kept from before still can't be read")
             return
         case .nothing:
@@ -35,7 +35,7 @@ extension CheckInTimer {
     }
 
     /// The error a change is turned down with while what the timer kept is as `loaded` found it; nil once it's read.
-    static func unreadableStore(_ loaded: SavedValue<Record>.Loaded) -> SafetyError? {
+    static func storeError(for loaded: SavedValue<Record>.Loaded) -> SafetyError? {
         switch loaded {
         case .unavailable: .storeUnavailable
         case .newerForm: .storeFromNewerVersion
