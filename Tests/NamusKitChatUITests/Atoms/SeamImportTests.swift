@@ -13,8 +13,7 @@ struct SeamImportTests {
     ])
     func noFileImportsABackendKit(folder: String, target: String) throws {
         let root = PublicTypes.root.appending(path: folder).appending(path: target)
-        let backendImport = /^import (?:NamusKitMessaging|NamusKitIdentity|NamusKitContacts|NamusKitGroups|NamusKitTesting)$/
-            .anchorsMatchLineEndings()
+        let backendImport = /^import NamusKit(?:Messaging|Identity|Contacts|Groups|Testing)$/.anchorsMatchLineEndings()
         var importers: [String] = []
         for path in try FileManager.default.subpathsOfDirectory(atPath: root.path(percentEncoded: false))
         where path.hasSuffix(".swift") {
