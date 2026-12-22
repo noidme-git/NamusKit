@@ -33,6 +33,13 @@ extension ConversationModel {
         scheduleComposingExpiry()
     }
 
+    /// Shows those composing as ``people`` shows them now, in the order they started, each composing what they were.
+    func showComposingAuthorsAsPeopleDo() {
+        let shown = composingAuthors.map { ComposingAuthor(author: people.summary(of: $0.id), kind: $0.kind) }
+        guard shown != composingAuthors else { return }
+        composingAuthors = shown
+    }
+
     /// Stops showing the person with fingerprint `person` as composing.
     func endComposing(by person: Fingerprint, because reason: String) {
         let wasComposing = composingDeadlines.removeValue(forKey: person) != nil

@@ -86,12 +86,13 @@ public final class ConversationModel {
     /// The latest action that didn't happen, until ``dismissFailure()``.
     public internal(set) var failure: ConversationFailure?
 
-    /// How the app shows the conversation's people. Set a new one when a name or a picture changes: the timeline
-    /// shows it at once.
+    /// How the app shows the conversation's people. Set a new one when a name or a picture changes: the timeline, and
+    /// those composing, show it at once.
     public var people: any PeopleDirectory {
         didSet {
             rebuildTimeline()
-            log.debug("The people's names and pictures changed: the timeline shows them")
+            showComposingAuthorsAsPeopleDo()
+            log.debug("The people's names and pictures changed: the timeline and those composing show them")
         }
     }
 
