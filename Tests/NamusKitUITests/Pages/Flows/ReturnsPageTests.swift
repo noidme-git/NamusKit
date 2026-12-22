@@ -51,6 +51,19 @@ struct ReturnsPageTests {
         #expect(ReturnRequest(.review).summary.map(\.id) == ["items"])
     }
 
+    @Test("No pickup fee is charged while nothing goes back, so the refund is never less than nothing")
+    func noFeeWithoutItems() {
+        var request = ReturnRequest(.items)
+        request.reasonID = "changedMind"
+        #expect(request.fee == 0)
+        #expect(request.refund == 0)
+        #expect(request.summary.map(\.id) == ["items"])
+        request.chosen = ["p03"]
+        #expect(request.fee == ReturnRequest.pickupFee, "once an item goes back, a change of mind costs the fee")
+        request.chosen = []
+        #expect(request.refund == 0, "and unchoosing every item takes it off again")
+    }
+
     @Test("A pickup slot that's full can't be chosen, and the pickup step goes on once an open one is")
     func pickup() throws {
         var request = ReturnRequest(.pickup)

@@ -106,9 +106,10 @@ struct ReturnRequest: Equatable {
         Self.reasons.first { $0.id == reasonID }
     }
 
-    /// What the pickup costs, in rupees: the fee for a change of mind, else nothing.
+    /// What the pickup costs, in rupees: the fee for a change of mind, while something goes back; else nothing, so
+    /// the refund is never less than nothing.
     var fee: Decimal {
-        reasonID == "changedMind" ? Self.pickupFee : 0
+        reasonID == "changedMind" && !returning.isEmpty ? Self.pickupFee : 0
     }
 
     /// What comes back, in rupees: the price paid for the lines going back, less the pickup's fee.
