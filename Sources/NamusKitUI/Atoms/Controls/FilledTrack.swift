@@ -5,9 +5,10 @@ import SwiftUI
 ///
 /// It runs the width it's given. The whole track is the palette's neutral fill, and the filled part is the tone's text
 /// colour, which stands out at 3:1 or more on every surface; disabled, as `.disabled(true)` makes it, the filled part
-/// takes the kit's disabled colour. Its ends are round where the theme's controls are capsules, and it grows thicker
-/// with Dynamic Type, up to half as thick again. The filled part starts at the leading edge, so it runs from the right
-/// in right-to-left languages.
+/// takes the kit's disabled colour. Its ends are round where the theme's controls are capsules. It's 4 points thick at
+/// every density, or its tokens' thickness (``FilledTrackTokens``), the one place a track's thickness is read, so
+/// every component that draws one takes it; it grows thicker with Dynamic Type, up to half as thick again. The filled
+/// part starts at the leading edge, so it runs from the right in right-to-left languages.
 ///
 /// ```swift
 /// FilledTrack(filled: 0...volume)
@@ -39,7 +40,7 @@ struct FilledTrack: View {
     @TextScale(relativeTo: .body) private var textScale
 
     var body: some View {
-        let thickness = TrackLook.growth.scaled(TrackLook.thickness, textScale: textScale)
+        let thickness = TrackLook.thickness(theme.components.filledTrack, textScale: textScale)
         let shape = theme.corners.smallControl
         let span = TrackLook.span(filled)
         shape
@@ -64,10 +65,18 @@ struct FilledTrack: View {
 enum TrackLook {
     /// What VoiceOver hears of a track: nothing, since the slider or gauge around it is the element it reads.
     static let accessibility = ViewAccessibility.hidden
-    /// The track's thickness at the default text size: a line's weight, the same at every density.
+    /// The track's thickness at the default text size where its tokens give none: a line's weight, the same at every
+    /// density.
     static let thickness: CGFloat = 4
     /// How far the track thickens with Dynamic Type: with the text, up to half as thick again.
     static let growth = DynamicTypeGrowth.halfAgain
+
+    /// The thickness of a track with `tokens` while text is drawn at `textScale` times its default size, in whole
+    /// points: the tokens' thickness, or the standard one, never below 0, grown with the text. The density doesn't
+    /// change it.
+    static func thickness(_ tokens: FilledTrackTokens, textScale: CGFloat) -> CGFloat {
+        growth.scaled(TokenSafety.length(tokens.thickness ?? thickness), textScale: textScale)
+    }
 
     /// `filled` kept within the whole track, 0 to 1.
     static func span(_ filled: ClosedRange<Double>) -> ClosedRange<Double> {

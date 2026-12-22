@@ -30,6 +30,8 @@ extension AccessibilityCoverageTests {
             .element(CodeGroups.accessibility(of: "05217"))
         case .qrCode:
             .element(QRCodeImage.accessibility(label: Text(verbatim: "Your code"), outcome: nil, isCopyable: true))
+        case .qrCodeNotCopyable:
+            .element(QRCodeImage.accessibility(label: Text(verbatim: "Pairing code"), outcome: nil, isCopyable: false))
         case .watermark:
             .hidden(WatermarkLayout.accessibility)
         case .personColor:

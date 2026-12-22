@@ -25,11 +25,16 @@ import SwiftUI
 /// - Made of: padding of ``Spacing/xxSmall``, grown by ``DynamicTypeGrowth/withText``.
 /// - Used by: ``ListRow``, ``SectionHeader``, ``ExpandableText``, ``FactRow``, ``Countdown``, ``StepProgress``,
 ///   ``StatusTimeline``, ``PriceLabel``, ``SortMenu``, ``RatingIndicator``, ``RangeSlider``, ``ChipGroup``,
+///   ``CallRow``, ``CooldownButton``, ``CouponField``, ``FacetSection``, ``FeatureRow``, ``FileCard``, ``Footnote``,
+///   ``FormField``, ``GatedContent``, ``LinkCard``, ``MediaThumbnail``, ``NumberPad``, ``OngoingBar``, ``PersonTitle``,
+///   ``QuoteBlock``, ``ReceiptRow``, ``RingGaugeStyle``, ``RingProgressViewStyle``, ``SelectionMarkToggleStyle``,
+///   ``SharedContactCard``, ``SponsoredMark``, ``ThreadRow``, ``VerificationBadge``,
 ///   ``SearchSuggestionRow``, ``TimestampLine``, ``CallHeader``, ``ActionTile``, ``CapacityGaugeStyle``,
 ///   ``QuotaMeter``, ``PollOptionRow``, ``ScaleIndicator``, ``PlaceRow``, ``DataTable``, ``ThemePicker``,
 ///   ``ChoiceGroup``, ``PriceBreakdown``, ``SwatchPicker``, ``FilterBar``, ``OptionSearchList``, ``NotificationRow``,
 ///   ``PermissionPrompt``, ``PeoplePicker``, ``ShipmentTimeline``, ``ProductCard``, ``RequestRow``,
 ///   ``Shelf``'s and ``RailSplit``'s lines, ``FactList``,
+///   ``ActionBar``, ``SwiftUI/View/disabledReason(_:)``,
 ///   ``MatchBreakdown``, ``LocationLine``, ``DisclosureRowStyle``, ``PromotionTile``, ``DeliveryPromiseLine``,
 ///   ``RatingPicker``'s words, ``CheckedField``'s answers, ``SheetTemplate``'s header, ``ListingRow``'s
 ///   provider, ``CartRow``'s line of an order and ``LocationCard``'s words.

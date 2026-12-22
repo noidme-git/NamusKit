@@ -211,4 +211,48 @@ struct ComponentTokensTests {
             #expect(family.theme.components == Theme.Components(), "\(family)")
         }
     }
+
+    // MARK: - Sizes the density leaves alone
+
+    @Test("A watermark's, a step marker's and a track's tokens merge value by value, and are named where they differ")
+    func densityFreeTokens() {
+        let theme = Theme.Components(
+            watermark: WatermarkTokens(opacity: 0.3),
+            stepMarker: StepMarkerTokens(diameter: 28),
+            filledTrack: FilledTrackTokens(thickness: 6)
+        )
+        let part = Theme.Components(
+            watermark: WatermarkTokens(edgeBlur: 2),
+            filledTrack: FilledTrackTokens(thickness: 8)
+        )
+        let merged = theme.overridden(by: part)
+        #expect(merged.watermark == WatermarkTokens(opacity: 0.3, edgeBlur: 2))
+        #expect(merged.stepMarker == StepMarkerTokens(diameter: 28))
+        #expect(merged.filledTrack == FilledTrackTokens(thickness: 8))
+        #expect(merged.names(differingFrom: theme) == ["watermark", "filledTrack"])
+        #expect(theme.overriddenNames == ["watermark", "stepMarker", "filledTrack"])
+    }
+
+    @Test("A range slider's dragging scale merges with its other values, the nearer layer's winning")
+    func draggingScaleMerges() {
+        let theme = RangeSliderTokens(tone: .success, draggingScale: 1.2)
+        #expect(theme.overridden(by: RangeSliderTokens(draggingScale: 1.3)) == RangeSliderTokens(
+            tone: .success,
+            draggingScale: 1.3
+        ))
+        #expect(theme.overridden(by: RangeSliderTokens(showsValues: false)).draggingScale == 1.2)
+    }
+
+    @Test("A badge's least side merges with its change scale, the nearer layer's winning, named where it differs")
+    func badgeSideMerges() {
+        let theme = Theme.Components(badge: BadgeTokens(minimumSide: 20, changeScale: 1.2))
+        let merged = theme.overridden(by: Theme.Components(badge: BadgeTokens(minimumSide: 24)))
+        #expect(merged.badge == BadgeTokens(minimumSide: 24, changeScale: 1.2))
+        #expect(theme.badge.overridden(by: BadgeTokens(changeScale: 1.3)) == BadgeTokens(
+            minimumSide: 20,
+            changeScale: 1.3
+        ))
+        #expect(merged.names(differingFrom: theme) == ["badge"])
+        #expect(Theme.Components(badge: BadgeTokens(minimumSide: 24)).overriddenNames == ["badge"])
+    }
 }

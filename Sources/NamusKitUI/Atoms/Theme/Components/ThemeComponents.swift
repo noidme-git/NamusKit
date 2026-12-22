@@ -295,6 +295,14 @@ extension Theme {
         public var scanOverlay = ScanOverlayTokens()
         /// How a celebration overlay's sparkle grows.
         public var celebrationOverlay = CelebrationOverlayTokens()
+        /// How watermarks look: how opaque their text is and how far its edge blurs (``SwiftUI/View/watermark(_:)``).
+        public var watermark = WatermarkTokens()
+        /// How wide step markers are: ``StepMarker``.
+        public var stepMarker = StepMarkerTokens()
+        /// How thick the filled track is under sliders, scales, capacity gauges and page indicators' bars.
+        public var filledTrack = FilledTrackTokens()
+        /// How a bundle picker sizes its strip of photos and spaces them.
+        public var bundlePicker = BundlePickerTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

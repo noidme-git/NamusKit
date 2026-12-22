@@ -207,4 +207,45 @@ extension LogCoverageTests {
             Written(.notice, "listDismissed facet=<redacted>")
         ]
     }
+
+    /// Draws a ``BundlePicker`` titled with the app's text, whose item and suggestion are identified and named with it,
+    /// then puts the suggestion in the bundle and adds it, through the seams its rows and button call, and returns what
+    /// it writes.
+    static func driveBundlePicker(_ log: Log) -> [Written] {
+        let item = ProductSummary(
+            id: appText,
+            title: Text(verbatim: appText),
+            price: Price(amount: 1_000, currencyCode: "INR"),
+            isSponsored: false
+        )
+        let suggestion = ProductSummary(
+            id: appText + "-2",
+            title: Text(verbatim: appText),
+            price: Price(amount: 500, currencyCode: "INR"),
+            isSponsored: false
+        )
+        let chosen = HeldValue<Set<ProductSummary.ID>>([])
+        _ = Stage(
+            BundlePicker(
+                Text(verbatim: appText),
+                item: item,
+                suggestions: [suggestion],
+                chosen: chosen.binding,
+                total: Text(verbatim: appText),
+                actionTitle: Text(verbatim: appText)
+            ) {}
+            .frame(width: 360)
+            .log(log)
+        )
+        let events = BundlePickerEvents(log: log)
+        let items = [item, suggestion]
+        BundlePickerLook.toggle(suggestion.id, isOn: true, in: items, chosen: chosen.binding, events: events)
+        var work = BundlePickerWork()
+        _ = BundlePickerLook.add(
+            work: &work,
+            count: BundlePickerLook.count(of: items, chosen: chosen.value),
+            events: events
+        )
+        return [Written(.info, "toggled index=1 isOn=true"), Written(.info, "addTapped count=2")]
+    }
 }

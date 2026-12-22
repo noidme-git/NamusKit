@@ -265,6 +265,9 @@ extension AccessibilityCoverageTests {
             .element(SectionIndexLook.accessibility(title: Text(verbatim: "B")))
         case .variantPicker, .variantPickerMissing:
             .element(SwatchPickerLook.accessibility(InputSampleView.colours[0], isSelected: true, index: 0))
+        case .bundlePicker:
+            // A group named by the title, its photos hidden; a toggle a row, the item's always on; Add by its words.
+            .element(BundlePickerLook.accessibility(title: Text(verbatim: "Frequently bought together")))
         case .facetSection:
             .element(SectionHeaderLook.titleAccessibility)
         case .facetSectionRange:

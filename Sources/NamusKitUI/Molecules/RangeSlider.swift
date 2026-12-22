@@ -225,6 +225,7 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
                         RangeSliderThumbView(
                             thumb: thumb,
                             isDragging: drag?.thumb == thumb,
+                            draggingScale: metrics.draggingScale,
                             accessibility: RangeSliderLook.thumbAccessibility(
                                 thumb,
                                 title: title,
@@ -329,7 +330,7 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
     }
 }
 
-/// A slider's track tone, values and spacing where it's drawn: its tokens over the theme's.
+/// A slider's track tone, values, spacing and dragging scale where it's drawn: its tokens over the theme's.
 struct RangeSliderMetrics: Hashable {
     /// The tone of the filled track.
     let tone: Tone
@@ -337,13 +338,18 @@ struct RangeSliderMetrics: Hashable {
     let showsValues: Bool
     /// The space between the values and the track.
     let spacing: CGFloat
+    /// How large a thumb grows while it's dragged, as a scale of its size: at least 1, so it never shrinks.
+    let draggingScale: CGFloat
 
     /// The metrics of a slider with `tokens` in `theme`; a part of another control (`isPart`) never shows its title
-    /// and values, which the control shows its own way.
+    /// and values, which the control shows its own way. The dragging scale is a ratio, so the density doesn't touch it;
+    /// one below 1, or not a finite number, leaves the thumb its own size.
     init(_ tokens: RangeSliderTokens, in theme: ResolvedTheme, isPart: Bool = false) {
         tone = tokens.tone ?? .accent
         showsValues = !isPart && (tokens.showsValues ?? true)
         spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.small)
+        let scale = tokens.draggingScale ?? SliderMetrics.draggingScale
+        draggingScale = scale.isFinite ? max(scale, 1) : 1
     }
 }
 

@@ -285,18 +285,9 @@ extension DocumentationTests {
         let uses = ComponentUses(files: try KitSources.files(withExtension: "swift"), components: components)
         for part in parts where Self.usedByAll[part.name] == nil {
             let unnamed = uses.users(ofInternal: part.name).subtracting(part.usedBy)
-            withKnownIssue("\(part.name)'s line names only some of the components that use it") {
-                #expect(unnamed.isEmpty, "\(part.name): \(unnamed.sorted().joined(separator: ", "))")
-            } when: {
-                Self.partsNamingSomeUsers.contains(part.name)
-            }
+            #expect(unnamed.isEmpty, "\(part.name): \(unnamed.sorted().joined(separator: ", "))")
         }
     }
-
-    /// The internal parts whose "Used by" lines name only some of the components that use them: TextMarkRoom's names
-    /// those that kept its room first, and none of those that took it since. Once its line names every one, its known
-    /// issue fails: then delete this set and the known issue in ``internalUsedByNamesEveryUser()``.
-    static let partsNamingSomeUsers: Set<String> = ["TextMarkRoom"]
 
     /// The foundations' lines were said to speak in a sentence, but named a few of their users and left the rest out.
     @Test("A component every view or control uses says so in a sentence, naming none of the kit's components")

@@ -218,12 +218,15 @@ extension ScriptRenderingMoleculeTests {
         }
     }
 
+    /// A progress ring kept no room under its label, as a gauge's ring does, so the marks Tamil and Telugu draw below
+    /// the line were drawn past its frame.
     @Test(
         "The words under a ring show whole, wrapped in a narrow space, inside its frame, over neither ring nor value",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func ringLabels(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try Self.checkRingWords("gauge", sample: sample, textSize: textSize) { title in
+        let width = ScriptRenderingTests.labelWidth
+        try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: width) { title in
             Gauge(value: 0.6) {
                 title
             } currentValueLabel: {
@@ -231,45 +234,13 @@ extension ScriptRenderingMoleculeTests {
             }
             .gaugeStyle(.ring)
         }
-        try Self.checkRingWords("progress", sample: sample, textSize: textSize) { title in
+        try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: width) { title in
             ProgressView(value: 0.4) {
                 title
             } currentValueLabel: {
                 Text(0.4, format: .percent)
             }
             .progressViewStyle(.ring)
-        }
-    }
-
-    /// The rings that keep no ``TextMarkRoom`` below their words yet: RingProgressViewStyle's label meets its bottom
-    /// edge with no room under it, so where the words' own marks reach past a frame, as Tamil's and Telugu's below the
-    /// line do, they're drawn past the ring's frame. Once it keeps the room, the known issue fails: then delete this
-    /// and ``checkRingWords(_:sample:textSize:make:)``, and check both rings' words with
-    /// ``ScriptRenderingTests/checkTitle(_:textSize:width:make:)``.
-    static let ringsWithoutLabelRoom: Set<String> = ["progress"]
-
-    /// Checks, as ``ScriptRenderingTests/checkTitle(_:textSize:width:make:)`` does, that `sample`'s title shows whole
-    /// under the ring `make` builds around it, wrapped in a label's narrow space; a ring in ``ringsWithoutLabelRoom``
-    /// may draw words whose marks reach past a frame past its own.
-    private static func checkRingWords(
-        _ name: String,
-        sample: ScriptSample,
-        textSize: DynamicTypeSize,
-        make: (Text) -> some View
-    ) throws {
-        let width = ScriptRenderingTests.labelWidth
-        guard ringsWithoutLabelRoom.contains(name) else {
-            try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: width, make: make)
-            return
-        }
-        let bare = try ScriptDrawing.draw(Text(verbatim: sample.title).textRole(.footnote), textSize: textSize)
-        let marksPassAFrame = bare.overflows
-        try withKnownIssue("\(name): no room below its words yet, so their marks pass its frame") {
-            try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: width, make: make)
-        } when: {
-            marksPassAFrame
-        } matching: { issue in
-            issue.comments.contains { $0.rawValue.hasPrefix("drawn outside the view") }
         }
     }
 

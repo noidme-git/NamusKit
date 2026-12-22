@@ -9,7 +9,7 @@ import SwiftUI
 /// accent, use the quieter colour or the accent.
 ///
 /// ```swift
-/// Label("Forwarded", systemImage: "arrowshape.turn.up.right")
+/// Label("Forwarded", systemImage: "arrowshape.turn.up.forward")
 ///     .labelStyle(.caption)
 /// Label("Verified purchase", systemImage: "checkmark.seal")
 ///     .labelStyle(.caption(tone: .success))
@@ -26,6 +26,7 @@ import SwiftUI
 ///   ``LocationCard``'s live location,
 ///   ``PollCard``'s instruction, ``ProductCard``'s highlights and "In cart",
 ///   ``ProfileCard``'s and ``ProfileTile``'s highlights, ``SponsoredMark``, ``VariantPicker``'s "Choose one",
+///   ``GeneratedAnswerCard``'s disclosure,
 ///   ``RequestRow``'s warning,
 ///   ``PromotionTile``'s "Applied",
 ///   ``ListingRow``'s highlight,
@@ -95,7 +96,7 @@ private struct CaptionLabel: View {
 #Preview("Caption label") {
     ThemesPreview {
         VStack(alignment: .leading) {
-            Label(String("Forwarded"), systemImage: "arrowshape.turn.up.right")
+            Label(String("Forwarded"), systemImage: "arrowshape.turn.up.forward")
                 .labelStyle(.caption)
             Label(String("Verified purchase"), systemImage: "checkmark.seal")
                 .labelStyle(.caption(tone: .success))

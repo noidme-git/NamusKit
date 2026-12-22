@@ -8,20 +8,12 @@ import UIKit
 
 /// An SF Symbol named for a side, such as `chevron.right`, points the same way in every language, while its variant
 /// named for a direction, `chevron.forward`, or for an edge, `sidebar.leading`, turns with the reading direction, as
-/// the HIG asks of an icon that shows forward or backward motion. The symbols the kit names, in its code, previews, doc
-/// examples and articles alike, are read here against the system's own, so a side is named only where no variant
-/// turns, or on purpose, with why.
+/// the HIG asks of an icon that shows forward or backward motion. The symbols the kit names at every level, in its
+/// code, previews, doc examples and articles alike, are read here against the system's own, so a side is named only
+/// where no variant turns, or on purpose, with why.
 struct SymbolDirectionTests {
-    /// The folders whose Swift files are read: the atoms, the molecules and the gallery's samples, for now. The
-    /// organisms join once their branches have merged.
-    static let checkedFolders: Set<String> = ["Atoms", "Molecules", "Pages"]
-
     /// The DocC catalogue, whose articles are read too.
     static let catalogue = "NamusKitUI.docc"
-
-    /// The files whose symbols wait for the organisms branches to merge, since those branches change the files too: a
-    /// known issue, so the test fails once none of them names a side, and the list goes with the last fix.
-    static let awaitingMerge: Set<String> = ["Atoms/Icon.swift", "Atoms/Styles/CaptionLabelStyle.swift"]
 
     /// A symbol a file names.
     struct NamedSymbol: Hashable, CustomStringConvertible {
@@ -38,7 +30,18 @@ struct SymbolDirectionTests {
     /// The symbols a file names for a side on purpose, though a variant turns, each with why: an icon of a real-world
     /// object, which the HIG doesn't flip, or a direction the kit keeps physical. Each must still be one the test
     /// finds, so an entry goes once its file no longer names the symbol, or its side no longer has a variant.
-    static let keptSides: [NamedSymbol: String] = [:]
+    static let keptSides: [NamedSymbol: String] = [
+        NamedSymbol(path: "Organisms/Calls/CallRow.swift", symbol: "arrow.down.left.circle.fill"): callDirection,
+        NamedSymbol(path: "Organisms/Calls/CallRow.swift", symbol: "arrow.down.left"): callDirection,
+        NamedSymbol(path: "Organisms/Calls/CallRow.swift", symbol: "arrow.up.right"): callDirection
+    ]
+
+    /// Why a call's arrows keep their sides, a judgment: they're kept as the system's own call-direction symbols,
+    /// ``systemCallSymbols``, are, which have no variant that turns.
+    static let callDirection = "A call's direction, in or out, isn't reading order; the system's call arrows keep sides"
+
+    /// The system's symbols for a call's direction, which ``callDirection`` says keep their sides.
+    static let systemCallSymbols = ["phone.arrow.down.left", "phone.arrow.up.right"]
 
     /// A symbol a file names for a side, where the system has a variant that turns.
     struct Finding: CustomStringConvertible {
@@ -89,11 +92,9 @@ struct SymbolDirectionTests {
         #endif
     }
 
-    /// The files whose symbols are read: the Swift files in ``checkedFolders`` and the articles in ``catalogue``.
+    /// The files whose symbols are read: the kit's Swift files at every level and the articles in ``catalogue``.
     static func checkedFiles() throws -> [KitSources.File] {
-        let code = try KitSources.files(withExtension: "swift").filter { file in
-            checkedFolders.contains(String(file.path.prefix { $0 != "/" }))
-        }
+        let code = try KitSources.files(withExtension: "swift")
         let articles = try KitSources.files(withExtension: "md").filter { $0.path.hasPrefix("\(catalogue)/") }
         return code + articles
     }
@@ -114,23 +115,32 @@ struct SymbolDirectionTests {
     }
 
     /// The swipe's reply arrow, its doc examples' and the gallery's, the gallery's forwarded label and its disclosure
-    /// chevron each pointed one way in every language: nothing read the kit's symbols against the ones that turn.
-    @Test("A symbol an atom, a molecule, a sample or an article names for a side has no turning variant, or a reason")
+    /// chevron each pointed one way in every language: nothing read the kit's symbols against the ones that turn. Then
+    /// the organisms' and the templates' symbols went unread.
+    @Test("A symbol the kit names for a side, at any level or in an article, has no turning variant, or a reason")
     func symbolsTurnWithTheReadingDirection() throws {
         try #require(Self.systemHasSymbol("chevron.forward"), "the system's symbols are read")
         let read = try Self.checkedFiles().map(\.path)
-        #expect(read.contains("\(Self.catalogue)/NamusKitUI.md"), "the articles are read")
+        try #require(read.contains("\(Self.catalogue)/NamusKitUI.md"), "the articles are read")
+        try #require(read.contains("Organisms/Calls/CallRow.swift"), "the organisms are read")
+        try #require(read.contains { $0.hasPrefix("Templates/") }, "the templates are read")
         let findings = try Self.findings()
         let unexplained = findings.filter { Self.keptSides[$0.named] == nil }
-        let others = unexplained.filter { Self.awaitingMerge.contains($0.path) == false }
-        #expect(others.isEmpty, "\(others.map(\.description))")
+        #expect(unexplained.isEmpty, "\(unexplained.map(\.description))")
         for (named, reason) in Self.keptSides {
             #expect(findings.contains { $0.named == named }, "\(named) isn't a finding now: take it off the list")
             #expect(reason.isEmpty == false, "\(named)")
         }
-        let waiting = unexplained.filter { Self.awaitingMerge.contains($0.path) }
-        withKnownIssue("These files change on the organisms branches too, so their symbols wait for that merge") {
-            #expect(waiting.isEmpty, "\(waiting.map(\.description))")
+    }
+
+    /// The call row's arrows are kept for a reason that rests on the system: its own call arrows have no variant that
+    /// turns. Were one added, the reason would no longer hold. Reads only the variants a symbol has by name, so it
+    /// misses a symbol the system turns itself in right-to-left, with no name of its own for the turned one.
+    @Test("The system's own call-direction symbols have no variant that turns, as the call row's kept arrows say")
+    func systemCallArrowsKeepTheirSides() throws {
+        for symbol in Self.systemCallSymbols {
+            try #require(Self.systemHasSymbol(symbol), "\(symbol) is a system symbol")
+            #expect(Self.turning(symbol).contains(where: Self.systemHasSymbol) == false, "\(symbol)")
         }
     }
 

@@ -49,12 +49,14 @@ struct SliderThumbTests {
         #expect(edge.width == .thick)
     }
 
-    @Test("A dragged thumb grows only where controls settle and it isn't Liquid Glass")
+    @Test("A dragged thumb grows by the scale it's given, only where controls settle and it isn't Liquid Glass")
     func scale() {
-        let grown = SliderMetrics.draggingScale
-        #expect(SliderThumbLook.scale(isDragging: true, drawsGlass: false, motion: .standard) == grown)
-        #expect(SliderThumbLook.scale(isDragging: false, drawsGlass: false, motion: .standard) == 1)
-        #expect(SliderThumbLook.scale(isDragging: true, drawsGlass: true, motion: .standard) == 1)
-        #expect(SliderThumbLook.scale(isDragging: true, drawsGlass: false, motion: .reduced) == 1)
+        func scale(isDragging: Bool, drawsGlass: Bool = false, motion: Theme.MotionStyle = .standard) -> CGFloat {
+            SliderThumbLook.scale(isDragging: isDragging, draggingScale: 1.3, drawsGlass: drawsGlass, motion: motion)
+        }
+        #expect(scale(isDragging: true) == 1.3)
+        #expect(scale(isDragging: false) == 1)
+        #expect(scale(isDragging: true, drawsGlass: true) == 1)
+        #expect(scale(isDragging: true, motion: .reduced) == 1)
     }
 }

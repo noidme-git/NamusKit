@@ -33,6 +33,7 @@ import SwiftUI
 ///
 /// - Made of: the title in a text role, a ``CountText``, a button in ``TextButtonStyle``, and room for script marks.
 /// - Used by: ``FacetSection``, ``FactList``, ``OptionSearchList`` and ``PeoplePicker`` over a group of options,
+///   ``BundlePicker`` over its items,
 ///   ``MediaGrid`` over each section of its items, ``PromotionList`` over its offers,
 ///   ``Shelf`` over its cards,
 ///   ``ThumbnailStrip`` over its pictures, and an app's storefront rails,

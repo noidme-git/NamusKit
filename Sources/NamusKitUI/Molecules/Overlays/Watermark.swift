@@ -5,8 +5,9 @@ extension View {
     /// shared on can be traced to the person who was shown it.
     ///
     /// The text runs at an angle in rows over the whole view, in the theme's caption type: a light ink with a dark
-    /// edge, faint enough to look through, so it shows on light and dark photos alike. It never takes taps, and
-    /// VoiceOver skips it. Pass nil to show the view unmarked.
+    /// edge, faint enough to look through, so it shows on light and dark photos alike. How faint it is and how far its
+    /// edge blurs are its tokens' (``WatermarkTokens``). It never takes taps, and VoiceOver skips it. Pass nil to show
+    /// the view unmarked.
     ///
     /// ```swift
     /// Image(decorative: photo, scale: 1)
@@ -19,8 +20,8 @@ extension View {
     /// mark text people need to read. It's faint text, not a material behind content, so Reduce Transparency leaves it
     /// as it is, and nothing in it moves. It only draws, and writes nothing to the log: the text is never logged.
     ///
-    /// - Made of: rows of the text in the theme's caption type, in the ink the kit draws over pictures, on a `Canvas`
-    ///   over the view.
+    /// - Made of: rows of the text in the theme's caption type, in the ink the kit draws over pictures, at its tokens'
+    ///   opacity and blur, on a `Canvas` over the view.
     /// - Used by: an app's photos and documents shown to one person.
     ///
     /// - Parameter text: What to mark the view with, such as the viewer's member ID; nil for no mark.
@@ -46,11 +47,11 @@ private struct WatermarkModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         let look = MediaInkLook(theme)
+        let metrics = WatermarkMetrics(theme.components.watermark, ink: look)
         let mark = text?
             .font(WatermarkLayout.text.font(in: theme.typography))
             .foregroundStyle(Color(look.ink))
         let edge = Color(look.edge)
-        let edgeRadius = look.edgeRadius
         let spacing = theme.spacing.xxLarge
         content.overlay {
             Canvas { context, size in
@@ -58,8 +59,8 @@ private struct WatermarkModifier: ViewModifier {
                 let resolved = context.resolve(mark)
                 let tile = resolved.measure(in: size)
                 guard tile.width > 0, tile.height > 0 else { return }
-                context.opacity = WatermarkLayout.opacity
-                context.addFilter(.shadow(color: edge, radius: edgeRadius))
+                context.opacity = metrics.opacity
+                context.addFilter(.shadow(color: edge, radius: metrics.edgeBlur))
                 context.translateBy(x: size.width / 2, y: size.height / 2)
                 context.rotate(by: WatermarkLayout.angle)
                 for point in WatermarkLayout.positions(tile: tile, spacing: spacing, covering: size) {
@@ -72,11 +73,27 @@ private struct WatermarkModifier: ViewModifier {
     }
 }
 
-/// A watermark's angle and faintness, and where its copies go. Its colours are the ink the kit draws over pictures,
-/// ``MediaInkLook``.
+/// How faint a watermark is and how far its edge blurs where it's drawn: its tokens over the kit's own, kept safe.
+struct WatermarkMetrics: Hashable {
+    /// How opaque the mark is where its tokens give no opacity: faint enough to see the photo through.
+    static let standardOpacity = 0.22
+
+    /// How opaque the mark is, from 0 to 1.
+    let opacity: Double
+    /// How far the dark edge around the light ink blurs, in points, the same at every density and text size.
+    let edgeBlur: CGFloat
+
+    /// The metrics of a watermark with `tokens`, drawn in `ink`: where its tokens give no blur, the edge blurs as the
+    /// kit's ink over pictures does. Neither value depends on the theme's density.
+    init<Ink>(_ tokens: WatermarkTokens, ink: MediaInkLook<Ink>) {
+        opacity = Double(TokenSafety.share(CGFloat(tokens.opacity ?? Self.standardOpacity)))
+        edgeBlur = TokenSafety.length(tokens.edgeBlur ?? ink.edgeRadius)
+    }
+}
+
+/// A watermark's type and angle, and where its copies go. Its colours are the ink the kit draws over pictures,
+/// ``MediaInkLook``; its faintness and edge are ``WatermarkMetrics``'.
 enum WatermarkLayout {
-    /// How opaque the mark is: faint enough to see the photo through.
-    static let opacity = 0.22
     /// The mark's type: a label's weight at the caption size, in the ink the watermark gives it.
     static let text = TextLook(.label, textStyle: .caption, coloring: .inherited)
     /// The angle the rows run at.

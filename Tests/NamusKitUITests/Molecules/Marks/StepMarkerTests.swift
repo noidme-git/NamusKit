@@ -85,12 +85,44 @@ struct StepMarkerMetricsTests {
         (0.8, 24), (1, 24), (1.5, 36), (2, 48), (3.5, 48), (.nan, 24)
     ] as [(CGFloat, CGFloat)])
     func growth(textScale: CGFloat, diameter: CGFloat) {
-        #expect(StepMarkerMetrics.diameter(textScale: textScale) == diameter)
+        #expect(StepMarkerMetrics.diameter(StepMarkerTokens(), textScale: textScale) == diameter)
     }
 
     @Test("A step marker grows by the kit's rule for it: up to twice its size")
     func growthRule() {
         #expect(StepMarkerMetrics.growth == .twice)
+    }
+
+    /// The diameter was the kit's own 24 points: no theme or part of an app could change it.
+    @Test("Its tokens' diameter grows with the text as the standard one does", arguments: [
+        (1, 30), (1.5, 45), (3, 60)
+    ] as [(CGFloat, CGFloat)])
+    func tokens(textScale: CGFloat, diameter: CGFloat) {
+        #expect(StepMarkerMetrics.diameter(StepMarkerTokens(diameter: 30), textScale: textScale) == diameter)
+    }
+
+    @Test("A diameter below 0, or not a number, never draws below 0", arguments: [-8, CGFloat.nan])
+    func tokensFloor(token: CGFloat) {
+        #expect(StepMarkerMetrics.diameter(StepMarkerTokens(diameter: token), textScale: 1) == 0)
+    }
+
+    @Test(
+        "A marker is drawn 24 points across at every density, and as wide as its tokens say at every density",
+        arguments: Theme.Density.allCases
+    )
+    @MainActor
+    func drawnDiameter(density: Theme.Density) throws {
+        func side(_ tokens: StepMarkerTokens) throws -> CGSize {
+            var theme = Theme.solid
+            theme.density = density
+            let marker = StepMarker(status: .current, number: 2)
+                .componentTokens(\.stepMarker, tokens)
+                .theme(theme)
+            let image = try #require(OffscreenDrawing.image(of: marker, scale: 1))
+            return CGSize(width: image.width, height: image.height)
+        }
+        #expect(try side(StepMarkerTokens()) == CGSize(width: 24, height: 24))
+        #expect(try side(StepMarkerTokens(diameter: 32)) == CGSize(width: 32, height: 32))
     }
 }
 

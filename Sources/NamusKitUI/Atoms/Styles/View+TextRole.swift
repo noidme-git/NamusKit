@@ -19,6 +19,7 @@ extension View {
     ///   ``CollectionCard``,
     ///   ``AnswerCard``, ``Bubble``, ``CallHeader``, ``CallRow``, ``CartRow``, ``ChipGroup``,
     ///   ``CategoryTile``,
+    ///   ``BundlePicker``, ``GeneratedAnswerCard``, ``VoiceSearchOverlay``,
     ///   ``ChoiceGroup``, ``CodeGroupsText``, ``CompletenessCard``, ``Composer``, ``CouponField``, ``DataTable``,
     ///   ``DeliveryCheck``, ``DetailTemplate``, ``ExpandableText``, ``FacetSection``, ``FactRow``, ``FeatureRow``,
     ///   ``FactList``,

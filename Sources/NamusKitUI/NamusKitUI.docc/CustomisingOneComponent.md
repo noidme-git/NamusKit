@@ -36,7 +36,7 @@ buttons in a toolbar. For that, each component with tokens has a tokens type, wh
 | ``PageIndicator`` | ``PageIndicatorTokens`` | Spacing, the dots' size, the current page's tone, how many dots show at most |
 | ``PhoneField`` | ``PhoneFieldTokens`` | The calling code's tone, the space between the code and the number |
 | ``QuantityStepper`` | ``QuantityStepperTokens`` | The buttons' control size, the number's text role, spacing |
-| ``RangeSlider`` | ``RangeSliderTokens`` | The filled track's tone, whether the values show, the space between the values and the track |
+| ``RangeSlider`` | ``RangeSliderTokens`` | The filled track's tone, whether the values show, the space between the values and the track, how much a thumb grows while dragged |
 | ``RatingIndicator`` | ``RatingIndicatorTokens`` | The symbol and its tone, spacing |
 | ``RatingPicker`` | ``RatingPickerTokens`` | Spacing, the symbols' size, the chosen symbols' tone |
 | ``ScaleIndicator`` | ``ScaleIndicatorTokens`` | The marker's tone and size, the words' text role, the space between the line and the words |
@@ -49,11 +49,105 @@ buttons in a toolbar. For that, each component with tokens has a tokens type, wh
 | ``NumberPad`` | ``NumberPadTokens`` | The keys' control size, spacing, the keys' letters, how far the dots shake |
 | ``SuggestionChips`` | ``SuggestionChipsTokens`` | The symbol before each suggestion, spacing |
 | ``QuotaMeter`` | ``QuotaMeterTokens`` | The bar's tone, and its tone once none are left |
-| ``Badge`` | ``BadgeTokens`` | How much a count badge grows for a moment as its count changes |
+| `watermark(_:)` | ``WatermarkTokens`` | How opaque the mark is, how far its edge blurs, the same at every density |
+| ``StepMarker`` | ``StepMarkerTokens`` | The diameter, the same at every density |
+| ``RangeSlider``, ``ScaleIndicator``, ``CapacityGaugeStyle``, ``PageIndicator`` | ``FilledTrackTokens`` | The track's thickness, the same at every density |
+| ``TagList`` | ``TagListTokens`` | The tone of a highlighted tag and the symbol it leads with |
+| ``Countdown`` | ``CountdownTokens`` | The symbol before the time, the space between them |
+| ``StepProgress`` | ``StepProgressTokens`` | The step titles' text role, the space between a marker and its title |
+| ``StatusTimeline`` | ``StatusTimelineTokens`` | The step titles' text role, the space between steps, how each step's date is written |
+| ``FactRow`` | ``FactRowTokens`` | The label's, the value's and an emphasised row's text roles, the space between the label and the value |
+| ``PriceLabel`` | ``PriceLabelTokens`` | Spacing, the discount's tone, the caption's text role |
+| ``ChipGroup`` | ``ChipGroupTokens`` | The space between chips and under the title, the space between wrapped lines |
+| ``FilterToken`` | ``FilterTokenTokens`` | The chip's tone, the remove button's symbol |
+| ``LoadedImage`` | ``LoadedImageTokens`` | Whether it's clipped to the card's shape; how far a preview blurs, the same at every density |
+| ``EmptyState`` | ``EmptyStateTokens`` | The symbol of a failure that names none, the retry button's control size |
+| ``ActionBar`` | ``ActionBarTokens`` | Padding, the space between the summary and the actions |
+| ``FormField`` | ``FormFieldTokens`` | The label's and the help's text roles, spacing |
+| ``FeatureRow`` | ``FeatureRowTokens`` | The icon's shape and the text style it's sized by, the title's and the detail's text roles, spacing |
+| ``GatedContent`` | ``GatedContentTokens`` | The message's text role, padding, spacing |
+| ``TypingIndicator`` | ``TypingIndicatorTokens`` | The avatar's size in a group, the padding inside the bubble |
+| ``ReactionStrip`` | ``ReactionStripTokens`` | How many reactions show before the rest are counted, spacing, the tone of the person's own |
+| ``ReactionPicker`` | ``ReactionPickerTokens`` | The text style the choices are sized to, spacing |
+| ``VoiceClipPlayer`` | ``VoiceClipPlayerTokens`` | The speaker's avatar size, spacing, the speeds it steps through, how far a swipe or an arrow key moves it |
+| ``TransferOverlay`` | ``TransferOverlayTokens`` | The ring's tone, the control size of the button and its ring |
+| ``ActionTile`` | ``ActionTileTokens`` | The symbol's diameter, the tone of a tile that's on, the space between the symbol and its word |
+| ``CallHeader`` | ``CallHeaderTokens`` | The avatar's size, the name's text role, spacing |
+| ``CallRow`` | ``CallRowTokens`` | The avatar's size, a missed call's tone, spacing |
+| ``JumpButton`` | ``JumpButtonTokens`` | The tone of the new items' count, the control size |
+| ``ThresholdNote`` | ``ThresholdNoteTokens`` | The bar's tone before the threshold, and its tone once reached |
+| ``CompletenessCard`` | ``CompletenessCardTokens`` | The ring's tone while there's more to do and once complete, its control size, spacing |
+| ``PlaceRow`` | ``PlaceRowTokens`` | The icon's shape and tone, spacing |
+| ``SharedContactCard`` | ``SharedContactCardTokens`` | The avatar's size, spacing |
+| ``ThemePicker`` | ``ThemePickerTokens`` | The space between samples, the padding inside each |
+| ``DataTable`` | ``DataTableTokens`` | The tone of a highlighted row or column, the cells' text role, the padding inside a cell |
+| ``SecurityCodeCard`` | ``SecurityCodeCardTokens`` | How many characters each group of the code holds, spacing |
+| ``ChoiceGroup`` | ``ChoiceGroupTokens`` | Spacing, the padding around each row |
+| ``PaymentMethodRow`` | ``PaymentMethodRowTokens`` | The logo's side, the badge's tone |
+| ``FactList`` | ``FactListTokens`` | Padding, the space between rows |
+| ``PriceBreakdown`` | ``PriceBreakdownTokens`` | Padding, the space between rows, the savings' tone |
+| ``RatingBreakdown`` | ``RatingBreakdownTokens`` | Padding, spacing |
+| ``SwatchPicker`` | ``SwatchPickerTokens`` | Spacing |
+| ``FilterBar`` | ``FilterBarTokens`` | Spacing, padding |
+| ``Carousel`` | ``CarouselTokens`` | The space between the pages and the indicator |
+| ``QuoteBlock`` | ``QuoteBlockTokens`` | The bar's width, spacing, the thumbnail's side |
+| ``LinkCard`` | ``LinkCardTokens`` | Padding, spacing, a full card's picture shape, a compact card's thumbnail side |
+| ``MediaThumbnail`` | ``MediaThumbnailTokens`` | The space between the picture's edges and the marks on it |
+| ``MediaControls`` | ``MediaControlsTokens`` | Spacing, how far a swipe or an arrow key moves the position |
+| ``ZoomableImage`` | ``ZoomableImageTokens`` | How far a picture magnifies at most |
+| ``OptionSearchList`` | ``OptionSearchListTokens`` | Spacing, the padding around each row |
+| ``NotificationRow`` | ``NotificationRowTokens`` | Spacing, the thumbnail's side |
+| ``PeoplePicker`` | ``PeoplePickerTokens`` | Spacing, the padding around each row |
+| ``ThreadRow`` | ``ThreadRowTokens`` | Spacing, the picture's size |
+| ``ShipmentTimeline`` | ``ShipmentTimelineTokens`` | Padding, spacing, the side of each item's photo |
+| ``ProductCard`` | ``ProductCardTokens`` | Spacing, padding, the photo's shape, a list card's photo side, how many colours show, the saved tone |
+| ``CartRow`` | ``CartRowTokens`` | The photo's side, the space between lines, padding |
+| ``VariantPicker`` | ``VariantPickerTokens`` | The space between one dimension and the next |
+| ``DeliveryCheck`` | ``DeliveryCheckTokens`` | The space between the field, its button and the estimate |
+| ``ProductGallery`` | ``ProductGalleryTokens`` | The space between the pages and the strip, the strip's picture side and spacing |
+| ``ReviewRow`` | ``ReviewRowTokens`` | Spacing, the photos' side and spacing |
+| ``FacetSection`` | ``FacetSectionTokens`` | The space between the heading and its control |
+| ``CardStack`` | ``CardStackTokens`` | How far in from the card's edges a stamp shows |
+| ``QuoteBar`` | ``QuoteBarTokens`` | Padding |
+| ``OngoingBar`` | ``OngoingBarTokens`` | The space around and between its parts |
+| ``PersonTitle`` | ``PersonTitleTokens`` | The avatar's size, spacing |
+| ``ParticipantTile`` | ``ParticipantTileTokens`` | The inset of the name and marks, the avatar's size while video is off |
+| ``RequestActionBar`` | ``RequestActionBarTokens`` | The space between the summary's parts |
+| ``RequestRow`` | ``RequestRowTokens`` | Spacing, the picture's size |
+| ``ProfileTile`` | ``ProfileTileTokens`` | Padding, spacing, the photo's shape |
+| ``FilterSheet`` | ``FilterSheetTokens`` | Padding, the space between facets |
+| ``CallControls`` | ``CallControlsTokens`` | The space between tiles, the tones of the answer and end actions |
+| ``ParticipantGrid`` | ``ParticipantGridTokens`` | Spacing, the width of your own tile, the strip's height, a tile's shortest side |
+| ``ProfileCard`` | ``ProfileCardTokens`` | Padding, spacing, the least share of its height the photos keep |
+| ``RecordingBar`` | ``RecordingBarTokens`` | Padding, spacing |
+| ``MediaViewer`` | ``MediaViewerTokens`` | The padding inside its bars, spacing |
+| ``PreferenceForm`` | ``PreferenceFormTokens`` | Padding, the space between facets |
+| ``Composer`` | ``ComposerTokens`` | Padding, spacing, how many lines the field grows to |
+| ``FileCard`` | ``FileCardTokens`` | Spacing |
+| ``MediaMosaic`` | ``MediaMosaicTokens`` | The space between an album's tiles |
+| ``PollCard`` | ``PollCardTokens`` | Spacing |
+| ``LocationCard`` | ``LocationCardTokens`` | Spacing |
+| ``AnswerCard`` | ``AnswerCardTokens`` | The heart's tone while the answer is liked |
+| ``MediaGrid`` | ``MediaGridTokens`` | A tile's least side, the space between tiles |
+| ``PhotoSlotGrid`` | ``PhotoSlotGridTokens`` | How many slots sit side by side, a slot's shape, spacing |
+| ``PromotionList`` | ``PromotionListTokens`` | Padding, the space between offers |
+| ``SlotPicker`` | ``SlotPickerTokens`` | The space between the days and the day's windows |
+| ``QuestionAnswerRow`` | ``QuestionAnswerRowTokens`` | The space between the row's parts |
+| ``InstallmentPlanPicker`` | ``InstallmentPlanPickerTokens`` | The space between the lines of a plan's row |
+| ``CategoryTile`` | ``CategoryTileTokens`` | Padding, spacing, the picture's shape |
+| ``ThumbnailStrip`` | ``ThumbnailStripTokens`` | Each picture's side, spacing |
+| ``CollectionCard`` | ``CollectionCardTokens`` | Padding, the space between its covers |
+| `completionList(isPresented:items:edge:onChoose:row:)` | ``CompletionListTokens`` | How far the list reaches before its rows scroll, the same at every density |
+| ``ScanOverlay`` | ``ScanOverlayTokens`` | The aim frame's side, as a share of the overlay's shorter side |
+| ``CelebrationOverlay`` | ``CelebrationOverlayTokens`` | The sparkle's size as it shows and once it has burst, as scales of what it's behind |
+| ``BundlePicker`` | ``BundlePickerTokens`` | Each photo's side, the space between a photo and its plus mark |
+| ``RailSplit`` | ``RailSplitTokens`` | The rail's share of the split's width |
+| ``Shelf`` | ``ShelfTokens`` | How much of the next card shows, as a share of a card's width |
+| ``Badge`` | ``BadgeTokens`` | Its least side, and how much a count badge grows for a moment as its count changes |
 
 A value you leave out keeps the theme's, worked out where the component is drawn. Lengths are in points at the
-regular density, as the theme's own sizes are, so the theme's ``Theme/Density`` still scales them, and components that
-grow with Dynamic Type still do.
+regular density, as the theme's own sizes are, so the theme's ``Theme/Density`` still scales them, unless its row says
+it's the same at every density, and components that grow with Dynamic Type still do.
 
 ### For the whole app
 

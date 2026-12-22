@@ -56,6 +56,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case locationLine
     /// ``DisclosureRow`` and ``DisclosureRowStyle``: each time a person opens or closes it.
     case disclosureRow
+    /// ``GeneratedAnswerCard``: each phase it shows, a rating chosen, by its place, and Try Again.
+    case generatedAnswerCard
     /// ``PromotionTile``: a tap, by its place in the row.
     case promotionTile
     /// ``DeliveryPromiseLine``: how many options it shows, and whether a cut-off shows with them.
@@ -217,6 +219,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case checkedField
     /// ``ProductGallery``: small pictures tapped, videos asked for, and the photos shown full screen and closed.
     case productGallery
+    /// ``Turntable``: its frames loaded, by the band of their count, and each turn, once for each drag or swipe.
+    case turntable
     /// ``ReviewRow``: Helpful turned on and off, photos opened, videos asked for and reports, with the review redacted.
     case reviewRow
     /// ``CardStack``: each swipe and undo, with how and the card redacted, a drag's start, arming and return, asks for
@@ -276,6 +280,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case verificationList
     /// ``FindBar``: how many matches there are, in bands, and each step, with how it was asked for.
     case findBar
+    /// ``VoiceSearchOverlay``: each phase it shows, a denial, and Stop, Close, Try Again and a language chosen.
+    case voiceSearchOverlay
     /// ``MatchBreakdown``: a person hiding or showing the criteria.
     case matchBreakdown
     /// ``AnswerCard``: a like given or taken back, and a tap on Comment.
@@ -298,6 +304,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case promotionList
     /// ``SlotPicker``: the day a person shows and the window they choose, by their places, and a full one chosen.
     case slotPicker
+    /// ``BundlePicker``: a row put in the bundle or taken out, by its place, and Add, with how many items it adds.
+    case bundlePicker
     /// ``QuestionAnswerRow``: Helpful on or off, See all, Answer and Report, each with the question redacted.
     case questionAnswerRow
     /// ``InstallmentPlanPicker``: the plan chosen, by its payments, and how many show as not to be chosen.
@@ -404,6 +412,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .expandableText: ExpandableTextEvents.category
         case .locationLine: LocationLineEvents.category
         case .disclosureRow: DisclosureRowEvents.category
+        case .generatedAnswerCard: GeneratedAnswerCardEvents.category
         case .promotionTile: PromotionTileEvents.category
         case .deliveryPromiseLine: DeliveryPromiseLineEvents.category
         case .quantityStepper: QuantityStepperEvents.category
@@ -479,6 +488,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .deliveryCheck: DeliveryCheckEvents.category
         case .checkedField: CheckedFieldEvents.category
         case .productGallery: ProductGalleryEvents.category
+        case .turntable: TurntableEvents.category
         case .reviewRow: ReviewRowEvents.category
         case .cardStack: CardStackEvents.category
         case .quoteBar: QuoteBarEvents.category
@@ -505,6 +515,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .mediaViewer: MediaViewerEvents.category
         case .verificationList: VerificationListEvents.category
         case .findBar: FindBarEvents.category
+        case .voiceSearchOverlay: VoiceSearchOverlayEvents.category
         case .matchBreakdown: MatchBreakdownEvents.category
         case .answerCard: AnswerCardEvents.category
         case .celebrationOverlay: CelebrationOverlayEvents.category
@@ -514,6 +525,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .scanOverlay: ScanOverlayEvents.category
         case .promotionList: PromotionListEvents.category
         case .slotPicker: SlotPickerEvents.category
+        case .bundlePicker: BundlePickerEvents.category
         case .questionAnswerRow: QuestionAnswerRowEvents.category
         case .installmentPlanPicker: InstallmentPlanPickerEvents.category
         case .categoryTile: CategoryTileEvents.category
@@ -567,6 +579,6 @@ struct LoggedComponentTests {
     func everyCategoryIsListed() throws {
         let listed = LoggedComponent.allCases.map(\.category)
         #expect(Set(listed).count == listed.count)
-        #expect(try LoggedComponent.declaredCategories() == Set(listed))
+        #expect(try KitSources.declaredCategories() == Set(listed))
     }
 }

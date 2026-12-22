@@ -119,6 +119,9 @@ extension AccessibilityCoverageTests {
             .element(PermissionPromptLook.titleAccessibility)
         case .tipCard, .tipCardPlain:
             .element(TipCardStyle.Card.accessibility)
+        case .generatedAnswerCard, .generatedAnswerCardGenerating:
+            // A group of its parts, the disclosure first.
+            .element(GeneratedAnswerCardLook.accessibility)
         }
     }
 }
@@ -167,6 +170,8 @@ extension LogCoverageTests {
             .writes(.permissionPrompt)
         case .tipCard, .tipCardPlain:
             .writes(.tip)
+        case .generatedAnswerCard, .generatedAnswerCardGenerating:
+            .writes(.generatedAnswerCard)
         }
     }
 }

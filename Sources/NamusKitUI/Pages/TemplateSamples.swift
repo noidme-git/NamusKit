@@ -54,6 +54,8 @@ struct TemplateSampleView: View {
     let sample: TemplateSample
 
     @FocusState private var focus: TemplateSampleField?
+    /// Whether the settings sample's advanced section is open; it starts closed.
+    @State private var showsAdvanced = false
 
     private static let width: CGFloat = 358
     private static let height: CGFloat = 520
@@ -120,7 +122,15 @@ struct TemplateSampleView: View {
                     .aspectRatio(4 / 3, contentMode: .fit)
                     .surface(.card)
             } header: {
-                Text(verbatim: "Linen shirt")
+                // The header's own button does what the bar does, so the bar waits until it has scrolled away.
+                VStack(alignment: .leading) {
+                    Text(verbatim: "Linen shirt")
+                    Button(String("Add to Cart")) {}
+                        .buttonStyle(.primary)
+                        .revealsBarOnceScrolledPast()
+                }
+            } bar: {
+                ActionBar(primary: BarAction(Text(verbatim: "Add to Cart")) {})
             }
             .frame(width: Self.width, height: Self.height)
         case .stepFlowTemplate:
@@ -199,6 +209,12 @@ struct TemplateSampleView: View {
                 } footer: {
                     Text(verbatim: "Turn off to keep others from seeing when you've read their messages.")
                 }
+                Section {
+                    Toggle(isOn: .constant(false)) { ListRow(Text(verbatim: "Developer mode")) }
+                } header: {
+                    Text(verbatim: "Advanced")
+                }
+                .collapsibleSection(isExpanded: $showsAdvanced)
             } header: {
                 ListRow(Text(verbatim: "Asha Rao"), subtitle: Text(verbatim: "Available")) {
                     Avatar("Asha Rao", size: .large)
