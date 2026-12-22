@@ -1,16 +1,18 @@
 import NamusKitCore
 import SwiftUI
 
-/// The parts of a postal address people fill in, as the app lists them, each in the app's words: what they type, the
-/// phone number with the app's calling code, the region from the app's list, a label from the app's words, and
-/// whether it's the address to use unless they pick another.
+/// The parts of a postal address people fill in, as the app lists them, each named by the kit's word for it or the
+/// app's: what they type, the phone number with the app's calling code, the region from the app's list, a label from
+/// the app's words, and whether it's the address to use unless they pick another.
 ///
 /// The app passes the address as a binding, the fields it asks for in the order it wants them, and the focus of the
 /// form around it. Put it in a ``FormTemplate``'s section, which saves, sums up the problems and moves people through
 /// the fields with Return: give the template the same focus and the parts people type in, in order, and the problems
-/// the app's checks find, as each field shows its own. The kit checks nothing and looks nothing up: the app gives each
-/// part's label, whether it must be filled in, and its error; the calling code and the list of codes to choose from;
-/// the regions; and the words of the labels, which the address keeps as given.
+/// the app's checks find, as each field shows its own. The kit names each standard part in its own words, "Full name",
+/// "Address line 1", "City", "Postal code" and the rest (``AddressFormField``), unless the app gives its own. It checks
+/// nothing and looks nothing up: the app gives whether each part must be filled in, and its error; the calling code
+/// and the list of codes to choose from; the regions and the prompt to choose one; the words of the labels, which the
+/// address keeps as given; and the titles of the labels' chips and the default's switch.
 ///
 /// ```swift
 /// @FocusState private var focus: PostalAddress.Part?
@@ -23,15 +25,15 @@ import SwiftUI
 /// ) {
 ///     Section {
 ///         AddressForm(address: $draft.address, fields: [
-///             .recipientName(Text("Full name"), isRequired: true, error: draft.error(for: .recipientName)),
+///             .recipientName(isRequired: true, error: draft.error(for: .recipientName)),
 ///             .phoneNumber(Text("Mobile number"), code: draft.callingCode, isRequired: true) {
 ///                 isChoosingCode = true
 ///             },
 ///             .line(0, Text("Flat, house, building"), isRequired: true),
 ///             .line(1, Text("Area, street")),
-///             .landmark(Text("Landmark")),
+///             .landmark(),
 ///             .postalCode(Text("PIN code"), isRequired: true, error: draft.error(for: .postalCode)),
-///             .city(Text("Town or city"), isRequired: true),
+///             .city(isRequired: true),
 ///             .region(Text("State"), options: states, prompt: Text("Choose a state")),
 ///             .label(Text("Save as"), options: [homeWord, workWord]),
 ///             .isDefault(Text("Use as my default address"))
@@ -66,11 +68,11 @@ import SwiftUI
 /// app's words, of which one may be chosen. The default is a switch. A part listed twice is drawn once, where it first
 /// comes.
 ///
-/// VoiceOver reads each part by its label, with "required" after it where it is and its error as the hint; the region
-/// as a menu field, one button with the region chosen, or the prompt, as its value; the phone number as a group named
-/// by its label, its code button and number inside; the chips as a group named by their title. An error that appears
-/// is read out, as a form field's is. Everything wraps and stacks at the accessibility text sizes, and starts from the
-/// leading edge, so it mirrors in right-to-left languages.
+/// VoiceOver reads each part by its label, the kit's or the app's, with "required" after it where it is and its error
+/// as the hint; the region as a menu field, one button with the region chosen, or the prompt, as its value; the phone
+/// number as a group named by its label, its code button and number inside; the chips as a group named by their title.
+/// An error that appears is read out, as a form field's is. Everything wraps and stacks at the accessibility text
+/// sizes, and starts from the leading edge, so it mirrors in right-to-left languages.
 ///
 /// It writes to the log under "ui.address-form": at notice when it shows, with how many parts; at warning each part
 /// that shows a problem, by the part and the reason, as it appears; at debug each part edited, a typed one once the

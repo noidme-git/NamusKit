@@ -116,7 +116,7 @@ public struct DeliveryCheck: View {
     /// failed, each in the check's own words; the button goes under the field at accessibility text sizes.
     private func entry(metrics: DeliveryCheckMetrics) -> some View {
         CheckedField(
-            label ?? Text(DeliveryCheckLook.postalCodeWords),
+            label ?? Text(KitWords.postalCode),
             text: postalCode,
             prompt: nil,
             actionTitle: Text(DeliveryCheckLook.checkWords),
