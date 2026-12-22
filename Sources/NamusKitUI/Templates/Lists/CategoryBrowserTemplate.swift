@@ -55,7 +55,7 @@ public struct CategoryBrowserTemplate<Item: Identifiable, Entry: View, Pane: Vie
     private let phase: ContentPhase
     private let empty: Text?
     private let failure: Text?
-    private let onRetry: (() -> Void)?
+    private let onRetry: (@MainActor () -> Void)?
     private let entry: (Item) -> Entry
     private let pane: (Item) -> Pane
     private let search: Search
@@ -78,7 +78,7 @@ public struct CategoryBrowserTemplate<Item: Identifiable, Entry: View, Pane: Vie
         phase: ContentPhase = .loaded,
         empty: Text? = nil,
         failure: Text? = nil,
-        onRetry: (() -> Void)? = nil,
+        onRetry: (@MainActor () -> Void)? = nil,
         @ViewBuilder entry: @escaping (Item) -> Entry,
         @ViewBuilder pane: @escaping (Item) -> Pane,
         @ViewBuilder search: () -> Search = { EmptyView() }
