@@ -96,7 +96,7 @@ extension LinkConfirmationTests {
         let between = HeldValue<[URL]>([])
         let outer = HeldValue<[URL]>([])
         let asked = HeldValue<AskedLink?>(nil)
-        let destination = try Self.destination("https://xn--80ak6aa92e.com/pay")
+        let destination = try Self.destination("https://xn--bnk-6cd.example/pay")
         let drawn = DrawnAccessibility(
             LinkCard(LinkSummary(destination: destination))
                 .environment(\.openURL, OpenURLAction { between.value.append($0); return .handled })

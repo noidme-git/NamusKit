@@ -214,7 +214,7 @@ extension LogCoverageTests {
             asked += [question.asking].compactMap(\.self)
         }
         tap("https://example.com/guide", .always)
-        tap("https://xn--80ak6aa92e.com/", .whenUntrusted)
+        tap("https://xn--bnk-6cd.example/", .whenUntrusted)
         tap("https://example.com/guide", .whenUntrusted)
         tap("tel:+919876543210", .always)
         asked.first?.open()

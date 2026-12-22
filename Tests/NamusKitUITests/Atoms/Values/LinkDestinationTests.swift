@@ -40,11 +40,11 @@ struct LinkDestinationTests {
     }
 
     @Test("A host in another alphabet reads in its xn-- form, and says so", arguments: [
-        ("https://аpple.com/", "xn--pple-43d.com"),
+        ("https://bаnk.example/", "xn--bnk-6cd.example"),
         ("https://b%C3%BCcher.example/", "xn--bcher-kva.example"),
         ("https://bücher.example/", "xn--bcher-kva.example"),
         ("https://例え.テスト/", "xn--r8jz45g.xn--zckzah"),
-        ("https://XN--PPLE-43D.com/", "xn--pple-43d.com")
+        ("https://XN--BNK-6CD.example/", "xn--bnk-6cd.example")
     ])
     func punycode(link: String, host: String) throws {
         let destination = try Self.destination(link)
