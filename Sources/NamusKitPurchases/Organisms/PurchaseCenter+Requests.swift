@@ -83,8 +83,8 @@ extension PurchaseCenter {
         return best
     }
 
-    /// Brings the person's purchases up to date with the marketplace, handles any left unfinished, and reads the
-    /// entitlements again.
+    /// Brings the person's purchases up to date with the marketplace, reads the entitlements again, and handles any
+    /// purchases left unfinished.
     ///
     /// Purchases normally stay current without it. Offer it as a Restore Purchases button, and call it only when the
     /// person taps it: the marketplace may ask them to sign in.
@@ -100,8 +100,7 @@ extension PurchaseCenter {
             throw error
         }
         log.info("Restored purchases")
-        await handleUnfinished()
-        await refreshEntitlements()
+        await catchUpWithMarketplace()
     }
 
     /// Shows the marketplace's sheet for asking for a refund of a purchase.

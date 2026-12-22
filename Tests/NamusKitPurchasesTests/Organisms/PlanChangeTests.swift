@@ -57,7 +57,8 @@ struct PlanChangeTests {
         )
         await marketplace.send(.verified(renewal))
 
-        #expect(await eventually { await center.entitlements.productIDs == [Sample.monthly.id] })
+        #expect(await eventually { await marketplace.finishedPurchaseIDs == [2] })
+        #expect(await center.entitlements.productIDs == [Sample.monthly.id])
         #expect(recorder.deliveredIDs == [2])
     }
 

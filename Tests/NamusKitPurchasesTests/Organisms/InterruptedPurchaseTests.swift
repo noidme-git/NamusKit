@@ -48,9 +48,9 @@ struct InterruptedPurchaseTests {
         #expect(await center.purchase(Sample.lifetime) == .cancelled)
         await marketplace.send(.verified(Sample.purchase(3)))
 
-        #expect(await eventually { await center.entitlements.contains(Sample.lifetime.id) })
+        #expect(await eventually { await marketplace.finishedPurchaseIDs == [3] })
+        #expect(await center.entitlements.contains(Sample.lifetime.id))
         #expect(recorder.deliveredIDs == [3])
-        #expect(await marketplace.finishedPurchaseIDs == [3])
     }
 
     @Test func aPurchaseLeftUndeliveredWhenTheAppEndedIsDeliveredAtTheNextLaunch() async {

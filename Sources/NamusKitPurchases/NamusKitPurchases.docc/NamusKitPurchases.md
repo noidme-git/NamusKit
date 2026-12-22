@@ -185,7 +185,7 @@ its changelog. No code was copied from it. How the kit handles each case:
 - **A second tap.** A second purchase of a product while one is under way fails with
   ``PurchaseError/purchaseInProgress``, without opening a second payment sheet.
 - **Restore.** ``PurchaseCenter/restore()`` syncs with the App Store, which may ask the person to sign in, then
-  handles the purchases left unfinished and reads the entitlements again. StoreKit keeps purchases current without
+  reads the entitlements again and handles the purchases left unfinished. StoreKit keeps purchases current without
   it, so offer it only behind a Restore Purchases button.
 - **Storefront changes.** The storefront can change while the app runs, and with it which products are sold and at
   what price. While started, the purchase center hears each change and passes it on through

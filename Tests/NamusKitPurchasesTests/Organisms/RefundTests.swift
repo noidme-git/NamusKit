@@ -119,7 +119,8 @@ struct RefundTests {
         #expect(await eventually { await center.entitlements.isEmpty })
         await marketplace.send(.verified(owned))
 
-        #expect(await eventually { await center.entitlements.contains(Sample.lifetime.id) })
+        #expect(await eventually { await marketplace.finishedPurchaseIDs == [1, 1] })
+        #expect(await center.entitlements.contains(Sample.lifetime.id))
         #expect(recorder.events.map(\.logName) == ["revoked", "purchased"])
     }
 

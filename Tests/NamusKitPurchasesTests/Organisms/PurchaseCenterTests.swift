@@ -59,9 +59,9 @@ struct PurchasingTests {
 
         await marketplace.send(.verified(Sample.purchase(7)))
 
-        #expect(await eventually { await center.entitlements.contains(Sample.lifetime.id) })
+        #expect(await eventually { await marketplace.finishedPurchaseIDs == [7] })
+        #expect(await center.entitlements.contains(Sample.lifetime.id))
         #expect(recorder.deliveredIDs == [7])
-        #expect(await marketplace.finishedPurchaseIDs == [7])
     }
 
     @Test(arguments: [true, false])
