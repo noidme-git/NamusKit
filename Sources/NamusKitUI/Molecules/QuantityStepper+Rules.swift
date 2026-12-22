@@ -61,37 +61,41 @@ struct QuantityStepperRules {
     /// Runs `action`, asked for from `source`, on `value`, writing what it did, or the refusal, to `events`: a step
     /// within the range, or `onRemove` for a remove. A step never removes the line, not even one below the lowest
     /// quantity: only ``QuantityStepperAction/remove`` does, which the trash can and VoiceOver's "Remove" action ask
-    /// for by name. While the app updates the quantity, every action is refused.
+    /// for by name. While the app updates the quantity, every action is refused. Returns whether it took a step.
+    @discardableResult
     func perform(
         _ action: QuantityStepperAction,
         source: InputSource,
         value: Binding<Int>,
         events: QuantityStepperEvents
-    ) {
+    ) -> Bool {
         guard !isUpdating else {
             events.refusedWhileUpdating()
-            return
+            return false
         }
         let state = state(at: value.wrappedValue)
         switch action {
         case .increment:
             guard state.canIncrement else {
                 events.atMaximum()
-                return
+                return false
             }
             events.incremented(source: source)
             value.wrappedValue = min(state.value + step, range.upperBound)
+            return true
         case .decrement:
             guard state.canDecrement else {
                 events.atMinimum()
-                return
+                return false
             }
             events.decremented(source: source)
             value.wrappedValue = max(state.value - step, range.lowerBound)
+            return true
         case .remove:
-            guard let onRemove else { return }
+            guard let onRemove else { return false }
             events.removeTapped(source: source)
             onRemove()
+            return false
         }
     }
 }

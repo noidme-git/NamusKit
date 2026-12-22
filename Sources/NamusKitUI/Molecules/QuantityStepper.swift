@@ -8,7 +8,8 @@ import SwiftUI
 /// the last one away removes the line; without it, the minus is disabled there. At the highest the plus is disabled.
 /// Holding the minus or the plus repeats it, as the system's steppers do; holding the trash can removes once. While
 /// the app updates the quantity, such as checking stock, the number gives way to a spinner, the buttons and VoiceOver's
-/// swipes wait, and VoiceOver announces "In progress". Each change of the quantity plays the theme's selection haptic.
+/// swipes wait, and VoiceOver announces "In progress". Each step a person takes, by a button or a VoiceOver swipe,
+/// plays the theme's selection haptic; a quantity the app sets plays none.
 ///
 /// ```swift
 /// QuantityStepper(value: $line.quantity, in: 1...10) {
@@ -86,6 +87,8 @@ public struct QuantityStepper: View {
     @Environment(\.locale) private var locale
     @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
+    /// The steps a person took, each marked with the theme's selection haptic: a quantity the app sets plays none.
+    @State private var steps = 0
 
     /// The stepper.
     public var body: some View {
@@ -136,7 +139,7 @@ public struct QuantityStepper: View {
         .padding(.horizontal, theme.spacing.xxSmall)
         .surface(.field, in: theme.corners.smallControl)
         .viewAccessibility(QuantityStepperLook.accessibility)
-        .haptic(.selection, trigger: value.wrappedValue)
+        .haptic(.selection, trigger: steps)
         .onChange(of: value.wrappedValue) { _, quantity in
             QuantityStepperEvents(log: log).changed(quantity)
         }
@@ -150,9 +153,11 @@ public struct QuantityStepper: View {
         }
     }
 
-    /// Runs `action`, asked for from `source`.
+    /// Runs `action`, asked for from `source`: a step it takes is marked with the theme's selection haptic.
     private func perform(_ action: QuantityStepperAction, source: InputSource) {
-        rules.perform(action, source: source, value: value, events: QuantityStepperEvents(log: log))
+        if rules.perform(action, source: source, value: value, events: QuantityStepperEvents(log: log)) {
+            steps += 1
+        }
     }
 }
 

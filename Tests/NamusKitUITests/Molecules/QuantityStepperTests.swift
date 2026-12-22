@@ -60,22 +60,22 @@ struct QuantityStepperTests {
         let log = ComponentLog()
         let events = QuantityStepperEvents(log: log.log)
         let value = HeldValue(8)
-        func perform(_ action: QuantityStepperAction, step: Int = 1, onRemove: (() -> Void)? = nil) {
+        func perform(_ action: QuantityStepperAction, step: Int = 1, onRemove: (() -> Void)? = nil) -> Bool {
             QuantityStepperRules(range: 1...10, step: step, onRemove: onRemove)
                 .perform(action, source: .button, value: value.binding, events: events)
         }
-        perform(.increment, step: 5)
+        #expect(perform(.increment, step: 5), "a step taken")
         #expect(value.value == 10)
-        perform(.increment)
+        #expect(!perform(.increment), "one refused")
         #expect(value.value == 10)
-        perform(.decrement, step: 20)
+        #expect(perform(.decrement, step: 20))
         #expect(value.value == 1)
-        perform(.decrement)
+        #expect(!perform(.decrement))
         #expect(value.value == 1, "without onRemove, the lowest quantity stays")
         var removed = 0
-        perform(.decrement) { removed += 1 }
+        #expect(!perform(.decrement) { removed += 1 })
         #expect(removed == 0, "a step never removes the line, even where the app removes it")
-        perform(.remove) { removed += 1 }
+        #expect(!perform(.remove) { removed += 1 }, "a remove is no step")
         #expect(removed == 1)
         #expect(value.value == 1)
         #expect(log.written == [
@@ -111,7 +111,7 @@ struct QuantityStepperTests {
         let rules = QuantityStepperRules(range: 1...10, isUpdating: true) { removed += 1 }
         let events = QuantityStepperEvents(log: log.log)
         for action in [QuantityStepperAction.increment, .decrement, .remove] {
-            rules.perform(action, source: .accessibility, value: value.binding, events: events)
+            #expect(!rules.perform(action, source: .accessibility, value: value.binding, events: events))
         }
         #expect(value.value == 4)
         #expect(removed == 0)
@@ -259,5 +259,35 @@ struct QuantityStepperTests {
         #expect(custom.controlSize == .large)
         #expect(custom.valueRole == .emphasis)
         #expect(custom.spacing == TokenSafety.length((12 * theme.density.scale).rounded()))
+    }
+}
+
+@MainActor
+struct QuantityStepperHapticTests {
+    /// The haptic played on every change of the quantity, so a quantity the app set, such as one it brought from
+    /// another device or lowered to the stock left, buzzed with no touch.
+    @Test("A step a person takes plays the haptic, as VoiceOver's swipe takes one; a quantity the app sets, none")
+    func hapticFollowsThePerson() async throws {
+        let quantity = HeldValue(2)
+        func stepper(_ value: Int) -> some View {
+            quantity.value = value
+            return QuantityStepper(value: quantity.binding, in: 1...10)
+        }
+        let drawn = DrawnAccessibility(stepper(2))
+        #expect(drawn.appliedHaptics == [.selection])
+        drawn.show(stepper(5))
+        drawn.show(stepper(3))
+        #expect(drawn.playedHaptics.isEmpty, "the app set the quantity, then set it again: nothing a person did")
+        try drawn.adjust(.increment)
+        await settle()
+        drawn.draw()
+        #expect(quantity.value == 4)
+        #expect(drawn.playedHaptics == [.selection], "the person's own step")
+        quantity.value = 10
+        drawn.draw()
+        try drawn.adjust(.increment)
+        await settle()
+        drawn.draw()
+        #expect(drawn.playedHaptics == [.selection], "a step refused at the highest quantity takes none, so plays none")
     }
 }
