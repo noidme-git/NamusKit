@@ -40,6 +40,9 @@ import SwiftUI
 /// - Made of: a ``SkeletonBlock`` marked with `skeleton(_:)`, an ``ImagePlaceholder``, a preview under
 ///   `concealed(_:label:)`, and the loaded `Image`, through `\.imageLoader`.
 /// - Used by: ``CartRow``, ``LinkCard``, ``LocationCard``'s map,
+///   ``DealCard``,
+///   ``CaptureControls``' captures,
+///   ``DataTable``'s column pictures,
 ///   ``CollectionCard``,
 ///   ``ActionTile``'s picture,
 ///   ``EmptyState``'s illustration,

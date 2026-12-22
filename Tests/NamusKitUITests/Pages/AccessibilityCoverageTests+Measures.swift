@@ -29,6 +29,8 @@ extension AccessibilityCoverageTests {
                 ),
                 target: ButtonChromeLook.labelAccessibility
             )
+        case .comparisonTable:
+            .element(DataTableLook.accessibility(rows: MeasureSampleView.comparedAttributes.count))
         }
     }
 
@@ -81,7 +83,9 @@ extension AccessibilityCoverageTests {
 
     // swiftlint:disable function_body_length
     /// What VoiceOver gets from one of the media samples.
-    static func mediaReading(of sample: MediaSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
+    static func mediaReading( // swiftlint:disable:this cyclomatic_complexity function_body_length
+        of sample: MediaSample
+    ) -> Reading {
         switch sample {
         case .shutterButton:
             .control(
@@ -146,11 +150,26 @@ extension AccessibilityCoverageTests {
                     isSelected: false
                 )
             )
+        case .captureControls, .captureControlsRecording:
+            captureReading(isRecording: sample == .captureControlsRecording)
+        case .storyViewer:
+            // One container, which VoiceOver's escape closes: the item bars, the name and the time as one element,
+            // Close, then the item, one element with Next and Previous among its actions, then the footer.
+            .element(StoryViewerLook.accessibility)
         case .scanOverlay, .scanOverlayFound, .scanOverlayNotFound:
             scanReading(of: sample)
         }
     }
     // swiftlint:enable function_body_length
+
+    /// What VoiceOver gets from a camera's controls: each part its own, in the order laid out, Close, the time recorded
+    /// while a video records, Flash with its mode, the captures, then the shutter, read as a camera's, and Flip.
+    private static func captureReading(isRecording: Bool) -> Reading {
+        .control(
+            name: ShutterButtonLook.accessibility(isRecording: isRecording, isEnabled: true),
+            target: ButtonChromeLook.labelAccessibility
+        )
+    }
 
     /// What VoiceOver gets from one of the scan samples: one container of the app's hint, and of Try Again by its words
     /// once nothing was found; once found, each code found is a button by the app's name, the chosen one Selected. The
@@ -204,6 +223,11 @@ extension AccessibilityCoverageTests {
         case .themePickerDark:
             .control(
                 name: ThemePickerLook.choiceAccessibility(.highContrast, isSelected: true),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .themePickerSurfaces:
+            .control(
+                name: ThemePickerLook.choiceAccessibility(.solid, isSelected: true),
                 target: ButtonChromeLook.labelAccessibility
             )
         }

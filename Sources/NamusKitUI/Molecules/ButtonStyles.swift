@@ -72,6 +72,7 @@ public struct PrimaryButtonStyle: ButtonStyle {
 ///
 /// - Made of: the tone's quiet surface and text colour, in the theme's button shape and padding.
 /// - Used by: ``SecurityCodeCard``'s Scan code and Copy, ``ActionBar``,
+///   ``ProviderCard``'s actions,
 ///   ``CelebrationOverlay``'s second action, ``CouponField``, ``CheckedField``'s button,
 ///   ``ListingRow``'s add,
 ///   ``FactList``'s Request details in a ``ProfileSection``, ``GatedContent``, ``NumberPad``, ``RatingBreakdown``'s

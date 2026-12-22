@@ -33,7 +33,7 @@ import SwiftUI
 /// reached. Give the card's other actions a context menu or accessibility actions.
 ///
 /// - Made of: the theme's card surface, raised under a pointer, with the kit's press response.
-/// - Used by: ``CategoryTile``, ``CollectionCard``, ``ProductCard``, ``ProfileTile``, ``PromotionTile``,
+/// - Used by: ``CategoryTile``, ``CollectionCard``, ``DealCard``, ``ProductCard``, ``ProfileTile``, ``PromotionTile``,
 ///   ``RailSplit``'s entries, and an app's cards that open something.
 public struct CardSurfaceButtonStyle: ButtonStyle {
     private let isSelected: Bool

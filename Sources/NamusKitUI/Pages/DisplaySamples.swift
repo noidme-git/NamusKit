@@ -4,7 +4,7 @@ import SwiftUI
 /// failed empty state, the action bar, the allowance meter, a message's receipt rows, a product's card, a cart's rows,
 /// an order's lines to choose the returns from, a review's row, a list of offers, a question's row with its top
 /// answer, the tiles of categories, the cards of saved collections, shelves of products, a shop's aisles beside what
-/// each holds, and one product's offers from several providers.
+/// each holds, one product's offers from several providers, and an order in a list of orders.
 enum DisplaySample: String, CaseIterable {
     case priceLabel
     case priceLabelDiscounted
@@ -59,6 +59,7 @@ enum DisplaySample: String, CaseIterable {
     case questionAnswerRow
     case categoryTile
     case collectionCard
+    case orderRow
     case shelf
     case shelfLoading
     case shelfFailed
@@ -425,6 +426,11 @@ struct DisplaySampleView: View {
                 CollectionCard(String("Kitchen"), count: 1, covers: []) {}
             }
             .frame(width: Self.sectionWidth)
+        case .orderRow:
+            // A delivered order of four lines, two shown and the rest counted, with the app's actions.
+            OrderRow(Self.order, actions: Self.orderActions) {}
+                .frame(width: Self.sectionWidth)
+                .imageLoader(loader)
         case .shelf, .shelfLoading, .shelfFailed:
             shelfSample(sample)
         case .railSplit, .listingRow, .listingRowOutOfStock:

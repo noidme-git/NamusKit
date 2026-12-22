@@ -24,6 +24,8 @@ extension LogCoverageTests {
             .silent(.avatarStack)
         case .peoplePicker:
             .writes(.peoplePicker)
+        case .providerCard:
+            .writes(.providerCard)
         }
     }
 
@@ -43,6 +45,23 @@ extension LogCoverageTests {
             Written(.info, "deleteTapped"),
             Written(.info, "menuItemChosen index=1")
         ]
+    }
+
+    /// Draws a ``ProviderCard`` whose name, facts and actions are the app's text, then chooses its second action as
+    /// VoiceOver would, and returns what it writes.
+    static func driveProviderCard(_ log: Log) -> [Written] {
+        let words = Text(verbatim: appText)
+        let actions = [MenuAction(id: appText, words) {}, MenuAction(id: "second", words) {}]
+        _ = Stage(ProviderCard(
+            appText,
+            facts: [Fact(id: appText, label: words, value: .shown(words))],
+            actions: actions
+        ).log(log))
+        let events = ProviderCardEvents(log: log)
+        ProviderCardLook.run(.app("second"), actions: actions, events: events)
+        // An action the card no longer holds writes nothing.
+        ProviderCardLook.run(.app("gone"), actions: actions, events: events)
+        return [Written(.info, "actionTapped index=1")]
     }
 }
 

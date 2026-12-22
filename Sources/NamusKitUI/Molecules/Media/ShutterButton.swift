@@ -43,7 +43,7 @@ import SwiftUI
 ///   a progress view in ``RingProgressViewStyle``, from ``ShutterButtonTokens``. Its touch has rules of its own rather
 ///   than `holdAction(duration:progress:label:perform:)`'s, which acts once and takes no tap: a tap here takes a photo,
 ///   and lifting the finger stops the video. Its hold time is the kit's long press, as ``SendButton``'s is.
-/// - Used by: an app's camera screens.
+/// - Used by: ``CaptureControls``, and an app's camera screens.
 public struct ShutterButton: View {
     private let isRecording: Binding<Bool>
     private let recordingProgress: Double?

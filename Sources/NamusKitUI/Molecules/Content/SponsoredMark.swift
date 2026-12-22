@@ -23,7 +23,7 @@ import SwiftUI
 /// always says so. Don't use it for the app's own promotions: those aren't paid placements.
 ///
 /// - Made of: a label in ``CaptionLabelStyle`` with an ``Icon``, and an ``IconButton``.
-/// - Used by: ``ProductCard``, and an app's banners and carousels that show paid placements.
+/// - Used by: ``DealCard``, ``ProductCard``, and an app's banners and carousels that show paid placements.
 public struct SponsoredMark: View {
     private let onExplain: (() -> Void)?
 

@@ -11,6 +11,7 @@ enum MeasureSample: String, CaseIterable {
     case completenessCardComplete
     case dataTable
     case dataTableUnits
+    case comparisonTable
 }
 
 /// One of the measuring samples, drawn with the theme above it.
@@ -70,6 +71,39 @@ struct MeasureSampleView: View {
                 unit: .constant("cm")
             ) { _ in }
             .frame(width: Self.width)
+        case .comparisonTable:
+            ComparisonTable(
+                Self.comparedItems,
+                attributes: Self.comparedAttributes,
+                attributesTitle: Text(verbatim: "Features"),
+                highlightedItem: "plus"
+            ) { _ in }
+            .frame(width: Self.width)
         }
     }
+}
+
+extension MeasureSampleView {
+    /// The comparison sample's things: three plans, two with pictures.
+    static let comparedItems = [
+        ComparisonTable.Item(id: "basic", title: Text(verbatim: "Basic"), image: ImageReference(id: "basic")),
+        ComparisonTable.Item(id: "plus", title: Text(verbatim: "Plus"), image: ImageReference(id: "plus")),
+        ComparisonTable.Item(id: "pro", title: Text(verbatim: "Pro"))
+    ]
+    /// The comparison sample's attributes: one without a value for every plan, and one the same for every plan, the
+    /// only one not set apart as differing.
+    static let comparedAttributes = [
+        ComparisonTable.Attribute(id: "price", title: Text(verbatim: "Price"), values: [
+            "basic": 199, "plus": 299, "pro": 499
+        ]) { Text(verbatim: "₹\($0)") },
+        ComparisonTable.Attribute(id: "screens", title: Text(verbatim: "Screens"), values: [
+            "basic": 1, "plus": 2, "pro": 4
+        ]) { Text(verbatim: "\($0)") },
+        ComparisonTable.Attribute(id: "offline", title: Text(verbatim: "Offline"), values: [
+            "plus": true, "pro": true
+        ]) { _ in Text(verbatim: "Yes") },
+        ComparisonTable.Attribute(id: "ads", title: Text(verbatim: "Ad-free"), values: [
+            "basic": true, "plus": true, "pro": true
+        ]) { _ in Text(verbatim: "Yes") }
+    ]
 }

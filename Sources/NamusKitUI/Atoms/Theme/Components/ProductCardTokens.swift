@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Values that change how a product card lays out: the space between its words, the padding around them, the shape of
 /// its photo and a list card's photo's side, how many of the product's colours it shows, and the tone of its save
-/// toggle. ``ProductCard`` draws with them, in each of its styles; its price, rating and marks take their look from
-/// their own tokens.
+/// toggle. ``ProductCard`` draws with them, in each of its styles, and a ``DealCard`` takes its photo's shape from
+/// them; their price, rating and marks take their look from their own tokens.
 ///
 /// Every value is optional: nil keeps the theme's own, worked out where the card is drawn. Lengths are in points at
 /// the regular density, before the theme's density scales them.
@@ -17,8 +17,8 @@ public struct ProductCardTokens: Sendable, Hashable {
     public var spacing: CGFloat?
     /// The padding around the card's words. Nil: the theme's small space.
     public var padding: CGFloat?
-    /// The photo's width over its height, in the grid and compact styles; a list card's photo is square. Nil, or a
-    /// value that isn't above zero: 1, a square.
+    /// The photo's width over its height, in the grid and compact styles and on a deal's card; a list card's photo is
+    /// square. Nil, or a value that isn't above zero: 1, a square.
     public var imageAspectRatio: CGFloat?
     /// The side of a list card's square photo. Nil: the diameter of the theme's extra large rings.
     public var listImageSide: CGFloat?

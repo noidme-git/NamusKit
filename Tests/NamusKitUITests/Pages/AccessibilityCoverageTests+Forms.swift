@@ -52,6 +52,8 @@ extension AccessibilityCoverageTests {
             .element(DeliveryCheckLook.deliverToAccessibility("560001"))
         case .deliveryCheckUnavailable:
             .element(DeliveryCheckLook.deliverToAccessibility("744101"))
+        case .addressForm, .addressFormErrors, .reviewComposer:
+            formPartsReading(of: sample)
         case .formFieldMenu:
             formFieldMenu(showing: "Select a reason", isRequired: true, error: "Choose a reason")
         case .formFieldMenuChosen:
@@ -141,6 +143,10 @@ extension LogCoverageTests {
             .writes(.reportForm)
         case .deliveryCheck, .deliveryCheckDeliverable, .deliveryCheckUnavailable:
             .writes(.deliveryCheck)
+        case .addressForm, .addressFormErrors:
+            .writes(.addressForm)
+        case .reviewComposer:
+            .writes(.reviewComposer)
         case .formFieldMenu, .formFieldMenuChosen:
             .writes(.formField)
         case .checkedField:

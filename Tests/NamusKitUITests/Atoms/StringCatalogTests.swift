@@ -181,6 +181,8 @@ struct StringCatalogTests { // swiftlint:disable:this type_body_length - the kit
         "+%@",
         // A card of a collection of saved things.
         "%lld items", "Shared", "Private", "Share", "Share %@",
+        // The flash over a camera's preview.
+        "Flash",
         // A price label's range of prices, read before a size or colour is chosen.
         "From %@ to %@",
         // A ring gauge's score out of a number, such as an average rating out of 5.
@@ -283,7 +285,12 @@ struct StringCatalogTests { // swiftlint:disable:this type_body_length - the kit
         // hidden controls back, such as a video call's.
         "call-template.return-to-call": "Return to call", "template-stage.show-controls": "Show controls",
         // A live location's line saying when it last moved: the offline bar's "Updated" says when content was fetched.
-        "location-card.updated %@": "Updated %@"
+        "location-card.updated %@": "Updated %@",
+        // A camera's flash modes, read after "Flash": "On" and "Off" alone say nothing of what they're about.
+        "flash-mode.off": "Off", "flash-mode.on": "On", "flash-mode.automatic": "Auto",
+        "story-viewer.next": "Next", "story-viewer.previous": "Previous", // VoiceOver's, on an update full screen
+        // VoiceOver's, after a comparison's attribute whose values differ among the things compared.
+        "comparison-table.differs": "Values differ"
     ]
 
     let catalog: StringCatalog

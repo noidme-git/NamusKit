@@ -24,6 +24,9 @@ import SwiftUI
 /// - Used by: ``Bubble``'s forwarded mark, ``CallHeader``'s note, ``CartRow``'s highlights, offers note, price
 ///   change and issue, ``CheckedField``'s answers, ``DeliveryCheck``'s errors, ``FormField``'s error,
 ///   ``LocationCard``'s live location,
+///   ``AddressForm``'s errors,
+///   ``ReviewComposer``'s errors,
+///   ``BidPanel``'s errors,
 ///   ``PollCard``'s instruction, ``ProductCard``'s highlights and "In cart",
 ///   ``ProfileCard``'s and ``ProfileTile``'s highlights, ``SponsoredMark``, ``VariantPicker``'s "Choose one",
 ///   ``GeneratedAnswerCard``'s disclosure,

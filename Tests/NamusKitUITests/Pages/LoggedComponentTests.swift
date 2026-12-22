@@ -316,6 +316,25 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case thumbnailStrip
     /// ``CollectionCard``: a person opening it and sharing it.
     case collectionCard
+    /// ``AddressForm``: that it shows, each part in error and each part edited, by the part.
+    case addressForm
+    /// ``ReviewComposer``: that it shows, each part in error and each part edited, by the part.
+    case reviewComposer
+    /// ``ProviderCard``: each of the app's actions chosen, by its place.
+    case providerCard
+    /// ``DealCard``: opened, and its phase as it changes.
+    case dealCard
+    /// ``BidPanel``: a suggestion chosen, the bid placed, confirmed, cancelled, refused or failing, and the standing
+    /// and reserve as they change.
+    case bidPanel
+    /// ``CaptureControls``: shown and dismissed, the flash chosen, Close, Flip and a recent capture opened.
+    case captureControls
+    /// ``StoryViewer``: each story and item it shows, a person's moves and swipes, pausing, and how it closed.
+    case storyViewer
+    /// ``OrderRow``: a person opening the order, and each of the app's actions chosen, by its place.
+    case orderRow
+    /// ``BidHistoryList``: how many bids it shows, as it appears and as that changes, and that it went.
+    case bidHistoryList
     /// ``Shelf``: what it shows, with a band of how many cards, a failure shown, See all, Try Again, and a scroll to
     /// its last card.
     case shelf
@@ -531,6 +550,15 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .categoryTile: CategoryTileEvents.category
         case .thumbnailStrip: ThumbnailStripEvents.category
         case .collectionCard: CollectionCardEvents.category
+        case .addressForm: AddressFormEvents.category
+        case .reviewComposer: ReviewComposerEvents.category
+        case .providerCard: ProviderCardEvents.category
+        case .dealCard: DealCardEvents.category
+        case .bidPanel: BidPanelEvents.category
+        case .captureControls: CaptureControlsEvents.category
+        case .storyViewer: StoryViewerEvents.category
+        case .orderRow: OrderRowEvents.category
+        case .bidHistoryList: BidHistoryListEvents.category
         case .shelf: ShelfEvents.category
         case .storedBalanceRow: StoredBalanceRowEvents.category
         case .railSplit: RailSplitEvents.category

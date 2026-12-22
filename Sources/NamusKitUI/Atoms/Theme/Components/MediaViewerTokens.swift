@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Values that change how a media viewer's bars look: the padding inside them and the space between their parts.
-/// ``MediaViewer`` draws with them; its pages follow ``CarouselTokens`` and its photos ``ZoomableImageTokens``.
+/// ``MediaViewer`` draws with them, and ``StoryViewer``'s bars too; its pages follow ``CarouselTokens`` and its photos
+/// ``ZoomableImageTokens``.
 ///
 /// Every value is optional: nil keeps the theme's own, worked out where the viewer is drawn. Lengths are in points at
 /// the regular density, before the theme's density scales them.

@@ -564,6 +564,10 @@ it's made of and what uses it.
 - ``LoadedImage``
 - ``ActionBar``
 - ``BarAction``
+- ``BidPanel``
+- ``BidPanel/Words``
+- ``BidHistoryList``
+- ``BidHistoryList/Bid``
 
 ### Organisms: forms, features and held-back content
 
@@ -573,6 +577,13 @@ it's made of and what uses it.
 - ``PermissionPrompt``
 - ``ReportForm``
 - ``ReportForm/Reason``
+- ``AddressForm``
+- ``PostalAddress/Part``
+- ``AddressFormField``
+- ``ReviewComposer``
+- ``ReviewDraft/Part``
+- ``ReviewComposerField``
+- ``ReviewDraft``
 - ``GatedContent``
 
 ### Organisms: entry, feedback and people
@@ -585,6 +596,7 @@ it's made of and what uses it.
 - ``SwipeDirection``
 - ``CodeField``
 - ``AddressCard``
+- ``ProviderCard``
 - ``SearchSuggestionRow/photo(_:)``
 - ``Avatar/photo(_:)``
 - ``Avatar/presence(_:)``
@@ -641,6 +653,8 @@ it's made of and what uses it.
 - ``MediaMosaic``
 - ``MediaGrid``
 - ``ThumbnailStrip``
+- ``CaptureControls``
+- ``StoryViewer``
 - ``ScanOverlay``
 
 ### Organisms: calls
@@ -658,6 +672,9 @@ it's made of and what uses it.
 - ``ThresholdNote``
 - ``CompletenessCard``
 - ``DataTable``
+- ``ComparisonTable``
+- ``ComparisonTable/Item``
+- ``ComparisonTable/Attribute``
 
 ### Organisms: places, contacts, codes and settings
 
@@ -688,6 +705,12 @@ it's made of and what uses it.
 - ``ListingRow``
 - ``CategoryTile``
 - ``CollectionCard``
+- ``ProductDeclarations``
+- ``ProductDeclarations/Declaration``
+- ``DealCard``
+- ``DealCard/Opening``
+- ``DealCard/Claim``
+- ``OrderRow``
 
 ### Organisms: profiles and requests
 

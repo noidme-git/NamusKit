@@ -22,6 +22,7 @@ import SwiftUI
 ///
 /// - Made of: `Text` formatting the time with digits all one width, in a `TimelineView` while it runs.
 /// - Used by: ``CallHeader``, ``MediaControls``, ``MediaThumbnail``, ``OngoingBar``, ``PhotoSlotGrid``, ``QuoteBlock``,
+///   ``CaptureControls``' time recorded,
 ///   ``RecordingBar``, ``ThreadRow``, ``VoiceClipPlayer``, and an app's voice clips, calls and recordings.
 public struct DurationText: View {
     private let content: DurationContent

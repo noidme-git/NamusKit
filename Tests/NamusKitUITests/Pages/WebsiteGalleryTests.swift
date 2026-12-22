@@ -344,6 +344,10 @@ extension WebsiteGalleryTests {
         "profile.photoSlotGridVideo",
         "profile.celebrationOverlaySparkle",
         "setting.themePicker", "setting.themePickerDark",
+        "setting.themePickerSurfaces",
+        "form.addressForm", "form.addressFormErrors", "form.reviewComposer",
+        "content.productDeclarations",
+        "measure.comparisonTable",
         "profile.requestActionBarNotSent", "profile.requestActionBarReceived", "profile.requestActionBarSent",
         "profile.requestActionBarAccepted", "profile.requestRowReceived", "profile.requestRowSent",
         "profile.profileTile", "profile.profileTileHidden", "profile.safetyMenu",
@@ -362,6 +366,10 @@ extension WebsiteGalleryTests {
         "media.thumbnailStrip",
         "display.cartRowChoosing",
         "display.collectionCard",
+        "people.providerCard",
+        "progress.dealCard", "progress.dealCardUpcoming",
+        "progress.bidPanel", "progress.bidPanelWon",
+        "media.captureControls", "media.captureControlsRecording", "media.storyViewer",
         "display.shelf", "display.shelfLoading", "display.shelfFailed",
         "input.storedBalanceRow", "input.storedBalanceRowUnavailable",
         "display.railSplit",
@@ -370,6 +378,8 @@ extension WebsiteGalleryTests {
         "display.cartRowDetailed",
         "display.cartRowSummary",
         "display.cartRowExtras",
+        "display.orderRow",
+        "progress.bidHistory",
         "form.formFieldMenu", "form.formFieldMenuChosen"
     ]
 }

@@ -48,6 +48,8 @@ names any item with an icon and a word. A clip's player shows its ``PlaybackStat
 ``RecordingPhase``, and a file on its way its ``TransferState``. Photos and videos a person looks through, in a
 gallery or a review, are ``GalleryItem``s, each a photo or a video with its length, as a thumbnail in a conversation
 is; full screen, each is a ``MediaViewerItem``, with who sent it, when, its caption and what a person may do with it.
+The updates people post, shown full screen one item after another, are each a ``Story``, its items ``Story/Item``s,
+and the item showing a ``Story/Position``.
 
 Some of these ideas have a value in a domain kit too, under another name, so an app that imports both never meets two
 types with one name; the app maps one into the other, and NamusKitUI imports neither:
@@ -151,6 +153,8 @@ they change.
 - ``ProductSummary``
 - ``CartLine``
 - ``CartLine/AddOn``
+- ``OrderSummary``
+- ``OrderSummary/Line``
 - ``ReviewSummary``
 - ``VariantDimension``
 - ``VariantDimension/Option``
@@ -189,8 +193,12 @@ they change.
 - ``PlaybackState``
 - ``TransferState``
 - ``RecordingPhase``
+- ``FlashMode``
 - ``GalleryItem``
 - ``MediaViewerItem``
+- ``Story``
+- ``Story/Item``
+- ``Story/Position``
 
 ### Links and places
 

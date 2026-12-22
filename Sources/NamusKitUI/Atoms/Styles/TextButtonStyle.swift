@@ -36,6 +36,7 @@ import SwiftUI
 ///   ``QuestionAnswerRow``'s See all, Answer and Report,
 ///   ``SheetTemplate``'s Close,
 ///   ``ShipmentTimeline``'s help,
+///   ``OrderRow``'s actions,
 ///   ``StatusTimeline``'s Show all,
 ///   ``TipCardStyle``'s actions,
 ///   ``VariantPicker``'s size chart, and an app's actions inside content.

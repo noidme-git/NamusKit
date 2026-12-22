@@ -34,7 +34,8 @@ import SwiftUI
 ///   the words and at the side a symbol draws past, and a `Button` when it explains.
 /// - Used by: ``ProfileCard``, ``ProfileTile`` and ``RequestRow``, beside the person's name, ``QuestionAnswerRow`` and
 ///   ``ReviewRow``, for a verified purchase, ``SecurityCodeCard``, once its code is verified, and an app's profiles and
-///   sellers.
+///   sellers,
+///   and ``ProviderCard``, beside the provider's name.
 public struct VerificationBadge: View {
     private let kind: VerificationKind
     private let showsCaption: Bool

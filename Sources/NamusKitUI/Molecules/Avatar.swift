@@ -27,10 +27,12 @@ import SwiftUI
 ///
 /// - Made of: a circle in the person's colours, their initials or an ``Icon``, and the photo it's given.
 /// - Used by: ``ListRow``'s leading content, ``AvatarStack``, ``CallHeader``, ``CallRow``,
+///   ``ProviderCard``'s face,
 ///   ``CelebrationOverlay``'s faces, ``DecoratedAvatar``,
 ///   ``LocationCard``,
 ///   ``ParticipantTile``, ``PeoplePicker``, ``PersonTitle``, ``PollCard``,
 ///   ``ReceiptRow``, ``RequestRow``, ``SharedContactCard``,
+///   ``StoryViewer``'s face,
 ///   ``ThreadRow``, ``TypingIndicator``, ``VoiceClipPlayer``, and an app's people.
 public struct Avatar: View {
     /// The person's or group's name: what the components that show several avatars, such as a stack of faces, read
