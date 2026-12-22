@@ -87,8 +87,9 @@ public struct DeliveryCheck: View {
         let events = DeliveryCheckEvents(log: log)
         let code = DeliveryCheckLook.trimmed(postalCode.wrappedValue)
         let estimate = DeliveryCheckLook.estimate(of: answer, for: code)
+        let showsEntry = progress.showsEntry(for: code, isAnswered: estimate != nil)
         VStack(alignment: .leading, spacing: metrics.spacing) {
-            if progress.showsEntry(for: code, isAnswered: estimate != nil) {
+            if showsEntry {
                 entry(metrics: metrics)
             } else {
                 checked(code, metrics: metrics, events: events)
@@ -98,6 +99,11 @@ public struct DeliveryCheck: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .onChange(of: showsEntry) { _, showsEntry in
+            // The field gave way to a code's answer: a Change made before it is over.
+            guard !showsEntry else { return }
+            progress.closed()
+        }
         .onChange(of: progress.finishedChecks) {
             // Each check that ends tells the app's estimate for the code shown, even the same as the last; an answer
             // the app passes on its own tells nothing.

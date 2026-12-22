@@ -10,7 +10,8 @@ struct DeliveryCheckProgress: Equatable {
     /// Whether the app's check runs.
     private(set) var isChecking = false
     /// The code the person asked to change, by tapping Change while its answer showed: the field comes back over that
-    /// code until a check ends. Nil where they didn't, or a check has ended since.
+    /// code until a check ends or the field closes over another code's answer. Nil where they didn't, or the Change
+    /// has ended since.
     private(set) var changing: String?
     /// How many checks have ended without throwing: each one's outcome is told, even the same as the last.
     private(set) var finishedChecks = 0
@@ -35,6 +36,13 @@ struct DeliveryCheckProgress: Equatable {
     /// The person asked to change `code`, whose answer shows: the field comes back over it.
     mutating func change(_ code: String) {
         changing = code
+    }
+
+    /// The field gave way to a code's answer, as when the app set a saved address's code with the answer it kept: the
+    /// Change is over, so the code it was for shows its own kept answer when the app sets it again. A code with no
+    /// answer never closes the field, so typing the changed code back in keeps it open.
+    mutating func closed() {
+        changing = nil
     }
 
     /// Whether the field shows for the `code` shown, trimmed, where the app's answer `isAnswered` it: with no answer
