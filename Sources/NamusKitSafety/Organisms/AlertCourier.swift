@@ -36,8 +36,8 @@ final class AlertCourier {
     /// The work under way for each recipient with alerts waiting.
     private var workers: [Recipient: Worker] = [:]
     private var lastWorkerID = 0
-    /// When each alert that failed is tried again, as the stopwatch will read then, by recipient and alert. Kept for
-    /// this launch only: a launch tries every alert at once.
+    /// When each alert that failed is tried again, as the stopwatch will read then, by recipient and alert, until its
+    /// next try starts. Kept for this launch only: a launch tries every alert at once.
     private var retryReadings: [Recipient: [UUID: Duration]] = [:]
 
     /// Where the work for one recipient stands.
@@ -229,6 +229,8 @@ final class AlertCourier {
     private func deliver(_ entry: AlertQueue.Entry, to recipient: Recipient, worker id: Int) async {
         let alert = entry.alert
         workers[recipient]?.step = .sending(alert.id)
+        // The try under way spends the wait before it: the alert isn't waiting to be tried again while it's sent.
+        forgetRetries(of: [alert], for: recipient)
         onReport(Report(recipient: recipient, alert: alert, status: .sending))
         log.debug("""
             Sending \(public: alert.kind.rawValue) \(redacted: alert.id) to \(redacted: recipient.id), \
@@ -244,7 +246,6 @@ final class AlertCourier {
         // Stopped while sending: what came of it no longer counts.
         guard isCurrent(id, for: recipient), !Task.isCancelled else { return }
         workers[recipient]?.step = .starting
-        forgetRetries(of: [alert], for: recipient)
         guard let failure else {
             queue.remove(alert.id, for: recipient)
             log.info("Sent \(public: alert.kind.rawValue) \(redacted: alert.id) to \(redacted: recipient.id)")

@@ -212,6 +212,26 @@ struct AlertCourierTests {
         #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.sos] })
     }
 
+    @Test func tryingAgainNowLeavesAnAlertBeingTriedAgainAsItIs() async {
+        let courier = makeCourier(retry: .exactly(from: .seconds(60)))
+        var reports: [AlertCourier.Report] = []
+        courier.onReport = { reports.append($0) }
+        sender.fail(.sam, times: 1)
+        courier.send(alert(.sos), to: [.sam])
+        await clock.waitForSleepers(count: 1)
+        sender.hold()
+        clock.advance(by: .seconds(60))
+        #expect(await eventually { sender.heldCount == 1 })
+        reports = []
+
+        // The SOS is with the sender for its second try: it's being sent, not waiting.
+        #expect(courier.retryNow() == 0)
+        #expect(reports.isEmpty)
+        sender.release()
+        #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.sos] })
+        #expect(reports.map(\.status) == [.accepted(clock.date)])
+    }
+
     @Test func aSenderThatFailsAtOnceWaitsASecondBetweenTriesEvenWithNoDelay() async {
         let noWait = Backoff(initialDelay: .zero, maximumDelay: .zero, jitter: 0)
         let courier = makeCourier(retry: SafetyAlert.RetryPolicy(backoff: noWait))
