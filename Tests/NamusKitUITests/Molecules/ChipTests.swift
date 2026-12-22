@@ -58,6 +58,23 @@ struct ChipTests {
         #expect(applied.contains(ButtonChromeLook.labelAccessibility))
     }
 
+    /// The haptic played on every change of the toggle's value, so a filter the app turned on, as a saved search
+    /// loaded, buzzed with no touch (decision 7). Its own tap, and VoiceOver's activation of it, press the button,
+    /// which no drawing off screen can.
+    @Test("A change the app makes to a chip toggle's value plays no haptic")
+    @MainActor
+    func toggleAppChangePlaysNothing() {
+        func unread(_ isOn: Bool) -> some View {
+            Toggle(isOn: .constant(isOn)) { Text(verbatim: "Unread") }
+                .toggleStyle(.chip)
+        }
+        let drawn = DrawnAccessibility(unread(false))
+        #expect(drawn.appliedHaptics == [.selection])
+        drawn.show(unread(true))
+        drawn.show(unread(false))
+        #expect(drawn.playedHaptics.isEmpty, "the app turned it on, then off: nothing a person did")
+    }
+
     /// A chip's tone was colour alone: with Differentiate Without Color on, a reaction a person gave looked like any
     /// other to someone who can't tell the tints apart. Without the setting, a chip looks as it always has, even in
     /// the families that outline selection.
