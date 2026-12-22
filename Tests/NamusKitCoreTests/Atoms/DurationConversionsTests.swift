@@ -20,4 +20,15 @@ struct DurationConversionsTests {
         #expect(Duration.seconds(-2).wholeMilliseconds == 0)
         #expect(Duration.milliseconds(-1).wholeMilliseconds == 0)
     }
+
+    /// A duration read from a file's header can be as long as the file says, so the count saturates instead of
+    /// trapping.
+    @Test func aDurationTooLongToCountInMillisecondsIsTheLargestCount() {
+        let lastWholeSecond = Duration.seconds(UInt64.max / 1_000)
+        #expect(lastWholeSecond.wholeMilliseconds == UInt64.max / 1_000 * 1_000)
+        #expect((lastWholeSecond + .milliseconds(UInt64.max % 1_000)).wholeMilliseconds == .max)
+        #expect((lastWholeSecond + .milliseconds(UInt64.max % 1_000 + 1)).wholeMilliseconds == .max)
+        #expect((lastWholeSecond + .seconds(1)).wholeMilliseconds == .max)
+        #expect(Duration.seconds(Int64.max).wholeMilliseconds == .max)
+    }
 }

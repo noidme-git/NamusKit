@@ -9,11 +9,14 @@ extension Duration {
         return TimeInterval(seconds) + TimeInterval(attoseconds) / 1e18
     }
 
-    /// The duration in whole milliseconds, rounded to the nearest; zero for a negative one.
+    /// The duration in whole milliseconds, rounded to the nearest: zero for a negative one, and `UInt64.max` for one
+    /// too long to count in a `UInt64`, as a duration read from a file's header can be.
     package var wholeMilliseconds: UInt64 {
         let (seconds, attoseconds) = components
         guard seconds >= 0 else { return 0 }
-        let milliseconds = (Double(attoseconds) / 1e15).rounded()
-        return UInt64(seconds) * 1000 + UInt64(max(0, milliseconds))
+        let fraction = UInt64(max(0, (Double(attoseconds) / 1e15).rounded()))
+        let (whole, wholeOverflows) = UInt64(seconds).multipliedReportingOverflow(by: 1_000)
+        let (total, totalOverflows) = whole.addingReportingOverflow(fraction)
+        return wholeOverflows || totalOverflows ? .max : total
     }
 }
