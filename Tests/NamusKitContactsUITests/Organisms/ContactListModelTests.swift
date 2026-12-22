@@ -50,18 +50,18 @@ struct ContactListModelTests {
 
     @Test("A request that arrives while the list shows appears, with a notice when it has a contact's name")
     func liveRequests() async throws {
-        try await world.addContact(Cast.ada, name: "Ada Lovelace")
+        try await world.addContact(Cast.ada, name: "Anya Lal")
         let list = world.list()
         await list.start()
 
-        try await world.receiveRequest(from: Cast.eve, name: "Ada Lovelace")
+        try await world.receiveRequest(from: Cast.eve, name: "Anya Lal")
         await waitUntil { list.receivedRequests.count == 1 }
 
         let request = try #require(list.receivedRequests.first)
         #expect(request.id == Cast.eve.id)
         #expect(request.notice?.reason == .looksLikeContact)
         #expect(request.notice?.contactID == Cast.ada.id)
-        #expect(request.notice?.contactName == "Ada Lovelace")
+        #expect(request.notice?.contactName == "Anya Lal")
     }
 
     @Test("A contact changed elsewhere shows changed")
@@ -121,12 +121,12 @@ struct ContactListModelTests {
 
     @Test("A search keeps only the people whose names hold it; clearing it shows everyone again")
     func search() async throws {
-        try await world.addContact(Cast.ada, name: "Ada Lovelace")
+        try await world.addContact(Cast.ada, name: "Anya Lal")
         try await world.addContact(Cast.bob, name: "Bob")
         let list = world.list()
         await list.start()
 
-        list.searchText = "love"
+        list.searchText = "lal"
         #expect(list.sections.flatMap(\.people).map(\.id) == [Cast.ada.id])
         #expect(list.sections.map(\.title) == ["A"])
         #expect(list.contactCount == 2)

@@ -9,9 +9,9 @@ import Testing
 struct PersonSummaryTests {
     @Test("A contact shows by the name they gave, as a contact, with their fingerprint as the colour seed")
     func contactByOwnName() {
-        let person = PersonSummary(makeContact(Cast.ada, name: "Ada Lovelace"))
+        let person = PersonSummary(makeContact(Cast.ada, name: "Anya Lal"))
         #expect(person.id == Cast.ada.id)
-        #expect(person.name == "Ada Lovelace")
+        #expect(person.name == "Anya Lal")
         #expect(person.profileName == nil)
         #expect(person.relationship == .contact)
         #expect(person.colorSeed == Cast.ada.id.hexEncodedString())
@@ -23,9 +23,9 @@ struct PersonSummaryTests {
 
     @Test("A nickname shows in place of their own name, which stays beside it")
     func nicknameFirst() {
-        let person = PersonSummary(makeContact(Cast.ada, name: "Ada Lovelace", nickname: "Aunt Ada"))
-        #expect(person.name == "Aunt Ada")
-        #expect(person.profileName == "Ada Lovelace")
+        let person = PersonSummary(makeContact(Cast.ada, name: "Anya Lal", nickname: "Aunt Anya"))
+        #expect(person.name == "Aunt Anya")
+        #expect(person.profileName == "Anya Lal")
     }
 
     @Test("A nickname the same as their own name doesn't show it twice")

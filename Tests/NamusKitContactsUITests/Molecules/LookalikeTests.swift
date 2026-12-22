@@ -7,16 +7,16 @@ import Testing
 @Suite("Names that look alike")
 struct LookalikeNameTests {
     @Test("Names look alike, closest first", arguments: [
-        ("Ada Lovelace", "Ada Lovelace", LookalikeName.Closeness.same),
-        ("Ada Lovelace", "ada lovelace", .sameSkeleton),
-        ("Ada Lovelace", "ÁDA LOVELACE", .sameSkeleton),
+        ("Anya Lal", "Anya Lal", LookalikeName.Closeness.same),
+        ("Anya Lal", "anya lal", .sameSkeleton),
+        ("Anya Lal", "ÁNYA LAL", .sameSkeleton),
         ("Ada", "\u{0410}da", .sameSkeleton),                  // a Cyrillic "А"
         ("Bill", "Bi11", .sameSkeleton),                       // ones for "l"s
         ("Bill", "BiII", .sameSkeleton),                       // capital "I"s for "l"s
         ("Noor", "N00r", .sameSkeleton),                       // zeros for "o"s
         ("Arnav", "Amav", .sameSkeleton),                      // "rn" for "m"
         ("Ada", "Ａｄａ", .sameSkeleton),                        // full-width letters
-        ("Ada Lovelace", "A.da Love-lace", .sameLetters),
+        ("Anya Lal", "A.nya La-l", .sameLetters),
         ("Ada", "A d a", .sameLetters),
         ("Ravi", "RAVI", .sameLetters)                         // the skeleton maps the capital "I" to "l"
     ])
@@ -28,7 +28,7 @@ struct LookalikeNameTests {
     @Test("Different names don't look alike", arguments: [
         ("Ada", "Bob"),
         ("Ada", "Adam"),
-        ("Ada Lovelace", "Ada Byron"),
+        ("Anya Lal", "Anya Bhat"),
         ("Asha", "Usha")
     ])
     func different(_ first: String, _ second: String) {
@@ -69,14 +69,14 @@ struct LookalikeNameTests {
 
 @Suite("Finding the contact someone new looks like")
 struct LookalikeCheckTests {
-    let ada = makeContact(Cast.ada, name: "Ada Lovelace")
+    let ada = makeContact(Cast.ada, name: "Anya Lal")
     let bob = makeContact(Cast.bob, name: "Robert", nickname: "Bob")
 
     @Test("Someone new with a contact's name looks like that contact")
     func sameName() {
         let check = LookalikeCheck(contacts: [ada, bob])
-        #expect(check.contact(resembling: "Ada Lovelace", from: Cast.eve.id) == ada)
-        #expect(check.contact(resembling: "ada lovelace", from: Cast.eve.id) == ada)
+        #expect(check.contact(resembling: "Anya Lal", from: Cast.eve.id) == ada)
+        #expect(check.contact(resembling: "anya lal", from: Cast.eve.id) == ada)
     }
 
     @Test("A contact is compared by their nickname and by the name they gave")
@@ -89,7 +89,7 @@ struct LookalikeCheckTests {
     @Test("Someone with a contact's own keys is that contact, never a look-alike")
     func ownKeys() {
         let check = LookalikeCheck(contacts: [ada])
-        #expect(check.contact(resembling: "Ada Lovelace", from: Cast.ada.id) == nil)
+        #expect(check.contact(resembling: "Anya Lal", from: Cast.ada.id) == nil)
     }
 
     @Test("No name, or a name like nobody's, looks like no contact")

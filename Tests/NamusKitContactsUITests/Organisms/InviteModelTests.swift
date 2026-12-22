@@ -79,9 +79,9 @@ struct InviteModelTests {
 
     @Test("An invite with a contact's name and other keys carries a notice")
     func openLookalike() async throws {
-        try await world.addContact(Cast.ada, name: "Ada Lovelace")
+        try await world.addContact(Cast.ada, name: "Anya Lal")
         let invites = world.invites()
-        try await invites.receive(world.link(from: Cast.eve, name: "Ada Lovelace"))
+        try await invites.receive(world.link(from: Cast.eve, name: "Anya Lal"))
         #expect(invites.received?.person.notice?.reason == .looksLikeContact)
         #expect(invites.received?.person.notice?.contactID == Cast.ada.id)
     }
