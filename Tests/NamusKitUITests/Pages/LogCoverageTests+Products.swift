@@ -3,9 +3,9 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension LogCoverageTests {
-    /// Draws a ``ProductCard`` for a product named and identified with the app's text, then opens, saves, adds and
-    /// asks why it shows through the seams its button, its heart, its plus button, its menu and VoiceOver's actions
-    /// call, and returns what it writes.
+    /// Draws a ``ProductCard`` for a product named and identified with the app's text, then opens, saves, adds, asks
+    /// why it shows, adds one through its stepper and chooses one of the app's items through the seams its button, its
+    /// heart, its plus button, its stepper, its menu and VoiceOver's actions call, and returns what it writes.
     static func driveProductCard(_ log: Log) -> [Written] {
         let product = ProductSummary(
             id: appText,
@@ -25,13 +25,19 @@ extension LogCoverageTests {
         ProductCardLook.perform(.add, from: .control, with: .init(onAdd: {}), events: events)
         ProductCardLook.perform(.unsave, from: .menu, with: .init(isSaved: isSaved.binding), events: events)
         ProductCardLook.perform(.explain, from: .accessibility, with: .init(onExplain: {}), events: events)
+        let quantity = ProductCardLook.cartQuantity(HeldValue(1).binding, events: events)
+        quantity.wrappedValue = 2
+        let items = [MenuAction(id: appText, String(appText)) {}]
+        ProductCardLook.run(menuItem: appText, in: items, events: events)
         return [
             Written(.debug, "appeared item=<redacted>"),
             Written(.info, "opened item=<redacted>"),
             Written(.info, "saveToggled isOn=true source=control"),
             Written(.info, "quickAdded source=control"),
             Written(.info, "saveToggled isOn=false source=menu"),
-            Written(.info, "explainTapped source=accessibility")
+            Written(.info, "explainTapped source=accessibility"),
+            Written(.info, "quantityChanged direction=up source=control"),
+            Written(.info, "menuItemChosen index=0")
         ]
     }
 
@@ -128,9 +134,8 @@ extension LogCoverageTests {
     }
 
     /// Draws a ``DeliveryCheck`` for a code given as the app's text, without an estimate and with the app's, which
-    /// shows untold, then taps Check with a refused code and a taken one, runs a check that fails, ends one with the
-    /// app's estimate and taps Change, through the seams its button, its task and its Change button call, and returns
-    /// what it writes.
+    /// shows untold, then tells the app's estimate as a check ends and taps Change, through the seams its check and its
+    /// Change button call, and returns what it writes. Its field writes the check itself.
     static func driveDeliveryCheck(_ log: Log) -> [Written] {
         let estimate = DeliveryEstimate(isDeliverable: true, acceptsPaymentOnDelivery: true)
         func check(_ estimate: DeliveryEstimate?) -> some View {
@@ -143,38 +148,12 @@ extension LogCoverageTests {
         stage.show(check(estimate))
         let events = DeliveryCheckEvents(log: log)
         let quiet = Announcer { _ in }
-        let english = Locale(identifier: "en")
-        _ = DeliveryCheckLook.tapCheck(
-            code: appText,
-            isValid: { _ in false },
-            events: events,
-            locale: english,
-            announcer: quiet
-        )
-        _ = DeliveryCheckLook.tapCheck(
-            code: appText,
-            isValid: { _ in true },
-            events: events,
-            locale: english,
-            announcer: quiet
-        )
-        events.checkFailed(DeliveryCheckFailure.offline)
-        DeliveryCheckLook.tell(estimate, events: events, locale: english, announcer: quiet)
+        DeliveryCheckLook.tell(estimate, events: events, locale: Locale(identifier: "en"), announcer: quiet)
         DeliveryCheckLook.change(events: events)
         return [
-            Written(.warning, "invalidFormat"),
-            Written(.info, "checkTapped"),
-            Written(.debug, "checking"),
-            Written(.error, "checkFailed error=DeliveryCheckFailure.offline"),
             Written(.info, "result deliverable=true payOnDelivery=true"),
             Written(.info, "changeTapped")
         ]
-    }
-
-    /// Why a check failed.
-    private enum DeliveryCheckFailure: Error {
-        /// As a network would.
-        case offline
     }
 
     /// Draws a ``ReviewRow`` whose review is identified, titled, written and signed with the app's text, then turns
@@ -344,6 +323,52 @@ extension LogCoverageTests {
         return [Written(.debug, "ineligibleShown count=1"), Written(.info, "planChosen payments=3")]
     }
 
+    /// Draws a ``StoredBalanceRow`` with the app's text in every line, which can't be used for the app's reason, then
+    /// turns it on through the seam its toggle calls, and returns what it writes. Its toggle writes its own taps.
+    static func driveStoredBalanceRow(_ log: Log) -> [Written] {
+        let words = Text(verbatim: appText)
+        _ = Stage(
+            StoredBalanceRow(
+                words,
+                available: words,
+                applied: words,
+                remainder: words,
+                isOn: .constant(false),
+                unavailableReason: words
+            )
+            .frame(width: 360)
+            .log(log)
+        )
+        let isOn = HeldValue(false)
+        StoredBalanceRowLook.isOn(isOn.binding, events: StoredBalanceRowEvents(log: log)).wrappedValue = true
+        return [Written(.debug, "unavailable"), Written(.info, "toggled isOn=true")]
+    }
+
+    /// Draws a ``ListingRow`` with the app's text in every line, then opens its provider and adds it through the
+    /// seam its buttons and VoiceOver's actions call, and returns what it writes. Its delivery line writes its own.
+    static func driveListingRow(_ log: Log) -> [Written] {
+        let words = Text(verbatim: appText)
+        _ = Stage(
+            ListingRow(
+                price: Price(amount: 499, currencyCode: "INR"),
+                delivery: DeliveryEstimate(isDeliverable: true, title: words),
+                provider: words,
+                rating: RatingSummary(average: 4.3, count: 12),
+                highlight: Highlight(words),
+                addTitle: words,
+                index: 3,
+                onAdd: {},
+                onOpenProvider: {}
+            )
+            .frame(width: 360)
+            .log(log)
+        )
+        let events = ListingRowEvents(log: log)
+        ListingRowLook.run(.openProvider, index: 3, canAdd: true, events: events) { _ in }
+        ListingRowLook.run(.add, index: 3, canAdd: true, events: events) { _ in }
+        return [Written(.info, "providerOpened index=3"), Written(.info, "addTapped index=3")]
+    }
+
     /// Draws a ``CategoryTile`` titled and badged with the app's text, unavailable, then opens one that's available and
     /// one that isn't through the seam its button calls, and returns what it writes.
     static func driveCategoryTile(_ log: Log) -> [Written] {
@@ -372,5 +397,41 @@ extension LogCoverageTests {
         CollectionCardLook.open(events: events) {}
         CollectionCardLook.share(events: events) {}
         return [Written(.info, "opened"), Written(.info, "shareTapped")]
+    }
+
+    /// Draws a ``Shelf`` loading, then with three cards, then failed; runs See all and Try Again through the seams its
+    /// buttons call, and a scroll that brings its last card into view through the seam its scroll view calls; and
+    /// returns what it writes: what it shows, with a band of how many cards, the failure at warning, each of those,
+    /// and, as the drawing goes, that it went. Never its title, a card's words or an item's identifier; its heading
+    /// writes its own action.
+    static func driveShelf(_ log: Log) -> [Written] {
+        let items = (0..<3).map { ShelfTests.Item(id: "\(appText)-\($0)") }
+        func shelf(_ phase: ContentPhase) -> some View {
+            Shelf(Text(verbatim: appText), items: items, phase: phase, failure: Text(verbatim: appText)) { _ in
+                Text(verbatim: appText)
+            } onRetry: {} onSeeAll: {}
+            .frame(width: 360)
+            .log(log)
+        }
+        let stage = Stage(shelf(.loading))
+        stage.show(shelf(.loaded))
+        stage.show(shelf(.failed))
+        let events = ShelfEvents(log: log)
+        ShelfLook.seeAll(events: events) {}
+        ShelfLook.retry(events: events) {}
+        var scroll = ShelfScroll()
+        ShelfLook.lastCard(isShown: false, scroll: &scroll, events: events)
+        scroll.step(.interacting)
+        ShelfLook.lastCard(isShown: true, scroll: &scroll, events: events)
+        return [
+            Written(.debug, "appeared shown=loading count=none"),
+            Written(.debug, "changed shown=cards count=few"),
+            Written(.debug, "changed shown=failed count=none"),
+            Written(.warning, "failedShown"),
+            Written(.info, "seeAllTapped"),
+            Written(.info, "retryTapped"),
+            Written(.debug, "scrolledToEnd"),
+            Written(.debug, "disappeared")
+        ]
     }
 }

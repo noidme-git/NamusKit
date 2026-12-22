@@ -132,6 +132,46 @@ extension DocumentationTests {
         #expect(users.contains("pinned"), "a modifier's body follows parameters written over several lines")
     }
 
+    /// A suggestion row's `photo(_:)`, which returns a view, was read as a modifier every `.photo(` call used, so an
+    /// avatar calling its own `photo(_:)` on another type counted as a user of the row's.
+    @Test("A view-returning method another type's extension declares is used only by code that names that type")
+    func typeMethodsNeedTheirType() {
+        let source = """
+            public struct Row: View {
+                public var body: some View {
+                    Text("")
+                }
+            }
+
+            extension Row {
+                public func photo(_ reference: String?) -> some View {
+                    self
+                }
+            }
+
+            public struct Face: View {
+                public var body: some View {
+                    Text("")
+                }
+            }
+
+            extension Face {
+                public func photo(_ reference: String?) -> FramedFace {
+                    FramedFace(self).photo(reference)
+                }
+            }
+
+            public struct Picker: View {
+                public var body: some View {
+                    Row().photo(nil)
+                }
+            }
+            """
+        let files = [KitSources.File(path: "Molecules/Row.swift", text: source)]
+        let users = ComponentUses(files: files, components: ["Row", "Face", "Picker", "photo"]).users
+        #expect(users["photo"] == ["Picker"], "the face calls a photo of its own, on another type")
+    }
+
     /// A tile whose code names enum cases called like the kit's modifier `concealed`, in patterns and as values, and
     /// a screen whose generic parameter is named like the kit's `Composer`.
     private static let casesAndGenericsSource = """

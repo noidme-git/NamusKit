@@ -3,8 +3,8 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// One line naming where things go, which opens the app's place picker: the line's parts and colours in each status,
-/// what VoiceOver reads, what a tap writes, and its order either way round.
+/// A tappable line that shows a place: its parts and colours in each status, what VoiceOver reads, what a tap writes,
+/// and its order either way round.
 @MainActor
 struct LocationLineTests {
     static let place = "Deliver to Asha, Bengaluru 560001"

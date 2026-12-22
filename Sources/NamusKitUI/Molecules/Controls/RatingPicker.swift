@@ -23,7 +23,8 @@ import SwiftUI
 /// Given `labels`, the app's words for its ratings, one for each from a single star up, it shows the word for the
 /// rating under the stars, at their leading edge, in the theme's quieter text: none before a rating is chosen, and
 /// none for a rating past the words given. It keeps room for its longest word all the time, so nothing below it moves
-/// as the word changes, and a word longer than the picker's width wraps onto more lines.
+/// as the word changes, and a word longer than the picker's width wraps onto more lines. Words past the last star are
+/// left out, as no rating shows them.
 ///
 /// VoiceOver reads it as one adjustable element, "Rating, 3 of 5", or "Rating, No rating", and a swipe up or down
 /// moves the rating a star; a double tap does nothing, so it never sets a rating by chance. The rating's word follows
@@ -213,12 +214,13 @@ public struct RatingPicker: View {
         }
     }
 
-    /// The app's words under the stars: each laid out, so the picker keeps room for the longest, and only the
-    /// rating's shown, with room under them for the marks some scripts draw below the line. Each word is known by the
-    /// rating it names, which never changes.
+    /// The app's words under the stars, one for each star: each laid out, so the picker keeps room for the longest,
+    /// and only the rating's shown, with room under them for the marks some scripts draw below the line. A word past
+    /// the last star can never show, so it's left out and takes no room. Each word is known by the rating it names,
+    /// which never changes.
     private var words: some View {
         ZStack(alignment: .leading) {
-            ForEach(Array(zip(1..., labels)), id: \.0) { position, label in
+            ForEach(Array(zip(1...maximum, labels)), id: \.0) { position, label in
                 label
                     .textLook(RatingPickerLook.wordLook)
                     .opacity(position == rating ? 1 : 0)

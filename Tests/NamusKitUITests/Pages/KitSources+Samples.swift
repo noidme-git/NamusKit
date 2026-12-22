@@ -39,6 +39,23 @@ extension KitSources {
         return cases
     }
 
+    /// The text of each samples' view among `files`, by its path, such as "Pages/DisplaySamples.swift", followed by
+    /// the text of its extensions beside it, `<Group>Samples+<Part>.swift`, in the order of their names: what
+    /// ``sampleCases(in:)`` reads, so a case's helpers may sit in an extension that keeps a long samples' view short.
+    /// A view's own `switch sample` comes first, and an extension holds none.
+    static func samplesViews(in files: [File]) -> [String: String] {
+        var views: [String: String] = [:]
+        for file in files where file.path.hasSuffix("Samples.swift") {
+            let stem = file.path.dropLast(".swift".count)
+            let extensions = files.filter { other in
+                guard other.path.hasPrefix("\(stem)+"), other.path.hasSuffix(".swift") else { return false }
+                return !other.path.dropFirst(stem.count).contains("/")
+            }
+            views[file.path] = ([file] + extensions.sorted { $0.path < $1.path }).map(\.text).joined(separator: "\n")
+        }
+        return views
+    }
+
     /// `code`, then the code of each helper among `helpers` that it names, and of each helper those name, once each.
     private static func withHelpers(_ code: String, from helpers: [String: String]) -> String {
         var pieces = [code]

@@ -16,9 +16,11 @@ import SwiftUI
 /// short. Given `learnMore`, a "Learn more" button follows it, a ``TextButtonStyle`` button in the accent, which
 /// takes taps over at least ``HitArea/minimumSize``, shows the theme's focus ring under a keyboard and answers to its
 /// words in Voice Control. It opens a sheet with the full explanation, which scrolls when it's long, and a "Done"
-/// button to close it, on the theme's ``SurfaceRole/sheet`` surface.
+/// button to close it, on the theme's ``SurfaceRole/sheet`` surface: the kit's sheet chrome, the one a
+/// ``SheetTemplate`` stands on, at half the screen's height or the whole, the whole at accessibility text sizes.
 ///
-/// VoiceOver reads the line, then the button; in the sheet, the explanation, then "Done".
+/// VoiceOver reads the line, then the button; in the sheet, "Done", then the explanation, and its escape closes the
+/// sheet as "Done" does.
 ///
 /// It writes to the log under "ui.footnote": at info each tap on "Learn more", and at notice as the sheet shows and as
 /// it's dismissed. Never its words.
@@ -26,8 +28,8 @@ import SwiftUI
 /// Don't put more than a line or two in it: the rest belongs in `learnMore`. Don't use it for an error about what
 /// someone typed: that's a ``FormField``'s message, tied to its input.
 ///
-/// - Made of: the line in a text role, a button in ``TextButtonStyle``, and a sheet with the explanation and a "Done"
-///   button in ``TextButtonStyle``.
+/// - Made of: the line in a text role, a button in ``TextButtonStyle``, and the kit's sheet chrome with the explanation
+///   and a "Done" button in ``TextButtonStyle``.
 /// - Used by: ``PermissionPrompt``, under its reasons, and an app's settings, permission and form screens, under a
 ///   control or a section.
 public struct Footnote: View {
@@ -81,7 +83,7 @@ public struct Footnote: View {
                 }
                 .buttonStyle(TextButtonStyle())
                 .sheet(isPresented: $isShowingMore) {
-                    FootnoteSheet(explanation: learnMore, isPresented: $isShowingMore)
+                    FootnoteSheet(explanation: learnMore)
                 }
             }
         }
@@ -90,35 +92,28 @@ public struct Footnote: View {
     }
 }
 
-/// The sheet with a footnote's full explanation, and a "Done" button that closes it.
+/// The sheet with a footnote's full explanation, untitled, and a "Done" button that closes it: the kit's sheet chrome,
+/// written under the footnote's category as it shows and goes, however it closed.
 struct FootnoteSheet: View {
     let explanation: Text
-    let isPresented: Binding<Bool>
 
-    @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: theme.spacing.small) {
-            Button {
-                isPresented.wrappedValue = false
-            } label: {
-                Text(FootnoteLook.done)
-            }
-            .buttonStyle(TextButtonStyle())
-            ScrollView {
+        SheetChrome(
+            title: nil,
+            closeWords: FootnoteLook.done,
+            detents: [.medium, .large],
+            onShown: { _ in FootnoteEvents(log: log).sheetShown() },
+            onClosed: { _ in FootnoteEvents(log: log).sheetDismissed() },
+            content: {
                 explanation
                     .textRole(.body)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textMarkRoom()
             }
-        }
-        .padding(theme.spacing.large)
-        .presentationDetents([.medium, .large])
-        .sheetSurface()
-        .onAppear { FootnoteEvents(log: log).sheetShown() }
-        .onDisappear { FootnoteEvents(log: log).sheetDismissed() }
+        )
     }
 }
 
@@ -175,7 +170,8 @@ struct FootnoteEvents {
         log.notice("sheetShown")
     }
 
-    /// The sheet with the full explanation went: closed with "Done", swiped away, or gone with its screen.
+    /// The sheet with the full explanation went: closed with "Done" or VoiceOver's escape, swiped away, or gone with
+    /// its screen.
     func sheetDismissed() {
         log.notice("sheetDismissed")
     }

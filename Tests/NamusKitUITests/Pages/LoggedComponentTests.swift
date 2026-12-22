@@ -197,7 +197,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case mediaControls
     /// ``ZoomableImage``: shown and closed, and the zooms people make.
     case zoomableImage
-    /// ``ProductCard``: appeared and opened, saved, added and explained, with how.
+    /// ``ProductCard``: appeared and opened, saved, added, its quantity in the cart changed and explained, with how,
+    /// and the app's menu items chosen.
     case productCard
     /// ``CartRow``: saved for later, moved to the cart and removed, its options tapped to change them, the app's
     /// actions chosen and its extras removed by their places, or chosen with its checkbox in the cart; a line that
@@ -206,8 +207,10 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case cartRow
     /// ``VariantPicker``: options chosen and cleared, unavailable ones, the size chart, and what's missing.
     case variantPicker
-    /// ``DeliveryCheck``: Check and Change, a refused code, a check starting, ending or failing, never the code.
+    /// ``DeliveryCheck``: Change, and each check's outcome; its field writes the checks; never the code.
     case deliveryCheck
+    /// ``CheckedField``: a submit, a value taken or refused, with the kind of problem, and a check that threw.
+    case checkedField
     /// ``ProductGallery``: small pictures tapped, videos asked for, and the photos shown full screen and closed.
     case productGallery
     /// ``ReviewRow``: Helpful turned on and off, photos opened, videos asked for and reports, with the review redacted.
@@ -320,6 +323,15 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case orderRow
     /// ``BidHistoryList``: how many bids it shows, as it appears and as that changes, and that it went.
     case bidHistoryList
+    /// ``Shelf``: what it shows, with a band of how many cards, a failure shown, See all, Try Again, and a scroll to
+    /// its last card.
+    case shelf
+    /// ``StoredBalanceRow``: a person turning it on or off, and a balance shown that can't be used.
+    case storedBalanceRow
+    /// ``RailSplit``: a person's choice and Try Again, by place, and a failed pane shown.
+    case railSplit
+    /// ``ListingRow``: a person's add and opening of the provider, by the row's place.
+    case listingRow
     /// ``ListTemplate``: its phase, a failure shown, pulls and requests for more, and how many rows it shows.
     case listTemplate
     /// ``GridTemplate``: its phase, a failure shown, pulls and requests for more, and how many columns it lays out.
@@ -361,6 +373,16 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     /// ``PlacePickerTemplate``: its phase as it appears and goes, each place chosen, by its list, each live length
     /// chosen, and each recentre.
     case placePickerTemplate
+    /// ``SheetTemplate``: the detent it opens at as it shows, and how it closed as it goes.
+    case sheetTemplate
+    /// ``CategoryBrowserTemplate``: its phase, loaded or offline, as it appears and goes.
+    case categoryBrowserTemplate
+    /// ``CameraTemplate``: its phase as it appears and goes, its mode as it shows and changes, a camera it can't use,
+    /// and how many results, in bands.
+    case cameraTemplate
+    /// ``LiveStreamTemplate``: its phase as it appears and goes, the stream's phase as it shows and changes, each
+    /// product opened and each reminder turned on or off.
+    case liveStreamTemplate
     /// The pages' shell: a page and its state as it appears and goes, and each state and look it switches to.
     case page
     /// ``TipCardStyle``: each tip shown, its identifier redacted, each action tapped, by its place, and a tip closed.
@@ -463,6 +485,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .cartRow: CartRowEvents.category
         case .variantPicker: VariantPickerEvents.category
         case .deliveryCheck: DeliveryCheckEvents.category
+        case .checkedField: CheckedFieldEvents.category
         case .productGallery: ProductGalleryEvents.category
         case .reviewRow: ReviewRowEvents.category
         case .cardStack: CardStackEvents.category
@@ -513,6 +536,10 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .storyViewer: StoryViewerEvents.category
         case .orderRow: OrderRowEvents.category
         case .bidHistoryList: BidHistoryListEvents.category
+        case .shelf: ShelfEvents.category
+        case .storedBalanceRow: StoredBalanceRowEvents.category
+        case .railSplit: RailSplitEvents.category
+        case .listingRow: ListingRowEvents.category
         case .listTemplate: ListTemplateEvents.category
         case .gridTemplate: GridTemplateEvents.category
         case .detailTemplate: DetailTemplateEvents.category
@@ -531,6 +558,10 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .shareCodeTemplate: ShareCodeTemplateEvents.category
         case .mediaSendTemplate: MediaSendTemplateEvents.category
         case .placePickerTemplate: PlacePickerTemplateEvents.category
+        case .sheetTemplate: SheetTemplateEvents.category
+        case .categoryBrowserTemplate: CategoryBrowserTemplateEvents.category
+        case .cameraTemplate: CameraTemplateEvents.category
+        case .liveStreamTemplate: LiveStreamTemplateEvents.category
         case .page: PageEvents.category
         case .tip: TipCardEvents.category
         }

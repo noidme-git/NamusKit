@@ -7,7 +7,7 @@ import SwiftUI
 /// app's ``MenuAction``s and a bar's leading actions alike, so every component's menu, and every row that shows the
 /// items as buttons in its own style, shows them alike.
 ///
-/// - Used by: ``AddressCard``, ``ActionBar``, ``CartRow``, ``OrderRow`` and ``ProviderCard``.
+/// - Used by: ``AddressCard``, ``ActionBar``, ``CartRow``, ``OrderRow``, ``ProductCard`` and ``ProviderCard``.
 struct MenuActionButton: View {
     private let title: Text
     private let systemImage: String?

@@ -13,7 +13,7 @@ import SwiftUI
 ///
 /// Words given as a string or a localized string resource are announced when the message appears; words given as a
 /// `LocalizedStringKey` or a `Text`, which the kit can't read back, have VoiceOver move to the message instead.
-public struct ValidationMessage {
+public struct ValidationMessage: Sendable {
     /// The kind of problem, as the log writes it.
     public enum Reason: Sendable, Hashable, CaseIterable {
         /// Nothing was typed where something is needed.

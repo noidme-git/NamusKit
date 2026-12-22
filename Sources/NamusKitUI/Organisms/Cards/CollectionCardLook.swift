@@ -23,7 +23,7 @@ enum CollectionCardLook {
     /// it, as VoiceOver's double tap, Voice Control's "Tap" and Full Keyboard Access do, runs ``Action/open``: the
     /// card's own tap, so it's written alike.
     static func cardAccessibility(title: Text, count: Int, isShared: Bool) -> ViewAccessibility {
-        let words = [title, Text(countWords(count)), Text(sharingWords(isShared: isShared))]
+        let words = [title, Text(KitWords.items(count)), Text(sharingWords(isShared: isShared))]
         return ViewAccessibility(
             element: .ignoringParts,
             label: .words(.given(SpokenList.joined(words) ?? title)),
@@ -36,18 +36,6 @@ enum CollectionCardLook {
     /// The symbol before whether the collection is shared: people where it's shared, a lock where it's private.
     static func sharingSymbol(isShared: Bool) -> String {
         isShared ? "person.2.fill" : "lock.fill"
-    }
-
-    /// "12 items": how many things the collection holds; "0 items" for a count below none, which no collection holds.
-    static func countWords(_ count: Int) -> LocalizedStringResource {
-        LocalizedStringResource(
-            "\(max(count, 0)) items",
-            bundle: #bundle,
-            comment: """
-                Under the name of a collection of saved things, such as a wishlist or a shortlist: how many things it \
-                holds. The one form is for a single item.
-                """
-        )
     }
 
     /// "Shared" or "Private": whether people other than its owner see the collection.

@@ -48,7 +48,7 @@ struct ContentSampleView: View {
         .map { Text(verbatim: $0) }
     static let ratingWords = ["Hated it", "Disliked it", "It was fine", "Liked it", "Loved it"]
         .map { Text(verbatim: $0) }
-    static let answer = "Start a return from your orders, within 7 days of delivery."
+    static let answer = "Yes, until it ships: open the order and choose Cancel."
     static let description = String(
         repeating: "Soft cotton, cut for an easy fit, with a pocket at the chest and a curved hem. ",
         count: 4
@@ -126,12 +126,12 @@ struct ContentSampleView: View {
             }
             .frame(width: Self.width)
         case .disclosureRow:
-            DisclosureRow(String("How do I return an item?")) {
+            DisclosureRow(String("Can I cancel after paying?")) {
                 Text(verbatim: Self.answer)
             }
             .frame(width: Self.width)
         case .disclosureRowExpanded:
-            DisclosureRow(String("How do I return an item?"), isExpanded: .constant(true)) {
+            DisclosureRow(String("Can I cancel after paying?"), isExpanded: .constant(true)) {
                 Text(verbatim: Self.answer)
             }
             .frame(width: Self.width)
@@ -160,8 +160,8 @@ struct ContentSampleView: View {
     }
 }
 
-/// A delivery promise counted from when it first appears, so its cut-off counts down rather than passing: free
-/// delivery in two days, if ordered within 3 hours 20 minutes, or the fastest tomorrow, for a fee.
+/// A delivery promise counted from when it first appears, so its cut-off counts down rather than passing: standard
+/// delivery in two days, if ordered in the next 3 hours 20 minutes, or express delivery tomorrow, for a fee.
 private struct DeliveryPromiseSample: View {
     let style: DeliveryPromiseLine.Style
 
@@ -172,18 +172,18 @@ private struct DeliveryPromiseSample: View {
         DeliveryPromiseLine(
             DeliveryEstimate(
                 isDeliverable: true,
-                title: Text(verbatim: "Free delivery"),
+                title: Text(verbatim: "Standard delivery"),
                 arrival: start.addingTimeInterval(2 * day)...start.addingTimeInterval(2 * day),
                 cutoff: start.addingTimeInterval(200 * 60)
             ),
             alternative: DeliveryEstimate(
                 isDeliverable: true,
-                title: Text(verbatim: "Or fastest delivery"),
+                title: Text(verbatim: "Express delivery"),
                 arrival: start.addingTimeInterval(day)...start.addingTimeInterval(day),
-                fee: Price(amount: 40, currencyCode: "INR")
+                fee: Price(amount: 60, currencyCode: "INR")
             ),
             style: style,
-            cutoffTitle: Text(verbatim: "Order within")
+            cutoffTitle: Text(verbatim: "Order in the next")
         )
     }
 }

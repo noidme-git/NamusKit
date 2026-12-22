@@ -15,14 +15,15 @@ import SwiftUI
 ///     .labelStyle(.caption(tone: .success))
 /// ```
 ///
-/// VoiceOver reads the words and skips the icon, which says the same thing. Don't use it for something people tap;
+/// A label with no icon draws its words alone, from the leading edge. VoiceOver reads the words and skips the icon,
+/// which says the same thing. Don't use it for something people tap;
 /// put the label in a button, which gives it a tap area and a press response. It only draws, and writes nothing to
 /// the log.
 ///
 /// - Made of: the label's own icon and words, in the caption text role or a tone's text colour.
 /// - Used by: ``Bubble``'s forwarded mark, ``CallHeader``'s note, ``CartRow``'s highlights, offers note, price
-///   change and issue, ``DeliveryCheck``'s
-///   errors, ``FormField``'s error, ``LocationCard``'s live location,
+///   change and issue, ``CheckedField``'s answers, ``DeliveryCheck``'s errors, ``FormField``'s error,
+///   ``LocationCard``'s live location,
 ///   ``AddressForm``'s errors,
 ///   ``ReviewComposer``'s errors,
 ///   ``BidPanel``'s errors,
@@ -30,6 +31,7 @@ import SwiftUI
 ///   ``ProfileCard``'s and ``ProfileTile``'s highlights, ``SponsoredMark``, ``VariantPicker``'s "Choose one",
 ///   ``RequestRow``'s warning,
 ///   ``PromotionTile``'s "Applied",
+///   ``ListingRow``'s highlight,
 ///   ``VerificationList``'s statuses, and an app's message, review and post captions.
 public struct CaptionLabelStyle: LabelStyle {
     /// The tone the label is drawn in; nil for the caption's quieter text colour.

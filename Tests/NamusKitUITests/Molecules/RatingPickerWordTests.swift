@@ -74,6 +74,21 @@ struct RatingPickerWordTests {
         #expect(past.rows(showing: red).isEmpty && past.rows(showing: blue).isEmpty)
     }
 
+    /// Every word the app gave was laid out, so a word past the last star, which can never show, still set how wide
+    /// and tall the picker was.
+    @Test("Words past the last star are left out: they never show, and take no room")
+    func wordsPastTheLastStar() throws {
+        let three = Array(Self.words.prefix(3))
+        let past = Text(verbatim: String(repeating: "A word past the last star ", count: 6))
+        func drawn(_ labels: [Text]) throws -> CGImage {
+            try #require(OffscreenDrawing.image(of: RatingPicker(selection: .constant(3), maximum: 3, labels: labels)
+                .theme(.solid)))
+        }
+        let fitted = try drawn(three)
+        let padded = try drawn(three + [past])
+        #expect(padded.width == fitted.width && padded.height == fitted.height)
+    }
+
     /// The word appearing under the stars as the first one is chosen would push what's below the picker down.
     @Test("The picker keeps one height whichever word shows, or none, so nothing below it moves")
     func oneHeight() throws {

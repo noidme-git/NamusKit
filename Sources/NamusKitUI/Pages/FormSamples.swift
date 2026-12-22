@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the components people fill in forms with: the phone number field, the form field, the cooldown
-/// button, the report form, the delivery check, the address form and the review composer.
+/// button, the report form, the delivery check, a field the app checks, the address form and the review composer.
 enum FormSample: String, CaseIterable {
     case phoneField
     case phoneFieldInvalid
@@ -20,6 +20,7 @@ enum FormSample: String, CaseIterable {
     case addressForm
     case addressFormErrors
     case reviewComposer
+    case checkedField
 }
 
 /// One of the form samples, drawn with the theme above it.
@@ -112,6 +113,16 @@ struct FormSampleView: View {
         case .reviewComposer:
             ReviewComposerSample()
                 .frame(width: Self.fieldWidth)
+        case .checkedField:
+            // A payment ID typed and waiting for the app's check.
+            CheckedField(
+                Text(verbatim: "Payment ID"),
+                text: .constant("asha@bank"),
+                actionTitle: Text(verbatim: "Verify")
+            ) { _ in
+                .accepted(Text(verbatim: "Asha Kumar"))
+            }
+            .frame(width: Self.fieldWidth)
         }
     }
 }

@@ -220,11 +220,11 @@ public struct CartRow: View {
     /// A line in the cart or saved for later, on its card: its words, then the options' chip, the extras' rows, the
     /// controls and the limit note, where each shows. It writes what the line shows about buying it.
     private func onCard(metrics: CartRowMetrics, events: CartRowEvents) -> some View {
-        let range = CartRowLook.quantityRange(for: line)
+        let canBuy = line.stock.isAvailable
         let offers = CartRowLook.offers(
             isSaved: placement.isSaved,
             savesForLater: placement.onSaveForLater != nil,
-            canBuy: range != nil
+            canBuy: canBuy
         )
         let variant = CartRowLook.variantChip(details: line.details, changesVariant: placement.onChangeVariant != nil)
         return layout(metrics: metrics, events: events) {
@@ -244,7 +244,7 @@ public struct CartRow: View {
             if let onRemoveAddOn = placement.onRemoveAddOn, !CartRowLook.attached(line.addOns).isEmpty {
                 CartRowAddOns(addOns: line.addOns, lineID: line.id, events: events, remove: onRemoveAddOn)
             }
-            controls(range: range, offers: offers, events: events)
+            controls(offers: offers, events: events)
             if let limitNote = shownLimitNote {
                 CartRowLimitNote(note: limitNote)
             }
@@ -321,12 +321,16 @@ public struct CartRow: View {
 
     /// The stepper, or "Move to cart", then "Save for later" and "Remove", then the app's actions in the cart, wrapping
     /// where they don't fit, each its own element for VoiceOver, in that order.
-    private func controls(range: ClosedRange<Int>?, offers: [CartRowLook.Action], events: CartRowEvents) -> some View {
+    private func controls(offers: [CartRowLook.Action], events: CartRowEvents) -> some View {
         FlowStack(spacing: \.small) {
-            if case .cart(let cart) = placement, let range {
+            if case .cart(let cart) = placement,
+               let range = line.stock.quantityRange(
+                   maximum: line.maximumQuantity,
+                   holding: cart.quantity.wrappedValue
+               ) {
                 QuantityStepper(
                     value: cart.quantity,
-                    in: CartRowLook.stepperRange(range, quantity: cart.quantity.wrappedValue),
+                    in: range,
                     isUpdating: cart.isUpdating,
                     valueNote: shownLimitNote
                 ) {
@@ -366,7 +370,7 @@ private struct CartRowNotices: Equatable {
     let priceChange: CartRowLook.PriceChange?
 
     init(_ line: CartLine) {
-        isUnavailable = CartRowLook.quantityRange(for: line) == nil
+        isUnavailable = !line.stock.isAvailable
         priceChange = CartRowLook.priceChange(of: line)
     }
 }

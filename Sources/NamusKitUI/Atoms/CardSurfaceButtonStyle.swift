@@ -34,7 +34,7 @@ import SwiftUI
 ///
 /// - Made of: the theme's card surface, raised under a pointer, with the kit's press response.
 /// - Used by: ``CategoryTile``, ``CollectionCard``, ``DealCard``, ``ProductCard``, ``ProfileTile``, ``PromotionTile``,
-///   and an app's cards that open something.
+///   ``RailSplit``'s entries, and an app's cards that open something.
 public struct CardSurfaceButtonStyle: ButtonStyle {
     private let isSelected: Bool
 

@@ -46,13 +46,16 @@ extension AccessibilityCoverageTests {
         case .reportForm:
             .element(ChoiceGroupLook.accessibility(title: Text(verbatim: "Why are you reporting this?")))
         case .deliveryCheck:
-            .element(DeliveryCheckLook.checkAccessibility(isChecking: false))
+            .element(CheckedFieldLook.actionAccessibility(isChecking: false))
         case .deliveryCheckDeliverable:
             .element(DeliveryCheckLook.deliverToAccessibility("560001"))
         case .deliveryCheckUnavailable:
             .element(DeliveryCheckLook.deliverToAccessibility("744101"))
         case .addressForm, .addressFormErrors, .reviewComposer:
             formPartsReading(of: sample)
+        case .checkedField:
+            // The field, then its button, which reads the app's title.
+            .element(CheckedFieldLook.actionAccessibility(isChecking: false))
         }
     }
 
@@ -124,6 +127,8 @@ extension LogCoverageTests {
             .writes(.addressForm)
         case .reviewComposer:
             .writes(.reviewComposer)
+        case .checkedField:
+            .writes(.checkedField)
         }
     }
 

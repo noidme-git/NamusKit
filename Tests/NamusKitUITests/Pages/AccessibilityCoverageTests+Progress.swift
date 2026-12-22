@@ -279,6 +279,17 @@ extension AccessibilityCoverageTests {
         case .installmentPlanPicker:
             // A choice group named by the title; each plan one button, read whole, selected while it's chosen.
             .element(ChoiceGroupLook.accessibility(title: Text(verbatim: "Pay in installments")))
+        case .storedBalanceRow:
+            // One toggle, read by the balance's name and all its lines, selected while it's on.
+            .element(SelectionMarkToggleLook.accessibility(isOn: true))
+        case .storedBalanceRowUnavailable:
+            // One toggle, its lines read as its label and the app's reason as its value.
+            .element(
+                StoredBalanceRowLook.accessibility(
+                    reason: Text(verbatim: "Can't be used with pay on delivery"),
+                    isUpdating: false
+                )
+            )
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length
@@ -353,6 +364,12 @@ extension AccessibilityCoverageTests {
             productCard(offers: [.unsave], isSaved: true)
         case .productCardLoading:
             .element(SkeletonAccessibility(isLoading: true).loading ?? .hidden)
+        case .productCardAccessory:
+            // The app's compare toggle reads after the card, as its own element.
+            productCard(offers: [.save, .add, .explain], isSaved: false, menuItems: DisplaySampleView.productMenuItems)
+        case .productCardInCart:
+            // The stepper reads as part of the card: "In cart, 2" and its steps among the card's actions.
+            productCard(offers: [.save, .increaseQuantity, .decreaseQuantity, .explain], isSaved: false, quantity: 2)
         case .promotionTile, .promotionTileApplied, .promotionTileUnavailable:
             // The system reads a card button by its content, the words in the order drawn, "dimmed" while disabled.
             .control(name: nil, target: ButtonChromeLook.labelAccessibility)
@@ -405,6 +422,26 @@ extension AccessibilityCoverageTests {
             )
         // A group: one button, where it stands and when first, then its lines and the count; each action a button.
         case .orderRow: .element(OrderRowLook.headerAccessibility)
+        case .shelf:
+            // The title a heading with See all; then the cards a group named by the title, with how many it holds,
+            // each card read as it reads anywhere.
+            .element(ShelfLook.cardsAccessibility(title: Text(verbatim: "Picks for you"), count: 5))
+        case .shelfLoading:
+            // The title a heading; then the placeholder cards one Loading element.
+            .element(SkeletonAccessibility(isLoading: true).loading ?? .hidden)
+        case .shelfFailed:
+            // The title a heading; then the app's line and Try Again, which the system reads as words and a button.
+            .element(SectionHeaderLook.titleAccessibility)
+        case .railSplit:
+            // The rail first, each entry a button with its place, the chosen one selected; then the pane's parts.
+            .element(RailSplitLook.entryAccessibility(index: 0, count: 4, isChosen: true))
+        case .listingRow:
+            // One button, read by the offer's words in order, that opens the provider and offers the app's add; Voice
+            // Control knows it by the provider's words.
+            .element(listingRow(provider: "Sold by Corner Shop", canAdd: true))
+        case .listingRowOutOfStock:
+            // One button that opens the provider, with no add to offer.
+            .element(listingRow(provider: "Sold by Hill Road Traders", canAdd: false))
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

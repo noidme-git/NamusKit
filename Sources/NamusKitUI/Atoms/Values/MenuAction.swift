@@ -21,11 +21,11 @@ public struct MenuAction: Identifiable, Sendable {
     /// The app's identifier for the item, unique among the menu's items.
     public let id: String
     /// What the item says.
-    public let title: Text
+    let title: Text
     /// The SF Symbol beside the title, or nil for words alone.
-    public let systemImage: String?
+    let systemImage: String?
     /// The item's role, such as destructive; nil for a plain item.
-    public let role: ButtonRole?
+    let role: ButtonRole?
     /// What choosing it does.
     let perform: @MainActor () -> Void
 

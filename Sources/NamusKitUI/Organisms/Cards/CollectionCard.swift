@@ -197,7 +197,7 @@ public struct CollectionCard: View {
                 .textRole(.headline)
                 .fixedSize(horizontal: false, vertical: true)
             FlowStack(spacing: \.xSmall) {
-                Text(CollectionCardLook.countWords(count))
+                Text(KitWords.items(count))
                 Label {
                     Text(CollectionCardLook.sharingWords(isShared: isShared))
                 } icon: {

@@ -284,8 +284,8 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Draws a ``PlacePickerTemplate``, then gone; then chooses a place and a live length and recentres, through the
-    /// seams its proxy and its recentre button call.
+    /// Draws a ``PlacePickerTemplate``, then gone; then chooses a place and a live length, recentres and rests the map
+    /// under the pin, through the seams its proxy and its recentre button call.
     static func drivePlacePickerTemplate(_ log: Log) -> [Written] {
         func picker(isShown: Bool = true) -> some View {
             Shown(isShown: isShown) {
@@ -301,16 +301,18 @@ extension LogCoverageTests {
         let stage = Stage(picker())
         stage.show(picker(isShown: false))
         let events = PlacePickerTemplateEvents(log: log)
-        let proxy = PlacePickerProxy(events: events, choose: { _, _ in }, chooseLiveLength: { _ in })
+        let proxy = PlacePickerProxy(events: events, choose: { _, _ in }, chooseLiveLength: { _ in }, pinMoved: {})
         proxy.choose(2, in: .nearby)
         proxy.chooseLiveLength(1)
         PlacePickerTemplateLook.recentre(events: events) {}
+        proxy.movePin()
         return [
             Written(.notice, "appeared phase=loaded"),
             Written(.notice, "disappeared"),
             Written(.info, "placeChosen list=nearby index=2"),
             Written(.info, "liveLengthChosen index=1"),
-            Written(.info, "recentred")
+            Written(.info, "recentred"),
+            Written(.info, "pinMoved")
         ]
     }
 }

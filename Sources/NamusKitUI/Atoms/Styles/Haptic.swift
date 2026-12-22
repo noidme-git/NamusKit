@@ -17,9 +17,10 @@ extension View {
     ///
     /// - Made of: the system's sensory feedback, at the strength the theme gives the event.
     /// - Used by: ``ActionTile``, ``CardStack``, ``CartRow``, ``CelebrationOverlay``, ``ChipGroup``,
-    ///   ``ChipToggleStyle``, ``BidPanel``,
-    ///   ``CopyableText``, ``DeliveryCheck``, ``NumberPad``, ``OptionSearchList``, ``PageIndicator``, ``PeoplePicker``,
+    ///   ``ChipToggleStyle``, ``BidPanel``, ``CopyableText``, ``CheckedField``, ``DeliveryCheck``, ``NumberPad``,
+    ///   ``OptionSearchList``, ``PageIndicator``, ``PeoplePicker``,
     ///   ``MediaViewer``,
+    ///   ``RailSplit``,
     ///   ``PollOptionRow``, ``ProductCard``, ``ProductGallery``, ``QuantityStepper``, ``RangeSlider``,
     ///   ``RatingPicker``, ``ReactionPicker``, ``RequestActionBar``, ``SelectionMarkToggleStyle``, ``SendButton``,
     ///   ``ShutterButton``, ``SignInTemplate``, ``StepFlowTemplate``, ``SuggestionChips``, ``SwatchPicker``,

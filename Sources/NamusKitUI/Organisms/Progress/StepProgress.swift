@@ -29,7 +29,8 @@ import SwiftUI
 ///
 /// - Made of: a ``StepMarker`` and ``StepConnector``s for each step, with its title in a text role, in columns of one
 ///   width, inside room for script marks.
-/// - Used by: an app's checkouts, sign-ups and multi-step forms.
+/// - Used by: ``LiveProgressTemplate``'s lock screen and expanded island, and an app's checkouts, sign-ups and
+///   multi-step forms.
 public struct StepProgress: View {
     private let steps: [ProgressStep]
     private let onSelect: ((ProgressStep.ID) -> Void)?

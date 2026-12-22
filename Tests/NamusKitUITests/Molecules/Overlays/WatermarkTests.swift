@@ -20,21 +20,12 @@ struct WatermarkTests {
         #expect((points.map(\.y).min() ?? 0) <= -reach + tile.height + spacing)
     }
 
-    /// The test compared the palettes, never `WatermarkLook`: swapping its ink and edge still passed.
-    @Test("The mark is faint, at an angle, a light ink with a dark edge from the theme's palettes",
-          arguments: Theme.Family.allCases)
+    /// Its ink and edge are the kit's ink over pictures, checked in ``MediaInkLookTests``.
+    @Test("The mark is faint, at an angle, and VoiceOver skips it")
     @MainActor
-    func look(family: Theme.Family) {
+    func look() {
         #expect(WatermarkLayout.opacity > 0 && WatermarkLayout.opacity < 0.5)
         #expect(WatermarkLayout.angle.degrees != 0)
-        for contrast in [ColorSchemeContrast.standard, .increased] {
-            let settings = AccessibilityPreferences(contrast: contrast)
-            let look = WatermarkLook(ResolvedTheme(theme: family.theme, settings: settings))
-            let dark = family.theme.palette(for: Appearance(colorScheme: .dark, contrast: contrast))
-            let light = family.theme.palette(for: Appearance(colorScheme: .light, contrast: contrast))
-            #expect(look.ink == dark.primaryText && look.edge == light.primaryText)
-            #expect(look.ink.relativeLuminance > look.edge.relativeLuminance, "the ink is lighter than its edge")
-        }
         #expect(WatermarkLayout.accessibility == .hidden)
     }
 }
