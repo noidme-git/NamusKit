@@ -4,10 +4,10 @@ import SwiftUI
 /// A toggle drawn as a symbol alone, filled while it's on: save to a wishlist, shortlist, bookmark, favourite.
 ///
 /// Off, the symbol is its outline in the palette's icon colour; on, it's filled in its tone's text colour, so on and
-/// off differ by shape as well as colour, and both show on every surface. Each change bounces the symbol, unless the
-/// theme's motion is reduced or Reduce Motion is on; each tap plays the theme's selection haptic, and a change the app
-/// makes plays none. Disabled, as `.disabled(true)` makes it, it takes the kit's disabled colour. Pressed, it dims, and
-/// it takes taps over at least ``HitArea/minimumSize``.
+/// off differ by shape as well as colour, and both show on every surface. Each tap bounces the symbol, unless the
+/// theme's motion is reduced or Reduce Motion is on, and plays the theme's selection haptic; a change the app makes,
+/// such as a saved item it loads, does neither. Disabled, as `.disabled(true)` makes it, it takes the kit's disabled
+/// colour. Pressed, it dims, and it takes taps over at least ``HitArea/minimumSize``.
 ///
 /// ```swift
 /// Toggle("Save to Wishlist", isOn: $isSaved)
@@ -18,8 +18,9 @@ import SwiftUI
 /// ```
 ///
 /// The toggle's label doesn't show, but VoiceOver reads it, so give one that says what the toggle does; VoiceOver
-/// reports it as a toggle, and as selected while it's on. Give a symbol with a filled form, such as "heart", "star" or
-/// "bookmark".
+/// reports it as a toggle, and as selected while it's on. Activating it, as VoiceOver's double tap, Voice Control's
+/// "Tap" and Full Keyboard Access do, turns it as a tap does. Give a symbol with a filled form, such as "heart", "star"
+/// or "bookmark".
 ///
 /// It writes to the log under "ui.symbol-toggle": each tap at info, and each change of its value, by a person or by
 /// the app, at debug. Never its label or its symbol.
@@ -57,7 +58,7 @@ extension ToggleStyle where Self == SymbolToggleStyle {
     }
 }
 
-/// A toggle's symbol, its bounce and haptic, and what it writes to the log.
+/// A toggle's symbol, the bounce and haptic of a person's turn, and what it writes to the log.
 struct SymbolToggle: View {
     let configuration: ToggleStyleConfiguration
     let systemImage: String
@@ -69,30 +70,45 @@ struct SymbolToggle: View {
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @EnvironmentLog private var log
-    /// How many times a person turned it, which plays the haptic: a change the app makes, such as a saved item it
-    /// loads, plays none.
+    /// How many times a person turned it, by a tap or an activation: what bounces the symbol and plays the haptic, so
+    /// a change the app makes, such as a saved item it loads, does neither.
     @State private var turns = 0
 
     var body: some View {
         let isOn = configuration.isOn
+        let isEnabled = isEnabled
         let coloring = SymbolToggleLook.coloring(isOn: isOn, isEnabled: isEnabled, tone: tone)
         Button {
-            turns += 1
-            ToggleEvents(log: log, category: Self.category).toggle(configuration.$isOn)
+            turnOver()
         } label: {
             Icon(systemImage: systemImage, coloring: coloring, textStyle: .body)
                 .symbolVariant(SymbolToggleLook.variant(isOn: isOn))
-                .symbolEffect(.bounce, value: isOn)
+                .symbolEffect(.bounce, value: turns)
                 .symbolEffectsRemoved(theme.motion.fadesTransitions)
                 .imageScale(.large)
                 .foregroundStyle(SymbolToggleLook.disabledColor(in: theme.palette))
         }
         .buttonStyle(MarkButtonStyle())
-        .viewAccessibility(SymbolToggleLook.accessibility(isOn: isOn), configurationLabel: configuration.label)
+        .viewAccessibility(
+            SymbolToggleLook.accessibility(isOn: isOn),
+            configurationLabel: configuration.label
+        ) { (_: SymbolToggleLook.Action) in
+            // A disabled toggle never turns over, however it's asked.
+            if isEnabled {
+                turnOver()
+            }
+        }
         .haptic(.selection, trigger: turns)
         .onChange(of: isOn) { _, isOn in
             ToggleEvents(log: log, category: Self.category).changed(isOn: isOn)
         }
+    }
+
+    /// Turns the toggle over as a person asked, by a tap or an assistive technology's activation: the symbol bounces,
+    /// the haptic plays and the tap is written.
+    private func turnOver() {
+        turns += 1
+        ToggleEvents(log: log, category: Self.category).toggle(configuration.$isOn)
     }
 }
 
@@ -100,9 +116,19 @@ struct SymbolToggle: View {
 /// toggle gives what's around the icon, while it isn't; and what VoiceOver hears of it.
 enum SymbolToggleLook {
     /// What VoiceOver hears of the toggle: the label it was given, which doesn't show, as a toggle, selected while it's
-    /// on. Voice Control answers to the same label.
+    /// on. Voice Control answers to the same label. Activating it, as VoiceOver's double tap, Voice Control's "Tap" and
+    /// Full Keyboard Access do, runs ``Action/toggle``, a tap's own, so it bounces, plays and is written alike, and
+    /// does nothing while the toggle is disabled.
     static func accessibility(isOn: Bool) -> ViewAccessibility {
-        .toggle(isOn: isOn, label: .configuration)
+        var accessibility = ViewAccessibility.toggle(isOn: isOn, label: .configuration)
+        accessibility.activation = ViewAccessibility.ActionValue(Action.toggle)
+        return accessibility
+    }
+
+    /// What activating a symbol toggle asks for.
+    enum Action: Hashable, Sendable {
+        /// Turn it over, as a tap does.
+        case toggle
     }
 
     /// The symbol's form: filled while on and its outline while off, so the two differ by shape as well as colour.

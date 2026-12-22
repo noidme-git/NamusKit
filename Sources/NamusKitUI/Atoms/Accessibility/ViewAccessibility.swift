@@ -295,15 +295,17 @@ extension View {
 
     /// Gives VoiceOver, Voice Control and touch what `accessibility` says, and runs `perform` with the action's value
     /// when activating the view, or one of its named actions, asks for one: the view's own action type, such as the
-    /// ``ActionSource`` a gesture modifier tells its action.
+    /// ``ActionSource`` a gesture modifier tells its action. A style's view, such as a toggle's, gives its label as
+    /// `configurationLabel`, read where its label is ``ViewAccessibility/Label/configuration``.
     func viewAccessibility<Action: Hashable & Sendable>(
         _ accessibility: ViewAccessibility,
+        configurationLabel: some View = EmptyView(),
         perform: @escaping (Action) -> Void
     ) -> some View {
         modifier(
             ViewAccessibilityModifier(
                 accessibility: accessibility,
-                configurationLabel: EmptyView(),
+                configurationLabel: configurationLabel,
                 perform: { value in
                     guard let action = value.value(as: Action.self) else {
                         assertionFailure("An accessibility action isn't one of the view's own")
