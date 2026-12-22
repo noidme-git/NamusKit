@@ -21,6 +21,14 @@ final class GeneratedAnswerActions {
             MenuAction(id: "down", String("Not helpful"), systemImage: "hand.thumbsdown") { self.run("down") }
         ]
     }
+
+    /// The same two ratings in words alone, as an app gives them without symbols.
+    var wordsFeedback: [MenuAction] {
+        [
+            MenuAction(id: "up", String("Helpful")) { self.run("up") },
+            MenuAction(id: "down", String("Not helpful")) { self.run("down") }
+        ]
+    }
 }
 
 @MainActor
@@ -78,14 +86,18 @@ struct GeneratedAnswerCardTests {
     }
 
     /// Moving VoiceOver as each word arrives read the answer again and again; a card that appears done kept nobody
-    /// waiting.
-    @Test("VoiceOver moves to the answer once, as it's done after people waited; never as it streams")
+    /// waiting. And the answer took VoiceOver from wherever it was, such as the results under the card, so people who
+    /// had moved on lost their place there.
+    @Test("VoiceOver follows people on the waiting part to the words, then the answer once done; never from elsewhere")
     func focus() {
-        #expect(Look.movesFocus(from: .generating, to: .done))
-        #expect(Look.movesFocus(from: .streaming, to: .done))
-        #expect(!Look.movesFocus(from: nil, to: .done), "it appeared done")
-        #expect(!Look.movesFocus(from: .generating, to: .streaming))
-        #expect(!Look.movesFocus(from: .streaming, to: .failed))
+        #expect(Look.movesFocus(from: .generating, to: .done, wasFocused: true))
+        #expect(Look.movesFocus(from: .streaming, to: .done, wasFocused: true))
+        #expect(Look.movesFocus(from: .generating, to: .streaming, wasFocused: true), "the placeholder it was on went")
+        #expect(!Look.movesFocus(from: .generating, to: .done, wasFocused: false), "VoiceOver was elsewhere")
+        #expect(!Look.movesFocus(from: .streaming, to: .done, wasFocused: false), "VoiceOver was elsewhere")
+        #expect(!Look.movesFocus(from: .generating, to: .streaming, wasFocused: false), "VoiceOver was elsewhere")
+        #expect(!Look.movesFocus(from: nil, to: .done, wasFocused: true), "it appeared done")
+        #expect(!Look.movesFocus(from: .streaming, to: .failed, wasFocused: true))
     }
 
     @Test("While it streams, the answer's value is In progress; done, it has none")
@@ -141,6 +153,60 @@ struct GeneratedAnswerCardTests {
         #expect(actions.ran == ["down"])
         let own = log.sink.entries.filter { $0.category == GeneratedAnswerCardEvents.category }.map(Written.init)
         #expect(own.contains(Written(.info, "rated index=1")))
+    }
+
+    /// A rating the app gave no symbol drew in words alike, chosen or not: only VoiceOver heard which was chosen.
+    @Test("A rating in words is selected once chosen, and choosing one runs it once, written by its place")
+    func wordsRating() throws {
+        let actions = GeneratedAnswerActions()
+        let log = ComponentLog()
+        let drawn = DrawnAccessibility(Self.wordsCard(actions: actions, chosen: "up").log(log.log))
+        let rating = { (name: String) in drawn.applied.first { $0.label.words?.spokenEnglish == name } }
+        #expect(rating("Helpful")?.traits.contains(.isSelected) == true, "the rating chosen")
+        #expect(rating("Not helpful")?.traits.contains(.isSelected) == false)
+        try drawn.activate(named: "Not helpful")
+        #expect(actions.ran == ["down"], "run once")
+        let own = log.sink.entries.filter { $0.category == GeneratedAnswerCardEvents.category }.map(Written.init)
+        #expect(own.filter { $0.message.hasPrefix("rated") } == [Written(.info, "rated index=1")])
+    }
+
+    @Test("A rating in words shows it's chosen by its shape, the quiet surface a chosen symbol has, not by words alone")
+    func wordsRatingDrawn() throws {
+        #expect(Look.wordsFeedbackEmphasis(isChosen: true) == .quietSurface)
+        #expect(Look.wordsFeedbackEmphasis(isChosen: false) == .words)
+        let chosen = try ScriptDrawing.draw(Self.wordsCard(chosen: "up"), textSize: .large)
+        let unchosen = try ScriptDrawing.draw(Self.wordsCard(chosen: nil), textSize: .large)
+        #expect(ScriptDrawing.differ(chosen, unchosen), "a sighted person sees which rating they gave")
+    }
+
+    /// A card with no words to show drew nothing, and its phase's handlers went with it: the failure the log is for was
+    /// never written, whether the card appeared failed or turned so.
+    @Test("A failure without words is written, as the card appears so and as it turns so from streaming")
+    func failureWithoutWordsWritten() {
+        func written(_ log: ComponentLog) -> [Written] {
+            log.sink.entries.filter { $0.category == GeneratedAnswerCardEvents.category }.map(Written.init)
+        }
+        let appeared = ComponentLog()
+        _ = Stage(Self.card(.failed(nil)).log(appeared.log))
+        #expect(written(appeared) == [Written(.debug, "phase name=failed")])
+        let turned = ComponentLog()
+        let stage = Stage(Self.card(Self.phases[1]).log(turned.log))
+        stage.show(Self.card(.failed(nil)).log(turned.log))
+        #expect(written(turned) == [Written(.debug, "phase name=streaming"), Written(.debug, "phase name=failed")])
+    }
+
+    /// A card done, its ratings in words alone, `chosen` the one chosen, whose actions note themselves in `actions`.
+    static func wordsCard(
+        actions: GeneratedAnswerActions = GeneratedAnswerActions(),
+        chosen: MenuAction.ID?
+    ) -> some View {
+        GeneratedAnswerCard(
+            disclosure: disclosure,
+            phase: phases[2],
+            feedback: actions.wordsFeedback,
+            chosenFeedback: chosen
+        )
+        .frame(width: 360)
     }
 
     @Test("Generating and streaming show no ratings yet")

@@ -9,8 +9,9 @@ import SwiftUI
 /// answer for a person's. While the app waits, placeholder lines stand for the words; while it streams, the words
 /// show as they grow; once done, they show cut to a few lines with Read more, then what the answer cites, in the
 /// app's own views, such as ``ProductCard``s or ``LinkCard``s, then the app's ratings, such as Helpful and Not
-/// helpful, as ``IconButton``s of their symbols, the one chosen on its quiet surface. Where no answer came, the
-/// app's words show with Try Again, where the app can try again; or, with no words, nothing shows at all.
+/// helpful, as ``IconButton``s of their symbols, or as their words where the app gives no symbol, the one chosen on
+/// its quiet surface. Where no answer came, the app's words show with Try Again, where the app can try again; or,
+/// with no words, nothing shows at all.
 ///
 /// ```swift
 /// GeneratedAnswerCard(
@@ -35,9 +36,11 @@ import SwiftUI
 ///   the answer cites acts as the app's views do.
 ///
 /// VoiceOver reads the disclosure first, then the answer. While the words stream they're read as they stand when
-/// people go to them, with "In progress" as their value, and never announced word by word; once the answer is done
-/// after people waited for it, VoiceOver moves to it, so it's read whole once. Each rating is a button named by the
-/// app's title, the one chosen read as selected. Every part wraps and grows with Dynamic Type, and starts at the
+/// people go to them, with "In progress" as their value, and never announced word by word. Where VoiceOver is on the
+/// part people wait on, the placeholder or the words as they stream, it follows them as that part goes: to the words
+/// as they start, then to the answer once it's done, so it's read whole once. From anywhere else, such as the results
+/// under the card, it stays where people are. Each rating is a button named by the app's title, the one chosen read as
+/// selected. Every part wraps and grows with Dynamic Type, and starts at the
 /// leading edge, so the card mirrors in right-to-left languages.
 ///
 /// It writes to the log under "ui.generated-answer-card": at debug each phase it shows, by name; at info a rating
@@ -47,8 +50,9 @@ import SwiftUI
 /// Don't use it for a person's answer, such as a seller's to a question: that's a ``QuestionAnswerRow``.
 ///
 /// - Made of: the disclosure in a highlight's label, ``SkeletonBlock``s under `skeleton(_:)`, the words in a text role
-///   or as ``ExpandableText``, the app's citations, ``IconButton``s or `Button`s in ``TextButtonStyle`` for the
-///   ratings, and a `Button` in ``SecondaryButtonStyle`` for Try Again, on the card `surface(_:)`.
+///   or as ``ExpandableText``, the app's citations, ``IconButton``s or `Button`s in ``TextButtonStyle`` or, the one
+///   chosen, ``SecondaryButtonStyle`` for the ratings, and a `Button` in ``SecondaryButtonStyle`` for Try Again, on
+///   the card `surface(_:)`.
 /// - Used by: an app's search results and product questions.
 public struct GeneratedAnswerCard<Citations: View>: View {
     private let disclosure: Highlight
@@ -87,30 +91,35 @@ public struct GeneratedAnswerCard<Citations: View>: View {
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
-    /// Whether VoiceOver is on the answer's words, which it moves to once the answer is done.
-    @AccessibilityFocusState private var isAnswerFocused: Bool
+    /// The phase whose part VoiceOver is on: the placeholder while generating, the words as they stream, the answer
+    /// once done; nil where VoiceOver is anywhere else.
+    @AccessibilityFocusState private var focusedPhase: GeneratedAnswerPhase.Kind?
 
     /// The card, or nothing after a failure without words.
     public var body: some View {
         let metrics = GeneratedAnswerCardMetrics(in: theme)
         let events = GeneratedAnswerCardEvents(log: log)
         let parts = GeneratedAnswerCardLook.parts(of: phase, canRetry: onRetry != nil, hasFeedback: !feedback.isEmpty)
-        if !parts.isEmpty {
-            VStack(alignment: .leading, spacing: metrics.spacing) {
-                ForEach(parts, id: \.self) { part in
-                    self.part(part, metrics: metrics, events: events)
+        // A stack that's there in every phase, so a phase that draws nothing is still written as it shows, and a card
+        // that turns to nothing still sees the change.
+        VStack(spacing: 0) {
+            if !parts.isEmpty {
+                VStack(alignment: .leading, spacing: metrics.spacing) {
+                    ForEach(parts, id: \.self) { part in
+                        self.part(part, metrics: metrics, events: events)
+                    }
                 }
+                .padding(theme.spacing.medium)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .surface(.card)
+                .viewAccessibility(GeneratedAnswerCardLook.accessibility)
             }
-            .padding(theme.spacing.medium)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .surface(.card)
-            .viewAccessibility(GeneratedAnswerCardLook.accessibility)
-            .onAppear {
-                show(phase.kind, from: nil, events: events)
-            }
-            .onChange(of: phase.kind) { old, new in
-                show(new, from: old, events: events)
-            }
+        }
+        .onAppear {
+            show(phase.kind, from: nil, events: events)
+        }
+        .onChange(of: phase.kind) { old, new in
+            show(new, from: old, events: events)
         }
     }
 
@@ -131,6 +140,7 @@ public struct GeneratedAnswerCard<Citations: View>: View {
                     .padding(.trailing, metrics.lastLineInset)
             }
             .skeleton(true)
+            .accessibilityFocused($focusedPhase, equals: .generating)
         case .answer:
             answer
         case .citations:
@@ -168,9 +178,10 @@ public struct GeneratedAnswerCard<Citations: View>: View {
                 .textRole(.body)
                 .fixedSize(horizontal: false, vertical: true)
                 .viewAccessibility(GeneratedAnswerCardLook.answerAccessibility(isStreaming: true))
+                .accessibilityFocused($focusedPhase, equals: .streaming)
         case .done(let words):
             ExpandableText(words)
-                .accessibilityFocused($isAnswerFocused)
+                .accessibilityFocused($focusedPhase, equals: .done)
         case .generating, .failed:
             EmptyView()
         }
@@ -181,6 +192,7 @@ public struct GeneratedAnswerCard<Citations: View>: View {
     private func rating(_ item: MenuAction, events: GeneratedAnswerCardEvents) -> some View {
         let isChosen = item.id == chosenFeedback
         let wordsAccessibility = GeneratedAnswerCardLook.wordsFeedbackAccessibility(item, isChosen: isChosen)
+        let wordsEmphasis = GeneratedAnswerCardLook.wordsFeedbackEmphasis(isChosen: isChosen)
         if let systemImage = item.systemImage {
             IconButton(
                 item.title,
@@ -195,7 +207,7 @@ public struct GeneratedAnswerCard<Citations: View>: View {
             MenuActionButton(item: item) {
                 GeneratedAnswerCardLook.rate(item.id, in: feedback, events: events)
             }
-            .buttonStyle(TextButtonStyle())
+            .buttonStyle(RatingWordsButtonStyle(emphasis: wordsEmphasis))
             .viewAccessibility(wordsAccessibility) { (action: GeneratedAnswerCardAction) in
                 if case .rate(let id) = action {
                     GeneratedAnswerCardLook.rate(id, in: feedback, events: events)
@@ -211,16 +223,31 @@ public struct GeneratedAnswerCard<Citations: View>: View {
         }
     }
 
-    /// Writes `kind` as it shows, turned from `old`, and moves VoiceOver to the answer once it's done after people
-    /// waited for it.
+    /// Writes `kind` as it shows, turned from `old`, and moves VoiceOver on to its part where VoiceOver was on the
+    /// part of `old` people waited on.
     private func show(
         _ kind: GeneratedAnswerPhase.Kind,
         from old: GeneratedAnswerPhase.Kind?,
         events: GeneratedAnswerCardEvents
     ) {
         GeneratedAnswerCardLook.shown(kind, events: events)
-        if GeneratedAnswerCardLook.movesFocus(from: old, to: kind) {
-            isAnswerFocused = true
+        let wasFocused = old != nil && focusedPhase == old
+        if GeneratedAnswerCardLook.movesFocus(from: old, to: kind, wasFocused: wasFocused) {
+            focusedPhase = kind
+        }
+    }
+}
+
+/// How a rating the app gave no symbol is drawn: on the accent's quiet surface, as a chosen symbol is, or as words
+/// alone, as ``GeneratedAnswerCardLook/wordsFeedbackEmphasis(isChosen:)`` says.
+private struct RatingWordsButtonStyle: ButtonStyle {
+    let emphasis: GeneratedAnswerCardLook.WordsFeedbackEmphasis
+
+    @ViewBuilder
+    func makeBody(configuration: Configuration) -> some View {
+        switch emphasis {
+        case .quietSurface: SecondaryButtonStyle().makeBody(configuration: configuration)
+        case .words: TextButtonStyle().makeBody(configuration: configuration)
         }
     }
 }

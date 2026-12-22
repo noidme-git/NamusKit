@@ -38,11 +38,22 @@ enum GeneratedAnswerCardLook {
         }
     }
 
-    /// Whether VoiceOver moves to the answer as the phase turns from `old` to `new`: once, as the answer is done
-    /// after people waited for it, so it's read whole once; never as it streams, which read it again and again, nor
-    /// on a card that appears done.
-    static func movesFocus(from old: GeneratedAnswerPhase.Kind?, to new: GeneratedAnswerPhase.Kind) -> Bool {
-        new == .done && (old == .generating || old == .streaming)
+    /// Whether VoiceOver moves to the part of `new` as the phase turns from `old`: only where it was on the part of
+    /// `old` people wait on (`wasFocused`), the placeholder or the words as they stream, which goes as the phase
+    /// turns. It follows them to the words as they start, then to the answer once it's done, so it's read whole once.
+    /// Never as the words grow, which read them again and again; nor on a card that appears done; nor from anywhere
+    /// else VoiceOver is, such as the results under the card, where people would lose their place.
+    static func movesFocus(
+        from old: GeneratedAnswerPhase.Kind?,
+        to new: GeneratedAnswerPhase.Kind,
+        wasFocused: Bool
+    ) -> Bool {
+        guard wasFocused else { return false }
+        switch new {
+        case .streaming: return old == .generating
+        case .done: return old == .generating || old == .streaming
+        case .generating, .failed: return false
+        }
     }
 
     /// What VoiceOver hears of the answer's words: while they stream, they're read as they stand when people go to
@@ -54,6 +65,20 @@ enum GeneratedAnswerCardLook {
     /// How a rating is drawn: the one chosen on the accent's quiet surface, the others their symbols alone.
     static func feedbackStyle(isChosen: Bool) -> IconButton.Style {
         isChosen ? .secondary : .borderless
+    }
+
+    /// How a rating the app gave no symbol is drawn.
+    enum WordsFeedbackEmphasis: Hashable, Sendable {
+        /// On the accent's quiet surface, as a chosen symbol is.
+        case quietSurface
+        /// As its words alone.
+        case words
+    }
+
+    /// How a rating in words is drawn: the one chosen on the accent's quiet surface, as a chosen symbol is, so the
+    /// choice shows by its shape and not to VoiceOver alone; the others as their words.
+    static func wordsFeedbackEmphasis(isChosen: Bool) -> WordsFeedbackEmphasis {
+        isChosen ? .quietSurface : .words
     }
 
     /// What VoiceOver adds to a rating's own name: selected, for the one chosen.

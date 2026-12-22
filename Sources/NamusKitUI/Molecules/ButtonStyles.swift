@@ -73,8 +73,8 @@ public struct PrimaryButtonStyle: ButtonStyle {
 ///   ``CelebrationOverlay``'s second action, ``CouponField``, ``CheckedField``'s button,
 ///   ``ListingRow``'s add,
 ///   ``FactList``'s Request details in a ``ProfileSection``, ``GatedContent``, ``NumberPad``, ``RatingBreakdown``'s
-///   Write a review, ``ShareCodeTemplate``'s share and scan, ``GeneratedAnswerCard``'s Try Again, and an app's
-///   actions beside the main one.
+///   Write a review, ``ShareCodeTemplate``'s share and scan, ``GeneratedAnswerCard``'s Try Again and chosen rating
+///   in words, and an app's actions beside the main one.
 public struct SecondaryButtonStyle: ButtonStyle {
     private let tone: Tone
     private let shape: ButtonBorderShape?
