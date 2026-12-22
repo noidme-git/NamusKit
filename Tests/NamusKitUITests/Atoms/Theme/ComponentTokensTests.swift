@@ -270,7 +270,8 @@ struct ComponentTokensTests {
     @Test("No tokens type works out its component's layout: none reaches for a component's or an atom's own maths")
     func tokensUseNoComponent() throws {
         let folder = KitSources.root.appending(path: "Atoms/Theme/Components")
-        let maths = /\b[A-Z][A-Za-z]*(?:Metrics|Look)\./
+        // Simple word boundaries: Unicode's join "Kit.RingMetrics" into one word.
+        let maths = /\b[A-Z][A-Za-z]*(?:Metrics|Look)\./.wordBoundaryKind(.simple)
         for file in try KitSources.files(withExtension: "swift", in: folder) {
             for line in KitSources.code(of: file.text).split(separator: "\n") where line.contains(maths) {
                 Issue.record("\(file.path): \(line.trimmingCharacters(in: .whitespaces))")
