@@ -31,6 +31,19 @@ struct MessageItemTests {
         #expect(item.author == nil)
     }
 
+    @Test("A message's part comes with it for the app's view to draw, its words the fallback; none once deleted")
+    func carriesPart() {
+        var message = incoming("An offer of 5", id: "o")
+        message.body.part = offer
+        let item = MessageItem(message, people: people)
+        #expect(item.part == offer)
+        #expect(item.text == "An offer of 5")
+        #expect(item.kind == .text)
+        message.isDeleted = true
+        #expect(MessageItem(message, people: people).part == nil)
+        #expect(MessageItem(incoming("Words"), people: people).part == nil)
+    }
+
     @Test("The author shows only where the bubble names them")
     func author() {
         let message = incoming("Hi", from: ravi, in: team.id)

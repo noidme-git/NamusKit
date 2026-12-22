@@ -25,6 +25,15 @@ struct MessageActionPolicyTests {
         #expect(actions == [.reply, .react, .copy, .forward, .edit, .info, .delete, .remove])
     }
 
+    @Test("A message with a part offers no edit, which would change its words alone, and everything else as before")
+    func partMessagesOfferNoEdit() {
+        var message = outgoing("An offer of 5", status: .delivered)
+        message.body.part = offer
+        let actions = policy.actions(for: message, in: chat, at: at(60))
+        #expect(actions == [.reply, .react, .copy, .forward, .info, .delete, .remove])
+        #expect(!policy.allows(.edit, for: message, in: chat, at: at(60)))
+    }
+
     @Test(
         "An edit waits until the message has left the device",
         arguments: [

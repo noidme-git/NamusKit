@@ -194,6 +194,28 @@ struct ConversationModelActionsTests {
         #expect(model.failure?.operation == .remove)
     }
 
+    // MARK: Parts
+
+    @Test("A part goes with its fallback words, as a reply when replying, leaving the draft; blank words send nothing")
+    func sendsAPartWithItsFallback() async {
+        let (model, service) = await open([incoming("How much?", id: "q", at: 999, isRead: true)])
+        model.draft = "Still typing"
+        model.startReply(to: key("q"))
+        await model.send(offer, text: " An offer of 5\n")
+        let sent = ScriptedConversationService.Call.send(
+            text: "An offer of 5",
+            attachmentCount: 0,
+            inReplyTo: id("q"),
+            part: offer
+        )
+        #expect(await service.calls.contains(sent))
+        #expect(model.draft == "Still typing")
+        #expect(model.composerMode == .newMessage)
+        #expect(await eventually { model.timeline.messageItems.last?.part == offer })
+        await model.send(offer, text: " \n")
+        #expect(await service.calls.count(where: { if case .send = $0 { true } else { false } }) == 1)
+    }
+
     // MARK: Failures
 
     @Test("Each failure is new, and dismissing it forgets it")

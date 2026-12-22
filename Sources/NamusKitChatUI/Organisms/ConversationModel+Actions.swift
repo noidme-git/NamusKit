@@ -107,6 +107,24 @@ extension ConversationModel {
         await send(body, fromDraft: false)
     }
 
+    /// Sends a part the app defines, such as an offer, with `text` as its fallback: what an app that doesn't know the
+    /// part's kind or version shows. It goes as a reply when replying, and the draft stays as it is.
+    ///
+    /// A part needs fallback words: with `text` blank, nothing is sent. Its message offers no edit, since the composer
+    /// edits words alone.
+    ///
+    /// - Parameters:
+    ///   - part: The part.
+    ///   - text: Its fallback words, with white space and line breaks at their ends trimmed.
+    public func send(_ part: MessageRecord.Part, text: String) async {
+        let fallback = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !fallback.isEmpty else {
+            log.warning("A part needs fallback words: nothing sent")
+            return
+        }
+        await send(MessageRecord.Body(text: fallback, part: part), fromDraft: false)
+    }
+
     /// Sends `body`, emptying the draft when it came from it.
     private func send(_ body: MessageRecord.Body, fromDraft: Bool) async {
         guard phase == .ready, let conversation else {
@@ -139,7 +157,7 @@ extension ConversationModel {
             let sent = try await service.send(body, in: conversationID, inReplyTo: replyTo?.id)
             log.info("""
                 Sent \(redacted: sent.key) in \(redacted: conversationID): \(body.attachments.count) attachments, a \
-                reply \(replyTo != nil)
+                part \(body.part != nil), a reply \(replyTo != nil)
                 """)
         } catch {
             log.error("Couldn't send a message in \(redacted: conversationID): \(error)")

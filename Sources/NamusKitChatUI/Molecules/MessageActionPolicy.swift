@@ -6,7 +6,8 @@ import NamusKitUI
 /// - **Anyone's message**: reply and react, unless it failed to send; copy, when it has words; forward, when it has
 ///   words or files; and remove from this device, always.
 /// - **The person's own**: edit, once it has left the device (sent, delivered or read) and while the ``editWindow``
-///   since it was sent lasts, when it has words; info; resend, once it failed; and delete for everyone, while the
+///   since it was sent lasts, when it has words and no part, since the composer edits words alone, which could leave
+///   them saying something other than the part; info; resend, once it failed; and delete for everyone, while the
 ///   ``deletionWindow`` lasts.
 /// - **A deleted message**: remove from this device, and nothing else.
 /// - **In a request**, a conversation someone the person doesn't know started: copy, forward and remove only, and no
@@ -110,6 +111,7 @@ public struct MessageActionPolicy: Sendable, Hashable {
             let hasLeft = status == .sent || status == .delivered || status == .read
             return hasLeft
                 && !message.body.text.allSatisfy(\.isWhitespace)
+                && message.body.part == nil
                 && Self.isWithin(editWindow, of: message, at: date)
         case .info:
             return true

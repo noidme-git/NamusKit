@@ -12,7 +12,7 @@ actor ScriptedConversationService: ConversationService {
         case loadPage(before: MessageRecord.Key?, limit: Int)
         case loadMessages(Set<MessageRecord.ID>)
         case unreadCount
-        case send(text: String, attachmentCount: Int, inReplyTo: MessageRecord.ID?)
+        case send(text: String, attachmentCount: Int, inReplyTo: MessageRecord.ID?, part: MessageRecord.Part? = nil)
         case resend(MessageRecord.Key)
         case edit(MessageRecord.Key, text: String)
         case delete(MessageRecord.Key)
@@ -154,7 +154,13 @@ actor ScriptedConversationService: ConversationService {
 
     func send(_ body: MessageRecord.Body, in conversationID: ConversationRecord.ID, inReplyTo: MessageRecord.ID?)
         async throws -> MessageRecord {
-        try await enter(.send, .send(text: body.text, attachmentCount: body.attachments.count, inReplyTo: inReplyTo))
+        let call = Call.send(
+            text: body.text,
+            attachmentCount: body.attachments.count,
+            inReplyTo: inReplyTo,
+            part: body.part
+        )
+        try await enter(.send, call)
         guard let conversation, conversation.id == conversationID else {
             throw ScriptedServiceError.conversationNotFound
         }

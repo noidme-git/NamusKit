@@ -24,6 +24,9 @@ public struct MessageItem: Sendable, Equatable, Identifiable {
     public var text: String
     /// The files it carries, as its bubble shows them; none once deleted.
     public var attachments: [AttachmentItem]
+    /// The part the app defines that it carries, such as an offer, for the app's view to draw when it knows the part's
+    /// kind and version; ``text`` is its fallback, shown otherwise. Nil for none, and once deleted.
+    public var part: MessageRecord.Part?
     /// The message it replies to, to jump to with ``ConversationModel/loadOlderMessages(through:)`` and find in the
     /// timeline: nil for no reply, and while the message it replies to isn't known, as when it's still being looked up
     /// or isn't on this device.
@@ -72,6 +75,7 @@ public struct MessageItem: Sendable, Equatable, Identifiable {
         attachments = message.isDeleted
             ? []
             : message.body.attachments.map { AttachmentItem($0, descriptor: media?.descriptor(for: $0)) }
+        part = message.isDeleted ? nil : message.body.part
         let original = original.flatMap { Self.repliesTo($0, message) ? $0 : nil }
         inReplyTo = original?.key
         if message.isDeleted || message.inReplyTo == nil {

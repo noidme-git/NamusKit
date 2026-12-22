@@ -10,12 +10,14 @@ views take, and carries out what they ask.
 
 - **Values.** A ``TimelineItem`` for each message, each day's start and the unread line. A message's
   ``MessageItem`` holds what its bubble draws: its run position, its author where a group names them, its words, its
-  ``AttachmentItem``s, the quote of the message it replies to, its `DeliveryStatus`, its reactions as
-  `ReactionSummary` tallies, and whether it was edited or deleted. The adapters behind them are pure:
-  `ContentKind(message, media:)`, `QuoteSummary(message, author:)` and `ReactionSummary.summaries(of:you:)`.
+  ``AttachmentItem``s, a part the app defines with its words as the fallback, the quote of the message it replies to,
+  its `DeliveryStatus`, its reactions as `ReactionSummary` tallies, and whether it was edited or deleted. The adapters
+  behind them are pure: `ContentKind(message, media:)`, `QuoteSummary(message, author:)` and
+  `ReactionSummary.summaries(of:you:)`.
 - **Policies.** A ``RunPolicy`` says when messages from one author run together, and a ``MessageActionPolicy`` which
-  ``MessageAction``s a message allows: edits for 15 minutes once a message has left the device, deletion for everyone
-  of the person's own, and nothing that would answer a stranger in a request, unless the app allows it.
+  ``MessageAction``s a message allows: edits for 15 minutes once a message has left the device, unless it has a part,
+  deletion for everyone of the person's own, and nothing that would answer a stranger in a request, unless the app
+  allows it.
 - **The model.** A ``ConversationModel`` reads the conversation through a ``ConversationService``, pages older
   messages, follows changes, keeps the composer's draft, reply and edit, sends, resends, reacts, deletes, marks read,
   and shows who's typing, timing them out on an injected clock.
@@ -79,8 +81,9 @@ struct ConversationScreen: View {
 
 As messages come into view, call ``ConversationModel/markRead(through:)``; as the person scrolls to the top,
 ``ConversationModel/loadOlderMessages()``. Bind the composer to ``ConversationModel/draft``, enable its send button
-by ``ConversationModel/canSend``, and send with ``ConversationModel/send()``. When the app's transport hears someone
-typing, pass it to ``ConversationModel/updateComposing(_:by:)`` with the `PersonID` their messages name.
+by ``ConversationModel/canSend``, and send with ``ConversationModel/send()``; send a part the app defines, such as an
+offer, with ``ConversationModel/send(_:text:)``. When the app's transport hears someone typing, pass it to
+``ConversationModel/updateComposing(_:by:)`` with the `PersonID` their messages name.
 
 ## Topics
 
