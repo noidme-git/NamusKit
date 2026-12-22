@@ -105,7 +105,8 @@ class WorkflowTestCase(unittest.TestCase):
 
 class SafetyTests(WorkflowTestCase):
     """What lets the workflow run on anyone's pull request: it can only read the repository, holds no secret, keeps
-    nothing between runs, and runs only what its pinned actions and the repository's own files say."""
+    nothing between runs, runs only on GitHub's free runners, and runs only what its pinned actions and the
+    repository's own files say."""
 
     def test_it_runs_on_pushes_to_main_pull_requests_once_a_week_and_on_demand(self):
         triggers = beneath(self.workflow.top["on"])
@@ -134,6 +135,12 @@ class SafetyTests(WorkflowTestCase):
         self.assertTrue(self.workflow.jobs)
         for name, job in self.workflow.jobs.items():
             self.assertRegex(value(job.get("timeout-minutes")), r"^\d+$", name)
+
+    def test_every_job_runs_on_a_free_runner_linux_or_the_xcode_27_image(self):
+        # The other macOS images have no Xcode with Swift 6.4. A larger runner is billed even for a public repository,
+        # and a self-hosted one would run anyone's pull request on the machine that hosts it.
+        for name, job in self.workflow.jobs.items():
+            self.assertIn(value(job.get("runs-on")), ["ubuntu-latest", "xcode-27"], name)
 
     def test_every_job_starts_with_a_checkout_that_keeps_no_credentials(self):
         for name in self.workflow.jobs:
