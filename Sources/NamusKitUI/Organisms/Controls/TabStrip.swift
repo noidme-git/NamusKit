@@ -135,15 +135,24 @@ struct TabStripRow<Item: Hashable, Title: View>: View {
             }
             .scrollIndicators(.hidden)
             .onAppear {
-                proxy.scrollTo(chosen)
+                Self.bringIntoView(chosen, with: proxy)
             }
             .onChange(of: chosen) { _, chosen in
-                // By the least that shows it, and at once: no scrolling motion was asked for.
-                proxy.scrollTo(chosen)
+                Self.bringIntoView(chosen, with: proxy)
             }
         }
         .viewAccessibility(TabStripLook.accessibility)
         .haptic(.selection, trigger: choices)
+    }
+
+    /// Scrolls to show the tab `item` whole, the least way, and at once, even in a change the app animates: no
+    /// scrolling motion was asked for.
+    private static func bringIntoView(_ item: Item, with proxy: ScrollViewProxy) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            proxy.scrollTo(item)
+        }
     }
 
     /// Chooses the tab at `index`, as a tap or VoiceOver asks.
