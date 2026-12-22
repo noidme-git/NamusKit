@@ -44,6 +44,27 @@ struct MediaMosaicTests {
         #expect(Set(keys).count == 3)
     }
 
+    /// The tiles sat in rows of their own, each known by the item that led it, so when an item left the album, as one
+    /// deleted for everyone does, every tile that moved up became another view and loaded its picture again.
+    @Test("An item leaving the album loads only the tile that comes into view; the tiles that move keep their pictures")
+    func itemLeaves() async {
+        let loader = RecordingImageLoader()
+        let photos = Self.photos(5)
+        func album(_ items: [GalleryItem]) -> some View {
+            MediaMosaic(items, onOpen: Self.nothing)
+                .frame(width: 300)
+                .imageLoader(loader)
+        }
+        let stage = Stage(album(photos))
+        await settle()
+        #expect(Set(loader.identifiers) == ["beach-0", "beach-1", "beach-2", "beach-3"])
+        let before = loader.identifiers.count
+        stage.show(album(Array(photos.dropFirst())))
+        // The settle window: the turns the first loads took to start, and more.
+        await settle()
+        #expect(Array(loader.identifiers.dropFirst(before)) == ["beach-4"], "\(loader.identifiers)")
+    }
+
     @Test("Past four, the last tile counts the items there's no room for")
     func hidden() {
         #expect(Look.hidden(count: 2) == 0)

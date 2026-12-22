@@ -19,7 +19,7 @@ import SwiftUI
 /// It keeps the views' order, which a right-to-left layout mirrors, and writes nothing to the log.
 ///
 /// - Made of: a SwiftUI `Layout`.
-/// - Used by: ``CollectionCard``'s covers.
+/// - Used by: ``CollectionCard``'s covers and ``MediaMosaic``'s tiles.
 struct AlbumLayout: Layout {
     /// The space between tiles, across and down.
     let spacing: CGFloat

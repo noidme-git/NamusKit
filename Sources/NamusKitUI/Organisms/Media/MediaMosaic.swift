@@ -31,7 +31,8 @@ import SwiftUI
 /// Don't use it for one photo, which is a ``MediaThumbnail`` alone, or for a conversation's whole media, which is a
 /// grid.
 ///
-/// - Made of: ``MediaThumbnail``s in rows, and the count of the rest in a text role on the theme's surface over media.
+/// - Made of: ``MediaThumbnail``s in an ``AlbumLayout``, and the count of the rest in a text role on the theme's
+///   surface over media.
 /// - Used by: an app's message bubbles for photos and videos sent together.
 public struct MediaMosaic: View {
     private let items: [GalleryItem]
@@ -55,20 +56,21 @@ public struct MediaMosaic: View {
         let spacing = MediaMosaicSpacing(theme.components.mediaMosaic, in: theme).spacing
         let events = MediaMosaicEvents(log: log)
         let hidden = MediaMosaicLook.hidden(count: items.count)
+        // The album's shape: each row half as tall as the album is wide, whatever the pictures' shapes.
         VStack(spacing: spacing) {
-            // Each row is known by the item that leads it, each tile by its item.
-            ForEach(MediaMosaicLook.tiles(items), id: \.first?.id) { row in
-                // Each row half as tall as the album is wide, whatever the pictures' shapes.
+            ForEach(MediaMosaicLook.rows(count: items.count), id: \.self) { _ in
                 Color.clear
                     .aspectRatio(2, contentMode: .fit)
-                    .overlay {
-                        HStack(spacing: spacing) {
-                            ForEach(row) { tile in
-                                let isLast = tile.index == MediaMosaicLook.shownMost - 1
-                                thumbnail(tile, hidden: isLast ? hidden : 0, events: events)
-                            }
-                        }
-                    }
+            }
+        }
+        .overlay {
+            // One list of tiles, each known by its item wherever the album places it, so a tile that moves to another
+            // row keeps what it holds, such as its loaded picture.
+            AlbumLayout(spacing: spacing) {
+                ForEach(Array(MediaMosaicLook.tiles(items).joined())) { tile in
+                    let isLast = tile.index == MediaMosaicLook.shownMost - 1
+                    thumbnail(tile, hidden: isLast ? hidden : 0, events: events)
+                }
             }
         }
         .viewAccessibility(MediaMosaicLook.accessibility(items))
