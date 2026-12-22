@@ -22,14 +22,15 @@ import SwiftUI
 ///
 /// A pull to refresh gives the app's content anew: once the app's refresh returns, a request that failed is past and
 /// the count starts afresh, however many the refresh brought, and the pager asks at once where the end is in view, or
-/// as it next comes into view.
+/// as it next comes into view. A request still running as the refresh returns asked for content that's gone, so it
+/// counts for nothing: where it fails, it's written, but no Try Again shows on the new content; as it ends, the pager
+/// asks for the new content, where the end is in view and the refresh, or the end coming into view since, asked while
+/// it ran. Requests never overlap, so the app's request is never called while another runs.
 @MainActor
 @Observable
 final class TemplatePager {
     /// How many requests the template made.
     @ObservationIgnored private(set) var requests = 0
-    /// Whether a request is running.
-    @ObservationIgnored private(set) var isRequesting = false
     /// The number of the request that failed, while the template shows Try Again for it; nil while none has. The one
     /// part of the pager a view reads as it draws.
     private(set) var failedRequest: Int?
@@ -40,6 +41,19 @@ final class TemplatePager {
     /// How many the content held as the last request began, or as it failed where that was more; nil before the first
     /// and after a refresh.
     @ObservationIgnored private var countAsked: Int?
+    /// How many times the app's refresh returned, each giving the content anew.
+    @ObservationIgnored private var refreshes = 0
+    /// The refreshes that had returned as the running request began; nil while none runs. A request begun before the
+    /// last refresh asked for content that's gone.
+    @ObservationIgnored private var runningSince: Int?
+    /// The app's request that the refresh, or the end coming into view since, asked with while a request begun before
+    /// the refresh ran: what the pager asks with as that one ends, for the new content.
+    @ObservationIgnored private var owedAsk: (@MainActor () async throws -> Void)?
+
+    /// Whether a request is running.
+    var isRequesting: Bool {
+        runningSince != nil
+    }
 
     /// A pager that has asked for nothing yet; or, given `failedRequest`, one whose request of that number failed, so
     /// its template shows Try Again from the start, as a gallery sample of that state does, which a drawing can't wait
@@ -116,14 +130,17 @@ final class TemplatePager {
         }
     }
 
-    /// The app's refresh returned: the failure is past and what the content held is forgotten; where the end is in
-    /// view and there's more to ask for, asks.
+    /// The app's refresh returned: the failure is past, what the content held is forgotten, and a request still
+    /// running asked for content that's gone; where the end is in view and there's more to ask for, asks, at once or
+    /// as that request ends.
     private func refreshed<Events: TemplateEvents>(
         loadMore: (@MainActor () async throws -> Void)?,
         events: Events
     ) {
+        refreshes += 1
         failedRequest = nil
         countAsked = nil
+        owedAsk = nil
         guard isEndInView, let loadMore else { return }
         ask(loadMore: loadMore, events: events)
     }
@@ -142,23 +159,34 @@ final class TemplatePager {
 
     /// Where no request is running, writes one and runs it in a task of its own; when it returns, asks again where the
     /// content then holds more than it did as the request began and the end is still in view; when it fails, notes
-    /// it and writes it.
+    /// it and writes it. While a request begun before the last refresh runs, keeps `loadMore` to ask with as it ends.
     @discardableResult
     private func ask<Events: TemplateEvents>(
         loadMore: @escaping @MainActor () async throws -> Void,
         events: Events
     ) -> Task<Void, Never>? {
-        guard !isRequesting else { return nil }
-        isRequesting = true
+        if let runningSince {
+            if runningSince != refreshes {
+                owedAsk = loadMore
+            }
+            return nil
+        }
+        runningSince = refreshes
         requests += 1
         countAsked = count
         let request = requests
+        let since = refreshes
         events.loadMoreRequested(request: request)
         return Task { [weak self] in
             let failure = await Self.failure(of: loadMore)
             guard let self else { return }
-            isRequesting = false
-            if let failure {
+            runningSince = nil
+            if since != refreshes {
+                if let failure {
+                    events.pageFailed(request: request, error: failure)
+                }
+                askOwed(events: events)
+            } else if let failure {
                 failedRequest = request
                 // A row taken away while it ran and put back as it failed is no more than the content held as it began.
                 countAsked = max(countAsked ?? count, count)
@@ -167,6 +195,15 @@ final class TemplatePager {
                 askAgain(loadMore: loadMore, events: events)
             }
         }
+    }
+
+    /// A request begun before the last refresh ended: asks for the new content where the refresh, or the end coming
+    /// into view since, asked while it ran, and the end is still in view.
+    private func askOwed<Events: TemplateEvents>(events: Events) {
+        guard let loadMore = owedAsk else { return }
+        owedAsk = nil
+        guard isEndInView, failedRequest == nil else { return }
+        ask(loadMore: loadMore, events: events)
     }
 
     /// Runs the app's `loadMore`, and returns what it failed with: nil where it returned, or threw because it was
