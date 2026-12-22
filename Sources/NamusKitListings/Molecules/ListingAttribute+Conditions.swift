@@ -35,6 +35,19 @@ extension ListingAttribute.Condition {
             return condition.nests(deeperThan: limit - 1)
         }
     }
+
+    /// Whether every attribute the condition names is among `keys`: the check a catalogue from the backend passes, so
+    /// a condition reads only the attributes before its own. Its caller first checks how deep the condition nests.
+    func names(onlyAmong keys: Set<ListingAttribute.Key>) -> Bool {
+        switch self {
+        case .chosen(let key, _), .isOn(let key):
+            return keys.contains(key)
+        case .all(let conditions), .any(let conditions):
+            return conditions.allSatisfy { $0.names(onlyAmong: keys) }
+        case .not(let condition):
+            return condition.names(onlyAmong: keys)
+        }
+    }
 }
 
 extension ListingAttribute {

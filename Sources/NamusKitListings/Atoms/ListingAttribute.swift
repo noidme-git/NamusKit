@@ -27,7 +27,8 @@ public struct ListingAttribute: Sendable, Hashable, Codable, Identifiable {
     public var isRequired: Bool
     /// A hint for the person filling it in, in the backend's words; nil for none.
     public var help: String?
-    /// When the attribute is asked, checked and shown: only while the condition holds. Nil: always.
+    /// When the attribute is asked, checked and shown: only while the condition holds. Nil: always. It names only
+    /// attributes before this one in the schema.
     public var condition: Condition?
     /// Where the attribute is used: in the form, the filters, a listing's details.
     public var uses: Uses
@@ -145,7 +146,8 @@ extension ListingAttribute {
         public var searchTerms: [String]
         /// The group a long list shows the option under; nil for none.
         public var group: Group?
-        /// When the option is offered: only while the condition holds. Nil: always.
+        /// When the option is offered: only while the condition holds. Nil: always. It names only attributes before
+        /// the option's own in the schema.
         public var condition: Condition?
 
         /// Creates an option.
@@ -171,7 +173,10 @@ extension ListingAttribute {
         }
     }
 
-    /// When an attribute is asked or an option offered, from the values of other attributes.
+    /// When an attribute is asked or an option offered, from the values of the attributes before it in its schema.
+    ///
+    /// ``CategoryTree`` refuses a catalogue whose condition names any other attribute; a schema's checks read such an
+    /// attribute as one with no value.
     public indirect enum Condition: Sendable, Hashable, Codable {
         /// The attribute's chosen options include any of these.
         case chosen(Key, anyOf: Set<String>)

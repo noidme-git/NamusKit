@@ -26,21 +26,16 @@ struct CategoryTreeTests {
         (1...depth).map { level in category("level-\(level)", in: level == 1 ? nil : "level-\(level - 1)") }
     }
 
-    /// A category whose one attribute, or that attribute's one option, is asked under a condition `depth` levels
-    /// deep.
+    /// A category whose second attribute, or that attribute's one option, is asked under a condition `depth` levels
+    /// deep on the first.
     static func condition(depth: Int, onOption: Bool = false) -> [ListingCategory] {
         var condition = ListingAttribute.Condition.isOn(.sample("flag"))
         for _ in 1..<depth {
             condition = .not(condition)
         }
-        let attribute = ListingAttribute(
-            key: .sample("asked"),
-            title: "Asked",
-            kind: onOption ? .choice(.init(options: .listed([.init(id: "one", title: "One", condition: condition)])))
-                : .flag,
-            condition: onOption ? nil : condition
-        )
-        return [category("things", schema: ListingSchema(attributes: [attribute]))]
+        return onOption
+            ? schema([flag("flag"), choice("asked", options: ["one"], offering: condition)])
+            : schema([flag("flag"), flag("asked", when: condition)])
     }
 
     /// A category whose schema has `attributes`.
@@ -48,13 +43,27 @@ struct CategoryTreeTests {
         [category("things", schema: ListingSchema(attributes: attributes))]
     }
 
-    /// A choice attribute keyed `key` with options identified by `ids`.
-    static func choice(_ key: String, options ids: [String]) -> ListingAttribute {
+    /// A choice attribute keyed `key` with options identified by `ids`, each offered while `condition` holds.
+    static func choice(
+        _ key: String,
+        options ids: [String],
+        offering condition: ListingAttribute.Condition? = nil
+    ) -> ListingAttribute {
         ListingAttribute(
             key: .sample(key),
             title: key,
-            kind: .choice(.init(options: .listed(ids.map { .init(id: $0, title: $0) })))
+            kind: .choice(.init(options: .listed(ids.map { .init(id: $0, title: $0, condition: condition) })))
         )
+    }
+
+    /// A flag attribute keyed `key`, asked while `condition` holds.
+    static func flag(_ key: String, when condition: ListingAttribute.Condition? = nil) -> ListingAttribute {
+        ListingAttribute(key: .sample(key), title: key, kind: .flag, condition: condition)
+    }
+
+    /// A condition naming the attribute `key` from inside an `all`, an `any` and a `not`.
+    static func nested(_ key: String) -> ListingAttribute.Condition {
+        .all([.isOn(.sample("first")), .any([.not(.chosen(.sample(key), anyOf: ["one"]))])])
     }
 
     /// Catalogues that aren't one tree the kit takes, each with what's wrong with it.
@@ -67,7 +76,21 @@ struct CategoryTreeTests {
         ("an attribute's condition 17 deep", condition(depth: 17)),
         ("an option's condition 17 deep", condition(depth: 17, onOption: true)),
         ("two attributes with one key", schema([choice("colour", options: ["red"]), choice("colour", options: [])])),
-        ("two options with one identifier", schema([choice("colour", options: ["red", "blue", "red"])]))
+        ("two options with one identifier", schema([choice("colour", options: ["red", "blue", "red"])])),
+        ("an attribute's condition naming a later one", schema([
+            flag("first", when: .isOn(.sample("second"))), flag("second")
+        ])),
+        ("an attribute's condition naming itself", schema([flag("first", when: .isOn(.sample("first")))])),
+        ("an attribute's condition naming one the schema lacks", schema([flag("first", when: .isOn(.sample("gone")))])),
+        ("a nested condition naming a later attribute", schema([
+            flag("first"), flag("second", when: nested("third")), choice("third", options: ["one"])
+        ])),
+        ("an option's condition naming its own attribute", schema([
+            choice("first", options: ["one"], offering: .chosen(.sample("first"), anyOf: ["one"]))
+        ])),
+        ("an option's condition naming a later attribute", schema([
+            choice("first", options: ["one"], offering: .isOn(.sample("second"))), flag("second")
+        ]))
     ]
 
     /// Catalogues at the limits, which the tree takes.
@@ -76,6 +99,10 @@ struct CategoryTreeTests {
         ("a tree 16 deep", chain(depth: 16)),
         ("an attribute's condition 16 deep", condition(depth: 16)),
         ("an option's condition 16 deep", condition(depth: 16, onOption: true)),
+        ("conditions naming attributes before them", schema([
+            flag("first"), choice("second", options: ["one"], offering: .isOn(.sample("first"))),
+            flag("third", when: nested("second"))
+        ])),
         (
             "one option in two attributes",
             schema([choice("colour", options: ["red"]), choice("trim", options: ["red"])])

@@ -1,11 +1,15 @@
 import Foundation
 
 extension ListingSchema {
-    /// The attributes that apply to `content`, in the schema's order: those whose condition holds for the values that
-    /// count, so a value left from an attribute that no longer applies makes no other apply.
+    /// The attributes that apply to `content`, in the schema's order: each whose condition holds for the values that
+    /// count before it, so a value left from an attribute that no longer applies neither makes another apply nor
+    /// hides one.
     public func applicableAttributes(for content: ListingContent) -> [ListingAttribute] {
-        let values = settledValues(content.attributes)
-        return attributes.filter { $0.applies(to: values) }
+        var applicable: [ListingAttribute] = []
+        settle(content.attributes) { attribute, _ in
+            applicable.append(attribute)
+        }
+        return applicable
     }
 
     /// The problems `content` has against the schema, at most one a field, in a fixed order: title, details, the
@@ -20,7 +24,6 @@ extension ListingSchema {
     ///   - today: The day it's checked on, as a year, a month and a day in the Gregorian calendar, which the rules
     ///     for dates count from.
     public func problems(in content: ListingContent, today: DateComponents) -> [ListingProblem] {
-        let values = settledValues(content.attributes)
         var problems: [ListingProblem] = []
         func add(_ field: ListingField, _ kind: ListingProblem.Kind?) {
             if let kind {
@@ -29,9 +32,9 @@ extension ListingSchema {
         }
         add(.title, title.problem(with: content.title))
         add(.details, details.problem(with: content.details))
-        for attribute in attributes where attribute.applies(to: values) {
+        settle(content.attributes) { attribute, before in
             let value = content.attributes[attribute.key]
-            add(.attribute(attribute.key), attribute.problem(with: value, given: values, today: today))
+            add(.attribute(attribute.key), attribute.problem(with: value, given: before, today: today))
         }
         add(.price, priceProblem(with: content.pricing))
         add(.photos, Check.count(content.photos.count, within: photos))
@@ -44,8 +47,8 @@ extension ListingSchema {
     ///
     /// The values compared are those ``fitted(_:)`` keeps, the ones the backend holds.
     public func problems(changing old: ListingContent, to new: ListingContent) -> [ListingProblem] {
-        let before = settledValues(old.attributes)
-        let after = settledValues(new.attributes)
+        let before = settle(old.attributes)
+        let after = settle(new.attributes)
         return attributes
             .filter { $0.isFixedOnceLive && before[$0.key] != after[$0.key] }
             .map { ListingProblem(.attribute($0.key), .fixed) }
@@ -57,26 +60,33 @@ extension ListingSchema {
     /// A listing's content is fitted before it's sent, so the values kept while editing never reach the backend.
     public func fitted(_ content: ListingContent) -> ListingContent {
         var fitted = content
-        fitted.attributes = settledValues(content.attributes)
+        fitted.attributes = settle(content.attributes)
         return fitted
     }
 
-    /// The values among `values` that count: those of attributes that apply, with only the options offered, worked
-    /// out again until nothing more drops, so a value only counts when the values it depends on count too.
-    func settledValues(_ values: [ListingAttribute.Key: AttributeValue]) -> [ListingAttribute.Key: AttributeValue] {
-        var settled = values
-        while true {
-            // Each round keeps a part of the last round's values, so the rounds end.
-            var next: [ListingAttribute.Key: AttributeValue] = [:]
-            for attribute in attributes where attribute.applies(to: settled) {
-                guard let value = settled[attribute.key] else { continue }
-                next[attribute.key] = attribute.keepingOffered(value, given: settled)
-            }
-            if next == settled {
-                return settled
-            }
-            settled = next
+    /// The values among `values` that count, worked out in one pass in the schema's order: an attribute's value counts
+    /// while the attribute applies for the values that count before it, with only the options offered for those
+    /// values, and not at all when none is left.
+    ///
+    /// A value is taken from `values` afresh for each attribute, so one that a dropped value hid counts again. A
+    /// condition reads only the attributes before its own, as ``CategoryTree`` holds the backend's schemas to, so one
+    /// pass settles every value; a condition naming any other reads it as missing.
+    ///
+    /// - Parameters:
+    ///   - values: A listing's attribute values, as written.
+    ///   - each: Called for each attribute that applies, in the schema's order, with the values that count before it.
+    /// - Returns: The values that count.
+    @discardableResult
+    private func settle(
+        _ values: [ListingAttribute.Key: AttributeValue],
+        each: (ListingAttribute, _ before: [ListingAttribute.Key: AttributeValue]) -> Void = { _, _ in }
+    ) -> [ListingAttribute.Key: AttributeValue] {
+        var counted: [ListingAttribute.Key: AttributeValue] = [:]
+        for attribute in attributes where attribute.applies(to: counted) {
+            each(attribute, counted)
+            counted[attribute.key] = values[attribute.key].flatMap { attribute.keepingOffered($0, given: counted) }
         }
+        return counted
     }
 
     /// The problem with `pricing` under the schema's rule for prices, if any.

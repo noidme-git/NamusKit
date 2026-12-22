@@ -8,7 +8,9 @@ import Foundation
 ///
 /// - two categories with one identifier, a parent the catalogue doesn't have, or a cycle;
 /// - a tree more than 16 categories deep, or a condition nested more than 16 levels deep;
-/// - two attributes with one key in a schema, or two options with one identifier in an attribute.
+/// - two attributes with one key in a schema, or two options with one identifier in an attribute;
+/// - a condition, on an attribute or on one of its options, naming an attribute that isn't before that one in the
+///   schema, so one pass in the schema's order settles which values count.
 ///
 /// ```swift
 /// let tree = try CategoryTree(categories)
@@ -120,24 +122,32 @@ public struct CategoryTree: Sendable, Hashable, Codable {
         path(to: id).contains { $0.id == ancestor }
     }
 
-    /// Whether `schema` passes the tree's checks: one key an attribute, one identifier an option, and no condition
-    /// nested too deep.
+    /// Whether `schema` passes the tree's checks: one key an attribute, one identifier an option, and each condition
+    /// well formed for the attributes before the one it's on.
     private static func isWellFormed(_ schema: ListingSchema) -> Bool {
-        var keys: Set<ListingAttribute.Key> = []
+        var keysBefore: Set<ListingAttribute.Key> = []
         for attribute in schema.attributes {
-            guard keys.insert(attribute.key).inserted,
-                  attribute.condition?.nests(deeperThan: maximumConditionDepth) != true
-            else { return false }
-            guard case .choice(let choice) = attribute.kind, case .listed(let options) = choice.options else {
-                continue
+            guard isWellFormed(attribute.condition, before: keysBefore) else { return false }
+            if case .choice(let choice) = attribute.kind, case .listed(let options) = choice.options {
+                var ids: Set<String> = []
+                for option in options {
+                    guard ids.insert(option.id).inserted, isWellFormed(option.condition, before: keysBefore) else {
+                        return false
+                    }
+                }
             }
-            var ids: Set<String> = []
-            for option in options {
-                guard ids.insert(option.id).inserted,
-                      option.condition?.nests(deeperThan: maximumConditionDepth) != true
-                else { return false }
-            }
+            guard keysBefore.insert(attribute.key).inserted else { return false }
         }
         return true
+    }
+
+    /// Whether `condition` nests no more levels than a condition may, and names only attributes among `keysBefore`;
+    /// true for no condition.
+    private static func isWellFormed(
+        _ condition: ListingAttribute.Condition?,
+        before keysBefore: Set<ListingAttribute.Key>
+    ) -> Bool {
+        guard let condition else { return true }
+        return condition.nests(deeperThan: maximumConditionDepth) == false && condition.names(onlyAmong: keysBefore)
     }
 }
