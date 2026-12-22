@@ -44,6 +44,28 @@ jobs:
       - name: Every word is in every language, and reviewed
         run: python3 -I -B Tools/release-gate/catalogs.py .
 
+  go:
+    name: Go
+    # The relay module, the Go code in relay/, once the repository has it. GitHub looks for a file only in a step's
+    # condition, after the checkout, so until then the job checks out and does nothing more.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: hashFiles('relay/go.mod') != ''
+        with:
+          go-version: "1.26"
+          cache: false
+      - name: Vet and test the relay module
+        if: hashFiles('relay/go.mod') != ''
+        working-directory: relay
+        run: |
+          go vet ./...
+          go test ./...
+
   mac:
     name: macOS
     # The one free runner image whose Xcode has the Swift that Package.swift's tools version needs.

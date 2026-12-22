@@ -185,6 +185,31 @@ class ToolsJobTests(WorkflowTestCase):
         self.assertEqual([command for command in commands if command in checks], checks)
 
 
+class GoJobTests(WorkflowTestCase):
+    """The relay module, the Go code in relay/, is vetted and tested with Go 1.26 on the free Linux runner. Until the
+    repository has it, the job checks out and does nothing more: GitHub looks for a file only in a step's condition,
+    after the checkout. In a job's own condition, hashFiles would make it refuse the whole workflow."""
+
+    def test_it_runs_on_the_free_linux_runner(self):
+        self.assertEqual(value(self.workflow.jobs["go"].get("runs-on")), "ubuntu-latest")
+
+    def test_each_step_after_the_checkout_runs_only_once_the_module_is_there(self):
+        self.assertNotIn("hashFiles", " ".join(self.workflow.jobs["go"].get("if", [])))
+        steps = self.workflow.steps("go")[1:]
+        self.assertTrue(steps)
+        for number, step in enumerate(steps, start=2):
+            self.assertEqual(value(step.get("if")), "hashFiles('relay/go.mod') != ''", f"step {number}")
+
+    def test_it_sets_up_go_1_26_keeping_no_cache_then_vets_and_tests_every_package_in_relay(self):
+        setup, *rest = self.workflow.steps("go")[1:]
+        self.assertTrue(value(setup.get("uses")).startswith("actions/setup-go@"))
+        # setup-go caches the modules it downloads unless told not to. The version is quoted: a number 1.20 is 1.2.
+        self.assertEqual({key: value(entry) for key, entry in beneath(setup["with"]).items()},
+                         {"go-version": '"1.26"', "cache": "false"})
+        self.assertEqual([value(step.get("working-directory")) for step in rest], ["relay"] * len(rest))
+        self.assertEqual(self.workflow.commands("go"), ["go vet ./...", "go test ./..."])
+
+
 class MacJobTests(WorkflowTestCase):
     """The package builds and is tested on the Mac, on the one free runner image whose Xcode has Swift 6.4."""
 
