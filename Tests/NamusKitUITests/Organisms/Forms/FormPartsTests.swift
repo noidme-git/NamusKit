@@ -79,6 +79,14 @@ struct FormPartsTests {
         #expect(FormParts.problems(of: fields) == [.city: .missing])
     }
 
+    /// An app keeps one list of an address's fields, its words and required marks, for a screen of saved addresses,
+    /// whose focus is the address's parts, and for a checkout, whose focus wraps them.
+    @Test("One list of fields serves a form of any focus, an address form's and a review composer's alike")
+    func fieldsServeEveryFocus() {
+        #expect(AddressForm<PostalAddress.Part>.Field.self == AddressForm<CheckoutField>.Field.self)
+        #expect(ReviewComposer<ReviewDraft.Part>.Field.self == ReviewComposer<CheckoutField>.Field.self)
+    }
+
     @Test("Two address forms in one form's focus draw and write apart, each part under its own form")
     func twoAddressForms() {
         let log = ComponentLog()

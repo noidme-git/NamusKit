@@ -575,10 +575,10 @@ it's made of and what uses it.
 - ``ReportForm/Reason``
 - ``AddressForm``
 - ``PostalAddress/Part``
-- ``AddressForm/Field``
+- ``AddressFormField``
 - ``ReviewComposer``
 - ``ReviewDraft/Part``
-- ``ReviewComposer/Field``
+- ``ReviewComposerField``
 - ``ReviewDraft``
 - ``GatedContent``
 

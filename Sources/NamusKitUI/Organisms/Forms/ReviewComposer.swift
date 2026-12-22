@@ -58,122 +58,9 @@ import SwiftUI
 ///   for the title and for the words.
 /// - Used by: an app's write-a-review forms, for a product, a seller, a stay or a service.
 public struct ReviewComposer<Focus: Hashable>: View {
-    /// One part the composer asks for, with its label in the app's words, whether it must be filled in and what's
-    /// wrong with it.
-    ///
-    /// It holds the app's ``ValidationMessage`` and its actions for photos, so it isn't `Sendable`: make the fields
-    /// where the composer is drawn, on the main actor.
-    public struct Field {
-        /// The part of the review it edits.
-        public let part: ReviewDraft.Part
-        /// What the part is, in the app's words, above it.
-        let label: Text
-        /// Whether the part must be filled in: its label is marked.
-        let isRequired: Bool
-        /// What's wrong with what's there, under it; nil while it's fine.
-        let error: ValidationMessage?
-        /// How it's filled in.
-        let input: ReviewComposerInput
-
-        /// The rating, as stars people tap or drag across.
-        ///
-        /// - Parameters:
-        ///   - label: What's rated, such as "Overall rating": drawn above the stars, and the name VoiceOver reads and
-        ///     Voice Control answers to.
-        ///   - labels: The app's word for each rating, from one star up, shown under the stars; none by default.
-        ///   - maximum: How many stars there are; 5 by default.
-        ///   - isRequired: Whether a rating must be given: its label is marked; false by default.
-        ///   - error: What's wrong with the rating, such as none given; nil while it's fine.
-        public static func rating(
-            _ label: Text,
-            labels: [Text] = [],
-            maximum: Int = 5,
-            isRequired: Bool = false,
-            error: ValidationMessage? = nil
-        ) -> Field {
-            Field(
-                part: .rating,
-                label: label,
-                isRequired: isRequired,
-                error: error,
-                input: .rating(labels: labels, maximum: maximum)
-            )
-        }
-
-        /// A line that sums the review up, typed.
-        ///
-        /// - Parameters:
-        ///   - label: What the part is, such as "Title".
-        ///   - prompt: An example shown while it's empty; none by default.
-        ///   - limit: The most characters it takes, shown as a counter; none by default.
-        ///   - isRequired: Whether it must be filled in; false by default.
-        ///   - error: What's wrong with it; nil while it's fine.
-        public static func title(
-            _ label: Text,
-            prompt: Text? = nil,
-            limit: Int? = nil,
-            isRequired: Bool = false,
-            error: ValidationMessage? = nil
-        ) -> Field {
-            Field(
-                part: .title,
-                label: label,
-                isRequired: isRequired,
-                error: error,
-                input: .typed(axis: .horizontal, prompt: prompt, help: nil, limit: limit)
-            )
-        }
-
-        /// The review in the person's own words, typed over as many lines as they write.
-        ///
-        /// - Parameters:
-        ///   - label: What the part is, such as "Your review".
-        ///   - prompt: An example shown while it's empty; none by default.
-        ///   - help: How to write it, under it while there's no error; none by default.
-        ///   - limit: The most characters it takes, shown as a counter; none by default.
-        ///   - isRequired: Whether it must be filled in; false by default.
-        ///   - error: What's wrong with it; nil while it's fine.
-        public static func text(
-            _ label: Text,
-            prompt: Text? = nil,
-            help: Text? = nil,
-            limit: Int? = nil,
-            isRequired: Bool = false,
-            error: ValidationMessage? = nil
-        ) -> Field {
-            Field(
-                part: .text,
-                label: label,
-                isRequired: isRequired,
-                error: error,
-                input: .typed(axis: .vertical, prompt: prompt, help: help, limit: limit)
-            )
-        }
-
-        /// The person's photos, in slots they add to, put in order and remove.
-        ///
-        /// - Parameters:
-        ///   - label: What the part is, such as "Photos".
-        ///   - maximum: The most photos there may be.
-        ///   - error: What's wrong with the photos; nil while they're fine.
-        ///   - onAdd: What the slot that adds does, such as showing the photo picker; the app adds what's chosen.
-        ///   - onRetry: What trying a photo's upload again does, given the photo's identifier.
-        public static func photos(
-            _ label: Text,
-            maximum: Int,
-            error: ValidationMessage? = nil,
-            onAdd: @escaping () -> Void,
-            onRetry: @escaping (PhotoSlotGrid.Photo.ID) -> Void
-        ) -> Field {
-            Field(
-                part: .photos,
-                label: label,
-                isRequired: false,
-                error: error,
-                input: .photos(maximum: maximum, onAdd: onAdd, onRetry: onRetry)
-            )
-        }
-    }
+    /// One part the composer asks for: a ``ReviewComposerField``, the same for every focus, so one list of fields
+    /// serves every review composer.
+    public typealias Field = ReviewComposerField
 
     @Binding private var draft: ReviewDraft
     private let fields: [Field]
@@ -235,8 +122,6 @@ extension ReviewComposer where Focus == ReviewDraft.Part {
     }
 }
 
-extension ReviewComposer.Field: FormPartField {}
-
 /// How one part of a review is filled in.
 enum ReviewComposerInput {
     /// Stars, out of `maximum`, with the app's word for each rating.
@@ -250,7 +135,7 @@ enum ReviewComposerInput {
 /// One part of a review composer, drawn as its input asks, marked for the form's focus, as `focusValue`, where people
 /// type in it.
 private struct ReviewComposerPart<Focus: Hashable>: View {
-    let field: ReviewComposer<Focus>.Field
+    let field: ReviewComposerField
     @Binding var draft: ReviewDraft
     let focus: FocusState<Focus?>.Binding
     let focusValue: Focus
