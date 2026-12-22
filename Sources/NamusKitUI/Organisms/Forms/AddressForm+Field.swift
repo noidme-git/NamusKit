@@ -108,7 +108,7 @@ extension AddressForm {
         ///   - label: What the part is, such as "State".
         ///   - options: The regions people choose from, in order, as the address keeps them. A region the address
         ///     holds that the list lacks is offered first, so nothing saved is lost.
-        ///   - prompt: What shows while none is chosen, such as "Choose a state"; choosing it clears the region.
+        ///   - prompt: What the field shows while none is chosen, such as "Choose a state".
         ///   - isRequired: Whether one must be chosen; false by default.
         ///   - error: What's wrong with the choice; nil while it's fine.
         public static func region(

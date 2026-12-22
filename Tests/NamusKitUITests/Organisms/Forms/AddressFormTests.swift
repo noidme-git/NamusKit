@@ -128,7 +128,7 @@ struct AddressFormTests {
         #expect(options.map(\.id) == ["Home", "घर", "ऑफ़िस"])
         #expect(options.first?.title == Text(verbatim: "Home"))
         let address = HeldValue(Self.address)
-        #expect(AddressFormLook.labelSelection(of: address.binding).wrappedValue == "Home", "the saved label is chosen")
+        #expect(AddressFormLook.selection(address.binding.label).wrappedValue == "Home", "the saved label is chosen")
         #expect(AddressFormLook.labelOptions(hindi, current: "घर").map(\.id) == hindi, "one of the app's words")
         #expect(AddressFormLook.labelOptions(hindi, current: "").map(\.id) == hindi, "no label")
     }
@@ -139,7 +139,7 @@ struct AddressFormTests {
         #expect(options.map(\.id) == ["Home", "Work"])
         #expect(options.map(\.title) == [Text(verbatim: "Home"), Text(verbatim: "Work")])
         let address = HeldValue(Self.address)
-        let selection = AddressFormLook.labelSelection(of: address.binding)
+        let selection = AddressFormLook.selection(address.binding.label)
         #expect(selection.wrappedValue == "Home")
         selection.wrappedValue = "Work"
         #expect(address.value.label == "Work")

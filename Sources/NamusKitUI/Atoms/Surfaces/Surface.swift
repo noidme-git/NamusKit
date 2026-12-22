@@ -48,7 +48,6 @@ extension View {
     ///   ``FloatingButtonStyle``, ``Footnote``, ``FormField``, ``GatedContent``, ``HistogramRow``, ``IconButton``,
     ///   ``ImagePlaceholder``, ``InlineNotice``, ``LinkCard``, ``MatchBreakdown``, ``MediaControls``, ``MediaGrid``,
     ///   ``LocationCard``'s pin,
-    ///   ``AddressForm``'s region,
     ///   ``ProviderCard``,
     ///   ``BidPanel``, once it has ended,
     ///   ``CaptureControls``' time recorded,

@@ -46,8 +46,8 @@ import SwiftUI
 /// - Made of: the label in a text role, a text field or a secure field in the kit's field layout, or a system `Menu`
 ///   in a button laid out as a field, an ``IconButton``
 ///   to show or hide it, an error in ``CaptionLabelStyle`` with an ``Icon``, the help in a text role, and a counter.
-/// - Used by: ``ReportForm``'s details, ``AddressForm``'s typed parts, ``ReviewComposer``'s title and words, and an
-///   app's sign-up, profile, address and report forms.
+/// - Used by: ``ReportForm``'s details, ``AddressForm``'s typed parts and region, ``ReviewComposer``'s title and
+///   words, and an app's sign-up, profile, address and report forms.
 public struct FormField: View {
     private let label: Text
     private let text: Binding<String>

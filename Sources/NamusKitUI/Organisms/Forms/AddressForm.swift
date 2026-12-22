@@ -61,25 +61,26 @@ import SwiftUI
 /// Each typed part is a ``FormField``, labelled, marked when required, with its error under it and as its hint, and
 /// takes the content the system fills addresses in from. Lines are kept in order: typing a later line fills the lines
 /// before it with nothing, and clearing the last lines drops them. The phone number is a ``PhoneField``, its code the
-/// app's, with the label above it and its error under it. The region is a menu of the app's list across the field,
-/// showing the region chosen, or the app's prompt until one is. The label is a ``ChipGroup`` of the app's words, of
-/// which one may be chosen. The default is a switch. A part listed twice is drawn once, where it first comes.
+/// app's, with the label above it and its error under it. The region is a ``FormField`` that chooses from a menu of
+/// the app's list, showing the region chosen, or the app's prompt until one is. The label is a ``ChipGroup`` of the
+/// app's words, of which one may be chosen. The default is a switch. A part listed twice is drawn once, where it first
+/// comes.
 ///
 /// VoiceOver reads each part by its label, with "required" after it where it is and its error as the hint; the region
-/// with the region chosen, or the prompt, as its value; the phone number as a group named by its label, its code
-/// button and number inside; the chips as a group named by their title. An error that appears is read out, as a form
-/// field's is. Everything wraps and stacks at the accessibility text sizes, and starts from the leading edge, so it
-/// mirrors in right-to-left languages.
+/// as a menu field, one button with the region chosen, or the prompt, as its value; the phone number as a group named
+/// by its label, its code button and number inside; the chips as a group named by their title. An error that appears
+/// is read out, as a form field's is. Everything wraps and stacks at the accessibility text sizes, and starts from the
+/// leading edge, so it mirrors in right-to-left languages.
 ///
 /// It writes to the log under "ui.address-form": at notice when it shows, with how many parts; at warning each part
 /// that shows a problem, by the part and the reason, as it appears; at debug each part edited, a typed one once the
 /// focus leaves it changed, a chosen one as it changes. Never the address, the phone number, the calling code, a label
-/// or what was typed. Its fields write their own focus, validity and taps.
+/// or what was typed. Its fields write their own focus, validity, taps and choices.
 ///
 /// Don't use it to show an address: that's an ``AddressCard``. Don't save in it: the form template's save does.
 ///
-/// - Made of: a ``FormField`` for each typed part; a ``PhoneField`` and a `Menu` of a `Picker` on the field layout,
-///   each with a form field's label and error; a ``ChipGroup``; and a `Toggle`.
+/// - Made of: a ``FormField`` for each typed part and one that chooses the region from a menu; a ``PhoneField`` with a
+///   form field's label and error; a ``ChipGroup``; and a `Toggle`.
 /// - Used by: an app's address forms in checkout, a profile and its saved addresses.
 public struct AddressForm<Focus: Hashable>: View {
     @Binding private var address: PostalAddress
@@ -158,7 +159,7 @@ enum AddressFormInput {
     case typed(axis: Axis, limit: Int? = nil)
     /// A phone number after the app's calling code, which a tap asks the app to change.
     case phone(code: CallingCode, onChooseCode: () -> Void)
-    /// A region from the app's list, starting at its prompt.
+    /// A region from the app's list, chosen from a form field's menu, which shows its prompt until one is.
     case region(options: [String], prompt: Text)
     /// One of the app's words for addresses, as chips.
     case labels([String])
@@ -198,66 +199,25 @@ private struct AddressFormPart<Focus: Hashable>: View {
                 .focused(focus, equals: focusValue)
             }
         case .region(let options, let prompt):
-            LabelledInput(label: field.label, isRequired: field.isRequired, error: field.error, naming: .byInput) {
-                AddressFormRegion(
-                    label: field.label,
-                    region: $address.region,
-                    options: AddressFormLook.choices(options, keeping: address.region),
-                    prompt: prompt,
-                    isInvalid: field.error != nil
-                )
-            }
+            FormField(
+                field.label,
+                selection: AddressFormLook.selection($address.region),
+                options: AddressFormLook.regionOptions(options, current: address.region),
+                placeholder: prompt,
+                error: field.error,
+                isRequired: field.isRequired
+            )
         case .labels(let words):
             ChipGroup(
                 field.label,
                 options: AddressFormLook.labelOptions(words, current: address.label),
-                selection: AddressFormLook.labelSelection(of: $address)
+                selection: AddressFormLook.selection($address.label)
             )
         case .toggle:
             Toggle(isOn: $address.isDefault) {
                 field.label
             }
         }
-    }
-}
-
-/// The region, chosen from the app's list: a menu across the field, as the kit's other fields are drawn, showing the
-/// region chosen, or the app's prompt in the quieter text colour until one is, with a chevron saying it opens a list.
-/// A tap anywhere on the field opens it, and the system lists the regions there with a checkmark on the chosen one.
-private struct AddressFormRegion: View {
-    let label: Text
-    @Binding var region: String
-    let options: [String]
-    let prompt: Text
-    let isInvalid: Bool
-
-    @Environment(\.resolvedTheme) private var theme
-
-    var body: some View {
-        let shape = theme.corners.shape(for: .field)
-        Menu {
-            Picker(selection: $region) {
-                prompt.tag("")
-                ForEach(options, id: \.self) { region in
-                    Text(verbatim: region).tag(region)
-                }
-            } label: {
-                label
-            }
-            .pickerStyle(.inline)
-        } label: {
-            HStack(spacing: theme.spacing.xSmall) {
-                AddressFormLook.regionShown(region, prompt: prompt)
-                    .textLook(AddressFormLook.regionLook(isChosen: !region.isEmpty))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Icon(systemImage: AddressFormLook.regionSymbol, textStyle: .caption)
-            }
-            .fieldLayout(isFocused: false, isInvalid: isInvalid)
-            .contentShape(shape)
-        }
-        .menuStyle(.button)
-        .buttonStyle(MarkButtonStyle(focusShape: shape))
-        .viewAccessibility(AddressFormLook.regionAccessibility(region, prompt: prompt))
     }
 }
 

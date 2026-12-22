@@ -11,8 +11,7 @@ import SwiftUI
 /// twice, and every input laid out this way reads "required" and its error alike.
 ///
 /// - Made of: a form field's label and footer, around the input.
-/// - Used by: ``AddressForm``'s phone number and region, ``ReviewComposer``'s rating and photos, and ``BidPanel``'s
-///   amount.
+/// - Used by: ``AddressForm``'s phone number, ``ReviewComposer``'s rating and photos, and ``BidPanel``'s amount.
 struct LabelledInput<Input: View>: View {
     /// How VoiceOver finds the input's name.
     enum Naming {

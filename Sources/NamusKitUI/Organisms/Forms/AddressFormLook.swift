@@ -3,9 +3,6 @@ import SwiftUI
 /// How an address form reads and writes the parts of an address, what it offers to choose from, and what it writes:
 /// pure value code, which its events write.
 enum AddressFormLook {
-    /// The symbol at the end of the region's field, saying it opens a list.
-    static let regionSymbol = "chevron.down"
-
     /// What's typed in `part` of `address`: a line past the last reads as empty; nil for a part that's chosen, not
     /// typed.
     static func text(of part: PostalAddress.Part, in address: PostalAddress) -> String? {
@@ -79,31 +76,21 @@ enum AddressFormLook {
         choices(words, keeping: current).map { FilterFacet.Option(id: $0, title: Text(verbatim: $0)) }
     }
 
-    /// What the region's field shows: the region chosen, or the app's `prompt` while none is.
-    static func regionShown(_ region: String, prompt: Text) -> Text {
-        region.isEmpty ? prompt : Text(verbatim: region)
+    /// The region's menu: the app's `regions`, each once, after the region the address holds where they lack it, each
+    /// identified and titled by the region as given.
+    static func regionOptions(_ regions: [String], current: String) -> [FormField.Option] {
+        choices(regions, keeping: current).map { FormField.Option(id: $0, title: Text(verbatim: $0)) }
     }
 
-    /// How the region's field shows it: as typed text is, in the body's look, and the prompt in the quieter text
-    /// colour, as a field's prompt is, until a region is chosen.
-    static func regionLook(isChosen: Bool) -> TextLook {
-        TextLook(.body, coloring: isChosen ? .primary : .secondary)
-    }
-
-    /// What VoiceOver hears of the region's menu, besides the name its form field's label gives it: the region chosen,
-    /// or the app's prompt while none is, as its value.
-    static func regionAccessibility(_ region: String, prompt: Text) -> ViewAccessibility {
-        ViewAccessibility(value: .given(regionShown(region, prompt: prompt)))
-    }
-
-    /// The chip chosen for the label `address` holds, nil for none; choosing one keeps its word as the label, and
-    /// clearing it leaves the label empty.
+    /// What's chosen in `part`, a part of the address chosen from a list, such as its region or label: nil while it's
+    /// empty, so the field shows its prompt or no chip is chosen; a choice is kept as given, and clearing it leaves the
+    /// part empty.
     @MainActor
-    static func labelSelection(of address: Binding<PostalAddress>) -> Binding<String?> {
+    static func selection(_ part: Binding<String>) -> Binding<String?> {
         Binding {
-            address.wrappedValue.label.isEmpty ? nil : address.wrappedValue.label
-        } set: { word in
-            address.wrappedValue.label = word ?? ""
+            part.wrappedValue.isEmpty ? nil : part.wrappedValue
+        } set: { choice in
+            part.wrappedValue = choice ?? ""
         }
     }
 

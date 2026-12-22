@@ -66,7 +66,8 @@ extension AddressFormTests {
         )))
     }
 
-    @Test("VoiceOver reads the region by its label, required where it is, its error the hint, the region its value")
+    /// The region is the kit's menu field, so it reads, looks and marks an error as every menu field does.
+    @Test("VoiceOver reads the region as a menu field: its label, required where it is, the region or the prompt")
     func regionRead() {
         let none = ValidationMessage(String("Choose a state"), reason: .missing)
         func applied(region: String, error: ValidationMessage?) -> [ViewAccessibility] {
@@ -83,32 +84,39 @@ extension AddressFormTests {
             ]
             return AppliedAccessibilityReading.values(in: Host(address, fields: fields).frame(width: 360))
         }
-        let chosen = applied(region: "Kerala", error: nil)
-        #expect(chosen.contains(FormFieldLook.inputAccessibility(
+        let menu = FormFieldLook.menuAccessibility(
             label: Text(verbatim: "State"),
             isRequired: true,
+            shown: Text(verbatim: "Kerala"),
             error: nil
-        )))
-        let value = AddressFormLook.regionAccessibility("Kerala", prompt: Text(verbatim: "Choose a state"))
-        #expect(chosen.contains(value))
-        #expect(AccessibilityWords(value).value == "Kerala")
-        let unchosen = applied(region: "", error: none)
-        let named = FormFieldLook.inputAccessibility(label: Text(verbatim: "State"), isRequired: true, error: none)
-        #expect(unchosen.contains(named))
-        #expect(AccessibilityWords(named).label == "State, required")
-        #expect(AccessibilityWords(named).hint == "Choose a state")
-        let prompted = AddressFormLook.regionAccessibility("", prompt: Text(verbatim: "Choose a state"))
-        #expect(unchosen.contains(prompted))
+        )
+        #expect(applied(region: "Kerala", error: nil).filter { $0 == menu }.count == 1, "one element, the field")
+        #expect(AccessibilityWords(menu).value == "Kerala")
+        let prompted = FormFieldLook.menuAccessibility(
+            label: Text(verbatim: "State"),
+            isRequired: true,
+            shown: Text(verbatim: "Choose a state"),
+            error: none
+        )
+        #expect(applied(region: "", error: none).filter { $0 == prompted }.count == 1)
+        #expect(AccessibilityWords(prompted).label == "State, required")
         #expect(AccessibilityWords(prompted).value == "Choose a state", "the prompt, until a region is chosen")
+        #expect(AccessibilityWords(prompted).hint == "Choose a state")
     }
 
-    @Test("The region's field shows the region chosen in the body's look, or the prompt in the quieter colour")
-    func regionShown() {
-        let prompt = Text(verbatim: "Choose a state")
-        #expect(AddressFormLook.regionShown("Kerala", prompt: prompt) == Text(verbatim: "Kerala"))
-        #expect(AddressFormLook.regionShown("", prompt: prompt) == prompt)
-        #expect(AddressFormLook.regionLook(isChosen: true) == TextLook(.body, coloring: .primary))
-        #expect(AddressFormLook.regionLook(isChosen: false) == TextLook(.body, coloring: .secondary))
+    @Test("The region's menu lists the app's regions by name; none is chosen while the address has none")
+    func regionMenu() {
+        let options = AddressFormLook.regionOptions(Self.regions, current: "Goa")
+        #expect(options.map(\.id) == ["Goa"] + Self.regions, "the saved region first, where the list lacks it")
+        #expect(options.map(\.title) == (["Goa"] + Self.regions).map { Text(verbatim: $0) })
+        var empty = Self.address
+        empty.region = ""
+        let address = HeldValue(empty)
+        let selection = AddressFormLook.selection(address.binding.region)
+        #expect(selection.wrappedValue == nil, "the field shows the prompt")
+        selection.wrappedValue = "Kerala"
+        #expect(address.value.region == "Kerala")
+        #expect(FormFieldLook.chosen(selection.wrappedValue, in: options) == Text(verbatim: "Kerala"))
     }
 
     #if os(iOS)

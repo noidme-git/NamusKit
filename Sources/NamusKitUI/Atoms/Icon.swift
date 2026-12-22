@@ -25,7 +25,7 @@ import SwiftUI
 ///   ``BidPanel``,
 ///   ``CaptureControls``,
 ///   ``CollectionCard``,
-///   ``AddressForm``'s errors and its region's chevron,
+///   ``AddressForm``'s errors,
 ///   ``ReviewComposer``'s errors,
 ///   ``CartRow``, ``CelebrationOverlay``,
 ///   ``CheckedField``, ``Chip``, ``ChipToggleStyle``, ``CodeField``, ``Countdown``, ``CountdownText``, ``CouponField``,
