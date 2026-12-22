@@ -30,7 +30,8 @@ import SwiftUI
 /// for the rest.
 ///
 /// - Made of: a button for each emoji or ``Icon``, an ``IconButton`` for "+", on the theme's floating surface.
-/// - Used by: an app's message menus and posts.
+/// - Used by: `previewMenu(isPresented:actions:reactions:reaction:onMoreReactions:)`, over the held view, and an
+///   app's message menus and posts.
 public struct ReactionPicker: View {
     private let choices: [ReactionSummary.Content]
     private let selection: Binding<ReactionSummary.Content?>

@@ -71,6 +71,7 @@ extension View {
     ///   ``TimestampLine``, ``TipCardStyle``, ``Toast``, ``TransferOverlay``, ``TypingIndicator``,
     ///   ``VerificationList``, ``VoiceClipPlayer``,
     ///   `completionList(isPresented:items:edge:onChoose:row:)`, `concealed(_:label:)`,
+    ///   `previewMenu(isPresented:actions:)`'s actions,
     ///   `fieldSurface(isFocused:isInvalid:)`, the templates ``CallTemplate``, ``CameraTemplate``,
     ///   ``CategoryBrowserTemplate``, ``ConversationTemplate``,
     ///   ``DetailTemplate``, ``DiscoveryTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``,
