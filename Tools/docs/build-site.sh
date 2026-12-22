@@ -4,7 +4,8 @@
 #     <output>/<kit>/documentation/<kit>/, built with Xcode's own tools (no package plugin);
 #   - the component gallery: every public NamusKitUI component in every built-in theme, light and dark, drawn by
 #     the kit's own tests (WebsiteGalleryTests), at <output>/gallery/;
-#   - a landing page, <output>/index.html, listing every kit by layer from docs/KITS.md and naming the commit.
+#   - a landing page, <output>/index.html, listing every kit by layer from docs/KITS.md, with the platforms
+#     Package.swift declares, and naming the commit.
 #
 # Usage: Tools/docs/build-site.sh [options] [output]
 #   output                     the website's folder (default: build/site, which git ignores)
@@ -33,7 +34,7 @@ while [ $# -gt 0 ]; do
     --scratch-path) scratch=$2; shift 2 ;;
     --hosting-base-path) base=${2#/}; base=${base%/}; shift 2 ;;
     --no-gallery) gallery=0; shift ;;
-    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) awk 'NR > 1 { if (!/^#/) exit; sub(/^# ?/, ""); print }' "$0"; exit 0 ;;
     -*) echo "build-site.sh: unknown option $1" >&2; exit 64 ;;
     *) output=$1; shift ;;
   esac
@@ -59,9 +60,13 @@ find "$output" -mindepth 1 -delete
 touch "$marker" "$output/.nojekyll"
 
 cd "$root"
-products=$(xcrun swift package dump-package | python3 -I -c '
+# The package's manifest owns the kits and the platforms they need: the documentation below and the landing page
+# read both from it.
+manifest="$derived/package.json"
+xcrun swift package dump-package > "$manifest"
+products=$(python3 -I -c '
 import json, sys
-print("\n".join(p["name"] for p in json.load(sys.stdin)["products"] if "library" in p["type"]))')
+print("\n".join(p["name"] for p in json.load(sys.stdin)["products"] if "library" in p["type"]))' < "$manifest")
 
 echo "==> Building the documentation of $(echo "$products" | wc -l | tr -d ' ') kits"
 # Built for iOS, where every kit builds; the generic destination needs no simulator. Only the kits' own symbols:
@@ -102,7 +107,8 @@ if [ "$gallery" = 1 ]; then
 fi
 
 echo "==> Writing the landing page"
-python3 -I -B "$root/Tools/docs/pages.py" --root "$root" --site "$output" --repo "$repo" --commit "$commit"
+python3 -I -B "$root/Tools/docs/pages.py" --root "$root" --site "$output" --repo "$repo" --commit "$commit" \
+  --manifest "$manifest"
 
 # The site is public: it must say nothing about the machine that built it, and publish no one's email address.
 python3 -I -B "$root/Tools/docs/guard.py" --site "$output" --checkout "$root" --package NamusKit --home "$HOME" \

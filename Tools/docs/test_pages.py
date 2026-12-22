@@ -45,6 +45,15 @@ Kits ready on `main`:
 - **Website:** not a kit.
 """
 
+# The package's manifest as `swift package dump-package` writes it, with only what the pages read.
+MANIFEST = {
+    "name": "Kit",
+    "platforms": [
+        {"options": [], "platformName": "ios", "version": "26.0"},
+        {"options": [], "platformName": "macos", "version": "26.0"},
+    ],
+}
+
 
 class TableRowsTests(unittest.TestCase):
     def test_reads_the_body_rows_of_the_first_table_under_the_heading(self):
@@ -90,20 +99,19 @@ class UnlistedTests(unittest.TestCase):
             (root / "README.md").write_text(README, encoding="utf-8")
             (site / "namuskitextra/documentation/namuskitextra").mkdir(parents=True)
             with self.assertRaises(SystemExit) as stopped:
-                pages.landing(root, site, "https://example.com/repo", "abc1234")
+                pages.landing(root, site, "https://example.com/repo", "abc1234", MANIFEST)
             self.assertIn("namuskitextra", str(stopped.exception.code))
             (site / "namuskitextra/documentation/namuskitextra").rmdir()
             (site / "namuskitcore/documentation/namuskitcore").mkdir(parents=True)
-            pages.landing(root, site, "https://example.com/repo", "abc1234")
+            pages.landing(root, site, "https://example.com/repo", "abc1234", MANIFEST)
             self.assertIn('href="namuskitcore/documentation/namuskitcore/"', (site / "index.html").read_text())
 
 
-class ReadmeTests(unittest.TestCase):
-    """The README lists every kit the map does, and no other: a kit it leaves out, as NamusKitCallsRTC was for two
-    weeks, is one people reading the repository never hear of."""
+class LandingTestCase(unittest.TestCase):
+    """Writes the landing page into a folder of its own, for the tests of what it says."""
 
-    def landing(self, readme: str) -> Path:
-        """The site's folder, after the landing page is written for the map and `readme`."""
+    def landing(self, readme: str, manifest: dict = MANIFEST) -> Path:
+        """The site's folder, after the landing page is written for the map, `readme` and `manifest`."""
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
         root, site = Path(self.folder.name) / "root", Path(self.folder.name) / "site"
@@ -111,8 +119,13 @@ class ReadmeTests(unittest.TestCase):
         (root / "docs/KITS.md").write_text(KITS, encoding="utf-8")
         (root / "README.md").write_text(readme, encoding="utf-8")
         site.mkdir()
-        pages.landing(root, site, "https://example.com/repo", "abc1234")
+        pages.landing(root, site, "https://example.com/repo", "abc1234", manifest)
         return site
+
+
+class ReadmeTests(LandingTestCase):
+    """The README lists every kit the map does, and no other: a kit it leaves out, as NamusKitCallsRTC was for two
+    weeks, is one people reading the repository never hear of."""
 
     def test_reads_the_kits_the_readme_lists_under_its_heading(self):
         self.assertEqual(pages.readme_kits(README), ["NamusKitCore", "NamusKitWire"])
@@ -130,6 +143,27 @@ class ReadmeTests(unittest.TestCase):
     def test_the_landing_page_names_the_commit_it_documents(self):
         page = (self.landing(README) / "index.html").read_text(encoding="utf-8")
         self.assertIn('<a href="https://example.com/repo/tree/abc1234">abc1234</a>', page)
+
+
+class PlatformsTests(LandingTestCase):
+    """The landing page names the systems the kits run on as Package.swift declares them, so a new floor there
+    reaches the site with nothing else to change."""
+
+    def test_the_landing_page_names_the_platforms_the_manifest_declares(self):
+        manifest = {
+            "platforms": [
+                {"options": [], "platformName": "ios", "version": "26.1"},
+                {"options": [], "platformName": "macos", "version": "27.0"},
+                {"options": [], "platformName": "visionos", "version": "27.0"},
+            ]
+        }
+        page = (self.landing(README, manifest) / "index.html").read_text(encoding="utf-8")
+        self.assertIn("for iOS 26.1, macOS 27 and visionOS 27 or later.", page)
+
+    def test_the_landing_page_stops_on_a_manifest_that_names_no_platform(self):
+        with self.assertRaises(SystemExit) as stopped:
+            self.landing(README, {"platforms": []})
+        self.assertIn("names no platform", str(stopped.exception.code))
 
 
 if __name__ == "__main__":
