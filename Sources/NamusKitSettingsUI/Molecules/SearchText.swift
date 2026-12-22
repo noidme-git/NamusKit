@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 
 /// The words a section or a setting can be found by, folded for matching: titles and keywords in one line, without
 /// case, accents or character widths.

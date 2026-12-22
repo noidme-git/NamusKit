@@ -88,13 +88,6 @@ enum LogCoverage {
 
     /// The public types that don't log, and why.
     static let silentTypes: [String: String] = [
-        "Setting": "A value and its checks: the model logs refusals and changes by the setting's key.",
-        "SettingKey": "A value: the name of a setting, which the registry and model write as it is.",
-        "SettingValue": "A value: the model writes it only for switches, numbers and options of settings not private.",
-        "SettingOption": "A value: the model writes an option's ID, never its title.",
-        "SettingCondition": "A value: the registry and model log conditions that never hold, and what shows.",
-        "SettingActionRole": "A value: the model logs running the action, whatever its role.",
-        "SettingsSection": "A value: the registry logs adding, replacing and leaving out, by section ID.",
         "SettingChange": "A value the model streams after logging the change.",
         "SettingsImportResult": "A value: the model logs the import's counts.",
         "SettingsError": "A value: the error the model throws, after logging the refusal."

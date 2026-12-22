@@ -6,11 +6,11 @@ searchable and stored.
 ## Overview
 
 The kit has no views of its own. An app's settings screens are SwiftUI views made of NamusKitUI's components, over one
-`@Observable` model:
+`@Observable` model. The settings themselves are NamusKitCore's, so a kit at any layer declares its own with Core alone:
+a `Setting` is one row (a switch, a choice, a number, text, a link, an action or a value to read, with a key, a default
+and the rules its values follow), and a `SettingsSection` groups settings under a title and a footer, in an order.
+This kit adds the frame:
 
-- A ``Setting`` is one row: a switch, a choice, a number, text, a link, an action or a value to read, with a key, a
-  default and the rules its values follow.
-- A ``SettingsSection`` groups settings under a title and a footer, in an order.
 - A ``SettingsRegistry`` collects every contributor's sections, keeps them in order, and leaves out settings made
   wrongly or under a key that's taken.
 - A ``SettingsModel`` keeps the person's values in a `KeyValueStore`, checks and saves each change, searches, shows
@@ -18,7 +18,7 @@ The kit has no views of its own. An app's settings screens are SwiftUI views mad
 
 ### Getting started
 
-Each kit, and the app, contributes its sections:
+Each kit, and the app, contributes its sections, made with NamusKitCore:
 
 ```swift
 let privacy = SettingsSection("privacy", title: "Privacy", order: 200, settings: [
@@ -76,7 +76,7 @@ changed that setting, and an export carries only the person's own changes.
 
 ### Private settings
 
-Mark a setting ``Setting/isPrivate`` when its value is the person's private business, such as who their safety
+Mark a setting `isPrivate` when its value is the person's private business, such as who their safety
 contacts are. It's stored like any other, but ``SettingsModel/exportValues()`` leaves it out,
 ``SettingsModel/importValues(from:)`` refuses it, and the log writes only its key when it changes.
 
@@ -87,16 +87,6 @@ which name settings, and counts; a switch's state for settings that aren't priva
 never a number, text, a title, a search or a private value.
 
 ## Topics
-
-### Settings
-
-- ``Setting``
-- ``SettingKey``
-- ``SettingValue``
-- ``SettingOption``
-- ``SettingCondition``
-- ``SettingActionRole``
-- ``SettingsSection``
 
 ### The frame
 

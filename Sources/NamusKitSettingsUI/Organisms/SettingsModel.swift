@@ -11,8 +11,8 @@ import Observation
 ///   who never changed the setting. Values are read from the store when the model is made and again with ``load()``;
 ///   a stored value that no longer fits its setting, such as an option a newer version dropped, gives way to the
 ///   default.
-/// - **What's shown.** ``sections`` hold the settings that match ``searchText`` and whose
-///   ``Setting/shownWhen`` condition holds, leaving out sections with none.
+/// - **What's shown.** ``sections`` hold the settings that match ``searchText`` and whose `shownWhen` condition holds,
+///   leaving out sections with none.
 /// - **Reset, export and import.** ``reset()`` puts every setting back to its default; ``exportValues()`` and
 ///   ``importValues(from:)`` carry what the person changed in the settings that aren't private to another device or
 ///   a backup.

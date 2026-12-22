@@ -17,14 +17,13 @@ import NamusKitCore
 /// Contributors that add their sections to NamusKitCore's `Registry` are read back the same way:
 /// `SettingsRegistry(sections: registry.entries(of: SettingsSection.self), log: log)`.
 ///
-/// - **Order.** ``sections`` go by each section's ``SettingsSection/order``, lowest first; sections with the same order
-///   keep the order they were added in. A section added with the ID of one already there replaces it in its place.
+/// - **Order.** ``sections`` go by each section's `order`, lowest first; sections with the same order keep the order
+///   they were added in. A section added with the ID of one already there replaces it in its place.
 /// - **One key, one setting.** Settings are stored by key, so a key is used once in the whole registry: a second
 ///   setting with a key that's taken is left out, and so is one made wrongly, such as with a default outside its own
 ///   range. Each is written to the log as a warning.
 ///
-/// A ``SettingsModel`` searches the sections, and shows each setting only while its ``Setting/shownWhen`` condition
-/// holds.
+/// A ``SettingsModel`` searches the sections, and shows each setting only while its `shownWhen` condition holds.
 ///
 /// The registry logs under "settings-ui.registry": section IDs and setting keys, which name settings, and never a
 /// title or a value.
@@ -103,9 +102,9 @@ public struct SettingsRegistry: Sendable {
 
     /// Whether `setting` is shown, when the settings hold the `values` given.
     ///
-    /// A setting with no ``Setting/shownWhen`` condition is always shown. One with a condition is shown while the
-    /// setting it names is shown itself and holds what the condition asks for, so hiding a setting hides those that
-    /// depend on it too. A condition that names a key no section has, or that leads back to itself, never holds.
+    /// A setting with no `shownWhen` condition is always shown. One with a condition is shown while the setting it
+    /// names is shown itself and holds what the condition asks for, so hiding a setting hides those that depend on it
+    /// too. A condition that names a key no section has, or that leads back to itself, never holds.
     func isShown(_ setting: Setting, values: (SettingKey) -> SettingValue?) -> Bool {
         var visited: Set<SettingKey> = [setting.key]
         var current = setting
@@ -127,7 +126,7 @@ public struct SettingsRegistry: Sendable {
                 return (setting.key, "it depends on a key no section has")
             }
             guard other.holdsValue else { return (setting.key, "it depends on a setting that holds no value") }
-            let required = condition.requirement.value
+            let required = condition.comparedValue
             guard (try? other.validated(required)) == required else {
                 return (setting.key, "it asks for a value its setting can't hold")
             }

@@ -12,21 +12,22 @@
 /// its setting can't hold, such as an option it doesn't offer.
 public struct SettingCondition: Hashable, Sendable {
     /// What the other setting must hold.
-    enum Requirement: Hashable, Sendable {
+    private enum Requirement: Hashable, Sendable {
         case equals(SettingValue)
         case differs(SettingValue)
-
-        /// The value the requirement compares with.
-        var value: SettingValue {
-            switch self {
-            case .equals(let value), .differs(let value): value
-            }
-        }
     }
 
     /// The setting this condition reads.
     public let key: SettingKey
-    let requirement: Requirement
+    private let requirement: Requirement
+
+    /// The value the condition compares the other setting's with, for the settings registry to check that the other
+    /// setting can hold it.
+    package var comparedValue: SettingValue {
+        switch requirement {
+        case .equals(let value), .differs(let value): value
+        }
+    }
 
     /// Holds while the switch under `key` is on.
     public static func isOn(_ key: SettingKey) -> SettingCondition {

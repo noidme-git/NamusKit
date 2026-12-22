@@ -19,8 +19,8 @@ import Foundation
 /// )
 /// ```
 ///
-/// A section is `Identifiable` and `Sendable`, so a kit can add it to NamusKitCore's `Registry` at start-up, and the
-/// app reads every kit's sections back into a ``SettingsRegistry``.
+/// A section is `Identifiable` and `Sendable`, so a kit can add it to the app's ``Registry`` at start-up, and the app
+/// reads every kit's sections back into NamusKitSettingsUI's `SettingsRegistry`.
 public struct SettingsSection: Identifiable, Sendable {
     /// Identifies the section among all the app's sections, such as `"privacy"`. A section added with the ID of one
     /// already there replaces it.

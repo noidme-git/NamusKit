@@ -18,9 +18,10 @@ import Foundation
 /// Setting.info("about.version", title: "Version", value: "\(version)")
 /// ```
 ///
-/// Switches, choices, numbers and text hold a ``SettingValue`` that the settings model stores under the ``key``;
-/// links, actions and info hold none. A setting marked ``isPrivate``, such as anything naming the person's safety
-/// contacts, is never exported and its value never written to the log.
+/// Any kit can declare its settings, since they need nothing but this kit. NamusKitSettingsUI's settings model shows
+/// them, checks each value against its setting, and stores switches, choices, numbers and text as a ``SettingValue``
+/// under the ``key``; links, actions and info hold none. A setting marked ``isPrivate``, such as anything naming the
+/// person's safety contacts, is never exported and its value never written to the log.
 ///
 /// The settings model logs a change by its key. Of the values, only a switch's state is written, and only when the
 /// setting isn't private: a number can be an amount, a weight or an age, so it's never written, and an option's ID,

@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 
 extension Setting {
     /// What's wrong with how a setting was made, for the registry to leave it out and say why.

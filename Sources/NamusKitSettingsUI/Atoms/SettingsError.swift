@@ -1,3 +1,5 @@
+import NamusKitCore
+
 /// Why the settings model refused a value, an action or an import.
 ///
 /// Each case that's about one setting carries its key, so a screen can show the problem beside it, in the words of
