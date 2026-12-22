@@ -323,7 +323,8 @@ extension LogCoverageTests {
 
     /// Draws a ``StoryViewer`` whose names, identifiers and items are the app's text, paused from the start as
     /// VoiceOver runs, then moves it on, back and to the next story and swipes it closed through the seams its touches
-    /// and VoiceOver's actions call, and returns what it writes.
+    /// and VoiceOver's actions call, plays an item and the last one out through the seam its clock calls, and returns
+    /// what it writes.
     static func driveStoryViewer(_ log: Log) -> [Written] {
         let date = Date(timeIntervalSinceReferenceDate: 820_000_000)
         let stories = [
@@ -331,7 +332,7 @@ extension LogCoverageTests {
             Story(id: "second", name: appText, items: [Story.Item(id: "c", date: date)])
         ]
         var position = Story.Position(story: appText)
-        let viewer = StoryViewer(stories, position: .constant(position), progress: 0.5) { _, item in
+        let viewer = StoryViewer(stories, position: .constant(position)) { _, item in
             Text(verbatim: item.id)
         } onPauseChange: { _ in
         } onDismiss: {
@@ -347,6 +348,8 @@ extension LogCoverageTests {
                 position = next
             }
         }
+        _ = StoryViewerLook.playedOut(from: Story.Position(story: appText), in: stories, events: events)
+        _ = StoryViewerLook.playedOut(from: Story.Position(story: "second"), in: stories, events: events)
         return [
             Written(.notice, "storyShown index=0"),
             Written(.debug, "item index=0 count=2"),
@@ -354,7 +357,9 @@ extension LogCoverageTests {
             Written(.info, "advanced source=gesture"),
             Written(.info, "wentBack source=accessibilityAction"),
             Written(.info, "storySwiped direction=next"),
-            Written(.notice, "dismissed reason=swipe")
+            Written(.notice, "dismissed reason=swipe"),
+            Written(.debug, "playedOut"),
+            Written(.notice, "dismissed reason=playedOut")
         ]
     }
 }

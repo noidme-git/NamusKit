@@ -74,9 +74,10 @@ struct TimeLimitTests {
             "QuoteBlockTests", "ReportFormTests", "RequestActionBarTests", "RequestRowTests", "RequestsPageTests",
             "ReturnsPageTests", "ReviewsPageTests", "SRGBColorTests", "SafetyMenuTests", "ScanOverlayTests",
             "SendButtonTests", "ShareCodeTemplateTests", "SheetTemplateTests", "ShelfTests", "ShipmentTimelineTests",
-            "ShopBannerArtTests", "ShutterButtonGestureTests", "SignInTemplateTests", "SwatchPickerTests",
-            "TemplateFrameTests", "TemplatePagerTests", "ThreadRowTests", "ThumbnailStripTests", "ToastTests",
-            "TurntableTests", "VoiceClipPlayerTests", "ZoomableImageLetterboxTests", "ZoomableImageTests"
+            "ShopBannerArtTests", "ShutterButtonGestureTests", "SignInTemplateTests", "StoryViewerTests",
+            "SwatchPickerTests", "TemplateFrameTests", "TemplatePagerTests", "ThreadRowTests", "ThumbnailStripTests",
+            "ToastTests", "TurntableTests", "UpdatesPageTests", "VoiceClipPlayerTests", "ZoomableImageLetterboxTests",
+            "ZoomableImageTests"
         ],
         "NamusKitWireTests": ["JSONParsingTests"]
     ]

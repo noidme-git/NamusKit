@@ -4,13 +4,14 @@ import SwiftUI
 /// People's updates shown full screen, one item at a time, such as the photos, videos and words on a colour each person
 /// posted: a bar for each of their items over the item, who posted it and when, and a way to close it.
 ///
-/// The app gives the stories, as ``Story`` values, the position showing, which moves both ways, and how far the item
-/// showing has played, from 0 to 1, and draws each item itself. The viewer keeps no clock, so the playing is the
-/// app's: it starts the progress again from 0 whenever the position changes, whoever moved it; it holds the progress
-/// while `onPauseChange` says the viewer is paused, as a finger is down on the item, focus is in the footer, such as
-/// on its reply field, or VoiceOver or Switch Control runs, and plays on after; and as an item plays to its end, it
-/// moves on with ``Story/Position/next(in:)``, the step a tap takes, and closes the viewer itself where that's nil,
-/// after the last item.
+/// The app gives the stories, as ``Story`` values, and the position showing, which moves both ways, and draws each
+/// item itself. Each item shows for its ``Story/Item/duration``, a video's length or 5 seconds, its bar filling on the
+/// view's clock; then the viewer moves on with ``Story/Position/next(in:)``, the step a tap takes, and after the last
+/// item it closes itself. Nothing moves on while the viewer is paused, as a finger is down on the item, focus is in the
+/// footer, such as on its reply field, or VoiceOver or Switch Control runs, which `onPauseChange` tells the app so it
+/// can pause what it plays, such as a video; nor under Reduce Motion, where a person moves on with a tap; nor while the
+/// app isn't in front of the person. A pause keeps the time an item played, and a move, whoever makes it, starts the
+/// next item's time afresh.
 ///
 /// A tap on the item's trailing half moves on to the next item, and past a person's last item to the next person's
 /// first; a tap on its leading half goes back; a swipe toward the leading edge goes to the next person's first item,
@@ -24,7 +25,7 @@ import SwiftUI
 ///
 /// ```swift
 /// .fullScreenCover(isPresented: $isViewing) {
-///     StoryViewer(stories, position: $position, progress: player.progress) { story, item in
+///     StoryViewer(stories, position: $position) { story, item in
 ///         UpdateView(item.id)
 ///             .accessibilityLabel(updates.description(of: item.id))
 ///     } footer: { story in
@@ -34,21 +35,17 @@ import SwiftUI
 ///     } onDismiss: {
 ///         isViewing = false
 ///     }
-///     .onChange(of: position) { player.restart() }
-///     .onChange(of: player.hasPlayedOut) { _, hasPlayedOut in
-///         guard hasPlayedOut else { return }
-///         if let next = position.next(in: stories) { position = next } else { isViewing = false }
-///     }
 /// }
 /// ```
 ///
-/// - States: an item partly played, its bar filling to the app's progress; paused, while a finger is down, focus is in
-///   the footer, or VoiceOver or Switch Control runs; a story's first, middle and last item; no story with items, the
-///   X button alone.
+/// - States: an item playing, its bar filling; paused, while a finger is down, focus is in the footer, or VoiceOver or
+///   Switch Control runs; held still under Reduce Motion; a story's first, middle and last item; no story with items,
+///   the X button alone.
 /// - Interactions: a tap on either half, a hold, a swipe across and a swipe down on the item; a tap or a drag on the
 ///   item bars, as a ``PageIndicator``'s; the X button; VoiceOver's escape and the item's Next and Previous actions.
-///   Nothing moves in the kit's own motion: the item and the story change at once, and the app's content changes as it
-///   draws it.
+///   Moving to another person, their bars, item and footer slide in from the way the viewer went, the trailing edge
+///   moving on and the leading edge going back, as the theme moves them, over the last person's fading out; under
+///   Reduce Motion they fade. Within a person's items, the item changes at once, as the app draws it.
 ///
 /// VoiceOver reads the top bar first, the item bars as a ``PageIndicator``, "Page, 2 of 3", adjustable to change items,
 /// then the name and the time as one element, then the X button; then the item, the app's drawing of it read as one
@@ -60,25 +57,23 @@ import SwiftUI
 /// do.
 ///
 /// It writes to the log under "ui.story-viewer" what it shows and what a person does, not the app's own moves: at
-/// notice each story it shows, by its index among the stories, and how a person closed it, the X button, a swipe,
-/// VoiceOver's escape or a tap past the last item; at info each move a person makes, on to the next item or back,
-/// with how (a tap or VoiceOver), and each swipe to another story, with its way; at debug each item it shows, by its
-/// index and the story's count, whoever moved there, and each time it tells the app it's paused or plays on. The
-/// app's move on as an item plays out, and its close after the last one, are the app's to write. Its item bars and its
-/// face write their own. Never a name, an identifier or a date.
+/// notice each story it shows, by its index among the stories, and how it closed, the X button, a swipe, VoiceOver's
+/// escape, a tap past the last item, or the last item playing out; at info each move a person makes, on to the next
+/// item or back, with how (a tap or VoiceOver), and each swipe to another story, with its way; at debug each item it
+/// shows, by its index and the story's count, whoever moved there, each item that plays out, and each time it tells the
+/// app it's paused or plays on. Its item bars and its face write their own. Never a name, an identifier or a date.
 ///
 /// Don't use it for photos and videos a person opened from a conversation: that's a ``MediaViewer``, which swipes
 /// between them and zooms into a photo. The item takes no touches of its own: what a person does with an item, such
 /// as replying, goes in the footer.
 ///
-/// - Made of: a ``PageIndicator`` in its segments, an ``Avatar`` with its photo, the name in a text role, a
-///   ``TimestampText``, an ``IconButton`` to close, on the theme's bar surface; the app's item, and its footer on a
-///   bar.
+/// - Made of: a ``PageIndicator`` in its segments, filling on the view's clock, an ``Avatar`` with its photo, the name
+///   in a text role, a ``TimestampText``, an ``IconButton`` to close, on the theme's bar surface; the app's item, and
+///   its footer on a bar; moved between people with the theme's motion.
 /// - Used by: an app's viewer of the updates its people post.
 public struct StoryViewer<Content: View, Footer: View>: View {
     private let stories: [Story]
     private let position: Binding<Story.Position>
-    private let progress: Double
     private let onPauseChange: (Bool) -> Void
     private let onDismiss: () -> Void
     private let content: (Story, Story.Item) -> Content
@@ -87,24 +82,22 @@ public struct StoryViewer<Content: View, Footer: View>: View {
     /// Creates a story viewer with the app's footer under each item.
     ///
     /// - Parameters:
-    ///   - stories: The people's stories, in the order a person swipes through them.
-    ///   - position: The item showing, which taps, swipes and VoiceOver move. The app moves it as an item plays to
-    ///     its end, with ``Story/Position/next(in:)``, and closes the viewer itself where that's nil.
-    ///   - progress: How far the item showing has played, from 0 to 1: its bar fills to it. Start it again from 0
-    ///     whenever the position changes, whoever moved it, so the new item's bar doesn't start where the last one
-    ///     stopped.
+    ///   - stories: The people's stories, in the order a person swipes through them, each item showing for its
+    ///     ``Story/Item/duration``.
+    ///   - position: The item showing, which taps, swipes and VoiceOver move, and the viewer itself as an item plays
+    ///     to its end, with ``Story/Position/next(in:)``. The app may move it too: the next item's time starts afresh.
     ///   - content: The app's drawing of an item of a story. Give it an accessibility label, such as what a photo
     ///     shows or the words on a colour: VoiceOver reads the item as one element, by that label.
     ///   - footer: What goes under a story's items, such as the app's reply field. It starts afresh for each story,
     ///     so nothing typed under one person's item stays under the next person's.
     ///   - onPauseChange: Called with true while nothing should move on, as a finger holds the item, a person types a
-    ///     reply in the footer, or VoiceOver or Switch Control runs, and with false once it may play on.
+    ///     reply in the footer, or VoiceOver or Switch Control runs, and with false once it may play on, so the app
+    ///     pauses and plays what it plays, such as a video, as the viewer holds and plays on.
     ///   - onDismiss: Closes the viewer, once a person taps its X button, swipes down, uses VoiceOver's escape or moves
-    ///     on past the last item.
+    ///     on past the last item, or the last item plays to its end.
     public init(
         _ stories: [Story],
         position: Binding<Story.Position>,
-        progress: Double,
         @ViewBuilder content: @escaping (Story, Story.Item) -> Content,
         @ViewBuilder footer: @escaping (Story) -> Footer,
         onPauseChange: @escaping (Bool) -> Void,
@@ -112,7 +105,6 @@ public struct StoryViewer<Content: View, Footer: View>: View {
     ) {
         self.stories = stories
         self.position = position
-        self.progress = progress
         self.onPauseChange = onPauseChange
         self.onDismiss = onDismiss
         self.content = content
@@ -122,6 +114,7 @@ public struct StoryViewer<Content: View, Footer: View>: View {
     @Environment(\.resolvedTheme) private var theme
     @AssistiveTechnologyRunning private var isAssistiveTechnologyRunning
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentLog private var log
     /// When the finger on the item went down, which says a tap from a hold once it lifts.
     @State private var touchStart: Date?
@@ -130,6 +123,8 @@ public struct StoryViewer<Content: View, Footer: View>: View {
     @GestureState private var touchIsDown = false
     /// Whether focus is in the footer, such as on the reply field a person types in.
     @FocusedValue(\.storyFooterHoldsFocus) private var footerHoldsFocus
+    /// The index of the story shown last among the stories, which says the way the viewer goes as it moves to another.
+    @State private var lastStoryIndex: Int?
 
     /// Whether nothing should move on: while a finger is down on the item, focus is in the footer, or VoiceOver or
     /// Switch Control runs.
@@ -146,40 +141,29 @@ public struct StoryViewer<Content: View, Footer: View>: View {
         let metrics = MediaViewerMetrics(theme.components.mediaViewer, in: theme)
         let events = StoryViewerEvents(log: log)
         let shown = StoryViewerLook.shown(position.wrappedValue, in: stories)
-        VStack(spacing: 0) {
-            // With nothing to show, such as before the app's stories load, the bar keeps its X button: a way out.
-            StoryViewerTopBar(showing: shown.map { topBarShowing($0) }, metrics: metrics) {
-                close(.closeButton, events: events)
-            }
+        let plays = StoryViewerLook.plays(
+            isPaused: isPaused,
+            reducesMotion: theme.settings.reducesMotion,
+            scenePhase: scenePhase
+        )
+        ZStack(alignment: .top) {
             if let shown {
-                let story = stories[shown.storyIndex]
-                let item = story.items[shown.itemIndex]
-                content(story, item)
-                    .id([story.id, item.id])
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipped()
-                    .viewAccessibility(StoryViewerLook.itemAccessibility) { (action: StoryViewerLook.Action) in
-                        perform(action == .next ? .next : .previous, source: .accessibilityAction, events: events)
-                    }
-                    .overlay {
-                        HStack(spacing: 0) {
-                            zone(.leading, events: events)
-                            zone(.trailing, events: events)
-                        }
-                        .viewAccessibility(StoryViewerLook.touchAccessibility)
-                    }
-                if Footer.self != EmptyView.self {
-                    footer(story)
-                        // Each story's its own, so nothing typed under one person's item stays under the next's.
-                        .id(story.id)
-                        // While a person types in it, the item holds, so the story doesn't move on from under them.
-                        .focusedValue(\.storyFooterHoldsFocus, true)
-                        .padding(metrics.padding)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .surface(.bar, extendingInto: .bottom)
-                }
+                page(shown, metrics: metrics, plays: plays, events: events)
+                    // Each person's own, coming in from the way the viewer went as it moves to another.
+                    .id(stories[shown.storyIndex].id)
+                    .motionTransition(
+                        StoryViewerLook.slide(
+                            enteringFrom: StoryViewerLook.entryEdge(from: lastStoryIndex, to: shown.storyIndex)
+                        )
+                    )
+            } else {
+                // With nothing to show, such as before the app's stories load, the bar keeps its X button: a way out.
+                StoryViewerTopBar(showing: nil, metrics: metrics, plays: false) {
+                    close(.closeButton, events: events)
+                } playedOut: {}
             }
         }
+        .motion(.standard, value: shown?.storyIndex)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         // Under the status bar and the home indicator too, so the presenter's background never shows as a band.
         .surface(.background, extendingInto: .all)
@@ -192,6 +176,7 @@ public struct StoryViewer<Content: View, Footer: View>: View {
                 events.storyShown(index: new.storyIndex)
             }
             events.item(index: new.itemIndex, count: new.count)
+            lastStoryIndex = new.storyIndex
         }
         .onChange(of: isPaused, initial: true) { old, new in
             guard StoryViewerLook.reportsPause(from: old, to: new) else { return }
@@ -204,6 +189,50 @@ public struct StoryViewer<Content: View, Footer: View>: View {
                 touchStart = nil
             }
         }
+    }
+
+    /// The person's page for the item `shown`: the top bar with its bars, which fill while it `plays`, the item, and
+    /// the footer.
+    private func page(
+        _ shown: StoryViewerLook.Shown,
+        metrics: MediaViewerMetrics,
+        plays: Bool,
+        events: StoryViewerEvents
+    ) -> some View {
+        let story = stories[shown.storyIndex]
+        let item = story.items[shown.itemIndex]
+        return VStack(spacing: 0) {
+            StoryViewerTopBar(showing: topBarShowing(shown), metrics: metrics, plays: plays) {
+                close(.closeButton, events: events)
+            } playedOut: {
+                playedOut(events: events)
+            }
+            content(story, item)
+                .id([story.id, item.id])
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+                .viewAccessibility(StoryViewerLook.itemAccessibility) { (action: StoryViewerLook.Action) in
+                    perform(action == .next ? .next : .previous, source: .accessibilityAction, events: events)
+                }
+                .overlay {
+                    HStack(spacing: 0) {
+                        zone(.leading, events: events)
+                        zone(.trailing, events: events)
+                    }
+                    .viewAccessibility(StoryViewerLook.touchAccessibility)
+                }
+            if Footer.self != EmptyView.self {
+                footer(story)
+                    // Each story's its own, so nothing typed under one person's item stays under the next's.
+                    .id(story.id)
+                    // While a person types in it, the item holds, so the story doesn't move on from under them.
+                    .focusedValue(\.storyFooterHoldsFocus, true)
+                    .padding(metrics.padding)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .surface(.bar, extendingInto: .bottom)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     /// The item's `half` a finger taps, holds and swipes.
@@ -239,8 +268,7 @@ public struct StoryViewer<Content: View, Footer: View>: View {
             story: story,
             item: story.items[shown.itemIndex],
             page: pageBinding(shown),
-            count: shown.count,
-            progress: progress
+            count: shown.count
         )
     }
 
@@ -256,7 +284,18 @@ public struct StoryViewer<Content: View, Footer: View>: View {
     /// Does what `touch` asks, from `source`, of the item showing: shows another item, closes, or stays.
     private func perform(_ touch: StoryViewerLook.Touch, source: ActionSource, events: StoryViewerEvents) {
         guard let current = StoryViewerLook.shown(position.wrappedValue, in: stories)?.position else { return }
-        switch StoryViewerLook.perform(touch, source: source, from: current, in: stories, events: events) {
+        take(StoryViewerLook.perform(touch, source: source, from: current, in: stories, events: events))
+    }
+
+    /// Moves on from the item showing, which played to its end: to the next item, or after the last, closes.
+    private func playedOut(events: StoryViewerEvents) {
+        guard let current = StoryViewerLook.shown(position.wrappedValue, in: stories)?.position else { return }
+        take(StoryViewerLook.playedOut(from: current, in: stories, events: events))
+    }
+
+    /// Takes `step`: shows another item, closes, or stays.
+    private func take(_ step: StoryViewerLook.Step) {
+        switch step {
         case .show(let next): position.wrappedValue = next
         case .close: onDismiss()
         case .stay: break
@@ -274,22 +313,20 @@ extension StoryViewer where Footer == EmptyView {
     /// Creates a story viewer with nothing under its items.
     ///
     /// - Parameters:
-    ///   - stories: The people's stories, in the order a person swipes through them.
-    ///   - position: The item showing, which taps, swipes and VoiceOver move. The app moves it as an item plays to
-    ///     its end, with ``Story/Position/next(in:)``, and closes the viewer itself where that's nil.
-    ///   - progress: How far the item showing has played, from 0 to 1: its bar fills to it. Start it again from 0
-    ///     whenever the position changes, whoever moved it, so the new item's bar doesn't start where the last one
-    ///     stopped.
+    ///   - stories: The people's stories, in the order a person swipes through them, each item showing for its
+    ///     ``Story/Item/duration``.
+    ///   - position: The item showing, which taps, swipes and VoiceOver move, and the viewer itself as an item plays
+    ///     to its end, with ``Story/Position/next(in:)``. The app may move it too: the next item's time starts afresh.
     ///   - content: The app's drawing of an item of a story. Give it an accessibility label, such as what a photo
     ///     shows or the words on a colour: VoiceOver reads the item as one element, by that label.
     ///   - onPauseChange: Called with true while nothing should move on, as a finger holds the item or VoiceOver or
-    ///     Switch Control runs, and with false once it may play on.
+    ///     Switch Control runs, and with false once it may play on, so the app pauses and plays what it plays, such
+    ///     as a video, as the viewer holds and plays on.
     ///   - onDismiss: Closes the viewer, once a person taps its X button, swipes down, uses VoiceOver's escape or moves
-    ///     on past the last item.
+    ///     on past the last item, or the last item plays to its end.
     public init(
         _ stories: [Story],
         position: Binding<Story.Position>,
-        progress: Double,
         @ViewBuilder content: @escaping (Story, Story.Item) -> Content,
         onPauseChange: @escaping (Bool) -> Void,
         onDismiss: @escaping () -> Void
@@ -297,7 +334,6 @@ extension StoryViewer where Footer == EmptyView {
         self.init(
             stories,
             position: position,
-            progress: progress,
             content: content,
             footer: { _ in EmptyView() },
             onPauseChange: onPauseChange,
@@ -309,70 +345,6 @@ extension StoryViewer where Footer == EmptyView {
 extension FocusedValues {
     /// Whether focus is in a ``StoryViewer``'s footer, such as on its reply field: true there, and nil elsewhere.
     @Entry var storyFooterHoldsFocus: Bool?
-}
-
-/// The viewer's top bar: the item bars, then the person's face, name and when the item was posted, and the X button;
-/// with nothing to show, the X button alone.
-private struct StoryViewerTopBar: View {
-    /// What the bar says of the item showing.
-    struct Showing {
-        let story: Story
-        let item: Story.Item
-        /// The item showing, which the bars move.
-        let page: Binding<Int>
-        /// How many items the story has.
-        let count: Int
-        /// How far the item showing has played.
-        let progress: Double
-    }
-
-    /// The item showing; nil where there's none, which leaves the X button alone.
-    let showing: Showing?
-    let metrics: MediaViewerMetrics
-    let close: () -> Void
-
-    @Environment(\.resolvedTheme) private var theme
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: metrics.spacing) {
-            if let showing {
-                PageIndicator(
-                    count: showing.count,
-                    selection: showing.page,
-                    style: .segments(progress: showing.progress)
-                )
-            }
-            HStack(spacing: metrics.spacing) {
-                if let showing {
-                    poster(showing)
-                } else {
-                    Spacer(minLength: 0)
-                }
-                IconButton(Text(KitWords.close), systemImage: "xmark", action: close)
-            }
-        }
-        .padding(metrics.padding)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .surface(.bar, extendingInto: .top)
-    }
-
-    /// Who posted the item, their face and name, and when.
-    @ViewBuilder
-    private func poster(_ showing: Showing) -> some View {
-        Avatar(showing.story.name, colorSeed: showing.story.id, size: .small)
-            .photo(showing.story.photo)
-            // The name beside it says who it is.
-            .environment(\.avatarsNamedAround, true)
-        VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
-            Text(verbatim: showing.story.name)
-                .textRole(.headline)
-                .fixedSize(horizontal: false, vertical: true)
-            TimestampText(showing.item.date, style: .relative)
-                .textRole(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .viewAccessibility(StoryViewerLook.headerAccessibility)
-    }
 }
 
 #Preview("Story viewer") {
@@ -389,7 +361,7 @@ private struct StoryViewerTopBar: View {
         ),
         Story(id: "ravi", name: "Ravi", items: [Story.Item(id: "rain", date: .now.addingTimeInterval(-7_200))])
     ]
-    StoryViewer(stories, position: $position, progress: 0.4) { _, item in
+    StoryViewer(stories, position: $position) { _, item in
         Text(verbatim: item.id)
     } footer: { _ in
         Text(verbatim: "Reply")

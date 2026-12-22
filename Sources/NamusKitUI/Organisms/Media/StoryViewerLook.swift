@@ -1,10 +1,11 @@
 import NamusKitCore
 import SwiftUI
 
-/// Which item a story viewer shows, what a touch on it means, what VoiceOver reads of it, and what each way of moving
-/// does.
+/// Which item a story viewer shows, what a touch on it means, how an item plays on, what VoiceOver reads of it, and
+/// what each way of moving does.
 ///
-/// Pure value code; ``perform(_:source:from:in:events:)`` writes each move it asks for.
+/// Pure value code but ``play(from:for:stopwatch:step:)``, which waits on the clock it's given;
+/// ``perform(_:source:from:in:events:)`` and ``playedOut(from:in:events:)`` write each move they ask for.
 enum StoryViewerLook {
     /// What VoiceOver asks of the item showing.
     enum Action: Hashable, Sendable {
@@ -56,7 +57,7 @@ enum StoryViewerLook {
         case previous
     }
 
-    /// How a person closed the viewer.
+    /// How the viewer came to close: a person's way, or the last item playing out.
     enum DismissReason: Hashable, Sendable, CaseIterable {
         /// The Close button.
         case closeButton
@@ -66,7 +67,47 @@ enum StoryViewerLook {
         case escape
         /// Moving on past the last item.
         case finished
+        /// The last item played to its end.
+        case playedOut
     }
+
+    /// An item of a story, by its story's identity and its own: what the time played belongs to, and what the wait
+    /// for it to play out hangs on.
+    struct ItemKey: Hashable, Sendable {
+        /// The story's identity.
+        let story: Story.ID
+        /// The item's identity in it.
+        let item: Story.Item.ID
+    }
+
+    /// How far an item has played, which only the item showing keeps: any other has played none, so an item starts
+    /// its time and its bar afresh, whoever moved to it.
+    struct Played: Equatable, Sendable {
+        /// The item the time belongs to; nil before any has played.
+        var item: ItemKey?
+        /// How long it played.
+        var time: Duration = .zero
+        /// Whether it played to its end, which the viewer moves on from once.
+        var hasEnded = false
+
+        /// How long `key`'s item has played: none unless it's the one this holds.
+        func time(of key: ItemKey) -> Duration {
+            item == key ? time : .zero
+        }
+    }
+
+    /// What the wait for the item showing to play out hangs on: a change of either starts it again, from the time the
+    /// item has played.
+    struct Playing: Hashable, Sendable {
+        /// The item showing.
+        let item: ItemKey
+        /// How long it shows; nil while it doesn't play on by itself.
+        let duration: Duration?
+    }
+
+    /// The steps the bars fill in as an item plays: a frame of the theme's motion at a time, moving to each at an even
+    /// pace, as a hold's progress does.
+    static let fillAnimation = Animation.linear(duration: Theme.MotionStyle.frameInterval)
 
     /// Which item shows: the story's index among the viewer's, the item's index in it, how many items it has, and its
     /// position, which each step starts from.
@@ -129,6 +170,79 @@ enum StoryViewerLook {
     /// VoiceOver or Switch Control runs, so there's time to hear the item and to reach the footer.
     static func isPaused(isHeld: Bool, isFooterFocused: Bool, isAssistiveTechnologyRunning: Bool) -> Bool {
         isHeld || isFooterFocused || isAssistiveTechnologyRunning
+    }
+
+    /// Whether the item showing plays on by itself now: not while `isPaused`, as a finger holds it, a reply is typed or
+    /// VoiceOver or Switch Control runs; not while `reducesMotion`, as Reduce Motion holds the viewer still for a
+    /// person to move on with a tap; and only while its scene, at `scenePhase`, is in front of the person, so nothing
+    /// moves on behind the app switcher or in the background.
+    static func plays(isPaused: Bool, reducesMotion: Bool, scenePhase: ScenePhase) -> Bool {
+        !isPaused && !reducesMotion && scenePhase == .active
+    }
+
+    /// The wait for `item` to play out: `duration` while it `plays`, and none while it doesn't, nor for an item of no
+    /// length, which stays until a person moves on.
+    static func playing(_ item: ItemKey, duration: Duration, plays: Bool) -> Playing {
+        Playing(item: item, duration: plays && duration > .zero ? duration : nil)
+    }
+
+    /// How full the bar of an item of `duration` is once it has played `played`: evenly from empty to full; empty for
+    /// an item of no length, which stays as a held item does.
+    static func share(played: Duration, of duration: Duration) -> Double {
+        guard duration > .zero else { return 0 }
+        return min(max(played / duration, 0), 1)
+    }
+
+    /// Plays an item of `duration` from `played`, on `stopwatch`, a frame of the theme's motion at a time: `step` gets
+    /// the time played after each frame, up to the end. True once it has played to its end; false where the wait was
+    /// cut short, as a pause, a move or the viewer going does, which leaves the time played as the last step gave it.
+    @MainActor
+    static func play(
+        from played: Duration,
+        for duration: Duration,
+        stopwatch: Stopwatch,
+        step: (Duration) -> Void
+    ) async -> Bool {
+        let frame = Duration.seconds(Theme.MotionStyle.frameInterval)
+        let end = duration - played
+        var elapsed = Duration.zero
+        while elapsed < end {
+            do {
+                try await stopwatch.sleep(until: min(elapsed + frame, end))
+            } catch {
+                return false
+            }
+            guard !Task.isCancelled else { return false }
+            elapsed = min(stopwatch.elapsed, end)
+            step(played + elapsed)
+        }
+        return true
+    }
+
+    /// What the item at `position` among `stories` playing to its end asks: the next item, the step a tap takes, or
+    /// after the last, to close. Writes each to `events`: a move at debug, as the clock's and not a person's, and the
+    /// close as played out.
+    static func playedOut(from position: Story.Position, in stories: [Story], events: StoryViewerEvents) -> Step {
+        if let next = position.next(in: stories) {
+            events.playedOut()
+            return .show(next)
+        }
+        events.dismissed(.playedOut)
+        return .close
+    }
+
+    /// The edge a person's items come in from as the viewer moves from the story at index `old` among its stories to
+    /// the one at `new`: the trailing edge moving on, as with the first shown, and the leading edge going back. The
+    /// edges mirror in right-to-left languages, as the taps' halves do.
+    static func entryEdge(from old: Int?, to new: Int) -> Edge {
+        guard let old, new < old else { return .trailing }
+        return .leading
+    }
+
+    /// How a person's items come and go between people: in from `edge`, sliding across, as the theme moves them;
+    /// out by fading, whichever way the viewer went, under the items coming in.
+    static func slide(enteringFrom edge: Edge) -> some Transition {
+        AsymmetricTransition(insertion: MoveTransition(edge: edge), removal: OpacityTransition())
     }
 
     /// Whether the viewer tells the app that it's paused or plays again, as that goes from `old` to `new`: each change,
@@ -225,7 +339,7 @@ enum StoryViewerLook {
 }
 
 /// What a story viewer writes to the log, under "ui.story-viewer": the story and the item it shows, each move a person
-/// makes and how, pausing, and closing and why. Never a name, an identifier or a date.
+/// makes and how, each item that plays out, pausing, and closing and why. Never a name, an identifier or a date.
 struct StoryViewerEvents {
     private let log: Log
 
@@ -262,7 +376,12 @@ struct StoryViewerEvents {
         log.info("storySwiped direction=\(name: swipe)")
     }
 
-    /// The viewer told the app to hold the progress, `isPaused`, or to play on.
+    /// The item showing played to its end, and the viewer moved on by itself.
+    func playedOut() {
+        log.debug("playedOut")
+    }
+
+    /// The viewer told the app it's paused, `isPaused`, as nothing moves on, or that it plays on.
     func paused(_ isPaused: Bool) {
         log.debug("paused isOn=\(isPaused)")
     }

@@ -3,9 +3,9 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// People's updates full screen, one item at a time: the app moves the progress and moves on when an item has
-/// played; the viewer moves on and back for a tap or VoiceOver's actions, between people for a swipe, and tells the
-/// app while a finger holds it or VoiceOver runs, so nothing moves on then.
+/// People's updates full screen, one item at a time: the viewer moves on by itself as each item plays its time, on
+/// and back for a tap or VoiceOver's actions, between people for a swipe, and tells the app while a finger holds it
+/// or VoiceOver runs, so nothing moves on then.
 @MainActor
 struct StoryViewerTests {
     typealias Written = LogCoverageTests.Written
@@ -48,7 +48,7 @@ struct StoryViewerTests {
         stories: [Story] = StoryViewerTests.stories,
         width: CGFloat = 390
     ) -> some View {
-        StoryViewer(stories, position: record.binding, progress: 0.4) { _, item in
+        StoryViewer(stories, position: record.binding) { _, item in
             Text(verbatim: item.id)
         } onPauseChange: {
             record.pauses.append($0)
@@ -185,7 +185,7 @@ struct StoryViewerTests {
         #expect(Look.touchAccessibility.isHidden)
     }
 
-    @Test("Its bars are the story's items, the current one filled to the app's progress, read as a page of them")
+    @Test("Its bars are the story's items, the current one filling as it plays, read as a page of them")
     func segments() {
         let values = AppliedAccessibilityReading.values(in: Self.viewer(Record(Self.at("asha", 1))))
         #expect(values.contains(PageIndicatorLook.accessibility(page: 1, count: 3)))
