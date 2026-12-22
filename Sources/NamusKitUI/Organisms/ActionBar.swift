@@ -9,11 +9,13 @@ import SwiftUI
 /// below it, as the system's bars do, so nothing shows through under it above the home indicator. Its height is its
 /// content's and its padding's, from ``ActionBarTokens``. The primary action is in the ``PrimaryButtonStyle``, the
 /// secondary before it in the ``SecondaryButtonStyle``; with no summary, they share the bar's width. While the app
-/// works on the primary action, `isLoading` shows a spinner in its button, which waits, and VoiceOver announces "In
-/// progress". At accessibility text sizes the summary sits above the buttons. An action that can't be taken yet, such
-/// as "Place order" before an address is chosen, is disabled on its own with `isEnabled`; `.disabled(_:)` on the bar
-/// disables both. Where the app can say why, such as "Return window closed on 2 Dec", it gives the action that
-/// `disabledReason`: the bar writes it under its buttons, from its leading edge, in the secondary text role.
+/// works on the primary action, `isLoading` makes its button the kit's busy button (`buttonLoading(_:)`): in its
+/// style's colours, its title kept beside a spinner in its symbol's place, or a spinner alone for words alone, it
+/// waits, and VoiceOver announces "In progress". At accessibility text sizes the summary sits above the buttons. An
+/// action that can't be taken yet, such as "Place order" before an address is chosen, is disabled on its own with
+/// `isEnabled`; `.disabled(_:)` on the bar disables both. Where the app can say why, such as "Return window closed on 2
+/// Dec", it gives the action that `disabledReason`: the bar writes it under its buttons, from its leading edge, in the
+/// secondary text role.
 ///
 /// Up to two `leading` actions, such as a shop's Store and Chat, sit before the summary as icon buttons named by their
 /// titles; where the row has no room for them beside the summary and the buttons, or there are more, or one has no
@@ -52,8 +54,9 @@ import SwiftUI
 /// sections: that's a tab bar.
 ///
 /// - Made of: the theme's bar surface, the caller's summary, buttons in the ``PrimaryButtonStyle`` and
-///   ``SecondaryButtonStyle`` with a `ProgressView`, ``IconButton``s and the kit's ellipsis button that opens a `Menu`
-///   for the leading actions, and the reasons as ``SwiftUI/View/disabledReason(_:)`` writes them.
+///   ``SecondaryButtonStyle`` that show loading with ``SwiftUI/View/buttonLoading(_:)``, ``IconButton``s and the kit's
+///   ellipsis button that opens a `Menu` for the leading actions, and the reasons as
+///   ``SwiftUI/View/disabledReason(_:)`` writes them.
 /// - Used by: ``FilterSheet``, ``PermissionPrompt`` and ``ReportForm`` (each with its one action), ``PreferenceForm``,
 ///   ``BidPanel``, with the auction's standing as its summary,
 ///   ``RequestActionBar``, and an app's product, cart, checkout and profile screens.
@@ -85,8 +88,6 @@ public struct ActionBar<Summary: View, Primary: View>: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
-    @Environment(\.locale) private var locale
-    @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
 
     /// The bar.
@@ -134,12 +135,8 @@ public struct ActionBar<Summary: View, Primary: View>: View {
         .viewAccessibility(ActionBarLook.accessibility)
         .modifier(ActionBarDisabledLog(secondary: secondary, primary: primary?.action))
         .onChange(of: isLoading) { _, isLoading in
-            ActionBarLook.loadingChanged(
-                isLoading,
-                events: ActionBarEvents(log: log),
-                locale: locale,
-                announcer: announcer
-            )
+            // Written here; the busy button announces it.
+            ActionBarEvents(log: log).loading(isLoading)
         }
     }
 
@@ -244,7 +241,7 @@ enum ActionBarKind: Hashable, Sendable, CaseIterable {
     case secondary
 }
 
-/// One of a bar's buttons, in its kind's style, with a spinner while it loads.
+/// One of a bar's buttons, in its kind's style, the kit's busy button while it loads.
 private struct ActionBarButton: View {
     let action: BarAction
     let kind: ActionBarKind
@@ -259,32 +256,26 @@ private struct ActionBarButton: View {
             isEnabled: !ActionBarLook.isDisabled(action, isLoading: isLoading)
         )
         let button = Button(role: action.role, action: tap) {
-            ZStack {
-                Group {
-                    if let systemImage = action.systemImage {
-                        Label {
-                            action.title
-                        } icon: {
-                            Icon(systemImage: systemImage, coloring: .inherited)
-                        }
-                    } else {
+            Group {
+                if let systemImage = action.systemImage {
+                    Label {
                         action.title
+                    } icon: {
+                        Icon(systemImage: systemImage, coloring: .inherited)
                     }
-                }
-                .opacity(isLoading ? 0 : 1)
-                if isLoading {
-                    ProgressView()
+                } else {
+                    action.title
                 }
             }
             .frame(maxWidth: fills ? .infinity : nil)
         }
-        .disabled(ActionBarLook.isDisabled(action, isLoading: isLoading))
+        .disabled(!action.isEnabled)
         .viewAccessibility(accessibility) { (_: ActionBarLook.Action) in
             tap()
         }
         switch kind {
-        case .primary: button.buttonStyle(.primary)
-        case .secondary: button.buttonStyle(.secondary)
+        case .primary: button.buttonStyle(.primary).buttonLoading(isLoading)
+        case .secondary: button.buttonStyle(.secondary).buttonLoading(isLoading)
         }
     }
 
@@ -308,13 +299,11 @@ enum ActionBarLook {
     /// What VoiceOver hears of the summary: one element, read before the actions.
     static let summaryAccessibility = ViewAccessibility(element: .combined, sortPriority: 1)
 
-    /// What VoiceOver hears of a button: its title, as the system reads a button, with "In progress" as its value
-    /// while it loads. While it takes taps, activating it runs its action through the seam a tap goes through.
+    /// What VoiceOver hears of a button: its title, as the system reads a button; while it loads, `buttonLoading(_:)`
+    /// gives it "In progress" as its value. While it takes taps, not while it loads, activating it runs its action
+    /// through the seam a tap goes through.
     static func buttonAccessibility(isLoading: Bool, isEnabled: Bool = true) -> ViewAccessibility {
-        ViewAccessibility(
-            value: isLoading ? InProgressAnnouncement.value : nil,
-            activation: isEnabled && !isLoading ? ViewAccessibility.ActionValue(Action.tap) : nil
-        )
+        ViewAccessibility(activation: isEnabled && !isLoading ? ViewAccessibility.ActionValue(Action.tap) : nil)
     }
 
     /// Whether the button for `action` takes no taps: while the app works on it, or where it can't be taken yet.
@@ -326,20 +315,6 @@ enum ActionBarLook {
     static func tap(_ action: BarAction, kind: ActionBarKind, events: ActionBarEvents) {
         events.tapped(kind)
         action.perform()
-    }
-
-    /// The bar started or stopped loading: written to `events`, and announced in `locale` through `announcer` as it
-    /// starts.
-    @MainActor
-    static func loadingChanged(
-        _ isLoading: Bool,
-        events: ActionBarEvents,
-        locale: Locale,
-        announcer: Announcer
-    ) {
-        events.loading(isLoading)
-        guard isLoading else { return }
-        InProgressAnnouncement.announce(in: locale, through: announcer)
     }
 }
 

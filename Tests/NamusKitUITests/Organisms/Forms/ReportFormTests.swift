@@ -147,7 +147,7 @@ struct ReportFormTests {
     func bar() {
         let ready = AppliedAccessibilityReading.values(in: Self.form())
         #expect(ready.contains(ActionBarLook.accessibility))
-        #expect(!ready.contains(ActionBarLook.buttonAccessibility(isLoading: true)))
+        #expect(!ready.contains(ButtonLoadingLook.accessibility(isLoading: true)))
         let sending = ReportForm(
             title: Text(verbatim: "Why are you reporting this?"),
             reasons: Self.reasons,
@@ -157,8 +157,8 @@ struct ReportFormTests {
         .frame(width: 360, height: 640)
         let waiting = AppliedAccessibilityReading.values(in: sending)
         #expect(waiting.contains(ActionBarLook.accessibility))
-        #expect(waiting.contains(ActionBarLook.buttonAccessibility(isLoading: true)))
-        #expect(AccessibilityWords(ActionBarLook.buttonAccessibility(isLoading: true)).value == "In progress")
+        #expect(waiting.contains(ButtonLoadingLook.accessibility(isLoading: true)))
+        #expect(AccessibilityWords(ButtonLoadingLook.accessibility(isLoading: true)).value == "In progress")
     }
 
     @Test("Each form takes its title as a key, a resource, a string or a Text, the name of its group of reasons")
