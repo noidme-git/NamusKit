@@ -44,10 +44,13 @@ struct TimestampTextTests {
         #expect(floored.formatted(style.locale(Self.unitedStates)) == "now")
     }
 
-    @Test("A time a little in the future, as a clock running ahead makes, reads now")
-    func future() {
-        let ahead = Self.now.addingTimeInterval(60)
-        let style = TimestampFormat.relativeStyle(for: ahead, now: Self.now, calendar: Self.calendar)
+    @Test("Any time in the future, as a clock running ahead makes, reads now", arguments: [
+        60, // a minute ahead
+        30 * 86_400 // a month ahead
+    ] as [TimeInterval])
+    func future(ahead: TimeInterval) {
+        let date = Self.now.addingTimeInterval(ahead)
+        let style = TimestampFormat.relativeStyle(for: date, now: Self.now, calendar: Self.calendar)
         #expect(Self.now.formatted(style.locale(Self.unitedStates)) == "now")
     }
 
