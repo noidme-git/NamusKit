@@ -7,7 +7,8 @@ import SwiftUI
 /// A discount shows "50% off", rounded down to a whole percent, and nothing under 1%. A symbol badge shows one SF
 /// Symbol, such as a crown or a star. The badge is drawn in its tone's fill, or in neutral colours where
 /// `badgeProminence` is decreased (for example, a muted conversation). Its words stay on one line, and wrap at the
-/// accessibility text sizes rather than being cut short.
+/// accessibility text sizes rather than being cut short. It's at least as tall and as wide as its least side, which
+/// ``BadgeTokens`` set, so a one-digit count sits in a circle.
 ///
 /// The badge has no animation of its own. When the app changes its count inside an animation, as `withAnimation`
 /// does, its digits roll to the new count, up or down as it moves, and it grows for a moment, timed by that
@@ -295,17 +296,16 @@ public struct Badge: View {
 
 /// A badge's size.
 enum BadgeMetrics {
-    /// The side a badge is at least, at the regular density and the default text size, so a one-digit count sits in
-    /// a circle where the theme's controls are capsules.
-    static let minimumSide: CGFloat = 18
-    /// How far that side grows with the caption's text size: with the text, up to twice, as indicator dots do. The
-    /// badge's words grow on past it, and the badge with them.
+    /// How far a badge's least side grows with the caption's text size: with the text, up to twice, as indicator dots
+    /// do. The badge's words grow on past it, and the badge with them.
     static let growth = DynamicTypeGrowth.twice
 
-    /// The side a badge is at least at `density`, while caption text is drawn at `textScale` times its default size:
-    /// scaled by the density onto the 2-point grid, then grown with the text, in whole points.
-    static func minimumSide(density: Theme.Density, textScale: CGFloat) -> CGFloat {
-        growth.scaled(Spacing.onGrid(minimumSide * density.scale), textScale: textScale)
+    /// The side a badge with `tokens` is at least at `density`, while caption text is drawn at `textScale` times its
+    /// default size: the tokens' side, or 18 points where they give none, never below 0, scaled by the density onto
+    /// the 2-point grid, so at least 2 points, then grown with the text, in whole points.
+    static func minimumSide(_ tokens: BadgeTokens, density: Theme.Density, textScale: CGFloat) -> CGFloat {
+        let side = TokenSafety.length(tokens.minimumSide ?? 18)
+        return growth.scaled(Spacing.onGrid(side * density.scale), textScale: textScale)
     }
 
     /// The space above and below a badge's words: none on one line, where the badge's least side leaves room, and the

@@ -75,18 +75,76 @@ struct BadgeTests {
 }
 
 struct BadgeMetricsTests {
-    @Test("A badge is at least as tall as a line of caption text, so a one-digit count sits in a circle")
-    func minimumSide() {
-        #expect(BadgeMetrics.minimumSide >= Typography.pointSize(of: .caption))
+    /// A density, and the side a badge is at least there at the default text size: with the kit's own least side,
+    /// and with tokens that set 24 points.
+    struct SideCase: Sendable, CustomTestStringConvertible {
+        var density: Theme.Density
+        var standard: CGFloat
+        var tokens24: CGFloat
+
+        var testDescription: String { "\(density)" }
     }
 
-    @Test("A badge's side follows the density and grows with the text, up to twice", arguments: Theme.Density.allCases)
-    func scaledSide(density: Theme.Density) {
-        let side = BadgeMetrics.minimumSide(density: density, textScale: 1)
-        #expect(side == Spacing.onGrid(BadgeMetrics.minimumSide * density.scale))
-        #expect(BadgeMetrics.minimumSide(density: density, textScale: 1.5) == (side * 1.5).rounded())
-        #expect(BadgeMetrics.minimumSide(density: density, textScale: 4) == side * 2)
-        #expect(BadgeMetrics.minimumSide(density: density, textScale: 0.8) == side)
+    static let sides = [
+        SideCase(density: .compact, standard: 14, tokens24: 18),
+        SideCase(density: .regular, standard: 18, tokens24: 24),
+        SideCase(density: .comfortable, standard: 22, tokens24: 30)
+    ]
+
+    /// The side a badge with `tokens` is at least at `density`, while caption text is drawn at `textScale` times its
+    /// default size.
+    static func side(_ tokens: BadgeTokens, _ density: Theme.Density = .regular, textScale: CGFloat = 1) -> CGFloat {
+        BadgeMetrics.minimumSide(tokens, density: density, textScale: textScale)
+    }
+
+    @Test("A badge is at least as tall as a line of caption text, so a one-digit count sits in a circle")
+    func minimumSide() {
+        #expect(Self.side(BadgeTokens()) >= Typography.pointSize(of: .caption))
+    }
+
+    @Test("A badge's least side is 18 points, or its tokens', scaled by the density onto the 2-point grid",
+          arguments: sides)
+    func scaledSide(_ sides: SideCase) {
+        #expect(Self.side(BadgeTokens(), sides.density) == sides.standard)
+        #expect(Self.side(BadgeTokens(minimumSide: 24), sides.density) == sides.tokens24)
+    }
+
+    @Test("A badge's least side grows with the caption's text, up to twice, and never shrinks with it")
+    func grownSide() {
+        #expect(Self.side(BadgeTokens(), textScale: 1.5) == 27)
+        #expect(Self.side(BadgeTokens(), textScale: 4) == 36)
+        #expect(Self.side(BadgeTokens(), textScale: 0.8) == 18)
+        #expect(Self.side(BadgeTokens(minimumSide: 24), textScale: 1.5) == 36)
+        #expect(Self.side(BadgeTokens(minimumSide: 24), textScale: 4) == 48)
+        #expect(Self.side(BadgeTokens(minimumSide: 24), textScale: 0.8) == 24)
+        #expect(Self.side(BadgeTokens(minimumSide: 24), .compact, textScale: 1.5) == 27)
+    }
+
+    @Test("A least side below 2 points, or one that isn't a number, is 2 points at every density",
+          arguments: [-4, 0, 1, CGFloat.nan])
+    func sideFloor(token: CGFloat) {
+        for density in Theme.Density.allCases {
+            #expect(Self.side(BadgeTokens(minimumSide: token), density) == 2, "\(density)")
+        }
+    }
+
+    @Test("A one-digit count badge is drawn as tall as its least side at every density, the kit's or its tokens'",
+          arguments: sides)
+    @MainActor
+    func drawnSide(_ sides: SideCase) throws {
+        func height(_ tokens: BadgeTokens) throws -> Int {
+            var theme = Theme.solid
+            theme.density = sides.density
+            // At the smallest text size a line of caption text is shorter than the least side at every density, and
+            // the side never shrinks with the text, so the badge is exactly as tall as its least side.
+            let badge = Badge(count: 7)
+                .componentTokens(\.badge, tokens)
+                .theme(theme)
+                .dynamicTypeSize(.xSmall)
+            return try #require(OffscreenDrawing.image(of: badge, scale: 1)).height
+        }
+        #expect(try height(BadgeTokens()) == Int(sides.standard))
+        #expect(try height(BadgeTokens(minimumSide: 24)) == Int(sides.tokens24))
     }
 }
 

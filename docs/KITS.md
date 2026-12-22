@@ -118,8 +118,6 @@ Open theme work, each with the step that owns it:
 
 - **Hover** colours and pointer effects come with the iPad and Mac pointer work; pressed and focus are already the
   theme's (`Theme.Opacities`, `Theme.Borders.focusTone`).
-- **The next component token**, so no component keeps a size of its own: the badge's least side, as a token of its
-  component in `Theme.Components`.
 
 ## Rules every kit follows
 

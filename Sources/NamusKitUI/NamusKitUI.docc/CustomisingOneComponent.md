@@ -143,7 +143,7 @@ buttons in a toolbar. For that, each component with tokens has a tokens type, wh
 | ``BundlePicker`` | ``BundlePickerTokens`` | Each photo's side, the space between a photo and its plus mark |
 | ``RailSplit`` | ``RailSplitTokens`` | The rail's share of the split's width |
 | ``Shelf`` | ``ShelfTokens`` | How much of the next card shows, as a share of a card's width |
-| ``Badge`` | ``BadgeTokens`` | How much a count badge grows for a moment as its count changes |
+| ``Badge`` | ``BadgeTokens`` | Its least side, and how much a count badge grows for a moment as its count changes |
 
 A value you leave out keeps the theme's, worked out where the component is drawn. Lengths are in points at the
 regular density, as the theme's own sizes are, so the theme's ``Theme/Density`` still scales them, unless its row says

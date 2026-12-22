@@ -242,4 +242,17 @@ struct ComponentTokensTests {
         ))
         #expect(theme.overridden(by: RangeSliderTokens(showsValues: false)).draggingScale == 1.2)
     }
+
+    @Test("A badge's least side merges with its change scale, the nearer layer's winning, named where it differs")
+    func badgeSideMerges() {
+        let theme = Theme.Components(badge: BadgeTokens(minimumSide: 20, changeScale: 1.2))
+        let merged = theme.overridden(by: Theme.Components(badge: BadgeTokens(minimumSide: 24)))
+        #expect(merged.badge == BadgeTokens(minimumSide: 24, changeScale: 1.2))
+        #expect(theme.badge.overridden(by: BadgeTokens(changeScale: 1.3)) == BadgeTokens(
+            minimumSide: 20,
+            changeScale: 1.3
+        ))
+        #expect(merged.names(differingFrom: theme) == ["badge"])
+        #expect(Theme.Components(badge: BadgeTokens(minimumSide: 24)).overriddenNames == ["badge"])
+    }
 }

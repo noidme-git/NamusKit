@@ -2,8 +2,9 @@ import SwiftUI
 
 extension View {
     /// Draws this view as a badge is drawn: its words in the caption style, in the tone's colour for content on its
-    /// fill, padded on that fill in the theme's small-control shape, at least ``BadgeMetrics``' side, and wrapping at
-    /// the accessibility text sizes. Muted, it's drawn in neutral colours, as where `badgeProminence` is decreased.
+    /// fill, padded on that fill in the theme's small-control shape, at least the badge tokens' least side
+    /// (``BadgeTokens/minimumSide``), and wrapping at the accessibility text sizes. Muted, it's drawn in neutral
+    /// colours, as where `badgeProminence` is decreased.
     ///
     /// ``Badge`` draws through it, and so does a mark drawn as a badge with more than a badge holds, such as
     /// ``RatingIndicator``'s pill, a number and a symbol: one look for every badge.
@@ -22,7 +23,7 @@ private struct BadgeChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         let palette = theme.palette
-        let minimumSide = BadgeMetrics.minimumSide(density: theme.density, textScale: textScale)
+        let minimumSide = BadgeMetrics.minimumSide(theme.components.badge, density: theme.density, textScale: textScale)
         content
             .textLook(.markLabel)
             .lineLimit(theme.labelLineLimit)
