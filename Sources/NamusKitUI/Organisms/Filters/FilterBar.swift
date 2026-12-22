@@ -7,10 +7,10 @@ import SwiftUI
 /// It reads the app's ``FilterSelection`` against its ``FilterFacet``s, in the order of the facets: each option chosen
 /// is a ``FilterToken`` titled by the option, in the order of its facet's options, and each other facet with a choice,
 /// such as a price range or "Pay on delivery", is one token titled by the facet. Removing a token clears its option
-/// or its facet; "Clear all" clears every one. The filters button carries a ``Badge`` with how many facets apply; a
-/// tap on the badge is the button's. The tokens scroll sideways on one line from the leading edge, so they mirror in
-/// right-to-left languages, and the sort menu stays at the trailing end; at the accessibility text sizes it goes under
-/// the tokens, so they keep the bar's width.
+/// or its facet; "Clear all" clears every one. The filters button carries a ``Badge`` with how many facets apply, as an
+/// ``IconButton`` carries a count; a tap on the badge is the button's. The tokens scroll sideways on one line from the
+/// leading edge, so they mirror in right-to-left languages, and the sort menu stays at the trailing end; at the
+/// accessibility text sizes it goes under the tokens, so they keep the bar's width.
 ///
 /// ```swift
 /// FilterBar(selection: $filters, facets: facets) {
@@ -34,7 +34,7 @@ import SwiftUI
 /// Don't use it to choose filters: that's the app's filters sheet, built of ``ChipGroup``s, ``ChoiceGroup``s and
 /// ``RangeSlider``s.
 ///
-/// - Made of: an ``IconButton`` with a ``Badge``, a ``FilterToken`` for each filter in a sideways scroll, a `Button` in
+/// - Made of: an ``IconButton`` with its count, a ``FilterToken`` for each filter in a sideways scroll, a `Button` in
 ///   ``TextButtonStyle``, and the app's sort menu, such as a ``SortMenu``, on the bar `surface(_:)`.
 /// - Used by: an app's search and results screens.
 public struct FilterBar<Sort: View>: View {
@@ -74,18 +74,13 @@ public struct FilterBar<Sort: View>: View {
         line {
             HStack(spacing: metrics.spacing) {
                 IconButton(
-                    Text(KitWords.filters),
+                    title: Text(KitWords.filters),
                     systemImage: FilterBarLook.filtersSymbol,
-                    style: .secondary
+                    style: .secondary,
+                    role: nil,
+                    badge: FilterBarLook.badge(applied: applied)
                 ) {
                     FilterBarLook.showFilters(events: FilterBarEvents(log: log), onShowFilters: onShowFilters)
-                }
-                .viewAccessibility(FilterBarLook.filtersAccessibility(applied: applied))
-                .overlay(alignment: .topTrailing) {
-                    // A mark on the button, never a target of its own: a tap on it is the button's.
-                    Badge(count: applied)
-                        .viewAccessibility(.hidden)
-                        .allowsHitTesting(false)
                 }
                 ScrollView(.horizontal) {
                     HStack(spacing: metrics.spacing) {
@@ -178,9 +173,14 @@ enum FilterBarLook {
         )
     }
 
-    /// What VoiceOver hears of the filters button besides its name: how many apply, where any do.
+    /// The filters button's count: how many filters apply, which VoiceOver reads as "3 applied".
+    static func badge(applied: Int) -> IconButtonBadge {
+        IconButtonBadge(count: applied, spoken: .kit(appliedWords(applied)))
+    }
+
+    /// What VoiceOver hears of the filters button: "Filters", then how many apply, where any do.
     static func filtersAccessibility(applied: Int) -> ViewAccessibility {
-        ViewAccessibility(value: applied > 0 ? .kit(appliedWords(applied)) : nil)
+        IconButton.accessibility(title: Text(KitWords.filters), badge: badge(applied: applied))
     }
 
     /// The tokens for what `selection` chooses among `facets`, in the order of `facets`: for a facet of options, each

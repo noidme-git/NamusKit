@@ -63,6 +63,7 @@ extension LogCoverageTests {
         case timestampLine, callHeader, participantTile
         case scaleIndicator
         case textButtonStyle
+        case buttonLoading
         case liveProgressTemplate
 
         /// Why it writes nothing.
@@ -188,6 +189,9 @@ extension LogCoverageTests {
             case .textButtonStyle:
                 "TextButtonStyle only draws a button as its words in a tone; the action the app or the owning "
                     + "component gives the button writes the tap."
+            case .buttonLoading:
+                "buttonLoading(_:) only shows that the app is working on a button's action; the action writes what it "
+                    + "does."
             case .liveProgressTemplate:
                 "LiveProgressTemplate only draws the steps and the arrival its activity's state holds; the app writes "
                     + "its updates, and its step bar the change of step."
@@ -235,6 +239,8 @@ extension LogCoverageTests {
             .silent(.avatar)
         case .badgeCount, .badgeOverflow, .badgeLabel, .badgeMuted, .badgeDiscount:
             .silent(.badge)
+        case .badgeStill:
+            .silent(.badge)
         case .chip, .chipSelected, .chipWithTone, .chipWithCount:
             .silent(.chip)
         case .chipToggle:
@@ -248,6 +254,8 @@ extension LogCoverageTests {
             .silent(.textButtonStyle)
         case .iconButtonBorderless, .iconButtonPrimary, .iconButtonSecondaryDestructive, .iconButtonFloating,
              .iconButtonFloatingDisabled, .iconButtonOverMedia, .iconButtonWithTokens:
+            .writes(.iconButton)
+        case .iconButtonBadge, .iconButtonBadgeOverflow:
             .writes(.iconButton)
         case .listRow, .listRowPlain:
             .silent(.listRow)
@@ -264,6 +272,8 @@ extension LogCoverageTests {
             .silent(.textStyle)
         case .motion:
             .silent(.motion)
+        case .autoplaysWhenVisible:
+            .writes(.autoplay)
         case .haptic:
             .silent(.haptic)
         }

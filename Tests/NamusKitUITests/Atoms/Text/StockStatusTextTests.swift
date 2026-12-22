@@ -9,7 +9,11 @@ struct StockStatusTextTests {
         (.limited(remaining: 0), .outOfStock),
         (.limited(remaining: -2), .outOfStock),
         (.outOfStock, .outOfStock),
-        (.unavailableHere, .unavailableHere)
+        (.unavailableHere, .unavailableHere),
+        (.comingSoon(on: nil), .comingSoon(nil)),
+        (.comingSoon(on: StockStatusTests.day), .comingSoon(StockStatusTests.day)),
+        (.preOrder(shipsOn: nil), .preOrder(nil)),
+        (.preOrder(shipsOn: StockStatusTests.day), .preOrder(StockStatusTests.day))
     ])
     func phrase(status: StockStatus, phrase: StockPhrase) {
         #expect(StockPhrase(status) == phrase)
@@ -24,13 +28,25 @@ struct StockStatusTextTests {
         #expect(StockPhrase.unavailableHere.color(in: palette) == palette.secondaryText)
     }
 
+    @Test("What is still to come takes the quieter text colour, never the warning's: neither is urgent")
+    func stillToComeColours() {
+        let palette = Theme.glass.palette(for: .light)
+        for phrase in [StockPhrase.comingSoon(nil), .comingSoon(StockStatusTests.day), .preOrder(nil)] {
+            #expect(phrase.color(in: palette) == palette.secondaryText, "\(phrase)")
+            #expect(phrase.color(in: palette) != palette.warning.text, "\(phrase)")
+        }
+    }
+
     @Test(
         "Every phrase reads as text in every theme and appearance",
         arguments: Theme.Family.allCases, Appearance.allCases
     )
     func contrast(family: Theme.Family, appearance: Appearance) {
         let check = ContrastCases.Case(palette: family.theme.palette(for: appearance), appearance: appearance, name: "")
-        for phrase in [StockPhrase.inStock, .onlyLeft(2), .outOfStock, .unavailableHere] {
+        let phrases = [
+            StockPhrase.inStock, .onlyLeft(2), .outOfStock, .unavailableHere, .comingSoon(nil), .preOrder(nil)
+        ]
+        for phrase in phrases {
             for surface in check.surfaces {
                 let ratio = phrase.color(in: check.palette).contrastRatio(with: surface)
                 #expect(check.text.isMet(by: ratio), "\(phrase)")

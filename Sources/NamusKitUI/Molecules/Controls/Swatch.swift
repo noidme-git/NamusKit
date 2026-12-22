@@ -32,11 +32,13 @@ import SwiftUI
 /// It only draws, and writes nothing to the log; the picker around it writes the choice.
 ///
 /// - Made of: the theme's square-control shape, with a ring, an edge and a strike in the palette's colours.
-/// - Used by: ``ProductCard``, ``SwatchPicker``, and an app's own colour and pattern marks.
+/// - Used by: ``ProductCard``, ``SwatchPicker`` and its tiles, and an app's own colour and pattern marks.
 public struct Swatch<Face: View>: View {
     private let face: Face
     private let isSelected: Bool
     private let isAvailable: Bool
+    /// The face's side before Dynamic Type, for a tile's larger face; nil for a swatch, sized as a small control.
+    private var tileSide: CGFloat?
 
     /// Creates a swatch that shows `face`, such as a pattern's image, filling the swatch's shape.
     ///
@@ -51,6 +53,13 @@ public struct Swatch<Face: View>: View {
         self.isAvailable = isAvailable
     }
 
+    /// Creates a tile's face: `face` `tileSide` points across before Dynamic Type, in the theme's medium corners rather
+    /// than a small control's shape, with the swatch's ring, edge and strike.
+    init(tileSide: CGFloat, isSelected: Bool, isAvailable: Bool, @ViewBuilder face: () -> Face) {
+        self.init(isSelected: isSelected, isAvailable: isAvailable, face: face)
+        self.tileSide = tileSide
+    }
+
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.displayScale) private var displayScale
@@ -60,14 +69,14 @@ public struct Swatch<Face: View>: View {
     /// The swatch.
     public var body: some View {
         let metrics = SwatchMetrics(
-            baseSide: theme.sizes.controlSide(controlSize),
+            baseSide: tileSide ?? theme.sizes.controlSide(controlSize),
             textScale: textScale,
             borders: theme.borders,
             spacing: theme.spacing,
             displayScale: displayScale
         )
         let look = SwatchLook(isEnabled: isEnabled, in: theme.palette)
-        let shape = theme.corners.squareControl
+        let shape = SwatchLook<Color>.shape(isTile: tileSide != nil, corners: theme.corners)
         let faceShape = shape.inset(by: metrics.ringInset)
         ZStack {
             face
@@ -130,6 +139,12 @@ struct SwatchLook<Value> {
         edge = palette.outline
         strike = palette.secondaryText
         strikeHalo = palette.background
+    }
+
+    /// A swatch's shape with `corners`: a small control's, a circle where controls are capsules; or, for a tile's
+    /// face, the medium corners the theme gives tiles.
+    static func shape(isTile: Bool, corners: Theme.Corners) -> SurfaceShape {
+        isTile ? .roundedRectangle(radius: corners.medium) : corners.squareControl
     }
 }
 

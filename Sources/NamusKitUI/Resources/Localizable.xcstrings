@@ -349,6 +349,35 @@
         }
       }
     },
+    "%@ out of %@" : {
+      "comment" : "VoiceOver's reading of a score shown in a ring, then the most it can be: 4.3 out of 5.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ out of %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@ में से %1$@"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@-இல் %1$@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@కి %1$@"
+          }
+        }
+      }
+    },
     "%@ per %@" : {
       "comment" : "VoiceOver's reading of a unit price: one unit's price, then the unit: 99 rupees per 100 g.",
       "localizations" : {
@@ -408,7 +437,7 @@
       }
     },
     "%@ – %@" : {
-      "comment" : "A range slider's values over its track: lower, a dash, upper: ₹1,000 – ₹5,000.",
+      "comment" : "Two values with a dash between them, lower first: a range slider's values over its track, such as ₹1,000 – ₹5,000; and a price label's range of prices before a size or colour is chosen, such as ₹499 – ₹899.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4885,6 +4914,35 @@
         }
       }
     },
+    "Coming soon" : {
+      "comment" : "A product's stock: it isn't on sale yet, so it can't be ordered now.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coming soon"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "जल्द आ रहा है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "விரைவில் வருகிறது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "త్వరలో వస్తోంది"
+          }
+        }
+      }
+    },
     "Commenting on %@" : {
       "comment" : "VoiceOver's name for the bar above the composer while the person comments on a post or a status: the name of the person who posted it.",
       "localizations" : {
@@ -6364,6 +6422,35 @@
         }
       }
     },
+    "From %@ to %@" : {
+      "comment" : "VoiceOver's reading of a range of prices, lowest first, such as a product's before its size or colour is chosen: From 499 rupees to 899 rupees.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From %@ to %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ से %2$@ तक"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ முதல் %2$@ வரை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ నుండి %2$@ వరకు"
+          }
+        }
+      }
+    },
     "Full" : {
       "comment" : "After the hours of a delivery, pickup or appointment window, which are struck through: no more bookings fit in it.",
       "localizations" : {
@@ -7568,6 +7655,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "మిస్డ్ వాయిస్ కాల్"
+          }
+        }
+      }
+    },
+    "Mixed" : {
+      "comment" : "VoiceOver's value for a checkbox that stands for several values while some are on and some off, such as Select all over a list where only some are chosen.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mixed"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मिश्रित"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கலப்பு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మిశ్రమం"
           }
         }
       }
@@ -9230,6 +9346,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "పిన్ కోడ్"
+          }
+        }
+      }
+    },
+    "Pre-order" : {
+      "comment" : "A product's stock: it isn't out yet, but it can be ordered now, to be sent when it's out.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pre-order"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "प्री-ऑर्डर"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முன்கூட்டிய ஆர்டர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రీ-ఆర్డర్"
           }
         }
       }
@@ -11018,6 +11163,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "భాగస్వామ్యం చేయబడింది"
+          }
+        }
+      }
+    },
+    "Ships %@" : {
+      "comment" : "Under a product's stock, Pre-order: the day it will be sent, already written as the language writes a date, such as Ships 3 Jan, or Ships Sunday, 3 January 2027 where VoiceOver reads it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ships %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ को भेजा जाएगा"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ அன்று அனுப்பப்படும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@న పంపబడుతుంది"
           }
         }
       }

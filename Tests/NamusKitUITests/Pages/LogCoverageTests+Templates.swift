@@ -25,6 +25,8 @@ extension LogCoverageTests {
         case .shareCodeTemplate: .writes(.shareCodeTemplate)
         case .mediaSendTemplate: .writes(.mediaSendTemplate)
         case .placePickerTemplate: .writes(.placePickerTemplate)
+        case .tabbedTemplate: .writes(.tabbedTemplate)
+        case .pagedFeedTemplate: .writes(.pagedFeedTemplate)
         case .sheetTemplate: .writes(.sheetTemplate)
         case .categoryBrowserTemplate: .writes(.categoryBrowserTemplate)
         case .cameraTemplate: .writes(.cameraTemplate)

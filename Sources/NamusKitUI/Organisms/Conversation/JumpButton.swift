@@ -21,7 +21,8 @@ import SwiftUI
 ///
 /// Don't use it to page or to go to the oldest: it goes to the newest only.
 ///
-/// - Made of: an ``IconButton`` in the floating style with a down chevron, and a ``Badge`` with the count.
+/// - Made of: an ``IconButton`` in the floating style with a down chevron, and its count over the middle of its top
+///   edge.
 /// - Used by: an app's conversations and feeds.
 public struct JumpButton: View {
     private let newCount: Int
@@ -43,20 +44,16 @@ public struct JumpButton: View {
     /// The button.
     public var body: some View {
         let tokens = theme.components.jumpButton
-        IconButton(title: Text(JumpButtonLook.name), systemImage: "chevron.down", style: .floating, role: nil) {
+        IconButton(
+            title: Text(JumpButtonLook.name),
+            systemImage: "chevron.down",
+            style: .floating,
+            role: nil,
+            badge: JumpButtonLook.badge(newCount: newCount, tone: tokens.resolvedBadgeTone)
+        ) {
             Self.tap(newCount: newCount, events: JumpButtonEvents(log: log), action: action)
         }
         .controlSize(tokens.resolvedControlSize)
-        .overlay(alignment: .top) {
-            if newCount > 0 {
-                // A mark on the button, never a target of its own: where it covers the button, a tap is the button's.
-                Badge(count: newCount, tone: tokens.resolvedBadgeTone)
-                    .alignmentGuide(.top) { dimensions in dimensions[VerticalAlignment.center] }
-                    .viewAccessibility(.hidden)
-                    .allowsHitTesting(false)
-            }
-        }
-        .viewAccessibility(JumpButtonLook.accessibility(newCount: newCount))
         .motionTransition(.opacity.combined(with: .scale(0.8)))
     }
 
@@ -67,11 +64,17 @@ public struct JumpButton: View {
     }
 }
 
-/// What VoiceOver hears of a jump button: pure value code, which writes nothing to the log.
+/// What VoiceOver hears of a jump button and where its count sits: pure value code, which writes nothing to the log.
 enum JumpButtonLook {
-    /// What VoiceOver adds to the icon button's name, "Scroll to newest": "3 new" when there's a count.
+    /// The count over the middle of the button's top edge, half above it, in `tone`: how many came since, which
+    /// VoiceOver reads as "3 new".
+    static func badge(newCount: Int, tone: Tone) -> IconButtonBadge {
+        IconButtonBadge(count: newCount, tone: tone, placement: .topCentre, spoken: .kit(KitWords.newCount(newCount)))
+    }
+
+    /// What VoiceOver hears of the button: "Scroll to newest", then "3 new" when there's a count, whatever its tone.
     static func accessibility(newCount: Int) -> ViewAccessibility {
-        ViewAccessibility(value: newCount > 0 ? .kit(KitWords.newCount(newCount)) : nil)
+        IconButton.accessibility(title: Text(name), badge: badge(newCount: newCount, tone: .accent))
     }
 
     /// "Scroll to newest".

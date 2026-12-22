@@ -8,6 +8,8 @@ extension LogCoverageTests {
         switch sample {
         case .searchField, .searchFieldWithText, .searchFieldSubmitting:
             .writes(.searchField)
+        case .searchFieldAccessories, .searchFieldAccessoryUnavailable, .searchFieldButton, .searchFieldPrompts:
+            .writes(.searchField)
         case .searchSuggestionRow, .searchSuggestionRowRecent, .searchSuggestionRowCategory:
             .writes(.searchSuggestionRow)
         case .searchSuggestionRowScope, .searchSuggestionRowPhoto:
@@ -99,12 +101,16 @@ extension LogCoverageTests {
         }
         let words = TypedWords(text: appText)
         SearchFieldLook.clear(Binding(get: { words.text }, set: { words.text = $0 }), events: events)
+        SearchFieldLook.tapAccessory(at: 1, events: events) {}
+        SearchFieldLook.open(events: events) {}
         return [
             Written(.debug, "focusChanged isFocused=true"),
             Written(.info, "submitted length=\(appText.count)"),
             Written(.debug, "submitting isSubmitting=true"),
             Written(.debug, "submitting isSubmitting=false"),
-            Written(.info, "cleared")
+            Written(.info, "cleared"),
+            Written(.info, "accessoryTapped index=1"),
+            Written(.info, "opened")
         ]
     }
 

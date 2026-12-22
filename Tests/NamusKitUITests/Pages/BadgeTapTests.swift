@@ -11,11 +11,11 @@ import Testing
 /// parallel, doesn't do. So, as with content transitions, the rule is read where the kit's sources decide it: in the
 /// innermost block that draws each badge, in its code and not its comments or strings.
 struct BadgeTapTests {
-    /// The kit's files that lay a badge over a control, outside the control's label.
+    /// The kit's files that lay a badge over a control, outside the control's label: the icon button's badge, which the
+    /// filter bar's filters button and the jump button's count are, and a swipe action's allowance.
     static let overControls: Set<String> = [
-        "Organisms/Filters/FilterBar.swift",
-        "Organisms/SwipeActionBar+Button.swift",
-        "Organisms/Conversation/JumpButton.swift"
+        "Molecules/IconButton+Badge.swift",
+        "Organisms/SwipeActionBar+Button.swift"
     ]
 
     /// A badge the kit's sources draw: where, and whether the innermost block that draws it passes its taps through.
@@ -44,7 +44,7 @@ struct BadgeTapTests {
     }
 
     /// A badge over a control's corner took the tap and ran nothing: FilterBar's count, a swipe action's allowance and
-    /// the jump button's count.
+    /// the jump button's count, before the first and the last moved onto the icon button's badge.
     @Test("Each badge laid over a control passes taps to the control, and every other badge keeps them for its label")
     func placementsDecide() throws {
         let placements = try Self.placements()

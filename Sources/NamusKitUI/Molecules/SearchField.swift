@@ -29,19 +29,32 @@ import SwiftUI
 /// Use it where the search belongs to part of a screen. For a whole screen's search, use SwiftUI's `searchable`, which
 /// puts the field where the platform expects it.
 ///
+/// Give it the app's buttons, such as a microphone and a camera, as ``Accessory`` values: at most two sit inside its
+/// trailing edge, after the clear button, and move under the field at the accessibility text sizes, so it keeps its
+/// width for the words. One the app can't run now, such as while its permission is denied, is dimmed with the app's
+/// reason. The button form looks like the field and opens the app's search, for a home or results screen's header:
+/// `SearchField("Search products") { isSearching = true }`. Pressed, it dims, and under a keyboard it shows the
+/// theme's focus ring, as every kit control does. Given several prompts, such as the app's suggestions, they take
+/// turns in the empty field, a slow cross-fade apart, and stay on the first while it's focused, under Reduce Motion
+/// and while VoiceOver runs, which reads only the first.
+///
 /// VoiceOver reads the field as a search field, by its prompt, with the words typed as its value; the clear button is
 /// "Clear text", which Voice Control also answers to as "Clear". A turning ring reads "In progress", and VoiceOver
 /// announces "In progress" as the app starts searching, since the ring takes the clear button's place unasked.
+/// Each accessory reads by its name after the field, then the app's reason while it's dimmed. The button form reads
+/// "Search", as a button, with the prompt as its value, then its accessories.
 ///
 /// It writes to the log under "ui.search-field": at debug when it gains or loses focus and when the app starts or
-/// stops searching, and at info when a person submits, with how many characters the search has, or clears it. Never
-/// the words.
+/// stops searching, and at info when a person submits, with how many characters the search has, clears it, taps an
+/// accessory, with its place among them, or opens the search from the button form. Never the words or an
+/// accessory's name.
 ///
 /// Don't use it for a field that isn't a search, such as a name: that's a text field with `fieldSurface`. Don't give it
 /// a prompt that's the only label of something else on the screen: the prompt goes when people type.
 ///
 /// - Made of: a `TextField` laid out as a field, an ``Icon`` before it, and an ``IconButton`` to clear it, or a
-///   `ProgressView` in ``RingProgressViewStyle`` while the app searches.
+///   `ProgressView` in ``RingProgressViewStyle`` while the app searches; the app's accessories as ``IconButton``s
+///   after it; for the button form, a `Button` showing the ``Icon`` and the prompt on the field's surface.
 /// - Used by: ``FindBar``,
 ///   ``OptionSearchList``, ``PeoplePicker``, and an app's filters, pickers and lists that search a part of a
 ///   screen.
@@ -51,6 +64,12 @@ public struct SearchField: View {
     private let isSubmitting: Bool
     private let appFocus: FocusState<Bool>.Binding?
     private let onSubmit: () -> Void
+    /// The app's buttons inside the trailing edge (``Accessory``); none unless an initialiser takes them.
+    var accessories: [Accessory] = []
+    /// What a tap does, for the button form, which opens the app's search; nil for a field people type in.
+    var opensSearch: (() -> Void)?
+    /// The prompts that take turns while the field is empty; nil for one prompt, which the text field shows.
+    var rotation: SearchFieldRotation?
 
     /// Creates a search field prompted by a localized string from the app's main bundle.
     ///
@@ -157,12 +176,25 @@ public struct SearchField: View {
         appFocus ?? $ownFocus
     }
 
-    /// The search field.
+    /// The search field, with the app's accessories, or, for the button form, a button that looks like it.
     public var body: some View {
+        if let opensSearch {
+            SearchFieldButton(prompt: prompt, accessories: accessories, action: opensSearch)
+        } else {
+            VStack(alignment: .leading, spacing: theme.spacing.small) {
+                field
+                SearchFieldAccessories(accessories: accessories, placement: .under)
+            }
+        }
+    }
+
+    /// The field: the magnifying glass, the words, the clear button or the ring, and the accessories after them.
+    @ViewBuilder
+    private var field: some View {
         let tokens = theme.components.searchField
         HStack(spacing: theme.spacing.small) {
             Icon(systemImage: tokens.searchSymbol ?? SearchFieldLook.searchSymbol)
-            TextField(text: text, prompt: prompt) {
+            TextField(text: text, prompt: SearchFieldLook.fieldPrompt(prompt, rotation: rotation)) {
                 prompt
             }
             .textFieldStyle(.plain)
@@ -173,7 +205,15 @@ public struct SearchField: View {
                 SearchFieldLook.submit(text.wrappedValue, events: SearchFieldEvents(log: log), onSubmit: onSubmit)
             }
             .viewAccessibility(SearchFieldLook.fieldAccessibility)
+            .overlay(alignment: .leading) {
+                SearchFieldRotatingPrompt(
+                    rotation: rotation,
+                    isShown: text.wrappedValue.isEmpty,
+                    isFocused: isFocused.wrappedValue
+                )
+            }
             trailing(tokens: tokens)
+            SearchFieldAccessories(accessories: accessories, placement: .inside)
         }
         .fieldLayout(isFocused: isFocused.wrappedValue, isInvalid: false)
         .onChange(of: isFocused.wrappedValue) { _, isFocused in
@@ -286,7 +326,8 @@ enum SearchFieldLook {
 }
 
 /// What a search field writes to the log, under "ui.search-field": its focus, the app searching, a person submitting,
-/// with how many characters, and a person clearing it. Never the words.
+/// with how many characters, clearing it, tapping an accessory, with its place, and opening the search from the button
+/// form. Never the words.
 struct SearchFieldEvents {
     private let log: Log
 
@@ -316,6 +357,16 @@ struct SearchFieldEvents {
     /// A person cleared the words.
     func cleared() {
         log.info("cleared")
+    }
+
+    /// A person tapped the accessory at `index` among the field's.
+    func accessoryTapped(index: Int) {
+        log.info("accessoryTapped index=\(index)")
+    }
+
+    /// A person tapped the button form, which opens the app's search.
+    func opened() {
+        log.info("opened")
     }
 }
 

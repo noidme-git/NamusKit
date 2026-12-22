@@ -68,3 +68,54 @@ struct SelectionMarkAccessibilityTests {
         #expect(!SelectionMark.accessibility.isControl)
     }
 }
+
+/// A mark over several choices while only some are chosen, such as "Select all" over a list: mixed, a dash in the
+/// filled mark.
+struct SelectionMarkMixedTests {
+    @Test("Mixed is a dash in the filled mark, in each style, so it differs from on and from off by shape")
+    func symbols() {
+        #expect(SelectionMarkLook.symbol(.multiple, selection: .mixed) == "minus.square.fill")
+        #expect(SelectionMarkLook.symbol(.single, selection: .mixed) == "minus.circle.fill")
+        for style in SelectionMark.Style.allCases {
+            let symbols = SelectionMark.Selection.allCases.map { SelectionMarkLook.symbol(style, selection: $0) }
+            #expect(Set(symbols).count == SelectionMark.Selection.allCases.count, "\(style)")
+            #expect(SelectionMarkLook.symbol(style, selection: .selected)
+                == SelectionMarkLook.symbol(style, isSelected: true))
+            #expect(SelectionMarkLook.symbol(style, selection: .unselected)
+                == SelectionMarkLook.symbol(style, isSelected: false))
+        }
+    }
+
+    @Test("A mixed mark is filled, as a selected one is, so it takes the accent; a mark made from a Bool is on or off")
+    func filled() {
+        #expect(SelectionMark.Selection.mixed.isFilled)
+        #expect(SelectionMark.Selection.selected.isFilled)
+        #expect(!SelectionMark.Selection.unselected.isFilled)
+        #expect(SelectionMark.Selection(isSelected: true) == .selected)
+        #expect(SelectionMark.Selection(isSelected: false) == .unselected)
+    }
+
+    @Test("Drawn, a mixed mark is in the accent, and its dash differs from the check")
+    @MainActor
+    func drawn() throws {
+        let accent = Theme.solid.palette(for: .light).accent.text
+        func accentPixels(_ selection: SelectionMark.Selection) throws -> Int {
+            let mark = SelectionMark(selection, style: .multiple)
+                .padding(4)
+                .theme(.solid)
+                .environment(\.colorScheme, .light)
+            let pixels = try #require(OffscreenDrawing.image(of: mark, scale: 2).flatMap(Pixels.init))
+            return pixels.count(of: accent, inColumns: 0..<pixels.width)
+        }
+        let mixed = try accentPixels(.mixed)
+        #expect(mixed > 0)
+        #expect(mixed != (try accentPixels(.selected)), "a dash, not a check")
+        #expect(try accentPixels(.unselected) == 0)
+    }
+
+    /// SelectionMark wrote the rule out by itself, as the organisms branches edited it, until they merged.
+    @Test("It swaps its symbols through the theme's motion, which fades them where motion is reduced")
+    func swapsThroughTheOwner() throws {
+        #expect(try ContentTransitionSources.swapsThroughTheOwner("Atoms/Marks/SelectionMark.swift"))
+    }
+}

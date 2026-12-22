@@ -43,7 +43,40 @@ extension View {
     ///   - allowed: The corners the view may rest in: all four by default.
     ///   - corner: The corner the view rests in, which a drag or a named action changes.
     public func snapsToCorners(allowed: ScreenCorner.Set = .all, corner: Binding<ScreenCorner>) -> some View {
-        modifier(SnapsToCornersModifier(allowed: allowed, corner: corner, isFloating: true))
+        modifier(SnapsToCornersModifier(rest: .corner(corner, allowed: allowed), isFloating: true))
+    }
+
+    /// Floats this small view over the space it's given, as `snapsToCorners(allowed:corner:)` does, but lets people
+    /// leave it anywhere: let go, and it rests where it was dropped rather than in the nearest corner, such as a
+    /// control people move off what they're reading.
+    ///
+    /// `position` is where it rests, as a share of the room it may move in: across from the leading edge, 0, to the
+    /// trailing edge, 1, and down from the top, 0, to the bottom, 1. The room is the space it's given, less the theme's
+    /// medium spacing on every side, so lay it out as `snapsToCorners(allowed:corner:)` says and it stays clear of the
+    /// bars and the Home indicator. A share keeps its place as the space changes, so when the screen turns the view
+    /// rests at the same share of the new room, still inside it; a share past either end rests at that end.
+    ///
+    /// ```swift
+    /// @State private var position = UnitPoint.bottomTrailing
+    ///
+    /// ZStack {
+    ///     content
+    ///     FloatingControl()
+    ///         .snapsToCorners(free: $position)
+    /// }
+    /// ```
+    ///
+    /// It moves as far as the finger moves, and rests where it's let go, kept inside the room in the theme's motion.
+    /// Each new resting place plays the theme's selection haptic. VoiceOver, Voice Control and Full Keyboard Access
+    /// offer "Move to top left" and the other corners, named as the screen shows them, all four unless it rests in
+    /// one. It writes nothing to the log; the view that owns `position` writes where it went.
+    ///
+    /// - Parameter position: Where the view rests, as a share of its room from the leading and the top edges; a drop or
+    ///   a named move changes it.
+    /// - Made of: a drag, the area's size, and the theme's spacing, motion and selection haptic.
+    /// - Used by: an app's floating controls that people may move anywhere.
+    public func snapsToCorners(free position: Binding<UnitPoint>) -> some View {
+        modifier(SnapsToCornersModifier(rest: .free(position), isFloating: true))
     }
 
     /// Floats this view in a corner as `snapsToCorners(allowed:corner:)` does while `isFloating`; otherwise it fills
@@ -51,56 +84,60 @@ extension View {
     /// several people. Whether it floats changes only values, so the view keeps its identity, and its state, as it
     /// starts and stops floating, and moves between its corner and its place in the theme's motion around it.
     func snapsToCorners(allowed: ScreenCorner.Set, corner: Binding<ScreenCorner>, isFloating: Bool) -> some View {
-        modifier(SnapsToCornersModifier(allowed: allowed, corner: corner, isFloating: isFloating))
+        modifier(SnapsToCornersModifier(rest: .corner(corner, allowed: allowed), isFloating: isFloating))
     }
 }
 
 /// The resting place, the drag, the settling, and the named moves, while the view floats; while it doesn't, the same
 /// modifiers with values that leave it in place.
 private struct SnapsToCornersModifier: ViewModifier {
-    let allowed: ScreenCorner.Set
-    @Binding var corner: ScreenCorner
+    let rest: CornerSnap.Rest
     let isFloating: Bool
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.layoutDirection) private var layoutDirection
-    @Namespace private var space
     @State private var translation = CGSize.zero
     @State private var area = CGSize.zero
-    @State private var frame = CGRect.zero
+    /// The view's own size; where it rests comes from the layout, as a frame measured here moves with the drag.
+    @State private var size = CGSize.zero
     @GestureState private var isDragging = false
 
     func body(content: Content) -> some View {
-        let resting = CornerSnap.resting(corner, allowed: allowed)
+        let spot = rest.spot
         let accessibility = isFloating
-            ? CornerSnap.accessibility(resting: resting, allowed: allowed, layoutDirection: layoutDirection)
+            ? CornerSnap.accessibility(
+                resting: rest.corner,
+                allowed: rest.allowed,
+                layoutDirection: layoutDirection
+            )
             : CornerSnap.inPlaceAccessibility
-        let space = space
-        content
-            .viewAccessibility(accessibility) { (corner: ScreenCorner) in
-                withAnimation(theme.motion.animation(.standard)) { self.corner = corner }
-            }
-            .onGeometryChange(for: CGRect.self) { proxy in
-                proxy.frame(in: .named(space))
-            } action: { frame in
-                self.frame = frame
-            }
-            .offset(isFloating ? CornerSnap.offset(translation: translation, layoutDirection: layoutDirection) : .zero)
-            .gesture(drag, including: isFloating ? .all : .subviews)
-            .padding(isFloating ? theme.spacing.medium : 0)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isFloating ? resting.alignment : .center)
-            .onGeometryChange(for: CGSize.self) { proxy in
-                proxy.size
-            } action: { size in
-                area = size
-            }
-            .coordinateSpace(.named(space))
-            .haptic(.selection, trigger: resting)
-            .onChange(of: isDragging) { _, isDragging in
-                // A drag the system cancelled ends without `onEnded`: the view settles back where it rested.
-                guard !isDragging, translation != .zero else { return }
-                withAnimation(theme.motion.animation(.standard)) { translation = .zero }
-            }
+        CornerSnap.Placement(spot: isFloating ? spot : .center) {
+            content
+                .viewAccessibility(accessibility) { (corner: ScreenCorner) in
+                    withAnimation(theme.motion.animation(.standard)) { rest.move(to: corner) }
+                }
+                .onGeometryChange(for: CGSize.self) { proxy in
+                    proxy.size
+                } action: { size in
+                    self.size = size
+                }
+                .offset(
+                    isFloating ? CornerSnap.offset(translation: translation, layoutDirection: layoutDirection) : .zero
+                )
+                .gesture(drag, including: isFloating ? .all : .subviews)
+                .padding(isFloating ? theme.spacing.medium : 0)
+        }
+        .onGeometryChange(for: CGSize.self) { proxy in
+            proxy.size
+        } action: { size in
+            area = size
+        }
+        .haptic(.selection, trigger: spot)
+        .onChange(of: isDragging) { _, isDragging in
+            // A drag the system cancelled ends without `onEnded`: the view settles back where it rested.
+            guard !isDragging, translation != .zero else { return }
+            withAnimation(theme.motion.animation(.standard)) { translation = .zero }
+        }
     }
 
     private var drag: some Gesture {
@@ -110,19 +147,14 @@ private struct SnapsToCornersModifier: ViewModifier {
                 translation = value.translation
             }
             .onEnded { value in
-                let heading = CGPoint(
-                    x: frame.midX + value.predictedEndTranslation.width,
-                    y: frame.midY + value.predictedEndTranslation.height
-                )
                 let layout = CornerSnap.Layout(
-                    size: frame.size,
+                    size: size,
                     area: area,
                     inset: theme.spacing.medium,
                     layoutDirection: layoutDirection
                 )
-                let next = layout.nearest(to: heading, allowed: allowed)
                 withAnimation(theme.motion.animation(.standard)) {
-                    corner = next ?? corner
+                    rest.settle(in: layout, translation: value.translation, heading: value.predictedEndTranslation)
                     translation = .zero
                 }
             }
@@ -148,8 +180,8 @@ enum CornerSnap {
         )
     }
 
-    /// A floating view in its area, measured as the screen shows them: where it rests in each corner, and which
-    /// corner a drag heads for.
+    /// A floating view in its area, measured as the screen shows them: where it rests at each spot, which corner a
+    /// drag heads for, and the spot a drop leaves it at.
     struct Layout: Equatable {
         /// The floating view's size.
         var size: CGSize
@@ -160,13 +192,32 @@ enum CornerSnap {
         /// The layout direction, which says which side is leading.
         var layoutDirection: LayoutDirection
 
+        /// The room the view's leading top corner may move in: the area less the inset on every side, and less the
+        /// view.
+        private var room: CGSize {
+            CGSize(width: area.width - 2 * inset - size.width, height: area.height - 2 * inset - size.height)
+        }
+
         /// Where the view's centre rests in `corner`.
         func restingCentre(_ corner: ScreenCorner) -> CGPoint {
-            CGPoint(
-                x: corner.isOnLeft(in: layoutDirection)
-                    ? inset + size.width / 2
-                    : area.width - inset - size.width / 2,
-                y: corner.isTop ? inset + size.height / 2 : area.height - inset - size.height / 2
+            restingCentre(at: corner.spot)
+        }
+
+        /// Where the view's centre rests at `spot`, its share of the room from the leading and the top edges.
+        func restingCentre(at spot: UnitPoint) -> CGPoint {
+            let fromLeading = inset + spot.x * room.width + size.width / 2
+            return CGPoint(
+                x: layoutDirection == .rightToLeft ? area.width - fromLeading : fromLeading,
+                y: inset + spot.y * room.height + size.height / 2
+            )
+        }
+
+        /// The spot a view whose centre is let go at `point` rests at: as near it as the room allows.
+        func spot(droppedAt point: CGPoint) -> UnitPoint {
+            let fromLeading = layoutDirection == .rightToLeft ? area.width - point.x : point.x
+            return UnitPoint(
+                x: Self.share(fromLeading - inset - size.width / 2, of: room.width),
+                y: Self.share(point.y - inset - size.height / 2, of: room.height)
             )
         }
 
@@ -178,12 +229,17 @@ enum CornerSnap {
             }
             return allowed.corners.min { distance($0) < distance($1) }
         }
+
+        /// `distance`'s share of `room`, from 0 to 1; 0 where there's no room.
+        private static func share(_ distance: CGFloat, of room: CGFloat) -> CGFloat {
+            room > 0 ? min(max(distance / room, 0), 1) : 0
+        }
     }
 
-    /// The moves offered in place of the drag: one to each allowed corner but the one it rests in, named as the
-    /// screen shows it; the view keeps its own label, and takes taps over the minimum area.
+    /// The moves offered in place of the drag: one to each allowed corner but the one it rests in, if any, named as
+    /// the screen shows it; the view keeps its own label, and takes taps over the minimum area.
     static func accessibility(
-        resting: ScreenCorner,
+        resting: ScreenCorner?,
         allowed: ScreenCorner.Set,
         layoutDirection: LayoutDirection
     ) -> ViewAccessibility {

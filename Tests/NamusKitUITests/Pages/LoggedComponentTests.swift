@@ -30,6 +30,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case verificationBadge
     /// `concealed(_:label:)`: content hidden and shown.
     case concealed
+    /// `autoplaysWhenVisible(_:)`: each change in whether a video may play by itself, and why not.
+    case autoplay
     /// ``SymbolToggleStyle``: a symbol turned on or off.
     case symbolToggle
     /// ``QRCodeImage``: how drawing a code went.
@@ -113,6 +115,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case pollOptionRow
     /// ``SuggestionChips``: how many show, and the one chosen.
     case suggestionChips
+    /// ``TabStrip``: the tab chosen.
+    case tabStrip
     /// ``HoldToConfirmButton``: a hold begun or let go early, and the action confirmed.
     case holdToConfirmButton
     /// ``QuotaMeter``: the band of the allowance it shows, and none left.
@@ -373,6 +377,11 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     /// ``PlacePickerTemplate``: its phase as it appears and goes, each place chosen, by its list, each live length
     /// chosen, and each recentre.
     case placePickerTemplate
+    /// ``TabbedTemplate``: its phase as it appears and goes, and its header folding and its held bar coming in.
+    case tabbedTemplate
+    /// ``PagedFeedTemplate``: its phase as it appears and goes, each page it settles on, its pinned sheet opened, and
+    /// the sound turned off or on.
+    case pagedFeedTemplate
     /// ``SheetTemplate``: the detent it opens at as it shows, and how it closed as it goes.
     case sheetTemplate
     /// ``CategoryBrowserTemplate``: its phase, loaded or offline, as it appears and goes.
@@ -401,6 +410,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .countdown: CountdownEvents.category
         case .verificationBadge: VerificationBadgeEvents.category
         case .concealed: ConcealedEvents.category
+        case .autoplay: AutoplayEvents.category
         case .symbolToggle: SymbolToggle.category
         case .qrCode: QRCodeEvents.category
         case .selectionMarkToggle: SelectionMarkToggle.category
@@ -442,6 +452,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .numberPad: NumberPadEvents.category
         case .pollOptionRow: PollOptionRowEvents.category
         case .suggestionChips: SuggestionChipsEvents.category
+        case .tabStrip: TabStripEvents.category
         case .holdToConfirmButton: HoldToConfirmButtonEvents.category
         case .quotaMeter: QuotaMeterEvents.category
         case .inlineNotice: InlineNoticeEvents.category
@@ -558,6 +569,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .shareCodeTemplate: ShareCodeTemplateEvents.category
         case .mediaSendTemplate: MediaSendTemplateEvents.category
         case .placePickerTemplate: PlacePickerTemplateEvents.category
+        case .tabbedTemplate: TabbedTemplateEvents.category
+        case .pagedFeedTemplate: PagedFeedTemplateEvents.category
         case .sheetTemplate: SheetTemplateEvents.category
         case .categoryBrowserTemplate: CategoryBrowserTemplateEvents.category
         case .cameraTemplate: CameraTemplateEvents.category

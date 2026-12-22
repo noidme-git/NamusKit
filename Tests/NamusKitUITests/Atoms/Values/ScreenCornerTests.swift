@@ -16,13 +16,13 @@ struct ScreenCornerTests {
         #expect(ScreenCorner.Set.trailing.corners == [.topTrailing, .bottomTrailing])
     }
 
-    @Test("A corner is top or bottom and leading or trailing, aligned as SwiftUI's alignments are")
+    @Test("A corner is top or bottom and leading or trailing, at the spot SwiftUI's unit point of that name is")
     func parts() {
         for corner in ScreenCorner.allCases {
             #expect(ScreenCorner(isTop: corner.isTop, isLeading: corner.isLeading) == corner)
         }
-        #expect(ScreenCorner.topLeading.alignment == .topLeading)
-        #expect(ScreenCorner.bottomTrailing.alignment == .bottomTrailing)
+        #expect(ScreenCorner.topLeading.spot == .topLeading)
+        #expect(ScreenCorner.bottomTrailing.spot == .bottomTrailing)
     }
 
     @Test("The leading corners are on the left in left-to-right languages, and on the right in right-to-left ones")

@@ -39,9 +39,11 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// - States: on sale, sponsored, highlighted, few left, out of stock or not sold here, with a delivery promise and
-///   notes, saved, in the cart, with how many and at the most, the cart updating, with the app's control or menu
-///   items. While products load, draw cards for placeholder products with `skeleton(_:)`.
+/// - States: on sale, sponsored, highlighted, few left, out of stock or not sold here, pre-order (bought as one in
+///   stock is, the day it ships under its words where the app knows it), coming soon (not on sale yet, its day under
+///   its words where the app knows it: no plus), with a delivery promise and notes, saved, in the cart, with how many
+///   and at the most, the cart updating, with the app's control or menu items. While products load, draw cards for
+///   placeholder products with `skeleton(_:)`.
 /// - Interactions: a tap opens it; the heart saves it; the plus adds it; the stepper adds one, takes one away or
 ///   takes it out of the cart; the menu does any of those, explains a sponsored one, or runs one of the app's items;
 ///   VoiceOver's "Try Again" loads a photo that failed.

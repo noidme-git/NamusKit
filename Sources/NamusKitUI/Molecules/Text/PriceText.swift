@@ -21,7 +21,8 @@ import SwiftUI
 ///
 /// - Made of: `Text` in the price or title role, and the unit price in the secondary role.
 /// - Used by: ``OriginalPriceText``'s format, ``PriceLabel``, ``DeliveryPromiseLine``'s fees, ``CartRow``'s extras,
-///   ``BidPanel``'s highest bid, ``BidHistoryList``'s bids, and an app's prices.
+///   ``BidPanel``'s highest bid, ``BidHistoryList``'s bids,
+///   ``SwatchPicker``'s tiles, and an app's prices.
 public struct PriceText: View {
     /// How much a price stands out.
     public enum Emphasis: Sendable, Hashable, CaseIterable {
@@ -71,6 +72,7 @@ public struct PriceText: View {
     private let emphasis: Emphasis
     private let unitPrice: UnitPrice?
     private let zero: Zero
+    private var amountTone: Tone?
 
     /// Creates the text of a price.
     ///
@@ -84,6 +86,13 @@ public struct PriceText: View {
         self.emphasis = emphasis
         self.unitPrice = unitPrice
         self.zero = zero
+    }
+
+    /// Creates the text of a price whose amount is drawn in `amountTone`'s text colour, as a price label draws a deal;
+    /// in its role's colour where `amountTone` is nil.
+    init(_ price: Price, emphasis: Emphasis, unitPrice: UnitPrice?, zero: Zero, amountTone: Tone?) {
+        self.init(price, emphasis: emphasis, unitPrice: unitPrice, zero: zero)
+        self.amountTone = amountTone
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -118,7 +127,7 @@ public struct PriceText: View {
             let shown = PriceFormat.shownAmount(of: price)
             Text(shown, format: PriceFormat.shownStyle(for: price))
                 .monospacedDigit()
-                .textRole(emphasis.role)
+                .textLook(TextLook(emphasis.role, coloring: amountTone.map { .tone($0) }))
                 .viewAccessibility(PriceFormat.amountAccessibility(price))
         }
     }
@@ -207,6 +216,29 @@ enum PriceFormat {
         return table
     }()
 
+    /// "₹499 – ₹899": a range of prices as it's shown, `lowest` first, each written as ``shownStyle(for:)`` writes an
+    /// amount, and a zero as the amount, never "Free": a range's lowest end costs something too.
+    static func rangeText(from lowest: Price, to highest: Price) -> Text {
+        KitWords.range(
+            Text(shownAmount(of: lowest), format: shownStyle(for: lowest)),
+            Text(shownAmount(of: highest), format: shownStyle(for: highest))
+        )
+    }
+
+    /// What VoiceOver hears of a range of prices: "From 499 Indian rupees to 899 Indian rupees".
+    static func rangeAccessibility(from lowest: Price, to highest: Price) -> ViewAccessibility {
+        let (low, lowStyle) = (shownAmount(of: lowest), spokenStyle(for: lowest))
+        let (high, highStyle) = (shownAmount(of: highest), spokenStyle(for: highest))
+        return ViewAccessibility(label: .words(.kit(LocalizedStringResource(
+            "From \(low, format: lowStyle) to \(high, format: highStyle)",
+            bundle: #bundle,
+            comment: """
+                VoiceOver's reading of a range of prices, lowest first, such as a product's before its size or colour \
+                is chosen: From 499 rupees to 899 rupees.
+                """
+        ))))
+    }
+
     /// "Free", for an amount of zero.
     static var free: Text {
         Text("Free", bundle: #bundle, comment: "A price of zero: what costs nothing.")
@@ -225,6 +257,11 @@ enum PriceFormat {
     /// is read as it shows.
     static func amountAccessibility(_ price: Price) -> ViewAccessibility {
         ViewAccessibility(label: .words(.formatted(shownAmount(of: price), format: spokenStyle(for: price))))
+    }
+
+    /// `price` as VoiceOver reads it among other words, such as after an option's name: "79,900 Indian rupees".
+    static func spokenAmount(_ price: Price) -> Text {
+        Text(shownAmount(of: price), format: spokenStyle(for: price))
     }
 
     /// What VoiceOver hears of a unit price: the unit's price in words, then the unit: "99 rupees per 100 g".

@@ -20,6 +20,8 @@ enum FormSample: String, CaseIterable {
     case addressForm
     case addressFormErrors
     case reviewComposer
+    case formFieldMenu
+    case formFieldMenuChosen
     case checkedField
 }
 
@@ -34,6 +36,12 @@ struct FormSampleView: View {
     private static let fieldWidth: CGFloat = 340
     /// Two days from Monday, 30 November 2026: a fixed arrival, so the sample draws the same each time.
     static let arrival = Date(timeIntervalSince1970: 1_796_000_000)...Date(timeIntervalSince1970: 1_796_172_800)
+    /// Why an order goes back: the menu field's options.
+    static let returnReasons = [
+        FormField.Option(id: "late", title: Text(verbatim: "Arrived late")),
+        FormField.Option(id: "damaged", title: Text(verbatim: "Arrived damaged")),
+        FormField.Option(id: "wrong", title: Text(verbatim: "Wrong item"))
+    ]
 
     var body: some View {
         // The samples' words are shown as they are, so they never reach the kit's String Catalog.
@@ -113,6 +121,24 @@ struct FormSampleView: View {
         case .reviewComposer:
             ReviewComposerSample()
                 .frame(width: Self.fieldWidth)
+        case .formFieldMenu:
+            FormField(
+                Text(verbatim: "Reason"),
+                selection: .constant(nil),
+                options: Self.returnReasons,
+                placeholder: Text(verbatim: "Select a reason"),
+                error: ValidationMessage(String("Choose a reason"), reason: .missing),
+                isRequired: true
+            )
+            .frame(width: Self.fieldWidth)
+        case .formFieldMenuChosen:
+            FormField(
+                Text(verbatim: "Reason"),
+                selection: .constant("damaged"),
+                options: Self.returnReasons,
+                placeholder: Text(verbatim: "Select a reason")
+            )
+            .frame(width: Self.fieldWidth)
         case .checkedField:
             // A payment ID typed and waiting for the app's check.
             CheckedField(
