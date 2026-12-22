@@ -54,6 +54,27 @@ struct DataWipeTimeLimitTests: DataWipeTesting {
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func aStepsTimeLimitCountsFromWhenTheWipeStartsIt() async {
+        // The step moves the clock on as soon as it starts, as other work does while a timer waits for a thread. A
+        // limit counted from when the timer's task first runs would end a second late, on some runs; so it runs often.
+        for _ in 0..<50 {
+            let clock = ManualClock()
+            let held = Gate()
+            let wipe = DataWipe(steps: [DataWipe.Step("calls", timeLimit: .seconds(2)) {
+                clock.advance(by: .seconds(1))
+                await held.wait()
+            }], journal: InMemoryKeyValueStore(), clock: clock)
+            let running = Task { await wipe.run() }
+            var sleeps = clock.sleeps.makeAsyncIterator()
+            let deadline = await sleeps.next()
+            #expect(deadline?.offset == .seconds(2))
+            clock.advance(by: .seconds(2))
+            #expect(await running.value.failures.first?.error as? CoreError == .timedOut)
+            await held.open()
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func eachStepHasItsOwnTimeLimit() async {
         let clock = ManualClock()
         let first = Gate()
