@@ -52,10 +52,12 @@ struct SafetyMenuTests {
         let events = SafetyMenuEvents(log: log.log)
         var blocked = 0
         let went = await Look.block(events: events) { blocked += 1 }
-        #expect(went)
+        #expect(went == .went)
         #expect(blocked == 1)
         let failed = await Look.block(events: events) { throw FakeSafetyFailure.offline }
-        #expect(!failed)
+        #expect(failed == .failed)
+        let cancelled = await Look.block(events: events) { throw CancellationError() }
+        #expect(cancelled == .cancelled, "the app stopped it: no failure, and nothing written")
         #expect(log.written == [
             Written(.info, "completed action=block"),
             Written(.error, "failed action=block error=FakeSafetyFailure.offline")
@@ -64,30 +66,25 @@ struct SafetyMenuTests {
 
     /// Two confirmed blocks in a row ran the app's block twice, and the doc said the menu waited on it.
     @Test("While the app blocks, Block takes no taps and a second block is ignored; once it ends, Block works again")
-    func oneBlockAtATime() async {
-        let log = ComponentLog()
-        let events = SafetyMenuEvents(log: log.log)
-        let state = HeldValue(SafetyMenuState())
-        #expect(Look.isEnabled(.block, in: state.value))
-        var blocked = 0
-        var again = 0
-        await Look.block(state: state.binding, events: events) {
-            blocked += 1
-            #expect(!Look.isEnabled(.block, in: state.value), "Block takes no taps while it runs")
-            #expect(Look.isEnabled(.report, in: state.value), "Report still does")
-            await Look.block(state: state.binding, events: events) { again += 1 }
-        }
-        #expect(blocked == 1)
-        #expect(again == 0, "a second block while one runs is ignored")
-        #expect(Look.isEnabled(.block, in: state.value), "Block works again once it ends")
-        #expect(!state.value.hasFailed)
-        await Look.block(state: state.binding, events: events) { throw FakeSafetyFailure.offline }
-        #expect(state.value.hasFailed, "a failed block is said in the menu's alert")
-        #expect(Look.isEnabled(.block, in: state.value), "and can be tried again")
-        #expect(log.written == [
-            Written(.info, "completed action=block"),
-            Written(.error, "failed action=block error=FakeSafetyFailure.offline")
-        ])
+    func oneBlockAtATime() {
+        var state = SafetyMenuState()
+        #expect(Look.isEnabled(.block, in: state))
+        let started = state.startBlocking()
+        #expect(started)
+        #expect(!Look.isEnabled(.block, in: state), "Block takes no taps while it runs")
+        #expect(Look.isEnabled(.report, in: state), "Report still does")
+        let again = state.startBlocking()
+        #expect(!again, "a second block while one runs is ignored")
+        state.endBlocking(.went)
+        #expect(Look.isEnabled(.block, in: state), "Block works again once it ends")
+        #expect(!state.hasFailed)
+        _ = state.startBlocking()
+        state.endBlocking(.cancelled)
+        #expect(!state.hasFailed, "a block the app cancelled is no failure")
+        _ = state.startBlocking()
+        state.endBlocking(.failed)
+        #expect(state.hasFailed, "a failed block is said in the menu's alert")
+        #expect(Look.isEnabled(.block, in: state), "and can be tried again")
     }
 
     /// The sheet closed while a report was on its way: it was written as cancelled, and a failure then went unsaid,

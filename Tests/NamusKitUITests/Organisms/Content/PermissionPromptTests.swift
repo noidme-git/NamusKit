@@ -82,23 +82,29 @@ struct PermissionPromptTests {
     }
 
     @Test("Its one action sits on the screen's action bar, which waits, reading In progress, while the system asks")
-    func bar() {
+    func bar() async throws {
         let ready = AppliedAccessibilityReading.values(in: Self.prompt(.notDetermined))
         #expect(ready.contains(ActionBarLook.accessibility))
         #expect(!ready.contains(ActionBarLook.buttonAccessibility(isLoading: true)))
-        let asking = PermissionPrompt(
-            title: Text(verbatim: "Take photos"),
-            systemImage: "camera.fill",
-            status: .notDetermined,
-            reasons: EmptyView(),
-            request: {},
-            openSettings: {},
-            isAsking: true
+        let question = LoadGate()
+        let drawn = DrawnAccessibility(
+            PermissionPrompt(Text(verbatim: "Take photos"), systemImage: "camera.fill", status: .notDetermined) {
+                EmptyView()
+            } request: {
+                await question.load()
+            } openSettings: {
+            }
+            .frame(width: 360, height: 640)
         )
-        .frame(width: 360, height: 640)
-        let waiting = AppliedAccessibilityReading.values(in: asking)
-        #expect(waiting.contains(ActionBarLook.buttonAccessibility(isLoading: true)))
+        try drawn.activate()
+        drawn.redraw()
+        #expect(drawn.applied.contains(ActionBarLook.buttonAccessibility(isLoading: true)))
         #expect(AccessibilityWords(ActionBarLook.buttonAccessibility(isLoading: true)).value == "In progress")
+        question.open()
+        await settle()
+        drawn.redraw()
+        #expect(question.finished == 1)
+        #expect(!drawn.applied.contains(ActionBarLook.buttonAccessibility(isLoading: true)), "the system answered")
         let settings = AppliedAccessibilityReading.values(in: Self.prompt(.denied))
         #expect(settings.contains(ActionBarLook.accessibility), "Open Settings on the same bar")
         let allowed = AppliedAccessibilityReading.values(in: Self.prompt(.authorized))

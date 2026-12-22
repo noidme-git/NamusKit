@@ -9,7 +9,8 @@ import SwiftUI
 /// turns on once the person changed something since the form showed, last saved, or the app last set what it holds,
 /// such as once the person's saved preferences arrive, and off again once the app kept it. Where
 /// `save` throws, the bar says "Couldn't do that. Try again.", VoiceOver announces it, and Save stays on to try again.
-/// The form brings no navigation of its own: push it, or put it in a sheet, under the app's own title.
+/// The app's `save` runs to its end even where the form goes first, and the form tells how it went only while it's
+/// there. The form brings no navigation of its own: push it, or put it in a sheet, under the app's own title.
 ///
 /// ```swift
 /// PreferenceForm(facets, selection: $preferences, mustMatch: $musts) {
@@ -69,8 +70,8 @@ public struct PreferenceForm: View {
     @EnvironmentLog private var log
     /// What Save compares with: what the form held when it showed, last saved, or the app last set.
     @State private var baseline = PreferenceFormBaseline()
-    /// Whether the app is saving.
-    @State private var isSaving = false
+    /// The app's save under way, with what the form held as it started, or ended and not yet told; nil while none is.
+    @State private var saving: Task<(ending: AwaitedWork.Ending, state: PreferenceFormState), Never>?
     /// Whether the last save failed.
     @State private var hasFailed = false
 
@@ -111,6 +112,14 @@ public struct PreferenceForm: View {
         .onChange(of: current, initial: true) { _, state in
             baseline.hold(state)
         }
+        .onOutcome(of: $saving) { saved in
+            ended(saved.ending, saving: saved.state)
+        }
+    }
+
+    /// Whether the app is saving.
+    private var isSaving: Bool {
+        saving != nil
     }
 
     /// The choice, as the facets edit it: each of their edits is the person's.
@@ -137,19 +146,27 @@ public struct PreferenceForm: View {
         }
     }
 
-    /// Saves `state` through the app: the bar waits on it; once kept, Save compares with it; once failed, the bar says
-    /// so and Save stays on.
+    /// Saves `state` through the app, to its end whatever becomes of the form (``AwaitedWork/start(_:)``): the bar
+    /// waits on it.
     private func startSaving(_ state: PreferenceFormState, events: PreferenceFormEvents) {
         guard !isSaving else { return }
-        isSaving = true
         hasFailed = false
-        Task { @MainActor in
-            let outcome = await PreferenceFormLook.save(save, events: events, locale: locale, announcer: announcer)
-            isSaving = false
-            switch outcome {
-            case .saved: baseline.kept(state)
-            case .failed: hasFailed = true
-            }
+        saving = AwaitedWork.start { [save] in
+            (ending: await PreferenceFormLook.save(save, events: events), state: state)
+        }
+    }
+
+    /// The save of `state` ended as `ending`, told while the form is there: once kept, Save compares with it; once
+    /// failed, the bar says so, VoiceOver hears it, and Save stays on.
+    private func ended(_ ending: AwaitedWork.Ending, saving state: PreferenceFormState) {
+        switch ending {
+        case .went:
+            baseline.kept(state)
+        case .failed:
+            hasFailed = true
+            FailureAnnouncement.announce(in: locale, through: announcer)
+        case .cancelled:
+            break
         }
     }
 }

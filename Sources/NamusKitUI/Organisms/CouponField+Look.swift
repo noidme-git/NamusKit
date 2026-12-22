@@ -98,16 +98,14 @@ enum CouponFieldLook {
         return true
     }
 
-    /// Runs the app's `apply` with `code`. Where it throws, writes the failure to `events` and announces it in `locale`
-    /// through `announcer`; a check cancelled because the field went away is neither, however the check reports it
-    /// (``AwaitedWork/wasCancelled(_:)``). Returns whether it failed.
+    /// Runs the app's `apply` with `code`, and whether it failed: where it throws, writes the failure to `events`; a
+    /// check the app cancelled is no failure, and writes nothing, however the check reports it
+    /// (``AwaitedWork/wasCancelled(_:)``). The field tells the outcome once the check ends, while it's there.
     @MainActor
     static func run(
         _ apply: @MainActor (String) async throws -> Void,
         code: String,
-        events: CouponFieldEvents,
-        locale: Locale,
-        announcer: Announcer
+        events: CouponFieldEvents
     ) async -> Bool {
         do {
             try await apply(code)
@@ -115,9 +113,15 @@ enum CouponFieldLook {
         } catch {
             guard !AwaitedWork.wasCancelled(error) else { return false }
             events.applyFailed(error)
-            announcer.announce(failedWords, in: locale)
             return true
         }
+    }
+
+    /// Tells that the app's `apply` threw, as the line under the field says it: "Couldn't apply the code", announced
+    /// in `locale` through `announcer`.
+    @MainActor
+    static func tellFailure(locale: Locale, announcer: Announcer) {
+        announcer.announce(failedWords, in: locale)
     }
 
     /// Tells the outcome `status` says: an applied code is written, and a refused one written at warning with its

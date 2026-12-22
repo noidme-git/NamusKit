@@ -81,19 +81,16 @@ enum RequestActionBarLook {
         return action.tap
     }
 
-    /// Performs `action` through the app's `perform`, and whether it went through: a failure is written to `events`.
+    /// Performs `action` through the app's `perform`, and how it ended: a failure is written to `events`; work the
+    /// app cancelled writes nothing (``AwaitedWork/ending(of:failed:)``).
     @MainActor
     static func run(
         _ action: RequestAction,
         events: RequestActionBarEvents,
         perform: @MainActor (RequestAction) async throws -> Void
-    ) async -> Bool {
-        do {
-            try await perform(action)
-            return true
-        } catch {
+    ) async -> AwaitedWork.Ending {
+        await AwaitedWork.ending { try await perform(action) } failed: { error in
             events.failed(action, error: error)
-            return false
         }
     }
 

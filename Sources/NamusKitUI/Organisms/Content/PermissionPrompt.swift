@@ -22,7 +22,8 @@ import SwiftUI
 /// ```
 ///
 /// - States: not asked yet; said no; part allowed; not allowed on the device; allowed, with no action. While the
-///   system's question is up, Continue shows a spinner and waits for it.
+///   system's question is up, Continue shows a spinner and waits for it; the app's `request` runs to its end even
+///   where the screen goes first.
 /// - Interactions: Continue; Open Settings.
 ///
 /// VoiceOver reads the title as a heading, then the reasons, what the screen says of the status, and the button, with
@@ -127,41 +128,23 @@ public struct PermissionPrompt<Reasons: View>: View {
         request: @escaping @MainActor () async -> Void,
         openSettings: @escaping () -> Void
     ) {
-        self.init(
-            title: title,
-            systemImage: systemImage,
-            status: status,
-            reasons: reasons(),
-            request: request,
-            openSettings: openSettings,
-            isAsking: false
-        )
-    }
-
-    /// The screen titled `title`, as the public initialisers make it, already waiting for the system's question where
-    /// `isAsking`.
-    init(
-        title: Text,
-        systemImage: String,
-        status: PermissionStatus,
-        reasons: Reasons,
-        request: @escaping @MainActor () async -> Void,
-        openSettings: @escaping () -> Void,
-        isAsking: Bool
-    ) {
         self.title = title
         self.systemImage = systemImage
         self.status = status
-        self.reasons = reasons
+        self.reasons = reasons()
         self.request = request
         self.openSettings = openSettings
-        _isAsking = State(initialValue: isAsking)
     }
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
+    /// The app's `request` while the system's question is up, or answered and not yet told; nil while it isn't.
+    @State private var asking: Task<Void, Never>?
+
     /// Whether the system's question is up: Continue shows a spinner and waits until the app's `request` returns.
-    @State private var isAsking: Bool
+    private var isAsking: Bool {
+        asking != nil
+    }
 
     /// The screen.
     public var body: some View {
@@ -191,6 +174,7 @@ public struct PermissionPrompt<Reasons: View>: View {
                 })
             }
         }
+        .onOutcome(of: $asking) { _ in }
         .onAppear {
             PermissionPromptEvents(log: log).shown(status: status)
         }
@@ -199,16 +183,16 @@ public struct PermissionPrompt<Reasons: View>: View {
         }
     }
 
-    /// What the screen's one action does: Continue asks through the app, and the bar waits until the system's
-    /// question is answered; Open Settings runs the app's way there.
+    /// What the screen's one action does: Continue asks through the app, to its end whatever becomes of the screen
+    /// (``AwaitedWork/start(_:)``), and the bar waits until the system's question is answered; Open Settings runs the
+    /// app's way there.
     private func run(_ action: PermissionPromptLook.Action) {
         let events = PermissionPromptEvents(log: log)
         switch action {
         case .ask:
-            isAsking = true
-            Task { @MainActor in
+            guard !isAsking else { return }
+            asking = AwaitedWork.start { [request] in
                 await PermissionPromptLook.ask(events: events, request: request)
-                isAsking = false
             }
         case .openSettings:
             PermissionPromptLook.openSettings(status: status, events: events, openSettings: openSettings)

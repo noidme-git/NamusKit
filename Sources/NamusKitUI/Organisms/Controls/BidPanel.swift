@@ -48,7 +48,8 @@ import SwiftUI
 /// disabled until there's a bid of at least the least next bid, and asks first, with the amount as the question, the
 /// app's words under it where it gives some, the app's words to place, and Cancel; the question goes if the auction
 /// ends while it shows. While the app's `placeBid` runs, the button shows a spinner and waits, and VoiceOver announces
-/// "In progress". Each bid placed plays the theme's success haptic. Each bid the app refuses plays its warning haptic,
+/// "In progress"; it runs to its end even where the panel goes first, and the panel tells how it went only while it's
+/// there. Each bid placed plays the theme's success haptic. Each bid the app refuses plays its warning haptic,
 /// and its reason shows under the field, where VoiceOver says it; a `placeBid` that throws does the same with
 /// "Couldn't do that. Try again.". The reason stays until the person changes their bid or places it again. Once it has
 /// ended, the chips, the field and the button go, and the standing stays on the same bar. At the accessibility text
@@ -139,8 +140,8 @@ struct BidPanelFace: View {
     @FocusState private var isFieldFocused: Bool
     /// The bid the confirmation asks about; nil while it doesn't show.
     @State private var confirming: Price?
-    /// The bid the app's `placeBid` is placing; nil while none is.
-    @State private var placing: Price?
+    /// The app's `placeBid` placing the bid confirmed, or ended and not yet told; nil while none is.
+    @State private var placing: Task<BidPanelLook.Placement, Never>?
     /// What the last placing left under the field, the app's refusal or the kit's words for a failure, until the bid
     /// changes or is placed again.
     @State private var problem: ValidationMessage?
@@ -187,7 +188,9 @@ struct BidPanelFace: View {
                         events: events
                     ) else { return }
                     problem = nil
-                    placing = confirmed
+                    placing = AwaitedWork.start { [placeBid] in
+                        await BidPanelLook.place(confirmed, events: events, placeBid: placeBid)
+                    }
                 } label: {
                     words.placeBid
                 }
@@ -201,16 +204,13 @@ struct BidPanelFace: View {
                     confirmation
                 }
             }
-            .task(id: placing) {
-                guard let placing else { return }
-                let placement = await BidPanelLook.place(placing, events: events, placeBid: placeBid)
+            .onOutcome(of: $placing) { placement in
                 problem = placement.problem
                 switch placement {
                 case .placed: placements += 1
                 case .refused, .failed: problems += 1
                 case .cancelled: break
                 }
-                self.placing = nil
             }
             .haptic(.success, trigger: placements)
             .haptic(.warning, trigger: problems)
