@@ -17,7 +17,7 @@
 # Folders given are taken from where the script is run.
 #
 # Needs macOS with Xcode 27 or later, and python3. It writes nothing outside the output and build folders, and
-# stops if the site names the machine it was built on or publishes an email address (Tools/docs/guard.py).
+# stops if the site names the machine it was built on or publishes an email address (Tools/publish-guard/guard.py).
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -47,8 +47,10 @@ derived=$(absolute "$derived")
 # The commit the site documents, which its landing page names.
 commit=$(git -C "$root" rev-parse --short HEAD)
 
-# The site's own scripts are checked first, so a broken page or guard stops the build before it starts.
-python3 -I -B -m unittest discover --quiet -s "$root/Tools/docs" -p 'test_*.py'
+# The site's own scripts and the guard are checked first, so a broken page or guard stops the build before it starts.
+for scripts in Tools/docs Tools/publish-guard; do
+  python3 -I -B -m unittest discover --quiet -s "$root/$scripts" -p 'test_*.py'
+done
 
 # A folder is emptied only if it's empty or a site this script built: never a folder of anything else.
 marker="$output/.namuskit-site"
@@ -111,8 +113,7 @@ python3 -I -B "$root/Tools/docs/pages.py" --root "$root" --site "$output" --repo
   --manifest "$manifest"
 
 # The site is public: it must say nothing about the machine that built it, and publish no one's email address.
-python3 -I -B "$root/Tools/docs/guard.py" --site "$output" --checkout "$root" --package NamusKit --home "$HOME" \
-  --name "$(hostname -s)" --name "$(hostname)" --name "$(scutil --get ComputerName 2> /dev/null || true)"
+python3 -I -B "$root/Tools/publish-guard/guard.py" site --site "$output" --checkout "$root" --package NamusKit
 
 pages=$(find "$output" -name index.html | wc -l | tr -d ' ')
 images=$(find "$output/gallery" -name '*.png' 2> /dev/null | wc -l | tr -d ' ')

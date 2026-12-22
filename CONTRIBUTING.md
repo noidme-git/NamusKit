@@ -26,6 +26,21 @@ swift test --package-path Tools/namus
 
 The language and its kits, NamusKitLanguage, NamusKitRenderer and NamusKitRendererTesting, are a draft, on hold.
 
+## Commits and pushes
+
+Whatever reaches a public repository stays public, a file that a later commit deletes included. Before each push, git
+runs the publish guard, `Tools/publish-guard`: it reads every commit the push would publish and every file at each of
+them, text or binary, and stops the push if any names your machine: your home folder, the checkout's path or the
+machine's names, such as the path a compiled Python file keeps of its source. Turn it on once in your clone, and every
+worktree of the clone runs it:
+
+```sh
+git config core.hooksPath Tools/publish-guard/hooks
+```
+
+It reads only what the remote doesn't have yet, so a first push to a new remote reads all the history it publishes.
+To read the whole history yourself, run `python3 -I Tools/publish-guard/guard.py push --checkout . -- --all`.
+
 ## Before a release: the release gate
 
 Before a release is tagged, run the release gate. It isn't part of the everyday `swift test`:
@@ -84,12 +99,13 @@ It takes three steps, all with Xcode's own tools and no package plugin:
 
 `Tools/docs/build-site.sh --help` lists its options: `--derived-data` and `--scratch-path` for the build folders, taken
 from where you run it, `--hosting-base-path` for a site served from somewhere other than `/NamusKit/`, and
-`--no-gallery`. It refuses to empty a folder it didn't build. Before building it runs the site scripts' own tests
-(`python3 -I -m unittest discover -s Tools/docs -p 'test_*.py'`), and it stops if a kit's documentation is built but
-`docs/KITS.md` doesn't list it, if the README's list of kits and `docs/KITS.md` name different kits, or if
-`Tools/docs/guard.py` finds that the site names the machine it was built on (a path, its long names, or the checkout
-folder's name in a kit's identifier) or has an email address at a domain not kept for examples (`example.com`,
-`.example`, `.invalid`, `.test`). Clone into a folder of any name.
+`--no-gallery`. It refuses to empty a folder it didn't build. Before building it runs the tests of the site's scripts
+and of the publish guard (`python3 -I -m unittest discover -s Tools/docs -p 'test_*.py'`, and the same for
+`Tools/publish-guard`), and it stops if a kit's documentation is built but `docs/KITS.md` doesn't list it, if the
+README's list of kits and `docs/KITS.md` name different kits, or if the publish guard finds that the site names the
+machine it was built on (a path, in any file, text or binary, its long names, or the checkout folder's name in a kit's
+identifier) or has an email address at a domain not kept for examples (`example.com`, `.example`, `.invalid`,
+`.test`). Clone into a folder of any name.
 
 To look at the site before it's published, serve the folder under the path it's built for:
 

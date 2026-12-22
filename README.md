@@ -289,9 +289,9 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md): how to build and test, the release gate, and how NamusKitNostr is checked
-against another Nostr implementation. To report a vulnerability, follow [SECURITY.md](SECURITY.md) instead of opening an
-issue.
+See [CONTRIBUTING.md](CONTRIBUTING.md): how to build and test, the publish guard every push goes through, the
+release gate, and how NamusKitNostr is checked against another Nostr implementation. To report a vulnerability, follow
+[SECURITY.md](SECURITY.md) instead of opening an issue.
 
 ## Licence
 

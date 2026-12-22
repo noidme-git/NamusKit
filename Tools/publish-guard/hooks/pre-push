@@ -1,0 +1,28 @@
+#!/bin/sh
+# Git's pre-push hook: before a push leaves this machine, Tools/publish-guard/guard.py reads every object it would
+# publish, each commit and each file at every commit, text or binary, and stops the push if any names this machine.
+# Install it once in a clone; every worktree of the clone then runs its own copy:
+#
+#   git config core.hooksPath Tools/publish-guard/hooks
+#
+# Git gives the remote's name, then a line on standard input for each ref pushed: the local ref and its object, then
+# the remote's ref and the object it has now. Nothing the remote already has is read again, by that object or by the
+# remote-tracking refs, so a first push to a new remote reads the whole history it publishes.
+set -eu
+
+remote=$1
+here=$(dirname "$0")
+revisions=""
+while read -r _ local_object _ remote_object; do
+  # A ref deleted, all zeros, publishes nothing.
+  case $local_object in *[!0]*) ;; *) continue ;; esac
+  revisions="$revisions $local_object"
+  case $remote_object in
+    *[!0]*) if git cat-file -e "$remote_object" 2> /dev/null; then revisions="$revisions ^$remote_object"; fi ;;
+  esac
+done
+[ -n "$revisions" ] || exit 0
+
+# shellcheck disable=SC2086 # each object is a word of its own
+exec python3 -I -B "$here/../guard.py" push --checkout "$(git rev-parse --show-toplevel)" -- \
+  $revisions --not --remotes="$remote"
