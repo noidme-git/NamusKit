@@ -231,8 +231,8 @@ public struct Badge: View {
     }
 
     /// The words of ``spokenDiscount(_:)``, for a view that reads a discount badge's words with its own, as an option's
-    /// price line does.
-    static func spokenDiscountWords(_ percent: Int) -> LocalizedStringResource {
+    /// price line does; read from anywhere, as ``discountPercent(_:)`` is.
+    nonisolated static func spokenDiscountWords(_ percent: Int) -> LocalizedStringResource {
         LocalizedStringResource(
             "\(percent) percent off",
             bundle: #bundle,
