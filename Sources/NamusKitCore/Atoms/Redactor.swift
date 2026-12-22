@@ -11,7 +11,9 @@ import Foundation
 /// ``init(keepingSaltIn:key:log:)`` makes one and keeps it for you. An app and its extensions get matching tokens only
 /// from a salt kept in a store they share. Removing the salt makes every identifier's token new.
 ///
-/// A token is six hex digits: short enough to read, and two identifiers in one log rarely share one.
+/// A token is six hex digits, 24 bits: short enough to read, but not unique. In a log with a thousand different
+/// identifiers, two of them share a token about one time in thirty, and past about five thousand it's more likely than
+/// not. So two lines with one token are probably about one identifier, not certainly.
 ///
 /// ```swift
 /// let redactor = Redactor(keepingSaltIn: secrets, key: "log.salt")
