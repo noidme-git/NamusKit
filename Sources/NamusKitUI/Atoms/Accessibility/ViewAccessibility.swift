@@ -30,7 +30,9 @@ import SwiftUI
 ///     action(source)
 /// }
 /// ```
-struct ViewAccessibility: Equatable, Sendable {
+///
+/// Open to the package's other kits with ``hidden``, so their decoration, such as a start-up mark, is skipped here too.
+package struct ViewAccessibility: Equatable, Sendable {
     /// Words VoiceOver reads, kept as what they're made of, so a test can read them in any language.
     enum Words: Equatable, Sendable {
         /// The kit's own words, from its String Catalog, with any values in them written in the reader's locale.
@@ -237,7 +239,7 @@ struct ViewAccessibility: Equatable, Sendable {
     var sortPriority: Double = 0
 
     /// Decoration, or a part the view around it reads: VoiceOver skips it.
-    static let hidden = ViewAccessibility(isHidden: true)
+    package static let hidden = ViewAccessibility(isHidden: true)
 
     /// The label of a control whose label and traits are the system control's own, such as a button in one of the
     /// kit's styles: VoiceOver reads it as the system does, and it takes taps over at least ``HitArea/minimumSize``.
@@ -275,7 +277,7 @@ extension View {
     /// Gives VoiceOver, Voice Control and touch what `accessibility` says: the one place the kit's views apply their
     /// accessibility. For a view that offers no actions of its own; one that does applies it with
     /// `viewAccessibility(_:perform:)`.
-    func viewAccessibility(_ accessibility: ViewAccessibility) -> some View {
+    package func viewAccessibility(_ accessibility: ViewAccessibility) -> some View {
         viewAccessibility(accessibility, configurationLabel: EmptyView())
     }
 
