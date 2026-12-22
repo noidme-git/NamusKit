@@ -74,6 +74,7 @@ public struct MediaMosaic: View {
             }
         }
         .viewAccessibility(MediaMosaicLook.accessibility(items))
+        .holdsControls()
     }
 
     /// The thumbnail of `tile`'s item, with the count of the `hidden` rest over it where there are some.

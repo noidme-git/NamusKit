@@ -133,6 +133,7 @@ public struct TransferOverlay: View {
                     phaseChanged(from: previous, to: phase)
                 }
         }
+        .holdsControls(look.button != nil)
     }
 
     /// The overlay drawn on `backdrop`: over media, as it is by default, or on a card, such as a file's, its spacing
