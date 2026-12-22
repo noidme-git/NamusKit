@@ -92,7 +92,7 @@ public actor EmbeddedTorClient: TorClient {
     deinit {
         let lastOperation = lastOperation
         watcher?.cancel()
-        let state = broadcast.value
+        let state = broadcast.state
         guard state != .off else { return }
         log.notice("Released while \(public: state.name); stopping the engine")
         Task { [engine] in
@@ -103,7 +103,7 @@ public actor EmbeddedTorClient: TorClient {
 
     /// Where the client is now.
     public nonisolated var state: TorState {
-        broadcast.value
+        broadcast.state
     }
 
     /// A stream of the client's state: the state when it's made, then each change, in order.
@@ -339,7 +339,7 @@ public actor EmbeddedTorClient: TorClient {
 
     /// Sets the state, logging a move to another kind of state.
     private func set(_ state: TorState) {
-        if let previous = broadcast.set(state), previous.name != state.name {
+        if let previous = broadcast.publish(state), previous.name != state.name {
             log.debug("Now \(public: state.name)")
         }
     }

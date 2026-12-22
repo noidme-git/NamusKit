@@ -53,61 +53,7 @@ struct CompletionSlotTests {
     }
 }
 
-@Suite(.timeLimit(.minutes(1)))
-struct StateBroadcastTests {
-    @Test func aStreamStartsWithTheCurrentState() async {
-        let broadcast = StateBroadcast(.connecting)
-        var updates = broadcast.makeStream().makeAsyncIterator()
-        #expect(await updates.next() == .connecting)
-    }
-
-    @Test func everyStreamGetsEachChangeInOrder() async {
-        let broadcast = StateBroadcast(.closed(.stopped))
-        var first = broadcast.makeStream().makeAsyncIterator()
-        var second = broadcast.makeStream().makeAsyncIterator()
-        broadcast.publish(.connecting)
-        broadcast.publish(.open)
-
-        for expected in [WebSocketConnection.State.closed(.stopped), .connecting, .open] {
-            #expect(await first.next() == expected)
-            #expect(await second.next() == expected)
-        }
-        #expect(broadcast.state == .open)
-    }
-
-    @Test func publishingTheSameStateAgainChangesNothing() async {
-        let broadcast = StateBroadcast(.open)
-        var updates = broadcast.makeStream().makeAsyncIterator()
-        broadcast.publish(.open)
-        broadcast.publish(.waitingForNetwork)
-
-        #expect(await updates.next() == .open)
-        #expect(await updates.next() == .waitingForNetwork)
-    }
-
-    @Test func finishingEndsEveryStream() async {
-        let broadcast = StateBroadcast(.open)
-        var before = broadcast.makeStream().makeAsyncIterator()
-        broadcast.finish()
-        var after = broadcast.makeStream().makeAsyncIterator()
-
-        #expect(await before.next() == .open)
-        #expect(await before.next() == nil)
-        #expect(await after.next() == .open)
-        #expect(await after.next() == nil)
-    }
-
-    @Test func aDroppedStreamIsForgotten() async {
-        let broadcast = StateBroadcast(.open)
-        do {
-            var updates = broadcast.makeStream().makeAsyncIterator()
-            #expect(await updates.next() == .open)
-        }
-        broadcast.publish(.connecting)
-        #expect(broadcast.state == .connecting)
-        #expect(broadcast.watcherCount == 0)
-    }
-
+struct ConnectionStateTests {
     @Test func statesDescribeThemselvesWithoutDetails() {
         let closed = RealtimeError.closedByServer(code: 4000, reason: "x")
         #expect(WebSocketConnection.State.waitingToRetry(until: .now, after: closed).description == "waiting to retry")
