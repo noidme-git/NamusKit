@@ -190,20 +190,6 @@ struct SettingsTemplateSearch: Hashable, Sendable {
     let rowCount: Int
 }
 
-/// The system's search field over a template, where the app gives what people type; nothing otherwise.
-struct TemplateSearchable: ViewModifier {
-    let text: Binding<String>?
-    let prompt: Text?
-
-    func body(content: Content) -> some View {
-        if let text {
-            content.searchable(text: text, prompt: prompt)
-        } else {
-            content
-        }
-    }
-}
-
 /// A settings page's rules: when people are searching, what the page shows while they do, and what its sections
 /// report. Pure value code, apart from the log it's handed to write to.
 enum SettingsTemplateLook {

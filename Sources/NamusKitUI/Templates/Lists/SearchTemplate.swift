@@ -223,8 +223,8 @@ public struct SearchTemplate<
     }
 
     /// The system's search field over the screen, shown where the app gave no field of the kit's.
-    var systemField: SearchTemplateSystemField {
-        SearchTemplateSystemField(text: text, prompt: prompt, isShown: field == nil)
+    var systemField: TemplateSearchable {
+        TemplateSearchable(text: field == nil ? text : nil, prompt: prompt)
     }
 }
 
@@ -256,21 +256,6 @@ extension SearchTemplate where Scope == Never {
         var screen = self
         screen.field = field
         return screen
-    }
-}
-
-/// The system's search field over the screen, where the template draws no field of the kit's in its place.
-struct SearchTemplateSystemField: ViewModifier {
-    let text: Binding<String>
-    let prompt: Text?
-    let isShown: Bool
-
-    func body(content: Content) -> some View {
-        if isShown {
-            content.searchable(text: text, prompt: prompt)
-        } else {
-            content
-        }
     }
 }
 
