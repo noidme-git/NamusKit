@@ -86,14 +86,11 @@ struct UpdatesPageTests {
         #expect(feed.viewers(of: "c101-0") == nil, "only the person's own updates show who viewed them")
     }
 
-    @Test("Paused holds an update where it was; a move starts the next from the beginning, and plays it on")
-    func paused() throws {
+    @Test("An update held part-way through stays there; a move starts the next from the beginning")
+    func held() throws {
         var feed = UpdatesFeed(.paused, now: Self.now)
         #expect(feed.position == Story.Position(story: "c101", item: 1))
         #expect(feed.progress == 0.4)
-        #expect(feed.isPaused)
-        feed.pause(false)
-        #expect(!feed.isPaused)
         let next = try #require(feed.position?.next(in: feed.viewing))
         feed.show(next)
         #expect(feed.progress == 0)

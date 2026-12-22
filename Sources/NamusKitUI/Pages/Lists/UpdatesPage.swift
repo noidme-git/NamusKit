@@ -12,7 +12,7 @@ enum UpdatesState: PageState {
 }
 
 /// People's updates as the page keeps them: the person's own and everyone else's, which updates the person has seen,
-/// and the viewer's place while it's open. A value the page keeps; every open, move, pause and close goes through it.
+/// and the viewer's place while it's open. A value the page keeps; every open, move and close goes through it.
 ///
 /// The sample plays nothing on its own: an update's progress stays where the state or a move left it, and a person
 /// moves on with a tap. Moving on by itself waits for the owner's word on new motion.
@@ -34,8 +34,6 @@ struct UpdatesFeed: Equatable {
     private(set) var position: Story.Position?
     /// How far the update showing has played, from 0 to 1.
     private(set) var progress = 0.0
-    /// Whether the viewer holds the update showing, as a finger on it or VoiceOver asks.
-    private(set) var isPaused = false
 
     /// The updates in `state`, posted in the hours before `now`.
     init(_ state: UpdatesState, now: Date) {
@@ -77,7 +75,6 @@ struct UpdatesFeed: Equatable {
         case .paused:
             open("c101")
             progress = 0.4
-            isPaused = true
         }
     }
 
@@ -140,17 +137,11 @@ struct UpdatesFeed: Equatable {
         }
     }
 
-    /// Holds the update showing, or plays it on, as the viewer asks.
-    mutating func pause(_ isPaused: Bool) {
-        self.isPaused = isPaused
-    }
-
     /// Closes the viewer.
     mutating func close() {
         position = nil
         viewing = []
         progress = 0
-        isPaused = false
     }
 
     /// Everyone's updates but the person's own, the latest posted first.
@@ -267,8 +258,8 @@ struct UpdatesViewer: View {
             .accessibilityLabel(Text(verbatim: caption))
         } footer: { _ in
             UpdatesViewerFooter(viewers: feed.shownViewers)
-        } onPauseChange: { isPaused in
-            feed.pause(isPaused)
+        } onPauseChange: { _ in
+            // The sample plays nothing on its own, so a hold leaves nothing to stop.
         } onDismiss: {
             feed.close()
         }
