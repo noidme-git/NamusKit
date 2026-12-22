@@ -4,9 +4,9 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// A person's saved lists: the lists, one private and one shared, a price drop shown as a saved cart line whose Move
-/// to Cart moves it to the cart, a product taken out of a list, a list shared with people, nothing saved, what it
-/// writes, and its drawing in both directions.
+/// A person's saved lists: the lists, one private and one shared, a price drop drawn as a saved cart line whose Move to
+/// Cart moves it to the cart, a product taken out of a list, a list shared with people, nothing saved, what it writes,
+/// and its drawing in both directions.
 @MainActor
 struct WishlistPageTests {
     typealias Written = LogCoverageTests.Written
@@ -65,6 +65,22 @@ struct WishlistPageTests {
         #expect(wishlists.cart == ["p13", "p05"])
         wishlists.moveToCart("p13", from: "wishlist")
         #expect(wishlists.cart == ["p13", "p05"], "a product no longer in the list isn't moved again")
+    }
+
+    @Test(
+        "A product whose price dropped draws as a saved cart line, which says its price fell; the others draw as cards",
+        arguments: zip([WishlistState.privateList, .sharedList, .lists], [2, 1, 0])
+    )
+    func priceDropLines(state: WishlistState, lines: Int) {
+        let log = ComponentLog()
+        let applied = AppliedAccessibilityReading.values(
+            in: NavigationStack { WishlistPage(state: state) }
+                .frame(width: PageChecks.width, height: PageChecks.wholeHeight)
+                .log(log.log)
+        )
+        #expect(applied.count { $0 == CartRowLook.wordsAccessibility } == lines, "a cart line's words, one for each")
+        let shown = log.sink.entries.filter { $0.category == CartRowEvents.category }
+        #expect(shown.count { $0.message.hasPrefix("priceChangedShown") } == lines)
     }
 
     @Test("Sharing a list marks it shared and writes how many people, never whom; sharing with no one does nothing")
