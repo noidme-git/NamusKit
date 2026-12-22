@@ -124,7 +124,8 @@ private struct PressResponse: ViewModifier {
 }
 
 /// A button drawn as its words alone, in the tone's text colour by its role and state: the borderless colours every
-/// kit button shares, the theme's focus ring in its small controls' shape, and a press that dims without settling.
+/// kit button shares, a line under the words where the theme marks controls drawn without a shape (Button Shapes), the
+/// theme's focus ring in its small controls' shape, and a press that dims without settling.
 struct TextButtonChrome: View {
     let configuration: ButtonStyleConfiguration
     let tone: Tone
@@ -139,6 +140,7 @@ struct TextButtonChrome: View {
         configuration.label
             .textLook(.controlLabel(.subheadline))
             .foregroundStyle(colors.label)
+            .underline(theme.borders.marksBorderlessControls)
             .fixedSize(horizontal: false, vertical: true)
             .focusRing(isFocused: isFocused, in: theme.corners.smallControl)
             .viewAccessibility(ButtonChromeLook.labelAccessibility)
@@ -148,22 +150,23 @@ struct TextButtonChrome: View {
 
 extension View {
     /// The theme's edge for a control drawn in solid colours, in `shape`: the palette's control outline at the
-    /// theme's width for anything people act on, or none; none at all when `isShown` is `false`, as for a borderless
-    /// control, which has no shape to outline.
-    func controlEdge(in shape: some InsettableShape, isShown: Bool = true) -> some View {
-        modifier(ControlEdgeModifier(shape: shape, isShown: isShown))
+    /// theme's width for anything people act on, or none. A borderless control, which shows no shape, takes it only
+    /// where the theme marks controls drawn without a shape, as it does with Button Shapes on.
+    func controlEdge(in shape: some InsettableShape, isBorderless: Bool = false) -> some View {
+        modifier(ControlEdgeModifier(shape: shape, isBorderless: isBorderless))
     }
 }
 
 private struct ControlEdgeModifier<Outline: InsettableShape>: ViewModifier {
     let shape: Outline
-    let isShown: Bool
+    let isBorderless: Bool
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.displayScale) private var displayScale
 
     func body(content: Content) -> some View {
-        let width = isShown ? theme.borders.interactive : .none
+        let borders = theme.borders
+        let width = isBorderless && !borders.marksBorderlessControls ? .none : borders.interactive
         content.overlay(
             shape.strokeBorder(
                 width == .none ? .clear : theme.palette.outline,

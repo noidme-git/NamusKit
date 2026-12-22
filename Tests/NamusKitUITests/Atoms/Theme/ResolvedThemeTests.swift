@@ -37,6 +37,24 @@ struct ResolvedThemeTests {
     }
 
     @Test(
+        "Button Shapes gives everything people act on an edge, and marks the controls drawn without a shape",
+        arguments: Theme.Family.allCases
+    )
+    func buttonShapes(family: Theme.Family) {
+        let theme = family.theme
+        #expect(!Self.resolved(theme, .standard).borders.marksBorderlessControls)
+        let borders = Self.resolved(theme, AccessibilityPreferences(showsButtonShapes: true)).borders
+        #expect(borders.interactive >= .thin)
+        #expect(borders.interactive >= theme.borders.interactive, "never thinner than the theme's own")
+        #expect(borders.marksBorderlessControls)
+        for role in SurfaceRole.allCases where role.isInteractive {
+            #expect(borders.width(for: role, isInteractive: false) >= .thin, "\(role)")
+        }
+        #expect(borders.width(for: .card, isInteractive: true) >= .thin)
+        #expect(borders.outlinesSelection == theme.borders.outlinesSelection, "only Increase Contrast outlines it")
+    }
+
+    @Test(
         "Text reads at AAA with Increase Contrast, or where the theme's palettes are made for it; else at AA",
         arguments: Theme.Family.allCases
     )

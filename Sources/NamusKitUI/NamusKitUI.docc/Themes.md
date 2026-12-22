@@ -164,6 +164,8 @@ The kit's views apply the system's settings to the theme in one place, so every 
 - **Differentiate Without Color**: selection, and a tone that marks a state, such as a chip's, are outlined as well
   as coloured, and the states the components show by colour, such as a countdown ending soon or an invalid field,
   are marked by a symbol too.
+- **Button Shapes** (Show Borders): at least a thin edge on everything people act on; a borderless icon button takes
+  the edge round its shape, and a text button a line under its words.
 - **Dynamic Type**: every font follows the text size; at accessibility sizes a compact density loosens, layouts
   that sit side by side stack, a screen's side column and a grid's columns become one column, and short labels wrap
   rather than being cut.

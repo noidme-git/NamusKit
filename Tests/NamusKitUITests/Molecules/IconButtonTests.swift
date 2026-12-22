@@ -207,3 +207,29 @@ struct IconButtonAccessibilityTests {
         #expect(log.written == [LogCoverageTests.Written(.info, "tapped style=floating role=none")])
     }
 }
+
+/// A borderless icon button showed only its symbol with Button Shapes on, so nothing set it apart from a mark that
+/// isn't a button.
+@MainActor
+struct IconButtonShapeTests {
+    /// The pixels of a borderless icon button in `style`, in the solid theme, light, with the system's Button Shapes
+    /// setting on or off.
+    static func pixels(_ style: IconButton.Style, showsButtonShapes: Bool) throws -> Pixels {
+        let view = IconButton(String("Share"), systemImage: "square.and.arrow.up", style: style) {}
+            .padding(4)
+            .theme(.solid)
+            .environment(\.colorScheme, .light)
+            .environment(\._accessibilityShowButtonShapes, showsButtonShapes)
+        return try #require(OffscreenDrawing.image(of: view, scale: 2).flatMap(Pixels.init))
+    }
+
+    @Test("With Button Shapes on, a borderless icon button draws the theme's control edge round it; off, none")
+    func borderlessEdge() throws {
+        let outline = Theme.solid.palette(for: .light).outline
+        let plain = try Self.pixels(.borderless, showsButtonShapes: false)
+        #expect(plain.count(of: outline, inColumns: 0..<plain.width) == 0)
+        let shaped = try Self.pixels(.borderless, showsButtonShapes: true)
+        #expect(shaped.count(of: outline, inColumns: 0..<shaped.width) > 100, "a thin edge all round the button")
+        #expect(shaped.width == plain.width && shaped.height == plain.height, "the edge takes no room")
+    }
+}

@@ -65,7 +65,8 @@ public struct IconButton: View {
         /// What draws the button.
         let kind: IconButtonKind
 
-        /// The symbol alone, in the accent's text colour, as a borderless button draws its label.
+        /// The symbol alone, in the accent's text colour, as a borderless button draws its label; with Button Shapes
+        /// on, inside the theme's control edge, so it shows it's a button.
         public static let borderless = Style(kind: .solid(.borderless, .accent))
 
         /// The symbol alone, in `tone`'s text colour.
@@ -365,7 +366,7 @@ private struct IconButtonChrome: View {
             symbol
                 .foregroundStyle(colors.label)
                 .background(colors.fill ?? .clear, in: shape)
-                .controlEdge(in: shape, isShown: emphasis != .borderless)
+                .controlEdge(in: shape, isBorderless: emphasis == .borderless)
                 .focusRing(isFocused: isFocused, in: shape)
                 .viewAccessibility(ButtonChromeLook.labelAccessibility)
                 .pressResponse(isPressed: configuration.isPressed, settles: emphasis != .borderless)

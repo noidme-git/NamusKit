@@ -25,6 +25,9 @@ struct ForcedAccessibility: OptionSet, Hashable, Sendable {
     /// Increase Contrast: the theme's colours and borders at increased contrast, as ``Appearance`` and
     /// ``AccessibilityPreferences`` read the system's setting.
     static let increasesContrast = ForcedAccessibility(rawValue: 1 << 4)
+    /// Button Shapes (Show Borders): the theme's edge on everything people act on, and a mark on the controls drawn
+    /// without a shape, as ``AccessibilityPreferences`` reads the system's setting.
+    static let showsButtonShapes = ForcedAccessibility(rawValue: 1 << 5)
 }
 
 extension EnvironmentValues {
