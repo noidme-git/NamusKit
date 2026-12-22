@@ -159,12 +159,10 @@ struct UpdatesFeed: Equatable {
 /// viewed each, under them. Nothing moves on by itself: the sample keeps no clock.
 struct UpdatesPage: View {
     @State private var feed: UpdatesFeed
-    private let now: Date
 
     /// The updates in `state`, posted before `now`. The state sets the page up once, as it opens; the shell draws a
     /// state it switches to afresh, with `.id(state)`.
     init(state: UpdatesState, now: Date = .now) {
-        self.now = now
         _feed = State(initialValue: UpdatesFeed(state, now: now))
     }
 
@@ -198,16 +196,17 @@ struct UpdatesPage: View {
 
     /// The row of `story`'s person, which opens their updates.
     private func row(_ story: Story) -> some View {
-        UpdatesRow(story: story, ring: feed.ring(of: story.id), latest: feed.latest(of: story), now: now) {
+        UpdatesRow(story: story, ring: feed.ring(of: story.id), latest: feed.latest(of: story)) {
             feed.open(story.id)
         }
     }
 }
 
 /// A person's row on the updates list: their face, ringed by an arc for each of their updates, their name, and how long
-/// before the page opened they last posted, as ``TimestampText`` writes a relative time; it opens their updates.
+/// ago they last posted, which stays current, read in full by VoiceOver; it opens their updates.
 ///
-/// A ``ListRow`` as a button's label, their ``Avatar`` ringed by ``AvatarRing/segments(seen:)``.
+/// A ``ListRow`` as a button's label, their ``Avatar`` ringed by ``AvatarRing/segments(seen:)``, and a
+/// ``TimestampText`` of their latest update under their name.
 struct UpdatesRow: View {
     /// The person's updates.
     let story: Story
@@ -215,20 +214,12 @@ struct UpdatesRow: View {
     let ring: AvatarRing
     /// When they last posted.
     let latest: Date
-    /// The moment the page opened, which the time since they posted is counted to.
-    let now: Date
     /// Opens their updates.
     let open: () -> Void
 
-    @Environment(\.calendar) private var calendar
-    @Environment(\.timeZone) private var timeZone
-    @Environment(\.locale) private var locale
-
     var body: some View {
-        let posted = TimestampMoment(date: latest, now: now, calendar: calendar, timeZone: timeZone, locale: locale)
-        let ago = TimestampFormat.words(.relative, at: posted).text(in: locale)
         Button(action: open) {
-            ListRow(Text(verbatim: story.name), subtitle: ago) {
+            ListRow(Text(verbatim: story.name), subtitle: TimestampText(latest)) {
                 Avatar(story.name, colorSeed: story.id)
                     .photo(story.photo)
                     .ring(ring)

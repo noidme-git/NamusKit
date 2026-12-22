@@ -4,8 +4,8 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// People's updates: the person's own first, then the recent and the viewed; how long before the page opened each
-/// person last posted; opening a person's updates where they left off; each update marked seen as it shows; the
+/// People's updates: the person's own first, then the recent and the viewed; when each person last posted, as the kit's
+/// timestamps write it; opening a person's updates where they left off; each update marked seen as it shows; the
 /// person's own with how many viewed them; an update held part-way through; what it writes, and its drawing in both
 /// directions.
 @MainActor
@@ -37,23 +37,36 @@ struct UpdatesPageTests {
     }
 
     /// Each row said "now": it formatted the posted date with a style anchored to that same date.
-    @Test("Each person's row says how long before the page opened they last posted")
+    @Test("Each person's row is given the moment of their latest update, under their name")
     func posted() throws {
         let feed = UpdatesFeed(.unseen, now: Self.now)
         let story = try #require(feed.recent.first { $0.id == "c101" })
-        let latest = feed.latest(of: story)
-        let row = UpdatesRow(story: story, ring: feed.ring(of: story.id), latest: latest, now: Self.now) {}
-        // Read off the row's value, outside a window, the words are in SwiftUI's default locale: the test reads the
-        // minutes, and TimestampTextTests the English words around them.
-        let words = WebsiteGallery.shownWords(in: row.body)
-        #expect(words.first == story.name)
-        let ago = try #require(words.last)
-        #expect(ago.contains("40"), "posted 40 minutes before the page opened: \(words)")
-        #expect(ago != "now")
-        // The page counts every row to the moment it opened.
+        #expect(feed.latest(of: story) == Self.now.addingTimeInterval(-40 * 60), "posted 40 minutes before")
+        let row = UpdatesRow(story: story, ring: feed.ring(of: story.id), latest: feed.latest(of: story)) {}
+        #expect(WebsiteGallery.shownWords(in: row.body).first == story.name)
         let rows = PageChecks.stored(UpdatesRow.self, in: UpdatesPage(state: .unseen, now: Self.now).body)
         #expect(!rows.isEmpty)
-        #expect(rows.allSatisfy { $0.now == Self.now })
+        #expect(rows.allSatisfy { $0.latest == feed.latest(of: $0.story) })
+    }
+
+    /// The rows wrote how long ago themselves, counted to the moment the page opened, so the words never moved on, and
+    /// VoiceOver heard them in place of the full date and time every other timestamp reads.
+    @Test("Each person's row says when they last posted as the kit's timestamps do, which VoiceOver reads in full")
+    func postedReading() throws {
+        let feed = UpdatesFeed(.unseen, now: Self.now)
+        let story = try #require(feed.recent.first { $0.id == "c101" })
+        let latest = feed.latest(of: story)
+        let calendar = Calendar(identifier: .gregorian)
+        let utc = TimeZone(identifier: "UTC") ?? .gmt
+        let locale = Locale(identifier: "en_IN")
+        let applied = AppliedAccessibilityReading.values(
+            in: UpdatesRow(story: story, ring: feed.ring(of: story.id), latest: latest) {}
+                .environment(\.calendar, calendar)
+                .environment(\.timeZone, utc)
+                .environment(\.locale, locale)
+        )
+        let posted = TimestampMoment(date: latest, now: Self.now, calendar: calendar, timeZone: utc, locale: locale)
+        #expect(applied.contains(TimestampFormat.accessibility(.relative, at: posted)))
     }
 
     @Test("Opening a person's updates starts at the first not seen; each shown is seen; seen through, they're viewed")
