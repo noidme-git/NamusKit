@@ -50,6 +50,11 @@ let mutes = MuteList(store: files)
 let notifier = Notifier(scheduler: SystemNotificationScheduler(log: log), mutes: mutes, log: log)
 ```
 
+Keep the mute list there, in the app group's container and protected until the device's first unlock, and give the
+notification service extension a list over the same store, with the same policy. Both can read it whenever a
+notification arrives, locked or not. Until the first unlock after the device starts, the mutes can't be read, so
+notifications arrive as if nothing were muted.
+
 ### Set the categories, then ask for permission
 
 The system keeps one set of categories for the whole app, so collect them all, for example from a `Registry` each

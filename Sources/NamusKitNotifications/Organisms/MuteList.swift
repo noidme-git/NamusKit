@@ -22,12 +22,16 @@ import NamusKitWire
 /// mutes.isMuted("chat-7")              // true for eight hours
 /// ```
 ///
+/// Keep the list in the app group's container, protected until the device's first unlock, as the example does: the app
+/// and its notification service extension can both read it whenever a notification arrives, locked or not, and its
+/// files can't be read from a device that hasn't been unlocked since it started. Until that first unlock, the mutes
+/// can't be read either, so notifications arrive as if nothing were muted. Give the extension's list the same store
+/// and the same policy as the app's, to share the list.
+///
 /// Each mute is a file of its own in the list's directory, so saving one can't overwrite another, whichever process
 /// saves it, and ``removeAll()`` removes the directory with every mute in it. A file's name is a hash of what it mutes,
-/// not its identifier; a hash isn't encryption, so keep the files where only the app can read them when the
-/// identifiers are guessable and private. Give the app and its notification service extension the same store, such as
-/// one in the app group's container that can be read before the device's first unlock, and the same policy, to share
-/// the list.
+/// not its identifier; a hash isn't encryption, which is one more reason to keep the files where only the app can read
+/// them.
 public final class MuteList: Sendable {
     /// Decides what a mute does to a notification it covers.
     public let policy: MutePolicy
