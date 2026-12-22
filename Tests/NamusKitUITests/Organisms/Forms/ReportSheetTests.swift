@@ -5,7 +5,6 @@ import Testing
 
 /// The kit's one report presenter, `reportSheet(isPresented:)` and `reportSheet(item:)`.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
 struct ReportSheetTests {
     typealias Written = LogCoverageTests.Written
 

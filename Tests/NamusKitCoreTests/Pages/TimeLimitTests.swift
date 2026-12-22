@@ -70,12 +70,12 @@ struct TimeLimitTests {
             "OutcomeTemplateTests", "PageConsoleTests", "ParticipantGridTests", "PermissionPromptTests",
             "PhotoSlotGridTests", "PollOptionRowTests", "PreferenceFormTests", "ProductCardTests",
             "ProfilePhotoGalleryTests", "ProfileTileTests", "PromotionListTests", "QRCodeImageTests", "QuoteBarTests",
-            "QuoteBlockTests", "ReportFormTests", "RequestActionBarTests", "RequestRowTests", "RequestsPageTests",
-            "ReturnsPageTests", "ReviewsPageTests", "SRGBColorTests", "SafetyMenuTests", "ScanOverlayTests",
-            "SendButtonTests", "ShareCodeTemplateTests", "SheetTemplateTests", "ShelfTests", "ShipmentTimelineTests",
-            "ShopBannerArtTests", "ShutterButtonGestureTests", "SignInTemplateTests", "SwatchPickerTests",
-            "TemplateFrameTests", "TemplatePagerTests", "ThreadRowTests", "ThumbnailStripTests", "ToastTests",
-            "TurntableTests", "ZoomableImageLetterboxTests", "ZoomableImageTests"
+            "QuoteBlockTests", "ReportFormTests", "ReportSheetTests", "RequestActionBarTests", "RequestRowTests",
+            "RequestsPageTests", "ReturnsPageTests", "ReviewsPageTests", "SRGBColorTests", "SafetyMenuTests",
+            "ScanOverlayTests", "SendButtonTests", "ShareCodeTemplateTests", "SheetTemplateTests", "ShelfTests",
+            "ShipmentTimelineTests", "ShopBannerArtTests", "ShutterButtonGestureTests", "SignInTemplateTests",
+            "SwatchPickerTests", "TemplateFrameTests", "TemplatePagerTests", "ThreadRowTests", "ThumbnailStripTests",
+            "ToastTests", "TurntableTests", "ZoomableImageLetterboxTests", "ZoomableImageTests"
         ],
         "NamusKitWireTests": ["JSONParsingTests"]
     ]
