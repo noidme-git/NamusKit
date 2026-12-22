@@ -28,7 +28,8 @@ public actor BluetoothRadio: Mesh.Radio {
     let serviceUUID: CBUUID
     let characteristicUUID: CBUUID
     let restorationIdentifier: String?
-    let maximumConnections: Int
+    /// The radio's clock, started when the radio was made: connection attempts' deadlines are its readings.
+    let stopwatch: Stopwatch
     let log: Log
 
     var delegate: Delegate?
@@ -37,8 +38,11 @@ public actor BluetoothRadio: Mesh.Radio {
     var continuation: AsyncStream<Mesh.RadioEvent>.Continuation?
     var availability = Mesh.Availability.unknown
 
-    /// Devices this radio is connecting to as a central, before their characteristic is ready.
-    var pending: [UUID: CBPeripheral] = [:]
+    /// Devices this radio is connecting to as a central, before their characteristic is ready, within the most
+    /// connections it makes as a central and each for at most ``connectionTimeout``.
+    var attempts: ConnectionAttempts<UUID, CBPeripheral>
+    /// Waits for the next connection attempt's time to run out.
+    var attemptDeadline: Task<Void, Never>?
     /// Devices this radio is linked to as a central, with the characteristic it writes to, by their identifier.
     var peripheralLinks: [UUID: (peripheral: CBPeripheral, characteristic: CBCharacteristic)] = [:]
     /// Devices linked to this radio as a peripheral, those subscribed to its characteristic, by their identifier.
@@ -50,6 +54,10 @@ public actor BluetoothRadio: Mesh.Radio {
     /// Sends waiting for room in Bluetooth's buffer, by the link they wait on, each under its own token.
     var waitingSends: [Mesh.LinkID: [UInt64: CheckedContinuation<Void, Never>]] = [:]
     var lastSendToken: UInt64 = 0
+
+    /// How long a connection as a central may take, from asking for it until its link is ready: CoreBluetooth's own
+    /// attempts never end, and one to a device that left would hold its connection for ever.
+    static let connectionTimeout: Duration = .seconds(10)
 
     /// The radio's executor is the queue CoreBluetooth calls its delegates on, so delegate calls run on the actor.
     public nonisolated var unownedExecutor: UnownedSerialExecutor {
@@ -64,8 +72,10 @@ public actor BluetoothRadio: Mesh.Radio {
     ///   - restorationIdentifier: Lets the system relaunch the app in the background for Bluetooth events and hand
     ///     back its connections. Pass one only when the app has the `bluetooth-central` and `bluetooth-peripheral`
     ///     background modes, and create and start the radio early in every launch.
-    ///   - maximumConnections: The most devices this radio connects to as a central. Devices also connect to it, so
-    ///     it can have more links than this.
+    ///   - maximumConnections: The most devices this radio connects to as a central, those it's still connecting to
+    ///     included. Devices also connect to it, so it can have more links than this.
+    ///   - clock: The clock that times connection attempts: one that hasn't made its link within 10 seconds is given
+    ///     up, so a device that left frees its connection.
     ///   - log: Where the radio writes what happens, under the category "mesh.bluetooth", with devices and links
     ///     redacted.
     public init(
@@ -73,13 +83,15 @@ public actor BluetoothRadio: Mesh.Radio {
         characteristicID: UUID,
         restorationIdentifier: String? = nil,
         maximumConnections: Int = 8,
+        clock: some Clock<Duration> = ContinuousClock(),
         log: Log = .disabled
     ) {
         queue = DispatchSerialQueue(label: "mesh.bluetooth")
         serviceUUID = CBUUID(nsuuid: serviceID)
         characteristicUUID = CBUUID(nsuuid: characteristicID)
         self.restorationIdentifier = restorationIdentifier
-        self.maximumConnections = max(1, maximumConnections)
+        stopwatch = Stopwatch(clock)
+        attempts = ConnectionAttempts(limit: maximumConnections, timeout: Self.connectionTimeout)
         var log = log
         log.category = "mesh.bluetooth"
         self.log = log
@@ -114,7 +126,7 @@ public actor BluetoothRadio: Mesh.Radio {
     /// Stops advertising and scanning, and closes every link.
     public func stop() async {
         centralManager?.stopScan()
-        for peripheral in pending.values {
+        for peripheral in endAllAttempts() {
             centralManager?.cancelPeripheralConnection(peripheral)
         }
         for link in peripheralLinks.values {
@@ -200,10 +212,10 @@ public actor BluetoothRadio: Mesh.Radio {
         }
         if newAvailability != .available {
             // Bluetooth drops every connection when it goes off, without a callback for each.
-            if links.count > 0 || !pending.isEmpty {
+            if links.count > 0 || attempts.count > 0 {
                 log.debug("Bluetooth isn't available: dropping every link")
             }
-            pending.removeAll()
+            _ = endAllAttempts()
             isServiceAdded = false
             characteristic = nil
             closeAllLinks()
