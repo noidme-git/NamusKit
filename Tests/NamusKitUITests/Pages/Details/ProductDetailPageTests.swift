@@ -60,7 +60,7 @@ struct ProductDetailPageTests {
     func price() {
         let product = SampleShop.featured
         #expect(product.mrp > product.price)
-        let header = ProductDetailHeader(product: product, ratings: product.ratingSummary)
+        let header = ProductDetailHeader(product: product, ratings: product.ratingSummary, stock: product.stock)
         let words = WebsiteGallery.shownWords(in: header.body)
         #expect(words.contains("MRP"), "the MRP's caption")
         #expect(words.contains("Inclusive of all taxes"), "the price's caption")
@@ -241,6 +241,9 @@ struct ProductDetailPageTests {
         (.deliverable, "appeared phase=loaded"),
         (.notDeliverable, "appeared phase=loaded"),
         (.noReviews, "appeared phase=loaded"),
+        (.outOfStock, "appeared phase=loaded"),
+        (.comingSoon, "appeared phase=loaded"),
+        (.deal, "appeared phase=loaded"),
         (.loading, "appeared phase=loading"),
         (.failed, "appeared phase=failed")
     ])
@@ -248,7 +251,7 @@ struct ProductDetailPageTests {
         let entries = PageChecks.entries(of: NavigationStack { ProductDetailPage(state: state) })
         let written = PageChecks.written(entries, in: DetailTemplateEvents.category)
         #expect(written.first == LogCoverageTests.Written(.notice, appeared))
-        PageChecks.expectNothingPrivate(in: entries, hiding: PageChecks.shopWords)
+        PageChecks.expectNothingPrivate(in: entries, hiding: PageChecks.shopWords + [Store.name])
     }
 
     @Test(

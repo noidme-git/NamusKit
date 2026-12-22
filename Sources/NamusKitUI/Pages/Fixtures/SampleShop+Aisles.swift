@@ -39,4 +39,10 @@ extension SampleShop {
     static func aisle(of productID: String) -> Aisle? {
         aisles.first { $0.productIDs.contains(productID) }
     }
+
+    /// Products like `product`, as its page recommends them: the others in its aisle, in the order the shop ranks
+    /// them; none for a product the shop doesn't sell.
+    static func similar(to product: SampleProduct) -> [SampleProduct] {
+        (aisle(of: product.id)?.products ?? []).filter { $0.id != product.id }
+    }
 }

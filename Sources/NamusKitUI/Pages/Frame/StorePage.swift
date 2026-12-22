@@ -44,6 +44,16 @@ struct Store: Equatable {
     static let name = "Handloom Store"
     /// How many items each shelf holds.
     static let shelfSize = 4
+    /// Its face, on its card.
+    static let photo = ImageReference(id: "store-photo")
+    /// What buyers rated it, once it has sold anything.
+    static let rating = RatingSummary(average: 4.6, count: 312, distribution: [5: 220, 4: 60, 3: 18, 2: 6, 1: 8])
+    /// Where it ships from, as its card says.
+    static let shipsFrom = Fact(
+        id: "ships",
+        label: Text(verbatim: "Ships from"),
+        value: .shown(Text(verbatim: "Jaipur"))
+    )
 
     /// What the store sells, in the order it listed them, the newest last.
     let products: [SampleProduct]
@@ -67,9 +77,7 @@ struct Store: Equatable {
     init(_ state: StoreState) {
         let isEmpty = state == .empty
         products = isEmpty ? [] : ["p01", "p02", "p03", "p04", "p05", "p15", "p16"].map(SampleShop.product)
-        ratings = isEmpty
-            ? RatingSummary(average: 0, count: 0)
-            : RatingSummary(average: 4.6, count: 312, distribution: [5: 220, 4: 60, 3: 18, 2: 6, 1: 8])
+        ratings = isEmpty ? RatingSummary(average: 0, count: 0) : Self.rating
         reviews = isEmpty ? [] : SampleShop.reviews
         isFollowing = state == .following
         followers = isEmpty ? 0 : (isFollowing ? 2_481 : 2_480)
@@ -175,11 +183,11 @@ struct StorePage: View {
         } header: {
             ProviderCard(
                 Store.name,
-                photo: ImageReference(id: "store-photo"),
+                photo: Store.photo,
                 verification: .seller,
                 rating: store.ratings.count > 0 ? store.ratings : nil,
                 facts: [
-                    Fact(id: "ships", label: Text(verbatim: "Ships from"), value: .shown(Text(verbatim: "Jaipur"))),
+                    Store.shipsFrom,
                     Fact(
                         id: "followers",
                         label: Text(verbatim: "Followers"),

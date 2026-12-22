@@ -89,6 +89,10 @@ goes through checkout to the order's outcome. They hold to an honest shop:
 
 - A paid placement is marked as one on its card, and says why it's there.
 - A product sold out shows as sold out, never hidden, and can't be added, on its own page too, whatever is chosen.
+- A product sold out or coming soon offers Notify Me on its page in place of Add to Cart; a live deal counts down
+  to its real end, which never moves. The page's own buy button and its bar do the same, and the bar waits until the
+  buy box has scrolled away. The store that sells it, the shop's offers, buyers' questions and products from its
+  aisle follow.
 - A price shows against its MRP, inclusive of taxes, with the declarations the sample makes about the product; what
   a listing must declare is for the app to know.
 - Every fee is a line of the summary from the cart on, and the summary's lines add up to its total; no fee appears
