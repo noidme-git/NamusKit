@@ -68,11 +68,11 @@ enum CheckoutPaymentDetail: Equatable {
 /// Checkout's second step: the shop's offers to apply; the gift card's balance to put towards the order; and the
 /// ways to pay, each with its fee, paying on delivery turned off, with its limit, for an order over it, and UPI and the
 /// card opening what they ask for under their rows once chosen. Under them, once people try to go on without one
-/// chosen, a warning that says to choose one, which VoiceOver hears as it shows. What's typed in the fields stays on
-/// the step: the order never keeps it.
+/// chosen, a warning that says to choose one, which VoiceOver hears as it shows. The UPI ID typed is the order's, so
+/// going to the review and back keeps it; the security code stays on the step, which the order never keeps, so it's
+/// asked for again each time the step shows.
 struct CheckoutPaymentStep: View {
     @Binding var order: CheckoutOrder
-    @State private var upiID = ""
     @State private var securityCode = ""
 
     @Environment(\.resolvedTheme) private var theme
@@ -129,7 +129,7 @@ struct CheckoutPaymentStep: View {
         case .upiID:
             FormField(
                 String("UPI ID"),
-                text: $upiID,
+                text: $order.upiID,
                 prompt: Text(verbatim: "name@bank"),
                 help: Text(verbatim: "Or pay from a bank app on this phone")
             )

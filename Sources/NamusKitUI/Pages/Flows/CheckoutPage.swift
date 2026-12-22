@@ -16,9 +16,9 @@ enum CheckoutState: PageState {
 }
 
 /// An order on its way through checkout: the cart it started from, the step it's at, the address and the way to pay
-/// chosen, whether it's gift wrapped, the offer applied and whether the gift card's balance pays part of it, and what
-/// it comes to: the cart's summary, with checkout's own fees, the offer and the balance after it, each a line of its
-/// own. A value the page keeps; every change a person makes goes through it.
+/// chosen, with the UPI ID typed for it, whether it's gift wrapped, the offer applied and whether the gift card's
+/// balance pays part of it, and what it comes to: the cart's summary, with checkout's own fees, the offer and the
+/// balance after it, each a line of its own. A value the page keeps; every change a person makes goes through it.
 struct CheckoutOrder: Equatable {
     /// The largest subtotal that can be paid for on delivery, in rupees.
     static let payOnDeliveryLimit: Decimal = 5_000
@@ -46,6 +46,9 @@ struct CheckoutOrder: Equatable {
     var usesBalance = false
     /// The identifier of the offer applied; nil until a person applies one. One applies at a time.
     private(set) var offerID: String?
+    /// The UPI ID typed for paying by UPI: empty until a person types one. The order keeps it, so it's still there when
+    /// people go on to the review and come back to change the way they pay.
+    var upiID = ""
     /// Whether the order has been placed.
     private(set) var isPlaced = false
     /// The cart checkout started from: its lines, their quantities, its coupon and its delivery, which the order keeps

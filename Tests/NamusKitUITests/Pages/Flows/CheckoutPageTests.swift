@@ -183,6 +183,17 @@ struct CheckoutPageTests {
         #expect(CheckoutOrder(.payment).methodID == "upi")
     }
 
+    @Test("The UPI ID typed is the order's, so it's still there after going on to the review and back")
+    func upiIDKept() {
+        var order = CheckoutOrder(.payment)
+        #expect(order.upiID.isEmpty, "nothing is typed for a person")
+        order.upiID = "me@bank"
+        order.step = 2
+        order.goBack(to: "payment")
+        #expect(order.step == 1)
+        #expect(order.upiID == "me@bank")
+    }
+
     @Test(
         "Each state is drawn as its step, under the step's headings, and nothing written carries the shop's words",
         arguments: CheckoutState.allCases
