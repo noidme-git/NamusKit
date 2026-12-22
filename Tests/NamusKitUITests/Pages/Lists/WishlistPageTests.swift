@@ -4,8 +4,9 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// A person's saved lists: the lists, one private and one shared, a price drop shown as a saved cart line, a product
-/// taken out of a list, a list shared with people, nothing saved, what it writes, and its drawing in both directions.
+/// A person's saved lists: the lists, one private and one shared, a price drop shown as a saved cart line whose Move
+/// to Cart moves it to the cart, a product taken out of a list, a list shared with people, nothing saved, what it
+/// writes, and its drawing in both directions.
 @MainActor
 struct WishlistPageTests {
     typealias Written = LogCoverageTests.Written
@@ -52,6 +53,18 @@ struct WishlistPageTests {
         let list = try #require(wishlists.opened)
         #expect(list.productIDs == ["p13", "p01", "p24", "p17", "p03"])
         #expect(list.priceDrop(of: "p05") == nil)
+    }
+
+    @Test("Move to Cart takes a product out of its list into the cart, once, and the rest keep their order")
+    func moveToCart() throws {
+        var wishlists = Wishlists(.privateList)
+        #expect(wishlists.cart.isEmpty)
+        wishlists.moveToCart("p13", from: "wishlist")
+        wishlists.moveToCart("p05", from: "wishlist")
+        #expect(try #require(wishlists.opened).productIDs == ["p01", "p24", "p17", "p03"])
+        #expect(wishlists.cart == ["p13", "p05"])
+        wishlists.moveToCart("p13", from: "wishlist")
+        #expect(wishlists.cart == ["p13", "p05"], "a product no longer in the list isn't moved again")
     }
 
     @Test("Sharing a list marks it shared and writes how many people, never whom; sharing with no one does nothing")

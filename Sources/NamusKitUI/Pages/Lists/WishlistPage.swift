@@ -49,8 +49,8 @@ struct SavedList: Identifiable, Equatable {
     }
 }
 
-/// A person's saved lists, and the one the page opened, where it opened one. A value the page keeps; every change a
-/// person makes goes through it.
+/// A person's saved lists, the one the page opened, where it opened one, and the products moved from them to the cart.
+/// A value the page keeps; every change a person makes goes through it.
 struct Wishlists: Equatable {
     /// The people a list can be shared with.
     static let friends = [
@@ -64,6 +64,8 @@ struct Wishlists: Equatable {
     private(set) var lists: [SavedList]
     /// The identifier of the list the page opened; nil for the lists themselves.
     let openedID: String?
+    /// The identifiers of the products moved from a list to the cart, in the order they were moved, each once.
+    private(set) var cart: [String] = []
 
     /// The lists as `state` shows them.
     init(_ state: WishlistState) {
@@ -111,6 +113,16 @@ struct Wishlists: Equatable {
         lists[index].productIDs.removeAll { $0 == productID }
     }
 
+    /// Moves the product `productID` from the list `listID` to the cart: out of the list, the rest keeping their order,
+    /// and into the cart, where it isn't already.
+    mutating func moveToCart(_ productID: String, from listID: String) {
+        guard list(listID)?.productIDs.contains(productID) == true else { return }
+        remove(productID, from: listID)
+        if !cart.contains(productID) {
+            cart.append(productID)
+        }
+    }
+
     /// Shares the list `listID` with `people` as well as those who see it already.
     mutating func share(_ listID: String, with people: Set<String>) {
         guard let index = lists.firstIndex(where: { $0.id == listID }) else { return }
@@ -123,7 +135,8 @@ struct Wishlists: Equatable {
 /// out of it.
 ///
 /// Both fill the grid template. A product whose price dropped since it was saved shows in its place as a ``CartRow``
-/// saved for later, across the grid, whose line says the price it dropped from, with Move to Cart and Remove. A list's
+/// saved for later, across the grid, whose line says the price it dropped from, with Move to Cart, which moves it out
+/// of the list into the cart, and Remove. A list's
 /// ``SectionHeader`` says who sees it and offers Share, which, as a card's Share does, opens a ``PeoplePicker`` of the
 /// person's friends over an ``ActionBar`` whose Share shares the list with those chosen. With no list, an
 /// ``EmptyState`` says how to save a product. The page writes one action of its own under "ui.page": a list shared,
@@ -218,7 +231,7 @@ private struct SavedListGrid: View {
                 if let drop = list?.priceDrop(of: product.id) {
                     CartRow(
                         savedForLater: drop.line,
-                        onMoveToCart: { wishlists.remove(product.id, from: listID) },
+                        onMoveToCart: { wishlists.moveToCart(product.id, from: listID) },
                         onRemove: { wishlists.remove(product.id, from: listID) }
                     )
                     .gridFullWidth()

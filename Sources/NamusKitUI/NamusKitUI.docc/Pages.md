@@ -129,9 +129,9 @@ goes through checkout to the order's outcome. They hold to an honest shop:
   the template's columns; each aisle it sells in, with how many items, which opens that aisle's; and its reviews,
   their count on their tab. A store with nothing yet says so on each tab.
 - Saved lists each show their covers, how many products they hold and whether they're shared. In a list, a product
-  whose price dropped since it was saved shows the price it was saved at, with Move to Cart; the others' hearts take
-  them out. A list is shared with friends chosen by name, those who see it already dimmed, and nothing written says
-  which list or whom.
+  whose price dropped since it was saved shows the price it was saved at, with Move to Cart, which moves it out of
+  the list into the cart; the others' hearts take them out. A list is shared with friends chosen by name, those who
+  see it already dimmed, and nothing written says which list or whom.
 - The history lists the products viewed, newest first, each once. Each can be removed from its card's menu, and
   Undo puts it back in its place; Clear All asks first, and turning history off keeps nothing new; nothing written
   says which products were viewed.
