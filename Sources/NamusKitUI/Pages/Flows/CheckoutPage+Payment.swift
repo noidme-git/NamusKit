@@ -49,8 +49,8 @@ struct CheckoutOfferTerms: Equatable {
     let minimum: Decimal
 }
 
-/// What a way to pay asks for under its row once it's chosen: a UPI ID, or the security code of the card on file. The
-/// other ways ask for nothing there.
+/// What a way to pay asks for under its row once it's chosen: a UPI ID, or the card's security code. The other ways ask
+/// for nothing there.
 enum CheckoutPaymentDetail: Equatable {
     case upiID
     case securityCode
@@ -137,7 +137,7 @@ struct CheckoutPaymentStep: View {
             FormField(
                 String("Security code"),
                 text: $securityCode,
-                help: Text(verbatim: "The three digits on the back of the card ending 4242"),
+                help: Text(verbatim: "The three digits on the back of your card"),
                 isSecure: true
             )
         }
