@@ -73,7 +73,7 @@ struct PersonSummaryTests {
         #expect(person.notice == notice)
     }
 
-    @Test("A request shows the name its sender gave, never verified, by which way it went")
+    @Test("A request shows its sender by their fingerprint, with the name they gave apart, never verified")
     func requests() {
         let received = ContactRequest(
             direction: .incoming,
@@ -84,20 +84,44 @@ struct PersonSummaryTests {
         let sent = ContactRequest(direction: .outgoing, publicIdentity: Cast.cleo.publicIdentity, date: testStartDate)
         let bob = PersonSummary(received)
         let cleo = PersonSummary(sent)
-        #expect(bob.name == "Bob")
+        #expect(bob.name == Cast.bob.id.formatted(.short))
+        #expect(bob.claimedName == "Bob")
+        #expect(bob.profileName == nil)
         #expect(bob.relationship == .requestReceived)
         #expect(bob.verifications.isEmpty)
         #expect(cleo.relationship == .requestSent)
         #expect(cleo.name == Cast.cleo.id.formatted(.short))
+        #expect(cleo.claimedName == nil)
     }
 
-    @Test("Someone known by their identity is a stranger by default, named by their profile or their fingerprint")
+    @Test("Someone known by their identity is a stranger by default, named by their fingerprint, their name apart")
     func publicIdentity() {
         let named = PersonSummary(Cast.dev.publicIdentity, profile: Profile(name: "Dev"))
         #expect(named.relationship == .stranger)
-        #expect(named.name == "Dev")
+        #expect(named.name == Cast.dev.id.formatted(.short))
+        #expect(named.claimedName == "Dev")
         #expect(named.id == Cast.dev.id)
         #expect(PersonSummary(Cast.dev.publicIdentity).name == Cast.dev.id.formatted(.short))
+        #expect(PersonSummary(Cast.dev.publicIdentity).claimedName == nil)
+    }
+
+    /// The rule NamusKitContacts' PersonName gives every kit: whoever isn't a contact can't take a contact's name.
+    @Test("A stranger who gives a contact's name shows by their fingerprint, never by that name")
+    func strangerWithAContactsName() {
+        let mum = PersonSummary(makeContact(Cast.ada, nickname: "Mum"))
+        let request = ContactRequest(
+            direction: .incoming,
+            publicIdentity: Cast.eve.publicIdentity,
+            profile: Profile(name: "Mum"),
+            date: testStartDate
+        )
+
+        let stranger = PersonSummary(request)
+
+        #expect(mum.name == "Mum")
+        #expect(mum.claimedName == nil)
+        #expect(stranger.name == Cast.eve.id.formatted(.short))
+        #expect(stranger.claimedName == "Mum")
     }
 
     @Test("A summary made from its parts takes the fingerprint's digits as its colour seed unless given one")

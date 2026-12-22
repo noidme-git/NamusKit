@@ -375,6 +375,7 @@ enum LogCoverage {
         "ContactsError": "A value: the error this kit throws, which the store logs by its case.",
         "Invite": "Pure value code: signing and checking an invite, which the store logs when a request uses one.",
         "InviteLinkFormat": "A codec: pure encoding of an invite into a link, logged by the app that shares it.",
+        "PersonName": "A policy whose names are personal: pure value code, never logged.",
         "Profile": "A value whose name is personal: never logged.",
         "QRCode": "Pure value code: drawing a code from bytes, which its caller logs.",
         "SafetyNumber": "Pure value code: the maths of a number two people compare."

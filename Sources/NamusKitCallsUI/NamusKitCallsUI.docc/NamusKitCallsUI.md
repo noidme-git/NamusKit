@@ -51,10 +51,12 @@ Show the call screen by ``CallScreenModel/presentation``, and build it from ``Ca
 the app's signalling and media hear to its reports, such as ``CallScreenModel/reportRinging(_:)`` and
 ``CallScreenModel/reportConnection(roundTrip:packetLoss:for:)``.
 
-Only the directory names anyone. Someone it doesn't know shows by a phone number or email address handle, else as
-"Unknown", with ``ParticipantSummary/isKnown`` false; the name their call carried is their
-``ParticipantSummary/claimedName``. Mark them, such as with "Not in your contacts", and show a claimed name as theirs,
-never as the name, so a stranger can't pass for a contact by calling themselves the same.
+Only the directory names anyone. It can name someone it doesn't know by what nobody can fake, such as the start of
+their key's fingerprint, as NamusKitContacts' `PersonName(stranger:)` does, in a summary that isn't
+``ParticipantSummary/isKnown``. Someone it can't name shows by a phone number or email address handle, else as
+"Unknown". Either way the name their call carried is their ``ParticipantSummary/claimedName``. Mark them, such as with
+"Not in your contacts", and show a claimed name as theirs, never as the name, so a stranger can't pass for a contact by
+calling themselves the same.
 
 Give both models a new ``ContactParticipantDirectory`` whenever the contacts change, so names and pictures stay
 current.

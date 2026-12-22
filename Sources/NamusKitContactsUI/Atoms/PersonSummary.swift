@@ -18,8 +18,10 @@ import NamusKitUI
 /// }
 /// ```
 ///
-/// Only a contact's ``name`` is one the person viewing chose or accepted. For anyone else it's the name they gave
-/// themselves, their own claim: show it as theirs, and show the ``notice`` when there is one.
+/// Only a contact's ``name`` is one the person viewing chose or accepted. Anyone else shows by the start of their
+/// fingerprint, and the name they gave themselves is their claim, kept apart as ``claimedName``: show it marked as
+/// theirs, never as their name, and show the ``notice`` when there is one. It's NamusKitContacts' `PersonName` rule,
+/// the one every screen kit follows.
 public struct PersonSummary: Sendable, Hashable, Identifiable {
     /// How the person viewing knows someone.
     public enum Relationship: Sendable, Hashable, CaseIterable {
@@ -35,11 +37,15 @@ public struct PersonSummary: Sendable, Hashable, Identifiable {
 
     /// The fingerprint of the person's public identity: the ID their contact has, or will have.
     public var id: Fingerprint
-    /// The name to show: a nickname the person viewing gave them, else the name they gave themselves, else the first
-    /// sixteen digits of their fingerprint. A `String`, not a `Text`, since an `Avatar` makes initials from it.
+    /// The name to show: for a contact, a nickname the person viewing gave them, else the name they gave themselves;
+    /// else the first sixteen digits of their fingerprint. A `String`, not a `Text`, since an `Avatar` makes initials
+    /// from it.
     public var name: String
-    /// The name they gave themselves, when a nickname shows instead and the two differ; nil otherwise.
+    /// A contact's name for themselves, when a nickname shows instead and the two differ; nil otherwise.
     public var profileName: String?
+    /// The name someone who isn't a contact gave themselves, their own claim, to show apart from ``name`` and marked as
+    /// theirs; nil for a contact, and for someone who gave none.
+    public var claimedName: String?
     /// How the person viewing knows them.
     public var relationship: Relationship
     /// Whether the person viewing blocked them.
@@ -64,7 +70,8 @@ public struct PersonSummary: Sendable, Hashable, Identifiable {
     /// - Parameters:
     ///   - id: The fingerprint of the person's public identity.
     ///   - name: The name to show.
-    ///   - profileName: The name they gave themselves, when a nickname shows instead; none by default.
+    ///   - profileName: A contact's name for themselves, when a nickname shows instead; none by default.
+    ///   - claimedName: The name someone who isn't a contact gave themselves; none by default.
     ///   - relationship: How the person viewing knows them.
     ///   - isBlocked: Whether the person viewing blocked them; false by default.
     ///   - image: Their picture; none by default.
@@ -76,6 +83,7 @@ public struct PersonSummary: Sendable, Hashable, Identifiable {
         id: Fingerprint,
         name: String,
         profileName: String? = nil,
+        claimedName: String? = nil,
         relationship: Relationship,
         isBlocked: Bool = false,
         image: ImageReference? = nil,
@@ -87,6 +95,7 @@ public struct PersonSummary: Sendable, Hashable, Identifiable {
         self.id = id
         self.name = name
         self.profileName = profileName
+        self.claimedName = claimedName
         self.relationship = relationship
         self.isBlocked = isBlocked
         self.image = image

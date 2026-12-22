@@ -6,8 +6,10 @@ import NamusKitUI
 /// carry, shown by their contact name.
 ///
 /// Call handles are the app's own: give each contact's, such as an opaque value only this device can map back to
-/// them. A contact shows by their `displayName`, your nickname for them or the name they gave, with an avatar coloured
-/// by their fingerprint. Someone who isn't a contact isn't in the directory.
+/// them. A contact is named by NamusKitContacts' `PersonName`, the rule every screen kit follows: by their
+/// `displayName`, your nickname for them or the name they gave, with an avatar coloured by their fingerprint. Someone
+/// who isn't a contact isn't in the directory. An app that knows their keys can name them in a directory of its own,
+/// by `PersonName(stranger:)`, as not ``ParticipantSummary/isKnown``, so the name their call carries stays their claim.
 ///
 /// It's a snapshot: make a new one from each of the contact store's updates, and give it to the models.
 ///
@@ -39,7 +41,7 @@ public struct ContactParticipantDirectory: ParticipantDirectory {
         for contact in contacts {
             guard let handle = handle(contact), participants[handle] == nil else { continue }
             participants[handle] = ParticipantSummary(
-                name: contact.displayName,
+                name: PersonName(contact).name,
                 colorSeed: String(describing: contact.id),
                 image: image(contact)
             )

@@ -22,7 +22,8 @@ extension InviteModelTests {
         #expect(received.invite == nil)
         #expect(received.isInPerson == false)
         #expect(received.person.relationship == .stranger)
-        #expect(received.person.name == "Dev")
+        #expect(received.person.name == Cast.dev.id.formatted(.short))
+        #expect(received.person.claimedName == "Dev")
 
         try await invites.sendRequest()
         #expect(invites.received?.person.relationship == .requestSent)

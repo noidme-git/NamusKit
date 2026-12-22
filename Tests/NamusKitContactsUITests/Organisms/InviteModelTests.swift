@@ -54,14 +54,15 @@ struct InviteModelTests {
 
     // MARK: Receiving someone's invite
 
-    @Test("Someone's invite is received as a stranger's, by the name they gave")
+    @Test("Someone's invite is received as a stranger's, by their fingerprint, with the name they gave apart")
     func openStranger() async throws {
         let invites = world.invites()
         try await invites.receive(world.link(from: Cast.dev, name: "Dev"))
 
         let received = try #require(invites.received)
         #expect(received.person.id == Cast.dev.id)
-        #expect(received.person.name == "Dev")
+        #expect(received.person.name == Cast.dev.id.formatted(.short))
+        #expect(received.person.claimedName == "Dev")
         #expect(received.person.relationship == .stranger)
         #expect(received.person.notice == nil)
         #expect(received.isInPerson == false)

@@ -23,7 +23,9 @@ code with someone's keys and profile, which whoever opens it can send a request 
   to compare and know nobody sits in the middle.
 
 Names come from other people, so the kit cleans every name before an app can show it: no characters that hide or
-reorder the text around them, no stacks of combining marks, no endless names.
+reorder the text around them, no stacks of combining marks, no endless names. ``PersonName`` is the one rule for what
+to call someone: a contact by their contact's name, anyone else by the start of their fingerprint, with the name they
+gave themselves kept apart as their claim.
 
 ## Topics
 
@@ -36,6 +38,7 @@ reorder the text around them, no stacks of combining marks, no endless names.
 
 - ``Contact``
 - ``Profile``
+- ``PersonName``
 - ``ContactStore``
 
 ### Requests
