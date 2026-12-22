@@ -29,4 +29,18 @@ public struct ReviewDraft: Sendable, Hashable {
         self.text = text
         self.photos = photos
     }
+
+    /// A part of a review people fill in: what a ``ReviewComposer`` asks for, and what a form's focus moves between
+    /// and scrolls to. A form of more than the review wraps the parts in its own fields, as in
+    /// `case review(ReviewDraft.Part)`.
+    public enum Part: Sendable, Hashable {
+        /// The rating.
+        case rating
+        /// A line that sums the review up.
+        case title
+        /// The review in the person's own words.
+        case text
+        /// The person's photos.
+        case photos
+    }
 }

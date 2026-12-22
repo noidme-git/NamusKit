@@ -3,13 +3,8 @@ import SwiftUI
 /// How a review composer reads and writes the parts of a draft, and what it writes: pure value code, which its events
 /// write.
 enum ReviewComposerLook {
-    /// `fields` with each part once, where it first comes.
-    static func unique(_ fields: [ReviewComposer.Field]) -> [ReviewComposer.Field] {
-        FormParts.unique(fields, by: \.part)
-    }
-
     /// What's typed in `part` of `draft`; nil for a part that isn't typed, the rating and the photos.
-    static func text(of part: ReviewComposer.Part, in draft: ReviewDraft) -> String? {
+    static func text(of part: ReviewDraft.Part, in draft: ReviewDraft) -> String? {
         switch part {
         case .title: draft.title
         case .text: draft.text
@@ -18,7 +13,7 @@ enum ReviewComposerLook {
     }
 
     /// `draft` with `text` typed in `part`; unchanged for a part that isn't typed.
-    static func setting(_ part: ReviewComposer.Part, to text: String, in draft: ReviewDraft) -> ReviewDraft {
+    static func setting(_ part: ReviewDraft.Part, to text: String, in draft: ReviewDraft) -> ReviewDraft {
         var draft = draft
         switch part {
         case .title: draft.title = text
@@ -30,7 +25,7 @@ enum ReviewComposerLook {
 
     /// What's typed in `part` of the draft `draft` holds, as a binding that writes it back.
     @MainActor
-    static func binding(for part: ReviewComposer.Part, in draft: Binding<ReviewDraft>) -> Binding<String> {
+    static func binding(for part: ReviewDraft.Part, in draft: Binding<ReviewDraft>) -> Binding<String> {
         Binding {
             text(of: part, in: draft.wrappedValue) ?? ""
         } set: { text in
@@ -39,18 +34,19 @@ enum ReviewComposerLook {
     }
 
     /// The part edited as the rating went from `old` to `new`: the rating, where it changed.
-    static func editedPart(ratingFrom old: Int, to new: Int) -> ReviewComposer.Part? {
+    static func editedPart(ratingFrom old: Int, to new: Int) -> ReviewDraft.Part? {
         old == new ? nil : .rating
     }
 
-    /// Each field's problem, by its part: the reasons the log may write, never the words.
-    static func problems(of fields: [ReviewComposer.Field]) -> [ReviewComposer.Part: ValidationMessage.Reason] {
-        Dictionary(fields.compactMap { field in field.error.map { (field.part, $0.reason) } }) { first, _ in first }
-    }
-
-    /// The kit's name for `part` in the log, such as "rating": never the app's words.
-    static func logName(of part: ReviewComposer.Part) -> String {
-        String(describing: part)
+    /// The kit's name for `part` in the log, such as "rating": never the app's words. Each is spelled out, one a case,
+    /// so renaming a case never changes what the log says.
+    static func logName(of part: ReviewDraft.Part) -> String {
+        switch part {
+        case .rating: "rating"
+        case .title: "title"
+        case .text: "text"
+        case .photos: "photos"
+        }
     }
 }
 

@@ -12,7 +12,7 @@ import SwiftUI
 ///
 /// ```swift
 /// @State private var draft = ReviewDraft()
-/// @FocusState private var focus: ReviewComposer.Part?
+/// @FocusState private var focus: ReviewDraft.Part?
 ///
 /// FormTemplate(focus: $focus, fields: [.title, .text], problems: problems, hasChanges: draft != ReviewDraft()) {
 ///     Section {
@@ -38,34 +38,26 @@ import SwiftUI
 /// no main photo. Each has its label above it, marked where it must be filled in, and its error under it. A part
 /// listed twice is drawn once, where it first comes.
 ///
-/// VoiceOver reads the rating as one adjustable element named by its label, with the app's word after the rating;
-/// the title and the words by their labels, with "required" after them where they are and their errors as hints; the
-/// photos as a group named by its label. An error that appears is read out, as a form field's is. Everything wraps and
-/// stacks at the accessibility text sizes and starts from the leading edge, so it mirrors in right-to-left languages.
+/// VoiceOver reads each part by its label, with "required" after it where it is and its error as the hint: the rating
+/// as one adjustable element, with the app's word after the rating; the title and the words as their fields; the
+/// photos as a group. An error that appears is read out, as a form field's is. Everything wraps and stacks at the
+/// accessibility text sizes and starts from the leading edge, so it mirrors in right-to-left languages.
 ///
 /// It writes to the log under "ui.review-composer": at notice when it shows, with how many parts; at warning each part
 /// that shows a problem, by the part and the reason, as it appears; at debug each part edited, the title and words once
 /// the focus leaves them changed, the rating as it changes. Never the rating's words, the title, the review's words or
 /// a photo. Its parts write their own: the rating each star given, the photos each one added, moved or removed.
 ///
+/// A form of more than the review, such as a review with the name to show beside it, keeps its own fields as the
+/// template's focus and wraps the review's parts in them: `ReviewComposer(draft:fields:focus:equals:)`, given its
+/// field for a part, such as `ReviewFormField.review`.
+///
 /// Don't use it to show a review: that's a ``ReviewRow``. Don't post in it: the form template's save does.
 ///
 /// - Made of: a ``RatingPicker`` and a ``PhotoSlotGrid``, each with a form field's label and error, and a ``FormField``
 ///   for the title and for the words.
 /// - Used by: an app's write-a-review forms, for a product, a seller, a stay or a service.
-public struct ReviewComposer: View {
-    /// A part of a review the composer edits: what the form's focus moves between and scrolls to.
-    public enum Part: Sendable, Hashable, CaseIterable {
-        /// The rating.
-        case rating
-        /// A line that sums the review up.
-        case title
-        /// The review in the person's own words.
-        case text
-        /// The person's photos.
-        case photos
-    }
-
+public struct ReviewComposer<Focus: Hashable>: View {
     /// One part the composer asks for, with its label in the app's words, whether it must be filled in and what's
     /// wrong with it.
     ///
@@ -73,7 +65,7 @@ public struct ReviewComposer: View {
     /// where the composer is drawn, on the main actor.
     public struct Field {
         /// The part of the review it edits.
-        public let part: Part
+        public let part: ReviewDraft.Part
         /// What the part is, in the app's words, above it.
         let label: Text
         /// Whether the part must be filled in: its label is marked.
@@ -185,61 +177,65 @@ public struct ReviewComposer: View {
 
     @Binding private var draft: ReviewDraft
     private let fields: [Field]
-    private let focus: FocusState<Part?>.Binding
+    private let focus: FocusState<Focus?>.Binding
+    private let focusValue: (ReviewDraft.Part) -> Focus
 
-    /// Creates a review composer.
+    /// Creates a review composer whose parts are fields of a larger form.
+    ///
+    /// - Parameters:
+    ///   - draft: The review it edits, part by part.
+    ///   - fields: The parts it asks for, in order, each in the app's words. A part listed twice is drawn once.
+    ///   - focus: Which field has the keyboard's focus: the form's, the same a ``FormTemplate`` is given.
+    ///   - focusValue: Each part's field in the form's focus, such as `ReviewFormField.review`, which wraps the part.
+    public init(
+        draft: Binding<ReviewDraft>,
+        fields: [Field],
+        focus: FocusState<Focus?>.Binding,
+        equals focusValue: @escaping (ReviewDraft.Part) -> Focus
+    ) {
+        _draft = draft
+        self.fields = FormParts.unique(fields)
+        self.focus = focus
+        self.focusValue = focusValue
+    }
+
+    @EnvironmentLog private var log
+
+    /// The composer's parts.
+    public var body: some View {
+        FormPartStack(
+            fields: fields,
+            focus: focus,
+            focusValue: focusValue,
+            text: { [draft = $draft] in ReviewComposerLook.text(of: $0, in: draft.wrappedValue) },
+            logName: ReviewComposerLook.logName(of:),
+            category: ReviewComposerEvents.category,
+            content: { field in
+                ReviewComposerPart(field: field, draft: $draft, focus: focus, focusValue: focusValue(field.part))
+            }
+        )
+        .onChange(of: draft.rating) { old, new in
+            if let edited = ReviewComposerLook.editedPart(ratingFrom: old, to: new) {
+                FormPartEvents(log: log, category: ReviewComposerEvents.category)
+                    .edited(part: ReviewComposerLook.logName(of: edited))
+            }
+        }
+    }
+}
+
+extension ReviewComposer where Focus == ReviewDraft.Part {
+    /// Creates a review composer whose parts are the form's fields: the form's focus is a part of the review.
     ///
     /// - Parameters:
     ///   - draft: The review it edits, part by part.
     ///   - fields: The parts it asks for, in order, each in the app's words. A part listed twice is drawn once.
     ///   - focus: Which part has the keyboard's focus: the form's, the same a ``FormTemplate`` is given.
-    public init(draft: Binding<ReviewDraft>, fields: [Field], focus: FocusState<Part?>.Binding) {
-        _draft = draft
-        self.fields = ReviewComposerLook.unique(fields)
-        self.focus = focus
-    }
-
-    @Environment(\.resolvedTheme) private var theme
-    @EnvironmentLog private var log
-    @State private var edits = FormEdits<Part>()
-
-    /// The composer's parts.
-    public var body: some View {
-        VStack(alignment: .leading, spacing: theme.spacing.medium) {
-            ForEach(fields, id: \.part) { field in
-                ReviewComposerPart(field: field, draft: $draft, focus: focus)
-                    .id(field.part)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .onAppear {
-            events.shown(partCount: fields.count)
-        }
-        .onChange(of: ReviewComposerLook.problems(of: fields), initial: true) { old, new in
-            for part in FormParts.newProblems(from: old, to: new, in: fields.map(\.part)) {
-                if let reason = new[part] {
-                    events.validationFailed(part: ReviewComposerLook.logName(of: part), reason: reason)
-                }
-            }
-        }
-        .onChange(of: focus.wrappedValue) { _, part in
-            let edited = edits.focusMoved(to: part) { ReviewComposerLook.text(of: $0, in: draft) }
-            if let edited {
-                events.edited(part: ReviewComposerLook.logName(of: edited))
-            }
-        }
-        .onChange(of: draft.rating) { old, new in
-            if let edited = ReviewComposerLook.editedPart(ratingFrom: old, to: new) {
-                events.edited(part: ReviewComposerLook.logName(of: edited))
-            }
-        }
-    }
-
-    /// What the composer writes, under its own category.
-    private var events: FormPartEvents {
-        FormPartEvents(log: log, category: ReviewComposerEvents.category)
+    public init(draft: Binding<ReviewDraft>, fields: [Field], focus: FocusState<ReviewDraft.Part?>.Binding) {
+        self.init(draft: draft, fields: fields, focus: focus, equals: { $0 })
     }
 }
+
+extension ReviewComposer.Field: FormPartField {}
 
 /// How one part of a review is filled in.
 enum ReviewComposerInput {
@@ -251,11 +247,13 @@ enum ReviewComposerInput {
     case photos(maximum: Int, onAdd: () -> Void, onRetry: (PhotoSlotGrid.Photo.ID) -> Void)
 }
 
-/// One part of a review composer, drawn as its input asks, marked for the form's focus where people type in it.
-private struct ReviewComposerPart: View {
-    let field: ReviewComposer.Field
+/// One part of a review composer, drawn as its input asks, marked for the form's focus, as `focusValue`, where people
+/// type in it.
+private struct ReviewComposerPart<Focus: Hashable>: View {
+    let field: ReviewComposer<Focus>.Field
     @Binding var draft: ReviewDraft
-    let focus: FocusState<ReviewComposer.Part?>.Binding
+    let focus: FocusState<Focus?>.Binding
+    let focusValue: Focus
 
     var body: some View {
         switch field.input {
@@ -274,7 +272,7 @@ private struct ReviewComposerPart: View {
                 isRequired: field.isRequired,
                 axis: axis
             )
-            .focused(focus, equals: field.part)
+            .focused(focus, equals: focusValue)
         case .photos(let maximum, let onAdd, let onRetry):
             LabelledInput(label: field.label, isRequired: field.isRequired, error: field.error, naming: .asGroup) {
                 PhotoSlotGrid($draft.photos, maximum: maximum, marksMain: false, onAdd: onAdd, onRetry: onRetry)
@@ -285,7 +283,7 @@ private struct ReviewComposerPart: View {
 
 #Preview("Review composer") {
     @Previewable @State var draft = ReviewDraft(rating: 4, title: "Fits well")
-    @Previewable @FocusState var focus: ReviewComposer.Part?
+    @Previewable @FocusState var focus: ReviewDraft.Part?
     ThemesPreview {
         ReviewComposer(draft: $draft, fields: [
             .rating(Text(verbatim: "Overall rating"), labels: ["Bad", "Poor", "Fine", "Good", "Great"].map {

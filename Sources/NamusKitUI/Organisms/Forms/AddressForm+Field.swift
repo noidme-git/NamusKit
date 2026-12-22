@@ -8,7 +8,7 @@ extension AddressForm {
     /// fields where the form is drawn, on the main actor.
     public struct Field {
         /// The part of the address it edits.
-        public let part: Part
+        public let part: PostalAddress.Part
         /// What the part is, in the app's words, above it.
         let label: Text
         /// Whether the part must be filled in: its label is marked, and VoiceOver says "required".
@@ -170,7 +170,7 @@ extension AddressForm {
 
         /// A part people type in, along `axis`, with at most `limit` characters where there is one.
         private static func typed(
-            _ part: Part,
+            _ part: PostalAddress.Part,
             _ label: Text,
             isRequired: Bool,
             error: ValidationMessage?,
@@ -182,3 +182,5 @@ extension AddressForm {
         }
     }
 }
+
+extension AddressForm.Field: FormPartField {}

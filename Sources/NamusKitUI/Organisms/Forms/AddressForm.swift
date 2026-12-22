@@ -13,7 +13,7 @@ import SwiftUI
 /// the regions; and the words of the labels, which the address keeps as given.
 ///
 /// ```swift
-/// @FocusState private var focus: AddressForm.Part?
+/// @FocusState private var focus: PostalAddress.Part?
 ///
 /// FormTemplate(
 ///     focus: $focus,
@@ -44,22 +44,32 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// - States: empty or filled; parts in error, each with its message; a region saved that the app's list lacks, kept
-///   first in the list; no label chosen.
-/// - Interactions: type in each typed part; choose the calling code, through the app; choose a region; choose a label,
-///   or tap the chosen one to clear it; turn the default on or off.
+/// A form of more than one address, or of an address and other fields, keeps its own fields as the template's focus
+/// and wraps each form's parts in them, so Return and the summary of problems move through every field in order:
+///
+/// ```swift
+/// AddressForm(address: $order.delivery, fields: deliveryFields, focus: $focus, equals: CheckoutField.delivery)
+/// AddressForm(address: $order.billing, fields: billingFields, focus: $focus, equals: CheckoutField.billing)
+/// FormField("Email", text: $order.email).formField(CheckoutField.email, focus: $focus)
+/// ```
+///
+/// - States: empty or filled; parts in error, each with its message; a region or a label saved that the app's list
+///   lacks, kept first in the list; no label chosen.
+/// - Interactions: type in each typed part; choose the calling code, through the app; choose a region from the menu
+///   anywhere on its field; choose a label, or tap the chosen one to clear it; turn the default on or off.
 ///
 /// Each typed part is a ``FormField``, labelled, marked when required, with its error under it and as its hint, and
 /// takes the content the system fills addresses in from. Lines are kept in order: typing a later line fills the lines
 /// before it with nothing, and clearing the last lines drops them. The phone number is a ``PhoneField``, its code the
-/// app's, with the label above it and its error under it. The region is a picker of the app's list, on the field
-/// surface, starting at the app's prompt. The label is a ``ChipGroup`` of the app's words, of which one may be chosen.
-/// The default is a switch. A part listed twice is drawn once, where it first comes.
+/// app's, with the label above it and its error under it. The region is a menu of the app's list across the field,
+/// showing the region chosen, or the app's prompt until one is. The label is a ``ChipGroup`` of the app's words, of
+/// which one may be chosen. The default is a switch. A part listed twice is drawn once, where it first comes.
 ///
-/// VoiceOver reads each part by its label, with "required" after it where it is and its error as the hint; the phone
-/// number as a group named by its label, its code button and number inside; the chips as a group named by their title.
-/// An error that appears is read out, as a form field's is. Everything wraps and stacks at the accessibility text
-/// sizes, and starts from the leading edge, so it mirrors in right-to-left languages.
+/// VoiceOver reads each part by its label, with "required" after it where it is and its error as the hint; the region
+/// with the region chosen, or the prompt, as its value; the phone number as a group named by its label, its code
+/// button and number inside; the chips as a group named by their title. An error that appears is read out, as a form
+/// field's is. Everything wraps and stacks at the accessibility text sizes, and starts from the leading edge, so it
+/// mirrors in right-to-left languages.
 ///
 /// It writes to the log under "ui.address-form": at notice when it shows, with how many parts; at warning each part
 /// that shows a problem, by the part and the reason, as it appears; at debug each part edited, a typed one once the
@@ -68,81 +78,50 @@ import SwiftUI
 ///
 /// Don't use it to show an address: that's an ``AddressCard``. Don't save in it: the form template's save does.
 ///
-/// - Made of: a ``FormField`` for each typed part; a ``PhoneField`` and a `Picker` on the field layout, each with a
-///   form field's label and error; a ``ChipGroup``; and a `Toggle`.
+/// - Made of: a ``FormField`` for each typed part; a ``PhoneField`` and a `Menu` of a `Picker` on the field layout,
+///   each with a form field's label and error; a ``ChipGroup``; and a `Toggle`.
 /// - Used by: an app's address forms in checkout, a profile and its saved addresses.
-public struct AddressForm: View {
-    /// A part of a postal address the form edits: what the form's focus moves between and scrolls to.
-    public enum Part: Sendable, Hashable {
-        /// Who receives deliveries there.
-        case recipientName
-        /// The number to call on delivery.
-        case phoneNumber
-        /// A street line, by its place among the lines from 0.
-        case line(Int)
-        /// The area within the city.
-        case locality
-        /// A well-known place nearby.
-        case landmark
-        /// The city, town or village.
-        case city
-        /// The state, province or region, chosen from the app's list.
-        case region
-        /// The postal code.
-        case postalCode
-        /// What the person asks of whoever delivers there.
-        case instructions
-        /// What the person calls the address, chosen from the app's words.
-        case label
-        /// Whether it's the address to use unless the person picks another.
-        case isDefault
-    }
-
+public struct AddressForm<Focus: Hashable>: View {
     @Binding private var address: PostalAddress
     private let fields: [Field]
-    private let focus: FocusState<Part?>.Binding
+    private let focus: FocusState<Focus?>.Binding
+    private let focusValue: (PostalAddress.Part) -> Focus
 
-    /// Creates an address form.
+    /// Creates an address form whose parts are fields of a larger form, such as a checkout's delivery address.
     ///
     /// - Parameters:
     ///   - address: The address it edits, part by part.
     ///   - fields: The parts it asks for, in order, each in the app's words. A part listed twice is drawn once.
-    ///   - focus: Which part has the keyboard's focus: the form's, the same a ``FormTemplate`` is given.
-    public init(address: Binding<PostalAddress>, fields: [Field], focus: FocusState<Part?>.Binding) {
+    ///   - focus: Which field has the keyboard's focus: the form's, the same a ``FormTemplate`` is given.
+    ///   - focusValue: Each part's field in the form's focus, such as `CheckoutField.delivery`, which wraps the part.
+    ///     Give each address form of one form its own, so no two parts share a field.
+    public init(
+        address: Binding<PostalAddress>,
+        fields: [Field],
+        focus: FocusState<Focus?>.Binding,
+        equals focusValue: @escaping (PostalAddress.Part) -> Focus
+    ) {
         _address = address
-        self.fields = AddressFormLook.unique(fields)
+        self.fields = FormParts.unique(fields)
         self.focus = focus
+        self.focusValue = focusValue
     }
 
-    @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
-    @State private var edits = FormEdits<Part>()
 
     /// The form's parts.
     public var body: some View {
-        VStack(alignment: .leading, spacing: theme.spacing.medium) {
-            ForEach(fields, id: \.part) { field in
-                AddressFormPart(field: field, address: $address, focus: focus)
-                    .id(field.part)
+        FormPartStack(
+            fields: fields,
+            focus: focus,
+            focusValue: focusValue,
+            text: { [address = $address] in AddressFormLook.text(of: $0, in: address.wrappedValue) },
+            logName: AddressFormLook.logName(of:),
+            category: AddressFormEvents.category,
+            content: { field in
+                AddressFormPart(field: field, address: $address, focus: focus, focusValue: focusValue(field.part))
             }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .onAppear {
-            events.shown(partCount: fields.count)
-        }
-        .onChange(of: AddressFormLook.problems(of: fields), initial: true) { old, new in
-            for part in FormParts.newProblems(from: old, to: new, in: fields.map(\.part)) {
-                if let reason = new[part] {
-                    events.validationFailed(part: AddressFormLook.logName(of: part), reason: reason)
-                }
-            }
-        }
-        .onChange(of: focus.wrappedValue) { _, part in
-            let edited = edits.focusMoved(to: part) { AddressFormLook.text(of: $0, in: address) }
-            if let edited {
-                events.edited(part: AddressFormLook.logName(of: edited))
-            }
-        }
+        )
         .onChange(of: address.region) {
             chosen(.region)
         }
@@ -154,15 +133,22 @@ public struct AddressForm: View {
         }
     }
 
-    /// What the form writes, under its own category.
-    private var events: FormPartEvents {
-        FormPartEvents(log: log, category: AddressFormEvents.category)
-    }
-
     /// A chosen part changed: written where the form shows it.
-    private func chosen(_ part: Part) {
+    private func chosen(_ part: PostalAddress.Part) {
         guard fields.contains(where: { $0.part == part }) else { return }
-        events.edited(part: AddressFormLook.logName(of: part))
+        FormPartEvents(log: log, category: AddressFormEvents.category).edited(part: AddressFormLook.logName(of: part))
+    }
+}
+
+extension AddressForm where Focus == PostalAddress.Part {
+    /// Creates an address form whose parts are the form's fields: the form's focus is a part of the address.
+    ///
+    /// - Parameters:
+    ///   - address: The address it edits, part by part.
+    ///   - fields: The parts it asks for, in order, each in the app's words. A part listed twice is drawn once.
+    ///   - focus: Which part has the keyboard's focus: the form's, the same a ``FormTemplate`` is given.
+    public init(address: Binding<PostalAddress>, fields: [Field], focus: FocusState<PostalAddress.Part?>.Binding) {
+        self.init(address: address, fields: fields, focus: focus, equals: { $0 })
     }
 }
 
@@ -180,11 +166,13 @@ enum AddressFormInput {
     case toggle
 }
 
-/// One part of an address form, drawn as its input asks, marked for the form's focus where people type in it.
-private struct AddressFormPart: View {
-    let field: AddressForm.Field
+/// One part of an address form, drawn as its input asks, marked for the form's focus, as `focusValue`, where people
+/// type in it.
+private struct AddressFormPart<Focus: Hashable>: View {
+    let field: AddressForm<Focus>.Field
     @Binding var address: PostalAddress
-    let focus: FocusState<AddressForm.Part?>.Binding
+    let focus: FocusState<Focus?>.Binding
+    let focusValue: Focus
 
     var body: some View {
         switch field.input {
@@ -198,7 +186,7 @@ private struct AddressFormPart: View {
                 axis: axis
             )
             .addressEntry(field.part)
-            .focused(focus, equals: field.part)
+            .focused(focus, equals: focusValue)
         case .phone(let code, let onChooseCode):
             LabelledInput(label: field.label, isRequired: field.isRequired, error: field.error, naming: .asGroup) {
                 PhoneField(
@@ -207,31 +195,22 @@ private struct AddressFormPart: View {
                     isValid: field.error == nil,
                     onChooseCode: onChooseCode
                 )
-                .focused(focus, equals: field.part)
+                .focused(focus, equals: focusValue)
             }
         case .region(let options, let prompt):
             LabelledInput(label: field.label, isRequired: field.isRequired, error: field.error, naming: .byInput) {
-                Picker(selection: $address.region) {
-                    prompt.tag("")
-                    ForEach(AddressFormLook.regionOptions(options, current: address.region), id: \.self) { region in
-                        Text(verbatim: region).tag(region)
-                    }
-                } label: {
-                    field.label
-                }
-                .labelsHidden()
-                .viewAccessibility(FormFieldLook.inputAccessibility(
+                AddressFormRegion(
                     label: field.label,
-                    isRequired: field.isRequired,
-                    error: field.error
-                ))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .fieldLayout(isFocused: false, isInvalid: field.error != nil)
+                    region: $address.region,
+                    options: AddressFormLook.choices(options, keeping: address.region),
+                    prompt: prompt,
+                    isInvalid: field.error != nil
+                )
             }
         case .labels(let words):
             ChipGroup(
                 field.label,
-                options: AddressFormLook.labelOptions(words),
+                options: AddressFormLook.labelOptions(words, current: address.label),
                 selection: AddressFormLook.labelSelection(of: $address)
             )
         case .toggle:
@@ -242,9 +221,49 @@ private struct AddressFormPart: View {
     }
 }
 
+/// The region, chosen from the app's list: a menu across the field, as the kit's other fields are drawn, showing the
+/// region chosen, or the app's prompt in the quieter text colour until one is, with a chevron saying it opens a list.
+/// A tap anywhere on the field opens it, and the system lists the regions there with a checkmark on the chosen one.
+private struct AddressFormRegion: View {
+    let label: Text
+    @Binding var region: String
+    let options: [String]
+    let prompt: Text
+    let isInvalid: Bool
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        let shape = theme.corners.shape(for: .field)
+        Menu {
+            Picker(selection: $region) {
+                prompt.tag("")
+                ForEach(options, id: \.self) { region in
+                    Text(verbatim: region).tag(region)
+                }
+            } label: {
+                label
+            }
+            .pickerStyle(.inline)
+        } label: {
+            HStack(spacing: theme.spacing.xSmall) {
+                AddressFormLook.regionShown(region, prompt: prompt)
+                    .textLook(AddressFormLook.regionLook(isChosen: !region.isEmpty))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Icon(systemImage: AddressFormLook.regionSymbol, textStyle: .caption)
+            }
+            .fieldLayout(isFocused: false, isInvalid: isInvalid)
+            .contentShape(shape)
+        }
+        .menuStyle(.button)
+        .buttonStyle(MarkButtonStyle(focusShape: shape))
+        .viewAccessibility(AddressFormLook.regionAccessibility(region, prompt: prompt))
+    }
+}
+
 extension View {
     /// Takes `part` of an address as the system fills addresses in: its content, and capitals where names start.
-    fileprivate func addressEntry(_ part: AddressForm.Part) -> some View {
+    fileprivate func addressEntry(_ part: PostalAddress.Part) -> some View {
         #if os(iOS)
         textContentType(AddressFormLook.contentType(of: part))
             .textInputAutocapitalization(capitalization(of: part))
@@ -257,7 +276,7 @@ extension View {
 #if os(iOS)
 /// Where capitals start as people type `part`: each word of a name or a place, each sentence of instructions, and
 /// every character of a postal code, as postal codes with letters are written.
-private func capitalization(of part: AddressForm.Part) -> TextInputAutocapitalization {
+private func capitalization(of part: PostalAddress.Part) -> TextInputAutocapitalization {
     switch part {
     case .postalCode: .characters
     case .instructions: .sentences
@@ -268,7 +287,7 @@ private func capitalization(of part: AddressForm.Part) -> TextInputAutocapitaliz
 
 #Preview("Address form") {
     @Previewable @State var address = PostalAddress(id: "home", lines: ["Flat 4B"], city: "Bengaluru")
-    @Previewable @FocusState var focus: AddressForm.Part?
+    @Previewable @FocusState var focus: PostalAddress.Part?
     ThemesPreview {
         AddressForm(address: $address, fields: [
             .recipientName(Text(verbatim: "Full name"), isRequired: true),

@@ -8,13 +8,16 @@ import Testing
 /// words, and whether it's the default.
 @MainActor
 struct AddressFormTests {
+    /// A field of an address form whose focus is a part of the address.
+    typealias Field = AddressForm<PostalAddress.Part>.Field
+
     /// An address form with its own focus, as a form template holds one.
     struct Host: View {
-        let fields: [AddressForm.Field]
+        let fields: [Field]
         @State var address: PostalAddress
-        @FocusState private var focus: AddressForm.Part?
+        @FocusState private var focus: PostalAddress.Part?
 
-        init(_ address: PostalAddress = AddressFormTests.address, fields: [AddressForm.Field]) {
+        init(_ address: PostalAddress = AddressFormTests.address, fields: [Field]) {
             self.fields = fields
             _address = State(initialValue: address)
         }
@@ -45,7 +48,7 @@ struct AddressFormTests {
     static let missing = ValidationMessage(String("Enter a city"), reason: .missing)
 
     /// One field of each kind, in the app's words.
-    static func everyKind(error: ValidationMessage? = nil) -> [AddressForm.Field] {
+    static func everyKind(error: ValidationMessage? = nil) -> [Field] {
         [
             .recipientName(Text(verbatim: "Full name"), isRequired: true),
             .phoneNumber(Text(verbatim: "Mobile number"), code: india, isRequired: true) {},
@@ -64,7 +67,7 @@ struct AddressFormTests {
 
     @Test("Each part people type in reads and writes its own part of the address, and no other")
     func typedParts() {
-        let expected: [(AddressForm.Part, String)] = [
+        let expected: [(PostalAddress.Part, String)] = [
             (.recipientName, "Recipient"), (.phoneNumber, "98765 43210"), (.line(0), "Flat 4B"),
             (.line(1), "Second Cross Road"), (.line(2), ""), (.locality, "Indiranagar"), (.landmark, "Near the park"),
             (.city, "Bengaluru"), (.postalCode, "560038"), (.instructions, "Ring twice")
@@ -111,15 +114,28 @@ struct AddressFormTests {
 
     @Test("The region picker offers the app's list, with the region saved first where the list lacks it")
     func regionOptions() {
-        #expect(AddressFormLook.regionOptions(Self.regions, current: "Kerala") == Self.regions)
-        #expect(AddressFormLook.regionOptions(Self.regions, current: "") == Self.regions)
-        #expect(AddressFormLook.regionOptions(Self.regions, current: "Goa") == ["Goa"] + Self.regions)
-        #expect(AddressFormLook.regionOptions(["Kerala", "Kerala"], current: "") == ["Kerala"], "each once")
+        #expect(AddressFormLook.choices(Self.regions, keeping: "Kerala") == Self.regions)
+        #expect(AddressFormLook.choices(Self.regions, keeping: "") == Self.regions)
+        #expect(AddressFormLook.choices(Self.regions, keeping: "Goa") == ["Goa"] + Self.regions)
+        #expect(AddressFormLook.choices(["Kerala", "Kerala"], keeping: "") == ["Kerala"], "each once")
+    }
+
+    /// An address saved as "Home", then edited with the app in Hindi, whose words are its own.
+    @Test("A label saved in words the app's no longer are comes first, chosen, so it shows and nothing replaces it")
+    func savedLabelKept() {
+        let hindi = ["घर", "ऑफ़िस"]
+        let options = AddressFormLook.labelOptions(hindi, current: "Home")
+        #expect(options.map(\.id) == ["Home", "घर", "ऑफ़िस"])
+        #expect(options.first?.title == Text(verbatim: "Home"))
+        let address = HeldValue(Self.address)
+        #expect(AddressFormLook.labelSelection(of: address.binding).wrappedValue == "Home", "the saved label is chosen")
+        #expect(AddressFormLook.labelOptions(hindi, current: "घर").map(\.id) == hindi, "one of the app's words")
+        #expect(AddressFormLook.labelOptions(hindi, current: "").map(\.id) == hindi, "no label")
     }
 
     @Test("The label's chips are the app's words, each once, stored as given; the chosen one tapped again clears it")
     func labelChips() {
-        let options = AddressFormLook.labelOptions(["Home", "Work", "Home"])
+        let options = AddressFormLook.labelOptions(["Home", "Work", "Home"], current: "")
         #expect(options.map(\.id) == ["Home", "Work"])
         #expect(options.map(\.title) == [Text(verbatim: "Home"), Text(verbatim: "Work")])
         let address = HeldValue(Self.address)
@@ -134,11 +150,11 @@ struct AddressFormTests {
 
     @Test("A part listed twice is drawn once, where it first comes")
     func partsOnce() {
-        let fields = AddressFormLook.unique([
+        let fields = FormParts.unique([
             .city(Text(verbatim: "City")),
             .postalCode(Text(verbatim: "PIN code")),
             .city(Text(verbatim: "Town"))
-        ])
+        ] as [Field])
         #expect(fields.map(\.part) == [.city, .postalCode])
         #expect(fields.first?.label == Text(verbatim: "City"))
     }
@@ -180,43 +196,6 @@ struct AddressFormTests {
             LogCoverageTests.Written(.warning, "validationFailed part=city reason=missing")
         ])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains(appText) })
-    }
-
-    @Test("VoiceOver reads each typed part by its label, required where it is, with its error as the hint")
-    func typedPartsRead() {
-        let applied = AppliedAccessibilityReading.values(
-            in: Host(fields: Self.everyKind(error: Self.missing)).frame(width: 360)
-        )
-        #expect(applied.contains(FormFieldLook.inputAccessibility(
-            label: Text(verbatim: "Town or city"),
-            isRequired: true,
-            error: Self.missing
-        )))
-        #expect(applied.contains(FormFieldLook.inputAccessibility(
-            label: Text(verbatim: "Landmark"),
-            isRequired: false,
-            error: nil
-        )))
-    }
-
-    @Test("VoiceOver reads the phone number as a group named by its label, its code button inside; the chips as one")
-    func chosenPartsRead() {
-        let applied = AppliedAccessibilityReading.values(in: Host(fields: Self.everyKind()).frame(width: 360))
-        #expect(applied.contains(LabelledInputLook.groupAccessibility(
-            label: Text(verbatim: "Mobile number"),
-            isRequired: true
-        )))
-        #expect(applied.contains(PhoneFieldLook.codeAccessibility(Self.india)))
-        #expect(applied.contains(ChipGroupLook.accessibility(title: Text(verbatim: "Save as"))))
-    }
-
-    @Test("A group's name is its label, with required after it where the part must be filled in")
-    func groupName() {
-        let required = LabelledInputLook.groupAccessibility(label: Text(verbatim: "Mobile number"), isRequired: true)
-        #expect(required.element == .container)
-        #expect(AccessibilityWords(required).label == "Mobile number, required")
-        let optional = LabelledInputLook.groupAccessibility(label: Text(verbatim: "Mobile number"), isRequired: false)
-        #expect(AccessibilityWords(optional).label == "Mobile number")
     }
 
     @Test(

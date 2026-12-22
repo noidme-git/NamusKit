@@ -3,14 +3,12 @@ import SwiftUI
 /// How an address form reads and writes the parts of an address, what it offers to choose from, and what it writes:
 /// pure value code, which its events write.
 enum AddressFormLook {
-    /// `fields` with each part once, where it first comes.
-    static func unique(_ fields: [AddressForm.Field]) -> [AddressForm.Field] {
-        FormParts.unique(fields, by: \.part)
-    }
+    /// The symbol at the end of the region's field, saying it opens a list.
+    static let regionSymbol = "chevron.down"
 
     /// What's typed in `part` of `address`: a line past the last reads as empty; nil for a part that's chosen, not
     /// typed.
-    static func text(of part: AddressForm.Part, in address: PostalAddress) -> String? {
+    static func text(of part: PostalAddress.Part, in address: PostalAddress) -> String? {
         switch part {
         case .recipientName: address.recipientName
         case .phoneNumber: address.phoneNumber
@@ -26,7 +24,7 @@ enum AddressFormLook {
 
     /// `address` with `text` typed in `part`; unchanged for a part that's chosen, not typed. A line past the last
     /// fills the lines before it with nothing, and the lines left empty at the end are dropped.
-    static func setting(_ part: AddressForm.Part, to text: String, in address: PostalAddress) -> PostalAddress {
+    static func setting(_ part: PostalAddress.Part, to text: String, in address: PostalAddress) -> PostalAddress {
         var address = address
         switch part {
         case .recipientName: address.recipientName = text
@@ -58,7 +56,7 @@ enum AddressFormLook {
 
     /// What's typed in `part` of the address `address` holds, as a binding that writes it back.
     @MainActor
-    static func binding(for part: AddressForm.Part, in address: Binding<PostalAddress>) -> Binding<String> {
+    static func binding(for part: PostalAddress.Part, in address: Binding<PostalAddress>) -> Binding<String> {
         Binding {
             text(of: part, in: address.wrappedValue) ?? ""
         } set: { text in
@@ -66,17 +64,36 @@ enum AddressFormLook {
         }
     }
 
-    /// The regions the picker offers: the app's `options`, each once, after the region the address holds where the
-    /// list lacks it, so nothing saved is lost.
-    static func regionOptions(_ options: [String], current: String) -> [String] {
-        let regions = options.uniqued()
-        guard !current.isEmpty, !regions.contains(current) else { return regions }
-        return [current] + regions
+    /// What a part chosen from the app's list offers: the app's `options`, each once, after what the address holds,
+    /// `current`, where the list lacks it, so nothing saved is lost, and it still shows chosen: a region the list
+    /// doesn't name, or a label saved in other words, such as before the app's language changed.
+    static func choices(_ options: [String], keeping current: String) -> [String] {
+        let choices = options.uniqued()
+        guard !current.isEmpty, !choices.contains(current) else { return choices }
+        return [current] + choices
     }
 
-    /// The label's chips: each of the app's words once, identified and titled by the word as given.
-    static func labelOptions(_ words: [String]) -> [FilterFacet.Option] {
-        words.uniqued().map { FilterFacet.Option(id: $0, title: Text(verbatim: $0)) }
+    /// The label's chips: the app's words, each once, after the label the address holds where they lack it, each
+    /// identified and titled by the word as given.
+    static func labelOptions(_ words: [String], current: String) -> [FilterFacet.Option] {
+        choices(words, keeping: current).map { FilterFacet.Option(id: $0, title: Text(verbatim: $0)) }
+    }
+
+    /// What the region's field shows: the region chosen, or the app's `prompt` while none is.
+    static func regionShown(_ region: String, prompt: Text) -> Text {
+        region.isEmpty ? prompt : Text(verbatim: region)
+    }
+
+    /// How the region's field shows it: as typed text is, in the body's look, and the prompt in the quieter text
+    /// colour, as a field's prompt is, until a region is chosen.
+    static func regionLook(isChosen: Bool) -> TextLook {
+        TextLook(.body, coloring: isChosen ? .primary : .secondary)
+    }
+
+    /// What VoiceOver hears of the region's menu, besides the name its form field's label gives it: the region chosen,
+    /// or the app's prompt while none is, as its value.
+    static func regionAccessibility(_ region: String, prompt: Text) -> ViewAccessibility {
+        ViewAccessibility(value: .given(regionShown(region, prompt: prompt)))
     }
 
     /// The chip chosen for the label `address` holds, nil for none; choosing one keeps its word as the label, and
@@ -90,14 +107,9 @@ enum AddressFormLook {
         }
     }
 
-    /// Each field's problem, by its part: the reasons the log may write, never the words.
-    static func problems(of fields: [AddressForm.Field]) -> [AddressForm.Part: ValidationMessage.Reason] {
-        Dictionary(fields.compactMap { field in field.error.map { (field.part, $0.reason) } }) { first, _ in first }
-    }
-
     /// The kit's name for `part` in the log, such as "city", or "line2" for the second line: never the app's words.
     /// Each is spelled out, one a case, so renaming a case never changes what the log says.
-    static func logName(of part: AddressForm.Part) -> String { // swiftlint:disable:this cyclomatic_complexity
+    static func logName(of part: PostalAddress.Part) -> String { // swiftlint:disable:this cyclomatic_complexity
         switch part {
         case .recipientName: "recipientName"
         case .phoneNumber: "phoneNumber"
@@ -115,12 +127,14 @@ enum AddressFormLook {
 
     #if os(iOS)
     /// What the system fills `part` in with, from the person's own card and the addresses it knows; nil for a part it
-    /// has nothing for.
-    static func contentType(of part: AddressForm.Part) -> UITextContentType? {
+    /// has nothing for, such as a third line, which would repeat the second.
+    static func contentType(of part: PostalAddress.Part) -> UITextContentType? {
         switch part {
         case .recipientName: .name
         case .phoneNumber: .telephoneNumber
-        case .line(let index): index == 0 ? .streetAddressLine1 : .streetAddressLine2
+        case .line(0): .streetAddressLine1
+        case .line(1): .streetAddressLine2
+        case .line: nil
         case .locality: .sublocality
         case .city: .addressCity
         case .region: .addressState

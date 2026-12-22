@@ -150,7 +150,7 @@ private struct AddressFormSample: View {
     static let regions = ["Karnataka", "Kerala", "Tamil Nadu", "Telangana"]
 
     @State private var address: PostalAddress
-    @FocusState private var focus: AddressForm.Part?
+    @FocusState private var focus: PostalAddress.Part?
     private let code: CallingCode
     private let showsProblems: Bool
 
@@ -196,7 +196,7 @@ private struct ReviewComposerSample: View {
         text: "True to size, and the colour is as shown.",
         photos: [PhotoSlotGrid.Photo(id: "sample-review-photo", image: ImageReference(id: "sample-photo"))]
     )
-    @FocusState private var focus: ReviewComposer.Part?
+    @FocusState private var focus: ReviewDraft.Part?
 
     var body: some View {
         ReviewComposer(draft: $draft, fields: [

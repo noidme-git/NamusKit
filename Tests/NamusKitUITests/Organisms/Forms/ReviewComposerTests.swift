@@ -7,13 +7,16 @@ import Testing
 /// review's words and its photos.
 @MainActor
 struct ReviewComposerTests {
+    /// A field of a review composer whose focus is a part of the review.
+    typealias Field = ReviewComposer<ReviewDraft.Part>.Field
+
     /// A review composer with its own focus, as a form template holds one.
     struct Host: View {
-        let fields: [ReviewComposer.Field]
+        let fields: [Field]
         @State var draft: ReviewDraft
-        @FocusState private var focus: ReviewComposer.Part?
+        @FocusState private var focus: ReviewDraft.Part?
 
-        init(_ draft: ReviewDraft = ReviewComposerTests.draft, fields: [ReviewComposer.Field]) {
+        init(_ draft: ReviewDraft = ReviewComposerTests.draft, fields: [Field]) {
             self.fields = fields
             _draft = State(initialValue: draft)
         }
@@ -34,7 +37,7 @@ struct ReviewComposerTests {
     static let missing = ValidationMessage(String("Choose a rating"), reason: .missing)
 
     /// One field of each part, in the app's words.
-    static func everyPart(ratingError: ValidationMessage? = nil) -> [ReviewComposer.Field] {
+    static func everyPart(ratingError: ValidationMessage? = nil) -> [Field] {
         [
             .rating(Text(verbatim: "Overall rating"), labels: words, isRequired: true, error: ratingError),
             .title(Text(verbatim: "Title"), limit: 60),
@@ -74,11 +77,11 @@ struct ReviewComposerTests {
 
     @Test("A part listed twice is drawn once, where it first comes")
     func partsOnce() {
-        let fields = ReviewComposerLook.unique([
+        let fields = FormParts.unique([
             .title(Text(verbatim: "Title")),
             .rating(Text(verbatim: "Rating")),
             .title(Text(verbatim: "Headline"))
-        ])
+        ] as [Field])
         #expect(fields.map(\.part) == [.title, .rating])
         #expect(fields.first?.label == Text(verbatim: "Title"))
     }
@@ -96,6 +99,14 @@ struct ReviewComposerTests {
             LogCoverageTests.Written(.debug, "edited part=text")
         ])
         #expect(log.sink.entries.allSatisfy { $0.category == "ui.review-composer" })
+    }
+
+    @Test("Each part's name in the log is spelled out, never the app's words")
+    func logNames() {
+        #expect(ReviewComposerLook.logName(of: .rating) == "rating")
+        #expect(ReviewComposerLook.logName(of: .title) == "title")
+        #expect(ReviewComposerLook.logName(of: .text) == "text")
+        #expect(ReviewComposerLook.logName(of: .photos) == "photos")
     }
 
     @Test("Drawn, it writes that it shows, each part in error, and each change of rating, never the review's words")
@@ -139,8 +150,38 @@ struct ReviewComposerTests {
         )))
         let title = FormFieldLook.inputAccessibility(label: Text(verbatim: "Title"), isRequired: false, error: nil)
         #expect(applied.contains(title))
-        let photos = LabelledInputLook.groupAccessibility(label: Text(verbatim: "Photos"), isRequired: false)
+        let photos = LabelledInputLook.groupAccessibility(
+            label: Text(verbatim: "Photos"),
+            isRequired: false,
+            error: nil
+        )
         #expect(applied.contains(photos))
+    }
+
+    @Test("A required rating with an error reads its label, required, and the error as its hint; its value unchanged")
+    func requiredRatingRead() throws {
+        let applied = AppliedAccessibilityReading.values(
+            in: Host(fields: Self.everyPart(ratingError: Self.missing)).frame(width: 360)
+        )
+        let named = FormFieldLook.inputAccessibility(
+            label: Text(verbatim: "Overall rating"),
+            isRequired: true,
+            error: Self.missing
+        )
+        let rating = RatingPickerLook.accessibility(
+            title: .given(Text(verbatim: "Overall rating")),
+            rating: 4,
+            maximum: 5,
+            word: Text(verbatim: "Liked it")
+        )
+        // The name goes on the stars themselves: applied right around the picker's own, inner views first.
+        let stars = try #require(applied.firstIndex(of: rating))
+        #expect(applied.indices.contains(stars + 1) && applied[stars + 1] == named)
+        let words = AccessibilityWords(named)
+        #expect(words.label == "Overall rating, required")
+        #expect(words.hint == "Choose a rating")
+        #expect(words.value == nil, "the stars keep their own value")
+        #expect(AccessibilityWords(rating).value == "4 of 5, Liked it")
     }
 
     @Test(

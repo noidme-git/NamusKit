@@ -559,10 +559,10 @@ it's made of and what uses it.
 - ``ReportForm``
 - ``ReportForm/Reason``
 - ``AddressForm``
-- ``AddressForm/Part``
+- ``PostalAddress/Part``
 - ``AddressForm/Field``
 - ``ReviewComposer``
-- ``ReviewComposer/Part``
+- ``ReviewDraft/Part``
 - ``ReviewComposer/Field``
 - ``ReviewDraft``
 - ``GatedContent``

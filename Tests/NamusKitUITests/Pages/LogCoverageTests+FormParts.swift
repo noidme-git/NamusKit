@@ -6,8 +6,8 @@ extension LogCoverageTests {
     /// An address form over the address `address` holds, with its own focus, as a form template holds one.
     private struct AddressFormDrive: View {
         let address: Binding<PostalAddress>
-        let fields: [AddressForm.Field]
-        @FocusState private var focus: AddressForm.Part?
+        let fields: [AddressForm<PostalAddress.Part>.Field]
+        @FocusState private var focus: PostalAddress.Part?
 
         var body: some View {
             AddressForm(address: address, fields: fields, focus: $focus)
@@ -17,8 +17,8 @@ extension LogCoverageTests {
     /// A review composer over the draft `draft` holds, with its own focus, as a form template holds one.
     private struct ReviewComposerDrive: View {
         let draft: Binding<ReviewDraft>
-        let fields: [ReviewComposer.Field]
-        @FocusState private var focus: ReviewComposer.Part?
+        let fields: [ReviewComposer<ReviewDraft.Part>.Field]
+        @FocusState private var focus: ReviewDraft.Part?
 
         var body: some View {
             ReviewComposer(draft: draft, fields: fields, focus: $focus)
@@ -40,7 +40,7 @@ extension LogCoverageTests {
             instructions: appText
         ))
         let words = Text(verbatim: appText)
-        let fields: [AddressForm.Field] = [
+        let fields: [AddressForm<PostalAddress.Part>.Field] = [
             .recipientName(words, isRequired: true),
             .phoneNumber(words, code: CallingCode(region: Locale.Region("IN"), number: 91)) {},
             .line(0, words),
@@ -69,7 +69,7 @@ extension LogCoverageTests {
     static func driveReviewComposer(_ log: Log) -> [Written] {
         let draft = HeldValue(ReviewDraft(rating: 0, title: appText, text: appText))
         let words = Text(verbatim: appText)
-        let fields: [ReviewComposer.Field] = [
+        let fields: [ReviewComposer<ReviewDraft.Part>.Field] = [
             .rating(
                 words,
                 labels: [words],
