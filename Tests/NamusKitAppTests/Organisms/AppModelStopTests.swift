@@ -129,6 +129,54 @@ struct AppModelStopTests: ModuleTesting {
         #expect(journal.entries(startingWith: "stop") == ["stop b", "stop a"])
     }
 
+    @Test("A module whose start ends late while the app stops is stopped before the stop returns")
+    func stopWaitsForALateStartThatEndsMeanwhile() async throws {
+        let startBegan = Gate()
+        let lateStart = Gate()
+        let stopBegan = Gate()
+        let stopRelease = Gate()
+        let lateStopBegan = Gate()
+        let lateStopRelease = Gate()
+        let journal = journal
+        let model = model(
+            [
+                module("store", stopBody: {
+                    stopBegan.open()
+                    await stopRelease.waitIgnoringCancellation()
+                }),
+                module("stubborn", needs: [.module("store")], body: { _ in
+                    startBegan.open()
+                    await lateStart.waitIgnoringCancellation()
+                }, stopBody: {
+                    lateStopBegan.open()
+                    await lateStopRelease.waitIgnoringCancellation()
+                    journal.record("stopped stubborn")
+                })
+            ],
+            timeouts: ModuleTimeouts(start: .seconds(1))
+        )
+        let startup = Task { await model.start() }
+        try await startBegan.wait()
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(1))
+        await startup.value
+
+        let shutdown = Task {
+            await model.stop()
+            journal.record("stopped app")
+        }
+        try await stopBegan.wait()
+        lateStart.open()
+        try await lateStopBegan.wait()
+        stopRelease.open()
+        await until { model.statuses["store"] == .stopped }
+        #expect(model.phase == .stopping, "still waiting for the late stop")
+        lateStopRelease.open()
+        await shutdown.value
+        #expect(journal.entries.suffix(2) == ["stopped stubborn", "stopped app"])
+        #expect(model.phase == .stopped)
+    }
+
     @Test("Starting after a stop starts everything again")
     func restart() async {
         let model = model([module("a"), module("b")])

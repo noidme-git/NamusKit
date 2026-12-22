@@ -46,8 +46,8 @@ import NamusKitCore
 ///   subscriptions whose period has ended since. While started, a subscription's end is watched, and a change of its
 ///   state the marketplace reports, such as a grace period ending, reads them again, so ``entitlementUpdates()``
 ///   hears of either when it comes. The marketplace counts a purchase whether or not it's finished, so they're read
-///   before purchases are handled, at ``start()``, at ``restore()`` and as a purchase arrives: they never wait for
-///   `handle`. Only ``purchase(_:options:)`` returns after both.
+///   before purchases are handled, at ``start()``, at ``restore()`` and as each purchase arrives, while `handle` runs
+///   for another: they never wait for `handle`. Only ``purchase(_:options:)`` returns after both.
 public actor PurchaseCenter {
     let marketplace: any Marketplace
     let log: Log
@@ -59,7 +59,8 @@ public actor PurchaseCenter {
     /// Each start's number, so a start that a stop overtook while it waited doesn't start listening.
     private var startCount = 0
     private var isStarted = false
-    /// The tasks that read the marketplace's purchases, subscription changes and storefronts while started.
+    /// The tasks that read the marketplace's purchases, subscription changes and storefronts while started, and the
+    /// one that hands the purchases that arrive to `handle` in turn.
     private var listeners: [Task<Void, Never>] = []
     /// Waits for the next subscription period to end, then reads the entitlements again.
     private var expiryWatch: Task<Void, Never>?
@@ -148,12 +149,7 @@ public actor PurchaseCenter {
             log.debug("Stopped while the start waited for the marketplace: not listening")
             return
         }
-        listeners = [
-            Task { [weak self] in
-                for await update in updates {
-                    await self?.receive(update)
-                }
-            },
+        listeners = purchaseListeners(for: updates) + [
             Task { [weak self] in
                 for await subscription in subscriptions {
                     await self?.receive(subscription)
@@ -171,7 +167,8 @@ public actor PurchaseCenter {
 
     /// Stops listening for purchases, subscription changes and storefront changes, and watching for subscription
     /// periods to end. The entitlements stay as they were last read, without subscriptions whose period ends
-    /// meanwhile.
+    /// meanwhile. A purchase that arrived and waits its turn for `handle` stays unfinished, and goes to `handle` at the
+    /// next ``start()`` or ``restore()``; one being handled now is finished as usual.
     public func stop() {
         guard isStarted else {
             log.debug("Not listening for purchases: the stop does nothing")

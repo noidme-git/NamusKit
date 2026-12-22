@@ -4,6 +4,7 @@ import NamusKitAPI
 import Synchronization
 import Testing
 
+@Suite(.timeLimit(.minutes(1)))
 struct URLSessionWebSocketConnectorTests {
     /// A route that can't carry anything: a private route still starting.
     private struct UnavailableRoute: PrivateRoute {

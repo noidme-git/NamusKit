@@ -3,11 +3,36 @@ import NamusKitCore
 // How a verified purchase reaches the app: each report goes to `handle` as an event, then is finished, once per change
 // of the purchase while the center lives, in the order the marketplace signed them, and the reports of one purchase
 // one at a time. The marketplace counts a purchase among the entitlements whether or not it's finished, so they're
-// read before a purchase is handled: what the person has never waits for `handle`, the app's own code.
+// read before a purchase is handled: what the person has never waits for `handle`, the app's own code. Purchases that
+// arrive while started are read as they come, then go to `handle` one after another, in the order they came.
 extension PurchaseCenter {
     // MARK: Handling purchases
 
-    func receive(_ update: Verification<Purchase>) async {
+    /// The tasks that take in the purchases `updates` reports while started: one reads each into the entitlements as
+    /// it arrives, and the other hands them to `handle` in turn, so no arrival waits for the app's handling of the one
+    /// before it.
+    func purchaseListeners(for updates: AsyncStream<Verification<Purchase>>) -> [Task<Void, Never>] {
+        let (arrived, arrivals) = AsyncStream.makeStream(of: Purchase.self)
+        return [
+            Task { [weak self] in
+                for await update in updates {
+                    if let purchase = await self?.receive(update) {
+                        arrivals.yield(purchase)
+                    }
+                }
+                arrivals.finish()
+            },
+            Task { [weak self] in
+                for await purchase in arrived {
+                    await self?.handleInTurn(purchase)
+                }
+            }
+        ]
+    }
+
+    /// Takes in a purchase that arrived: reads the entitlements, which count it whether or not it's finished, and
+    /// returns it when it's verified, to go to `handle` in its turn.
+    private func receive(_ update: Verification<Purchase>) async -> Purchase? {
         switch update {
         case .verified(let purchase):
             log.info("Purchase \(redacted: purchase.id) of \(redacted: purchase.productID) arrived")
@@ -15,9 +40,17 @@ extension PurchaseCenter {
             log.warning("Ignored purchase \(redacted: purchase.id) of \(redacted: purchase.productID): unverified")
         }
         await refreshEntitlements()
-        if let purchase = update.verifiedValue {
-            await handleAndFinish(purchase)
+        return update.verifiedValue
+    }
+
+    /// Handles and finishes a purchase that arrived, once those that came before it have been, unless the center
+    /// stopped meanwhile: then it stays unfinished, for the next start or restore.
+    private func handleInTurn(_ purchase: Purchase) async {
+        guard !Task.isCancelled else {
+            log.notice("Stopped before handling purchase \(redacted: purchase.id): it stays unfinished")
+            return
         }
+        await handleAndFinish(purchase)
     }
 
     /// Reads the entitlements, then handles and finishes each purchase left unfinished: how a start and a restore

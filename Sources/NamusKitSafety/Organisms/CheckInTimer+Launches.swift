@@ -59,7 +59,7 @@ extension CheckInTimer {
     /// Goes on from where the check-ins stand, once what was kept is read: the alerts on their way, the next step, the
     /// prompts, which a run before may have left either of, and the escalation scheduler.
     func takeUp() {
-        scheduledPrompts = [promptIDs.due: .distantPast, promptIDs.warning: .distantPast]
+        scheduledPrompts = promptsARunBeforeMayHaveLeft
         state = currentState
         reporter.resume()
         armTimer()

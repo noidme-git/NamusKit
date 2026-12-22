@@ -269,7 +269,8 @@ extension CheckInTimerTests {
 
 extension CheckInTimerTests {
     /// Check-ins as a newer version of the kit keeps them, in a form this version doesn't read, as after the app went
-    /// back to an older version.
+    /// back to an older version. A wipe forgets them unread unless the timer has an escalation scheduler; what can't
+    /// be read yet, before the device's first unlock, it always waits for.
     static let keptByNewerVersion = Data([2]) + Data("{}".utf8)
 
     @Test func checkInsANewerVersionKeptTurnChangesDownUntilAVersionThatReadsThemRuns() throws {
@@ -294,8 +295,30 @@ extension CheckInTimerTests {
         #expect(throws: SafetyError.storeFromNewerVersion) { try timer.start(Self.hourly, alerting: [.ana]) }
     }
 
-    /// What a newer version kept may name a missed check-in the escalation scheduler holds, which only a version that
-    /// reads it can remove: the wipe stays pending, for the reason the app can tell the person.
+    /// Without an escalation scheduler, what a newer version kept names nothing held anywhere else, and the prompts
+    /// have identifiers of their own: the wipe forgets it all unread, rather than waiting for the person to update.
+    @Test func aDataWipeWithoutAnEscalationSchedulerForgetsCheckInsANewerVersionKept() async throws {
+        let scheduler = InMemoryNotificationScheduler(now: { [clock] in clock.date })
+        var first: CheckInTimer? = makeTimer(prompts: makePrompts(scheduler), store: store)
+        try first?.start(Self.hourly, alerting: [.sam])
+        #expect(await eventually { scheduler.pending.count == 2 })
+        first = nil
+        try store.save(Self.keptByNewerVersion, to: "check-ins")
+
+        let timer = makeTimer(prompts: makePrompts(scheduler), store: store)
+        var registry = Registry()
+        timer.register(into: &registry)
+        let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore())
+
+        #expect(await wipe.run().isComplete)
+        #expect(try store.load("check-ins") == nil)
+        #expect(scheduler.pending.isEmpty)
+        try timer.start(Self.hourly, alerting: [.ana])
+        #expect(timer.state == .waiting(due: at(3600)))
+    }
+
+    /// With an escalation scheduler, what a newer version kept may name a missed check-in the scheduler holds, which
+    /// only a version that reads it can remove: the wipe stays pending, for the reason the app can tell the person.
     @Test func aDataWipeLeavesCheckInsANewerVersionKeptForAVersionThatReadsThem() async throws {
         try store.save(Self.keptByNewerVersion, to: "check-ins")
         let timer = makeTimer(escalations: FakeEscalationScheduler(), store: store)
