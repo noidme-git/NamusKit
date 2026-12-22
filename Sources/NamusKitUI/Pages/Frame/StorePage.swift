@@ -184,7 +184,7 @@ struct StorePage: View {
             ProviderCard(
                 Store.name,
                 photo: Store.photo,
-                verification: .seller,
+                verifications: [.seller],
                 rating: store.ratings.count > 0 ? store.ratings : nil,
                 facts: [
                     Store.shipsFrom,

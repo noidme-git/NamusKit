@@ -88,15 +88,21 @@ public struct VerificationBadge: View {
     /// colour, which the symbol takes in all but its colour, the accent's.
     static let look = TextLook(.tag, textStyle: .footnote, coloring: .secondary)
 
-    /// What a tap does: writes it to `log`, then runs the app's explanation.
+    /// What a tap does: explains the badge's kind, as ``explain(_:log:onExplain:)`` does.
     func explain(log: Log) {
+        Self.explain(kind, log: log) { onExplain?() }
+    }
+
+    /// Explains `kind`, from a badge's tap or a card's VoiceOver action alike: writes it to `log` under the badge's
+    /// category, then runs the app's explanation, `onExplain`.
+    static func explain(_ kind: VerificationKind, log: Log, onExplain: () -> Void) {
         VerificationBadgeEvents(log: log).explainTapped(kind)
-        onExplain?()
+        onExplain()
     }
 }
 
-/// What a verification badge writes to the log, under "ui.verification-badge": a tap to explain, through
-/// ``VerificationBadge/explain(log:)``.
+/// What a verification badge writes to the log, under "ui.verification-badge": a tap to explain, or a card's VoiceOver
+/// action, through ``VerificationBadge/explain(_:log:onExplain:)``.
 struct VerificationBadgeEvents {
     private let log: Log
 

@@ -61,7 +61,7 @@ struct NameMarks: View {
 }
 
 /// Which of the marks after a name show, in what forms, and what VoiceOver hears of them: pure value code, the one
-/// owner of "each kind once, in order".
+/// owner of "each kind once, in order", which ``ProviderCard``'s checks under the provider's name follow too.
 enum NameMarksLook {
     /// How much of the marks shows, widest first.
     enum Form: Hashable {
