@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// The kit's shared things, states and counts: "Voice message", "Couldn't play", "Couldn't load", "Unavailable",
-/// "Unlimited", "Unread", "Pinned", "No results", "3 of 5", "3 chosen", "3 new", "3 left" and "You can choose up to
-/// 5". Each is declared here once, as the shared actions are beside the type, so it keeps one entry in the kit's
-/// catalogue.
+/// "Unlimited", "Unread", "Pinned", "No results", "3 of 5", "3 chosen", "3 new", "3 left", "You can choose up to 5" and
+/// "Valid till 31 Dec". Each is declared here once, as the shared actions are beside the type, so it keeps one entry in
+/// the kit's catalogue.
 extension KitWords {
     /// "Mixed": VoiceOver's value for a checkbox that stands for several values while some of them are on and some
     /// off, such as "Select all" over a list where only some are chosen.
@@ -263,6 +263,20 @@ extension KitWords {
                 Shown, and announced by VoiceOver, when the app couldn't do what the person chose, such as accepting \
                 a request from its bar, which keeps its buttons to try again, saving a form of preferences, under its \
                 Save button, or blocking someone from a profile's menu, in an alert.
+                """
+        )
+    }
+
+    /// "Valid till 31 Dec": the last day something can be used, as the app gives it, written in `style`: an offer on a
+    /// purchase, or an allowance that ends without renewing.
+    static func validTill(_ date: Date, style: Date.FormatStyle) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "Valid till \(date, format: style)",
+            bundle: #bundle,
+            comment: """
+                Under an offer on a purchase, such as a coupon or a bank card discount, or under an allowance that \
+                ends without renewing, such as a package's boosts: the last day it can be used, such as Valid till \
+                31 Dec. VoiceOver reads an allowance's day in full, Valid till Tuesday, 5 January 2027.
                 """
         )
     }
