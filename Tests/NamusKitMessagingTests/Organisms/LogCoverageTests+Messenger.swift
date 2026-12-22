@@ -197,13 +197,19 @@ extension LogCoverageTests {
         try await bob.store.removeMessages(sentBefore: startDate)
         let pastRetention = Event.message("zebra", date: startDate.addingTimeInterval(-1))
         _ = try await bob.messenger.receive(pastRetention.sealed(from: alice, to: bob.publicIdentity))
+        let edit = Event.change(.edit(Message.ID(pastRetention.id), text: "zebra"), date: pastRetention.date)
+        _ = try await bob.messenger.receive(edit.sealed(from: alice, to: bob.publicIdentity))
 
         let category = "messaging"
+        let person = token(alice.fingerprint)
         expectEntry(.warning, category, """
-            Turned down \(token(tooOld.id)) from \(token(alice.fingerprint)), unanswered: sent too long ago to tell \
-            from a copy of a message removed here
+            Turned down \(token(tooOld.id)) from \(person), unanswered: sent too long ago to tell from a copy of a \
+            message removed here
             """)
         expectEntry(.debug, category, "Message \(token(pastRetention.id)) was removed here or is past retention")
+        expectEntry(.debug, category, """
+            The edit of \(token(pastRetention.id)) from \(person) is for a message kept out here: answered, and dropped
+            """)
         expectNothingPersonal()
     }
 

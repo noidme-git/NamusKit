@@ -1,0 +1,51 @@
+import Foundation
+import NamusKitIdentity
+import NamusKitSync
+
+extension Messenger {
+    // MARK: Receipts
+
+    /// Counts a receipt from `sender` for the events with `ids`: in the store, for this device's own messages, and in
+    /// the outbox.
+    func receiveReceipt(
+        _ receipt: Outbox.Receipt,
+        for ids: [String],
+        from sender: PublicIdentity
+    ) async throws -> Arrival {
+        let counted: Outbox.Receipt = receipt == .read && !receiptPolicy.countsReadReceipts ? .delivered : receipt
+        if counted != receipt {
+            log.debug("A read receipt counts as delivered: this device sends none, and reads are reciprocal")
+        }
+        let state: DeliveryState = counted == .read ? .read : .delivered
+        // The store first, in one go, so the receipt's own result says what it changed, rather than the outbox's
+        // updates; and only this device's own messages, whatever else uses the IDs.
+        let changed = try await store.mergeDeliveryState(
+            state,
+            for: sender.fingerprint,
+            of: ids.compactMap(Message.ID.init(rawValue:)),
+            by: identity.fingerprint
+        )
+        for id in ids {
+            await outbox.acknowledge(id, from: sender.destination, as: counted)
+        }
+        log.debug("""
+            A \(public: counted.logName) receipt from \(redacted: sender.fingerprint) for \(ids.count) messages moved \
+            \(changed.count) on
+            """)
+        return .receipts(changed)
+    }
+
+    /// Answers an event with a delivery receipt, unless it's a receipt itself or it's in a request.
+    func acknowledge(_ event: Event, from sender: PublicIdentity, decision: SenderDecision) async {
+        guard event.isAcknowledged else { return }
+        if event.group == nil {
+            let conversation = try? await store.loadConversation(.direct(sender.fingerprint))
+            let isRequest = conversation.map(\.isRequest) ?? (decision != .accept)
+            guard !isRequest else {
+                log.debug("Not answering \(redacted: event.id): the conversation is a request")
+                return
+            }
+        }
+        await sendReceipt(.delivered, for: [event.id], to: sender)
+    }
+}

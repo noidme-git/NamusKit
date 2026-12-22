@@ -114,6 +114,41 @@ struct MessengerSafetyTests {
         #expect(await bob.messenger.receiptItems.count == 2)
     }
 
+    @Test func aChangeToAMessageRemovedHereIsAnsweredAndNotHeld() async throws {
+        // An outbox that never sends, so every receipt the messenger makes stays among its receipt items.
+        let bob = try await Person.make(now: now)
+        try await bob.store.save(team)
+        let id = Message.ID()
+        let message = Event.message("Delete me here", id: id.rawValue, group: "team", date: at(10))
+        try await bob.messenger.receive(sealed(message, to: bob))
+        try await bob.messenger.removeMessage(id)
+
+        // Alice edits her message, and Mallory reacts to it: neither can apply here, as the message never comes again.
+        let edit = Event.change(.edit(id, text: "Edited"), group: "team", date: at(20))
+        let reaction = Event.change(.reaction(id, emoji: "👍"), group: "team", date: at(30))
+        #expect(try await bob.messenger.receive(sealed(edit, to: bob)) == .unchanged)
+        #expect(try await bob.messenger.receive(sealed(reaction, from: mallory, to: bob)) == .unchanged)
+
+        #expect(await bob.messenger.heldEvents.count == 0)
+        // The message's receipt, the edit's and the reaction's.
+        #expect(await bob.messenger.receiptItems.count == 3)
+    }
+
+    @Test func anEditOlderThanTheRetentionCutoffIsAnsweredWhileAReactionWaits() async throws {
+        let bob = try await Person.make(now: now)
+        try await bob.messenger.removeMessages(sentBefore: at(500))
+
+        // Its author edits a message after sending it, so a message edited before the cutoff was sent before it too.
+        let edit = Event.change(.edit(Message.ID(), text: "Edited"), date: at(100))
+        #expect(try await bob.messenger.receive(sealed(edit, to: bob)) == .unchanged)
+        // Anyone reacts, by their own clock: a reaction's date says nothing of when its message was sent.
+        let reaction = Event.change(.reaction(Message.ID(), emoji: "👍"), date: at(100))
+        #expect(try await bob.messenger.receive(sealed(reaction, to: bob)) == .deferred)
+
+        #expect(await bob.messenger.heldEvents.count == 1)
+        #expect(await bob.messenger.receiptItems.count == 1)
+    }
+
     @Test func aHeldChangeIsAnsweredOnceItsMessageComes() async throws {
         let bob = try await makeBob()
         var sent = bob.sent.makeAsyncIterator()

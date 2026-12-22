@@ -59,6 +59,15 @@ struct Event: Sendable, Equatable {
         }
     }
 
+    /// Whether only the author of the message it changes sends it: an edit or a deletion, which they make after the
+    /// message, by the same clock, so its date is no earlier than the message's.
+    var isAuthorsChange: Bool {
+        switch content {
+        case .edit, .deletion: true
+        case .message, .reaction, .receipt, .unknown: false
+        }
+    }
+
     /// Whether the recipient sends a delivery receipt for it: for everything but receipts.
     var isAcknowledged: Bool {
         if case .receipt = content { return false }

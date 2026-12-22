@@ -15,23 +15,37 @@ extension MessageStore {
         case tooOld
     }
 
-    /// What keeps out the message `author` sent with `id` in `conversationID` at `sentDate`, or nil when nothing does.
+    /// What keeps out the message `author` sent with `id` in `conversationID`, or nil when nothing does.
     ///
     /// The store remembers a removal for ``removalMemory`` after it, and a message is removed after it was sent, so it
     /// can tell only for a message sent since then: one sent earlier may have been removed and forgotten, such as a
     /// stored copy of sealed data sent again, and stays out. A removal it remembers counts first, as it says what the
     /// message is: a copy of one removed here.
+    ///
+    /// - Parameters:
+    ///   - author: Who wrote it, or nil when only its ID is known, as for the message a reaction names: then the
+    ///     removal of any author's message with the ID counts.
+    ///   - sentDate: When it was sent, or a date it can't have been sent after, as its author's change to it shows;
+    ///     nil when not even that is known: then only a removal the store remembers counts.
     func exclusion(
         of id: Message.ID,
         in conversationID: Conversation.ID,
-        by author: Fingerprint,
-        sentDate: Date
+        by author: Fingerprint?,
+        sentNoLaterThan sentDate: Date?
     ) throws -> Exclusion? {
         let removed = try database.integer(
-            "SELECT 1 FROM removed_messages WHERE conversation_id = ? AND author = ? AND id = ?",
-            [.text(conversationID.description), .blob(author.rawRepresentation), .text(id.rawValue)]
+            """
+            SELECT 1 FROM removed_messages
+            WHERE conversation_id = ?1 AND (?2 IS NULL OR author = ?2) AND id = ?3 LIMIT 1
+            """,
+            [
+                .text(conversationID.description),
+                author.map { .blob($0.rawRepresentation) } ?? .null,
+                .text(id.rawValue)
+            ]
         )
         guard removed == nil else { return .removed }
+        guard let sentDate else { return nil }
         guard sentDate >= now().addingTimeInterval(-Self.removalMemory) else { return .tooOld }
         let keptSince = try database.integer(
             "SELECT max(kept_since_ms) FROM retention WHERE scope IN ('', ?)",

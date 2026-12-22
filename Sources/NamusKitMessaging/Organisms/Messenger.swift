@@ -59,7 +59,8 @@ public actor Messenger {
         /// A copy of something received already, or of a message removed from this device since; or a message sent
         /// too long ago to tell from such a copy, which isn't answered, so its sender sees it fail.
         case duplicate
-        /// A change that's no newer than what the message shows already.
+        /// A change that's no newer than what the message shows already, or to a message removed from this device or
+        /// kept out of it, which never comes.
         case unchanged
         /// The sender policy refuses the sender: nothing was kept, and nothing answered.
         case refused
