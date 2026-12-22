@@ -120,8 +120,6 @@ Open theme work, each with the step that owns it:
   theme's (`Theme.Opacities`, `Theme.Borders.focusTone`).
 - **The next component token**, so no component keeps a size of its own: the badge's least side, as a token of its
   component in `Theme.Components`.
-- **Loaded images**: the components that load an image or an avatar through the app's `ImageLoader` add the one
-  place that asks the loader, with its own tests, when they're built.
 
 ## Rules every kit follows
 
