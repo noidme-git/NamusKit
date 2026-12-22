@@ -19,9 +19,9 @@ agree on the group whatever order the records arrived in, and through whichever 
   identifier, the same on every device. Taking someone out also cancels their records made at the same time as their
   removal, whatever date they claim, so nobody undoes a removal by dating a record back.
 - **Epochs.** Whenever who's in the group changes, the store that made the change rotates the group's key: a new random
-  key for the next epoch, sealed to each member. Someone taken out can't read what's sent after, and someone added
-  can't read what was sent before. A message names its epoch and the key that sealed it, and each store keeps the keys
-  of a few recent epochs for messages that arrive late.
+  key for the next epoch, sealed to each member. Someone taken out can't read what's sent after, nor send for longer
+  than a short grace period, and someone added can't read what was sent before. A message names its epoch and the key
+  that sealed it, and each store keeps the keys of a few recent epochs for messages that arrive late.
 - **Messages.** ``GroupStore/seal(_:in:)`` seals content with the current epoch's key and signs it as yours;
   ``GroupStore/open(_:)`` checks the signature and that the sender held the epoch's key, and returns a
   ``GroupMessage``.

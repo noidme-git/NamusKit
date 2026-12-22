@@ -143,9 +143,10 @@ key, and the store can't tell a made-up key identifier from a rotation still on 
 messages per group, oldest out first, and drop each once ``GroupStore/Limits/previousEpochLifetime`` has passed or once
 ``GroupStore/open(_:)`` throws ``GroupsError/epochTooOld`` for it.
 
-A message can arrive after its sender left or was taken out: it opens like any other, since they held its key. Check
-`state.member(message.sender.fingerprint)` when that matters. A copy of a message opens as often as it's delivered: give
-your messages identifiers of your own and drop repeats.
+A message can arrive after its sender left or was taken out: it opens for ``GroupStore/Limits/formerMemberGrace``
+after your store learned they were out, since they held its key, and after that ``GroupStore/open(_:)`` throws
+``GroupsError/senderNotAMember``, so someone out of the group can't go on sending under a key they kept. A copy of a
+message opens as often as it's delivered: give your messages identifiers of your own and drop repeats.
 
 ## Keep old keys from lingering
 

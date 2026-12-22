@@ -92,15 +92,16 @@ struct HeldGroup: Sendable {
         return rotations.contains { recipients(of: $0.id).contains(member) }
     }
 
-    /// Notes when the store learned of each rotation in effect; takes the keys that came for rotations now in effect,
-    /// when they match their rotation's commitment and the rotation sealed them to `member`; drops the keys of
-    /// rotations not in effect or no longer kept; and keeps waiting only the keys whose rotation waits in the history.
+    /// Notes when the store learned of each rotation and each departure in effect; takes the keys that came for
+    /// rotations now in effect, when they match their rotation's commitment and the rotation sealed them to `member`;
+    /// drops the keys of rotations not in effect or no longer kept; and keeps waiting only the keys whose rotation
+    /// waits in the history.
     ///
     /// A key always travels with its rotation, so one whose rotation neither joined nor waits names a rotation that
     /// doesn't exist, or one the history had no room to keep waiting, which comes again with its key when a member
     /// sends the history. Dropping it keeps made-up keys from holding the waiting keys' places for good.
     mutating func settleKeys(for member: Fingerprint, retention: KeyRetention, at milliseconds: Int64) {
-        keyRing.learn(fold.rotations.keys, at: milliseconds)
+        keyRing.learn(Array(fold.rotations.keys) + fold.departures.values, at: milliseconds)
         let waitingIDs = Set(history.pending.map(\.id))
         var stillPending: [EpochKey] = []
         for candidate in keyRing.pending {
@@ -115,6 +116,19 @@ struct HeldGroup: Sendable {
         }
         keyRing.replacePending(with: stillPending)
         keyRing.retain(retainedRotations(retention, at: milliseconds))
+    }
+
+    /// Whether a message `sender` signed may open at `milliseconds` since 1970: they're a member, or this store
+    /// learned less than `grace` milliseconds before, by its own clock, that they left or were taken out, so a message
+    /// they sent before arrives late and still opens, while one they make later under a key they kept doesn't.
+    func admitsMessage(from sender: Fingerprint, grace: Int64, at milliseconds: Int64) -> Bool {
+        guard !fold.roster.memberIDs.contains(sender) else { return true }
+        guard let departure = fold.departures[sender] else { return false }
+        let learned = keyRing.learned[departure] ?? milliseconds
+        let (elapsed, overflowed) = milliseconds.subtractingReportingOverflow(learned)
+        // Only dates far apart overflow: then the sign of the true difference decides.
+        guard !overflowed else { return learned > milliseconds }
+        return elapsed < grace
     }
 
     /// Whether `key` is the key the rotation record `rotation` commits to.

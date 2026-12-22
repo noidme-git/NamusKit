@@ -41,13 +41,14 @@ extension GroupStore {
     ///
     /// The sender signed it, and held the key that sealed it. They may have left the group, or been taken out, since:
     /// messages can arrive late, and the store keeps the keys of recent epochs for them (see ``Limits``). Such a
-    /// message opens like any other: check `state.member(message.sender.fingerprint)` if it matters whether the sender
-    /// is still in the group.
+    /// message opens only for ``Limits/formerMemberGrace`` after this store learned they were out, by its own clock:
+    /// one they sent before, arriving late, still opens, and one they make later, under a key they kept, doesn't.
     ///
     /// - Throws: ``GroupsError/malformedData`` or ``GroupsError/unsupportedVersion`` if it doesn't parse;
     ///   ``GroupsError/groupNotFound`` if the store holds no such group; ``GroupsError/authenticationFailed`` if it was
-    ///   changed, or its signature or sender doesn't check out; ``GroupsError/notAMember`` if you're not in the group
-    ///   and hold no key for it; ``GroupsError/unknownEpoch`` if its key may still come; and
+    ///   changed, or its signature or sender doesn't check out; ``GroupsError/senderNotAMember`` if its sender left
+    ///   or was taken out longer ago than ``Limits/formerMemberGrace``; ``GroupsError/notAMember`` if you're not in
+    ///   the group and hold no key for it; ``GroupsError/unknownEpoch`` if its key may still come; and
     ///   ``GroupsError/epochTooOld`` if it never will.
     public func open(_ data: Data) throws -> GroupMessage {
         let header: MessageFormat.Header
@@ -76,6 +77,11 @@ extension GroupStore {
                   sender.verifyingKey.isValidSignature(opened.signature, for: opened.signedBytes),
                   group.recipients(of: held.rotation.id).contains(opened.sender) else {
                 throw GroupsError.authenticationFailed
+            }
+            let grace = limits.formerMemberGraceMilliseconds
+            guard group.admitsMessage(from: opened.sender, grace: grace, at: currentMilliseconds()) else {
+                log.debug("Turned away a message in group \(redacted: header.groupID) from someone out of it")
+                throw GroupsError.senderNotAMember
             }
             log.debug("Opened a message in group \(redacted: header.groupID) at epoch \(header.epoch)")
             return GroupMessage(groupID: header.groupID, epoch: header.epoch, sender: sender, content: opened.content)

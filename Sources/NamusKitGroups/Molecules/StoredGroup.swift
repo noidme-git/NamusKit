@@ -8,9 +8,9 @@ import NamusKitWire
 /// are unsigned LEB128 varints. The file then holds the group's 32-byte identifier, the records that joined in the
 /// history's order and then the records still waiting, each list a count followed by each record's length and bytes.
 /// The keys then hold four lists, each a count followed by its entries: the held keys (a rotation identifier and the
-/// key, 32 bytes each), the keys still waiting (the same), when the store learned of each rotation in effect (a
-/// rotation identifier and milliseconds since 1970 as eight big-endian bytes), and the keys it dropped (a rotation
-/// identifier and the key's 16-byte ``KeyID``).
+/// key, 32 bytes each), the keys still waiting (the same), when the store learned of each rotation, and each record
+/// that took a member out, in effect (a record identifier and milliseconds since 1970 as eight big-endian bytes), and
+/// the keys it dropped (a rotation identifier and the key's 16-byte ``KeyID``).
 enum StoredGroup {
     /// The versions of the stored formats.
     enum Version: UInt8, Sendable {

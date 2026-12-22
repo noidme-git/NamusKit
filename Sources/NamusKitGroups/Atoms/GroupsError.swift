@@ -20,7 +20,8 @@ public enum GroupsError: Error, Sendable, Hashable {
     case authenticationFailed
 
     /// The delivery came from someone who isn't a member of its group, before or after its changes: the store keeps
-    /// nothing of it.
+    /// nothing of it. Or the message came from someone who left the group, or was taken out, longer ago than
+    /// ``GroupStore/Limits/formerMemberGrace``.
     case senderNotAMember
 
     /// The store holds no group with this identifier, and the data doesn't start one: it carries changes to a group
