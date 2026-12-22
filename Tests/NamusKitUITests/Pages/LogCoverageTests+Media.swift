@@ -277,15 +277,17 @@ extension LogCoverageTests {
     }
 
     /// Draws ``CaptureControls`` over a preview of the app's text, with a capture named by it, then hides them as an
-    /// app does; moves the flash on, and closes, flips and opens the capture through the seams its buttons and row
-    /// call; and returns what it writes. Its shutter, buttons and capture write their own.
+    /// app does; moves the flash on, chooses video, and closes, flips and opens the capture through the seams its
+    /// buttons, choice and row call; and returns what it writes. Its shutter, buttons and capture write their own.
     static func driveCaptureControls(_ log: Log) -> [Written] {
         let items = [GalleryItem(id: appText, image: ImageReference(id: appText))]
         let flash = HeldValue(FlashMode.off)
+        let mode = HeldValue(CaptureMode.photo)
         func controls(isShown: Bool) -> some View {
             Shown(isShown: isShown) {
                 CaptureControls(
                     isRecording: .constant(false),
+                    mode: mode.binding,
                     flash: flash.binding,
                     recent: items,
                     onPhoto: {},
@@ -304,6 +306,7 @@ extension LogCoverageTests {
         stage.show(controls(isShown: false))
         let events = CaptureControlsEvents(log: log)
         CaptureControlsLook.cycleFlash(flash.binding, events: events)
+        CaptureControlsLook.modeBinding(mode.binding, events: events).wrappedValue = .video
         CaptureControlsLook.close(events: events) {}
         CaptureControlsLook.flip(events: events) {}
         CaptureControlsLook.openRecent(0, in: items, events: events) { _ in }
@@ -311,6 +314,7 @@ extension LogCoverageTests {
             Written(.notice, "shown"),
             Written(.notice, "dismissed"),
             Written(.info, "flashChosen mode=on"),
+            Written(.info, "modeChosen mode=video"),
             Written(.info, "closeTapped"),
             Written(.info, "flipTapped"),
             Written(.info, "recentOpened index=0")
