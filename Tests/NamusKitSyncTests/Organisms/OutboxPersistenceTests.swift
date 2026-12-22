@@ -250,6 +250,8 @@ struct OutboxPersistenceTests {
 
         #expect(try store.contentsOfDirectory(at: "queues/outgoing").count == 1)
         try await outbox.removeAll()
-        #expect(try store.contentsOfDirectory(at: "") == ["settings.json"])
+        // Its own directory goes; the one above it stays, as a directory does until it's removed itself.
+        #expect(try store.contentsOfDirectory(at: "queues").isEmpty)
+        #expect(try store.contentsOfDirectory(at: "") == ["queues", "settings.json"])
     }
 }
