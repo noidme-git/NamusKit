@@ -483,12 +483,12 @@ extension AccessibilityCoverageTests {
             // The rail first, each entry a button with its place, the chosen one selected; then the pane's parts.
             .element(RailSplitLook.entryAccessibility(index: 0, count: 4, isChosen: true))
         case .listingRow:
-            // One button, read by the offer's words in order, that opens the provider and offers the app's add; Voice
-            // Control knows it by the provider's words.
-            .element(listingRow(provider: "Sold by Corner Shop", canAdd: true))
+            // One button, read by the offer's words in order, that opens the provider, which Voice Control knows by the
+            // provider's words; then the add button, read and known by the app's words.
+            listingAdd
         case .listingRowOutOfStock:
-            // One button that opens the provider, with no add to offer.
-            .element(listingRow(provider: "Sold by Hill Road Traders", canAdd: false))
+            // One button that opens the provider, and no add button.
+            .element(listingOffer(provider: "Sold by Hill Road Traders"))
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

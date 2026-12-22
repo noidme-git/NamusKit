@@ -34,11 +34,11 @@ import SwiftUI
 ///   `onAdd`.
 ///
 /// VoiceOver reads the offer as one button, in the order drawn: "79,900 Indian rupees, Free delivery, Sold by Corner
-/// Shop, Rated 4.3 out of 5", which opens the provider, and offers the app's add by its words as an action while the
-/// offer can be added; "In progress" is its value while the app adds it. Voice Control knows the offer by the
-/// provider's words, which are short enough to say. The add button stands after the words, and
-/// under them at accessibility text sizes; the words wrap and start at the leading edge, so the row mirrors in
-/// right-to-left languages. It stands on the theme's card surface, with the theme's spacing and text roles.
+/// Shop, Rated 4.3 out of 5", which opens the provider; then the add button, a button of its own read by the app's
+/// words, with "In progress" as its value while the app adds the offer. Voice Control knows the offer by the
+/// provider's words, which are short enough to say, and the add button by its words. The add button stands after the
+/// words, and under them at accessibility text sizes; the words wrap and start at the leading edge, so the row mirrors
+/// in right-to-left languages. It stands on the theme's card surface, with the theme's spacing and text roles.
 ///
 /// It writes to the log under "ui.listing-row", at info, each add and each opening of the provider, by the row's
 /// index: never the provider, the price, the delivery or the rating. Its delivery line writes what it shows.
@@ -71,7 +71,8 @@ public struct ListingRow: View {
     ///   - provider: The app's words for who sells it, such as "Sold by Corner Shop".
     ///   - rating: How people rated the provider; none by default.
     ///   - highlight: The app's words for a featured offer, shown above its price; none by default.
-    ///   - addTitle: The app's words for the add button and its VoiceOver action, such as "Add to cart".
+    ///   - addTitle: The app's words for the add button, such as "Add to cart", which VoiceOver reads and Voice Control
+    ///     answers to.
     ///   - index: The row's place in the list, which the log writes in place of the provider.
     ///   - isAvailable: Whether the offer can be bought now: out of stock, its price shows as unavailable and it has
     ///     no add button. True by default.
@@ -113,6 +114,7 @@ public struct ListingRow: View {
     public var body: some View {
         let events = ListingRowEvents(log: log)
         let canAdd = ListingRowLook.canAdd(isAvailable: isAvailable, isAdding: isAdding)
+        let offer = ListingRowLook.offerAccessibility(provider: provider)
         let layout = theme.sideBySideLayout(
             alignment: .center,
             spacing: theme.spacing.small,
@@ -127,14 +129,7 @@ public struct ListingRow: View {
                     .contentShape(.rect)
             }
             .buttonStyle(MarkButtonStyle(focusShape: theme.corners.control))
-            .viewAccessibility(
-                ListingRowLook.accessibility(
-                    provider: provider,
-                    addTitle: addTitle,
-                    canAdd: canAdd,
-                    isAdding: isAdding
-                )
-            ) { (action: ListingRowLook.Action) in
+            .viewAccessibility(offer) { (action: ListingRowLook.Action) in
                 run(action, canAdd: canAdd, events: events)
             }
             if isAvailable {
@@ -172,10 +167,11 @@ public struct ListingRow: View {
         }
     }
 
-    /// The app's add button, or a spinner in its words' place while the app adds the offer. VoiceOver skips it, as
-    /// the offer's button offers the add by name.
+    /// The app's add button, or a spinner in its words' place while the app adds the offer: a button of its own, which
+    /// VoiceOver reads and Voice Control answers to by the app's words.
     private func addButton(canAdd: Bool, events: ListingRowEvents) -> some View {
-        Button {
+        let accessibility = ListingRowLook.addAccessibility(addTitle: addTitle, isAdding: isAdding)
+        return Button {
             run(.add, canAdd: canAdd, events: events)
         } label: {
             ZStack {
@@ -188,7 +184,9 @@ public struct ListingRow: View {
         }
         .buttonStyle(.secondary)
         .disabled(!canAdd)
-        .viewAccessibility(.hidden)
+        .viewAccessibility(accessibility) { (action: ListingRowLook.Action) in
+            run(action, canAdd: canAdd, events: events)
+        }
     }
 
     /// Runs `action` through the seam that writes it, then the app's closure for it.
@@ -217,20 +215,31 @@ enum ListingRowLook {
         isAvailable && !isAdding
     }
 
-    /// What VoiceOver hears of the offer's button besides its words: its activation opens the provider; it offers
-    /// the app's add, by `addTitle`, while it `canAdd`; "In progress" is its value while the app adds it. Voice
-    /// Control knows it by the app's `provider` words, a name short enough to say, where its whole reading isn't.
-    static func accessibility(provider: Text, addTitle: Text, canAdd: Bool, isAdding: Bool) -> ViewAccessibility {
+    /// What VoiceOver hears of the offer's button besides its words: its activation opens the provider. Voice Control
+    /// knows it by the app's `provider` words, a name short enough to say, where its whole reading isn't. The add has
+    /// a button of its own, so the offer offers no add.
+    static func offerAccessibility(provider: Text) -> ViewAccessibility {
         ViewAccessibility(
-            value: isAdding ? InProgressAnnouncement.value : nil,
             activation: ViewAccessibility.ActionValue(Action.openProvider),
-            actions: canAdd ? [ViewAccessibility.NamedAction(.given(addTitle), runs: Action.add)] : [],
             inputLabels: [.given(provider)]
         )
     }
 
+    /// What VoiceOver hears of the add button: the app's `addTitle`, the words it shows, which Voice Control answers
+    /// to, with "In progress" as its value while the app adds the offer (`isAdding`). Activating it adds, through
+    /// the row's step, as a tap does, so it's written alike.
+    static func addAccessibility(addTitle: Text, isAdding: Bool) -> ViewAccessibility {
+        ViewAccessibility(
+            label: .words(.given(addTitle)),
+            value: isAdding ? InProgressAnnouncement.value : nil,
+            activation: ViewAccessibility.ActionValue(Action.add),
+            inputLabels: [.given(addTitle)]
+        )
+    }
+
     /// Runs `action` on the row at `index`: writes it, then hands it to `perform`, which runs the app's closure for
-    /// it; an add asked for while it can't add, as from a VoiceOver action read a moment before, does nothing.
+    /// it; an add asked for while it can't add, as from the add button activated a moment after it waits, does
+    /// nothing.
     static func run(
         _ action: Action,
         index: Int,

@@ -25,13 +25,16 @@ extension AccessibilityCoverageTests {
     /// The words of the listing rows' add button in the display samples.
     static let addToCart = Text(verbatim: "Add to cart")
 
-    /// What VoiceOver gets from a listing row the display samples draw for `provider`, which can be added or can't.
-    static func listingRow(provider: String, canAdd: Bool) -> ViewAccessibility {
-        ListingRowLook.accessibility(
-            provider: Text(verbatim: provider),
-            addTitle: addToCart,
-            canAdd: canAdd,
-            isAdding: false
+    /// What VoiceOver gets from the offer of a listing row the display samples draw for `provider`: one button.
+    static func listingOffer(provider: String) -> ViewAccessibility {
+        ListingRowLook.offerAccessibility(provider: Text(verbatim: provider))
+    }
+
+    /// What VoiceOver gets from a listing row's add button in the display samples: a control named by its words.
+    static var listingAdd: Reading {
+        .control(
+            name: ListingRowLook.addAccessibility(addTitle: addToCart, isAdding: false),
+            target: ButtonChromeLook.labelAccessibility
         )
     }
 }
