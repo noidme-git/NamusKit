@@ -93,7 +93,8 @@ extension ListingAttribute {
         /// A number within `bounds` (nil: any), a whole number of `step`s from the lower bound or zero (nil: any
         /// number), of what `measure` says.
         case number(bounds: ClosedRange<Decimal>?, step: Decimal?, measure: Measure)
-        /// An amount of money within `bounds` (nil: any), due once or per `period`, as for a deposit or pay.
+        /// An amount of money, never below zero, within `bounds` (nil: any), due once or per `period`, as for a deposit
+        /// or pay.
         case money(bounds: ClosedRange<Decimal>?, period: Listing.Pricing.Period?)
         /// One or more of a list of options.
         case choice(Choice)

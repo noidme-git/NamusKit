@@ -33,6 +33,7 @@ identifier only redacted, never a title, an amount or a place.
 ### Categories and schemas
 
 - ``ListingCategory``
+- ``CategoryTree``
 - ``ListingSchema``
 - ``ListingAttribute``
 - ``ListingProblem``

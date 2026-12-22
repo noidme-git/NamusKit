@@ -179,10 +179,11 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   services, with no interface, no words and no backend of its own: a listing with its price (once or per period, one
   amount or a range, open to offers or not), photos, locality, placements and the moderators' decisions, and the moves
   that take it through its life (in review, live, paused, closed, expired, rejected, removed) under a lifecycle the
-  app can change, with expiry applied as time passes and a paid placement always marking it as an ad; categories whose
-  schemas ask for attributes of every kind (text, numbers in their units, money, choices from listed or loaded
-  options, flags and days) under conditions; and offers that go back and forth between buyer and seller. Identifiers
-  are checked where they come in, and people are Core's `PersonID`s.
+  app can change, with expiry applied as time passes and a paid placement always marking it as an ad; categories from
+  the backend, checked as one tree, whose schemas ask for attributes of every kind (text, numbers in their units,
+  money, choices from listed or loaded options, flags and days) under conditions and check a listing against them,
+  each problem typed and in a fixed order; and offers that go back and forth between buyer and seller. Identifiers are
+  checked where they come in, and people are Core's `PersonID`s.
 - **NamusKitUI** (Design): a SwiftUI design system: six switchable theme families (glass, solid, elevated, outlined,
   immersive, high contrast) worked out from a brand (or palettes drawn by hand) whose text reads at WCAG AA on every
   surface, in light and dark and with Increase Contrast; surfaces by role, corners, borders, elevation, density,
