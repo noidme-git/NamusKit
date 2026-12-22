@@ -239,7 +239,7 @@ private struct StartupBrand<Mark: View>: View {
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        let side = RootLook.brandSide(theme.sizes)
+        let side = theme.sizes.ringDiameter(RootLook.ringSize)
         mark
             .foregroundStyle(theme.palette.accent.onFill)
             .padding(theme.spacing.medium)
@@ -249,15 +249,10 @@ private struct StartupBrand<Mark: View>: View {
     }
 }
 
-/// The start-up screen's rules: the size of its ring, and of the app's mark above it.
+/// The start-up screen's rules: the size of its ring, which the app's mark above it matches.
 enum RootLook {
     /// The control size the progress ring is drawn at.
     static let ringSize = ControlSize.large
-
-    /// The side of the square the app's mark sits in, in `sizes`: the ring's diameter, so the two line up.
-    static func brandSide(_ sizes: Theme.Sizes) -> CGFloat {
-        sizes.ringDiameter(ringSize)
-    }
 }
 
 /// The failure screen the root shows when the app can't be used, on the theme's background.

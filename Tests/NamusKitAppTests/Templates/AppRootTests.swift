@@ -91,13 +91,4 @@ struct AppRootTests {
         }
         #expect(type(of: branded) == AppRoot<Text, Image>.self)
     }
-
-    @Test("The app's mark sits in a square as wide as the progress ring under it, at each theme's sizes")
-    func brandSide() {
-        #expect(RootLook.ringSize == .large)
-        for family in Theme.Family.allCases {
-            let sizes = family.theme.sizes
-            #expect(RootLook.brandSide(sizes) == sizes.ringDiameter(.large), "\(family)")
-        }
-    }
 }
