@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import NamusKitIdentity
 import NamusKitSync
 
@@ -12,33 +13,24 @@ public struct Message: Sendable, Hashable, Identifiable {
     /// The author picks it, so it's unique among one author's messages in a conversation: a store keeps a message by
     /// its conversation, its author and its ID, and a copy that arrives twice is recognised by all three. Receipts,
     /// replies, edits and reactions name a message by it.
-    public struct ID: Sendable, Hashable, RawRepresentable, CustomStringConvertible {
+    ///
+    /// It's coded as its text, checked as ``init(rawValue:)`` checks it, so values an app keeps by message, such as a
+    /// `[Message.ID: Int]`, are coded as an object keyed by the text.
+    public struct ID: TextIdentifier, RawRepresentable, Sendable, Hashable, Codable, CodingKeyRepresentable,
+        CustomStringConvertible {
         /// The identifier's text: 1 to 128 bytes of UTF-8.
         public let rawValue: String
 
         /// Creates a new, random identifier.
         public init() {
-            rawValue = UUID().uuidString.lowercased()
+            self = .random()
         }
 
         /// Creates an identifier from its text, as one that came from elsewhere; nil for empty text or text longer
         /// than 128 bytes of UTF-8.
         public init?(rawValue: String) {
-            guard Self.isValid(rawValue) else { return nil }
+            guard IdentifierLimits.wire.admits(rawValue) else { return nil }
             self.rawValue = rawValue
-        }
-
-        /// The identifier's text.
-        public var description: String {
-            rawValue
-        }
-
-        /// The longest identifier, in UTF-8 bytes.
-        static let maximumByteCount = 128
-
-        /// Whether `rawValue` can be an identifier.
-        static func isValid(_ rawValue: String) -> Bool {
-            !rawValue.isEmpty && rawValue.utf8.count <= maximumByteCount
         }
     }
 

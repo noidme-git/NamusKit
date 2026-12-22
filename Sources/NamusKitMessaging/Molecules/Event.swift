@@ -226,7 +226,7 @@ extension Event {
         }
         let reader = try RecordReader(payload)
         guard let kind = try reader.number(Tag.kind),
-              let id = try reader.string(Tag.id), Message.ID.isValid(id),
+              let id = try reader.string(Tag.id), Message.ID(rawValue: id) != nil,
               let date = try reader.date(Tag.date)
         else { throw .malformedPayload }
         let group = try reader.string(Tag.group)
@@ -290,7 +290,7 @@ extension Event {
         var ids: [String] = []
         for encoded in encodedIDs {
             let acknowledged = try RecordReader.string(encoded)
-            guard Message.ID.isValid(acknowledged) else { throw .malformedPayload }
+            guard Message.ID(rawValue: acknowledged) != nil else { throw .malformedPayload }
             ids.append(acknowledged)
         }
         return .receipt(receipt, ids: ids)
