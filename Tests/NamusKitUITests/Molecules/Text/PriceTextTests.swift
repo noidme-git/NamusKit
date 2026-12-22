@@ -89,6 +89,20 @@ struct PriceTextTests {
         #expect(Self.spoken(price, in: Self.unitedStates) == "19.99 US dollars")
     }
 
+    @Test("VoiceOver reads a range of prices in the kit's range words, each end as every price is read")
+    func rangeReading() {
+        let (lowest, highest) = (Price(amount: 499, currencyCode: "INR"), Price(amount: 899, currencyCode: "INR"))
+        let reading = PriceFormat.rangeAccessibility(from: lowest, to: highest)
+        #expect(reading.englishLabel == "From 499 Indian rupees to 899 Indian rupees")
+        let words = KitWords.spokenRange(
+            PriceFormat.shownAmount(of: lowest),
+            format: PriceFormat.spokenStyle(for: lowest),
+            PriceFormat.shownAmount(of: highest),
+            format: PriceFormat.spokenStyle(for: highest)
+        )
+        #expect(reading == ViewAccessibility(label: .words(.kit(words))))
+    }
+
     @Test("Only an amount of zero is free")
     func free() throws {
         #expect(PriceFormat.showsFree(Price(amount: 0, currencyCode: "INR"), zero: .free))
@@ -119,6 +133,25 @@ struct PriceTextTests {
     ])
     func fractionDigits(amount: String, digits: Int) throws {
         #expect(PriceFormat.fractionDigits(of: try #require(Decimal(string: amount))) == digits)
+    }
+
+    @Test("A price has no minor units when whole, else its currency's and any more digits it has", arguments: [
+        ("2000", "INR", 0),
+        ("2000.00", "INR", 0),
+        ("499.5", "INR", 2),
+        ("0.995", "INR", 3),
+        ("499.5", "JPY", 1),
+        ("1.5", "KWD", 3)
+    ])
+    func fractionLength(amount: String, currency: String, length: Int) throws {
+        let price = Price(amount: try #require(Decimal(string: amount)), currencyCode: currency)
+        #expect(PriceFormat.fractionLength(of: price) == length)
+    }
+
+    @Test("A price that came through a Double is written with the digits it was written with")
+    func fractionLengthFromDouble() {
+        #expect(PriceFormat.fractionLength(of: Price(amount: Decimal(19.99), currencyCode: "USD")) == 2)
+        #expect(PriceFormat.fractionLength(of: Price(amount: Decimal(864.73561236), currencyCode: "INR")) == 8)
     }
 
     @Test("A currency's minor units come from the system's currency data", arguments: [

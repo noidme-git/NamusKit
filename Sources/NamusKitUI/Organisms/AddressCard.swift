@@ -329,9 +329,7 @@ enum AddressCardLook {
             }
             handler()
         case .menuItem(let id):
-            guard let index = menuItems.firstIndex(where: { $0.id == id }) else { return }
-            events.menuItemChosen(index: index)
-            menuItems[index].perform()
+            menuItems.run(id) { events.menuItemChosen(index: $0) }
         }
     }
 

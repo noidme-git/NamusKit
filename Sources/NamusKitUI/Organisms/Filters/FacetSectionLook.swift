@@ -80,7 +80,7 @@ enum FacetSectionLook {
         facet: FilterFacet,
         bounds: ClosedRange<Decimal>,
         step: Decimal?,
-        format: FilterFacet.RangeFormat
+        format: NumberFormat
     ) -> Binding<ClosedRange<Double>> {
         Binding(
             get: {
@@ -95,30 +95,41 @@ enum FacetSectionLook {
         )
     }
 
+    /// The step a range facet's slider moves in: the facet's own `step`; else one where the facet's numbers are whole
+    /// (``NumberFormat/isWhole``), so a swipe or an arrow key moves a year a year; else none, and the slider moves a
+    /// hundredth of its track.
+    static func sliderStep(_ step: Decimal?, format: NumberFormat) -> Double {
+        if let step, step > 0 {
+            return double(step)
+        }
+        return format.isWhole ? 1 : 0
+    }
+
     /// The number a slider's `value` stores in a range facet within `bounds`: the decimal people read
     /// (``decimal(_:)``), which the selection then fits onto the facet's steps. Where the facet has no step, a drag
     /// lands anywhere, so the number is first kept to what its values show, and the number stored, shown, read by
-    /// VoiceOver and queried is one: money to its currency's minor units, so ₹2,049.49 and never ₹2,049.48979…; any
-    /// other number to a hundredth of the range from its lower bound, the move a slider with no steps makes for a
-    /// swipe or an arrow key.
+    /// VoiceOver and queried is one: money to its currency's minor units, so ₹2,049.49 and never ₹2,049.48979…; a
+    /// year to a whole year (``NumberFormat/isWhole``), so 2015 and never 2015.32; any other number to a hundredth of
+    /// the range from its lower bound, the move a slider with no steps makes for a swipe or an arrow key.
     static func stored(
         _ value: Double,
         bounds: ClosedRange<Decimal>,
         step: Decimal?,
-        format: FilterFacet.RangeFormat
+        format: NumberFormat
     ) -> Decimal {
         let exact = decimal(value)
         if let step, step > 0 {
             return exact
         }
-        switch format {
-        case .currency(let code):
+        if case .currency(let code) = format {
             return rounded(exact, places: PriceFormat.minorUnits(of: code))
-        case .number, .percent, .length:
-            let hundredth = (bounds.upperBound - bounds.lowerBound) / 100
-            guard hundredth > 0 else { return exact }
-            return bounds.lowerBound + rounded((exact - bounds.lowerBound) / hundredth, places: 0) * hundredth
         }
+        if format.isWhole {
+            return rounded(exact, places: 0)
+        }
+        let hundredth = (bounds.upperBound - bounds.lowerBound) / 100
+        guard hundredth > 0 else { return exact }
+        return bounds.lowerBound + rounded((exact - bounds.lowerBound) / hundredth, places: 0) * hundredth
     }
 
     /// `value` rounded to `places` digits after the decimal point, a half away from zero.
@@ -235,7 +246,7 @@ enum FacetSectionLook {
             bundle: #bundle,
             comment: """
                 A choice in a filter of ratings, after stars filled to it: things rated this many stars or more, \
-                such as 4 and up.
+                such as 4 and up. It also stands alone, with no stars, on a filter's chip or token.
                 """
         )
     }
