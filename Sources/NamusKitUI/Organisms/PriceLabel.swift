@@ -246,14 +246,9 @@ struct PriceLabelLook: Equatable {
 
     /// The look of `price` beside `original`.
     init(price: Price, original: Price?) {
-        let discount = original.flatMap(price.discountFraction(from:))
-        self.discount = discount
-        // Strike only a price that's higher, in the same currency: what a discount is measured from.
-        if let original, original.currencyCode == price.currencyCode, original.amount > price.amount {
-            shownOriginal = original
-        } else {
-            shownOriginal = nil
-        }
+        discount = original.flatMap(price.discountFraction(from:))
+        // Strike only a price that's higher, as both show, in the same currency: what a discount is measured from.
+        shownOriginal = original.flatMap { $0.isHigher(than: price) ? $0 : nil }
     }
 
     /// The tone the amount to pay is drawn in where the labels are in `tone`: `dealTone` for a deal beside a higher
@@ -266,8 +261,10 @@ struct PriceLabelLook: Equatable {
     /// they don't, and one price, with no highest end, where they're the same.
     static func rangeEnds(_ first: Price, _ second: Price) -> (lowest: Price, highest: Price?) {
         guard first.currencyCode == second.currencyCode else { return (first, second) }
-        guard Price.settled(first.amount) != Price.settled(second.amount) else { return (first, nil) }
-        return first.amount < second.amount ? (first, second) : (second, first)
+        if second.isHigher(than: first) {
+            return (first, second)
+        }
+        return first.isHigher(than: second) ? (second, first) : (first, nil)
     }
 }
 
