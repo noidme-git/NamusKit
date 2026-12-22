@@ -9,8 +9,8 @@ import SwiftUI
 /// itself: the view under or around it does, as "3 more", every digit. It writes nothing to the log.
 ///
 /// - Used by: ``MediaMosaic``'s last tile, and ``ThumbnailStrip``'s last picture where it counts more items than it
-///   shows. ``ProductGallery``, ``ReviewRow`` and ``MediaViewer`` draw the same row of pictures but never give it a
-///   count, so never show it.
+///   shows. ``ProductGallery``, ``ReviewRow``, ``MediaViewer`` and ``CaptureControls``' captures draw the same row of
+///   pictures but never give it a count, so never show it.
 struct OverflowCover: View {
     /// How many items there's no room for.
     let count: Int

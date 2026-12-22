@@ -21,6 +21,12 @@ extension LogCoverageTests {
             .writes(.shipmentTimeline)
         case .ongoingBar, .ongoingBarStop:
             .writes(.ongoingBar)
+        case .dealCard, .dealCardUpcoming:
+            .writes(.dealCard)
+        case .bidPanel, .bidPanelWon:
+            .writes(.bidPanel)
+        case .bidHistory:
+            .writes(.bidHistoryList)
         }
     }
 
@@ -39,7 +45,7 @@ extension LogCoverageTests {
         case .factRow, .factRowConcealed, .factRowEmphasized:
             // The row only draws; the concealment over a hidden value writes as it's hidden or shown.
             .writes(.concealed)
-        case .factList, .factListCollapsed, .factListLines:
+        case .factList, .factListCollapsed, .factListLines, .productDeclarations:
             .writes(.factList)
         case .locationLine, .locationLineStatuses: .writes(.locationLine)
         case .disclosureRow, .disclosureRowExpanded, .disclosureRowStyle: .writes(.disclosureRow)
@@ -228,6 +234,7 @@ extension LogCoverageTests {
             .writes(.optionSearchList)
         case .variantPicker, .variantPickerMissing:
             .writes(.variantPicker)
+        case .bundlePicker: .writes(.bundlePicker)
         case .facetSection, .facetSectionCounts, .facetSectionToggle, .facetSectionRange, .facetSectionRating,
              .facetSectionSearchable:
             .writes(.facetSection)
@@ -285,6 +292,7 @@ extension LogCoverageTests {
         case .questionAnswerRow: .writes(.questionAnswerRow)
         case .categoryTile: .writes(.categoryTile)
         case .collectionCard: .writes(.collectionCard)
+        case .orderRow: .writes(.orderRow)
         case .shelf, .shelfLoading, .shelfFailed: .writes(.shelf)
         case .railSplit: .writes(.railSplit)
         case .listingRow, .listingRowOutOfStock: .writes(.listingRow)

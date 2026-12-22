@@ -32,7 +32,8 @@ import SwiftUI
 /// - Made of: the gauge's labels in text looks, over the kit's filled track, with ``TextMarkRoom`` at its top and
 ///   sides.
 /// - Used by: ``ThresholdNote``, ``HistogramRow``, ``QuotaMeter``, ``PollOptionRow``, and an app's histograms, claimed
-///   deals and profile completeness.
+///   deals and profile completeness,
+///   and ``DealCard``'s share claimed.
 public struct CapacityGaugeStyle: GaugeStyle {
     private let tone: Tone
 

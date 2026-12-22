@@ -206,7 +206,11 @@ struct RangeSliderTests {
         let ring = FocusRingLook.color(in: palette, borders: family.theme.borders)
         func pixels(isFocused: Bool) throws -> Pixels {
             try ComponentDirection.draw(
-                RangeSliderThumbFace(isDragging: false, isFocused: isFocused),
+                RangeSliderThumbFace(
+                    isDragging: false,
+                    isFocused: isFocused,
+                    draggingScale: SliderMetrics.draggingScale
+                ),
                 in: family,
                 direction: .leftToRight
             )
@@ -325,5 +329,45 @@ extension RangeSliderTests {
         #expect(value.value == 10)
         #expect(settled == [15, 10])
         #expect(RangeSliderPart(stepsPerMove: 0) { _ in }.stepsPerMove == 1, "a move is at least a step")
+    }
+}
+
+/// How much a dragged thumb grows: its tokens' scale, passed down to the thumb.
+extension RangeSliderTests {
+    /// How much a dragged thumb grows was the kit's own 1.15: no theme or part of an app could change it.
+    @Test(
+        "A dragged thumb grows by its tokens' scale, 1.15 without one, never shrinks, and the density doesn't touch it",
+        arguments: Theme.Density.allCases
+    )
+    func draggingScale(density: Theme.Density) {
+        func scale(_ tokens: RangeSliderTokens) -> CGFloat {
+            var theme = Theme.solid
+            theme.density = density
+            return RangeSliderMetrics(tokens, in: ResolvedTheme(theme: theme, settings: .standard)).draggingScale
+        }
+        #expect(scale(RangeSliderTokens()) == 1.15)
+        #expect(scale(RangeSliderTokens(draggingScale: 1.3)) == 1.3)
+        #expect(scale(RangeSliderTokens(draggingScale: 1)) == 1)
+        #expect(scale(RangeSliderTokens(draggingScale: 0.5)) == 1)
+        #expect(scale(RangeSliderTokens(draggingScale: -2)) == 1)
+        #expect(scale(RangeSliderTokens(draggingScale: .nan)) == 1)
+        #expect(scale(RangeSliderTokens(draggingScale: .infinity)) == 1)
+    }
+
+    @Test("A dragged thumb is drawn as much larger as the scale its slider gives it")
+    func drawnDraggingScale() throws {
+        func inkWidth(_ draggingScale: CGFloat) throws -> Int {
+            let face = RangeSliderThumbFace(isDragging: true, isFocused: false, draggingScale: draggingScale)
+                .frame(width: 64, height: 64)
+            let pixels = try ComponentDirection.draw(face, in: .solid, direction: .leftToRight)
+            let columns = (0..<pixels.width).filter { column in
+                (0..<pixels.height).contains { row in pixels.colour(column: column, row: row).alpha > 0 }
+            }
+            return (columns.last ?? 0) - (columns.first ?? 0)
+        }
+        let resting = try inkWidth(1)
+        let grown = try inkWidth(1.5)
+        // A 28-point thumb grown by half is 14 points, 28 pixels, wider; a shadow grows with it.
+        #expect(grown - resting >= 24, "\(resting) to \(grown) pixels")
     }
 }

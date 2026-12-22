@@ -54,6 +54,8 @@ extension AccessibilityCoverageTests {
                 title: Text(verbatim: "Add members"),
                 selection: .multiple(.constant([]), limit: 3)
             ))
+        // One element, its words read together, offering the app's actions by their titles.
+        case .providerCard: .element(ProviderCardLook.accessibility(actions: PeopleSampleView.providerActions))
         }
     }
 

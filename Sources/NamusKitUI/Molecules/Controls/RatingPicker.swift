@@ -44,7 +44,7 @@ import SwiftUI
 /// - Made of: a ``RatingSymbol`` for each position, each as wide as the minimum tap area, in a row the theme spaces,
 ///   taking touches and arrow keys as every control of positions does (`takesPositionTouches` and
 ///   `steppedByArrowKeys`), and the app's words under it with a ``TextMarkRoom`` below them.
-/// - Used by: an app's review forms and feedback prompts.
+/// - Used by: ``ReviewComposer``'s rating, and an app's review forms and feedback prompts.
 public struct RatingPicker: View {
     private let title: ViewAccessibility.Words
     private let selection: Binding<Int>

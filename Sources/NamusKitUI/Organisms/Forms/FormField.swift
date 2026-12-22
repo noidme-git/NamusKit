@@ -46,7 +46,8 @@ import SwiftUI
 /// - Made of: the label in a text role, a text field or a secure field in the kit's field layout, or a system `Menu`
 ///   in a button laid out as a field, an ``IconButton``
 ///   to show or hide it, an error in ``CaptionLabelStyle`` with an ``Icon``, the help in a text role, and a counter.
-/// - Used by: ``ReportForm``'s details, and an app's sign-up, profile, address and report forms.
+/// - Used by: ``ReportForm``'s details, ``AddressForm``'s typed parts and region, ``ReviewComposer``'s title and
+///   words, and an app's sign-up, profile, address and report forms.
 public struct FormField: View {
     private let label: Text
     private let text: Binding<String>
@@ -308,76 +309,6 @@ public struct FormField: View {
                     ? FormFieldLook.inputAccessibility(label: label, isRequired: isRequired, error: error)
                     : .hidden
             )
-    }
-}
-
-/// A form field's label, with its required mark: skipped by VoiceOver, which reads both with the input.
-private struct FormFieldLabel: View {
-    let label: Text
-    let isRequired: Bool
-    let role: TextRole
-
-    @Environment(\.resolvedTheme) private var theme
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: theme.spacing.xxSmall) {
-            label
-                .textRole(role)
-                .fixedSize(horizontal: false, vertical: true)
-            if isRequired {
-                Text(verbatim: FormFieldLook.requiredMark)
-                    .textRole(.danger)
-            }
-        }
-        .textMarkRoom()
-        .viewAccessibility(.hidden)
-    }
-}
-
-/// What's under a form field's input: its error or help, and its counter.
-private struct FormFieldFooter: View {
-    let help: Text?
-    let error: ValidationMessage?
-    let count: Int
-    let limit: Int?
-    let helpRole: TextRole
-    let isReadingError: AccessibilityFocusState<Bool>.Binding
-
-    @Environment(\.resolvedTheme) private var theme
-
-    var body: some View {
-        if error != nil || help != nil || limit != nil {
-            let layout = theme.sideBySideLayout(
-                alignment: .firstTextBaseline,
-                spacing: theme.spacing.small,
-                stackedSpacing: theme.spacing.xxSmall
-            )
-            layout {
-                Group {
-                    if let error {
-                        Label {
-                            error.text
-                        } icon: {
-                            Icon(systemImage: FormFieldLook.errorSymbol)
-                        }
-                        .labelStyle(CaptionLabelStyle(tone: .danger))
-                        .accessibilityFocused(isReadingError)
-                    } else if let help {
-                        help
-                            .textRole(helpRole)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if let limit {
-                    Text(FormFieldLook.counter(count: count, limit: limit))
-                        .textRole(FormFieldLook.isOverLimit(count: count, limit: limit) ? .danger : helpRole)
-                        .monospacedDigit()
-                        .viewAccessibility(FormFieldLook.counterAccessibility(count: count, limit: limit))
-                }
-            }
-            .textMarkRoom()
-        }
     }
 }
 

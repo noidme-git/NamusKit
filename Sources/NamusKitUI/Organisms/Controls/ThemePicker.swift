@@ -10,18 +10,22 @@ import SwiftUI
 ///
 /// ThemePicker(families: [.glass, .solid, .highContrast], brand: brand, selection: $family, appearance: $appearance)
 ///
+/// // A shop with no conversations shows its own surfaces in each sample:
+/// ThemePicker(surfaces: [.card, .field, .chip], selection: $family, appearance: $appearance)
+///
 /// // At the root of the scene:
 /// content
 ///     .theme(family.theme(brand: brand))
 ///     .preferredColorScheme(appearance.colorScheme)
 /// ```
 ///
-/// Each family's sample is drawn in that family, in the app's brand: a card and an outgoing and an incoming bubble on
-/// the family's background, each with a little text, so people see its surfaces, corners, edges and density before
-/// they choose. Under each, a selection mark and the family's name; the chosen family's mark is filled, so the choice
-/// never shows by colour alone. The samples sit in a row that scrolls sideways, or, at the accessibility text sizes, in
-/// one column, so none is out of sight; the appearance is a segmented picker above them. The picker only changes the
-/// two bindings: the app applies them, as above.
+/// Each family's sample is drawn in that family, in the app's brand: the surfaces the app chooses, by default a card
+/// and an outgoing and an incoming bubble, on the family's background, each with a little text, so people see its
+/// surfaces, corners, edges and density before they choose. A bubble is drawn as one, at its side with its tail; any
+/// other surface as the card is, across the sample. Under each, a selection mark and the family's name; the chosen
+/// family's mark is filled, so the choice never shows by colour alone. The samples sit in a row that scrolls sideways,
+/// or, at the accessibility text sizes, in one column, so none is out of sight; the appearance is a segmented picker
+/// above them. The picker only changes the two bindings: the app applies them, as above.
 ///
 /// - States: each family chosen or not; each appearance chosen.
 /// - Interactions: a tap on a sample chooses its family; the segmented picker chooses the appearance.
@@ -35,7 +39,7 @@ import SwiftUI
 /// Don't use it to change one colour: that's the app's brand. Don't offer a family the app hasn't checked in its tests
 /// with ``Theme/verify(overrides:)``.
 ///
-/// - Made of: a sample of each family's background, card and bubble surfaces with text, the bubbles in
+/// - Made of: a sample of each family's background and the surfaces the app chooses, with text, the bubbles in
 ///   ``BubbleShape``, a ``SelectionMark`` and the family's name, and a segmented `Picker`, from
 ///   ``ThemePickerTokens``.
 /// - Used by: an app's appearance settings.
@@ -61,6 +65,7 @@ public struct ThemePicker: View {
 
     private let families: [Theme.Family]
     private let brand: Brand
+    private let surfaces: [SurfaceRole]
     private let selection: Binding<Theme.Family>
     private let appearance: Binding<AppearanceMode>
 
@@ -70,16 +75,21 @@ public struct ThemePicker: View {
     ///   - families: The families people may choose from, in the order shown, each once, where it first comes; every
     ///     built-in family by default.
     ///   - brand: The app's brand, which each sample is drawn in; the system's colours by default.
+    ///   - surfaces: The surfaces each sample shows, top to bottom, at least one, each once, where it first comes, on
+    ///     the family's background: a card, an outgoing bubble and an incoming bubble by default, for an app with
+    ///     conversations, and where none is given, so no sample is an empty box.
     ///   - selection: The chosen family.
     ///   - appearance: Whether the app is light, dark or follows the system.
     public init(
         families: [Theme.Family] = Theme.Family.allCases,
         brand: Brand = .standard,
+        surfaces: [SurfaceRole] = [.card, .outgoingBubble, .incomingBubble],
         selection: Binding<Theme.Family>,
         appearance: Binding<AppearanceMode>
     ) {
         self.families = families.uniqued()
         self.brand = brand
+        self.surfaces = ThemePickerLook.sampled(surfaces)
         self.selection = selection
         self.appearance = appearance
     }
@@ -130,6 +140,7 @@ public struct ThemePicker: View {
                 ThemeChoice(
                     family: family,
                     sampled: samples.theme(of: family, brand: brand),
+                    surfaces: surfaces,
                     isSelected: family == selection.wrappedValue,
                     padding: tokens.samplePadding(in: theme)
                 )
@@ -142,11 +153,12 @@ public struct ThemePicker: View {
     }
 }
 
-/// One family's choice: its sample drawn in the family's theme, `sampled`, then its selection mark and name in the
-/// picker's own theme.
+/// One family's choice: its sample of `surfaces` drawn in the family's theme, `sampled`, then its selection mark and
+/// name in the picker's own theme.
 private struct ThemeChoice: View {
     let family: Theme.Family
     let sampled: Theme
+    let surfaces: [SurfaceRole]
     let isSelected: Bool
     let padding: CGFloat
 
@@ -154,7 +166,7 @@ private struct ThemeChoice: View {
 
     var body: some View {
         VStack(spacing: theme.spacing.xSmall) {
-            ThemeSample(padding: padding)
+            ThemeSample(padding: padding, surfaces: surfaces)
                 .sampledTheme(sampled)
             HStack(spacing: theme.spacing.xxSmall) {
                 SelectionMark(isSelected: isSelected)
@@ -168,48 +180,21 @@ private struct ThemeChoice: View {
     }
 }
 
-/// What one family looks like, drawn in that family: its background, with a card and an outgoing and an incoming
-/// bubble, each with a little text, the bubbles in the family's own bubble shape.
-private struct ThemeSample: View {
-    let padding: CGFloat
-
-    @Environment(\.resolvedTheme) private var theme
-
-    var body: some View {
-        let outgoing = BubbleShape(side: .trailing, run: .alone, in: theme)
-        let incoming = BubbleShape(side: .leading, run: .alone, in: theme)
-        VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
-            Text(verbatim: ThemePickerLook.sampleText)
-                .textRole(.headline)
-                .padding(padding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .surface(.card)
-            Text(verbatim: ThemePickerLook.sampleText)
-                .textRole(.body)
-                .padding(.horizontal, padding)
-                .padding(.vertical, theme.spacing.xxSmall)
-                .padding(.trailing, outgoing.tailWidth)
-                .surface(.outgoingBubble, in: outgoing)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-            Text(verbatim: ThemePickerLook.sampleText)
-                .textRole(.body)
-                .padding(.horizontal, padding)
-                .padding(.vertical, theme.spacing.xxSmall)
-                .padding(.leading, incoming.tailWidth)
-                .surface(.incomingBubble, in: incoming)
-        }
-        .padding(padding)
-        .fixedSize()
-        .surface(.background, in: SurfaceShape.roundedRectangle(radius: theme.corners.medium))
-    }
-}
-
 /// What a theme picker shows, what VoiceOver hears of it, and what a choice does: pure value code, which writes only
 /// what its caller passes it.
 enum ThemePickerLook {
     /// The text a sample's card and bubbles show: the first letters of an alphabet, as type specimens show, which no
     /// language needs translated.
     static let sampleText = "Aa"
+
+    /// The surfaces a sample shows unless the app chooses: a card, then an outgoing and an incoming bubble.
+    static let standardSurfaces: [SurfaceRole] = [.card, .outgoingBubble, .incomingBubble]
+
+    /// The surfaces a sample shows, from the app's `surfaces`: each once, where it first comes, so no two share an
+    /// identity; the standard surfaces where the app gives none, so people never choose between empty boxes.
+    static func sampled(_ surfaces: [SurfaceRole]) -> [SurfaceRole] {
+        surfaces.isEmpty ? standardSurfaces : surfaces.uniqued()
+    }
 
     /// What VoiceOver hears of the row of samples: a "Theme" group whose buttons keep their own names.
     static var familiesAccessibility: ViewAccessibility {

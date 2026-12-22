@@ -19,6 +19,7 @@ import SwiftUI
 ///
 /// - Made of: a line in the palette's separator colour, as thick as the theme's separator edge.
 /// - Used by: ``SharedContactCard``, above its actions; ``DataTable``, under each row; ``ChoiceGroup``, ``FactList``,
+///   ``BidHistoryList``,
 ///   ``MatchBreakdown``, ``OptionSearchList``, ``PeoplePicker``, ``PromotionList`` and ``VerificationList``, between
 ///   their rows; ``PriceBreakdown``, above its total; the sections the templates share, between grouped rows, as
 ///   ``FormTemplate``, ``InfoTemplate`` and ``SettingsTemplate`` draw them, while ``DetailTemplate`` and

@@ -6,7 +6,7 @@ import SwiftUI
 /// what it means. Give it a name when the symbol stands alone and means something, and VoiceOver reads the name.
 ///
 /// ```swift
-/// Icon(systemImage: "chevron.right")                                      // the palette's colour for marks
+/// Icon(systemImage: "chevron.forward")                                    // the palette's colour for marks
 /// Icon("Verified", systemImage: "checkmark.seal.fill", coloring: .accent) // named, in the accent
 /// Icon(systemImage: "play.fill", coloring: .inherited)                    // the colour of what it sits on
 ///     .surface(.overlayOnMedia)
@@ -22,7 +22,11 @@ import SwiftUI
 ///
 /// - Made of: an SF Symbol in one of the palette's colours, sized to a text style.
 /// - Used by: ``ActionBar``, ``ActionTile``, ``AddressCard``, ``Avatar``, ``Badge``, ``Banner``, ``CallRow``,
+///   ``BidPanel``,
+///   ``CaptureControls``,
 ///   ``CollectionCard``,
+///   ``AddressForm``'s errors,
+///   ``ReviewComposer``'s errors,
 ///   ``CartRow``, ``CelebrationOverlay``,
 ///   ``CheckedField``, ``Chip``, ``ChipToggleStyle``, ``CodeField``, ``Countdown``, ``CountdownText``, ``CouponField``,
 ///   ``ChipGroup``'s marks,
@@ -32,6 +36,8 @@ import SwiftUI
 ///   ``LocationPicker``'s current location,
 ///   ``LocationLine``,
 ///   ``DisclosureRowStyle``,
+///   ``BundlePicker``'s strip, ``GeneratedAnswerCard``'s disclosure,
+///   ``Turntable``'s 360° symbol,
 ///   ``PromotionTile``,
 ///   ``DeliveryPromiseLine``,
 ///   ``MediaThumbnail``, ``MediaViewer``, ``OngoingBar``, ``OutcomeTemplate``, ``ParticipantTile``,
@@ -255,7 +261,7 @@ public struct Icon: View {
 
 #Preview {
     ThemesPreview {
-        Icon(systemImage: "chevron.right", textStyle: .body)
+        Icon(systemImage: "chevron.forward", textStyle: .body)
         Icon(Text(verbatim: "Verified"), systemImage: "checkmark.seal.fill", coloring: .accent, textStyle: .title2)
         Icon(systemImage: "checkmark.circle.fill", coloring: .success)
         Icon(systemImage: "exclamationmark.triangle.fill", coloring: .warning)

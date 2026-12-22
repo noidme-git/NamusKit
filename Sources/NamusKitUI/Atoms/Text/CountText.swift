@@ -22,6 +22,7 @@ import SwiftUI
 ///
 /// - Made of: `Text` formatting the count, with the app's noun after it.
 /// - Used by: a ``Chip``'s accessory, ``CallRow``, ``ChipGroup``, ``HistogramRow``, ``RatingIndicator``,
+///   ``BidPanel``'s count of bids,
 ///   ``TabStrip``,
 ///   ``RailSplit``'s chips, as a tab strip's,
 ///   ``ReactionStrip``, ``SectionHeader``, and an app's ratings, bids and results.

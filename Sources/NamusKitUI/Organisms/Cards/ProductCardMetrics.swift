@@ -23,8 +23,7 @@ struct ProductCardMetrics: Hashable {
     init(_ tokens: ProductCardTokens, in theme: ResolvedTheme, textScale: CGFloat) {
         spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.xSmall)
         padding = TokenSafety.spacing(tokens.padding, in: theme, standard: theme.spacing.small)
-        let ratio = tokens.imageAspectRatio ?? 1
-        imageAspectRatio = ratio.isFinite && ratio > 0 ? ratio : 1
+        imageAspectRatio = Self.imageAspectRatio(tokens)
         listImageSide = TokenSafety.spacing(
             tokens.listImageSide,
             in: theme,
@@ -39,6 +38,13 @@ struct ProductCardMetrics: Hashable {
             textScale: textScale
         )
         addRoom = max(addButton.diameter, HitArea.minimumSize)
+    }
+
+    /// The shape of a product's photo with `tokens`, its width over its height: the tokens' where it can be drawn, else
+    /// a square. The one place it's worked out, for a product card's grid and compact styles and a ``DealCard``.
+    static func imageAspectRatio(_ tokens: ProductCardTokens) -> CGFloat {
+        let ratio = tokens.imageAspectRatio ?? 1
+        return ratio.isFinite && ratio > 0 ? ratio : 1
     }
 
     /// The room a list card keeps after its words for what sits at its trailing edge: the plus button's where it

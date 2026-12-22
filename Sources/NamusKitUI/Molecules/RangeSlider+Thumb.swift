@@ -6,11 +6,13 @@ struct RangeSliderThumbFace: View {
     let isDragging: Bool
     /// Whether it has the keyboard's focus.
     let isFocused: Bool
+    /// How large it grows while it's dragged, as a scale of its size: the slider's.
+    let draggingScale: CGFloat
 
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        SliderThumb(isDragging: isDragging)
+        SliderThumb(isDragging: isDragging, draggingScale: draggingScale)
             .focusRing(isFocused: isFocused, in: theme.corners.squareControl)
     }
 }
@@ -20,6 +22,7 @@ struct RangeSliderThumbFace: View {
 struct RangeSliderThumbView: View {
     let thumb: RangeSliderThumb
     let isDragging: Bool
+    let draggingScale: CGFloat
     let accessibility: ViewAccessibility
     let move: (StepDirection, InputSource) -> Void
 
@@ -27,7 +30,7 @@ struct RangeSliderThumbView: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        RangeSliderThumbFace(isDragging: isDragging, isFocused: isFocused)
+        RangeSliderThumbFace(isDragging: isDragging, isFocused: isFocused, draggingScale: draggingScale)
             .focusable()
             .focused($isFocused)
             .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in

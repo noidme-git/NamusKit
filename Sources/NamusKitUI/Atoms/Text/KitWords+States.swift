@@ -212,16 +212,16 @@ extension KitWords {
         )
     }
 
-    /// "2 more", as VoiceOver reads a count of the things there's no room to show: the chip after a message's
-    /// reactions, or the count over an album's last tile.
+    /// "2 more": a count of the things there's no room to show, as VoiceOver reads the chip after a message's
+    /// reactions or the count over an album's last tile, and as an order's row writes it under the lines it shows.
     static func more(_ count: Int) -> LocalizedStringResource {
         LocalizedStringResource(
             "\(count) more",
             bundle: #bundle,
             comment: """
-                VoiceOver's reading of a count of the things there's no room to show, such as 2 more: the chip after \
-                a message's reactions, and the count over the last tile of an album of photos and videos. The one \
-                form is for a single one.
+                A count of the things there's no room to show, such as 2 more: VoiceOver's reading of the chip after \
+                a message's reactions and of the count over the last tile of an album of photos and videos, and the \
+                words under the first items of an order in a list of orders. The one form is for a single one.
                 """
         )
     }

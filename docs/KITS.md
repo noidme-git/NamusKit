@@ -118,11 +118,6 @@ Open theme work, each with the step that owns it:
 
 - **Hover** colours and pointer effects come with the iPad and Mac pointer work; pressed and focus are already the
   theme's (`Theme.Opacities`, `Theme.Borders.focusTone`).
-- **The next component tokens**, so no component keeps a size or an opacity of its own: the watermark's opacity
-  first (the last literal opacity in a component), then the badge's least side, the step marker's diameter, the
-  slider track's thickness and the slider's dragging scale, each as tokens of its component in `Theme.Components`.
-- **Loaded images**: the components that load an image or an avatar through the app's `ImageLoader` add the one
-  place that asks the loader, with its own tests, when they're built.
 
 ## Rules every kit follows
 
@@ -193,6 +188,10 @@ NamusKitUI's accessibility is proven by tests, not claimed in its documentation:
   scripts' digits, at the default text size and AX5: what they draw stays in their frame, numbers are drawn in the
   script's digits, text in a fixed frame (an avatar's initials, a step marker's number) isn't cut short to an ellipsis,
   a row's and a banner's title keeps all its ink when it wraps in a narrow space, and no title draws over another part.
+  Two limits are recorded where the suite meets them, and wait for their components' own fixes: a `ListRow` title
+  that meets the row's leading edge, with nothing before it, has no room for the left side of a Devanagari conjunct,
+  and a `FactRow` value as long as its label is cut short at the default text size, where the row gives it half its
+  width.
   A badge's and a chip's words take one line at the default sizes, by design, so there they're proven whole at their own
   width, and at accessibility sizes wrapped in a narrow space. A brand font without those scripts falls back to the
   system's.

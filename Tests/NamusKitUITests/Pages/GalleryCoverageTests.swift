@@ -5,9 +5,8 @@ import Testing
 /// public view, style, shape and modifier has at least one: these tests read the components the kit's files declare
 /// against the code the samples run.
 struct GalleryCoverageTests {
-    /// The levels whose every component has a sample: the atoms and the molecules, for now. The organisms join once
-    /// each of theirs has one.
-    static let levelsWithSamples: Set<String> = ["Atoms", "Molecules"]
+    /// The levels whose every component has a sample: every level but the pages, which hold the samples themselves.
+    static let levelsWithSamples: Set<String> = ["Atoms", "Molecules", "Organisms", "Templates"]
 
     /// The components no sample shows, with why: each is applied around every sample, only sets what the views under
     /// it read, or is driven by tests of its own.
@@ -27,43 +26,68 @@ struct GalleryCoverageTests {
             .flatMap { KitSources.sampleCases(in: $0).values }
     }
 
-    /// The components among `components` that `code` shows. A type shows by its name. A modifier, named in lower case,
-    /// shows only where it's applied, as `.watermark(` or `.holdAction {`, never by a case, a property or a variable
-    /// that shares its name. A style also shows where its modifier takes one of `shorthands` for it, as
-    /// `.buttonStyle(.primary)` shows ``PrimaryButtonStyle``, never by the two words apart.
+    /// The components among `components` that the samples' `cases` show, each case's code read alone. A case calls one
+    /// of the kit's `methods` where it applies it, as `.watermark(` or `.holdAction {`, and names the type that
+    /// declares it, as every view is `View`. A type shows by its name, or where a case calls a method that returns it,
+    /// as `Avatar(name).presence(.online)` shows ``DecoratedAvatar``. A modifier, named in lower case, shows only where
+    /// a case calls it, never by a case, a property or a variable that shares its name, and one the kit declares on its
+    /// own type only on that type, so an avatar's `photo(_:)` never shows a ``SearchSuggestionRow``'s. A style also
+    /// shows where its modifier takes one of `shorthands` for it, as `.buttonStyle(.primary)` shows
+    /// ``PrimaryButtonStyle``, never by the two words apart.
     static func shown(
         among components: Set<String>,
-        in code: String,
-        shorthands: [KitSources.StyleShorthand]
+        in cases: [String],
+        shorthands: [KitSources.StyleShorthand],
+        methods: [KitSources.Method]
     ) -> Set<String> {
-        let words = KitSources.words(in: code)
-        let applied = Set(code.matches(of: /\.(\w+)\s*[({]/).map { String($0.output.1) })
-        let styled: Set<String> = Set(code.matches(of: /\.(\w+)\(/).compactMap { call in
-            code[call.range.upperBound...].prefixMatch(of: /\s*\.(\w+)/).map { "\(call.output.1).\($0.output.1)" }
-        })
-        return components.filter { component in
-            guard component.first?.isUppercase == true else { return applied.contains(component) }
-            return words.contains(component) || shorthands.contains { shorthand in
-                shorthand.style == component && styled.contains("\(shorthand.modifier).\(shorthand.shorthand)")
+        var shown: Set<String> = []
+        for code in cases {
+            let words = KitSources.words(in: code)
+            let applied = Set(code.matches(of: /\.(\w+)\s*[({]/).map { String($0.output.1) })
+            let styled: Set<String> = Set(code.matches(of: /\.(\w+)\(/).compactMap { call in
+                code[call.range.upperBound...].prefixMatch(of: /\s*\.(\w+)/).map { "\(call.output.1).\($0.output.1)" }
+            })
+            let called = methods.filter { method in
+                applied.contains(method.name) && (method.receiver == "View" || words.contains(method.receiver))
             }
+            shown.formUnion(components.filter { component in
+                guard component.first?.isUppercase == true else {
+                    return called.contains { $0.name == component && $0.returns == "View" }
+                }
+                return words.contains(component) || called.contains { $0.returns == component }
+                    || shorthands.contains { shorthand in
+                        shorthand.style == component
+                            && styled.contains("\(shorthand.modifier).\(shorthand.shorthand)")
+                    }
+            })
         }
+        return shown
     }
 
     /// TextButtonStyle merged with no sample, so no coverage test drew it: nothing read the components against the
     /// samples. Then `toast(item:edge:duration:content:)` and `theme(_:)` passed for a case and a property in the
     /// samples that shared their names, though no sample applied either.
-    @Test("Every public view, style, shape and modifier of an atom or a molecule is shown by a gallery sample")
+    /// Then DecoratedAvatar, SearchSuggestionPhotoRow, qrCodeCopyable(_:) and onZoomChange(_:) merged with none, while
+    /// only the atoms' and the molecules' were read. Then DecoratedAvatar was kept off the check for samples nothing
+    /// read, and a suggestion's photo counted as shown by an avatar's.
+    @Test("Every public view, style, shape and modifier, at every level but the pages, is shown by a gallery sample")
     func everyComponentHasASample() throws {
         let declared = try DocumentationTests.components().filter { component in
             Self.levelsWithSamples.contains(String(component.path.prefix { $0 != "/" }))
         }
         let components = Set(declared.map(\.name))
-        try #require(components.isSuperset(of: ["Icon", "ListRow", "watermark"]), "atoms, molecules and modifiers")
+        try #require(
+            components.isSuperset(of: ["Icon", "ListRow", "ActionBar", "ListTemplate", "watermark"]),
+            "atoms, molecules, organisms, templates and modifiers"
+        )
         let shorthands = try KitSources.files(withExtension: "swift")
             .flatMap { KitSources.styleShorthands(in: $0.text) }
-        let code = try Self.sampleCode().joined(separator: "\n")
-        let shown = Self.shown(among: components, in: code, shorthands: shorthands)
-        try #require(shown.isSuperset(of: ["PrimaryButtonStyle", "watermark"]), "a shorthand and a modifier applied")
+        let methods = try KitSources.files(withExtension: "swift").flatMap { KitSources.methods(in: $0.text) }
+        let shown = Self.shown(among: components, in: try Self.sampleCode(), shorthands: shorthands, methods: methods)
+        try #require(
+            shown.isSuperset(of: ["PrimaryButtonStyle", "watermark", "DecoratedAvatar"]),
+            "a shorthand, a modifier and a type a method returns, applied"
+        )
         let missing = components.subtracting(shown).subtracting(Self.withoutSamples.keys)
         #expect(missing.isEmpty, "\(missing.sorted())")
         for (component, reason) in Self.withoutSamples {
@@ -102,7 +126,10 @@ struct GalleryCoverageTests {
                 }
             }
             """
-        let code = KitSources.sampleCases(in: source).values.joined(separator: "\n")
+        let cases = Array(KitSources.sampleCases(in: source).values)
+        let methods = ["toast", "watermark", "theme", "log"].map { name in
+            KitSources.Method(receiver: "View", name: name, returns: "View")
+        }
         let shorthands = [
             KitSources.StyleShorthand(modifier: "buttonStyle", shorthand: "primary", style: "PrimaryButtonStyle"),
             KitSources.StyleShorthand(modifier: "buttonStyle", shorthand: "secondary", style: "SecondaryButtonStyle")
@@ -110,8 +137,78 @@ struct GalleryCoverageTests {
         let components: Set = [
             "Toast", "watermark", "SecondaryButtonStyle", "PrimaryButtonStyle", "toast", "theme", "log", "skeleton"
         ]
-        let shown = Self.shown(among: components, in: code, shorthands: shorthands)
+        let shown = Self.shown(among: components, in: cases, shorthands: shorthands, methods: methods)
         #expect(shown == ["Toast", "watermark", "SecondaryButtonStyle"])
+    }
+
+    /// DecoratedAvatar, which only the avatar's methods return, was kept off the check by hand, and a suggestion row's
+    /// photo counted as shown by an avatar's, so its one sample could go with nothing failing. Misses a case that names
+    /// a type and applies the method to something else beside it.
+    @Test("A type shows where a case applies a method that returns it, and a type's own modifier only on that type")
+    func samplesShowWhatTheirMethodsReturn() {
+        let methods = KitSources.methods(in: """
+            extension Avatar {
+                public func photo(_ reference: ImageReference?) -> DecoratedAvatar {
+                    DecoratedAvatar(self).photo(reference)
+                }
+
+                public func ring(_ ring: AvatarRing) -> DecoratedAvatar {
+                    DecoratedAvatar(self).ring(ring)
+                }
+            }
+
+            extension SearchSuggestionRow {
+                public func photo(_ reference: ImageReference?) -> some View {
+                    SearchSuggestionPhotoRow(row: self, reference: reference)
+                }
+            }
+            """)
+        let components: Set = ["DecoratedAvatar", "photo"]
+        let avatar = "Avatar(Self.name).photo(Self.picture)"
+        let gauge = "ProgressView(value: 0.4).progressViewStyle(.ring(tone: .danger))"
+        let suggestion = "SearchSuggestionRow(Self.suggestion, index: 4, onChoose: {}).photo(Self.picture)"
+        #expect(Self.shown(among: components, in: [avatar], shorthands: [], methods: methods) == ["DecoratedAvatar"])
+        #expect(Self.shown(among: components, in: [gauge], shorthands: [], methods: methods).isEmpty)
+        #expect(Self.shown(among: components, in: [suggestion], shorthands: [], methods: methods) == ["photo"])
+    }
+
+    /// The avatar's methods were never read, so what they return was named by hand; a closure parameter's arrow comes
+    /// before the one that says what a method returns.
+    @Test("A public method is read with the type that declares it and the type after its declaration's last arrow")
+    func methodsAreReadWithWhatTheyReturn() {
+        let source = """
+            public struct Avatar: View {
+                public var body: some View {
+                    Circle()
+                }
+
+                public func editable(
+                    action: @escaping () -> Void
+                ) -> DecoratedAvatar {
+                    DecoratedAvatar(self)
+                }
+
+                public struct Mark {
+                    public func label() -> Text {
+                        Text(verbatim: "")
+                    }
+                }
+            }
+
+            extension View {
+                public func watermark(_ text: Text) -> some View {
+                    overlay { text }
+                }
+
+                func roomy() -> some View {
+                    padding()
+                }
+            }
+            """
+        #expect(KitSources.methods(in: source) == [
+            KitSources.Method(receiver: "Avatar", name: "editable", returns: "DecoratedAvatar"),
+            KitSources.Method(receiver: "View", name: "watermark", returns: "View")
+        ])
     }
 
     /// The readers took a samples' view alone, so a case's drawing had to stay in that one file, which grew past lint's

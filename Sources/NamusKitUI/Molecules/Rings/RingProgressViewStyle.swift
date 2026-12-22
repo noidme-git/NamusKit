@@ -13,7 +13,8 @@ import SwiftUI
 /// `.disabled(true)` makes it, the arc takes the kit's disabled colour. It's as wide as a ``RingGaugeStyle`` ring, by
 /// the control size and the theme's density, and grows with Dynamic Type up to half as large again. The progress view's
 /// label sits below it, in the theme's footnote type, and its current value's label inside it, shrinking to fit or not
-/// shown where it can't.
+/// shown where it can't. The label's words meet the ring's bottom, so it keeps room below them for the marks
+/// Devanagari, Tamil and Telugu draw past a line's box, as ``TextMarkRoom`` keeps.
 ///
 /// ```swift
 /// ProgressView(value: upload.fractionCompleted) {
@@ -35,8 +36,9 @@ import SwiftUI
 /// ``RingGaugeStyle``; for several items, such as updates seen and not, ``SegmentedRing``.
 ///
 /// - Made of: the kit's ring renderer, in the track's colours, the current value's label inside, and the label below
-///   in a text role.
-/// - Used by: ``HoldToConfirmButton``'s ring; ``ShutterButton``'s recording, round the button; ``SwipeActionBar``'s
+///   in a text role, with ``TextMarkRoom`` below it.
+/// - Used by: ``HoldToConfirmButton``'s ring; ``Turntable`` while its frames load; ``ShutterButton``'s recording,
+///   round the button; ``SwipeActionBar``'s
 ///   timed effects, round their buttons; ``ActionTile``'s progress, round its symbol; ``SearchField``,
 ///   ``MediaControls``, ``MediaGrid`` while it loads more, ``PagedFeedTemplate``, through the playback button its
 ///   pause shares, ``TransferOverlay`` and ``VoiceClipPlayer``; how long is left of a hold, beside
@@ -118,6 +120,7 @@ private struct RingProgress: View {
             if let label = configuration.label {
                 label
                     .textRole(.footnote)
+                    .textMarkRoom(.bottom)
             }
         }
         .viewAccessibility(RingProgressLook.accessibility(fraction: fraction))

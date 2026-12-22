@@ -37,6 +37,7 @@ import SwiftUI
 /// - Made of: `Text`'s timer, or the system's words for the time left in minutes or days, in the emphasis text role
 ///   and the phase's palette colour, and an ``Icon`` before it once little is left, with Differentiate Without Color.
 /// - Used by: ``Countdown``, through the face they share, ``CooldownButton``, ``NumberPad``'s lockout,
+///   ``DealCard``'s time to its start,
 ///   ``QuotaMeter``'s renewal, ``ProfileTile``'s and ``RequestActionBar``'s time left,
 ///   ``DeliveryPromiseLine``'s cut-off, through the face they share, and an app's sale, auction and offer timers.
 public struct CountdownText: View {

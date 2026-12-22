@@ -103,7 +103,8 @@ import SwiftUI
 ///   ``Chip``'s chrome with an ``Icon`` after them, as a button; on a line of an order, the kit's word "Quantity" and
 ///   the number in a text role, inside a ``TextMarkRoom`` above and below.
 /// - Used by: an app's carts, lists saved for later, checkout and order summaries, order details, and, in a
-///   ``ChoiceGroup``, the lines of an order a person returns or cancels.
+///   ``ChoiceGroup``, the lines of an order a person returns or cancels,
+///   and ``OrderRow``'s lines.
 public struct CartRow: View {
     private let line: CartLine
     private let placement: CartRowPlacement
@@ -348,7 +349,7 @@ public struct CartRow: View {
                 .buttonStyle(TextButtonStyle())
             }
             if case .cart(let cart) = placement {
-                CartRowActions(actions: cart.actions) { id in
+                MenuActionButtons(actions: cart.actions) { id in
                     CartRowLook.runAction(id, in: cart.actions, lineID: line.id, events: events)
                 }
             }

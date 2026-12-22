@@ -52,6 +52,8 @@ extension AccessibilityCoverageTests {
             .element(DeliveryCheckLook.deliverToAccessibility("560001"))
         case .deliveryCheckUnavailable:
             .element(DeliveryCheckLook.deliverToAccessibility("744101"))
+        case .addressForm, .addressFormErrors, .reviewComposer:
+            formPartsReading(of: sample)
         case .formFieldMenu:
             formFieldMenu(showing: "Select a reason", isRequired: true, error: "Choose a reason")
         case .formFieldMenuChosen:
@@ -119,6 +121,9 @@ extension AccessibilityCoverageTests {
             .element(PermissionPromptLook.titleAccessibility)
         case .tipCard, .tipCardPlain:
             .element(TipCardStyle.Card.accessibility)
+        case .generatedAnswerCard, .generatedAnswerCardGenerating:
+            // A group of its parts, the disclosure first.
+            .element(GeneratedAnswerCardLook.accessibility)
         }
     }
 }
@@ -138,6 +143,10 @@ extension LogCoverageTests {
             .writes(.reportForm)
         case .deliveryCheck, .deliveryCheckDeliverable, .deliveryCheckUnavailable:
             .writes(.deliveryCheck)
+        case .addressForm, .addressFormErrors:
+            .writes(.addressForm)
+        case .reviewComposer:
+            .writes(.reviewComposer)
         case .formFieldMenu, .formFieldMenuChosen:
             .writes(.formField)
         case .checkedField:
@@ -167,6 +176,8 @@ extension LogCoverageTests {
             .writes(.permissionPrompt)
         case .tipCard, .tipCardPlain:
             .writes(.tip)
+        case .generatedAnswerCard, .generatedAnswerCardGenerating:
+            .writes(.generatedAnswerCard)
         }
     }
 }

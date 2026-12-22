@@ -237,6 +237,19 @@ struct Pixels: Equatable {
             columns.contains { column in colour(column: column, row: row).alpha > 0 }
         }
     }
+
+    /// Whether `other` is the same size and every one of its pixels has the same colour and opacity as this one's:
+    /// two drawings of one thing.
+    func matches(_ other: Pixels) -> Bool {
+        guard width == other.width, height == other.height else { return false }
+        return (0..<height).allSatisfy { row in
+            (0..<width).allSatisfy { column in
+                let mine = colour(column: column, row: row)
+                let theirs = other.colour(column: column, row: row)
+                return mine.colour == theirs.colour && mine.alpha == theirs.alpha
+            }
+        }
+    }
 }
 
 /// A rectangle of whole pixels, or of whole points before it's scaled.

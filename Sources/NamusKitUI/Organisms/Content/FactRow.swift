@@ -34,7 +34,8 @@ import SwiftUI
 /// - Made of: the label and value in text roles, in the theme's side-by-side layout inside room for script marks, and
 ///   `concealed(_:label:)` over a stand-in while the value is hidden.
 /// - Used by: ``DeliveryCheck``, ``FactList``, ``InstallmentPlanPicker``, ``PriceBreakdown``, ``ProfileCard``, and an
-///   app's profiles, product details and order summaries.
+///   app's profiles, product details and order summaries,
+///   and ``ProviderCard``.
 public struct FactRow: View {
     private let fact: Fact
     private let isEmphasized: Bool

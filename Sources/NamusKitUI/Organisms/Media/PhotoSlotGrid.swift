@@ -67,7 +67,7 @@ import SwiftUI
 ///   surface over media for a hidden one, a video's length in a ``DurationText`` on the same surface, a
 ///   ``TransferOverlay`` for its upload, an ``Icon`` on the field surface for each slot that adds, a button, or a
 ///   `Menu` where one adds either kind, with a form field's required mark, and the help in a text role.
-/// - Used by: an app's profile, listing and report editors.
+/// - Used by: ``ReviewComposer``'s photos, and an app's profile, listing and report editors.
 public struct PhotoSlotGrid: View {
     /// What a slot that adds puts in the grid.
     public enum Kind: Sendable, Hashable, CaseIterable {

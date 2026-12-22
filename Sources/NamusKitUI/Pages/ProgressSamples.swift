@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The samples of the components that show where something is: pages, deadlines, steps and histories, and the bar for
-/// something still going on, such as a call.
+/// The samples of the components that show where something is: pages, deadlines, steps and histories, the bar for
+/// something still going on, such as a call, a deal's card while it runs and before it opens, and an auction's bid
+/// panel while it runs and once it's won, and its bids.
 enum ProgressSample: String, CaseIterable {
     case pageIndicator
     case pageIndicatorWindowed
@@ -18,6 +19,11 @@ enum ProgressSample: String, CaseIterable {
     case shipmentTimelineDelivered
     case ongoingBar
     case ongoingBarStop
+    case dealCard
+    case dealCardUpcoming
+    case bidPanel
+    case bidPanelWon
+    case bidHistory
 }
 
 /// One of the progress samples, drawn with the theme above it.
@@ -90,7 +96,62 @@ struct ProgressSampleView: View {
                 stop: BarAction(String("Stop sharing"), systemImage: "stop.fill", role: .destructive) {}
             ) {}
             .frame(width: Self.width)
+        case .dealCard:
+            DealSample(opensIn: nil)
+                .frame(width: Self.cardWidth)
+                .imageLoader(loader)
+        case .dealCardUpcoming:
+            DealSample(opensIn: 2 * 60 * 60)
+                .frame(width: Self.cardWidth)
+                .imageLoader(loader)
+        case .bidPanel:
+            BidSample(standing: .outbid)
+                .frame(width: Self.width)
+        case .bidPanelWon:
+            BidSample(standing: .won)
+                .frame(width: Self.width)
+        case .bidHistory:
+            BidHistoryList(Self.bids, empty: Text(verbatim: "No bids yet"))
+                .frame(width: Self.width)
         }
+    }
+
+    private static let cardWidth: CGFloat = 180
+
+    /// A kettle on a deal, half its price, with three left.
+    static let kettle = ProductSummary(
+        id: "sample-kettle",
+        title: Text(verbatim: "Steel kettle, 1.5 L"),
+        image: ImageReference(id: "sample-photo", accessibilityLabel: Text(verbatim: "Steel kettle")),
+        price: Price(amount: 899, currencyCode: "INR"),
+        originalPrice: Price(amount: 1_799, currencyCode: "INR"),
+        stock: .limited(remaining: 3),
+        isSponsored: false
+    )
+
+    /// An auction's words in English, as an app gives them from its String Catalog; built from strings, not literal
+    /// resources, so they never reach the kit's.
+    static var auctionWords: BidPanel.Words {
+        BidPanel.Words(
+            currentBid: Text(verbatim: "Current bid"),
+            bids: { Text(verbatim: $0 == 1 ? "bid" : "bids") },
+            standing: { standing in
+                let words = switch standing {
+                case .leading: "You're the highest bidder"
+                case .outbid: "You've been outbid"
+                case .won: "You won"
+                case .lost: "Someone else won"
+                }
+                return LocalizedStringResource(stringLiteral: words)
+            },
+            reserve: { reserve in
+                LocalizedStringResource(stringLiteral: reserve == .met ? "Reserve met" : "Reserve not met")
+            },
+            ended: Text(verbatim: "Auction ended"),
+            maximumBid: Text(verbatim: "Your maximum bid"),
+            placeBid: Text(verbatim: "Place bid"),
+            confirmation: Text(verbatim: "A bid can't be taken back.")
+        )
     }
 
     /// A checkout's steps: at the address, or with its payment failed.
@@ -160,6 +221,51 @@ struct ProgressSampleView: View {
             ),
             ProgressStep(id: "delivered", title: Text(verbatim: "Delivered"), status: .upcoming)
         ]
+    }
+}
+
+/// A deal on the kettle, fixed when it first appears so it counts down rather than starting again at each update: live
+/// for three hours with most of it claimed, or opening after `opensIn` seconds.
+private struct DealSample: View {
+    let opensIn: TimeInterval?
+
+    @State private var start = Date.now
+
+    var body: some View {
+        let opens = opensIn.map { start.addingTimeInterval($0) }
+        DealCard(
+            ProgressSampleView.kettle,
+            opening: opens.map { DealCard.Opening($0, label: Text(verbatim: "Starts in")) },
+            ends: (opens ?? start).addingTimeInterval(3 * 60 * 60),
+            endedText: Text(verbatim: "Deal ended"),
+            claimed: DealCard.Claim(0.8, label: Text(verbatim: "Claimed"))
+        ) {}
+    }
+}
+
+/// An auction four hours from its end, fixed when it first appears, with a reserve met and suggested bids, the person
+/// `standing`; its bid held as an app's state holds it.
+private struct BidSample: View {
+    let standing: AuctionState.Standing
+
+    @State private var start = Date.now
+    @State private var bid: Price?
+
+    var body: some View {
+        let rupees = { (amount: Decimal) in Price(amount: amount, currencyCode: "INR") }
+        BidPanel(
+            AuctionState(
+                currentBid: rupees(2_400),
+                bidCount: 14,
+                endDate: start.addingTimeInterval(4 * 60 * 60),
+                reserve: .met,
+                standing: standing,
+                minimumNextBid: rupees(2_500)
+            ),
+            bid: $bid,
+            suggestedBids: [rupees(2_500), rupees(2_600), rupees(3_000)],
+            words: ProgressSampleView.auctionWords
+        ) { _ in nil }
     }
 }
 

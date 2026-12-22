@@ -109,14 +109,14 @@ struct DataTableTests {
         #expect(titled[DataTableLook.Cell(row: "s", column: nil)] == nil, "the first column has an identity now")
     }
 
-    @Test("Titles are headlines; a highlighted cell is emphasized; the rest in the tokens' role")
+    @Test("Titles are headlines; an emphasized cell is in the emphasis role; the rest in the tokens' role")
     func roles() {
         let tokens = DataTableTokens()
-        #expect(DataTableLook.textRole(isHeader: true, isHighlighted: true, tokens: tokens) == .headline)
-        #expect(DataTableLook.textRole(isHeader: false, isHighlighted: true, tokens: tokens) == .emphasis)
-        #expect(DataTableLook.textRole(isHeader: false, isHighlighted: false, tokens: tokens) == .body)
+        #expect(DataTableLook.textRole(isHeader: true, isEmphasized: true, tokens: tokens) == .headline)
+        #expect(DataTableLook.textRole(isHeader: false, isEmphasized: true, tokens: tokens) == .emphasis)
+        #expect(DataTableLook.textRole(isHeader: false, isEmphasized: false, tokens: tokens) == .body)
         let custom = DataTableTokens(cellTextRole: .secondary)
-        #expect(DataTableLook.textRole(isHeader: false, isHighlighted: false, tokens: custom) == .secondary)
+        #expect(DataTableLook.textRole(isHeader: false, isEmphasized: false, tokens: custom) == .secondary)
     }
 
     @Test("Drawn, each row applies its reading, a button with the focus ring where rows can be tapped")

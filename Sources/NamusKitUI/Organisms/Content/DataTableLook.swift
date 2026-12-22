@@ -104,12 +104,13 @@ enum DataTableLook {
     }
 
     /// The text role of a cell: the headline for a title or a row's name, else the tokens' cell role; the emphasis
-    /// role on a highlighted row or column, so the highlight shows by weight as well as by colour.
-    static func textRole(isHeader: Bool, isHighlighted: Bool, tokens: DataTableTokens) -> TextRole {
+    /// role where it's emphasized, on a highlighted row or column, so the highlight shows by weight as well as by
+    /// colour, or in a row the app sets apart.
+    static func textRole(isHeader: Bool, isEmphasized: Bool, tokens: DataTableTokens) -> TextRole {
         if isHeader {
             return .headline
         }
-        return isHighlighted ? .emphasis : tokens.resolvedCellTextRole
+        return isEmphasized ? .emphasis : tokens.resolvedCellTextRole
     }
 
     /// What VoiceOver hears of the table: a "Table" group, with how many rows it has, whose rows keep their own words.
@@ -117,10 +118,10 @@ enum DataTableLook {
         ViewAccessibility(element: .container, label: .words(.kit(tableName)), value: .kit(rowsWords(rows)))
     }
 
-    /// What VoiceOver hears of a row: its name under the first column's title, "Size: M", then each cell under its
-    /// column's title, "Chest: 96 cm, Waist: 81 cm", an empty cell left out; "highlighted" after the cell, or the name,
-    /// in `highlightedColumn`; "Selected" where the row is highlighted; and, where it can be tapped, the name alone for
-    /// Voice Control.
+    /// What VoiceOver hears of a row: its name under the first column's title, "Size: M", then the app's words for what
+    /// sets the row apart, where it gives them, then each cell under its column's title, "Chest: 96 cm, Waist: 81 cm",
+    /// an empty cell left out; "highlighted" after the cell, or the name, in `highlightedColumn`; "Selected" where the
+    /// row is highlighted; and, where it can be tapped, the name alone for Voice Control.
     static func rowAccessibility(
         _ row: DataTable.Row,
         columns: [DataTable.Column],
@@ -134,9 +135,10 @@ enum DataTableLook {
         let cells = columns.indices.dropFirst().compactMap { column in
             cell(of: row, column: column).map { marked(headed($0, under: columns[column].title), column: column) }
         }
+        let rowName = marked(name(of: row, columns: columns), column: 0)
         return ViewAccessibility(
             element: .ignoringParts,
-            label: .words(.given(marked(name(of: row, columns: columns), column: 0))),
+            label: .words(.given(row.emphasis.flatMap { SpokenList.joined([rowName, $0]) } ?? rowName)),
             value: SpokenList.joined(cells).map(ViewAccessibility.Words.given),
             traits: isHighlighted ? .isSelected : [],
             inputLabels: isTappable ? [.given(row.header)] : []
@@ -173,6 +175,66 @@ enum DataTableLook {
                 in a comparison: the cell, such as Chest: 96 cm, then that its column is highlighted.
                 """
         )
+    }
+
+    /// What VoiceOver hears of a column's picture: nothing, since the column's title names what it shows.
+    static let pictureAccessibility = ViewAccessibility.hidden
+
+    /// The symbol on a column's remove button.
+    static let removeSymbol = "xmark"
+
+    /// The button that removes a column titled `title`: the kit's icon button, named "Remove" and the title, so
+    /// VoiceOver and Voice Control tell one column's from another's.
+    @MainActor
+    static func removeButton(title: Text, action: @escaping () -> Void) -> IconButton {
+        IconButton(
+            title: KitWords.remove(title),
+            systemImage: removeSymbol,
+            style: .borderless,
+            role: nil,
+            action: action
+        )
+    }
+
+    /// What removing a column does: writes it, by the column's index counted from the first, then runs
+    /// `onColumnRemove`, which takes it away.
+    static func removeColumn(_ index: Int, events: DataTableEvents, onColumnRemove: (Int) -> Void) {
+        events.columnRemoved(index: index)
+        onColumnRemove(index)
+    }
+
+    /// Whether the column at `position`, counted from the first, has a button that removes it: any after the first,
+    /// where the table removes columns, `removesColumns`. The first holds the rows' names, which stay.
+    static func isRemovable(column position: Int, removesColumns: Bool) -> Bool {
+        removesColumns && position > 0
+    }
+
+    /// Whether `column`, at `position`, has a head rather than its title alone: a picture, or a button that removes it.
+    static func hasHead(_ column: DataTable.Column, at position: Int, removesColumns: Bool) -> Bool {
+        column.image != nil || isRemovable(column: position, removesColumns: removesColumns)
+    }
+
+    /// Whether a stacked table starts with its columns' heads: where a column after the first has one, so their
+    /// pictures and remove buttons show at the accessibility sizes too. The first column's picture shows only in the
+    /// titles' row, as the rows' names carry none.
+    static func showsHeads(columns: [DataTable.Column], removesColumns: Bool) -> Bool {
+        columns.indices.dropFirst().contains { hasHead(columns[$0], at: $0, removesColumns: removesColumns) }
+    }
+
+    /// What VoiceOver hears of the columns after the first, which scroll sideways: nothing, as their rows read them,
+    /// where no column can be removed. Where columns can be, a group of their remove buttons, the parts it holds that
+    /// aren't skipped, read before the rows beside it, as their titles' row is drawn over them and as a stacked table
+    /// starts with the columns' heads; drawn in order, the rows' names, drawn first, would put the buttons after every
+    /// row.
+    static func columnsAccessibility(removesColumns: Bool) -> ViewAccessibility {
+        removesColumns ? ViewAccessibility(element: .container, sortPriority: 1) : .hidden
+    }
+
+    /// What VoiceOver hears of each cell and title in the columns that scroll sideways: nothing where they're read
+    /// part by part, as ``columnsAccessibility(removesColumns:)`` says where columns can be removed, since the rows
+    /// read them; as drawn otherwise, inside the columns VoiceOver skips as a whole.
+    static func partsAccessibility(removesColumns: Bool) -> ViewAccessibility {
+        removesColumns ? .hidden : ViewAccessibility()
     }
 
     /// What a tap on a row does: writes it, by the row's index, then runs `onRowTap`.
@@ -231,7 +293,7 @@ enum DataTableLook {
 }
 
 /// What a data table writes to the log, under "ui.data-table": how many rows and columns it shows as it appears and as
-/// that changes, each row tapped and each unit chosen, by index. Never a title or a cell.
+/// that changes, each row tapped, each unit chosen and each column removed, by index. Never a title or a cell.
 struct DataTableEvents: ShowingEvents {
     private let log: Log
 
@@ -266,5 +328,10 @@ struct DataTableEvents: ShowingEvents {
     /// A person chose the unit at `index`.
     func unitChanged(index: Int) {
         log.info("unitChanged index=\(index)")
+    }
+
+    /// A person removed the column at `index`, counted from the first.
+    func columnRemoved(index: Int) {
+        log.info("columnRemoved index=\(index)")
     }
 }

@@ -33,7 +33,7 @@ import SwiftUI
 ///
 /// - Made of: a button in ``TextButtonStyle`` with the code and an ``Icon``, a text field, and
 ///   `fieldSurface(isFocused:isInvalid:)`, writing under its own category.
-/// - Used by: an app's sign-in, sign-up and contact forms.
+/// - Used by: ``AddressForm``'s phone number, and an app's sign-in, sign-up and contact forms.
 public struct PhoneField: View {
     private let code: CallingCode
     private let number: Binding<String>

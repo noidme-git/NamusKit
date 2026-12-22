@@ -5,8 +5,9 @@ import SwiftUI
 /// button; a photo's or a video's thumbnail, ready, moving, view once and opened; a video's controls, paused and
 /// failed; a photo to zoom; a product's gallery; photos full screen, with their bars, and a view-once photo alone;
 /// albums of three and of six; a conversation's photos and videos by month, opening or selecting; its latest under a
-/// heading that counts them all, with See all, the last under the count of the rest; and a camera's scan, aiming, with
-/// two codes found and one chosen, and with nothing found.
+/// heading that counts them all, with See all, the last under the count of the rest; a camera's scan, aiming, with
+/// two codes found and one chosen, and with nothing found; a camera's controls, ready and recording; and people's
+/// updates full screen, the second of three showing, with a footer.
 enum MediaSample: String, CaseIterable {
     case shutterButton
     case shutterButtonRecording
@@ -23,6 +24,7 @@ enum MediaSample: String, CaseIterable {
     case mediaControlsFailed
     case zoomableImage
     case productGallery
+    case turntable
     case mediaViewer
     case mediaViewerViewOnce
     case mediaMosaic
@@ -30,6 +32,9 @@ enum MediaSample: String, CaseIterable {
     case mediaGrid
     case mediaGridSelecting
     case thumbnailStrip
+    case captureControls
+    case captureControlsRecording
+    case storyViewer
     case scanOverlay
     case scanOverlayFound
     case scanOverlayNotFound
@@ -81,10 +86,16 @@ struct MediaSampleView: View {
             controls(.failed)
         case .zoomableImage:
             ZoomableImage(Self.photo) {}
+                .onZoomChange { _ in }
                 .frame(width: Self.width, height: Self.width * 4 / 3)
         case .productGallery:
             ProductGallery(Self.galleryItems, selection: .constant(0)) { _ in }
                 .frame(width: Self.width, height: Self.width * 4 / 3)
+        case .turntable:
+            // The item's photos every 45 degrees round it; a drag turns it.
+            Turntable(frames: Self.turntableFrames, label: Text(verbatim: "360-degree view of the shoe"))
+                .frame(width: Self.width, height: Self.width)
+                .imageLoader(SampleImageLoader())
         case .mediaViewer:
             MediaViewer(Self.viewerItems, selection: .constant(0), actions: Self.viewerActions) {}
                 .frame(width: Self.width, height: Self.width * 16 / 9)
@@ -109,6 +120,15 @@ struct MediaSampleView: View {
                 onSeeAll: {}
             )
             .frame(width: Self.width + 80)
+        case .captureControls:
+            CaptureSample(isRecording: false)
+                .frame(width: Self.width + 80, height: (Self.width + 80) * 16 / 9)
+        case .captureControlsRecording:
+            CaptureSample(isRecording: true)
+                .frame(width: Self.width + 80, height: (Self.width + 80) * 16 / 9)
+        case .storyViewer:
+            StorySample()
+                .frame(width: Self.width + 80, height: (Self.width + 80) * 16 / 9)
         case .scanOverlay:
             scan(.aiming, hint: "Point at a code")
         case .scanOverlayFound:
@@ -121,6 +141,8 @@ struct MediaSampleView: View {
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
     private static let pageNames = ["Front", "Side", "Back"].map(MediaSamplePage.init)
     static let photo = ImageReference(id: "sample-photo", accessibilityLabel: Text(verbatim: "A beach at dusk"))
+    /// A turntable's frames, one every 45 degrees.
+    private static let turntableFrames = (0..<8).map { ImageReference(id: "sample-turntable-\($0)") }
     private static let video = GalleryItem.Kind.video(length: .seconds(42))
     /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the dated samples draw the same each time.
     private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
@@ -240,6 +262,66 @@ struct MediaSampleView: View {
     private func thumbnail(_ thumbnail: MediaThumbnail) -> some View {
         thumbnail
             .frame(width: Self.width, height: Self.width * 3 / 4)
+    }
+}
+
+/// A camera's controls over a stand-in for its preview, with the flash on automatic, close and flip: ready with the
+/// last three captures, or recording, 12 seconds in, fixed when it first appears so the time runs on rather than
+/// starting again. The recording and the flash are held as an app's state holds them.
+private struct CaptureSample: View {
+    @State private var isRecording: Bool
+    @State private var flash = FlashMode.automatic
+    @State private var start = Date.now.addingTimeInterval(-12)
+
+    init(isRecording: Bool) {
+        _isRecording = State(initialValue: isRecording)
+    }
+
+    var body: some View {
+        CaptureControls(
+            isRecording: $isRecording,
+            recordingStartedAt: isRecording ? start : nil,
+            recordingProgress: isRecording ? 0.2 : nil,
+            flash: $flash,
+            recent: isRecording ? [] : MediaSampleView.album(3),
+            onPhoto: {},
+            onVideoStart: { start = .now },
+            onVideoStop: {},
+            onFlip: {},
+            onOpenRecent: { _ in },
+            onClose: {},
+            preview: { MediaBackdrop { Color.clear } }
+        )
+    }
+}
+
+/// People's updates full screen over a stand-in for each item: Asha's three, the second showing, partly played, then
+/// Ravi's one, with a footer under them. The position is held as an app's state holds it, so taps move it.
+private struct StorySample: View {
+    /// Monday, 30 November 2026, 00:53 UTC, as the other dated samples.
+    private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
+    static let stories = [
+        Story(
+            id: "asha",
+            name: "Asha",
+            items: (0..<3).map { Story.Item(id: "asha-\($0)", date: moment.addingTimeInterval(Double($0 - 3) * 900)) }
+        ),
+        Story(id: "ravi", name: "Ravi", items: [Story.Item(id: "ravi-0", date: moment.addingTimeInterval(-7_200))])
+    ]
+
+    @State private var position = Story.Position(story: "asha", item: 1)
+
+    var body: some View {
+        StoryViewer(Self.stories, position: $position, progress: 0.4) { _, _ in
+            // The app names what each item shows: VoiceOver reads the item by it.
+            MediaBackdrop { Color.clear }
+                .accessibilityLabel(Text(verbatim: "Tea on a balcony at dawn"))
+        } footer: { _ in
+            Text(verbatim: "Reply to Asha")
+                .textRole(.secondary)
+        } onPauseChange: { _ in
+        } onDismiss: {
+        }
     }
 }
 

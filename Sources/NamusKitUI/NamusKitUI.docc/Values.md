@@ -48,6 +48,8 @@ names any item with an icon and a word. A clip's player shows its ``PlaybackStat
 ``RecordingPhase``, and a file on its way its ``TransferState``. Photos and videos a person looks through, in a
 gallery or a review, are ``GalleryItem``s, each a photo or a video with its length, as a thumbnail in a conversation
 is; full screen, each is a ``MediaViewerItem``, with who sent it, when, its caption and what a person may do with it.
+The updates people post, shown full screen one item after another, are each a ``Story``, its items ``Story/Item``s,
+and the item showing a ``Story/Position``.
 
 Some of these ideas have a value in a domain kit too, under another name, so an app that imports both never meets two
 types with one name; the app maps one into the other, and NamusKitUI imports neither:
@@ -103,6 +105,8 @@ own empty and failure content, or a bar saying it's offline over the content it 
 where something people asked for stands, such as a payment: done, failed, or pending until the app's server knows.
 A ``SignInStep`` says where a sign-in is, and a ``SignInRejection`` why the app refused a step. A ``CallPhase``
 says where a call is, from its first ring to its end. An ``UnlockMethod`` says how people unlock an app's lock.
+A ``VoiceSearchPhase`` says where a search by voice is, with the app's words for each phase, and a
+``GeneratedAnswerPhase`` where an answer the app's model writes is, with its words as they come.
 
 ### Honest values
 
@@ -149,6 +153,8 @@ they change.
 - ``ProductSummary``
 - ``CartLine``
 - ``CartLine/AddOn``
+- ``OrderSummary``
+- ``OrderSummary/Line``
 - ``ReviewSummary``
 - ``VariantDimension``
 - ``VariantDimension/Option``
@@ -187,8 +193,12 @@ they change.
 - ``PlaybackState``
 - ``TransferState``
 - ``RecordingPhase``
+- ``FlashMode``
 - ``GalleryItem``
 - ``MediaViewerItem``
+- ``Story``
+- ``Story/Item``
+- ``Story/Position``
 
 ### Links and places
 
@@ -212,3 +222,5 @@ they change.
 - ``SignInRejection``
 - ``CallPhase``
 - ``UnlockMethod``
+- ``VoiceSearchPhase``
+- ``GeneratedAnswerPhase``

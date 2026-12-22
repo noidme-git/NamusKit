@@ -28,6 +28,7 @@ import SwiftUI
 ///
 /// - Made of: the words in a text role, and a button in ``TextButtonStyle``, inside room for script marks.
 /// - Used by: ``AnswerCard``'s answers,
+///   ``GeneratedAnswerCard``'s answer,
 ///   ``FactList``'s words before its facts in a ``ProfileSection``, ``MediaViewer``'s captions,
 ///   ``PromotionList``'s terms,
 ///   ``QuestionAnswerRow``'s answers,

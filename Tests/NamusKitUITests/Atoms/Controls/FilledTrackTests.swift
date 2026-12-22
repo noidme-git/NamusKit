@@ -43,3 +43,44 @@ struct FilledTrackTests {
         }
     }
 }
+
+/// The track's thickness was the kit's own 4 points: no theme or part of an app could change it.
+struct FilledTrackThicknessTests {
+    @Test("A track is 4 points thick, and thickens with the text up to half as thick again", arguments: [
+        (1, 4), (1.5, 6), (3, 6)
+    ] as [(CGFloat, CGFloat)])
+    func standardThickness(textScale: CGFloat, expected: CGFloat) {
+        #expect(TrackLook.thickness(FilledTrackTokens(), textScale: textScale) == expected)
+    }
+
+    @Test("Its tokens' thickness thickens with the text as the standard one does", arguments: [
+        (1, 10), (1.5, 15), (2, 15)
+    ] as [(CGFloat, CGFloat)])
+    func tokensThickness(textScale: CGFloat, expected: CGFloat) {
+        #expect(TrackLook.thickness(FilledTrackTokens(thickness: 10), textScale: textScale) == expected)
+    }
+
+    @Test("A thickness below 0, or not a number, draws no track", arguments: [-3, CGFloat.nan])
+    func thicknessFloor(token: CGFloat) {
+        #expect(TrackLook.thickness(FilledTrackTokens(thickness: token), textScale: 1) == 0)
+    }
+
+    @Test(
+        "A track is drawn 4 points thick at every density, and as thick as its tokens say at every density",
+        arguments: Theme.Density.allCases
+    )
+    @MainActor
+    func drawn(density: Theme.Density) throws {
+        func height(_ tokens: FilledTrackTokens) throws -> Int {
+            var theme = Theme.solid
+            theme.density = density
+            let track = FilledTrack(filled: 0...0.4)
+                .frame(width: 120)
+                .componentTokens(\.filledTrack, tokens)
+                .theme(theme)
+            return try #require(OffscreenDrawing.image(of: track, scale: 1)).height
+        }
+        #expect(try height(FilledTrackTokens()) == 4)
+        #expect(try height(FilledTrackTokens(thickness: 10)) == 10)
+    }
+}

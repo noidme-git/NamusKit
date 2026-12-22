@@ -36,7 +36,8 @@ import SwiftUI
 /// - Made of: ``RatingSymbol``s, wrapped as a ``FlowStack`` wraps where they stand alone, the average in a text role,
 ///   and a ``CountText``, inside a ``TextMarkRoom``; as a pill, the average and an ``Icon`` drawn as a ``Badge`` is.
 /// - Used by: ``FacetSection``, ``ListingRow``, ``ProductCard``, ``RatingBreakdown``, ``ReviewRow``, and an app's
-///   product cards and pages, seller and review summaries.
+///   product cards and pages, seller and review summaries,
+///   and ``ProviderCard``'s rating.
 public struct RatingIndicator: View {
     /// How much of a rating the indicator draws.
     public enum Style: Sendable, Hashable, CaseIterable {

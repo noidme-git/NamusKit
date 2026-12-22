@@ -21,8 +21,11 @@ import SwiftUI
 ///
 /// - Made of: `Text` in the price or title role, and the unit price in the secondary role.
 /// - Used by: ``OriginalPriceText``'s format, ``PriceLabel``, ``DeliveryPromiseLine``'s fees, ``CartRow``'s extras,
+///   ``BidPanel``'s highest bid, ``BidHistoryList``'s bids,
 ///   ``SwatchPicker``'s tiles,
-///   ``ChipGroup``'s option prices, and an app's prices.
+///   ``BundlePicker``'s rows,
+///   ``ChipGroup``'s option prices,
+///   and an app's prices.
 public struct PriceText: View {
     /// How much a price stands out.
     public enum Emphasis: Sendable, Hashable, CaseIterable {

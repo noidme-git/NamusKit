@@ -11,20 +11,21 @@ import SwiftUI
 ///     .componentTokens(\.themePicker, ThemePickerTokens(spacing: 20))
 /// ```
 ///
-/// Each sample is as large as what it shows, a card and two bubbles drawn in its own family, so no width is set here.
+/// Each sample is as large as what it shows, the surfaces the app chooses drawn in its own family, so no width is set
+/// here.
 /// The chosen family shows a filled selection mark, never only a colour. Whatever the values, each sample takes taps
 /// over at least ``HitArea/minimumSize``.
 public struct ThemePickerTokens: Sendable, Hashable {
     /// The space between two families' samples. Nil: the theme's medium space.
     public var spacing: CGFloat?
-    /// The space inside each sample, round its card and bubbles. Nil: the theme's small space.
+    /// The space inside each sample, round its surfaces. Nil: the theme's small space.
     public var samplePadding: CGFloat?
 
     /// Creates theme picker tokens; each value left out keeps the theme's.
     ///
     /// - Parameters:
     ///   - spacing: The space between two families' samples.
-    ///   - samplePadding: The space inside each sample, round its card and bubbles.
+    ///   - samplePadding: The space inside each sample, round its surfaces.
     public init(spacing: CGFloat? = nil, samplePadding: CGFloat? = nil) {
         self.spacing = spacing
         self.samplePadding = samplePadding
