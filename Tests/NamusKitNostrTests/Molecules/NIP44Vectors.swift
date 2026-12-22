@@ -1,5 +1,6 @@
-// The published NIP-44 version 2 test vectors, from nip44.vectors.json (github.com/paulmillr/nip44, MIT), whose
-// SHA-256 NIP-44 publishes. Copied as they are; the long messages give only checksums, as the file does.
+// The published NIP-44 version 2 test vectors, from nip44.vectors.json (github.com/paulmillr/nip44), whose SHA-256
+// NIP-44 publishes. Copied as they are; the long messages give only checksums, as the file does. Where they come from
+// and on what terms: THIRD-PARTY-NOTICES.md.
 // swiftlint:disable line_length large_tuple
 
 /// The vectors, from `nip44.vectors.json` (`v2.valid` and `v2.invalid`).

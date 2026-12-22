@@ -295,4 +295,5 @@ release gate, and how NamusKitNostr is checked against another Nostr implementat
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The data others published that the repository holds for its tests and tools, and the
+packages NamusKit fetches, are listed with their notices in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
