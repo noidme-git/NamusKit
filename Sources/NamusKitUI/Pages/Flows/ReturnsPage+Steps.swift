@@ -119,12 +119,13 @@ struct ReturnReviewStep: View {
 }
 
 /// The return requested: that a courier collects the items in the slot chosen, the refund and the pickup as facts, and,
-/// where the flow was opened from an order's page, Back to Order, which goes back to it.
+/// where it `goesBackToOrder`, Back to Order, which goes back to the order's page that opened it.
 struct ReturnOutcome: View {
     let request: ReturnRequest
+    /// Whether the order's page opened the flow, so the outcome offers to go back to it.
+    let goesBackToOrder: Bool
 
     @Environment(\.locale) private var locale
-    @Environment(\.isPresented) private var isOpenedFromOrder
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -150,7 +151,7 @@ struct ReturnOutcome: View {
                 }
             },
             bar: {
-                if isOpenedFromOrder {
+                if goesBackToOrder {
                     ActionBar(primary: BarAction(String("Back to Order")) { dismiss() })
                 }
             }

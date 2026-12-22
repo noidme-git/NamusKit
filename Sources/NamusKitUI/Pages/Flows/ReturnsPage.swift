@@ -227,15 +227,15 @@ struct ReturnRequest: Equatable {
 /// hears; a review whose parts each have a ``SectionHeader``; a ``PriceBreakdown`` of the refund with the fee as a
 /// line of its own from the first step, once an item goes back; and an ``ActionBar``. Requesting the return shows the
 /// outcome template in the flow's place, so it can't be requested twice, with the refund and the pickup as
-/// ``FactRow``s; where the flow was opened from an order's page, Back to Order goes back to it. Nothing is chosen for a
-/// person, and the page writes nothing of its own: its parts write their choices.
+/// ``FactRow``s; where the order's page opened the flow, and so is told of the return, Back to Order goes back to it.
+/// Nothing is chosen for a person, and the page writes nothing of its own: its parts write their choices.
 struct ReturnsPage: View {
     @State private var request: ReturnRequest
     private let onRequested: ((Date) -> Void)?
 
     /// The return in `state`; `onRequested` tells the order's page the return is requested, with when the courier
-    /// comes. The state sets the page up once, as it opens; the shell draws a state it switches to afresh, with
-    /// `.id(state)`.
+    /// comes, and only the order's page gives it, so its outcome offers Back to Order. The state sets the page up once,
+    /// as it opens; the shell draws a state it switches to afresh, with `.id(state)`.
     init(state: ReturnsState, onRequested: ((Date) -> Void)? = nil) {
         _request = State(initialValue: ReturnRequest(state))
         self.onRequested = onRequested
@@ -243,7 +243,7 @@ struct ReturnsPage: View {
 
     var body: some View {
         if request.isRequested {
-            ReturnOutcome(request: request)
+            ReturnOutcome(request: request, goesBackToOrder: onRequested != nil)
         } else {
             StepFlowTemplate(
                 step: $request.step,

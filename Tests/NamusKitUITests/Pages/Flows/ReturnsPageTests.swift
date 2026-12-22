@@ -4,8 +4,8 @@ import Testing
 @testable import NamusKitUI
 
 /// Returning an order's items: which items and why, an item that can't be returned, a pickup slot, the refund with
-/// the fee a change of mind costs as a line of its own from the first step, the request made once, what it writes,
-/// and its drawing in both directions.
+/// the fee a change of mind costs as a line of its own from the first step, the request made once, the way back to
+/// the order that opened it, what it writes, and its drawing in both directions.
 @MainActor
 struct ReturnsPageTests {
     typealias Written = LogCoverageTests.Written
@@ -198,6 +198,16 @@ struct ReturnsPageTests {
             #expect(outcome.contains(Written(.notice, "outcome status=success")))
             #expect(PageChecks.written(entries, in: StepFlowTemplateEvents.category).isEmpty)
         }
+    }
+
+    @Test("The outcome offers Back to Order only where the order's page opened the flow, as it alone is told of it")
+    func backToOrder() {
+        func barButtons(_ page: ReturnsPage) -> Int {
+            AppliedAccessibilityReading.values(in: page.frame(width: PageChecks.width, height: PageChecks.height))
+                .count { $0 == ActionBarLook.buttonAccessibility(isLoading: false) }
+        }
+        #expect(barButtons(ReturnsPage(state: .requested, onRequested: { _ in })) == 1)
+        #expect(barButtons(ReturnsPage(state: .requested)) == 0, "pushed from anywhere else, it has no way back to one")
     }
 
     @Test("Each state draws inside a phone's screen, left to right and right to left", arguments: ReturnsState.allCases)
