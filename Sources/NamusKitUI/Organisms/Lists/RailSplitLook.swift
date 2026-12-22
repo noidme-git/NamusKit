@@ -78,9 +78,9 @@ enum RailSplitLook {
         case line
     }
 
-    /// Where VoiceOver's focus goes once the pane a person chose appears, as it stands in `phase`: to its "Loading"
-    /// element, or to the app's empty or failed line where the app gave one (`hasEmpty`, `hasFailure`). Nil for a
-    /// loaded pane, whose parts are the app's, and for a phase that shows nothing: VoiceOver stays on the entry chosen.
+    /// Where VoiceOver's focus goes in the pane a person chose, as it stands in `phase`: to its "Loading" element, or
+    /// to the app's empty or failed line where the app gave one (`hasEmpty`, `hasFailure`). Nil for a loaded pane,
+    /// whose parts are the app's, and for a phase that shows nothing: VoiceOver stays where it is.
     static func paneFocus(for phase: ContentPhase, hasEmpty: Bool, hasFailure: Bool) -> PaneFocus? {
         switch phase {
         case .loading: .loading
@@ -94,6 +94,45 @@ enum RailSplitLook {
     static func retry(events: RailSplitEvents, onRetry: () -> Void) {
         events.retryTapped()
         onRetry()
+    }
+}
+
+/// A person's choice in a rail split, moving VoiceOver's focus into the pane it shows: the one owner of when the move
+/// happens, so each step is one a test takes as the view does. Where it goes is
+/// ``RailSplitLook/paneFocus(for:hasEmpty:hasFailure:)``.
+///
+/// The choice follows its pane from the moment it appears until its load ends: an app that starts the load from its
+/// own task, after the choice, shows the pane in the phase it had before, so the move waits for the phase the app
+/// sets. Once the load ends, loaded or not, later loads and refreshes of the same pane move nothing. A pane that shows
+/// loaded and stays so keeps the request until its phase first changes, as nothing tells it from one whose app is
+/// about to start its load.
+///
+/// Pure value code.
+struct RailSplitPaneFocusRequest: Equatable {
+    /// Whether the chosen pane has yet to appear.
+    private var awaitsPane = false
+    /// Whether the chosen pane's load has yet to end.
+    private var awaitsLoad = false
+
+    /// A person chose an entry: its pane takes the focus as it shows, and again as its load ends.
+    mutating func chose() {
+        awaitsPane = true
+        awaitsLoad = true
+    }
+
+    /// The chosen pane appeared, in `phase`: where the focus goes, once for each choice.
+    mutating func paneAppeared(in phase: ContentPhase, hasEmpty: Bool, hasFailure: Bool) -> RailSplitLook.PaneFocus? {
+        guard awaitsPane else { return nil }
+        awaitsPane = false
+        return RailSplitLook.paneFocus(for: phase, hasEmpty: hasEmpty, hasFailure: hasFailure)
+    }
+
+    /// The chosen pane's phase changed to `phase`: where the focus goes, until a phase other than loading ends the
+    /// choice's load.
+    mutating func phaseChanged(to phase: ContentPhase, hasEmpty: Bool, hasFailure: Bool) -> RailSplitLook.PaneFocus? {
+        guard awaitsLoad else { return nil }
+        awaitsLoad = phase == .loading
+        return RailSplitLook.paneFocus(for: phase, hasEmpty: hasEmpty, hasFailure: hasFailure)
     }
 }
 

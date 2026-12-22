@@ -26,13 +26,15 @@ import SwiftUI
 /// - Interactions: choose in the rail; scroll either side; Try Again.
 ///
 /// VoiceOver reads the rail first, each entry as a button by the app's words, with its place, "3 of 12", and the
-/// chosen one as selected. Once a person's choice shows its pane, VoiceOver moves to the pane's "Loading" element, or
-/// to the app's empty or failed line; on a loaded pane, whose parts are the app's, it stays on the entry chosen. While
-/// the pane loads, its placeholders read as one "Loading" element. At accessibility text sizes the rail gives way to a
-/// ``TabStrip``'s chips over the pane, a row that scrolls sideways, each chip a button read by the app's words and its
-/// place, the chosen one selected and kept in view; a choice there moves VoiceOver to the pane as one in the rail does.
-/// The rail sits at the leading edge, so on the right in right-to-left languages. Its spacing, surfaces and text come
-/// from the theme, and its placeholders' pictures follow its density and the text size.
+/// chosen one as selected. A person's choice moves VoiceOver into its pane: to the pane's "Loading" element while it
+/// loads, as it shows or as the app starts its load after the choice, then to the app's empty or failed line where
+/// the load ends so; on a loaded pane, whose parts are the app's, it stays on the entry chosen, and later loads of the
+/// same pane move nothing. While the pane loads, its placeholders read as one "Loading" element. At accessibility text
+/// sizes the rail gives way to a ``TabStrip``'s chips over the pane, a row that scrolls sideways, each chip a button
+/// read by the app's words and its place, the chosen one selected and kept in view; a choice there moves VoiceOver to
+/// the pane as one in the rail does. The rail sits at the leading edge, so on the right in right-to-left languages.
+/// Its spacing, surfaces and text come from the theme, and its placeholders' pictures follow its density and the text
+/// size.
 ///
 /// It writes to the log under "ui.rail-split": at info, a person's choice, in the rail or among the chips, with its
 /// place, and Try Again; at warning, a failed pane shown, with the chosen one's place. Never an item's words or
@@ -92,8 +94,8 @@ public struct RailSplit<Item: Identifiable, Entry: View, Pane: View>: View {
     @EnvironmentLog private var log
     /// The choices a person made, each marked with the theme's selection haptic.
     @State private var choices = 0
-    /// Whether the pane a person chose takes VoiceOver's focus once it appears, onto one of the kit's own parts.
-    @State private var focusesChosenPane = false
+    /// A person's choice, moving VoiceOver's focus onto the kit's own part of the pane it shows while it loads.
+    @State private var paneFocus = RailSplitPaneFocusRequest()
     /// VoiceOver's focus on the pane's "Loading" element.
     @AccessibilityFocusState private var isLoadingFocused: Bool
     /// VoiceOver's focus on the app's empty or failed line.
@@ -168,7 +170,7 @@ public struct RailSplit<Item: Identifiable, Entry: View, Pane: View>: View {
             selection.wrappedValue
         } set: { @MainActor id in
             selection.wrappedValue = id
-            focusesChosenPane = true
+            paneFocus.chose()
         }
         return TabStripRow(
             selection: chosen,
@@ -183,8 +185,9 @@ public struct RailSplit<Item: Identifiable, Entry: View, Pane: View>: View {
         .viewAccessibility(RailSplitLook.railAccessibility)
     }
 
-    /// The chosen item's pane, as its phase stands, in a column that scrolls from its top for each choice. Once the
-    /// pane a person chose appears, VoiceOver's focus moves to the kit's own part of it, where there is one.
+    /// The chosen item's pane, as its phase stands, in a column that scrolls from its top for each choice. As the pane
+    /// a person chose appears and as its phase changes, VoiceOver's focus moves to the kit's own part of it, where
+    /// there is one and the choice's request says so.
     private func paneColumn(_ chosenIndex: Int?, events: RailSplitEvents) -> some View {
         ScrollView {
             Group {
@@ -212,17 +215,18 @@ public struct RailSplit<Item: Identifiable, Entry: View, Pane: View>: View {
             .viewAccessibility(RailSplitLook.paneAccessibility)
         }
         .onAppear {
-            focusChosenPane()
+            focus(paneFocus.paneAppeared(in: phase, hasEmpty: empty != nil, hasFailure: failure != nil))
+        }
+        .onChange(of: phase) { _, phase in
+            focus(paneFocus.phaseChanged(to: phase, hasEmpty: empty != nil, hasFailure: failure != nil))
         }
         .id(selection.wrappedValue)
     }
 
-    /// Moves VoiceOver's focus to the kit's own part of the pane a person chose, once it has appeared, where there is
-    /// one: its "Loading" element, or the app's empty or failed line. Once for each choice.
-    private func focusChosenPane() {
-        guard focusesChosenPane else { return }
-        focusesChosenPane = false
-        switch RailSplitLook.paneFocus(for: phase, hasEmpty: empty != nil, hasFailure: failure != nil) {
+    /// Moves VoiceOver's focus to `part`, the kit's own part of the pane a person chose: its "Loading" element, or the
+    /// app's empty or failed line; nowhere for none.
+    private func focus(_ part: RailSplitLook.PaneFocus?) {
+        switch part {
         case .loading: isLoadingFocused = true
         case .line: isLineFocused = true
         case nil: break
@@ -230,11 +234,11 @@ public struct RailSplit<Item: Identifiable, Entry: View, Pane: View>: View {
     }
 
     /// Chooses the item `id`, at `index`, as a person's tap or activation does: marked with the theme's selection
-    /// haptic, and its pane, once it appears, takes VoiceOver's focus.
+    /// haptic, and its pane takes VoiceOver's focus as it shows and loads.
     private func choose(_ id: Item.ID, at index: Int, events: RailSplitEvents) {
         guard RailSplitLook.choose(id, at: index, selection: selection, events: events) != nil else { return }
         choices += 1
-        focusesChosenPane = true
+        paneFocus.chose()
     }
 }
 
