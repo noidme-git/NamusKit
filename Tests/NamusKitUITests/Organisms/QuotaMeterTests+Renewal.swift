@@ -4,8 +4,9 @@ import Testing
 @testable import NamusKitUI
 
 /// The line under a meter about its renewal or its end: the day it renews, "Renews on 5 Jan", while that's more than a
-/// day away; a clock in its last day; and "Valid till 5 Jan" where the allowance ends first, such as a package's last
-/// day. A monthly allowance read "719:59:59", a clock to the second a month long.
+/// week away; the days left, "Renews in 5 days", in its last week; a clock in its last day; and "Valid till 5 Jan"
+/// where the allowance ends first, such as a package's last day. A monthly allowance read "719:59:59", a clock to the
+/// second a month long.
 extension QuotaMeterTests {
     /// Saturday, 26 December 2026, 17:46:40 in Greenwich.
     static let now = Date(timeIntervalSinceReferenceDate: 820_000_000)
@@ -18,23 +19,65 @@ extension QuotaMeterTests {
     static let india = Locale(identifier: "en_IN")
     static let calendar = Calendar(identifier: .gregorian)
 
-    @Test("The line says the day it renews while that's over a day away, a clock in its last day, else when it ends")
+    /// The line `renewal` and `end` give at ``now``, counted in Greenwich.
+    static func line(renewal: Date?, end: Date?) -> QuotaMeterLook.RenewalLine? {
+        QuotaMeterLook.renewalLine(renewal: renewal, end: end, at: now, calendar: calendar, timeZone: .gmt)
+    }
+
+    @Test("The line says the day it renews while that's over a week away, a clock in its last day, else when it ends")
     func renewalLine() {
         let day: TimeInterval = 86_400
         let month = Self.now.addingTimeInterval(30 * day)
         let soon = Self.now.addingTimeInterval(23 * 3_600)
         let past = Self.now.addingTimeInterval(-1)
         let end = Self.now.addingTimeInterval(10 * day)
-        #expect(QuotaMeterLook.renewalLine(renewal: month, end: nil, at: Self.now) == .renewsOn(month))
-        #expect(QuotaMeterLook.renewalLine(renewal: soon, end: nil, at: Self.now) == .renewsIn(soon))
-        #expect(QuotaMeterLook.renewalLine(renewal: past, end: nil, at: Self.now) == .renewsIn(past), "then Renewing")
-        #expect(QuotaMeterLook.renewalLine(renewal: nil, end: end, at: Self.now) == .validTill(end))
-        #expect(QuotaMeterLook.renewalLine(renewal: month, end: end, at: Self.now) == .validTill(end), "ends first")
-        #expect(QuotaMeterLook.renewalLine(renewal: end, end: month, at: Self.now) == .renewsOn(end), "renews first")
-        #expect(QuotaMeterLook.renewalLine(renewal: end, end: end, at: Self.now) == .validTill(end), "it ends then")
-        #expect(QuotaMeterLook.renewalLine(renewal: nil, end: nil, at: Self.now) == nil)
+        #expect(Self.line(renewal: month, end: nil) == .renewsOn(month))
+        #expect(Self.line(renewal: soon, end: nil) == .renewsIn(soon))
+        #expect(Self.line(renewal: past, end: nil) == .renewsIn(past), "then Renewing")
+        #expect(Self.line(renewal: nil, end: end) == .validTill(end))
+        #expect(Self.line(renewal: month, end: end) == .validTill(end), "ends first")
+        #expect(Self.line(renewal: end, end: month) == .renewsOn(end), "renews first")
+        #expect(Self.line(renewal: end, end: end) == .validTill(end), "it ends then")
+        #expect(Self.line(renewal: nil, end: nil) == nil)
         let exactlyADay = Self.now.addingTimeInterval(day)
-        #expect(QuotaMeterLook.renewalLine(renewal: exactlyADay, end: nil, at: Self.now) == .renewsIn(exactlyADay))
+        #expect(Self.line(renewal: exactlyADay, end: nil) == .renewsIn(exactlyADay))
+    }
+
+    /// The days form wasn't built: a renewal five days off showed its date, so people worked out the days themselves
+    /// (owner item 39).
+    @Test("In its last week the line counts the days to the renewal: its date before that, a clock in its last day")
+    func renewalDays() {
+        let day: TimeInterval = 86_400
+        let eightDays = Self.now.addingTimeInterval(8 * day)
+        #expect(Self.line(renewal: eightDays, end: nil) == .renewsOn(eightDays))
+        #expect(Self.line(renewal: Self.now.addingTimeInterval(7 * day), end: nil) == .renewsInDays(7))
+        #expect(Self.line(renewal: Self.now.addingTimeInterval(2 * day), end: nil) == .renewsInDays(2))
+        let lastDay = Self.now.addingTimeInterval(23 * 3_600)
+        #expect(Self.line(renewal: lastDay, end: nil) == .renewsIn(lastDay))
+        #expect(Self.line(renewal: Self.newYear, end: nil) == .renewsInDays(6), "26 Dec to 1 Jan, in calendar days")
+        let endsFirst = Self.now.addingTimeInterval(3 * day)
+        #expect(Self.line(renewal: eightDays, end: endsFirst) == .validTill(endsFirst), "an end keeps its day")
+    }
+
+    @Test("The days left read the same shown and to VoiceOver: \"Renews in 5 days\"")
+    func renewalDaysWords() throws {
+        var words = try #require(QuotaMeterLook.shownWords(
+            .renewsInDays(5),
+            now: Self.now,
+            calendar: Self.calendar,
+            timeZone: .gmt,
+            locale: Self.india
+        ))
+        words.locale = Self.india
+        #expect(String(localized: words) == "Renews in 5 days")
+        let reading = QuotaMeterLook.renewalAccessibility(
+            .renewsInDays(5),
+            calendar: Self.calendar,
+            timeZone: .gmt,
+            locale: Self.india
+        )
+        #expect(reading.englishLabel == "Renews in 5 days")
+        #expect(reading.value == nil)
     }
 
     @Test("The day is written as the kit writes a date: with the year only where it isn't this year's")
@@ -98,6 +141,18 @@ extension QuotaMeterTests {
         let words = AppliedAccessibilityReading.values(in: meter).map(AccessibilityWords.init)
         #expect(words.contains { $0.label == "Renews in" })
         #expect(!words.contains { $0.label?.hasPrefix("Renews on ") == true })
+    }
+
+    @Test("Drawn in its last week, a meter says the days to its renewal, with no date and no clock")
+    func drawnLastWeek() {
+        let meter = QuotaMeter(
+            .limited(remaining: 3, total: 5, renewalDate: Date.now.addingTimeInterval(5 * 86_400)),
+            noun: Text(verbatim: "Highlights")
+        )
+        let words = AppliedAccessibilityReading.values(in: meter).map(AccessibilityWords.init)
+        #expect(words.contains { $0.label?.hasPrefix("Renews in ") == true && $0.label?.hasSuffix(" days") == true })
+        #expect(!words.contains { $0.label?.hasPrefix("Renews on ") == true }, "\(words)")
+        #expect(!words.contains { $0.label == "Renews in" })
     }
 
     @Test("Drawn with only an end, a meter says the last day it's valid, with no clock")

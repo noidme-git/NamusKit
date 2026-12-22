@@ -7,14 +7,14 @@ import SwiftUI
 /// total, a bar shows the share left, with the count beside it; without one, the count alone; an unlimited allowance
 /// says so, with no bar. Once none are left the bar and the words take the warning's tone, and the words say "None
 /// left", so it shows by more than colour. Where the app gives a renewal date, a line under it says the day it
-/// renews, "Renews on 5 Jan", with the year where it isn't this year's, and in its last day counts down to it,
-/// "Renews in 3:59:12", as a ``CountdownText`` does. Where the app gives an end date instead, such as a package's last
-/// day, or one that comes before the renewal, the line says "Valid till 5 Jan". The kit shows only the app's own
-/// numbers: it never counts down an allowance by itself, never makes up a shortage, and shows a renewal or an end
-/// only at the date the app gives. The bar's tones come from ``QuotaMeterTokens``. The noun starts, and the count
-/// ends, the theme's smallest spacing in from the meter's sides, grown with the text, as ``TextMarkRoom`` keeps: a
-/// Devanagari word's headline can reach past the start of its line. The bar's gauge keeps that room itself; the meter
-/// keeps it around the words it draws on its own.
+/// renews, "Renews on 5 Jan", with the year where it isn't this year's; in its last week, the days left, "Renews in 5
+/// days"; and in its last day counts down to it, "Renews in 3:59:12", as a ``CountdownText`` does. Where the app gives
+/// an end date instead, such as a package's last day, or one that comes before the renewal, the line says "Valid till
+/// 5 Jan". The kit shows only the app's own numbers: it never counts down an allowance by itself, never makes up a
+/// shortage, and shows a renewal or an end only at the date the app gives. The bar's tones come from
+/// ``QuotaMeterTokens``. The noun starts, and the count ends, the theme's smallest spacing in from the meter's sides,
+/// grown with the text, as ``TextMarkRoom`` keeps: a Devanagari word's headline can reach past the start of its line.
+/// The bar's gauge keeps that room itself; the meter keeps it around the words it draws on its own.
 ///
 /// ```swift
 /// QuotaMeter(.limited(remaining: 3, total: 5, renewalDate: highlights.renewal), noun: Text("Highlights"))
@@ -25,8 +25,8 @@ import SwiftUI
 ///
 /// VoiceOver reads the allowance as one element, the noun with what's left as its value, "Highlights, 3 of 5 left",
 /// and the line after it as one element, its day read in full, "Renews on Tuesday, 5 January 2027" or "Valid till
-/// Tuesday, 5 January 2027"; in the last day, "Renews in" with the time left in words, "4 hours, 12 minutes". It
-/// isn't a control.
+/// Tuesday, 5 January 2027"; in the last week, the days left, "Renews in 5 days"; in the last day, "Renews in" with the
+/// time left in words, "4 hours, 12 minutes". It isn't a control.
 ///
 /// It writes to the log under "ui.quota-meter", at debug, which band of the allowance it shows as it appears and as
 /// that changes, `some`, `none` or `unlimited`, and at warning when it shows none left. Never the noun, the counts or
@@ -35,7 +35,8 @@ import SwiftUI
 /// Don't use it to hurry people into buying more: show the real numbers, and say what renews them.
 ///
 /// - Made of: the noun in a text role, a `Gauge` with ``CapacityGaugeStyle`` whose value's label counts what's left,
-///   and the renewal's or the end's day in a text role, or a ``CountdownText`` to the renewal in its last day. What's
+///   and the renewal's or the end's day, or the days left, in a text role, or a ``CountdownText`` to the renewal in its
+///   last day. What's
 ///   left is the kit's own phrase, "3 of 5 left", rather than a
 ///   ``CountText``: a part of a total is two numbers in one string of the kit's catalogue, which each language orders
 ///   as it reads them, and ``CountText`` writes one count with the app's noun.
