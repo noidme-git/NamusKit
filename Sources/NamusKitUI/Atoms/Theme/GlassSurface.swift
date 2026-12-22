@@ -125,9 +125,9 @@ extension GlassSurface {
     static let dimmingStep = 0.01
 
     /// The least black, in whole percents, laid over the brightest picture, white, under which white reaches
-    /// `requirement`, with the palettes' margin; 1 if none does: 54% for text at 4.5:1, 66% at 7:1, and 43% for marks at
-    /// 3:1. The one rule for how dark what lies under white words and marks over a photo or a video must be, which a
-    /// legibility scrim takes.
+    /// `requirement`, with the palettes' margin; 1 if none does: 54% for text at 4.5:1, 66% at 7:1, and 43% for marks
+    /// at 3:1. The one rule for how dark what lies under white words and marks over a photo or a video must be, which
+    /// a legibility scrim takes.
     static func dimming(forWhiteReaching requirement: ContrastRequirement) -> Double {
         let target = requirement.minimumRatio + PaletteGenerator.margin
         let steps = Int((1 / dimmingStep).rounded())
