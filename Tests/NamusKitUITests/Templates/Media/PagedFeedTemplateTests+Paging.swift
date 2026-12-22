@@ -88,15 +88,21 @@ private final class PagePlays {
 extension NSView {
     /// The first scroll view in this view's tree, nearest first.
     var firstScrollView: NSScrollView? {
+        scrollViews.first
+    }
+
+    /// Every scroll view in this view's tree, nearest first: a screen's own before one nested in its content.
+    var scrollViews: [NSScrollView] {
+        var found: [NSScrollView] = []
         var views: [NSView] = [self]
         while !views.isEmpty {
             let view = views.removeFirst()
             if let scrollView = view as? NSScrollView {
-                return scrollView
+                found.append(scrollView)
             }
             views += view.subviews
         }
-        return nil
+        return found
     }
 }
 #endif
