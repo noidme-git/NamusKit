@@ -31,10 +31,7 @@ public struct ReactionSummary: Sendable, Equatable, Identifiable {
     /// reactions show the same one. Unlike other values' identifiers, it isn't the app's to choose, and the kit's logs
     /// never write it.
     public var id: String {
-        switch content {
-        case .emoji(let emoji): emoji
-        case .symbol(let systemImage, _): systemImage
-        }
+        content.id
     }
 
     /// Creates a reaction's summary.
@@ -53,5 +50,16 @@ public struct ReactionSummary: Sendable, Equatable, Identifiable {
     /// the app's tally catches up, and never below zero.
     var shownCount: Int {
         max(count, includesYou ? 1 : 0)
+    }
+}
+
+extension ReactionSummary.Content {
+    /// What tells this reaction from others, among an item's reactions and a picker's choices alike: its emoji, or its
+    /// symbol's name.
+    var id: String {
+        switch self {
+        case .emoji(let emoji): emoji
+        case .symbol(let systemImage, _): systemImage
+        }
     }
 }
