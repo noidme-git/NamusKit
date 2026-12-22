@@ -28,9 +28,9 @@ struct ParticipantDirectoryTests {
 
     @Test("Someone unknown keeps the name their call carries apart, cleaned as a contact's name is")
     func claimedName() {
-        let summary = directory.summary(of: stranger, claimedName: "  Ada \u{202E}Lovelace ")
+        let summary = directory.summary(of: stranger, claimedName: "  Anya \u{202E}Lal ")
         #expect(summary.name == Words.unknownName)
-        #expect(summary.claimedName == "Ada Lovelace")
+        #expect(summary.claimedName == "Anya Lal")
         #expect(summary.isKnown == false)
         #expect(summary.colorSeed == stranger.value)
         #expect(summary.image == nil)
