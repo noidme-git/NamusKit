@@ -380,8 +380,8 @@ extension WebsiteGalleryTests {
         "display.cartRowExtras",
         "display.orderRow",
         "progress.bidHistory",
-        "form.formFieldMenu", "form.formFieldMenuChosen",
-        "input.variantPickerPrices", "input.filterSheetPanes", "input.locationPicker", "input.locationPickerTurnedOff"
+        "input.variantPickerPrices", "input.filterSheetPanes", "input.locationPicker", "input.locationPickerTurnedOff",
+        "form.formFieldMenu", "form.formFieldMenuChosen"
     ]
 }
 #endif
