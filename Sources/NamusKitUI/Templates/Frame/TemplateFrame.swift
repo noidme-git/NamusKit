@@ -155,9 +155,11 @@ struct TemplateFrame<
 
     /// The template's placeholders, as blocks, from the top of the room they're given, cut at its foot.
     private func placeholderBlocks(_ arrangement: TemplateArrangement) -> some View {
+        // No less than nothing high, so the frame is the room given: with no least height it'd take the height of
+        // placeholders taller than the room, and cut them below the screen's foot.
         placeholder(arrangement)
             .skeleton(true)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
             .clipped()
     }
 
