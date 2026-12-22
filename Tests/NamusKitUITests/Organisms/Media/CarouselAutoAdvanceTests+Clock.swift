@@ -65,4 +65,21 @@ extension CarouselAutoAdvanceTests {
         }
         #expect(page.value == 0)
     }
+
+    /// The carousel read VoiceOver alone, not the kit's one probe: under Switch Control its pages moved on, and a
+    /// person stepping through them lost their place.
+    @Test("Drawn where VoiceOver or Switch Control runs, it starts no wait, shows no Pause, and stays on its page")
+    func stillUnderAssistiveTechnology() async {
+        let clock = ManualClock()
+        let page = HeldValue(0)
+        let carousel = Self.timed(page: page, clock: clock).environment(\.assistiveTechnologyOverride, true)
+        let still = Stage(carousel)
+        await settle()
+        withExtendedLifetime(still) {
+            #expect(clock.sleeperCount == 0)
+        }
+        let applied = AppliedAccessibilityReading.values(in: carousel)
+        #expect(!applied.contains(Self.pauseButton) && !applied.contains(Self.playButton), "nothing to pause")
+        #expect(page.value == 0)
+    }
 }

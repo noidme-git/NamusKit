@@ -15,10 +15,10 @@ import SwiftUI
 /// It moves on by itself only where the app asks, with `autoAdvance`: after each interval on the view's clock, to the
 /// next page, and from the last to the first, in the theme's motion. A Pause button then shows at the indicator's
 /// leading end, and Play once the pages stop. They stop for good, until Play, once a person pauses them, swipes them or
-/// moves the indicator. They never move under Reduce Motion or while VoiceOver runs, which show no button. They wait
-/// while less than half of the carousel shows in its scroll view, while another screen is pushed over it or another tab
-/// is chosen, and while its scene isn't the active one, such as with the app in the background; a sheet over part of it
-/// doesn't stop them. Drawn outside any scene, as into an image, they stay still.
+/// moves the indicator. They never move under Reduce Motion or while VoiceOver or Switch Control runs, which show no
+/// button. They wait while less than half of the carousel shows in its scroll view, while another screen is pushed
+/// over it or another tab is chosen, and while its scene isn't the active one, such as with the app in the background;
+/// a sheet over part of it doesn't stop them. Drawn outside any scene, as into an image, they stay still.
 ///
 /// ```swift
 /// @State private var photo = 0
@@ -136,7 +136,7 @@ public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Dat
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.viewClock) private var clock
-    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverRunning
+    @AssistiveTechnologyRunning private var isAssistiveTechnologyRunning
     @Environment(\.scenePhase) private var scenePhase
     @EnvironmentLog private var log
     /// What stopped the pages moving on by themselves, where a person did: kept until they play them again.
@@ -158,7 +158,7 @@ public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Dat
             count: ids.count,
             stop: stop,
             reducesMotion: theme.settings.reducesMotion,
-            isVoiceOverRunning: isVoiceOverRunning
+            isAssistiveTechnologyRunning: isAssistiveTechnologyRunning
         )
         let timer = CarouselLook.timer(
             page: shown,

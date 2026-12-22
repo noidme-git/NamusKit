@@ -5,7 +5,7 @@ import Testing
 @testable import NamusKitUI
 
 /// A carousel the app asks to move on by itself: each interval on the view's clock, with a button that pauses it, and
-/// never while motion is reduced, VoiceOver runs or a person has taken over.
+/// never while motion is reduced, VoiceOver or Switch Control runs, or a person has taken over.
 @MainActor
 struct CarouselAutoAdvanceTests {
     typealias Written = LogCoverageTests.Written
@@ -45,18 +45,18 @@ struct CarouselAutoAdvanceTests {
         count: Int = 3,
         stop: CarouselStop? = nil,
         reducesMotion: Bool = false,
-        isVoiceOverRunning: Bool = false
+        isAssistiveTechnologyRunning: Bool = false
     ) -> CarouselAdvance? {
         CarouselLook.advance(
             interval: interval,
             count: count,
             stop: stop,
             reducesMotion: reducesMotion,
-            isVoiceOverRunning: isVoiceOverRunning
+            isAssistiveTechnologyRunning: isAssistiveTechnologyRunning
         )
     }
 
-    @Test("It moves on only where asked and there's another page; never while motion is reduced or VoiceOver runs")
+    @Test("It moves on only where asked, to another page; never under Reduce Motion, VoiceOver or Switch Control")
     func whenItMoves() {
         #expect(Self.advance() == .playing)
         #expect(Self.advance(interval: nil) == nil, "off by default")
@@ -67,7 +67,7 @@ struct CarouselAutoAdvanceTests {
         #expect(Self.advance(stop: .swiped) == .stopped(.swiped))
         #expect(Self.advance(stop: .indicator) == .stopped(.indicator))
         #expect(Self.advance(reducesMotion: true) == .still)
-        #expect(Self.advance(isVoiceOverRunning: true) == .still)
+        #expect(Self.advance(isAssistiveTechnologyRunning: true) == .still)
         #expect(Self.advance(stop: .paused, reducesMotion: true) == .still, "a setting holds it first")
     }
 

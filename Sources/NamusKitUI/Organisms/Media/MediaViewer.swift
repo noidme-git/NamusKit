@@ -90,8 +90,7 @@ public struct MediaViewer<Video: View>: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
-    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverRunning
-    @Environment(\.accessibilitySwitchControlEnabled) private var isSwitchControlRunning
+    @AssistiveTechnologyRunning private var isAssistiveTechnologyRunning
     @EnvironmentLog private var log
     /// Whether a person left the bars showing: a tap on the media hides them and shows them again.
     @State private var isChromeShown = true
@@ -106,7 +105,7 @@ public struct MediaViewer<Video: View>: View {
     public var body: some View {
         let metrics = MediaViewerMetrics(theme.components.mediaViewer, in: theme)
         let events = MediaViewerEvents(log: log)
-        let assistive = isVoiceOverRunning || isSwitchControlRunning
+        let assistive = isAssistiveTechnologyRunning
         let showsChrome = MediaViewerLook.showsChrome(isChromeShown, assistiveTechnologyRuns: assistive)
         let index = CarouselLook.shown(selection.wrappedValue, count: items.count)
         let pages = MediaViewerPages(items, showing: index)
