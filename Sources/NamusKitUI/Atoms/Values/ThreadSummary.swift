@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What a row in a list of conversations shows: who it's with, the last item, how many are unread, and whether the
-/// person is around.
+/// What a row in a list of conversations shows: who it's with, what was checked about them and their status, the last
+/// item, how many are unread, and whether the person is around.
 ///
 /// The app makes one for each conversation, and makes a new one when anything in it changes, presence and
 /// composing included: each row takes its own plain value, so one person typing redraws one row, not the list. With
@@ -67,6 +67,11 @@ public struct ThreadSummary: Sendable, Equatable, Identifiable {
     public var colorSeed: String
     /// Whether the conversation is a group's.
     public var isGroup: Bool
+    /// What the app says was checked about the other person, such as their phone, each kind shown once after the name
+    /// as a mark without words, in the order given. Empty, the default, shows none: the kit claims nothing itself.
+    public var verifications: [VerificationKind]
+    /// One status the app shows after the name and its checks, such as "Top rated"; nil, the default, for none.
+    public var highlight: Highlight?
     /// The last item in the conversation; nil while there's none.
     public var lastItem: LastItem?
     /// Words the person started writing and hasn't sent, shown in place of the last item; nil for none.
@@ -93,6 +98,9 @@ public struct ThreadSummary: Sendable, Equatable, Identifiable {
     ///   - image: The person's or the group's picture; none by default.
     ///   - colorSeed: What picks the avatar's colour; the identifier by default.
     ///   - isGroup: Whether the conversation is a group's; false by default.
+    ///   - verifications: What the app says was checked about the other person, each shown once after the name;
+    ///     none by default.
+    ///   - highlight: One status shown after the name and its checks, such as "Top rated"; none by default.
     ///   - lastItem: The last item in the conversation; none by default.
     ///   - draft: Words the person started writing; none by default.
     ///   - unreadCount: How many items the person hasn't read; none by default.
@@ -107,6 +115,8 @@ public struct ThreadSummary: Sendable, Equatable, Identifiable {
         image: ImageReference? = nil,
         colorSeed: String? = nil,
         isGroup: Bool = false,
+        verifications: [VerificationKind] = [],
+        highlight: Highlight? = nil,
         lastItem: LastItem? = nil,
         draft: Text? = nil,
         unreadCount: Int = 0,
@@ -121,6 +131,8 @@ public struct ThreadSummary: Sendable, Equatable, Identifiable {
         self.image = image
         self.colorSeed = colorSeed ?? id
         self.isGroup = isGroup
+        self.verifications = verifications
+        self.highlight = highlight
         self.lastItem = lastItem
         self.draft = draft
         self.unreadCount = unreadCount

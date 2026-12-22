@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import NamusKitUI
 
@@ -51,6 +52,17 @@ struct ThreadSummaryTests {
         #expect(!thread.isUnread)
         #expect(!thread.mentionsYou && !thread.isMuted && !thread.isPinned && !thread.isGroup)
         #expect(thread.presence == .hidden)
+        #expect(thread.verifications.isEmpty, "the kit claims no check itself")
+        #expect(thread.highlight == nil)
+    }
+
+    @Test("What was checked about the other person and their status are the app's, kept as given")
+    func marks() {
+        let topRated = Highlight(Text(verbatim: "Top rated"), systemImage: "star.fill")
+        let thread = ThreadSummary(id: "thread", title: "A", verifications: [.phone, .phone], highlight: topRated)
+        #expect(thread.verifications == [.phone, .phone], "the row shows each once; the value keeps what it's given")
+        #expect(thread.highlight == topRated)
+        #expect(thread != ThreadSummary(id: "thread", title: "A", verifications: [.phone, .phone]))
     }
 
     @Test("A last item is words, with no author or status, unless the app says otherwise")

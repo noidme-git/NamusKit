@@ -32,10 +32,9 @@ import SwiftUI
 ///
 /// - Made of: an ``Icon`` of the kind's symbol in the accent, its words in the footnote style, ``TextMarkRoom`` around
 ///   the words and at the side a symbol draws past, and a `Button` when it explains.
-/// - Used by: ``ProfileCard``, ``ProfileTile`` and ``RequestRow``, beside the person's name, ``QuestionAnswerRow`` and
-///   ``ReviewRow``, for a verified purchase, ``SecurityCodeCard``, once its code is verified, and an app's profiles and
-///   sellers,
-///   and ``ProviderCard``, beside the provider's name.
+/// - Used by: ``PersonTitle``, ``ProfileCard``, ``ProfileTile``, ``RequestRow`` and ``ThreadRow``, after the person's
+///   name, ``QuestionAnswerRow`` and ``ReviewRow``, for a verified purchase, ``SecurityCodeCard``, once its code is
+///   verified, ``ProviderCard``, under the provider's name, and an app's profiles and sellers.
 public struct VerificationBadge: View {
     private let kind: VerificationKind
     private let showsCaption: Bool

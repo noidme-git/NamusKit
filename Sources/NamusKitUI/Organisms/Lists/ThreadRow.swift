@@ -6,7 +6,9 @@ import SwiftUI
 /// other person is composing, with the conversation's marks.
 ///
 /// The row draws the app's ``ThreadSummary``. The picture loads through the app's image loader, as an avatar's
-/// `photo(_:)` does, with initials until it arrives, and a dot while the other person is online. The last item shows
+/// `photo(_:)` does, with initials until it arrives, and a dot while the other person is online. After the name come
+/// the marks the app gives: what was checked about the other person, each kind once, and one status, such as "Top
+/// rated", whose words, then its symbol, give way on a narrow line before the name is cut short. The last item shows
 /// its delivery mark where the person sent it, who wrote it where the app names them, and its words, or the symbol
 /// and word for what it is, such as "Photo"; a draft shows as "Draft: …", and "typing…" or "recording audio…" shows
 /// in place of either while the other person composes. A muted conversation shows a crossed-out bell and its count in
@@ -30,16 +32,17 @@ import SwiftUI
 /// ```
 ///
 /// - States: unread, with a count or marked; muted; pinned; a mention; composing; a draft; a group, its last item's
-///   author named; a last item the person sent, with its delivery mark; empty.
+///   author named; a last item the person sent, with its delivery mark; checks and a status after the name; empty.
 /// - Interactions: a tap opens it; a swipe in a list, the menu, or VoiceOver's actions run the app's actions.
 ///
-/// VoiceOver reads the row as one button: how many are unread first, then the name, the time in words, the last item,
-/// with what kind it is and its delivery mark after its words, such as "You: Photo, At the beach, Read", its marks by
-/// name, "Muted", "Pinned", "Mentions you", and "Online" last, with its actions by name; Voice Control answers to the
-/// conversation's name. The row shows the theme's focus ring under a keyboard, takes taps across its whole width, at
-/// least the theme's row height tall, and every part starts at the leading edge, so it mirrors in right-to-left
-/// languages; at accessibility text sizes the time moves under the name and the marks under the last item. Its
-/// spacing and its picture's size come from ``ThreadRowTokens``.
+/// VoiceOver reads the row as one button: how many are unread first, then the name and the marks after it, such as
+/// "Asha Rao, Phone verified, Top rated", whichever of them show, the time in words, the last item, with what kind it
+/// is and its delivery mark after its words, such as "You: Photo, At the beach, Read", its marks by name, "Muted",
+/// "Pinned", "Mentions you", and "Online" last, with its actions by name; Voice Control answers to the conversation's
+/// name. The row shows the theme's focus ring under a keyboard, takes taps across its whole width, at least the
+/// theme's row height tall, and every part starts at the leading edge, so it mirrors in right-to-left languages; at
+/// accessibility text sizes the marks after the name move under it, the time under them, and the conversation's
+/// marks under the last item. Its spacing and its picture's size come from ``ThreadRowTokens``.
 ///
 /// It writes to the log under "ui.thread-row", at info: a person opening it, with its identifier redacted, an action
 /// chosen by a swipe or by name, with its kind and which, and one chosen from the menu, with its kind. Never its
@@ -49,10 +52,10 @@ import SwiftUI
 /// Don't use it for an entry in a list of what happened: that's a ``NotificationRow``; or for a call: that's a
 /// ``CallRow``.
 ///
-/// - Made of: an ``Avatar`` with its `photo(_:)` and `presence(_:)`; the name in a text role and a ``TimestampText``;
-///   a ``DeliveryMark``, an ``Icon`` for the kind of content and a ``DurationText``; ``Icon``s for its marks, a
-///   ``Badge`` for the count and the mention, and an ``IndicatorDot``, with a ``TextMarkRoom``, as one button in the
-///   kit's mark style.
+/// - Made of: an ``Avatar`` with its `photo(_:)` and `presence(_:)`; the name in a text role, ``VerificationBadge``s
+///   and a highlight after the name, and a ``TimestampText``; a ``DeliveryMark``, an ``Icon`` for the kind of content
+///   and a ``DurationText``; ``Icon``s for its marks, a ``Badge`` for the count and the mention, and an
+///   ``IndicatorDot``, with a ``TextMarkRoom``, as one button in the kit's mark style.
 /// - Used by: an app's lists of conversations, matches, sellers' threads and requests.
 public struct ThreadRow<Peek: View>: View {
     private let thread: ThreadSummary
@@ -164,9 +167,7 @@ public struct ThreadRow<Peek: View>: View {
                 .viewAccessibility(ThreadRowLook.leadingAccessibility)
             VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
                 line(spacing: metrics.spacing) {
-                    Text(verbatim: thread.title)
-                        .textRole(.headline)
-                        .lineLimit(theme.labelLineLimit)
+                    name
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if let date = thread.lastItem?.date {
                         time(date)
@@ -184,6 +185,18 @@ public struct ThreadRow<Peek: View>: View {
         .padding(.vertical, theme.spacing.xSmall)
         .frame(minHeight: theme.density.minimumRowHeight)
         .contentShape(.rect)
+    }
+
+    /// The name, with the marks after it: what was checked and the status, which give way before the name is cut
+    /// short; under it at accessibility text sizes.
+    private var name: some View {
+        line(spacing: theme.spacing.xxSmall) {
+            Text(verbatim: thread.title)
+                .textRole(.headline)
+                .lineLimit(theme.labelLineLimit)
+                .layoutPriority(1)
+            NameMarks(thread.verifications, highlight: thread.highlight)
+        }
     }
 
     /// One line of the row's words: side by side, or stacked at accessibility text sizes, as every such line is.
