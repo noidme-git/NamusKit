@@ -28,9 +28,10 @@ import SwiftUI
 /// VoiceOver reads the picker as a container named by its title, and each swatch as a button named by its colour,
 /// "Navy, selected" or "Olive, unavailable", a tile by its colour, its price and its discount, "Black, 79,900 Indian
 /// rupees, 10 percent off, selected"; Voice Control answers to each name. "+3" goes once it's used, so VoiceOver
-/// moves on to the first swatch it showed. Choosing plays the theme's selection haptic. Each swatch takes taps over at
-/// least ``HitArea/minimumSize`` and shows the theme's focus ring under a keyboard. Its spacing comes from
-/// ``SwatchPickerTokens``, as does a tile's side; each swatch's look from the theme's swatch values.
+/// moves on to the first swatch it showed. A person's choice plays the theme's selection haptic, and a change the app
+/// makes to the selection plays none. Each swatch takes taps over at least ``HitArea/minimumSize`` and shows the
+/// theme's focus ring under a keyboard. Its spacing comes from ``SwatchPickerTokens``, as does a tile's side; each
+/// swatch's look from the theme's swatch values.
 ///
 /// It writes to the log under "ui.swatch-picker": at info each swatch a person chooses, by position, and a person
 /// showing all; at debug the choice whenever it changes, by position, and a choice that's unavailable. Never a name.
@@ -168,6 +169,9 @@ public struct SwatchPicker: View {
     @Environment(\.swatchStyle) private var style
     @EnvironmentLog private var log
     @State private var isShowingAll = false
+    /// The choices a person made, each marked with the theme's selection haptic: a change the app makes to the
+    /// selection plays none.
+    @State private var choices = 0
     /// The swatch VoiceOver is moved to: the first one "+3" showed, as the chip goes.
     @AccessibilityFocusState private var focusedSwatch: String?
 
@@ -217,7 +221,7 @@ public struct SwatchPicker: View {
             }
         }
         .viewAccessibility(SwatchPickerLook.containerAccessibility(title: title))
-        .haptic(.selection, trigger: chosen)
+        .haptic(.selection, trigger: choices)
         .onChange(of: chosen) { _, chosen in
             let index = options.firstIndex { $0.id == chosen }
             SwatchPickerEvents(log: log).selection(index: index, isAvailable: index.map { options[$0].isAvailable })
@@ -249,7 +253,7 @@ public struct SwatchPicker: View {
     /// The button that chooses `option`, at `index`, drawn as its swatch or its tile.
     private func swatchButton(_ option: Option, at index: Int, isSelected: Bool) -> some View {
         Button {
-            SwatchPickerLook.choose(option, at: index, selection: selection, events: SwatchPickerEvents(log: log))
+            choose(option, at: index)
         } label: {
             if style.isTile {
                 SwatchTile(
@@ -269,7 +273,15 @@ public struct SwatchPicker: View {
         .viewAccessibility(
             SwatchPickerLook.accessibility(option, isSelected: isSelected, index: index, readsPrice: style.isTile)
         ) { (_: Int) in
-            SwatchPickerLook.choose(option, at: index, selection: selection, events: SwatchPickerEvents(log: log))
+            choose(option, at: index)
+        }
+    }
+
+    /// Chooses `option`, at `index`, as a person's tap or activation does: marked with the theme's selection haptic,
+    /// unless it's the one chosen already.
+    private func choose(_ option: Option, at index: Int) {
+        if SwatchPickerLook.choose(option, at: index, selection: selection, events: SwatchPickerEvents(log: log)) {
+            choices += 1
         }
     }
 }

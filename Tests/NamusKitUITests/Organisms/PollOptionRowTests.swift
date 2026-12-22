@@ -36,6 +36,25 @@ struct PollOptionRowTests {
         #expect(PollOptionRowLook.accessibility(option: Self.tea, share: 0.4, isClosed: true).activation == nil)
     }
 
+    /// The haptic played on every change of whether the person chose the option, so a vote the app took back after it
+    /// failed, or one it brought from another device, buzzed with no touch.
+    @Test("Each tap plays the haptic, as VoiceOver's activation makes it; a change the app makes to the choice, none")
+    func hapticFollowsThePerson() async throws {
+        func row(isChosen: Bool) -> some View {
+            let tea = PollOption(id: "tea", title: Text(verbatim: "Tea"), isChosen: isChosen)
+            return PollOptionRow(tea, total: 0, index: 0) {}
+        }
+        let drawn = DrawnAccessibility(row(isChosen: false))
+        #expect(drawn.appliedHaptics == [.selection])
+        drawn.show(row(isChosen: true))
+        drawn.show(row(isChosen: false))
+        #expect(drawn.playedHaptics.isEmpty, "the app took the vote, then took it back: nothing a person did")
+        try drawn.activate()
+        await settle()
+        drawn.draw()
+        #expect(drawn.playedHaptics == [.selection], "the person's own vote, whatever the app makes of it")
+    }
+
     @Test("As drawn, the row is a kit button, taking the keyboard's focus ring, read as its reading says")
     func drawn() {
         let row = PollOptionRow(Self.tea, total: 10, index: 0) {}

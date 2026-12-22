@@ -89,16 +89,18 @@ enum SwatchPickerLook {
     }
 
     /// What a tap on the swatch for `option`, at `index`, does: chooses it, written to `events`; nothing where it's
-    /// chosen already.
+    /// chosen already. Returns whether the choice moved.
+    @discardableResult
     static func choose(
         _ option: SwatchPicker.Option,
         at index: Int,
         selection: Binding<String?>,
         events: SwatchPickerEvents
-    ) {
-        guard selection.wrappedValue != option.id else { return }
+    ) -> Bool {
+        guard selection.wrappedValue != option.id else { return false }
         events.chosen(index: index)
         selection.wrappedValue = option.id
+        return true
     }
 
     /// What "+3" does: writes it, then shows every swatch in the standard motion of `motion`.
