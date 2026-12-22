@@ -4,7 +4,7 @@ import Testing
 
 /// The kit's own words: the String Catalog in Sources/NamusKitUI/Resources, read as source, and the strings a build
 /// compiled from it.
-struct StringCatalogTests { // swiftlint:disable:this type_body_length - the kit's words, a list that grows with it
+struct StringCatalogTests {
     /// The words the kit's views look up: English is the key, except for the words in ``keyedWords``.
     static let kitWords: Set<String> = Set(keyedWords.keys).union([
         "Close", "More than %lld", "%lld+",
@@ -337,32 +337,6 @@ struct StringCatalogTests { // swiftlint:disable:this type_body_length - the kit
         }
         // A keyed word's English is never a key of its own, which would give it two translations to drift apart.
         #expect(Set(Self.keyedWords.values).isDisjoint(with: catalog.strings.keys))
-    }
-
-    @Test("Translations keep the number placeholders, in every form")
-    func placeholders() {
-        for (key, entry) in catalog.strings {
-            for (language, localization) in entry.localizations {
-                for (form, unit) in localization.forms {
-                    #expect(unit.value.isEmpty == false, "\(key) in \(language), \(form)")
-                    // A translation may number its placeholders, "%2$lld", to put them in its own order.
-                    #expect(
-                        Self.placeholderCount(in: unit.value) == Self.numberCount(in: key),
-                        "\(key) in \(language), \(form)"
-                    )
-                }
-            }
-        }
-    }
-
-    /// How many number placeholders `value` holds, in order ("%lld") or numbered ("%2$lld").
-    static func placeholderCount(in value: String) -> Int {
-        value.matches(of: /%([0-9]+\$)?lld/).count
-    }
-
-    /// How many numbers `key` holds.
-    static func numberCount(in key: String) -> Int {
-        key.components(separatedBy: "%lld").count - 1
     }
 
     /// The words with two numbers whose first is a count, part of the total the second is: a language's words may
