@@ -96,6 +96,14 @@ struct CaptureControlsTests {
         #expect(!Look.showsModes(hasMode: false, isRecording: false), "no picker where the app gives no mode")
         #expect(CaptureMode.allCases.map { String(localized: Look.name(of: $0)) } == ["Photo", "Video"])
         #expect(String(localized: Look.modesName) == "Camera mode")
+        #expect(Look.modesAccessibility(isShown: true) == ViewAccessibility(isHidden: false))
+        #expect(Look.modesAccessibility(isShown: false) == .hidden, "kept in place, but VoiceOver skips it")
+        let withModes = AppliedAccessibilityReading.values(in: Self.controls(isRecording: true, mode: .photo))
+        let withoutModes = AppliedAccessibilityReading.values(in: Self.controls(isRecording: true))
+        #expect(
+            withModes.filter { $0 == .hidden }.count == withoutModes.filter { $0 == .hidden }.count + 1,
+            "while a video records, the picker is drawn, hidden"
+        )
     }
 
     @Test("A person's choice of mode sets it and is written with the mode; the app's own choice isn't written")

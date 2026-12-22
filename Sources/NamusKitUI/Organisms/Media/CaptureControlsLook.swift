@@ -68,6 +68,12 @@ enum CaptureControlsLook {
         hasMode && !isRecording
     }
 
+    /// What VoiceOver hears of the choice of photo or video: the system's segments while it `isShown`; nothing while
+    /// it's drawn hidden, its place kept, as while a video records.
+    static func modesAccessibility(isShown: Bool) -> ViewAccessibility {
+        ViewAccessibility(isHidden: !isShown)
+    }
+
     /// `mode` as the choice sets it: a person's choice of the other mode is written to `events`, then set; choosing
     /// the mode already set writes nothing, and the app's own changes to `mode` pass by unwritten.
     static func modeBinding(_ mode: Binding<CaptureMode>, events: CaptureControlsEvents) -> Binding<CaptureMode> {

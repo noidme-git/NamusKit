@@ -247,7 +247,7 @@ public struct CaptureControls<Preview: View>: View {
         .surface(.overlayOnMedia, in: theme.corners.control)
         .opacity(shows ? 1 : 0)
         .disabled(!shows)
-        .accessibilityHidden(!shows)
+        .viewAccessibility(CaptureControlsLook.modesAccessibility(isShown: shows))
     }
 }
 
