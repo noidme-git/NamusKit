@@ -53,8 +53,8 @@ struct PlaybackButton: View {
 /// named Pause or Play, and Voice Control answers to the same name; its taps are written by ``IconButton``.
 ///
 /// - Made of: an ``IconButton``.
-/// - Used by: ``PlaybackButton``, so ``VoiceClipPlayer`` and ``MediaControls``; and ``Carousel``, for pages that move
-///   on by themselves.
+/// - Used by: ``PlaybackButton``, so ``VoiceClipPlayer``, ``MediaControls`` and ``PagedFeedTemplate``'s pause; and
+///   ``Carousel``, for pages that move on by themselves.
 struct PlayPauseButton: View {
     /// Whether it plays now: the button pauses it.
     let isPlaying: Bool

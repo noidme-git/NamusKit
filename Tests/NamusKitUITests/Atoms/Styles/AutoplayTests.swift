@@ -281,7 +281,11 @@ struct AutoplayTests {
 /// this test, waiting there to resume, ran past its time limit.
 struct AutoplayDeviceSettingsTests {
     /// The stream listens from the moment it's made, so a change posted before it's read isn't lost.
-    @Test("The device's settings are read again each time Low Power Mode changes", .timeLimit(.minutes(1)))
+    ///
+    /// No time limit, as with the kit's drawn tests: posting the system's notice waits for the system's own observers
+    /// on the main thread, which in the whole suite has every other test's drawing to do first, so its time measured
+    /// the suite. A stream that never hears the notice still shows, as a run that never ends.
+    @Test("The device's settings are read again each time Low Power Mode changes")
     func systemChanges() async {
         let changes = AutoplayDeviceSettings.system.changes()
         NotificationCenter.default.post(name: .NSProcessInfoPowerStateDidChange, object: nil)
