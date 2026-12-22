@@ -38,6 +38,21 @@ struct CallKitSystemTests {
         return call.id
     }
 
+    // MARK: Ring
+
+    @Test("A call rings under its handle; an update shows its name and video, and leaves the handle as it is")
+    func onlyTheRingCarriesTheHandle() {
+        let incoming = IncomingCall(id: UUID(), handle: CallHandle("handle"), displayName: "Name", hasVideo: true)
+        let call = Call(incoming, state: .incomingRinging)
+        let screen = CallScreen(displayName: "Name", hasVideo: true)
+        system.reportIncomingCall(call) { _ in }
+        #expect(service.records == [.reportedIncoming(call.id, CallHandle("handle"), screen)])
+
+        service.observedCalls = [.init(id: call.id, hasEnded: false, isOnHold: false)]
+        system.reportUpdated(call)
+        #expect(service.records.last == .reportedUpdated(call.id, screen))
+    }
+
     // MARK: Answer
 
     @Test("The system's Accept is held until the call connects, then let go with the date it connected")
@@ -213,12 +228,18 @@ struct CallKitSystemTests {
         system.reportDiscardedCall { result.value = .success(()) }
 
         #expect(result.value != nil)
-        #expect(service.records.contains(.setRecents(false)))
-        #expect(service.records.last == .setRecents(true))
-        let ended = service.records.contains {
-            if case .reportedEnded(_, nil, .failed) = $0 { true } else { false }
+        guard case .reportedIncoming(let id, let handle, let screen) = service.records.dropFirst().first else {
+            Issue.record("No call rang after the recent calls were turned off: \(service.records)")
+            return
         }
-        #expect(ended)
+        #expect(handle == CallHandle(id.uuidString))
+        #expect(screen == CallScreen(displayName: "Placeholder"))
+        #expect(service.records == [
+            .setRecents(false),
+            .reportedIncoming(id, handle, screen),
+            .reportedEnded(id, nil, .failed),
+            .setRecents(true)
+        ])
     }
 
     @Test("A reset drops every held Accept unanswered, forgets every call, and is handed on")

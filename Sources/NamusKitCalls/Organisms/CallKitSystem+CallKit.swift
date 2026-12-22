@@ -65,10 +65,13 @@ final class CallKitService: CallScreenService {
 
     func reportIncomingCall(
         _ id: UUID,
+        from handle: CallHandle,
         showing screen: CallScreen,
         completion: @escaping @MainActor @Sendable (NSError?) -> Void
     ) {
-        provider.reportNewIncomingCall(with: id, update: Self.update(for: screen)) { error in
+        let update = Self.update(for: screen)
+        update.remoteHandle = Self.handle(for: handle)
+        provider.reportNewIncomingCall(with: id, update: update) { error in
             let error = error.map { $0 as NSError }
             Task { @MainActor in completion(error) }
         }
@@ -128,7 +131,8 @@ final class CallKitService: CallScreenService {
     /// The update for `screen`: every call can be held, holds one person, and takes no keypad tones.
     static func update(for screen: CallScreen) -> CXCallUpdate {
         let update = CXCallUpdate()
-        update.remoteHandle = screen.handle.map(handle(for:))
+        // The handle stays unset, so the system keeps the one it shows: CallKit applies every property an update
+        // assigns, nil included.
         update.localizedCallerName = screen.displayName
         update.hasVideo = screen.hasVideo
         update.supportsHolding = true

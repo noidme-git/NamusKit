@@ -15,13 +15,15 @@ protocol CallScreenService: AnyObject {
     /// The device's calls, the app's and any other's, as the system's call observer sees them.
     var observedCalls: [HeldCallRecovery.ObservedCall] { get }
 
-    /// Rings call `id`, showing `screen`, and calls `completion` with the system's refusal, or nil.
+    /// Rings call `id` from `handle`, the other side's, showing `screen`, and calls `completion` with the system's
+    /// refusal, or nil.
     func reportIncomingCall(
         _ id: UUID,
+        from handle: CallHandle,
         showing screen: CallScreen,
         completion: @escaping @MainActor @Sendable (NSError?) -> Void
     )
-    /// Shows `screen` for call `id`, which the system has.
+    /// Shows `screen` for call `id`, which the system has, under the handle it shows.
     func reportUpdated(_ id: UUID, showing screen: CallScreen)
     /// The other side answered this device's call `id`, which is connecting.
     func reportConnecting(_ id: UUID)
@@ -33,10 +35,10 @@ protocol CallScreenService: AnyObject {
     func request(_ request: CallSystemRequest, completion: @escaping @MainActor @Sendable (NSError?) -> Void)
 }
 
-/// How a call shows on the system's call screen. Every call can be held, holds one person, and takes no keypad tones.
+/// How a call shows on the system's call screen, under the handle the system has for it: the one it rang with, or
+/// the one its start asked for, which its screen and recent calls keep. Every call can be held, holds one person, and
+/// takes no keypad tones.
 struct CallScreen: Equatable {
-    /// The other side's handle; nil leaves the one the system shows.
-    var handle: CallHandle?
     /// The name shown; nil shows the handle.
     var displayName: String?
     /// Whether the call shows as a video call.

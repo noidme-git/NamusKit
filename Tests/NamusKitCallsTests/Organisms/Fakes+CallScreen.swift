@@ -5,7 +5,7 @@ import Foundation
 @MainActor
 final class FakeCallScreenService: CallScreenService {
     enum Record: Equatable {
-        case reportedIncoming(UUID, CallScreen)
+        case reportedIncoming(UUID, CallHandle, CallScreen)
         case reportedUpdated(UUID, CallScreen)
         case reportedConnecting(UUID)
         case reportedConnected(UUID, Date)
@@ -37,10 +37,11 @@ final class FakeCallScreenService: CallScreenService {
 
     func reportIncomingCall(
         _ id: UUID,
+        from handle: CallHandle,
         showing screen: CallScreen,
         completion: @escaping @MainActor @Sendable (NSError?) -> Void
     ) {
-        records.append(.reportedIncoming(id, screen))
+        records.append(.reportedIncoming(id, handle, screen))
         completion(incomingError)
     }
 

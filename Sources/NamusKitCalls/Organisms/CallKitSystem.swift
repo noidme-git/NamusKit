@@ -87,12 +87,10 @@ public final class CallKitSystem: NSObject, CallSystem {
 
     /// Rings a call on the system's screen: the lock screen's when the device is locked.
     public func reportIncomingCall(_ call: Call, completion: @escaping @MainActor (Result<Void, CallError>) -> Void) {
-        var screen = Self.screen(for: call)
-        screen.handle = call.handle
         let isNew = appCalls.insert(call.id).inserted
         log.debug("Reporting call \(redacted: call.id) to CallKit, new: \(isNew)")
         let domain = service.incomingCallErrorDomain
-        service.reportIncomingCall(call.id, showing: screen) { error in
+        service.reportIncomingCall(call.id, from: call.handle, showing: Self.screen(for: call)) { error in
             if let failure = CallError.reportingIncomingCall(failedWith: error, domain: domain) {
                 self.log.debug("CallKit didn't ring call \(redacted: call.id): \(error), so \(failure)")
                 if isNew {
@@ -112,8 +110,8 @@ public final class CallKitSystem: NSObject, CallSystem {
         log.debug("Reporting call \(redacted: id) to CallKit, to end it at once")
         discardedCalls.insert(id)
         applyRecents()
-        let screen = CallScreen(handle: CallHandle(id.uuidString), displayName: placeholderCallerName)
-        service.reportIncomingCall(id, showing: screen) { _ in
+        let screen = CallScreen(displayName: placeholderCallerName)
+        service.reportIncomingCall(id, from: CallHandle(id.uuidString), showing: screen) { _ in
             self.service.reportEnded(id, at: nil, reason: .failed)
             self.discardedCalls.remove(id)
             self.applyRecents()
@@ -196,7 +194,7 @@ public final class CallKitSystem: NSObject, CallSystem {
         }
     }
 
-    /// How `call` shows on the system's screen, leaving its handle as the system has it.
+    /// How `call` shows on the system's screen: its name and video.
     static func screen(for call: Call) -> CallScreen {
         CallScreen(displayName: call.displayName, hasVideo: call.hasVideo)
     }
