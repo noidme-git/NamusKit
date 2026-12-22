@@ -195,7 +195,9 @@ Apple's StoreKit 2 documentation as the reference. How the kit handles each case
 - **Non-renewing subscriptions bought again.** StoreKit's current entitlements hold only the latest purchase of each
   non-renewing subscription, and none when that one was refunded. ``AppStoreMarketplace`` reads every one from the
   transaction history StoreKit keeps on the device, so a pass bought again while one still runs keeps its time in
-  ``Entitlements/nonRenewingPurchases``, even when the later one is refunded.
+  ``Entitlements/nonRenewingPurchases``, even when the later one is refunded. It reads the whole history at its first
+  read and after a restore, and otherwise only the histories of the passes it has met, so a long history isn't read
+  again at each read.
 - **Sandbox versus production.** Each purchase carries the environment that signed it in ``Purchase/environment``:
   production in an App Store build, the sandbox in development and TestFlight builds, and local testing for a StoreKit
   configuration run from Xcode. An environment the kit doesn't know is taken as the sandbox, never as real money. An
