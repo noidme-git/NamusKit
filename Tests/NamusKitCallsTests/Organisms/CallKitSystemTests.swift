@@ -262,13 +262,3 @@ final class Answered {
         if case .failure(let error)? = value { error } else { nil }
     }
 }
-
-/// Waits, without sleeping, until `condition` holds: it lets other tasks run between checks, up to a bound.
-@MainActor
-private func eventually(_ condition: () -> Bool) async -> Bool {
-    for _ in 0..<10_000 {
-        if condition() { return true }
-        await Task.yield()
-    }
-    return condition()
-}

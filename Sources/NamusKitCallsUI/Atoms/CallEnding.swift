@@ -5,9 +5,9 @@ import SwiftUI
 
 /// How a call ended, as its screen says it: why, which way it went, and how long it was through.
 ///
-/// A ``CallScreenModel`` shows it in ``CallStatus/ended(_:)`` while the call's end screen shows, and a
-/// ``CallRecord`` keeps one for every call in the history. The ``text`` says what happened in the person's words:
-/// "Call ended · 4:32" for a call they talked on, "No answer" for one the other side didn't take.
+/// A ``CallScreenModel`` shows it in ``CallStatus/ended(_:)`` while the call's end screen shows, and each of the
+/// history's NamusKitCalls `CallRecord`s gives one as its `ending`. The ``text`` says what happened in the person's
+/// words: "Call ended · 4:32" for a call they talked on, "No answer" for one the other side didn't take.
 ///
 /// ```swift
 /// CallEnding(reason: .remoteDeclined, direction: .outgoing).text  // "Call declined"

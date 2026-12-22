@@ -8,25 +8,25 @@ screen's views.
 NamusKitCallsUI draws nothing. It follows a NamusKitCalls `CallCenter` and turns its calls into plain values for the
 views: what the screen says under the name, who's on the call, which buttons it offers, how the connection holds,
 and whether the full screen, a bar or a floating tile shows. It carries out what the views ask, through the center
-and through the app's own media, and keeps a history of the calls that ended as NamusKitUI's `CallSummary` entries.
-Video rendering stays in the app.
+and through the app's own media, and shows the NamusKitCalls `CallHistoryStore`'s calls as NamusKitUI's `CallSummary`
+entries. Video rendering stays in the app.
 
 ## Getting started
 
 Make a directory of the people calls are with, from the app's contacts, and the app's NamusKitCalls
 `CallMediaService` for where the sound plays, the camera and adding people: NamusKitCallsRTC's `PeerCallMedia` over
-WebRTC, or the app's own. Then make the models, add the history to the app's data wipe, and start them:
+WebRTC, or the app's own. Then make the models over the center and the history the app started at launch, and start
+them:
 
 ```swift
 let directory = ContactParticipantDirectory(contacts: snapshot.contacts) { contact in
     CallHandle(handles.handle(for: contact.id))
 }
 let screen = CallScreenModel(center: center, directory: directory, service: mediaService, log: log)
-let history = CallHistoryModel(center: center, directory: directory, files: files, log: log)
-history.register(into: &registry)
+let calls = CallHistoryModel(history: history, directory: directory, log: log)
 
 await screen.start()
-await history.start()
+await calls.start()
 ```
 
 The defaults are private and opt-in. A ``CallControlPolicy`` offers voice calls of two until the app allows video or
@@ -59,13 +59,12 @@ never as the name, so a stranger can't pass for a contact by calling themselves 
 Give both models a new ``ContactParticipantDirectory`` whenever the contacts change, so names and pictures stay
 current.
 
-Keep the history's file in a store that can be read once the device has been unlocked since it started, such as a
-`DiskFileStore` with `.completeUntilFirstUserAuthentication`, as calls ring while it's locked; and call
-``CallHistoryModel/start()`` again when protected data becomes available.
+The history records calls whether or not a calls list shows: the store, its file and its place in the app's data wipe
+are NamusKitCalls'.
 
 ## Logging
 
-Both models take a NamusKitCore `Log`. The screen model writes under "calls-ui.screen" and the history under
+Both models take a NamusKitCore `Log`. The screen model writes under "calls-ui.screen" and the calls list under
 "calls-ui.history": the person's actions at info, the screen appearing or minimizing at notice, refused or late
 actions and a weak connection at warning, failures at error, and state changes at debug. Calls and people appear only
 as redacted identifiers; names, handles and pictures never do. The values, policies and the contact directory don't
@@ -101,13 +100,7 @@ log.
 - ``ParticipantDirectory``
 - ``ContactParticipantDirectory``
 
-### History
-
-- ``CallRecord``
-
 ### Failures
 
 - ``CallScreenFailure``
 - ``CallScreenError``
-- ``CallHistoryFailure``
-- ``CallHistoryError``

@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCalls
 
 /// Folds a history's calls into a calls list's entries: calls in a row with one person, the same way, of the same
 /// kind and with the same outcome, on one day, are one entry with a count, as "Missed video call (3)".

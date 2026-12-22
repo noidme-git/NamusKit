@@ -1,8 +1,8 @@
 import Foundation
 
-/// Something a ``CallHistoryModel`` couldn't do with its history, for the screen to tell the person.
+/// Something a ``CallHistoryStore`` couldn't do with its history, for a screen to tell the person.
 ///
-/// The model keeps its latest failure in ``CallHistoryModel/failure`` until the screen dismisses it. The error says
+/// The store keeps its latest failure in ``CallHistoryStore/failure`` until a screen dismisses it. The error says
 /// why: a ``CallHistoryError`` when the file isn't one the kit can read, or what the app's file store threw.
 public struct CallHistoryFailure: Sendable, Identifiable, Equatable {
     /// What didn't happen.

@@ -1,8 +1,7 @@
 import Foundation
-import NamusKitCalls
 import NamusKitWire
 import Testing
-@testable import NamusKitCallsUI
+@testable import NamusKitCalls
 
 @Suite("The history's file")
 struct CallHistoryArchiveTests {

@@ -347,6 +347,7 @@ enum LogCoverage {
     /// The public types that log, and the category each writes under.
     static let categories: [String: String] = [
         "CallCenter": "calls",
+        "CallHistoryStore": "calls.history",
         "CallKitSystem": "calls.callkit",
         "InAppCallSystem": "calls.in-app",
         "PushKitSource": "calls.pushkit",
@@ -372,6 +373,9 @@ enum LogCoverage {
         "AudioOutput": "A value: a call screen logs each output chosen or reported by its kind.",
         "AudioOutputs": "A value: a call screen logs each report of where the sound plays.",
         "CameraPosition": "A value: a call screen logs each switch of cameras.",
-        "VoIPPushSource": "A protocol: the seam the receiver logs pushes and tokens through."
+        "VoIPPushSource": "A protocol: the seam the receiver logs pushes and tokens through.",
+        "CallRecord": "A value: the history logs each call it records, by redacted identifier.",
+        "CallHistoryError": "An error: the history logs each file it can't read, with the error's case.",
+        "CallHistoryFailure": "A value: the history logs the failure it keeps as it happens, at error."
     ]
 }

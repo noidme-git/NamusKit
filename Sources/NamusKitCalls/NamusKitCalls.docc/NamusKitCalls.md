@@ -19,6 +19,9 @@ to connecting, connected, reconnecting, on hold, and ended with a ``CallEndReaso
 - **Time.** Rings, connections and reconnections run out after the time its ``CallCenter/Policy`` gives them, on a
   clock the app injects.
 
+A ``CallHistoryStore`` follows the center from launch and keeps every call that ends as a ``CallRecord``, in a file,
+so a call missed while no screen was open is in the history; a calls list only reads it.
+
 One call is active at a time. With ``CallCenter/CallWaiting``, a call that comes in during another rings, and answering
 it puts the other on hold or ends it; without it, the new call is turned away as busy.
 
@@ -28,8 +31,8 @@ can't read included. It hands the device's VoIP push token to a `PushRegistratio
 uploads it to the app's server when it changes.
 
 Give each part the app's NamusKitCore `Log` to see what happens to calls: the center writes under "calls", the
-system's call screen under "calls.callkit" or "calls.in-app", and VoIP pushes under "calls.voip-push" and
-"calls.pushkit". Calls appear only as redacted identifiers, never with a handle, a name or a push token.
+system's call screen under "calls.callkit" or "calls.in-app", VoIP pushes under "calls.voip-push" and
+"calls.pushkit", and the history under "calls.history". Calls appear only as redacted identifiers, never with a handle, a name or a push token.
 
 ## Getting started
 
@@ -97,6 +100,16 @@ for await call in center.updates() {
 }
 ```
 
+Keep the history from launch, in a file that can be read once the device has been unlocked since it started, as calls
+ring while it's locked, and add it to the app's data wipe:
+
+```swift
+let history = CallHistoryStore(center: center, files: protectedFiles, log: log)
+history.register(into: &registry)
+await history.start()
+// … and again when protected data becomes available, if the file couldn't be read before.
+```
+
 Take VoIP pushes, starting the receiver early at every launch:
 
 ```swift
@@ -150,6 +163,13 @@ follows it.
 - ``CallSystemAction``
 - ``CallKitSystem``
 - ``InAppCallSystem``
+
+### History
+
+- ``CallHistoryStore``
+- ``CallRecord``
+- ``CallHistoryFailure``
+- ``CallHistoryError``
 
 ### Media
 

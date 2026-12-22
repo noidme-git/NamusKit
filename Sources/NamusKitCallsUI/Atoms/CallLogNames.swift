@@ -61,13 +61,3 @@ extension CameraPosition {
         }
     }
 }
-
-extension Call.Direction {
-    /// The direction's name, for logs.
-    var logName: String {
-        switch self {
-        case .outgoing: "outgoing"
-        case .incoming: "incoming"
-        }
-    }
-}
