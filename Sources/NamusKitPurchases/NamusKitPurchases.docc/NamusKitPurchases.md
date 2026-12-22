@@ -133,8 +133,7 @@ refund and offer code sheets need a window, which the app's interface supplies t
 ## Edge cases
 
 The kit was checked against the edge cases that apps selling through StoreKit meet in production, case by case, with
-Apple's StoreKit 2 documentation and with RevenueCat's purchases-ios (MIT licence) as the reference: its source and
-its changelog. No code was copied from it. How the kit handles each case:
+Apple's StoreKit 2 documentation as the reference. How the kit handles each case:
 
 - **Refunds and revocations.** A refunded or revoked purchase arrives with ``Purchase/revocationDate``: the kit sends
   ``PurchaseEvent/revoked(_:)``, and the purchase leaves ``Entitlements``. A partial refund, such as one of three
