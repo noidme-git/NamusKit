@@ -165,6 +165,16 @@ struct GeofenceMonitorTests {
         #expect(await circles(watchedBy: source) == ["home": moved.region])
     }
 
+    @Test("A limit below zero counts as zero: nothing is watched, and replacing all with none still clears")
+    func negativeLimit() async throws {
+        let monitor = makeMonitor(limit: -3)
+        #expect(monitor.limit == 0)
+        await #expect(throws: PlacesError.tooManyGeofences(limit: 0)) { try await monitor.add(home) }
+        try await monitor.replaceAll(with: [])
+        #expect(await monitor.geofences.isEmpty)
+        #expect(await source.monitoredRegions.isEmpty)
+    }
+
     @Test("Removing a geofence stops the system watching it and drops its pending crossing")
     func removing() async throws {
         let monitor = makeMonitor()
