@@ -80,18 +80,24 @@ extension Event {
         try sender.seal(encoded(), to: recipient, authenticating: Self.associatedData)
     }
 
+    /// An event opened from the data sealed to a device.
+    struct Opened {
+        /// The event.
+        let event: Event
+        /// The identity that sealed it.
+        let sender: PublicIdentity
+        /// The size of the event's bytes.
+        let byteCount: Int
+    }
+
     /// Opens data sealed to `identity` and reads the event in it.
     ///
-    /// - Returns: The event, the identity that sealed it, and the size of the event's bytes.
     /// - Throws: NamusKitIdentity's `IdentityError` when the data doesn't open, as when it was sealed to someone else
     ///   or isn't an event; ``MessagingError/unsupportedVersion`` or ``MessagingError/malformedPayload`` when what it
     ///   holds can't be read.
-    static func open(
-        _ sealedData: Data,
-        by identity: Identity
-    ) throws -> (event: Event, sender: PublicIdentity, byteCount: Int) {
+    static func open(_ sealedData: Data, by identity: Identity) throws -> Opened {
         let (bytes, sender) = try identity.open(sealedData, authenticating: associatedData)
-        return (try Event(decoding: bytes), sender, bytes.count)
+        return Opened(event: try Event(decoding: bytes), sender: sender, byteCount: bytes.count)
     }
 }
 
