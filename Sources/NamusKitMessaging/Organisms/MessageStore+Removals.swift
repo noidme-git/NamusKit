@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import NamusKitIdentity
 import NamusKitSync
 
@@ -32,7 +33,7 @@ extension MessageStore {
 
     /// Removes `message`, and remembers that it did.
     func removeMessage(_ message: Message) throws {
-        let values: [Database.Value] = [
+        let values: [SQLiteValue] = [
             .text(message.conversationID.description), .blob(message.author.rawRepresentation),
             .text(message.id.rawValue)
         ]
@@ -52,7 +53,7 @@ extension MessageStore {
     /// - Returns: The messages' IDs and conversations, in history order.
     func remember(
         removalsWhere condition: String,
-        _ values: [Database.Value]
+        _ values: [SQLiteValue]
     ) throws -> [(id: Message.ID, conversationID: Conversation.ID)] {
         let removed = try database.query(
             "SELECT id, conversation_id FROM messages WHERE \(condition) ORDER BY sent_ms, seq",
@@ -75,7 +76,7 @@ extension MessageStore {
     }
 
     /// Remembers the removal of the message with these conversation, author and ID values.
-    private func rememberRemoval(_ values: [Database.Value]) throws {
+    private func rememberRemoval(_ values: [SQLiteValue]) throws {
         try database.run(
             "INSERT OR REPLACE INTO removed_messages (conversation_id, author, id, removed_ms) VALUES (?, ?, ?, ?)",
             values + [.integer(now().millisecondsSince1970)]

@@ -40,12 +40,16 @@ public actor MessageStore {
         /// first unlock after a restart, which lets messages arrive in the background; ``FileProtectionType/complete``
         /// is stricter, and nil leaves the files as their directory makes them. Keep the file out of backups if the
         /// app's privacy promises call for it.
+        ///
+        /// An app and its extensions may each open a store on the same file, such as one in an app group's
+        /// container: SQLite's locks keep their writes apart, and a call waits up to two seconds for another's write
+        /// before it throws ``MessagingError/storageFailed(code:)`` with SQLite's busy code.
         case file(URL, protection: FileProtectionType? = .completeUntilFirstUserAuthentication)
         /// In memory, gone when the store is released: for tests and previews.
         case inMemory
     }
 
-    let database: Database
+    let database: SQLiteDatabase<any Error>
     let log: Log
     let now: @Sendable () -> Date
     /// A name for the store's step in a data wipe, unique to its file.
@@ -88,10 +92,10 @@ public actor MessageStore {
             switch location {
             case .file(let url, let protection):
                 let path = url.standardizedFileURL.path(percentEncoded: false)
-                database = try Database(path: path, protection: protection)
+                database = try SQLiteDatabase(path: path, protection: protection, failure: Schema.error(for:))
                 wipeID = "messages:\(path)"
             case .inMemory:
-                database = try Database(path: ":memory:")
+                database = try SQLiteDatabase(path: ":memory:", failure: Schema.error(for:))
                 wipeID = "messages:memory:\(UUID().uuidString)"
             }
             let isNew = try Schema.prepare(database, isFile: location != .inMemory)

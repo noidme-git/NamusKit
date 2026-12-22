@@ -1,6 +1,5 @@
 import Foundation
 import NamusKitCore
-import SQLite3
 @testable import NamusKitSearch
 
 extension SearchDocument.Kind {
@@ -83,44 +82,17 @@ func highlighted(_ text: HighlightedText) -> [String] {
     return text.highlights.map { String(characters[$0]) }
 }
 
-/// What went wrong running SQL on a file directly.
-struct SQLiteFailure: Error {
-    let code: Int32
-}
-
-/// Opens the database file at `url` directly, as another program would, for `body`.
-private func withDatabase<Value>(atFile url: URL, _ body: (OpaquePointer?) throws -> Value) throws -> Value {
-    var database: OpaquePointer?
-    let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
-    let opened = sqlite3_open_v2(url.path(percentEncoded: false), &database, flags, nil)
-    defer { sqlite3_close_v2(database) }
-    guard opened == SQLITE_OK else { throw SQLiteFailure(code: opened) }
-    return try body(database)
+/// Opens the database file at `url` directly, as another program would.
+private func database(atFile url: URL) throws -> SQLiteDatabase<SQLiteFailure> {
+    try SQLiteDatabase(path: url.path(percentEncoded: false)) { $0 }
 }
 
 /// Runs SQL, which may hold several statements, on the database file at `url` directly.
 func execute(_ sql: String, onFileAt url: URL) throws {
-    try withDatabase(atFile: url) { database in
-        let code = sqlite3_exec(database, sql, nil, nil, nil)
-        guard code == SQLITE_OK else { throw SQLiteFailure(code: code) }
-    }
+    try database(atFile: url).execute(sql)
 }
 
 /// The first column of each row one statement returns, as integers, from the database file at `url` directly.
 func integers(_ sql: String, onFileAt url: URL) throws -> [Int64] {
-    try withDatabase(atFile: url) { database in
-        var statement: OpaquePointer?
-        guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK else {
-            throw SQLiteFailure(code: sqlite3_errcode(database))
-        }
-        defer { sqlite3_finalize(statement) }
-        var values: [Int64] = []
-        var code = sqlite3_step(statement)
-        while code == SQLITE_ROW {
-            values.append(sqlite3_column_int64(statement, 0))
-            code = sqlite3_step(statement)
-        }
-        guard code == SQLITE_DONE else { throw SQLiteFailure(code: code) }
-        return values
-    }
+    try database(atFile: url).query(sql, isCached: false) { $0.integer(0) }
 }

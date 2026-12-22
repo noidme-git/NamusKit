@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 
 /// The index's documents, row by row: saving, removing, counting and searching them in `documents`, and their keys
 /// through ``TermIndex`` (see ``IndexSchema``).
@@ -16,7 +17,7 @@ enum DocumentTable {
 
     /// Adds a document, or replaces the one with its ID: its terms only when its text changed, and nothing when nothing
     /// did.
-    static func save(_ document: SearchDocument, in database: Database) throws(SearchError) {
+    static func save(_ document: SearchDocument, in database: IndexDatabase) throws(SearchError) {
         // Keywords are only searched, never shown: one text, a line each, reads as the list does.
         let keywords = document.keywords.joined(separator: "\n")
         let date = document.date.timeIntervalSinceReferenceDate
@@ -65,13 +66,13 @@ enum DocumentTable {
     }
 
     /// Removes the document with an ID, if there's one.
-    static func remove(id: String, from database: Database) throws(SearchError) {
+    static func remove(id: String, from database: IndexDatabase) throws(SearchError) {
         guard let stored = try row(withID: id, in: database) else { return }
         try delete(stored.number, from: database)
     }
 
     /// Removes the documents a filter covers.
-    static func removeAll(matching filter: SearchFilter, from database: Database) throws(SearchError) {
+    static func removeAll(matching filter: SearchFilter, from database: IndexDatabase) throws(SearchError) {
         let condition = FilterCondition(filter)
         var numbers: [Int64] = []
         let sql = "SELECT number FROM documents AS d WHERE 1\(condition.sql)"
@@ -84,13 +85,13 @@ enum DocumentTable {
     }
 
     /// Removes every document.
-    static func removeAll(from database: Database) throws(SearchError) {
+    static func removeAll(from database: IndexDatabase) throws(SearchError) {
         try TermIndex.removeAll(from: database)
         try database.execute("DELETE FROM documents")
     }
 
     /// How many documents a filter covers.
-    static func count(matching filter: SearchFilter, in database: Database) throws(SearchError) -> Int {
+    static func count(matching filter: SearchFilter, in database: IndexDatabase) throws(SearchError) -> Int {
         let condition = FilterCondition(filter)
         var count = 0
         let sql = "SELECT count(*) FROM documents AS d WHERE 1\(condition.sql)"
@@ -112,7 +113,7 @@ enum DocumentTable {
         terms: SearchTerms,
         limit: Int,
         offset: Int,
-        in database: Database
+        in database: IndexDatabase
     ) throws(SearchError) -> [SearchResult] {
         let condition = FilterCondition(query.filter)
         // Nil asks for no snippet, which the excerpt makes of a length of 0.
@@ -135,35 +136,35 @@ enum DocumentTable {
             // Highlighting is most of the work: a stale search, such as one typed over, stops between rows.
             guard !Task.isCancelled else { throw .cancelled }
             results.append(SearchResult(
-                id: row.text(0),
-                kind: SearchDocument.Kind(rawValue: row.text(1)),
-                container: row.optionalText(2),
+                id: row.text(0) ?? "",
+                kind: SearchDocument.Kind(rawValue: row.text(1) ?? ""),
+                container: row.text(2),
                 date: Date(timeIntervalSinceReferenceDate: row.real(3)),
-                title: HighlightedText(row.text(4), highlighting: terms),
-                snippet: HighlightedText(excerptOf: row.text(5), highlighting: terms, length: snippetLength)
+                title: HighlightedText(row.text(4) ?? "", highlighting: terms),
+                snippet: HighlightedText(excerptOf: row.text(5) ?? "", highlighting: terms, length: snippetLength)
             ))
         }
         return results
     }
 
-    private static func row(withID id: String, in database: Database) throws(SearchError) -> Row? {
+    private static func row(withID id: String, in database: IndexDatabase) throws(SearchError) -> Row? {
         var found: Row?
         let sql = "SELECT number, kind, container, date, title, body, keywords FROM documents WHERE id = ?"
         try database.run(sql, [.text(id)]) { row in
             found = Row(
                 number: row.integer(0),
-                kind: row.text(1),
-                container: row.optionalText(2),
+                kind: row.text(1) ?? "",
+                container: row.text(2),
                 date: row.real(3),
-                title: row.text(4),
-                body: row.text(5),
-                keywords: row.text(6)
+                title: row.text(4) ?? "",
+                body: row.text(5) ?? "",
+                keywords: row.text(6) ?? ""
             )
         }
         return found
     }
 
-    private static func delete(_ number: Int64, from database: Database) throws(SearchError) {
+    private static func delete(_ number: Int64, from database: IndexDatabase) throws(SearchError) {
         try TermIndex.remove(number: number, from: database)
         try database.run("DELETE FROM documents WHERE number = ?", [.integer(number)])
     }

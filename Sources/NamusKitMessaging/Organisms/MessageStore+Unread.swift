@@ -68,7 +68,7 @@ extension MessageStore {
             conversation_id = ? AND is_outgoing = 0 AND is_read = 0
                 AND (sent_ms < ? OR (sent_ms = ? AND seq <= ?))
             """
-        let values: [Database.Value] = [
+        let values: [SQLiteValue] = [
             .text(conversationID.description), .integer(position.sentMilliseconds),
             .integer(position.sentMilliseconds), .integer(position.sequence)
         ]

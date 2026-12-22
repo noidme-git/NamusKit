@@ -1,4 +1,8 @@
+import NamusKitCore
 import SQLite3
+
+/// A connection to an index's database, whose failures are search errors.
+typealias IndexDatabase = SQLiteDatabase<SearchError>
 
 /// How a search index lays out its file, and how it builds the file's tables.
 ///
@@ -61,7 +65,7 @@ enum IndexSchema {
     /// - Returns: The rebuild, when there was one.
     /// - Throws: ``SearchError/notAnIndex`` for a database this kit didn't make, which it leaves as it is.
     @discardableResult
-    static func prepare(_ database: Database) throws(SearchError) -> Rebuild? {
+    static func prepare(_ database: IndexDatabase) throws(SearchError) -> Rebuild? {
         // Deleted rows are overwritten, and sorting never spills into temporary files outside the protected directory.
         try database.execute("PRAGMA secure_delete = ON; PRAGMA temp_store = MEMORY")
         let found = try header(of: database)
@@ -95,7 +99,7 @@ enum IndexSchema {
     }
 
     /// The header of the open database.
-    private static func header(of database: Database) throws(SearchError) -> Header {
+    private static func header(of database: IndexDatabase) throws(SearchError) -> Header {
         var found = Header(applicationID: 0, version: 0, isEmpty: true)
         var hasInfo = false
         let sql = """
@@ -126,7 +130,7 @@ enum IndexSchema {
     /// - Returns: How many documents were indexed again.
     /// - Throws: ``SearchError/unreadableIndex`` when `documents` doesn't have the columns this version reads.
     @discardableResult
-    static func build(in database: Database) throws(SearchError) -> Int {
+    static func build(in database: IndexDatabase) throws(SearchError) -> Int {
         try database.transaction { () throws(SearchError) -> Int in
             do throws(SearchError) {
                 try database.execute(createDocuments)
@@ -147,9 +151,9 @@ enum IndexSchema {
             try database.run(documents, isCached: false) { row throws(SearchError) in
                 try TermIndex.save(
                     number: row.integer(0),
-                    title: row.text(1),
-                    body: row.text(2),
-                    keywords: row.text(3),
+                    title: row.text(1) ?? "",
+                    body: row.text(2) ?? "",
+                    keywords: row.text(3) ?? "",
                     in: database
                 )
                 count += 1

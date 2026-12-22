@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 
 /// Which documents a search, a count or a removal covers: every document, narrowed by kind, container and date.
 ///

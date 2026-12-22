@@ -103,6 +103,35 @@ struct MessageStoreTests {
         #expect(try await store.loadMessage(message.id)?.body.text == "Hi")
     }
 
+    @Test func textAndIDsWithANULCharacterReadBackWhole() async throws {
+        let (store, chat) = try await storeWithChat()
+        let message = Message(
+            id: Message.ID("before\u{0}after"),
+            conversationID: chat.id,
+            author: ana.fingerprint,
+            direction: .incoming,
+            sentDate: at(1),
+            body: Message.Body(text: "seen\u{0}hidden"),
+            inReplyTo: Message.ID("reply\u{0}to")
+        )
+
+        try await store.add(message)
+
+        #expect(try await store.loadMessage(message.id) == message)
+        #expect(try await store.loadMessage(Message.ID("before")) == nil)
+    }
+
+    @Test func idsThatDifferOnlyAfterANULCharacterAreTwoMessages() async throws {
+        let (store, chat) = try await storeWithChat()
+        let first = storedMessage("First", id: "same\u{0}1", in: chat.id, author: ana.fingerprint)
+        let second = storedMessage("Second", id: "same\u{0}2", in: chat.id, author: ana.fingerprint)
+
+        #expect(try await store.add(first))
+        #expect(try await store.add(second))
+        #expect(try await store.loadMessage(first.id)?.body.text == "First")
+        #expect(try await store.loadMessage(second.id)?.body.text == "Second")
+    }
+
     @Test func aMessageNeedsItsConversation() async throws {
         let store = try MessageStore(location: .inMemory)
         let message = storedMessage("Hi", in: .direct(ana.fingerprint), author: ana.fingerprint)
@@ -311,5 +340,16 @@ struct MessageStoreTests {
 
         #expect(try await reopened.loadMessage(message.id) == message)
         #expect(try await reopened.loadConversation(chat.id) == chat)
+    }
+
+    @Test func aStoreInAFileWaitsForAnotherConnectionsWrite() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "messages-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        // Such as an app extension's store on the same file: SQLite waits this long for its lock, not failing at once.
+        let store = try MessageStore(location: .file(directory.appending(path: "messages.sqlite")))
+
+        #expect(try await store.busyTimeoutMilliseconds() == 2_000)
     }
 }

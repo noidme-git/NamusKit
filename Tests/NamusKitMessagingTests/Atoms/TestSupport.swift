@@ -133,6 +133,13 @@ struct Person {
     }
 }
 
+extension MessageStore {
+    /// How long the store's database waits for another connection's lock on its file, in milliseconds.
+    func busyTimeoutMilliseconds() throws -> Int64? {
+        try database.integer("PRAGMA busy_timeout")
+    }
+}
+
 extension Messenger {
     /// Hands the messenger an outbox update that moves message `id` to `state` for `destination`.
     func apply(_ state: DeliveryState, to id: Message.ID, for destination: String) async {

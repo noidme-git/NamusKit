@@ -71,19 +71,20 @@ extension SearchError {
         return Self.movedFileCodes.contains(Int32(truncatingIfNeeded: code))
     }
 
-    /// The error for a SQLite result code, and for the failures that come from the file system, the system's error
-    /// number.
+    /// The error for SQLite's `failure`: by its result code, and for the failures that come from the file system, by
+    /// the system's error number.
     ///
     /// - Parameter isProtectedWhileLocked: Whether data protection can explain the system refusing the file (see
     ///   ``IndexFile/isProtectedWhileLocked``). Only then is a refusal ``deviceLocked``; otherwise it's
     ///   ``permissionDenied``, which no unlock changes.
-    init(sqliteCode code: Int32, systemErrorNumber: Int32, isProtectedWhileLocked: Bool) {
+    init(_ failure: SQLiteFailure, isProtectedWhileLocked: Bool) {
+        let code = failure.code
         if Self.movedFileCodes.contains(code) {
             // Said before the system's error number is read: it may be left over from another call.
             self = .unexpected(domain: Self.sqliteDomain, code: Int(code))
             return
         }
-        switch code & 0xFF {
+        switch failure.primaryCode {
         case SQLITE_BUSY:
             self = .busy
         case SQLITE_INTERRUPT:
@@ -95,7 +96,7 @@ extension SearchError {
         case SQLITE_IOERR, SQLITE_CANTOPEN, SQLITE_PERM, SQLITE_AUTH:
             self = Self.fileSystemError(
                 sqliteCode: code,
-                systemErrorNumber: systemErrorNumber,
+                systemErrorNumber: failure.systemErrorNumber,
                 isProtectedWhileLocked: isProtectedWhileLocked
             )
         default:
