@@ -7,8 +7,9 @@ import Synchronization
 /// For every request the client builds the ``Endpoint``'s request under ``baseURL``. For each attempt it takes a write
 /// from the ``WriteBudget`` when the endpoint is a write, asks the ``NetworkRoute`` for a session, passes the request
 /// through the ``Middleware``, and sends it. When an attempt fails, the ``RetryPolicy`` decides whether to send it
-/// again and how long to wait first. A 2xx answer is decoded as the endpoint's response. An endpoint with a
-/// ``Endpoint/maximumResponseBytes`` has its answer's body read no further than that.
+/// again and how long to wait first. A 2xx answer is decoded as the endpoint's response. Every answer's body is read
+/// no further than the endpoint's ``Endpoint/maximumResponseBytes``, or else the client's, 4 MiB by default, so a
+/// server can't make the app buffer without bound.
 ///
 /// When an answer redirects a request to another origin, only the header fields that describe the content asked for
 /// go with it: `Accept`, `Accept-Encoding`, `Accept-Language`, `Content-Encoding`, `Content-Language`,
@@ -34,6 +35,7 @@ public final class APIClient: Sendable {
     private let middleware: [any Middleware]
     private let retryPolicy: RetryPolicy
     private let timeout: Duration?
+    private let maximumResponseBytes: Int?
     private let writeBudget: WriteBudget?
     private let stopwatch: Stopwatch
     private let log: Log
@@ -52,6 +54,9 @@ public final class APIClient: Sendable {
     ///     every request the middleware sends, including a request's wait for the budget when it's sent again. The
     ///     request fails once it passes, even when the route or a closure the app gave the middleware ignores its
     ///     cancellation.
+    ///   - maximumResponseBytes: The most bytes an answer's body may hold, unless an endpoint has its own limit; 4 MiB
+    ///     by default. `nil` reads a body of any length. A 2xx answer longer than this fails with
+    ///     ``APIError/responseTooLarge``, as ``Endpoint/maximumResponseBytes`` says.
     ///   - writeBudget: Paces the endpoints that are writes (see ``Endpoint/isWrite``); `nil` sends them as they come.
     ///   - clock: The clock that times retries and timeouts.
     ///   - log: Where the client logs what happens to requests, under the category `api`: methods, statuses,
@@ -63,6 +68,7 @@ public final class APIClient: Sendable {
         middleware: [any Middleware] = [],
         retryPolicy: RetryPolicy = .standard,
         timeout: Duration? = .seconds(60),
+        maximumResponseBytes: Int? = 4 * 1_048_576,
         writeBudget: WriteBudget? = nil,
         clock: some Clock<Duration> = ContinuousClock(),
         log: Log = .disabled
@@ -72,6 +78,7 @@ public final class APIClient: Sendable {
         self.middleware = middleware
         self.retryPolicy = retryPolicy
         self.timeout = timeout
+        self.maximumResponseBytes = maximumResponseBytes
         self.writeBudget = writeBudget
         self.stopwatch = Stopwatch(clock)
         redirectGuard = RedirectGuard(log: log)
@@ -143,7 +150,7 @@ public final class APIClient: Sendable {
             budget: budget,
             priority: priority,
             timeout: timeout,
-            readingAtMost: endpoint.maximumResponseBytes
+            readingAtMost: endpoint.maximumResponseBytes ?? maximumResponseBytes
         )
         guard (200...299).contains(response.statusCode) else {
             let failure = APIError.unacceptableStatus(response, body: body)

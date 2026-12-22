@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import NamusKitAPI
 
-/// An endpoint's limit on the answer's body: the client stops reading there, fails a 2xx answer that goes on past it,
-/// and cuts any other answer's body to it.
+/// The limit on an answer's body, the endpoint's own or else the client's: the client stops reading there, fails a 2xx
+/// answer that goes on past it, and cuts any other answer's body to it.
 @Suite(.tags(.networking), .timeLimit(.minutes(1)))
 struct APIClientResponseSizeTests {
     /// An endpoint that reads its answer's body as it came, in at most `limit` bytes.
@@ -57,5 +57,41 @@ struct APIClientResponseSizeTests {
             try await client.send(blob(limit: -1))
         }
         #expect(error?.kind == .responseTooLarge)
+    }
+
+    // MARK: The client's limit
+
+    /// A client on `server` whose answers' bodies hold at most `limit` bytes, unless an endpoint has its own.
+    func client(_ server: StubServer, limit: Int?) -> APIClient {
+        APIClient(baseURL: server.baseURL, route: server.route(), timeout: nil, maximumResponseBytes: limit)
+    }
+
+    @Test func byDefaultABodyLongerThanFourMebibytesFailsAsTooLarge() async throws {
+        let server = StubServer([.status(200, body: Data(repeating: 7, count: 4 * 1_048_576 + 1))])
+        let client = APIClient(baseURL: server.baseURL, route: server.route(), timeout: nil)
+        let error = await #expect(throws: APIError.self) {
+            try await client.send(blob(limit: nil))
+        }
+        #expect(error?.kind == .responseTooLarge)
+    }
+
+    @Test func theClientsLimitHoldsEveryEndpointWithoutItsOwn() async throws {
+        let server = StubServer(otherwise: .unfinished(200, body: Data(repeating: 7, count: 11)))
+        let error = await #expect(throws: APIError.self) {
+            try await client(server, limit: 10).send(blob(limit: nil))
+        }
+        #expect(error?.kind == .responseTooLarge)
+    }
+
+    @Test func anEndpointsOwnLimitWinsOverTheClients() async throws {
+        let body = Data(repeating: 7, count: 15)
+        let server = StubServer([.status(200, body: body)])
+        #expect(try await client(server, limit: 10).send(blob(limit: 20)) == body)
+    }
+
+    @Test func aClientWithoutALimitReadsABodyOfAnyLength() async throws {
+        let body = Data(repeating: 7, count: 64)
+        let server = StubServer([.status(200, body: body)])
+        #expect(try await client(server, limit: nil).send(blob(limit: nil)) == body)
     }
 }

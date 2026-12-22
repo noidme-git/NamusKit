@@ -43,14 +43,14 @@ public enum APIError: Error, LoggableError, CustomStringConvertible, CustomDebug
     /// The server answered with a status code outside 200–299.
     ///
     /// The response holds the status code and headers; `body` holds what the server sent, often a description of
-    /// the problem, cut to the endpoint's ``Endpoint/maximumResponseBytes`` when it has one.
+    /// the problem, cut to the endpoint's ``Endpoint/maximumResponseBytes``, or else the client's limit.
     case unacceptableStatus(HTTPURLResponse, body: Data)
 
     /// The answer's body couldn't be read as the endpoint's response.
     case decodingFailed(any Error)
 
-    /// A 2xx answer's body was longer than the endpoint's ``Endpoint/maximumResponseBytes``: the client stopped
-    /// reading it there. The request isn't sent again, since the answer would be the same.
+    /// A 2xx answer's body was longer than the endpoint's ``Endpoint/maximumResponseBytes``, or else the client's
+    /// limit: the client stopped reading it there. The request isn't sent again, since the answer would be the same.
     case responseTooLarge
 
     /// The request was cancelled.
