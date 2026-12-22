@@ -146,14 +146,15 @@ struct Store: Equatable {
 
 /// A store's page: who the store is, with Follow, over tabs of its items, its categories and its reviews.
 ///
-/// It fills the tabbed template with a ``ProviderCard`` as its header, which folds away as a pane scrolls: the store's
-/// face, name and seller verification, its rating, where it ships from and how many follow it, and Follow, the card's
-/// one action, which turns to Following. The items tab holds two ``Shelf``s of compact ``ProductCard``s, its best
-/// sellers and its newest, then every item in the template's columns; the categories tab lists each aisle it sells
-/// in, with how many items, and opens that aisle's items under a ``SectionHeader`` with Show All; the reviews tab
-/// holds a ``RatingBreakdown`` and ``ReviewRow``s, their count on its tab. A store with nothing yet says so on each
-/// tab with an ``EmptyState``. A card opens the product's page. The page writes nothing of its own: the card writes
-/// Follow, the tabs each one chosen, by place.
+/// Its tabs are underlined, ``TabStrip``'s underline style, whose line slides to the tab chosen, and fades there with
+/// Reduce Motion. It fills the tabbed template with a ``ProviderCard`` as its header, which folds away as a pane
+/// scrolls: the store's face, name and seller verification, its rating, where it ships from and how many follow it, and
+/// Follow, the card's one action, which turns to Following. The items tab holds two ``Shelf``s of compact
+/// ``ProductCard``s, its best sellers and its newest, then every item in the template's columns; the categories tab
+/// lists each aisle it sells in, with how many items, and opens that aisle's items under a ``SectionHeader`` with Show
+/// All; the reviews tab holds a ``RatingBreakdown`` and ``ReviewRow``s, their count on its tab. A store with nothing
+/// yet says so on each tab with an ``EmptyState``. A card opens the product's page. The page writes nothing of its own:
+/// the card writes Follow, the tabs each one chosen, by place.
 struct StorePage: View {
     @State private var store: Store
     @State private var opened: String?
@@ -168,6 +169,7 @@ struct StorePage: View {
         TabbedTemplate(
             selection: $store.section,
             tabs: StoreSection.allCases,
+            style: .underline,
             counts: store.ratings.count > 0 ? [.reviews: store.ratings.count] : [:]
         ) { section in
             Text(verbatim: section.title)
