@@ -49,7 +49,8 @@ extension View {
     ///
     /// - Made of: an environment value the banners below read.
     /// - Used by: the template frame's offline bar and the banners it pins under it, in the templates whose content
-    ///   loads: ``ConversationTemplate``, which pins an app's banners there, ``DetailTemplate``, ``DiscoveryTemplate``,
+    ///   loads: ``CategoryBrowserTemplate``, ``ConversationTemplate``, which pins an app's banners there,
+    ///   ``DetailTemplate``, ``DiscoveryTemplate``,
     ///   ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``, ``SearchTemplate`` and
     ///   ``SettingsTemplate``, and an app's screens with a banner about the whole screen, such as "You're offline".
     ///

@@ -23,7 +23,7 @@ extension View {
     ///   ``DeliveryCheck``, ``DetailTemplate``, ``ExpandableText``, ``FacetSection``, ``FactRow``, ``FeatureRow``,
     ///   ``FactList``,
     ///   ``FileCard``, ``Footnote``, ``FormField``, ``FormTemplate``, ``GatedContent``, ``InfoTemplate``, ``LinkCard``,
-    ///   ``ListRow``, ``LocationCard``,
+    ///   ``ListRow``, ``LiveProgressTemplate``, ``LocationCard``,
     ///   ``InstallmentPlanPicker``,
     ///   ``MatchBreakdown``, ``MatchHighlightText``,
     ///   ``MediaControls``, ``MediaThumbnail``, ``MediaViewer``, ``NotificationRow``, ``NumberPad``,
@@ -37,8 +37,13 @@ extension View {
     ///   ``QuantityStepper``, ``QuotaMeter``, ``QuoteBlock``, ``RangeSlider``, ``RatingIndicator``,
     ///   ``ReceiptRow``, ``RecordingBar``, ``ReportForm``, ``RequestActionBar``, ``RequestRow``, ``ReviewRow``,
     ///   ``RingGaugeStyle``, ``RingProgressViewStyle``, ``ScaleIndicator``, ``SearchTemplate``, ``SectionHeader``,
+    ///   ``Shelf``,
     ///   ``SettingsTemplate``, ``SharedContactCard``, ``ShipmentTimeline``, ``SignInTemplate``, ``SortMenu``,
     ///   ``StatusTimeline``, ``StepProgress``, ``StockStatusText``, ``SwatchPicker``, ``ThemePicker``, ``ThreadRow``,
+    ///   ``StoredBalanceRow``,
+    ///   ``RailSplit``,
+    ///   ``SheetTemplate``'s title,
+    ///   ``ListingRow``'s provider,
     ///   ``Toast``, ``VoiceClipPlayer``, and an app's own text.
     public func textRole(_ role: TextRole) -> some View {
         textLook(role.look)

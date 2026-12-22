@@ -68,7 +68,8 @@ import SwiftUI
 /// - Made of: an ``Icon`` in the tone, the title and message, the actions in ``TextButtonStyle``, and an
 ///   ``IconButton`` to close it, on the theme's card surface in the tone, or its bar surface in the bar style.
 /// - Used by: ``SecurityCodeCard``'s warning, ``ShipmentTimeline``'s problem, ``FormTemplate``'s failed save, the
-///   offline bar of the templates whose content loads, ``ConversationTemplate``, ``DetailTemplate``,
+///   offline bar of the templates whose content loads, ``CategoryBrowserTemplate``, ``ConversationTemplate``,
+///   ``DetailTemplate``,
 ///   ``DiscoveryTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``, ``SearchTemplate``
 ///   and ``SettingsTemplate``, and an app's screens, above their content, or docked under their navigation bar.
 public struct Banner<Actions: View>: View {
@@ -358,8 +359,8 @@ private struct BannerWords: View {
     }
 }
 
-/// The X that closes a banner: the kit's borderless ``IconButton``, small, in the banner's tone, which reads on its
-/// surface. The banner goes in the theme's standard motion, or fades with reduced motion.
+/// The X that closes a banner: the kit's ``InPlaceCloseButton``, in the banner's tone, which reads on its surface.
+/// The banner goes in the theme's standard motion, or fades with reduced motion.
 struct BannerCloseButton: View {
     let isPresented: Binding<Bool>
     let tone: Tone
@@ -368,16 +369,9 @@ struct BannerCloseButton: View {
     @EnvironmentLog private var log
 
     var body: some View {
-        IconButton(
-            title: Text(KitWords.close),
-            otherNames: [Text(KitWords.dismiss)],
-            systemImage: "xmark",
-            style: .borderless(tone),
-            role: .close
-        ) {
+        InPlaceCloseButton(tone: tone) {
             Self.close(isPresented, motion: theme.motion, events: BannerEvents(log: log))
         }
-        .controlSize(.small)
     }
 
     /// What the button does: writes that a person closed the banner to `events`, and sets `isPresented` to `false`,

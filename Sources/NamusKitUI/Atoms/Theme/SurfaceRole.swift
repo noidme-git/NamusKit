@@ -19,7 +19,8 @@ public enum SurfaceRole: Sendable, Hashable, CaseIterable {
     case field
     /// A small control or tag: a chip, a filter, a segment.
     case chip
-    /// A bar of controls along an edge: a toolbar, a tab bar, a composer.
+    /// A bar of controls along an edge that the kit or the app draws: an action bar, a filter bar, a composer. The
+    /// system's tab bar and toolbars keep their own Liquid Glass, tinted by the theme.
     case bar
     /// A control that floats over content: a floating button, a toast.
     case floatingControl

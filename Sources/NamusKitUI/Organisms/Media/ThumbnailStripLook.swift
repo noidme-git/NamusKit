@@ -49,18 +49,6 @@ enum ThumbnailStripLook {
         )
     }
 
-    /// "See all": the action beside a strip's heading that opens every item on a screen of their own.
-    static var seeAllWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "See all",
-            bundle: #bundle,
-            comment: """
-                The button beside the heading of a row of photos and videos, such as a conversation's "Media, links \
-                and docs" or a profile's photos, that opens all of them on a screen of their own.
-                """
-        )
-    }
-
     /// How many items a strip's heading counts: the app's `count` of all there are, which may be more than the strip
     /// shows, such as 24 where it shows the latest ten, and never fewer than the `shown` items; the shown items where
     /// the app gives no count.

@@ -67,7 +67,7 @@ struct LoadedImageReading: Equatable {
         switch stage {
         case .loaded, .empty: [label].compactMap { $0 }
         case .loading: [label, Text(SkeletonAccessibility.loadingWords)].compactMap { $0 }
-        case .failed: [label, Text(ImagePlaceholder.Reason.failedWords)].compactMap { $0 }
+        case .failed: [label, Text(KitWords.couldNotLoad)].compactMap { $0 }
         case .concealed: [Text(ConcealedLook.hidden)]
         }
     }

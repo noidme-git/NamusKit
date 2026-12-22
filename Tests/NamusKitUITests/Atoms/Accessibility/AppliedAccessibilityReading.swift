@@ -95,7 +95,14 @@ final class DrawnAccessibility {
 
     /// Runs the first action offered under `name`, in English, as VoiceOver's Actions rotor does.
     func performAction(named name: String) throws {
-        for performer in recording.performers {
+        try performAction(named: name) { _ in true }
+    }
+
+    /// Runs the action offered under `name`, in English, by the first element whose value `matches`, as VoiceOver's
+    /// Actions rotor does on that element: for a name a part inside it offers too, such as the "Remove" of a stepper
+    /// that VoiceOver skips, as the card around it offers its steps.
+    func performAction(named name: String, where matches: (ViewAccessibility) -> Bool) throws {
+        for performer in recording.performers where matches(performer.accessibility) {
             if let named = performer.accessibility.actions.first(where: { $0.name.spokenEnglish == name }) {
                 performer.perform(named.action)
                 return

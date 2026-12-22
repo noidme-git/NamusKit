@@ -1,7 +1,8 @@
 import NamusKitCore
 
 /// What every template writes to the log, each under its own category: the phase it shows as it appears, changes and
-/// goes, a failure shown, a pull to refresh, and each request for more.
+/// goes, a failure shown, a pull to refresh, each request for more, one that failed and Try Again after it, and the
+/// app's end row coming into view.
 ///
 /// A template's events conform with their category and its own extra events; ``TemplateFrame`` writes these through
 /// `logsShowing(_:as:)` and its refresh and load-more seams, so no template writes them itself. The entries carry the
@@ -50,5 +51,21 @@ extension TemplateEvents {
     /// appeared: a count of the template's own, since it holds no pages.
     func loadMoreRequested(request: Int) {
         log.debug("loadMoreRequested request=\(request)")
+    }
+
+    /// The app's `request`th request for more threw `error`: a warning, with what identifies the error, never its
+    /// words, so a page people couldn't get stands out in the log.
+    func pageFailed(request: Int, error: any Error) {
+        log.warning("pageFailed request=\(request) error=\(error)")
+    }
+
+    /// People tapped Try Again after a request for more failed, and the template asks again.
+    func retried() {
+        log.info("retried")
+    }
+
+    /// The app's end row came into view: people reached the end of the content, with no more to ask for.
+    func reachedEnd() {
+        log.debug("reachedEnd")
     }
 }

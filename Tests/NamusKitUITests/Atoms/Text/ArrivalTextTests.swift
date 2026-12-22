@@ -92,11 +92,19 @@ struct ArrivalFormatStyleTests {
         #expect(Self.style().locale(unitedStates).format(Self.day(26)...Self.day(26)) == "Sat, Dec 26")
     }
 
-    @Test("At the start of a line, a named day starts with a capital")
+    /// Before, only the kit's own view could ask for the capital: the public initialiser had no way to.
+    @Test("An app's sentence that starts with the days asks for a capital, and a named day takes one")
     func capitalised() {
-        let style = Self.style(capitalization: .beginningOfSentence)
+        var style = ArrivalFormatStyle(
+            locale: Self.india,
+            calendar: Self.calendar,
+            timeZone: Self.kolkata,
+            capitalizationContext: .beginningOfSentence
+        )
+        style.now = Self.now
         #expect(style.format(Self.day(19)...Self.day(19)) == "Today")
         #expect(style.format(Self.day(20)...Self.day(20)) == "Tomorrow")
+        #expect(ArrivalFormatStyle().capitalizationContext == .unknown, "inside a sentence unless the app says")
     }
 
     /// The app's own sentence, as the format's documentation shows it: SwiftUI gives it the reader's locale. A range
@@ -105,7 +113,7 @@ struct ArrivalFormatStyleTests {
     @Test("The format goes in the app's own sentence")
     func inTheAppsSentence() {
         let range = Self.day(24)...Self.day(26)
-        #expect(Text("Delivery by \(range, format: .arrival)").spokenWords == "Delivery by 24\(Self.dash)26 Dec")
+        #expect(Text("Arrives \(range, format: .arrival)").spokenWords == "Arrives 24\(Self.dash)26 Dec")
     }
 
     @Test("A delivery check writes its arrival as dates, the look it had before the format")

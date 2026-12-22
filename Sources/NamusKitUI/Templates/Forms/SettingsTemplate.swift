@@ -17,9 +17,14 @@ import SwiftUI
 /// - `empty`: what shows when a search finds no settings, such as an ``EmptyState``.
 /// - `failure`: what shows when settings failed to load.
 ///
+/// A section the app makes collapsible, with `collapsibleSection(isExpanded:)`, has its header drawn as a
+/// ``DisclosureRow``, which opens and closes it: for settings people rarely change, which can start closed.
+///
 /// Given `searchText`, the page has the system's search field. The app filters: while people search, it passes the
 /// sections with the rows that match, and the template leaves the header out, so only what was found shows, or the
-/// `empty` content where nothing was. While the app's phase is offline, the bar that says so stays over either.
+/// `empty` content where nothing was. A collapsible section shows the rows found in it too, under its header as any
+/// section's, whether it was open or closed; once the search ends it's as the app's binding left it. While the app's
+/// phase is offline, the bar that says so stays over either.
 ///
 /// ```swift
 /// SettingsTemplate(searchText: $query) {
@@ -47,8 +52,9 @@ import SwiftUI
 /// VoiceOver reads the template as a container: the header, then each section's header as a heading, so the rotor
 /// moves from section to section, its rows and its footer. The template writes to the log under
 /// "ui.settings-template": at notice when it appears and goes and as the app's phase changes, but not as a search
-/// finds nothing; at info each tap on a row's button or link, by its section's position and its own; and at debug how
-/// many rows a search found, as it starts and each time that changes. Never what was typed or a row's words.
+/// finds nothing; at info each tap on a row's button or link, by its section's position and its own, and each
+/// collapsible section opened or closed, by its position; and at debug how many rows a search found, as it starts and
+/// each time that changes. Never what was typed or a row's words.
 ///
 /// Only a row's buttons and links are written: a toggle, a picker or a stepper in a row writes nothing here, so the app
 /// writes the setting it changes. A button the app gives a style of its own keeps it, and its taps aren't written
@@ -58,8 +64,9 @@ import SwiftUI
 /// list's.
 ///
 /// - Made of: the template frame, a scroll view of the header and the grouped sections on the theme's card surface,
-///   with a ``Separator`` between rows, `searchable`, ``SkeletonBlock``s while loading, a ``Banner`` in the bar style
-///   while offline, and the theme's background surface.
+///   with a ``Separator`` between rows and a ``DisclosureRowStyle`` header for a collapsible one, `searchable`,
+///   ``SkeletonBlock``s while loading, a ``Banner`` in the bar style while offline, and the theme's background
+///   surface.
 /// - Used by: an app's settings, privacy, notification and account pages.
 public struct SettingsTemplate<Sections: View, Header: View, Empty: View, Failure: View>: View {
     private let searchText: Binding<String>?
@@ -146,7 +153,8 @@ public struct SettingsTemplate<Sections: View, Header: View, Empty: View, Failur
                         TemplateSectionList(
                             sections: sections,
                             style: .grouped,
-                            report: SettingsTemplateLook.report(log: log)
+                            report: SettingsTemplateLook.report(log: log),
+                            sectionsCollapse: !isSearching
                         )
                     }
                     .padding(.horizontal, arrangement.readableInset(in: arrangement.width))
@@ -212,17 +220,24 @@ enum SettingsTemplateLook {
         return .empty
     }
 
-    /// What the page's sections report: each tap on a row's button or link, written to `log` by the row's place.
+    /// What the page's sections report: each tap on a row's button or link, written to `log` by the row's place, and
+    /// each collapsible section opened or closed, by its place.
     @MainActor
     static func report(log: Log) -> TemplateSectionReport {
-        TemplateSectionReport(rowTapped: { position in
-            SettingsTemplateEvents(log: log).rowTapped(position)
-        })
+        TemplateSectionReport(
+            rowTapped: { position in
+                SettingsTemplateEvents(log: log).rowTapped(position)
+            },
+            sectionToggled: { section, isExpanded in
+                SettingsTemplateEvents(log: log).sectionToggled(section: section, isExpanded: isExpanded)
+            }
+        )
     }
 }
 
 /// What a settings template writes to the log, under "ui.settings-template": the entries every template writes, each
-/// tap on a row by its place, and how many rows a search found. Never what was typed.
+/// tap on a row by its place, each collapsible section opened or closed, and how many rows a search found. Never what
+/// was typed.
 struct SettingsTemplateEvents: TemplateEvents {
     /// The category its entries carry.
     static let category = "ui.settings-template"
@@ -237,6 +252,11 @@ struct SettingsTemplateEvents: TemplateEvents {
     /// A person tapped the button or link in the row at `position`.
     func rowTapped(_ position: TemplateRowPosition) {
         log.info("rowTapped section=\(position.section) index=\(position.index)")
+    }
+
+    /// A person opened the collapsible section at `section`, where `isExpanded`, or closed it.
+    func sectionToggled(section: Int, isExpanded: Bool) {
+        log.info("sectionToggled section=\(section) isExpanded=\(isExpanded)")
     }
 
     /// A search found `resultCount` rows: as people start searching, and each time the count changes while they do.

@@ -16,7 +16,7 @@ struct CommonMoleculeTests {
         #expect(isShowingMore.value)
         func sheet(isShown: Bool) -> some View {
             Shown(isShown: isShown) {
-                FootnoteSheet(explanation: Text(verbatim: "The whole story"), isPresented: isShowingMore.binding)
+                FootnoteSheet(explanation: Text(verbatim: "The whole story"))
             }
             .log(log.log)
         }
@@ -35,7 +35,7 @@ struct CommonMoleculeTests {
         #expect(String(localized: FootnoteLook.done) == "Done")
         let footnote = Footnote(String("Changes apply to new messages."), learnMore: Text(verbatim: "All of it"))
         #expect(AppliedAccessibilityReading.values(in: footnote).contains(ButtonChromeLook.labelAccessibility))
-        let sheet = FootnoteSheet(explanation: Text(verbatim: "All of it"), isPresented: .constant(true))
+        let sheet = FootnoteSheet(explanation: Text(verbatim: "All of it"))
         #expect(AppliedAccessibilityReading.values(in: sheet).contains(ButtonChromeLook.labelAccessibility))
     }
 

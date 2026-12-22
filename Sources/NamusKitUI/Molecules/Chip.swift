@@ -194,22 +194,26 @@ extension Chip where Accessory == EmptyView {
     }
 }
 
-/// A chip drawn as the label of a button that acts, such as a suggestion people tap to send, or a cart line's options
-/// people tap to change: the chip's chrome, as something people act on, so it takes the theme's edge for controls
-/// where the theme draws one. The button around it reads it, writes its taps and draws the focus ring; the chip only
-/// draws. Internal: a component that offers actions as chips draws them with it, and an app uses a button or
-/// ``ChipToggleStyle``.
-struct ChipButtonLabel: View {
-    /// The chip's words.
-    let title: Text
+/// A chip drawn as the label of a button that acts, such as a suggestion people tap to send, a cart line's options
+/// people tap to change, or one of a rail split's choices at accessibility sizes: the chip's chrome, as something
+/// people act on, so it takes the theme's edge for controls where the theme draws one, and the selected look, with its
+/// checkmark, for the one chosen among choices. The button around it reads it, writes its taps and draws the focus
+/// ring; the chip only draws. Internal: a component that offers actions as chips draws them with it, and an app uses a
+/// button or ``ChipToggleStyle``.
+struct ChipButtonLabel<Title: View>: View {
+    /// The chip's words, or the app's label for a choice.
+    let title: Title
     /// An SF Symbol before the words; none for most.
     var systemImage: String?
     /// An SF Symbol after the words, in their colour and size, such as a chevron saying the chip opens a choice;
     /// decoration VoiceOver skips, since the button says what it does. None for most.
     var trailingSystemImage: String?
+    /// Whether the chip is the one chosen among choices, drawn selected; the button around it gives VoiceOver the
+    /// selected trait. False for most.
+    var isSelected = false
 
     var body: some View {
-        ChipChrome(isSelected: false, tone: nil, isInteractive: true, systemImage: systemImage) {
+        ChipChrome(isSelected: isSelected, tone: nil, isInteractive: true, systemImage: systemImage) {
             title
         } accessory: {
             if let trailingSystemImage {

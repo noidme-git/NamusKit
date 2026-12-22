@@ -8,7 +8,8 @@ import SwiftUI
 /// chrome at some edges, as cards reach under their floating bar. Over media, the chrome's words lie on the theme's
 /// legibility scrim, so they read on any picture; without media, it sits on the frame's background. Hidden chrome
 /// fades in the theme's standard motion, takes no taps, and VoiceOver skips it; shown, each bar is a group VoiceOver
-/// reads in order, the top bar first and the bottom bar last.
+/// reads in order, the top bar first and the bottom bar last, unless the template has one bar read before the rest, as
+/// a camera's controls are and a stream's header.
 ///
 /// Where the chrome can hide, the template gives the stage what it asks the chrome for, and the stage is the one owner
 /// of what asks: a tap anywhere on the stage, to show or hide it: on the content, on a part of it with no tap of its
@@ -25,6 +26,10 @@ struct TemplateStage<Media: View, Content: View, Top: View, Bottom: View>: View 
     var onChromeRequest: (@MainActor (TemplateStageLook.ChromeRequest) -> Void)?
     /// The edges the content reaches past the chrome to, under it.
     var contentBleeds: Edge.Set = []
+    /// The bar VoiceOver reads before the rest of the screen, its media too: the bottom one for a camera's controls,
+    /// the top one for a stream's header; nil, the default, for the top bar first and the bottom bar last, in the
+    /// screen's order.
+    var readsFirst: VerticalEdge?
     @ViewBuilder let media: Media
     @ViewBuilder let content: Content
     @ViewBuilder let top: Top
@@ -39,14 +44,26 @@ struct TemplateStage<Media: View, Content: View, Top: View, Bottom: View>: View 
             .safeAreaInset(edge: .top, spacing: 0) {
                 if Top.self != EmptyView.self {
                     top
-                        .modifier(TemplateStageChrome(isShown: isChromeShown, edge: .top, isOverMedia: isOverMedia))
+                        .modifier(
+                            TemplateStageChrome(
+                                isShown: isChromeShown,
+                                edge: .top,
+                                isOverMedia: isOverMedia,
+                                readsFirst: readsFirst == .top
+                            )
+                        )
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if Bottom.self != EmptyView.self {
                     bottom
                         .modifier(
-                            TemplateStageChrome(isShown: isChromeShown, edge: .bottom, isOverMedia: isOverMedia)
+                            TemplateStageChrome(
+                                isShown: isChromeShown,
+                                edge: .bottom,
+                                isOverMedia: isOverMedia,
+                                readsFirst: readsFirst == .bottom
+                            )
                         )
                 }
             }
@@ -105,17 +122,18 @@ private struct TemplateStageShowChrome: View {
 }
 
 /// A bar of the stage's chrome: across the width, on the legibility scrim over media, faded out, out of reach of
-/// taps and skipped by VoiceOver while hidden.
+/// taps and skipped by VoiceOver while hidden; read before the rest of the screen where it `readsFirst`.
 private struct TemplateStageChrome: ViewModifier {
     let isShown: Bool
     let edge: VerticalEdge
     let isOverMedia: Bool
+    var readsFirst = false
 
     func body(content: Content) -> some View {
         scrimmed(content.frame(maxWidth: .infinity))
             .opacity(isShown ? 1 : 0)
             .allowsHitTesting(isShown)
-            .viewAccessibility(TemplateStageLook.chrome(isShown: isShown))
+            .viewAccessibility(TemplateStageLook.chrome(isShown: isShown, readsFirst: readsFirst))
             .motion(.standard, value: isShown)
     }
 
@@ -140,9 +158,10 @@ enum TemplateStageLook {
         case showControls
     }
 
-    /// A bar of the chrome: a group of its parts, read in order while shown, and skipped while hidden.
-    static func chrome(isShown: Bool) -> ViewAccessibility {
-        ViewAccessibility(isHidden: !isShown, element: .container)
+    /// A bar of the chrome: a group of its parts, read in order while shown, and skipped while hidden; read before the
+    /// rest of the screen where it `readsFirst`.
+    static func chrome(isShown: Bool, readsFirst: Bool = false) -> ViewAccessibility {
+        ViewAccessibility(isHidden: !isShown, element: .container, sortPriority: readsFirst ? 1 : 0)
     }
 
     /// The stage's whole area, under its content and chrome, where the chrome can hide: while it's hidden, one button,

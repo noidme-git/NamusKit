@@ -108,9 +108,9 @@ value, a ``Theme/LayoutMetrics``, for each ``Theme/WidthClass``. The width class
 given, never from the device or how it's held: compact where the system says so, as on a phone held upright, or where
 a screen is given less than ``Theme/Layout/regularMinimumWidth``; regular otherwise. The kit's templates put a summary
 or a gallery in a side column at a regular width, and in the one column at a compact width or at accessibility text
-sizes. A panel under a screen's main view, such as the places under a place picker's map, takes
-``Theme/Layout/panelShare`` of the screen's height, and the larger ``Theme/Layout/stackedPanelShare`` at accessibility
-text sizes.
+sizes. A panel under a screen's main view, such as the places under a place picker's map or the chat over a stream,
+takes ``Theme/Layout/panelShare`` of the screen's height, and the larger ``Theme/Layout/stackedPanelShare`` at
+accessibility text sizes.
 
 ```swift
 var layout = Theme.Layout.standard
@@ -134,7 +134,7 @@ the only layer Liquid Glass belongs on.
 | ``SurfaceRole/card`` | A panel of content: a card, a grouped section, a banner | The large radius |
 | ``SurfaceRole/field`` | A text field or another input people type into | The medium radius |
 | ``SurfaceRole/chip`` | A small control or tag: a chip, a filter, a segment | A capsule, or the small radius |
-| ``SurfaceRole/bar`` | A bar of controls along an edge: a toolbar, a tab bar, a composer | A capsule, or the medium radius |
+| ``SurfaceRole/bar`` | A bar of controls along an edge that the kit or the app draws: an action bar, a filter bar, a composer. The system's tab bar and toolbars keep their own Liquid Glass, tinted by the theme | A capsule, or the medium radius |
 | ``SurfaceRole/floatingControl`` | A control that floats over content: a floating button, a toast | A capsule, or the medium radius |
 | ``SurfaceRole/sheet`` | A sheet or a panel presented over the screen | The extra-large radius |
 | ``SurfaceRole/menu`` | A menu or a popover | The large radius |

@@ -11,9 +11,9 @@ extension LocationCardTests {
         arguments: Theme.Family.allCases
     )
     func pinOverMap(family: Theme.Family) {
-        #expect(LocationCardLook.pinSurface == .overlayOnMedia, "as every mark over a picture")
+        #expect(MapPinLook.surface == .overlayOnMedia, "as every mark over a picture")
         for appearance in Appearance.allCases {
-            let look = SurfaceLook(SurfaceRequest(role: LocationCardLook.pinSurface), in: family.theme,
+            let look = SurfaceLook(SurfaceRequest(role: MapPinLook.surface), in: family.theme,
                                    appearance: appearance)
             guard case .color(let fill)? = look.fill, case .palette(let mark) = look.foreground else {
                 // Clear glass over the map: the kit measures the content glass draws for every tone.

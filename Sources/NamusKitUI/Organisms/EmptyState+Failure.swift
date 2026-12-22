@@ -164,9 +164,7 @@ enum EmptyStateLook {
             // Cancelled, the button went away: there's no one to tell.
             if !AwaitedWork.wasCancelled(error) {
                 events.retryFailed(error)
-                var words = stillFailedWords
-                words.locale = locale
-                announcer.announce(String(localized: words))
+                FailureAnnouncement.announceRetryFailed(in: locale, through: announcer)
             }
         }
         events.retrying(false)
@@ -176,15 +174,6 @@ enum EmptyStateLook {
     /// value while the retry runs.
     static func retryAccessibility(isRetrying: Bool) -> ViewAccessibility {
         ViewAccessibility(value: isRetrying ? InProgressAnnouncement.value : nil)
-    }
-
-    /// "Still couldn't load": what VoiceOver announces when trying again fails.
-    static var stillFailedWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Still couldn't load",
-            bundle: #bundle,
-            comment: "Announced by VoiceOver when trying again to load something fails again."
-        )
     }
 }
 
