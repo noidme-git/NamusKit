@@ -9,8 +9,8 @@ import SwiftUI
 ///         ComparisonTable.Item(id: phone.id, title: Text(verbatim: phone.name), image: phone.photo)
 ///     },
 ///     attributes: [
-///         ComparisonTable.Attribute(id: "battery", title: Text("Battery"), values: batteries),
-///         ComparisonTable.Attribute(id: "storage", title: Text("Storage"), values: storage)
+///         ComparisonTable.Attribute(id: "battery", title: Text("Battery"), values: batteries) { Text("\($0) mAh") },
+///         ComparisonTable.Attribute(id: "storage", title: Text("Storage"), values: storage) { Text("\($0) GB") }
 ///     ],
 ///     attributesTitle: Text("Features"),
 ///     highlightedItem: viewedPhone.id
@@ -27,9 +27,9 @@ import SwiftUI
 /// its column's highlight; where the app gives `onRemove`, each thing's column has a button that removes it, and the
 /// app takes it away. An attribute whose values differ among the things shown, a missing value differing from a
 /// present one, is set apart: its values are drawn in the heavier words of the theme's emphasis text role, on no
-/// surface, so the highlight stays the thing's. Values compare as the texts they are, so give equal values alike, as
-/// the same words or the same number in the same format. At the accessibility text sizes the table stacks, as a data
-/// table does, starting with the things, each with its picture, title and remove button.
+/// surface, so the highlight stays the thing's. Values differ where the app's values do, whatever words show them:
+/// two batteries of 5000 mAh are the same however the app words them. At the accessibility text sizes the table
+/// stacks, as a data table does, starting with the things, each with its picture, title and remove button.
 ///
 /// - States: two to four things; a thing highlighted; differences highlighted, or not, as the app chooses; values
 ///   missing; stacked at the accessibility text sizes; things that can be removed.
@@ -43,7 +43,7 @@ import SwiftUI
 ///
 /// Don't use it for a single thing's details: that's a ``FactList``. Keep attribute titles and values to a few words:
 /// below the accessibility sizes the attributes' column doesn't wrap, so a long title makes it wider than a phone,
-/// and a long value makes a wide column. Give a thing's price or rating as words the app formats.
+/// and a long value makes a wide column. Give a price or a rating as the value, in words the app formats.
 ///
 /// - Made of: a ``DataTable``, its columns' pictures and remove buttons included.
 /// - Used by: an app's product comparisons, plan pickers and listings compared side by side.
@@ -72,24 +72,44 @@ public struct ComparisonTable: View {
     }
 
     /// One attribute the things are compared by: a row of the table, its title first, then each thing's value.
+    ///
+    /// The app gives each thing's value as its own, such as a battery's capacity, with the words that show it. The
+    /// comparison tells whether the values differ by the values, never by their words.
     public struct Attribute: Sendable, Identifiable {
         /// The attribute's identity among the table's attributes.
         public var id: String
         /// The attribute's title, such as "Battery".
         public var title: Text
-        /// Each thing's value, by the thing's identity, such as "5000 mAh"; a thing with none shows an empty cell.
-        public var values: [String: Text]
+        /// Each thing's value in the app's words, by the thing's identity; a thing with none shows an empty cell.
+        let values: [String: Text]
+        /// Each thing's value's group, by the thing's identity: things whose values are equal share a group, and no
+        /// others do.
+        let valueGroups: [String: Int]
 
-        /// Creates an attribute.
+        /// Creates an attribute from the app's values, each shown in the words `text` gives it.
+        ///
+        /// ```swift
+        /// ComparisonTable.Attribute(id: "battery", title: Text("Battery"), values: batteries) { Text("\($0) mAh") }
+        /// ```
         ///
         /// - Parameters:
         ///   - id: The attribute's identity among the table's attributes.
         ///   - title: The attribute's title.
-        ///   - values: Each thing's value, by the thing's identity.
-        public init(id: String, title: Text, values: [String: Text]) {
+        ///   - values: Each thing's value, by the thing's identity, such as its battery's capacity: things whose
+        ///     values are equal have the same value for the attribute. A thing with none shows an empty cell.
+        ///   - text: The words that show a value, such as "5000 mAh".
+        public init<Value: Hashable>(id: String, title: Text, values: [String: Value], text: (Value) -> Text) {
             self.id = id
             self.title = title
-            self.values = values
+            self.values = values.mapValues(text)
+            var groups: [Value: Int] = [:]
+            self.valueGroups = values.mapValues { value in
+                if let group = groups[value] {
+                    return group
+                }
+                groups[value] = groups.count
+                return groups.count - 1
+            }
         }
     }
 
@@ -164,29 +184,28 @@ enum ComparisonTableLook {
 
     /// The table's rows: one for each of `attributes`, in order, named by its title, with each of `items`' values in
     /// the things' order, nil where the attribute has none for a thing; where `highlightsDifferences`, an attribute
-    /// whose values ``differ(_:)`` is set apart in the kit's words, "Values differ".
+    /// whose values' groups ``differ(_:)`` among the things shown is set apart in the kit's words, "Values differ".
     static func rows(
         _ attributes: [ComparisonTable.Attribute],
         items: [ComparisonTable.Item],
         highlightsDifferences: Bool
     ) -> [DataTable.Row] {
         attributes.map { attribute in
-            let values = items.map { attribute.values[$0.id] }
+            let differs = highlightsDifferences && differ(items.map { attribute.valueGroups[$0.id] })
             return DataTable.Row(
                 id: attribute.id,
                 header: attribute.title,
-                cells: values,
-                emphasis: highlightsDifferences && differ(values) ? Text(differsWords) : nil
+                cells: items.map { attribute.values[$0.id] },
+                emphasis: differs ? Text(differsWords) : nil
             )
         }
     }
 
-    /// Whether `values`, an attribute's for each thing shown, aren't all the same: a missing value differs from a
-    /// present one. Values compare as the texts they are, so equal values are built alike, as the same words or the
-    /// same number in the same format.
-    static func differ(_ values: [Text?]) -> Bool {
-        guard let first = values.first else { return false }
-        return values.contains { $0 != first }
+    /// Whether `groups`, the groups of an attribute's values for each thing shown, aren't all the same: a missing
+    /// value differs from a present one.
+    static func differ(_ groups: [Int?]) -> Bool {
+        guard let first = groups.first else { return false }
+        return groups.contains { $0 != first }
     }
 
     /// "Values differ": what VoiceOver reads after an attribute whose values differ among the things compared.
@@ -224,12 +243,11 @@ enum ComparisonTableLook {
             },
             attributes: [
                 ComparisonTable.Attribute(id: "battery", title: Text(verbatim: "Battery"), values: [
-                    "Basic": Text(verbatim: "4000 mAh"), "Plus": Text(verbatim: "5000 mAh"),
-                    "Pro": Text(verbatim: "5000 mAh")
-                ]),
+                    "Basic": 4000, "Plus": 5000, "Pro": 5000
+                ]) { Text(verbatim: "\($0) mAh") },
                 ComparisonTable.Attribute(id: "storage", title: Text(verbatim: "Storage"), values: [
-                    "Basic": Text(verbatim: "64 GB"), "Pro": Text(verbatim: "256 GB")
-                ])
+                    "Basic": 64, "Pro": 256
+                ]) { Text(verbatim: "\($0) GB") }
             ],
             attributesTitle: Text(verbatim: "Features"),
             highlightedItem: "Plus"

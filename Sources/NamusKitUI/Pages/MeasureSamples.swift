@@ -94,16 +94,16 @@ extension MeasureSampleView {
     /// only one not set apart as differing.
     static let comparedAttributes = [
         ComparisonTable.Attribute(id: "price", title: Text(verbatim: "Price"), values: [
-            "basic": Text(verbatim: "₹199"), "plus": Text(verbatim: "₹299"), "pro": Text(verbatim: "₹499")
-        ]),
+            "basic": 199, "plus": 299, "pro": 499
+        ]) { Text(verbatim: "₹\($0)") },
         ComparisonTable.Attribute(id: "screens", title: Text(verbatim: "Screens"), values: [
-            "basic": Text(verbatim: "1"), "plus": Text(verbatim: "2"), "pro": Text(verbatim: "4")
-        ]),
+            "basic": 1, "plus": 2, "pro": 4
+        ]) { Text(verbatim: "\($0)") },
         ComparisonTable.Attribute(id: "offline", title: Text(verbatim: "Offline"), values: [
-            "plus": Text(verbatim: "Yes"), "pro": Text(verbatim: "Yes")
-        ]),
+            "plus": true, "pro": true
+        ]) { _ in Text(verbatim: "Yes") },
         ComparisonTable.Attribute(id: "ads", title: Text(verbatim: "Ad-free"), values: [
-            "basic": Text(verbatim: "Yes"), "plus": Text(verbatim: "Yes"), "pro": Text(verbatim: "Yes")
-        ])
+            "basic": true, "plus": true, "pro": true
+        ]) { _ in Text(verbatim: "Yes") }
     ]
 }

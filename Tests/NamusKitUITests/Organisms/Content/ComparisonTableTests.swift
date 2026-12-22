@@ -14,17 +14,17 @@ struct ComparisonTableTests {
     ]
     static let attributes = [
         ComparisonTable.Attribute(id: "battery", title: Text(verbatim: "Battery"), values: [
-            "basic": Text(verbatim: "4000 mAh"), "plus": Text(verbatim: "5000 mAh"), "pro": Text(verbatim: "5000 mAh")
-        ]),
-        ComparisonTable.Attribute(id: "storage", title: Text(verbatim: "Storage"), values: [
-            "pro": Text(verbatim: "256 GB"), "basic": Text(verbatim: "64 GB")
-        ])
+            "basic": 4000, "plus": 5000, "pro": 5000
+        ]) { Text(verbatim: "\($0) mAh") },
+        ComparisonTable.Attribute(id: "storage", title: Text(verbatim: "Storage"), values: ["pro": 256, "basic": 64]) {
+            Text(verbatim: "\($0) GB")
+        }
     ]
     static let attributesTitle = Text(verbatim: "Features")
     /// An attribute every thing has the same value for.
     static let sameEverywhere = ComparisonTable.Attribute(id: "warranty", title: Text(verbatim: "Warranty"), values: [
-        "basic": Text(verbatim: "1 year"), "plus": Text(verbatim: "1 year"), "pro": Text(verbatim: "1 year")
-    ])
+        "basic": "1 year", "plus": "1 year", "pro": "1 year"
+    ]) { Text(verbatim: $0) }
 
     @Test("The attributes' column comes first, in the app's words, then a column for each thing, in the app's order")
     func columns() {
@@ -80,9 +80,9 @@ struct ComparisonTableTests {
         #expect(alone.allSatisfy { $0.emphasis == nil })
         #expect(!ComparisonTableLook.differ([nil, nil, nil]), "no thing has a value: nothing to tell apart")
         #expect(!ComparisonTableLook.differ([]))
-        #expect(ComparisonTableLook.differ([Text(verbatim: "1"), nil]))
-        #expect(ComparisonTableLook.differ([nil, Text(verbatim: "1")]))
-        #expect(!ComparisonTableLook.differ([Text(verbatim: "1"), Text(verbatim: "1")]))
+        #expect(ComparisonTableLook.differ([0, nil]))
+        #expect(ComparisonTableLook.differ([nil, 0]))
+        #expect(!ComparisonTableLook.differ([0, 0]))
     }
 
     @Test("A thing the app highlights is its column; one it doesn't show highlights nothing")
@@ -130,6 +130,26 @@ struct ComparisonTableTests {
         #expect(battery?.value == "Basic: 4000 mAh, Plus: 5000 mAh, highlighted, Pro: 5000 mAh")
         let storage = rows.first { $0.label?.hasPrefix("Features: Storage") == true }
         #expect(storage?.value == "Basic: 64 GB, Pro: 256 GB", "a thing with no value isn't read")
+    }
+
+    /// An app words a value in its catalogue, a number in a phrase, as `Text("\(battery) mAh")`: two such texts of
+    /// one number needn't compare equal, so whether values differ is the app's values' answer, never their words'.
+    @Test("Equal values read as the same, however the app words them; values the app tells apart differ")
+    func sameByValue() {
+        let battery = ComparisonTable.Attribute(id: "battery", title: Text(verbatim: "Battery"), values: [
+            "basic": 5000, "plus": 5000, "pro": 5000
+        ]) { Text("\($0) mAh") }
+        let rows = ComparisonTableLook.rows([battery], items: Self.items, highlightsDifferences: true)
+        #expect(rows[0].emphasis == nil, "every thing's battery is 5000 mAh")
+        let applied = AppliedAccessibilityReading.values(in: Self.table(attributes: [battery]).frame(width: 360))
+        let labels = applied.filter { $0.element == .ignoringParts }.compactMap { AccessibilityWords($0).label }
+        #expect(labels == ["Features: Battery"])
+        let rounded = ComparisonTable.Attribute(id: "rating", title: Text(verbatim: "Rating"), values: [
+            "basic": 4.4, "plus": 4.6
+        ]) { _ in Text(verbatim: "4.5") }
+        let basicAndPlus = Array(Self.items.prefix(2))
+        let roundedRows = ComparisonTableLook.rows([rounded], items: basicAndPlus, highlightsDifferences: true)
+        #expect(roundedRows[0].emphasis != nil, "the app's values differ, though its words for them match")
     }
 
     @Test("Where the app doesn't highlight differences, every attribute reads by its title alone")
@@ -185,8 +205,10 @@ struct ComparisonTableTests {
         let attribute = ComparisonTable.Attribute(
             id: "probe",
             title: ComponentDirection.probe(ComponentDirection.red),
-            values: ["a": ComponentDirection.probe(ComponentDirection.blue)]
-        )
+            values: ["a": 0]
+        ) { _ in
+            ComponentDirection.probe(ComponentDirection.blue)
+        }
         let table = ComparisonTable([item], attributes: [attribute], attributesTitle: Text(verbatim: "F")) { _ in }
             .frame(width: 300)
         try ComponentDirection.expect(
@@ -211,8 +233,8 @@ struct ComparisonTableTests {
             ComparisonTable.Item(id: "b", title: Text(verbatim: sample.name))
         ]
         let attribute = ComparisonTable.Attribute(id: "t", title: Text(verbatim: sample.label), values: [
-            "a": Text(verbatim: sample.label), "b": Text(verbatim: sample.seven)
-        ])
+            "a": sample.label, "b": sample.seven
+        ]) { Text(verbatim: $0) }
         try ComponentScripts.expectInside(
             ComparisonTable(
                 items,
