@@ -75,11 +75,6 @@ extension ConversationModel {
                 changed = true
             case .unchanged, .beforeShown:
                 break
-            case .sameIdentifier:
-                log.warning("""
-                    A second message \(redacted: message.key.id) from another author: the one shown stays, as the \
-                    store keeps it
-                    """)
             }
         }
         for message in added where message.direction == .incoming {
@@ -107,14 +102,11 @@ extension ConversationModel {
         case unchanged
         /// Nowhere: it's older than those shown, and older ones haven't been read yet.
         case beforeShown
-        /// Nowhere: another author's message with its identifier is shown.
-        case sameIdentifier
     }
 
     /// Puts `message` among those shown, in history order, or over its copy.
     private func place(_ message: MessageRecord) -> Placement {
-        if let index = messages.firstIndex(where: { $0.key.id == message.key.id }) {
-            guard messages[index].key == message.key else { return .sameIdentifier }
+        if let index = messages.firstIndex(where: { $0.key == message.key }) {
             guard messages[index] != message else { return .unchanged }
             messages[index] = message
             return .replaced

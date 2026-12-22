@@ -91,19 +91,6 @@ struct ConversationModelFollowingTests {
         #expect(await eventually { model.shownIDs == [id("late"), id("only")] })
     }
 
-    @Test("Another author's message with a shown message's identifier doesn't replace it")
-    func sameIdentifierOtherAuthor() async {
-        let service = ScriptedConversationService(messages: [
-            incoming("Asha's", id: "same", from: asha, at: 1, isRead: true)
-        ])
-        let model = makeModel(service, conversation: chat.id)
-        await model.start()
-        await service.publish(.messagesSaved([incoming("Impostor", id: "same", from: ravi, at: 2)]))
-        await service.deliver(incoming("Marker", id: "marker", at: 3))
-        #expect(await eventually { model.shownIDs.last == id("marker") })
-        #expect(model.item("same")?.text == "Asha's")
-    }
-
     @Test("A new reply to a message beyond those shown shows its quote once it's looked up")
     func newReplyQuote() async {
         let older = incoming("Way back", id: "older", at: -5_000, isRead: true)

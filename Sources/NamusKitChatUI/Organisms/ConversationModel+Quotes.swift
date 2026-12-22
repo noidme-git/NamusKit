@@ -86,9 +86,8 @@ extension ConversationModel {
         switch result {
         case .success(let found):
             for message in found where ids.contains(message.key.id) && message.key.conversationID == conversationID {
-                if quotedMessages[message.key.id] == nil {
-                    quotedMessages[message.key.id] = message
-                }
+                if let kept = quotedMessages[message.key.id], kept.comesBefore(message) { continue }
+                quotedMessages[message.key.id] = message
             }
             let changed = layHeldChanges(overQuotes: ids)
             let missing = ids.filter { quotedMessages[$0] == nil && shownMessage(withID: $0) == nil }
@@ -104,22 +103,22 @@ extension ConversationModel {
         releaseHeldChangesOnceRead()
     }
 
-    /// Lays what changed while the messages with `ids` were looked up over the copies found: a removed one goes, and
-    /// one saved since shows at its latest, found or not.
+    /// Lays what changed while the messages with `ids` were looked up over the copies found: a removed one goes, one
+    /// saved since shows at its latest, and one that arrived since shows as it came when it's the first in history.
     ///
     /// - Returns: How many of them changed.
     private func layHeldChanges(overQuotes ids: Set<MessageRecord.ID>) -> Int {
         var changed = 0
         for id in ids {
-            if heldChanges.isRemoved(id) {
-                if quotedMessages.removeValue(forKey: id) != nil {
-                    changed += 1
-                }
-                continue
+            var quoted = quotedMessages[id]
+            if let found = quoted {
+                quoted = heldChanges.isRemoved(found.key) ? nil : heldChanges.latest(found.key) ?? found
             }
-            guard let latest = heldChanges.latest(id), latest != quotedMessages[id] else { continue }
-            if let found = quotedMessages[id], found.key != latest.key { continue }
-            quotedMessages[id] = latest
+            if let arrived = heldChanges.first(withID: id), quoted.map({ arrived.comesBefore($0) }) ?? true {
+                quoted = arrived
+            }
+            guard quoted != quotedMessages[id] else { continue }
+            quotedMessages[id] = quoted
             changed += 1
         }
         return changed

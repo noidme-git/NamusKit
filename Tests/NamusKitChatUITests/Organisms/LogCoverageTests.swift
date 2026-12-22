@@ -158,8 +158,8 @@ extension LogCoverageTests {
         await model.start()
         await service.save(chat)
         await service.deliver(zebraIncoming("c", at: 970))
-        let impostor = incoming("zebra impostor", id: "zebra-a", from: ravi, at: 980)
-        await service.publish(.messagesSaved([impostor]))
+        let ravis = incoming("zebra ravi's", id: "zebra-a", from: ravi, at: 980)
+        await service.publish(.messagesSaved([ravis]))
         model.startReply(to: zkey("a"))
         await service.publish(.messagesRemoved([zkey("a")]))
         #expect(await eventually { model.composerMode == .newMessage })
@@ -176,7 +176,6 @@ extension LogCoverageTests {
 
         expectEntry(.debug, "The conversation changed: a request false")
         expectEntry(.debug, "Showed 1 saved messages: 1 new, a change true")
-        expectEntry(.warning, "A second message \(token(zid("a"))) from another author: the one shown stays")
         expectEntry(.notice, "The message the composer was about was removed: the reply or edit ends")
         expectEntry(.debug, "Took 1 removed messages out of the timeline")
         expectEntry(.notice, "The message being edited was deleted: the edit ends")

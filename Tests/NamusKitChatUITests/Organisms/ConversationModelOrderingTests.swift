@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitChatUI
+import NamusKitUI
 import Testing
 
 /// Messages sent at the same moment show in the order the store keeps them, once each: a page that holds a message
@@ -66,5 +67,81 @@ struct ConversationModelOrderingTests {
         await model.loadOlderMessages()
         #expect(model.shownIDs == [id("m0"), id("m1"), id("m2")])
         #expect(model.item("m1")?.text == "Edited")
+    }
+
+    // MARK: Two authors, one identifier
+
+    @Test("Two authors who use one identifier both show, each changed and removed by its own key")
+    func twoAuthorsWithOneIDBothShow() async {
+        let ashas = incoming("Asha's", id: "same", from: asha, in: team.id, at: 1, isRead: true)
+        let service = ScriptedConversationService(conversation: team, messages: [ashas])
+        let model = makeModel(service, conversation: team.id)
+        await model.start()
+        let ravis = incoming("Ravi's", id: "same", from: ravi, in: team.id, at: 2, isRead: true)
+        await service.deliver(ravis)
+        #expect(await eventually { model.shownKeys == [ashas.key, ravis.key] })
+        var edited = ravis
+        edited.body.text = "Ravi's, edited"
+        await service.deliver(edited)
+        #expect(await eventually { model.timeline.messageItems.map(\.text) == ["Asha's", "Ravi's, edited"] })
+        await model.remove(ravis.key)
+        #expect(await service.calls.contains(.removeMessage(ravis.key)))
+        #expect(await eventually { model.shownKeys == [ashas.key] })
+    }
+
+    @Test("Replying to the second of two authors' messages with one identifier, the composer quotes that one")
+    func composerFollowsItsMessagesKey() async {
+        let ashas = incoming("Asha's", id: "same", from: asha, in: team.id, at: 1, isRead: true)
+        let ravis = incoming("Ravi's", id: "same", from: ravi, in: team.id, at: 2, isRead: true)
+        let service = ScriptedConversationService(conversation: team, messages: [ashas, ravis])
+        let model = makeModel(service, conversation: team.id)
+        await model.start()
+        model.startReply(to: ravis.key)
+        var edited = ravis
+        edited.body.text = "Ravi's, edited"
+        edited.isEdited = true
+        await service.deliver(edited)
+        let quote = QuoteSummary(edited, author: ravi.author)
+        #expect(await eventually { model.composerMode == .reply(ravis.key, quote: quote) })
+    }
+
+    @Test("A page that holds two authors' messages with one identifier shows both")
+    func pageWithTwoAuthorsOfOneIDShowsBoth() async {
+        let messages = [
+            incoming("Asha's", id: "same", from: asha, in: team.id, at: 1, isRead: true),
+            incoming("Ravi's", id: "same", from: ravi, in: team.id, at: 2, isRead: true)
+        ]
+        let service = ScriptedConversationService(conversation: team, messages: messages)
+        let model = makeModel(service, conversation: team.id)
+        await model.start()
+        #expect(model.shownKeys == messages.map(\.key))
+    }
+
+    @Test("A reply quotes the first in history of two authors' messages with the identifier it names")
+    func replyQuotesTheFirstOfOneID() async {
+        let ashas = incoming("Asha's", id: "same", from: asha, in: team.id, at: 1, isRead: true)
+        let ravis = incoming("Ravi's", id: "same", from: ravi, in: team.id, at: 2, isRead: true)
+        let reply = outgoing("Re", id: "r", in: team, at: 3, inReplyTo: id("same"))
+        let service = ScriptedConversationService(conversation: team, messages: [ashas, ravis, reply])
+        let model = makeModel(service, conversation: team.id)
+        await model.start()
+        #expect(model.item("r")?.inReplyTo == ashas.key)
+        #expect(model.item("r")?.quote == QuoteSummary(ashas, author: asha.author))
+    }
+
+    @Test("A later message with the identifier a reply names doesn't take the quote of the message looked up for it")
+    func laterMessageWithAQuotedIDLeavesTheQuote() async {
+        let ashas = incoming("Asha's", id: "same", from: asha, in: team.id, at: 1, isRead: true)
+        let between = incoming("Between", id: "between", from: asha, in: team.id, at: 2, isRead: true)
+        let reply = outgoing("Re", id: "r", in: team, at: 3, inReplyTo: id("same"))
+        let service = ScriptedConversationService(conversation: team, messages: [ashas, between, reply])
+        let model = makeModel(service, conversation: team.id, pageSize: 1)
+        await model.start()
+        #expect(await eventually { model.item("r")?.quote == QuoteSummary(ashas, author: asha.author) })
+        let ravis = incoming("Ravi's", id: "same", from: ravi, in: team.id, at: 4, isRead: true)
+        await service.deliver(ravis)
+        #expect(await eventually { model.shownKeys == [reply.key, ravis.key] })
+        #expect(model.item("r")?.inReplyTo == ashas.key)
+        #expect(model.item("r")?.quote == QuoteSummary(ashas, author: asha.author))
     }
 }

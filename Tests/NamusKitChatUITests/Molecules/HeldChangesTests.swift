@@ -27,18 +27,39 @@ struct HeldChangesTests {
         held.save(page[0])
         held.save(page[1])
         held.remove([key("p1")])
-        #expect(!held.isRemoved(id("p0")))
-        #expect(held.latest(id("p0")) == page[0])
-        #expect(held.isRemoved(id("p1")))
-        #expect(held.latest(id("p1")) == nil)
+        #expect(!held.isRemoved(key("p0")))
+        #expect(held.latest(key("p0")) == page[0])
+        #expect(held.isRemoved(key("p1")))
+        #expect(held.latest(key("p1")) == nil)
         #expect(held.applied(to: page, excluding: [], reachesStart: false).map(\.key.id) == [id("p0"), id("p2")])
     }
 
     @Test("Another author's message with a read message's identifier doesn't replace it")
     func otherAuthor() {
         var held = HeldChanges()
-        held.save(incoming("Impostor", id: "p1", from: ravi, at: 110))
+        held.save(incoming("Ravi's", id: "p1", from: ravi, at: 110))
         #expect(held.applied(to: page[1]) == page[1])
+    }
+
+    @Test("Changes name one author's message: another's with its identifier stays as read, and arrives beside it")
+    func otherAuthorsKeepTheirOwn() {
+        var held = HeldChanges()
+        held.remove([key("p1", from: ravi)])
+        held.save(incoming("Ravi's", id: "p2", from: ravi, at: 125))
+        let result = held.applied(to: page, excluding: [], reachesStart: false)
+        #expect(result.map(\.key) == [page[0].key, page[1].key, page[2].key, key("p2", from: ravi)])
+        #expect(!held.isRemoved(key("p1")))
+        #expect(held.latest(key("p2")) == nil)
+    }
+
+    @Test("Of the messages saved with one identifier, the first in history is the one a reply quotes")
+    func firstWithAnIdentifier() {
+        var held = HeldChanges()
+        held.save(incoming("Ravi's", id: "same", from: ravi, at: 120))
+        held.save(incoming("Asha's", id: "same", from: asha, at: 110))
+        held.save(incoming("Other", id: "other", at: 100))
+        #expect(held.first(withID: id("same"))?.key == key("same", from: asha))
+        #expect(held.first(withID: id("none")) == nil)
     }
 
     @Test("A message that arrived during the read shows in its place when the page's dates hold it")
@@ -63,7 +84,7 @@ struct HeldChangesTests {
     func shownStaysOut() {
         var held = HeldChanges()
         held.save(incoming("Shown", id: "shown", at: 115))
-        #expect(held.applied(to: page, excluding: [id("shown")], reachesStart: false).count == page.count)
+        #expect(held.applied(to: page, excluding: [key("shown")], reachesStart: false).count == page.count)
     }
 
     @Test("A message the page holds that's shown already is left out, even when it changed during the read")
@@ -72,7 +93,7 @@ struct HeldChangesTests {
         var edited = page[1]
         edited.body.text = "Edited"
         held.save(edited)
-        let result = held.applied(to: page, excluding: [id("p1")], reachesStart: false)
+        let result = held.applied(to: page, excluding: [key("p1")], reachesStart: false)
         #expect(result.map(\.key.id) == [id("p0"), id("p2")])
     }
 

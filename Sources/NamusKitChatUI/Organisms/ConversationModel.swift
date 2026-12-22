@@ -118,9 +118,9 @@ public final class ConversationModel {
 
     // MARK: State behind the timeline
 
-    /// The messages shown, oldest first, at most one with each identifier.
+    /// The messages shown, oldest first, each once by its key: two authors' messages with one identifier both show.
     @ObservationIgnored var messages: [MessageRecord] = []
-    /// Messages replies quote that are older than those shown, by identifier.
+    /// Messages replies quote that are older than those shown, by identifier: the first in history of those found.
     @ObservationIgnored var quotedMessages: [MessageRecord.ID: MessageRecord] = [:]
     /// Quoted messages being looked up now: their replies show no quote yet.
     @ObservationIgnored var pendingQuotes: Set<MessageRecord.ID> = []
@@ -313,16 +313,15 @@ public final class ConversationModel {
         messages.first { $0.key == key }
     }
 
-    /// The message shown with identifier `id`, whoever wrote it, or nil: what a reply naming `id` quotes.
+    /// The first message shown with identifier `id`, whoever wrote it, or nil: what a reply naming `id` quotes.
     func shownMessage(withID id: MessageRecord.ID) -> MessageRecord? {
         messages.first { $0.key.id == id }
     }
 
-    /// `page` with each identifier once, the first copy kept, as the store keeps the first a second author's copy
-    /// doesn't replace.
+    /// `page` with each message of the conversation once, by its key, the first copy kept.
     func deduplicated(_ page: [MessageRecord]) -> [MessageRecord] {
-        var seen: Set<MessageRecord.ID> = []
-        return page.filter { $0.key.conversationID == conversationID && seen.insert($0.key.id).inserted }
+        var seen: Set<MessageRecord.Key> = []
+        return page.filter { $0.key.conversationID == conversationID && seen.insert($0.key).inserted }
     }
 
     /// Keeps a failure for the screen to show.

@@ -75,7 +75,7 @@ extension ConversationModel {
             let placed = moveShownMessages(into: read)
             // Changes that came while the page and its quotes were read are newer than the copies read.
             let held = heldChanges.count
-            let older = heldChanges.applied(to: placed, excluding: Set(messages.map(\.key.id)), reachesStart: !hasMore)
+            let older = heldChanges.applied(to: placed, excluding: Set(messages.map(\.key)), reachesStart: !hasMore)
             messages.insert(contentsOf: older, at: messages.startIndex)
             hasOlderMessages = hasMore
             isLoadingOlderMessages = false
@@ -110,16 +110,16 @@ extension ConversationModel {
     ///
     /// - Returns: The page, with the copies shown in place of those read.
     private func moveShownMessages(into page: [MessageRecord]) -> [MessageRecord] {
-        let pageIDs = Set(page.map(\.key.id))
-        var moved: [MessageRecord.ID: MessageRecord] = [:]
+        let pageKeys = Set(page.map(\.key))
+        var moved: [MessageRecord.Key: MessageRecord] = [:]
         messages.removeAll { message in
-            guard pageIDs.contains(message.key.id) else { return false }
-            moved[message.key.id] = message
+            guard pageKeys.contains(message.key) else { return false }
+            moved[message.key] = message
             return true
         }
         guard !moved.isEmpty else { return page }
         log.debug("Moved \(moved.count) messages shown out of the store's order to their place in the page read")
-        return page.map { moved[$0.key.id] ?? $0 }
+        return page.map { moved[$0.key] ?? $0 }
     }
 
     // MARK: Read marks
