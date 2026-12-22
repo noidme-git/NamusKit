@@ -105,6 +105,22 @@ extension VariantPickerTests {
         #expect(try drawn(isStruck: true) != drawn(isStruck: false))
     }
 
+    /// Only the price line was drawn struck, on its own: a chip that stopped striking its price while out of stock, its
+    /// name still struck, passed every test.
+    @Test("Out of stock, a chip strikes its price through with its name")
+    func chipStrikesPrice() throws {
+        let option = FilterFacet.Option(id: "512", title: Text(verbatim: "512 GB"))
+        let price = OptionPrice(price: Self.rupees(99_900), originalPrice: nil)
+        func drawn(_ view: some View) throws -> Pixels {
+            try ComponentDirection.draw(view, in: .solid, direction: .leftToRight)
+        }
+        let chip = try drawn(
+            ChipGroupOptionLabel(option: option, isUnavailable: true, unavailableWords: nil, price: price)
+        )
+        #expect(try chip == drawn(StruckOptionWords(option: option, price: price, isPriceStruck: true)))
+        #expect(try chip != drawn(StruckOptionWords(option: option, price: price, isPriceStruck: false)))
+    }
+
     @Test(
         "Priced chips and tiles draw whole from the leading edge, in every theme and either direction",
         arguments: Theme.Family.allCases, ComponentDirection.directions
@@ -131,5 +147,34 @@ extension VariantPickerTests {
             textSize: textSize,
             width: ComponentScripts.narrowWidth
         )
+    }
+
+    @Test(
+        "Priced tiles, one with its discount badge, stay inside a narrow screen",
+        arguments: ScriptRenderingTests.textSizes
+    )
+    func tilePricesLargest(textSize: DynamicTypeSize) throws {
+        try ComponentScripts.expectInside(
+            VariantPicker([Self.finish], selection: .constant(["finish": "blue"])).swatchStyle(.tile),
+            textSize: textSize,
+            width: ComponentScripts.narrowWidth
+        )
+    }
+}
+
+/// An out-of-stock option's words as its chip should draw them: its name struck through, over its price, struck or
+/// not, the theme's least space apart.
+private struct StruckOptionWords: View {
+    let option: FilterFacet.Option
+    let price: OptionPrice
+    let isPriceStruck: Bool
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
+            ChipGroupLook.title(of: option, isUnavailable: true, unavailableWords: nil)
+            OptionPriceLine(price, isStruck: isPriceStruck)
+        }
     }
 }
