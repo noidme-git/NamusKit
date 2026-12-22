@@ -28,6 +28,12 @@ extension SafetyAlert.RetryPolicy {
     }
 }
 
+/// A file in the form the kit keeps its state in, version 1, whose content is `text` and not what was kept: a damaged
+/// file, which the kit forgets.
+func damagedFile(_ text: String) -> Data {
+    Data([1]) + Data(text.utf8)
+}
+
 extension AlertPolicy {
     /// No location updates, and retries without jitter, so the only timers are the ones a test is about.
     static let testing = AlertPolicy(locationUpdateInterval: nil, retry: .exact)

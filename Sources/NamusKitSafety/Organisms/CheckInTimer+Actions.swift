@@ -11,12 +11,12 @@ extension CheckInTimer {
     /// - Throws: ``SafetyError/noRecipients`` when there's no one to tell, ``SafetyError/invalidDuration`` or
     ///   ``SafetyError/invalidSchedule`` for a plan that can't run, and ``SafetyError/alreadyEscalated`` while a missed
     ///   check-in is open: check in first. ``SafetyError/storeUnavailable`` while the check-ins kept from before
-    ///   can't be read yet.
+    ///   can't be read yet, and ``SafetyError/storeFromNewerVersion`` while a newer version of the kit kept them.
     public func start(_ plan: Plan, alerting recipients: [Recipient]) throws(SafetyError) {
         reload()
-        guard !isWaitingForStore else {
+        if let unreadableStore {
             log.warning("Didn't start check-ins: the ones kept from before can't be read yet")
-            throw .storeUnavailable
+            throw unreadableStore
         }
         if case .escalated = phase {
             log.warning("Didn't start check-ins: a missed check-in is open")
@@ -87,17 +87,18 @@ extension CheckInTimer {
     /// next one waiting falls due that much later.
     ///
     /// - Throws: ``SafetyError/invalidDuration`` when `duration` isn't positive, ``SafetyError/notRunning`` while no
-    ///   check-ins are running, ``SafetyError/alreadyEscalated`` once the missed check-in has gone, and
-    ///   ``SafetyError/storeUnavailable`` while the check-ins kept from before can't be read yet.
+    ///   check-ins are running, ``SafetyError/alreadyEscalated`` once the missed check-in has gone,
+    ///   ``SafetyError/storeUnavailable`` while the check-ins kept from before can't be read yet, and
+    ///   ``SafetyError/storeFromNewerVersion`` while a newer version of the kit kept them.
     public func snooze(for duration: Duration) throws(SafetyError) {
         guard duration > .zero else {
             log.warning("Didn't snooze the check-in: the time isn't positive")
             throw .invalidDuration
         }
         reload()
-        guard !isWaitingForStore else {
+        if let unreadableStore {
             log.warning("Didn't snooze: the check-ins kept from before can't be read yet")
-            throw .storeUnavailable
+            throw unreadableStore
         }
         switch phase {
         case .idle:

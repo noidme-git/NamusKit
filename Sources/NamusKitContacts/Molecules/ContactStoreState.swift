@@ -14,9 +14,15 @@ struct ContactStoreState: Sendable, Hashable {
     /// The pending requests, newest first, at most one with each person.
     var requests: [ContactRequest] = []
 
-    /// The messages already applied, each until a copy of it would be refused as expired anyway, so a copy delivered
-    /// again changes nothing.
-    var handled: [MessageKey: Date] = [:]
+    /// The newest request applied from each person, until a copy of it would be refused as expired anyway: a copy of
+    /// it, or a request they dated earlier, changes nothing. One for each person, so one sender's requests can't push
+    /// out what's remembered of anyone else's.
+    var handledRequests: [Fingerprint: HandledRequest] = [:]
+
+    /// The acceptances applied of requests this store sent, each until a copy of it would be refused as expired
+    /// anyway, so a copy delivered again changes nothing. Only acceptances of requests in ``sent`` are remembered, so
+    /// made-up ones can't fill it.
+    var handledAcceptances: [MessageKey: Date] = [:]
 
     /// The requests this store sent, each until an acceptance of it would be refused as expired anyway, so only an
     /// acceptance of one of them, still unanswered, can make a contact.
@@ -34,6 +40,14 @@ struct ContactStoreState: Sendable, Hashable {
         let kind: MessageContent.Kind
         /// The request it asks, or answers.
         let requestID: UUID
+    }
+
+    /// The newest request applied from one person.
+    struct HandledRequest: Sendable, Hashable {
+        /// Its identifier.
+        var requestID: UUID
+        /// When a copy of it would be refused as expired anyway: a lifetime after it was made.
+        var forgetDate: Date
     }
 
     /// What the store remembers of a request it sent.
@@ -55,16 +69,33 @@ struct ContactStoreState: Sendable, Hashable {
         blocked.contains(id)
     }
 
-    /// Whether a copy of `message` was applied already.
-    func hasHandled(_ message: MessageContent) -> Bool {
-        handled[message.key] != nil
+    /// Whether `message` is old news: a copy of an acceptance applied already, or a copy of the newest request applied
+    /// from its sender, or a request they dated earlier.
+    func hasHandled(_ message: MessageContent, limits: ContactStore.Limits) -> Bool {
+        switch message.kind {
+        case .request:
+            guard let newest = handledRequests[message.sender.fingerprint] else { return false }
+            return newest.requestID == message.requestID
+                || message.date.addingTimeInterval(limits.lifetime) < newest.forgetDate
+        case .acceptance:
+            return handledAcceptances[message.key] != nil
+        }
     }
 
     /// Notes that `message` was applied, until a copy of it would be refused as expired anyway: a lifetime after it
     /// was made. Messages dated further ahead than the clock skew are refused, so no entry outlives a lifetime and the
-    /// skew from now.
+    /// skew from now. A request takes the place of an earlier one from the same person; one dated earlier than theirs
+    /// remembered changes nothing.
     mutating func noteHandled(_ message: MessageContent, limits: ContactStore.Limits) {
-        handled[message.key] = message.date.addingTimeInterval(limits.lifetime)
+        let forgetDate = message.date.addingTimeInterval(limits.lifetime)
+        switch message.kind {
+        case .request:
+            let person = message.sender.fingerprint
+            if let newest = handledRequests[person], newest.forgetDate > forgetDate { return }
+            handledRequests[person] = HandledRequest(requestID: message.requestID, forgetDate: forgetDate)
+        case .acceptance:
+            handledAcceptances[message.key] = forgetDate
+        }
     }
 
     /// Notes that you sent `request`.
@@ -133,19 +164,13 @@ struct ContactStoreState: Sendable, Hashable {
             end(request)
         }
         let maximum = limits.maximumRememberedMessages
-        handled = handled.filter { now < $0.value }
-        if handled.count > maximum {
-            let kept = handled.sorted { $0.value > $1.value }.prefix(maximum)
-            handled = Dictionary(uniqueKeysWithValues: kept.map { ($0.key, $0.value) })
-        }
+        handledRequests = handledRequests.filter { now < $0.value.forgetDate }.keepingLatest(maximum, by: \.forgetDate)
+        handledAcceptances = handledAcceptances.filter { now < $0.value }.keepingLatest(maximum, by: \.self)
         // An acceptance can be made up to two lifetimes after a request (one in transit, one waiting), dated up to the
         // clock skew ahead, and is read up to a lifetime after that.
         let sentLifetime = 3 * limits.lifetime + limits.clockSkew
         sent = sent.filter { now < $0.value.messageDate.addingTimeInterval(sentLifetime) }
-        if sent.count > maximum {
-            let kept = sent.sorted { $0.value.messageDate > $1.value.messageDate }.prefix(maximum)
-            sent = Dictionary(uniqueKeysWithValues: kept.map { ($0.key, $0.value) })
-        }
+            .keepingLatest(maximum, by: \.messageDate)
         profileDates = profileDates.filter { contacts[$0.key] != nil }
         return self != before
     }
@@ -159,6 +184,15 @@ struct ContactStoreState: Sendable, Hashable {
             blockedIDs: blocked,
             nextExpirationDate: requests.map { $0.date.addingTimeInterval(limits.lifetime) }.min()
         )
+    }
+}
+
+extension Dictionary {
+    /// The `maximum` entries with the latest dates, all of them when there are no more than that.
+    fileprivate func keepingLatest(_ maximum: Int, by date: (Value) -> Date) -> Self {
+        guard count > maximum else { return self }
+        let kept = sorted { date($0.value) > date($1.value) }.prefix(maximum)
+        return Dictionary(uniqueKeysWithValues: kept.map { ($0.key, $0.value) })
     }
 }
 

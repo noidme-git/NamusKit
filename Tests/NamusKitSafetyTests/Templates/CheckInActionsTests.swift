@@ -37,8 +37,21 @@ struct CheckInActionsTests {
         with actions: CheckInActions,
         escalations: (any EscalationScheduler)? = nil
     ) async -> CheckInTimer {
+        let timer = makeUnregisteredTimer(with: actions, escalations: escalations)
+        var registry = Registry()
+        actions.register(into: &registry, for: timer)
+        await setUpNotifier(with: registry)
+        return timer
+    }
+
+    /// A timer whose prompts, under `path`, carry `actions`' buttons, which nothing answers yet.
+    func makeUnregisteredTimer(
+        with actions: CheckInActions,
+        path: String = "check-ins",
+        escalations: (any EscalationScheduler)? = nil
+    ) -> CheckInTimer {
         let clock = clock
-        let timer = CheckInTimer(
+        return CheckInTimer(
             sender: sender,
             locator: Locator(source: source, clock: clock, now: { clock.date }),
             prompts: actions.prompts(
@@ -47,15 +60,28 @@ struct CheckInActionsTests {
                 warning: NotificationContent(title: "Check in now")
             ),
             escalations: escalations,
+            path: path,
             clock: clock,
             now: { clock.date },
             calendar: CheckInPlanTests.utc
         )
-        var registry = Registry()
-        actions.register(into: &registry, for: timer)
+    }
+
+    /// Gives the notifier the categories and handlers in `registry`, as an app does as it starts.
+    func setUpNotifier(with registry: Registry) async {
         await notifier.setCategories(registry.entries(of: NotificationCategory.self))
         notifier.setHandlers(registry.entries(of: NotificationHandler.self))
-        return timer
+    }
+
+    /// Starts `timers` hourly, and lets their first check-in fall due.
+    func startAndFallDue(_ timers: CheckInTimer...) async throws {
+        for timer in timers {
+            try timer.start(CheckInTimerTests.hourly, alerting: [.sam])
+        }
+        #expect(await eventually { scheduler.pending.count == 2 * timers.count })
+        await clock.waitForSleepers(count: timers.count)
+        clock.advance(by: .seconds(3600))
+        #expect(await eventually { timers.allSatisfy { $0.state == .due(since: at(3600), escalatesAt: at(4200)) } })
     }
 
     func at(_ seconds: Double) -> Date {
@@ -181,6 +207,41 @@ struct CheckInActionsTests {
 
         expectEntry(.info, "The person opened a check-in prompt")
         expectEntry(.debug, "Ignored a check-in prompt's event: it isn't one of its buttons")
+        expectNothingPersonal()
+    }
+
+    @Test func eachButtonGoesToTheTimerWhosePromptItsOn() async throws {
+        let actions = CheckInActions(checkInTitle: "I'm safe", snoozeTitle: "Later", log: log)
+        let walk = makeUnregisteredTimer(with: actions, path: "walk")
+        let daily = makeUnregisteredTimer(with: actions, path: "daily")
+        var registry = Registry()
+        actions.register(into: &registry, for: walk, daily)
+        await setUpNotifier(with: registry)
+        try await startAndFallDue(walk, daily)
+
+        #expect(scheduler.deliver("safety.walk.due"))
+        #expect(await scheduler.chooseAction(CheckInActions.checkInActionID, on: "safety.walk.due"))
+        #expect(walk.state == .waiting(due: at(3600 + 3600)))
+        #expect(daily.state == .due(since: at(3600), escalatesAt: at(4200)))
+
+        #expect(scheduler.deliver("safety.daily.due"))
+        #expect(await scheduler.chooseAction(CheckInActions.snoozeActionID, on: "safety.daily.due"))
+        #expect(daily.state == .waiting(due: at(3600 + 600)))
+        #expect(walk.state == .waiting(due: at(3600 + 3600)))
+    }
+
+    @Test func aButtonOnThePromptOfATimerTheActionsDontAnswerForChangesNoTimer() async throws {
+        let actions = CheckInActions(checkInTitle: "I'm safe", snoozeTitle: "Later", log: log)
+        let daily = await makeTimer(with: actions)
+        // The walk's prompts carry the same buttons, but the actions answer only for the daily timer.
+        let walk = makeUnregisteredTimer(with: actions, path: "walk")
+        try await startAndFallDue(daily, walk)
+
+        #expect(scheduler.deliver("safety.walk.due"))
+        #expect(await scheduler.chooseAction(CheckInActions.checkInActionID, on: "safety.walk.due"))
+        #expect(daily.state == .due(since: at(3600), escalatesAt: at(4200)))
+        #expect(walk.state == .due(since: at(3600), escalatesAt: at(4200)))
+        expectEntry(.warning, "Ignored a button on a prompt of a timer the actions don't answer for")
         expectNothingPersonal()
     }
 

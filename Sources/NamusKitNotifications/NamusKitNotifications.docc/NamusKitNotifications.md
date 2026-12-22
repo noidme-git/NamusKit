@@ -164,7 +164,7 @@ func application(_ application: UIApplication, didRegisterForRemoteNotifications
 ```swift
 notifier.register(into: &registry)   // first: takes everything off the lock screen, and holds back new ones
 mutes.register(into: &registry)
-push.register(into: &registry, timeLimit: .seconds(5))   // asks the server to forget the token
+push.register(into: &registry)       // asks the server to forget the token, waiting up to 10 seconds
 ```
 
 ### Test without the system

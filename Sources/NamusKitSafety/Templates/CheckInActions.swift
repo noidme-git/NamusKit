@@ -5,7 +5,9 @@ import NamusKitNotifications
 /// ``CheckInTimer``, so the person can check in from the lock screen once they've unlocked.
 ///
 /// Give the timer prompts made with ``prompts(reminders:due:warning:warningLead:)``, which carry the buttons' category,
-/// and add the category and its handler to the app's registry before the notifier is set up:
+/// and add the category and its handler to the app's registry before the notifier is set up. One set of actions
+/// answers for every timer it's registered for, each with a path of its own: each button goes to the timer whose
+/// prompt it's on.
 ///
 /// ```swift
 /// let actions = CheckInActions(checkInTitle: "I'm safe", snoozeTitle: "In 10 minutes", log: log) { prompt in
@@ -18,7 +20,7 @@ import NamusKitNotifications
 ///     escalations: serverEscalations,
 ///     store: safetyFiles
 /// )
-/// actions.register(into: &registry, for: checkIns)
+/// actions.register(into: &registry, for: checkIns)   // or for: walkHome, daily
 ///
 /// await notifier.setCategories(registry.entries(of: NotificationCategory.self))
 /// notifier.setHandlers(registry.entries(of: NotificationHandler.self))
@@ -104,21 +106,27 @@ public struct CheckInActions: Sendable {
         return CheckInTimer.Prompts(reminders: reminders, due: due, warning: warning, warningLead: warningLead)
     }
 
-    /// Adds the category, and a handler that answers its buttons through `timer`, to the app's registry.
-    public func register(into registry: inout Registry, for timer: CheckInTimer) {
+    /// Adds the category, and a handler that answers its buttons, to the app's registry: each button goes to the one
+    /// of `timers` whose prompt it's on, and a button on any other prompt in the category changes nothing.
+    ///
+    /// Pass every timer whose prompts carry these actions' category, in one call: the registry keeps one handler for a
+    /// category, so a later call for the same category takes the place of this one.
+    public func register(into registry: inout Registry, for timers: CheckInTimer...) {
         registry.add(category)
         registry.add(NotificationHandler(category: categoryID) { [self] event in
-            await handle(event, with: timer)
+            await handle(event, with: timers)
         })
     }
 
-    private func handle(_ event: NotificationEvent, with timer: CheckInTimer) async {
+    private func handle(_ event: NotificationEvent, with timers: [CheckInTimer]) async {
         switch event {
-        case .action(Self.checkInActionID, _, _):
+        case .action(Self.checkInActionID, let prompt, _):
+            guard let timer = await timer(showing: prompt, among: timers) else { return }
             log.info("The person checked in from a prompt")
             await timer.checkIn()
             await timer.waitForHandOff()
-        case .action(Self.snoozeActionID, _, _):
+        case .action(Self.snoozeActionID, let prompt, _):
+            guard let timer = await timer(showing: prompt, among: timers) else { return }
             do {
                 try await timer.snooze(for: snoozeDuration)
                 log.info("The person snoozed a check-in from a prompt")
@@ -132,5 +140,15 @@ public struct CheckInActions: Sendable {
         case .action, .dismissed, .settingsRequested:
             log.debug("Ignored a check-in prompt's event: it isn't one of its buttons")
         }
+    }
+
+    /// The one of `timers` whose prompt `prompt` is, or nil when it's none of theirs.
+    @MainActor
+    private func timer(showing prompt: DeliveredNotification, among timers: [CheckInTimer]) -> CheckInTimer? {
+        guard let timer = timers.first(where: { $0.isPrompt(prompt) }) else {
+            log.warning("Ignored a button on a prompt of a timer the actions don't answer for")
+            return nil
+        }
+        return timer
     }
 }

@@ -3,8 +3,9 @@ import NamusKitWire
 
 /// How an app's invite links look: its scheme, host and path, with the invite in unpadded base64url after the `#`.
 ///
-/// The invite rides in the fragment, which browsers never send to servers, so a web page at an `https` link's address
-/// doesn't see the invites opened through it. Use the app's own scheme, or an `https` universal link:
+/// The invite rides in the fragment, which browsers never send to servers. Scripts on the page an `https` link opens
+/// can still read it, and an invite is a pass anyone holding it can use, so a web page at the links' address must load
+/// no script from anyone else, such as analytics or ads. Use the app's own scheme, or an `https` universal link:
 ///
 /// ```swift
 /// let links = InviteLinkFormat(scheme: "https", host: "example.com", path: "/invite")

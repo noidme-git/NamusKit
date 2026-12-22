@@ -23,12 +23,15 @@ says what happened, never words, so the sender writes it in the app's voice and 
   the app's other notifications. The check-in timer uses it to prompt the person ahead of time, and
   ``CheckInActions`` puts "I'm safe" and "Snooze" buttons on those prompts.
 
-Each alert goes to each recipient one at a time, in order, and is tried again with a growing wait until the app's
-sender accepts it, or, with a limit in its ``SafetyAlert/RetryPolicy``, until the kit gives up and says so. Every step
-shows in the ``Incident`` that the SOS's and the timer's states carry, for a screen to show. An ``AlertPolicy`` sets
-how precise the location in the alerts is, how often a newer one follows, and how alerts are tried again. Given a
-store, both keep what they need for the next launch, so an SOS that's ongoing, an open missed check-in, or an alert
-still on its way carries on when the app runs again.
+Each alert goes to each recipient one at a time, an incident's alerts in order, and is tried again with a growing wait
+until the app's sender accepts it, or, with a limit in its ``SafetyAlert/RetryPolicy``, until the kit gives up and says
+so. An alert waiting to be tried again holds back only its own incident's alerts, so a new emergency goes at once, and
+alerts about different incidents can arrive out of order: the ``AlertSender`` words each with when it was raised and
+sends its incident with it, so a late all-clear never reads as the end of a newer SOS. Every step shows in the
+``Incident`` that the SOS's and the timer's states carry, for a screen to show. An ``AlertPolicy`` sets how precise the
+location in the alerts is, how often a newer one follows, and how alerts are tried again. Given a store, both keep what
+they need for the next launch, so an SOS that's ongoing, an open missed check-in, or an alert still on its way carries
+on when the app runs again.
 
 Time runs on the clock the app injects, so tests move it by hand and never sleep. Give each part the app's
 NamusKitCore `Log` to see every step: the SOS writes under "safety.sos", the timer under "safety.check-ins", reminders
@@ -61,7 +64,9 @@ again. The prompts still show, as the system shows them on its own. Plan for it:
   then leave what they kept, the prompts and the escalation scheduler as they are, until they can read it: call
   ``SOS/reload()`` and ``CheckInTimer/reload()`` when protected data becomes available. Until then, the timer turns
   down a new plan or a snooze with ``SafetyError/storeUnavailable``, and a data wipe's step fails so the wipe runs it
-  again.
+  again. What a newer version of the kit kept, as after the app went back to an older version, this one never reads:
+  the timer turns the same changes down, and its wipe step fails, with ``SafetyError/storeFromNewerVersion`` until a
+  version that reads it runs, so ask the person to update the app; the SOS leaves it until then or a data wipe.
 
 ## Getting started
 
@@ -121,6 +126,9 @@ try checkIns.start(
 )
 checkIns.checkIn()
 ```
+
+With several timers, give each a path of its own and register the actions once, for all of them:
+`actions.register(into: &registry, for: walkHome, daily)`. Each button then goes to the timer whose prompt it's on.
 
 Add the services' steps to the app's data wipe, which stops them without sending an all-clear:
 

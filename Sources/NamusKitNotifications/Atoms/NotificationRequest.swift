@@ -30,8 +30,10 @@ public struct DeliveredNotification: Sendable, Hashable, Identifiable {
     /// What it shows.
     ///
     /// The system doesn't say which sound a notification has, so content read back from it has
-    /// ``NotificationSound/default`` for any sound. User info keeps the values at the top level that are text, numbers
-    /// or Booleans, each as text; nested values, such as a push's `aps` dictionary, are left out.
+    /// ``NotificationSound/default`` for any sound. User info holds its values as JSON, as
+    /// ``NotificationContent/userInfo`` describes: text, numbers and Booleans as themselves, and arrays and objects
+    /// with what's in them. Values JSON has no form of, such as dates or data, and a push's `aps` dictionary are left
+    /// out.
     public var content: NotificationContent
     /// When it was delivered.
     public var date: Date

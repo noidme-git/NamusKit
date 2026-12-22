@@ -119,7 +119,7 @@ extension ContactStoreState {
             let contact = makeContact(message, settling: waiting, at: now)
             return .contactAskedAgain(contact, acceptingRequest: message.requestID)
         }
-        guard !hasHandled(message) else { return .ignored(.duplicate) }
+        guard !hasHandled(message, limits: limits) else { return .ignored(.duplicate) }
         noteHandled(message, limits: limits)
         // Each of you asked the other, so you both want this: you're contacts. A reply goes in case yours was lost.
         if let waiting {
@@ -139,17 +139,19 @@ extension ContactStoreState {
         limits: ContactStore.Limits
     ) -> Received {
         let sender = message.sender.fingerprint
-        guard !hasHandled(message) else { return .ignored(.duplicate) }
-        noteHandled(message, limits: limits)
+        guard !hasHandled(message, limits: limits) else { return .ignored(.duplicate) }
+        let sentRequest = sent[MessageKey(person: sender, kind: .request, requestID: message.requestID)]
+        // Only an acceptance of a request you sent is remembered: applying any other again changes nothing more.
+        if sentRequest != nil {
+            noteHandled(message, limits: limits)
+        }
         let waiting = pendingRequest(with: sender, direction: .outgoing)
         if contacts[sender] != nil {
             // Contacts already: settle a request you sent them again, and keep their profile if it's newer.
             makeContact(message, settling: waiting, at: now)
             return .ignored(.duplicate)
         }
-        guard let sentRequest = sent[MessageKey(person: sender, kind: .request, requestID: message.requestID)] else {
-            return .ignored(.unknownRequest)
-        }
+        guard let sentRequest else { return .ignored(.unknownRequest) }
         // Answered already: they became a contact once, and you may have removed them since.
         guard !sentRequest.isAnswered else { return .ignored(.duplicate) }
         if let waiting {

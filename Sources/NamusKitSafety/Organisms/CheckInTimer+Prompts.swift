@@ -49,6 +49,12 @@ extension CheckInTimer {
         ("\(path).due", "\(path).warning")
     }
 
+    /// Whether `notification` is one of the timer's prompts.
+    func isPrompt(_ notification: DeliveredNotification) -> Bool {
+        guard let id = prompts?.reminders.reminderID(ofNotification: notification.id) else { return false }
+        return id == promptIDs.due || id == promptIDs.warning
+    }
+
     /// Schedules the prompts for the check-in waiting, or removes them when none is.
     func updatePrompts() {
         guard let prompts else { return }

@@ -57,16 +57,18 @@ sealed message is at most 8,192 bytes.
 
 A kind a reader doesn't know comes from a newer version; an invite that doesn't parse is dropped, and the request stands
 without it. A request sent again keeps its identifier and date, and only its send date moves on. A reader applies each
-message once: the same sender, kind and request identifier is the same message, and from a contact, a copy sent no
-later than the newest message already applied from them changes nothing. An acceptance counts only if it names a
-request the reader sent its sender.
+message once: the same sender, kind and request identifier is the same message. A request dated before the newest
+request already applied from its sender changes nothing, whether or not the sender is a contact, and from a contact, a
+copy sent no later than the newest message already applied from them changes nothing. An acceptance counts only if it
+names a request the reader sent its sender.
 
 ### Planned changes
 
 The signed layout of invites, its field reader and name cleaning are not yet owned by one kit: the Groups kit signs its
-records with its own copy of the same layout and cleans group names the same way. Each is due to move to one owner, the
-signed layout to the Identity kit, the field reader to the Wire kit and name cleaning to the Core or Wire kit, and both
-copies go. When the signed layout moves, its label gets a length prefix, so one format's label and fields can never
+records with its own copy of the same layout, and cleans group names with its own, older copy of the name rule, which
+still keeps a name made only of marks, variation selectors or joiners. Each is due to move to one owner, the signed
+layout to the Identity kit, the field reader to the Wire kit and name cleaning to the Core or Wire kit, and both copies
+go. When the signed layout moves, its label gets a length prefix, so one format's label and fields can never
 read as another's; that changes the signed bytes, so it takes a new format version.
 
 ### Safety number

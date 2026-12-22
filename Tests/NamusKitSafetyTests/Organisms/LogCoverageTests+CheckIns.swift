@@ -117,7 +117,7 @@ extension LogCoverageTests {
     }
 
     @Test func checkInsLogWhatTheyKeepPickUpRetryAndForget() async throws {
-        try store.save(Data("not check-ins".utf8), to: "check-ins")
+        try store.save(damagedFile("not check-ins"), to: "check-ins")
         _ = makeTimer(store: store)
         let scheduler = InMemoryNotificationScheduler(now: { [clock] in clock.date })
         scheduler.failure = .notAllowed

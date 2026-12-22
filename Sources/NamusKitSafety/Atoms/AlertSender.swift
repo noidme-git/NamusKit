@@ -1,8 +1,14 @@
 /// Sends the kit's alerts the app's own way: through its messaging, a server that sends texts, push notifications, or
 /// anything else that reaches the people it chose.
 ///
-/// The kit hands it one alert at a time for each recipient, in the order the alerts were raised, and the same alert
-/// again after a failure. It turns each alert into the app's own words, in the person's language, and sends them.
+/// The kit hands it one alert at a time for each recipient, an incident's alerts in the order they were raised, and the
+/// same alert again after a failure. It turns each alert into the app's own words, in the person's language, and sends
+/// them.
+///
+/// Alerts about different incidents can arrive out of order: a new SOS goes at once, before an earlier incident's
+/// all-clear that waits to be tried again. So word each alert with when it was raised, from its ``SafetyAlert/date``,
+/// such as "safe as of 10:05", and send its ``SafetyAlert/incidentID`` with it, so the receiving side ties it to its
+/// own incident and a late all-clear never reads as the end of a newer SOS.
 ///
 /// ```swift
 /// struct MessagingAlertSender: AlertSender {

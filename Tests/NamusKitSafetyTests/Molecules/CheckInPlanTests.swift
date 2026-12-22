@@ -130,13 +130,21 @@ struct CheckInPlanTests {
     }
 }
 
-/// A value kept in a file reads back as it was; one that can never be read is forgotten, and one that can't be read
-/// now stays as it is, neither replaced nor removed, until a later load reads it.
+/// A value kept in a file reads back as it was. One a newer version of the kit wrote stays as it is, unread; one that
+/// can never be read is forgotten; and one that can't be read now stays as it is, neither replaced nor removed, until a
+/// later load reads it.
 struct SavedValueTests {
     let store = InMemoryFileStore()
 
     func saved(in store: any FileStore) -> SavedValue<[Recipient]> {
         SavedValue(store: store, path: "people", name: "people", log: .disabled)
+    }
+
+    /// Keeps `people` as a launch does: it reads what's kept first.
+    func keep(_ people: [Recipient]) {
+        var saved = saved(in: store)
+        _ = saved.load()
+        saved.keep(people)
     }
 
     @Test func aValueKeptReadsBackAndKeepingNothingForgetsIt() throws {
@@ -151,8 +159,32 @@ struct SavedValueTests {
         #expect(later.isKept == false)
     }
 
-    @Test func somethingThatIsntTheValueIsForgotten() throws {
-        try store.save(Data("not json".utf8), to: "people")
+    @Test func theFileIsTheFormsVersionNumberThenTheValueAsJSON() throws {
+        keep([.sam])
+        #expect(try store.load("people") == Data([1]) + Data(#"[{"id":"zebra-sam"}]"#.utf8))
+    }
+
+    @Test func aFileANewerVersionWroteStaysAsItIsUntilAVersionThatReadsItRuns() throws {
+        let newer = Data([2]) + Data(#"{"people":[{"id":"zebra-sam"}]}"#.utf8)
+        try store.save(newer, to: "people")
+        var people = saved(in: store)
+        #expect(people.load().isNewerForm)
+        #expect(people.isAvailable == false)
+
+        people.keep(nil)
+        people.keep([.ana])
+        #expect(try store.load("people") == newer)
+        try people.forget()
+        #expect(try store.load("people") == nil)
+    }
+
+    @Test(arguments: [
+        Data(),
+        Data([1]) + Data("not json".utf8),
+        Data([0]) + Data(#"[{"id":"zebra-sam"}]"#.utf8)
+    ])
+    func somethingThatIsntTheValueIsForgotten(file: Data) throws {
+        try store.save(file, to: "people")
         var people = saved(in: store)
         #expect(people.load().isNothing)
         #expect(try store.load("people") == nil)
@@ -161,7 +193,7 @@ struct SavedValueTests {
     }
 
     @Test func aFileThatCantBeReadNowStaysUntilALaterLoadReadsIt() throws {
-        try store.save(JSONEncoder().encode([Recipient.sam]), to: "people")
+        keep([.sam])
         let kept = try store.load("people")
         let locked = FaultInjectingFileStore(store)
         locked.fail([.load], with: CoreError.deviceLocked)
@@ -181,7 +213,7 @@ struct SavedValueTests {
     }
 
     @Test func forgettingRemovesAFileThatCantBeReadAndWhatsKeptThenReplacesNothing() throws {
-        try store.save(JSONEncoder().encode([Recipient.sam]), to: "people")
+        keep([.sam])
         let locked = FaultInjectingFileStore(store)
         locked.fail([.load], with: CoreError.deviceLocked)
         var people = saved(in: locked)
@@ -215,5 +247,10 @@ extension SavedValue.Loaded {
     /// Whether what's kept can't be read now.
     var isUnavailable: Bool {
         if case .unavailable = self { true } else { false }
+    }
+
+    /// Whether what's kept is in a form this version doesn't read.
+    var isNewerForm: Bool {
+        if case .newerForm = self { true } else { false }
     }
 }

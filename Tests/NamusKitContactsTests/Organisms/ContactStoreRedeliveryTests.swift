@@ -59,13 +59,48 @@ struct ContactStoreRedeliveryTests {
         #expect(try await ada.store.load(bob.id) == nil)
     }
 
-    @Test("An acceptance of a request you never sent its sender is ignored")
+    @Test("An acceptance of a request you never sent its sender is ignored, every time, and not remembered")
     func acceptanceOfAnUnknownRequest() async throws {
         _ = try await ada.store.makeRequest(to: bob.publicIdentity)
         let data = try MessageForge.message(.acceptance, from: bob.identity, to: ada.publicIdentity, date: clock.now)
         #expect(try await ada.store.receive(data).ignoredReason == .unknownRequest)
         #expect(try await ada.store.load(bob.id) == nil)
-        #expect(try await ada.store.receive(data).ignoredReason == .duplicate)
+        #expect(try await ada.store.receive(data).ignoredReason == .unknownRequest)
+        #expect(try StoredContacts.decode(try #require(ada.files["contacts"])).handledAcceptances.isEmpty)
+    }
+
+    // MARK: Requests
+
+    @Test("A flood of requests from one person doesn't bring back a request you declined from another")
+    func floodFromOnePersonKeepsADecline() async throws {
+        let message = try await bob.store.makeRequest(to: ada.publicIdentity)
+        _ = try await ada.store.receive(message.data)
+        try await ada.store.declineRequest(from: bob.id)
+
+        // Each of these takes the place of the one before it, so Ada's list shows one request whatever comes.
+        clock.advance(by: 1)
+        let flooder = Identity()
+        for _ in 0...ada.limits.maximumRememberedMessages {
+            let data = try MessageForge.message(.request, from: flooder, to: ada.publicIdentity, date: clock.now)
+            _ = try await ada.store.receive(data)
+        }
+        #expect(try await ada.store.snapshot().requests.map(\.id) == [flooder.fingerprint])
+
+        #expect(try await ada.store.receive(message.data).ignoredReason == .duplicate)
+        #expect(try await ada.store.snapshot().requests.map(\.id) == [flooder.fingerprint])
+    }
+
+    @Test("A request older than one you declined from the same person, arriving late, changes nothing")
+    func olderRequestAfterADecline() async throws {
+        let older = try await bob.store.makeRequest(to: ada.publicIdentity) // Delivered late.
+        clock.advance(by: 1)
+        try await bob.store.cancelRequest(to: ada.id)
+        let newer = try await bob.store.makeRequest(to: ada.publicIdentity)
+        _ = try await ada.store.receive(newer.data)
+        try await ada.store.declineRequest(from: bob.id)
+
+        #expect(try await ada.store.receive(older.data).ignoredReason == .duplicate)
+        #expect(try await ada.store.snapshot().requests.isEmpty)
     }
 
     @Test("An acceptance of a request that your newer one replaced still makes the contact")
