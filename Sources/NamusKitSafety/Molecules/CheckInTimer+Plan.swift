@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 
 extension CheckInTimer {
     /// When check-ins fall due, and how long a missed one waits before the recipients are told.
@@ -74,7 +75,7 @@ extension CheckInTimer.Plan {
     func firstDue(startingAt start: Date, in calendar: Calendar) -> Date? {
         switch schedule {
         case .once(let after), .every(let after):
-            start.addingTimeInterval(after.seconds)
+            start.addingTimeInterval(after.timeInterval)
         case .calendar(let components):
             components.namesPartOfADate ? calendar.nextDate(after: start, matching: components) : nil
         }
@@ -87,7 +88,7 @@ extension CheckInTimer.Plan {
         case .once:
             nil
         case .every(let interval):
-            date.addingTimeInterval(interval.seconds)
+            date.addingTimeInterval(interval.timeInterval)
         case .calendar(let components):
             calendar.nextDate(after: max(due, date), matching: components)
         }
@@ -97,7 +98,7 @@ extension CheckInTimer.Plan {
     func countsEarlyCheckIn(at date: Date, for due: Date) -> Bool {
         switch schedule {
         case .once, .every: true
-        case .calendar: due.timeIntervalSince(date) <= earlyCheckInWindow.seconds
+        case .calendar: due.timeIntervalSince(date) <= earlyCheckInWindow.timeInterval
         }
     }
 

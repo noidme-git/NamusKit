@@ -128,8 +128,8 @@ public struct Invite: Identifiable, Sendable, Hashable {
         let publicIdentity = try fields.publicIdentity(Field.publicIdentity.rawValue)
         guard signed.isSigned(by: publicIdentity.verifyingKey) else { throw .authenticationFailed }
         let profile = Profile(
-            name: try fields.optionalText(Field.name.rawValue, maximumLength: NameCleaning.maximumReceivedByteCount),
-            checkedAppData: try fields.optionalData(Field.appData.rawValue, maximumLength: Profile.maximumAppDataLength)
+            name: try fields.string(Field.name.rawValue, maximumByteCount: NameCleaning.maximumReceivedByteCount),
+            checkedAppData: try fields.data(Field.appData.rawValue, maximumByteCount: Profile.maximumAppDataLength)
         )
         return Invite(
             id: try fields.uuid(Field.id.rawValue),

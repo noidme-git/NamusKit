@@ -2,53 +2,40 @@ import Foundation
 import NamusKitIdentity
 import NamusKitWire
 
-/// The fields of a record, by tag: each tag at most once, as two values for one field would be ambiguous. Tags no
-/// reader asks for are skipped, but the signature still covers them.
+/// The fields of a record, by tag, read by NamusKitWire's ``TLVFields``: each tag at most once, even one no reader
+/// knows, so readers of every version agree on which records are valid. Tags no reader asks for are skipped, but the
+/// signature still covers them.
 struct RecordFields {
-    private let values: [UInt64: Data]
+    private let fields: TLVFields<GroupsError>
 
-    /// Reads `records`, throwing ``GroupsError/malformedData`` if a tag appears twice.
-    init(_ records: [TLVRecord]) throws(GroupsError) {
-        var values: [UInt64: Data] = [:]
-        for record in records {
-            guard values.updateValue(record.value, forKey: record.tag) == nil else { throw .malformedData }
-        }
-        self.values = values
+    /// Reads the fields in `bytes`, throwing ``GroupsError/malformedData`` if they don't parse or a tag appears twice.
+    init(decoding bytes: Data) throws(GroupsError) {
+        fields = try TLVFields(decoding: bytes, repeats: .never, malformed: .malformedData)
     }
 
     /// Whether the record has the field.
     func contains(_ field: RecordFormat.Field) -> Bool {
-        values[field.rawValue] != nil
+        fields.contains(field.rawValue)
     }
 
     /// The field's value.
     func data(_ field: RecordFormat.Field) throws(GroupsError) -> Data {
-        guard let value = values[field.rawValue] else { throw .malformedData }
-        return value
+        try required(fields.data(field.rawValue))
     }
 
     /// The field's one-byte value.
     func byte(_ field: RecordFormat.Field) throws(GroupsError) -> UInt8 {
-        let value = try data(field)
-        guard value.count == 1, let byte = value.first else { throw .malformedData }
-        return byte
+        try required(fields.bigEndian(field.rawValue, as: UInt8.self))
     }
 
     /// The field's eight-byte big-endian signed integer.
     func int64(_ field: RecordFormat.Field) throws(GroupsError) -> Int64 {
-        var reader = ByteReader(try data(field))
-        do {
-            let value = try reader.read(Int64.self)
-            try reader.expectEnd()
-            return value
-        } catch {
-            throw .malformedData
-        }
+        try required(fields.bigEndian(field.rawValue, as: Int64.self))
     }
 
     /// The field's eight-byte big-endian unsigned integer.
     func uint64(_ field: RecordFormat.Field) throws(GroupsError) -> UInt64 {
-        UInt64(bitPattern: try int64(field))
+        try required(fields.bigEndian(field.rawValue, as: UInt64.self))
     }
 
     /// The field's fingerprint, in its 32 raw bytes.
@@ -62,7 +49,7 @@ struct RecordFields {
         try GroupID(rawRepresentation: try data(field))
     }
 
-    /// The field's public identity, in its 64 raw bytes.
+    /// The field's public identity, in its raw form of ``RecordFormat/identityByteCount`` bytes.
     func publicIdentity(_ field: RecordFormat.Field) throws(GroupsError) -> PublicIdentity {
         guard let identity = try? PublicIdentity(rawRepresentation: try data(field)) else { throw .malformedData }
         return identity
@@ -70,10 +57,7 @@ struct RecordFields {
 
     /// The field's UTF-8 text, at most ``RecordFormat/maximumNameByteCount`` bytes.
     func text(_ field: RecordFormat.Field) throws(GroupsError) -> String {
-        let value = try data(field)
-        guard value.count <= RecordFormat.maximumNameByteCount,
-              let text = String(validating: value, as: UTF8.self) else { throw .malformedData }
-        return text
+        try required(fields.string(field.rawValue, maximumByteCount: RecordFormat.maximumNameByteCount))
     }
 
     /// The field's record identifiers: one or more 32-byte identifiers in strictly ascending order, at most
@@ -117,5 +101,11 @@ struct RecordFields {
             members.append(member)
         }
         return members
+    }
+
+    /// `value`, a field every record of its kind has: ``GroupsError/malformedData`` when it's absent.
+    private func required<Value>(_ value: Value?) throws(GroupsError) -> Value {
+        guard let value else { throw .malformedData }
+        return value
     }
 }

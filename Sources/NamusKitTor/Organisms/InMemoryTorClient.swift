@@ -1,3 +1,4 @@
+import NamusKitCore
 import Synchronization
 
 /// A Tor client that runs nothing: it moves to the states it's given, for tests and previews.
@@ -38,7 +39,7 @@ public final class InMemoryTorClient: TorClient {
 
     /// Where the client is now.
     public var state: TorState {
-        broadcast.value
+        broadcast.state
     }
 
     /// How many times ``start()`` has been called.
@@ -67,20 +68,20 @@ public final class InMemoryTorClient: TorClient {
         counts.withLock { $0.starts += 1 }
         switch state {
         case .starting, .ready: return
-        case .off, .failed: broadcast.set(stateAfterStart)
+        case .off, .failed: broadcast.publish(stateAfterStart)
         }
     }
 
     /// Moves the client to off.
     public func stop() async {
         counts.withLock { $0.stops += 1 }
-        broadcast.set(.off)
+        broadcast.publish(.off)
     }
 
     /// Moves the client to `state`, as a running client moves when its bootstrap progresses, finishes or fails.
     ///
     /// - Parameter state: The state to move to.
     public func move(to state: TorState) {
-        broadcast.set(state)
+        broadcast.publish(state)
     }
 }

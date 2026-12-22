@@ -32,7 +32,6 @@ enum LogCoverage {
         "MediaActionPolicy": "a pure rule: the viewer logs each refusal with its reason",
         "DownloadRecord": "a value the viewer keeps: the viewer logs each change to it",
         "GalleryHeading": "a value GalleryGrouping makes",
-        "OwnedTasks": "a box of task handles: the viewer logs what each task does",
         "Words": "the kit's strings",
         "the adapters to ContentKind, ImageReference, TransferState and ImagePlaceholder.Reason": "pure value code"
     ]

@@ -77,7 +77,7 @@ public actor WebSocketConnection {
     nonisolated let networkMonitor: (any NetworkMonitor)?
     nonisolated let stopwatch: Stopwatch
     nonisolated let log: Log
-    nonisolated let broadcast: StateBroadcast
+    nonisolated let broadcast: StateBroadcast<State>
     nonisolated let inbox: Inbox
 
     // The connection's state, changed only on the actor and only by its own methods.

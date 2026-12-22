@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import NamusKitCore
 import Synchronization
 
 /// One transcode: a reader taking the source's frames and sound apart, and a writer putting them together again, each
@@ -39,7 +40,7 @@ final class TranscodeSession: @unchecked Sendable {
         } catch {
             throw .fileAccessFailed
         }
-        let duration = settings.writtenDuration(of: tracks.duration).seconds
+        let duration = settings.writtenDuration(of: tracks.duration).timeInterval
         reader.timeRange = CMTimeRange(start: .zero, duration: CMTime(seconds: duration, preferredTimescale: 600))
         writer.shouldOptimizeForNetworkUse = true
 

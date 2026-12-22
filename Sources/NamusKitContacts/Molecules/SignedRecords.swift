@@ -55,7 +55,7 @@ struct SignedRecords {
         let body = Data(bytes.dropFirst(1 + Self.signatureLength))
         let records: [TLVRecord]
         do {
-            records = try RecordFields.format.decode(body)
+            records = try TLVFormat.leb128.decode(body)
         } catch {
             throw malformed
         }
@@ -89,106 +89,55 @@ struct SignedRecords {
     }
 }
 
-/// The fields of a run of TLV records, by tag: each tag at most once, as two values for one field would be ambiguous.
-/// Tags no reader asks for are skipped. Each tag and length is an unsigned LEB128 varint.
-struct RecordFields {
-    /// How the records are laid out.
-    static let format = TLVFormat(tagEncoding: .leb128, lengthPrefix: .leb128)
+/// The fields of invites and messages, read by NamusKitWire's ``TLVFields``: each tag at most once, even one no reader
+/// knows, as two values for one field would be ambiguous. Tags no reader asks for are skipped.
+typealias RecordFields = TLVFields<ContactsError>
 
-    private let values: [UInt64: Data]
-    private let malformed: ContactsError
-
+extension TLVFields where Failure == ContactsError {
     /// `records` as bytes.
     static func encode(_ records: [TLVRecord]) -> Data {
-        do {
-            return try format.encode(records)
-        } catch {
-            // LEB128 tags and lengths fit any record a Data can hold.
-            preconditionFailure("TLV records with LEB128 tags and lengths always encode")
-        }
+        TLVFieldWriter(records).encoded()
     }
 
     /// Reads the records in `bytes`, throwing `malformed` if they don't parse or a tag appears twice.
     init(decoding bytes: Data, malformed: ContactsError) throws(ContactsError) {
-        let records: [TLVRecord]
-        do {
-            records = try Self.format.decode(bytes)
-        } catch {
-            throw malformed
-        }
-        try self.init(records, malformed: malformed)
+        try self.init(decoding: bytes, repeats: .never, malformed: malformed)
     }
 
     /// Reads `records`, throwing `malformed` if a tag appears twice.
     init(_ records: [TLVRecord], malformed: ContactsError) throws(ContactsError) {
-        var values: [UInt64: Data] = [:]
-        for record in records {
-            guard values.updateValue(record.value, forKey: record.tag) == nil else { throw malformed }
-        }
-        self.values = values
-        self.malformed = malformed
-    }
-
-    /// The value under `tag`, or nil when there's none.
-    func optionalData(_ tag: UInt64, maximumLength: Int) throws(ContactsError) -> Data? {
-        guard let value = values[tag] else { return nil }
-        guard value.count <= maximumLength else { throw malformed }
-        return value
-    }
-
-    /// The value under `tag`, however long, or nil when there's none: for a field whose own reader limits its length.
-    func unlimitedData(_ tag: UInt64) -> Data? {
-        values[tag]
-    }
-
-    /// The value under `tag`.
-    func data(_ tag: UInt64) throws(ContactsError) -> Data {
-        guard let value = values[tag] else { throw malformed }
-        return value
+        try self.init(records, repeats: .never, malformed: malformed)
     }
 
     /// The one-byte value under `tag`.
     func byte(_ tag: UInt64) throws(ContactsError) -> UInt8 {
-        let value = try data(tag)
-        guard value.count == 1, let byte = value.first else { throw malformed }
-        return byte
+        try required(bigEndian(tag, as: UInt8.self))
     }
 
     /// The identifier under `tag`: 16 bytes.
     func uuid(_ tag: UInt64) throws(ContactsError) -> UUID {
-        guard let uuid = UUID(bytes: try data(tag)) else { throw malformed }
-        return uuid
+        try required(data(tag).flatMap(UUID.init(bytes:)))
     }
 
     /// The date under `tag`: whole seconds since 1970 as an 8-byte big-endian signed integer.
     func date(_ tag: UInt64) throws(ContactsError) -> Date {
-        var reader = ByteReader(try data(tag))
-        do {
-            let seconds = try reader.read(Int64.self)
-            try reader.expectEnd()
-            return Date(timeIntervalSince1970: TimeInterval(seconds))
-        } catch {
-            throw malformed
-        }
+        Date(timeIntervalSince1970: TimeInterval(try required(bigEndian(tag, as: Int64.self))))
     }
 
     /// The public identity under `tag`, in its raw form.
     func publicIdentity(_ tag: UInt64) throws(ContactsError) -> PublicIdentity {
-        guard let identity = try? PublicIdentity(rawRepresentation: try data(tag)) else { throw malformed }
-        return identity
+        try required(data(tag).flatMap { try? PublicIdentity(rawRepresentation: $0) })
     }
 
     /// The fingerprint under `tag`, in its raw form.
     func fingerprint(_ tag: UInt64) throws(ContactsError) -> Fingerprint {
-        guard let fingerprint = try? Fingerprint(rawRepresentation: try data(tag)) else { throw malformed }
-        return fingerprint
+        try required(data(tag).flatMap { try? Fingerprint(rawRepresentation: $0) })
     }
 
-    /// The UTF-8 text under `tag`, or nil when there's none.
-    func optionalText(_ tag: UInt64, maximumLength: Int) throws(ContactsError) -> String? {
-        guard let value = try optionalData(tag, maximumLength: maximumLength) else { return nil }
-        guard let text = String(validating: value, as: UTF8.self) else { throw malformed }
-        return text
+    /// `value`, read from a field the record must have: `malformed` when it's absent or isn't what the field holds.
+    private func required<Value>(_ value: Value?) throws(ContactsError) -> Value {
+        guard let value else { throw malformed }
+        return value
     }
 }
 

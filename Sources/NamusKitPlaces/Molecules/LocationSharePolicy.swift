@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 
 extension LocationShare {
     /// When a share sends an update: often enough to follow the person, and seldom enough to spare the battery and the
@@ -88,12 +89,4 @@ enum PacingStep: Equatable {
     case wait(until: Duration)
     /// It hasn't moved far enough to send.
     case skip
-}
-
-extension Duration {
-    /// The duration in seconds, to move a `Date` by.
-    var timeInterval: TimeInterval {
-        let parts = components
-        return TimeInterval(parts.seconds) + TimeInterval(parts.attoseconds) / 1e18
-    }
 }

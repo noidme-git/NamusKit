@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import NamusKitNotifications
 
 extension CheckInTimer {
@@ -63,8 +64,8 @@ extension CheckInTimer {
         case .waiting(let due):
             wanted[promptIDs.due] = (prompts.due, due)
             if let warning = prompts.warning, let plan {
-                let escalatesAt = due.addingTimeInterval(plan.gracePeriod.seconds)
-                let warningDate = max(due, escalatesAt.addingTimeInterval(-prompts.warningLead.seconds))
+                let escalatesAt = due.addingTimeInterval(plan.gracePeriod.timeInterval)
+                let warningDate = max(due, escalatesAt.addingTimeInterval(-prompts.warningLead.timeInterval))
                 wanted[promptIDs.warning] = (warning, warningDate)
             }
         case .due:

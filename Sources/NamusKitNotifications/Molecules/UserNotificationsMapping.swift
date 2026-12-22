@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import NamusKitWire
 import UserNotifications
 

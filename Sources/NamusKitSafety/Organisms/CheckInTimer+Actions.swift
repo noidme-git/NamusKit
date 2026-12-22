@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 
 // MARK: What the person does
 
@@ -109,11 +110,11 @@ extension CheckInTimer {
             throw .alreadyEscalated
         case .waiting(let due):
             log.info("Snoozed the next check-in")
-            move(to: .waiting(due: due.addingTimeInterval(duration.seconds)))
+            move(to: .waiting(due: due.addingTimeInterval(duration.timeInterval)))
         case .due:
             reporter.cancel()
             log.info("Snoozed the check-in due")
-            move(to: .waiting(due: now().addingTimeInterval(duration.seconds)))
+            move(to: .waiting(due: now().addingTimeInterval(duration.timeInterval)))
         }
     }
 

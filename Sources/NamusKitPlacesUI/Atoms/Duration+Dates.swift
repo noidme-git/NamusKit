@@ -1,12 +1,5 @@
 import Foundation
-
-extension Duration {
-    /// The duration in seconds, as Foundation's dates count them.
-    var timeInterval: TimeInterval {
-        let parts = components
-        return TimeInterval(parts.seconds) + TimeInterval(parts.attoseconds) / 1e18
-    }
-}
+import NamusKitCore
 
 extension Date {
     /// The date `duration` after this one.

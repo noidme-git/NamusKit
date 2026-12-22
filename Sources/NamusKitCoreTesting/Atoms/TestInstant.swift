@@ -36,11 +36,3 @@ public struct TestInstant: InstantProtocol, Sendable, Hashable, CustomStringConv
         offset < .zero ? "\(offset)" : "+\(offset)"
     }
 }
-
-extension Duration {
-    /// The duration as a `TimeInterval`, for moving a `Date` by it.
-    var timeInterval: Double {
-        let parts = components
-        return Double(parts.seconds) + Double(parts.attoseconds) / 1e18
-    }
-}

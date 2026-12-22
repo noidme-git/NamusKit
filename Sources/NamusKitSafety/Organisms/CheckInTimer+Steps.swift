@@ -51,7 +51,7 @@ extension CheckInTimer {
         case .waiting(let due):
             let grace = plan?.gracePeriod ?? .zero
             log.info("A check-in fell due: it goes to the recipients in \(grace) unless the person checks in")
-            move(to: .due(since: due, escalatesAt: due.addingTimeInterval(grace.seconds)))
+            move(to: .due(since: due, escalatesAt: due.addingTimeInterval(grace.timeInterval)))
         case .due:
             escalate()
         case .idle, .escalated:

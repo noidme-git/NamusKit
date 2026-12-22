@@ -86,6 +86,12 @@ struct InviteTests {
         let invite = try Invite.decode(bytes)
         #expect(invite.profile.name == "Ada")
         #expect(invite.rawRepresentation == bytes)
+
+        let repeated = records + [TLVRecord(tag: 99, value: Data("again".utf8))]
+        let twice = try Invite.format.encode(repeated, signedWith: identity.signingKey)
+        #expect(throws: ContactsError.malformedInvite) {
+            try Invite.decode(twice)
+        }
     }
 
     @Test("A field that appears twice makes an invite malformed")

@@ -104,11 +104,3 @@ extension Outbox {
         public static let standard = Policy()
     }
 }
-
-extension Duration {
-    /// The duration in seconds, as a floating-point number for date arithmetic.
-    var timeInterval: TimeInterval {
-        let parts = components
-        return Double(parts.seconds) + Double(parts.attoseconds) / 1e18
-    }
-}

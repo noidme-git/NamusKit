@@ -102,6 +102,25 @@ struct RecordFormatTests {
         #expect(throws: GroupsError.malformedData) { try RecordFormat.decode(bytes) }
     }
 
+    @Test("A tag appears at most once, even one no reader knows, so readers of every version agree on a record")
+    func refusesRepeatedUnknownFields() throws {
+        let creation = try Records.creation(by: creator)
+        let fields = [
+            TLVRecord(tag: RecordFormat.Field.groupID.rawValue, value: creation.groupID.rawRepresentation),
+            TLVRecord(tag: RecordFormat.Field.parents.rawValue, value: creation.id.rawRepresentation),
+            TLVRecord(tag: RecordFormat.Field.author.rawValue, value: creator.fingerprint.rawRepresentation),
+            TLVRecord(tag: RecordFormat.Field.date.rawValue, value: RecordFormat.bigEndian(Int64(2_000))),
+            TLVRecord(tag: RecordFormat.Field.kind.rawValue, value: Data([RecordFormat.Kind.leave.rawValue])),
+            TLVRecord(tag: 99, value: Data([1]))
+        ]
+
+        #expect(try RecordFormat.decode(Records.signedBytes(fields, by: creator)).body == .leave)
+        let repeated = fields + [TLVRecord(tag: 99, value: Data([2]))]
+        #expect(throws: GroupsError.malformedData) {
+            try RecordFormat.decode(Records.signedBytes(repeated, by: creator))
+        }
+    }
+
     @Test("Parents must be in ascending order, each once")
     func refusesUnorderedParents() throws {
         let creation = try Records.creation(by: creator)

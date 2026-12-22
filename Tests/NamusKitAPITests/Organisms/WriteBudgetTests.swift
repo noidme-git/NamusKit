@@ -231,7 +231,7 @@ struct WriteBudgetTests {
             default:
                 try await budget.acquire(priorities[Int.random(in: 0..<3, using: &random)])
                 outstanding += 1
-                let ceiling = Double(burst) + clock.now.offset.inSeconds * rate
+                let ceiling = Double(burst) + clock.now.offset.timeInterval * rate
                 #expect(Double(outstanding) <= ceiling + 1e-6, "seed \(seed): \(outstanding) writes by \(clock.now)")
             }
         }

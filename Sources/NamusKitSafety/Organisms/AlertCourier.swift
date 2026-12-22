@@ -290,7 +290,7 @@ final class AlertCourier {
             """)
         log.debug("Trying \(public: kind) \(redacted: alertID) to \(redacted: who) again in \(delay)")
         retryReadings[recipient, default: [:]][alertID] = stopwatch.elapsed + delay
-        let nextAttempt = now().addingTimeInterval(delay.seconds)
+        let nextAttempt = now().addingTimeInterval(delay.timeInterval)
         let status = Incident.DeliveryStatus.retrying(failures: failures, nextAttempt: nextAttempt)
         onReport(Report(recipient: recipient, alert: alert, status: status))
     }

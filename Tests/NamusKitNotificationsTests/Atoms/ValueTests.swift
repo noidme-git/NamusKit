@@ -34,12 +34,6 @@ struct ValueTests {
         #expect(!NotificationTrigger.calendar(matching: DateComponents(hour: 9)).isDue(at: now))
     }
 
-    @Test func durationsBecomeSecondsExactly() {
-        #expect(Duration.seconds(90).timeInterval == 90)
-        #expect(Duration.milliseconds(1_500).timeInterval == 1.5)
-        #expect(Duration.seconds(-2).timeInterval == -2)
-    }
-
     // MARK: Content
 
     @Test func contentNeedsSomeTextToShow() {

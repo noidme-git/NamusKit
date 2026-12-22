@@ -97,7 +97,7 @@ func makeResponse(_ status: Int, headers: [String: String] = [:]) -> HTTPURLResp
 
 /// A duration in whole milliseconds, rounded, for comparing computed waits.
 func milliseconds(_ duration: Duration) -> Int64 {
-    Int64((duration.inSeconds * 1_000).rounded())
+    Int64((duration.timeInterval * 1_000).rounded())
 }
 
 /// Counts events across tasks.
