@@ -40,10 +40,7 @@ public struct InlineNoticeTokens: Sendable, Hashable {
         guard let padding else {
             return Theme.ControlPadding(vertical: theme.spacing.xSmall, horizontal: theme.spacing.small)
         }
-        return TokenSafety.padding(Theme.ControlPadding(
-            vertical: (padding.vertical * theme.density.scale).rounded(),
-            horizontal: (padding.horizontal * theme.density.scale).rounded()
-        ))
+        return theme.density.padding(padding)
     }
 
     /// The role the words are drawn in.

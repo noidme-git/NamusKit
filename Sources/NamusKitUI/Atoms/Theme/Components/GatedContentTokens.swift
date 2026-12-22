@@ -49,7 +49,7 @@ public struct GatedContentTokens: Sendable, Hashable {
     /// The space inside the card in `theme`.
     func padding(in theme: ResolvedTheme) -> Theme.ControlPadding {
         TokenSafety.padding(
-            padding?.scaled(by: theme.density.scale)
+            padding.map { theme.density.padding($0) }
                 ?? Theme.ControlPadding(vertical: theme.spacing.medium, horizontal: theme.spacing.medium)
         )
     }

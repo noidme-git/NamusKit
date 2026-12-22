@@ -156,7 +156,7 @@ extension EmptyStateLook {
         let textSize = theme.settings.dynamicTypeSize
         guard textSize < .accessibility5 else { return nil }
         let standard = tokens.illustrationSide ?? EmptyStateTokens.standardIllustrationSide
-        let side = TokenSafety.length((standard * theme.density.scale).rounded())
+        let side = theme.density.length(standard, on: .wholePoint)
         return textSize.isAccessibilitySize ? (side / 2).rounded() : side
     }
 }

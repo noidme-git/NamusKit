@@ -44,7 +44,7 @@ public struct RatingPickerTokens: Sendable, Hashable {
 
     /// The space between the symbols in `theme`.
     func spacing(in theme: ResolvedTheme) -> CGFloat {
-        TokenSafety.densityLength(spacing, otherwise: theme.spacing.xSmall, in: theme)
+        TokenSafety.spacing(spacing, in: theme, standard: theme.spacing.xSmall)
     }
 
     /// The symbols' size.

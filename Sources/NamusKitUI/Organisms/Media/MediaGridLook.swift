@@ -114,11 +114,7 @@ struct MediaGridMetrics: Hashable {
     /// A grid's metrics with `tokens` in `theme`.
     init(_ tokens: MediaGridTokens, in theme: ResolvedTheme) {
         let side = max(
-            TokenSafety.densityLength(
-                tokens.tileMinimumSide,
-                otherwise: (Self.standardSide * theme.density.scale).rounded(),
-                in: theme
-            ),
+            theme.density.length(tokens.tileMinimumSide ?? Self.standardSide, on: .wholePoint),
             HitArea.minimumSize
         )
         tileSide = theme.stacksContent ? side * 2 : side

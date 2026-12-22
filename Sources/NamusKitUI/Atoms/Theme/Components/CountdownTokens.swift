@@ -41,6 +41,6 @@ public struct CountdownTokens: Sendable, Hashable {
 
     /// The space between the symbol and the time in `theme`.
     func spacing(in theme: ResolvedTheme) -> CGFloat {
-        TokenSafety.densityLength(spacing, otherwise: theme.spacing.xSmall, in: theme)
+        TokenSafety.spacing(spacing, in: theme, standard: theme.spacing.xSmall)
     }
 }

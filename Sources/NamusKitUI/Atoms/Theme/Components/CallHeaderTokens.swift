@@ -53,6 +53,6 @@ public struct CallHeaderTokens: Sendable, Hashable {
 
     /// The space between the header's parts in `theme`.
     func spacing(in theme: ResolvedTheme) -> CGFloat {
-        TokenSafety.densityLength(spacing, otherwise: theme.spacing.small, in: theme)
+        TokenSafety.spacing(spacing, in: theme, standard: theme.spacing.small)
     }
 }

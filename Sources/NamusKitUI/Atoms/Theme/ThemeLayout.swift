@@ -192,20 +192,18 @@ extension Theme {
         /// widths as they are.
         func scaled(for density: Density) -> Layout {
             var layout = self
-            layout.compact = compact.spaced(by: density.scale)
-            layout.regular = regular.spaced(by: density.scale)
+            layout.compact = compact.spaced(at: density)
+            layout.regular = regular.spaced(at: density)
             return layout
         }
     }
 }
 
 extension Theme.LayoutMetrics {
-    /// These measures with the margin and gutter multiplied by `scale`, on the 2-point grid; a negative one, or none,
-    /// as none.
-    fileprivate func spaced(by scale: CGFloat) -> Self {
+    /// These measures with the margin and gutter at `density`, on the 2-point grid; a negative one, or none, as none.
+    fileprivate func spaced(at density: Theme.Density) -> Self {
         func space(_ value: CGFloat) -> CGFloat {
-            let length = TokenSafety.length(value)
-            return length == 0 ? 0 : Spacing.onGrid(length * scale)
+            TokenSafety.length(value) == 0 ? 0 : density.length(value, on: .twoPoint)
         }
         var metrics = self
         metrics.margin = space(margin)

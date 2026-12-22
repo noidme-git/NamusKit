@@ -55,7 +55,7 @@ extension Avatar {
             if case .custom = self {
                 return standardDiameter
             }
-            return Self.growth.scaled(Spacing.onGrid(standardDiameter * density.scale), textScale: textScale)
+            return Self.growth.scaled(density.length(standardDiameter, on: .twoPoint), textScale: textScale)
         }
     }
 }

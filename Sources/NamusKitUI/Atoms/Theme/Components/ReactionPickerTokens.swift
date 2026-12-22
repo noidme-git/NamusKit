@@ -44,6 +44,6 @@ public struct ReactionPickerTokens: Sendable, Hashable {
 
     /// The space between the choices in `theme`.
     func spacing(in theme: ResolvedTheme) -> CGFloat {
-        TokenSafety.densityLength(spacing, otherwise: theme.spacing.xSmall, in: theme)
+        TokenSafety.spacing(spacing, in: theme, standard: theme.spacing.xSmall)
     }
 }

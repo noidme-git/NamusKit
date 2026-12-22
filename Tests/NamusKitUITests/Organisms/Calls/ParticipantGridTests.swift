@@ -262,7 +262,7 @@ struct ParticipantGridTests {
             ParticipantGridTokens(spacing: 4, yourWidth: 120, minimumTileSide: 160),
             in: theme
         )
-        #expect(custom.spacing == TokenSafety.densityLength(4, otherwise: theme.spacing.xSmall, in: theme))
+        #expect(custom.spacing == TokenSafety.spacing(4, in: theme, standard: theme.spacing.xSmall))
         #expect(custom.yourWidth == (120 * theme.density.scale).rounded())
         #expect(custom.minimumTileSide == (160 * theme.density.scale).rounded())
         let overridden = ParticipantGridTokens(spacing: 2).overridden(by: ParticipantGridTokens(minimumTileSide: 200))

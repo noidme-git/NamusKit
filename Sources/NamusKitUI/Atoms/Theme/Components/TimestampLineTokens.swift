@@ -36,7 +36,7 @@ public struct TimestampLineTokens: Sendable, Hashable {
 
     /// The space between the line's parts in `theme`.
     func spacing(in theme: ResolvedTheme) -> CGFloat {
-        TokenSafety.densityLength(spacing, otherwise: theme.spacing.xxSmall, in: theme)
+        TokenSafety.spacing(spacing, in: theme, standard: theme.spacing.xxSmall)
     }
 
     /// The role the words are drawn in.

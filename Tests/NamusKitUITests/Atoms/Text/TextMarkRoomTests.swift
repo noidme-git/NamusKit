@@ -15,7 +15,7 @@ struct TextMarkRoomTests {
 
     @Test("A denser theme's smaller spacing makes the room smaller, never none")
     func density() {
-        let compact = Spacing.standard.scaled(by: Theme.Density.compact.scale)
+        let compact = Theme.Density.compact.spacing
         let room = TextMarkRoom.room(spacing: compact, textScale: 1)
         #expect(room > 0)
         #expect(room <= TextMarkRoom.room(spacing: .standard, textScale: 1))

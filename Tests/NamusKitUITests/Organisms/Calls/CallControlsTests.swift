@@ -256,7 +256,7 @@ struct CallControlsTests {
         #expect(standard.sidePadding == theme.spacing.small)
         #expect(standard.endPadding == theme.spacing.large)
         let custom = CallControlsMetrics(CallControlsTokens(spacing: 30), in: theme)
-        #expect(custom.spacing == TokenSafety.densityLength(30, otherwise: theme.spacing.large, in: theme))
+        #expect(custom.spacing == TokenSafety.spacing(30, in: theme, standard: theme.spacing.large))
         #expect(custom.sidePadding == theme.spacing.small, "the space between the tiles never pads the row")
         let tight = CallControlsMetrics(CallControlsTokens(spacing: 2), in: theme)
         #expect(tight.minimumSpacing == tight.spacing, "the tiles never draw further apart to keep one row")

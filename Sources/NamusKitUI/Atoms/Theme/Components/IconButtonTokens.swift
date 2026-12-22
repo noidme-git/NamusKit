@@ -93,7 +93,7 @@ struct IconButtonMetrics: Hashable {
     /// default size.
     init(_ tokens: IconButtonTokens, size: ControlSize, in theme: ResolvedTheme, textScale: CGFloat) {
         let width = tokens.diameters[size] ?? Self.standardDiameters[size]
-        let atDensity = Spacing.onGrid(TokenSafety.length(width) * theme.density.scale)
+        let atDensity = theme.density.length(width, on: .twoPoint)
         diameter = Self.growth.scaled(atDensity, textScale: textScale)
         let share = TokenSafety.share(tokens.symbolScale ?? Self.symbolScale)
         symbol = TextLook(tokens.textRole ?? .label, pointSize: (diameter * share).rounded(), coloring: .inherited)

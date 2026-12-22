@@ -105,11 +105,10 @@ extension Theme {
         /// These sizes at `density`: padding scaled and rounded to whole points, so each size keeps more than the one
         /// below it; sides and rings scaled onto the 2-point grid.
         func scaled(for density: Density) -> Sizes {
-            let scale = density.scale
-            return Sizes(
-                paddings: paddings.map { $0.scaled(by: scale) },
-                sides: sides.map { Spacing.onGrid($0 * scale) },
-                rings: rings.map { Spacing.onGrid($0 * scale) }
+            Sizes(
+                paddings: paddings.map { density.padding($0) },
+                sides: sides.map { density.length($0, on: .twoPoint) },
+                rings: rings.map { density.length($0, on: .twoPoint) }
             )
         }
     }

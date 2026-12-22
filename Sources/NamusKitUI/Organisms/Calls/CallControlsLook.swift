@@ -175,7 +175,7 @@ struct CallControlsMetrics {
 
     /// The metrics `tokens` give in `theme`.
     init(_ tokens: CallControlsTokens, in theme: ResolvedTheme) {
-        spacing = TokenSafety.densityLength(tokens.spacing, otherwise: theme.spacing.large, in: theme)
+        spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.large)
         minimumSpacing = min(theme.spacing.xSmall, spacing)
         sidePadding = theme.spacing.small
         endPadding = theme.spacing.large
