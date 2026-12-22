@@ -11,7 +11,7 @@ composition of kits plus its own settings and brand.
 ## Requirements
 
 - iOS 26 or later, macOS 26 or later
-- Swift 6.2 (Xcode 27)
+- Swift 6.4 (Xcode 27)
 
 ## Installation
 
