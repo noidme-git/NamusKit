@@ -133,22 +133,15 @@ enum PageChecks {
     static let textSizes: [DynamicTypeSize] = [.large, .accessibility5]
 
     /// Checks that `page` draws something, and only inside a phone's screen, in `family`, in both directions, at each
-    /// of ``textSizes``. Where `largestText` is given, the page is known to spill out of the screen at the largest
-    /// size, for that reason, and the drawing at that size is recorded as a known issue.
+    /// of ``textSizes``. A page that spills out of the screen at any of them fails: a page's known limit belongs in
+    /// its component's tests, where the component's fix removes it.
     static func expectDraws(
         _ page: some View,
         in family: Theme.Family = .solid,
-        largestText knownIssue: Comment? = nil,
         sourceLocation: SourceLocation = #_sourceLocation
     ) throws {
         for textSize in textSizes {
-            if textSize.isAccessibilitySize, let knownIssue {
-                withKnownIssue(knownIssue, sourceLocation: sourceLocation) {
-                    try expectDraws(page, in: family, at: textSize, sourceLocation: sourceLocation)
-                }
-            } else {
-                try expectDraws(page, in: family, at: textSize, sourceLocation: sourceLocation)
-            }
+            try expectDraws(page, in: family, at: textSize, sourceLocation: sourceLocation)
         }
     }
 
