@@ -10,24 +10,24 @@ struct SubscriptionVerificationTests {
     static let renewal = GroupSubscription.Renewal(willAutoRenew: true, nextProductID: Sample.yearly.id)
     static let subscription = GroupSubscription(state: .inGracePeriod, latestPurchase: latest, renewal: renewal)
 
-    /// Each pair of verifications, with the subscription it makes.
-    static let cases: [
-        (Verification<Purchase>, Verification<GroupSubscription.Renewal>, Verification<GroupSubscription>)
-    ] = [
-        (.verified(latest), .verified(renewal), .verified(subscription)),
-        (.verified(latest), .unverified(renewal), .unverified(subscription)),
-        (.unverified(latest), .verified(renewal), .unverified(subscription)),
-        (.unverified(latest), .unverified(renewal), .unverified(subscription))
+    /// A pair of verifications, and the subscription they make.
+    struct Case: Sendable {
+        let purchase: Verification<Purchase>
+        let renewal: Verification<GroupSubscription.Renewal>
+        let expected: Verification<GroupSubscription>
+    }
+
+    static let cases = [
+        Case(purchase: .verified(latest), renewal: .verified(renewal), expected: .verified(subscription)),
+        Case(purchase: .verified(latest), renewal: .unverified(renewal), expected: .unverified(subscription)),
+        Case(purchase: .unverified(latest), renewal: .verified(renewal), expected: .unverified(subscription)),
+        Case(purchase: .unverified(latest), renewal: .unverified(renewal), expected: .unverified(subscription))
     ]
 
     @Test(arguments: cases)
-    func aSubscriptionIsVerifiedOnlyWhenBothItsPartsAre(
-        purchase: Verification<Purchase>,
-        renewal: Verification<GroupSubscription.Renewal>,
-        expected: Verification<GroupSubscription>
-    ) {
-        let subscription = Verification(state: .inGracePeriod, latestPurchase: purchase, renewal: renewal)
+    func aSubscriptionIsVerifiedOnlyWhenBothItsPartsAre(_ pair: Case) {
+        let subscription = Verification(state: .inGracePeriod, latestPurchase: pair.purchase, renewal: pair.renewal)
 
-        #expect(subscription == expected)
+        #expect(subscription == pair.expected)
     }
 }
