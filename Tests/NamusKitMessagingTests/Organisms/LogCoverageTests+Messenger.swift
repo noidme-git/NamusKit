@@ -189,6 +189,24 @@ extension LogCoverageTests {
         expectNothingPersonal()
     }
 
+    @Test func aMessengerLogsWhatTheStoreKeepsOutAndWhy() async throws {
+        let bob = try await loggedPerson()
+        let alice = Identity()
+        let tooOld = Event.message("zebra", date: startDate.addingTimeInterval(-MessageStore.removalMemory - 1))
+        _ = try await bob.messenger.receive(tooOld.sealed(from: alice, to: bob.publicIdentity))
+        try await bob.store.removeMessages(sentBefore: startDate)
+        let pastRetention = Event.message("zebra", date: startDate.addingTimeInterval(-1))
+        _ = try await bob.messenger.receive(pastRetention.sealed(from: alice, to: bob.publicIdentity))
+
+        let category = "messaging"
+        expectEntry(.warning, category, """
+            Turned down \(token(tooOld.id)) from \(token(alice.fingerprint)), unanswered: sent too long ago to tell \
+            from a copy of a message removed here
+            """)
+        expectEntry(.debug, category, "Message \(token(pastRetention.id)) was removed here or is past retention")
+        expectNothingPersonal()
+    }
+
     @Test func aMessengerLogsAHeldChangeThatCanNotApplyOnceItsMessageArrives() async throws {
         let bob = try await loggedPerson()
         let alice = Identity()

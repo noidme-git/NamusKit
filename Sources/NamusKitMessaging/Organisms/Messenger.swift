@@ -56,7 +56,8 @@ public actor Messenger {
         case deferred
         /// Receipts moved these messages on; empty when none of them changed what a message shows.
         case receipts([Message])
-        /// A copy of something received already, or of a message removed from this device since.
+        /// A copy of something received already, or of a message removed from this device since; or a message sent
+        /// too long ago to tell from such a copy, which isn't answered, so its sender sees it fail.
         case duplicate
         /// A change that's no newer than what the message shows already.
         case unchanged

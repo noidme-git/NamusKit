@@ -83,6 +83,19 @@ extension MessengerSafetyTests {
         #expect(try await bob.store.loadMessages(in: .direct(alice.fingerprint), limit: 10).isEmpty)
     }
 
+    @Test func aMessageSentBeforeRemovalsAreRememberedStaysOutUnanswered() async throws {
+        // An outbox that never sends, so every receipt the messenger makes stays among its receipt items.
+        let bob = try await Person.make(now: now)
+        let sentDate = now.now.addingTimeInterval(-MessageStore.removalMemory - 86_400)
+        let old = Event.message("From a clock weeks behind", date: sentDate)
+
+        #expect(try await bob.messenger.receive(sealed(old, to: bob)) == .duplicate)
+
+        // Answered, it would show its sender as delivered; unanswered, their outbox fails it where they see it.
+        #expect(await bob.messenger.receiptItems.isEmpty)
+        #expect(try await bob.store.loadConversation(.direct(alice.fingerprint)) == nil)
+    }
+
     @Test func aRemovedConversationStaysOutWhenAnOldMessageIsReplayedOnceItsRemovalIsForgotten() async throws {
         let bob = try await makeBob()
         let event = Event.message("Old news", date: at(10))

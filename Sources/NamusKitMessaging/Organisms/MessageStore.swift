@@ -241,7 +241,8 @@ public actor MessageStore {
         let conversationID = message.conversationID
         let isAdded = try log.recordingFailure(to: "add message", id) {
             try requireConversation(conversationID)
-            guard try !keepsOut(message) else {
+            let exclusion = try exclusion(of: id, in: conversationID, by: message.author, sentDate: message.sentDate)
+            guard exclusion == nil else {
                 log.debug("Message \(redacted: id) was removed here, past retention or too old to tell: it stays out")
                 return false
             }

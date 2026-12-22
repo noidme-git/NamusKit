@@ -18,9 +18,10 @@ extension Messenger {
     /// the store doesn't hold, or doesn't list its sender in, until the group's conversation is saved. What's kept
     /// waits unanswered, in memory, so its sender's outbox sends it again should this device forget it. A message
     /// removed from this device, or older than its retention, stays out when a copy arrives again, as does one sent
-    /// more than 30 days before it arrives, which no sender's outbox or server still holds. Receipts count
-    /// only from the participants a message went to; while this device sends no read receipts and its
-    /// ``ReceiptPolicy`` is reciprocal, a read receipt counts as delivered.
+    /// more than 30 days before it arrives, which this device can't tell from a copy of one it removed: that one
+    /// isn't answered, so a sender whose clock is far behind sees it fail. Receipts count only from the participants
+    /// a message went to; while this device sends no read receipts and its ``ReceiptPolicy`` is reciprocal, a read
+    /// receipt counts as delivered.
     ///
     /// - Parameter sealedData: What a transport delivered.
     /// - Returns: What arrived, and what it changed.
@@ -93,11 +94,10 @@ extension Messenger {
         do {
             switch event.content {
             case .message(let body, let inReplyTo):
-                let arrival = try await receiveMessage(
+                // Answered once it's taken in, or known as a copy; one too old to tell from a copy isn't.
+                return try await receiveMessage(
                     event, body: body, inReplyTo: inReplyTo, from: sender, decision: decision
                 )
-                await answer(event, from: sender, decision: decision)
-                return arrival
             case .edit, .deletion, .reaction:
                 // Answered as it applies: one held for its message waits unanswered until then.
                 return try await receiveChange(event, from: sender, byteCount: byteCount, decision: decision)
@@ -124,6 +124,9 @@ extension Messenger {
 
     // MARK: Messages
 
+    /// Takes in a message, and answers it once it's in the store, or known as a copy of one this device received or
+    /// removed. One sent before the store's memory of removals begins stays out unanswered: it may be a copy of one
+    /// removed and forgotten, or come from a sender whose clock is far behind, who then sees it fail.
     private func receiveMessage(
         _ event: Event,
         body: Message.Body,
@@ -135,9 +138,19 @@ extension Messenger {
         let sentDate = min(event.date, now())
         let conversationID = event.group.map(Conversation.ID.group) ?? .direct(sender.fingerprint)
         // Checked before the conversation is made, so a removed conversation doesn't come back with an old message.
-        if try await store.keepsOut(id, in: conversationID, by: sender.fingerprint, sentDate: sentDate) {
-            log.debug("Message \(redacted: id) was removed here, past retention or too old to tell: it stays out")
+        switch try await store.exclusion(of: id, in: conversationID, by: sender.fingerprint, sentDate: sentDate) {
+        case .removed:
+            log.debug("Message \(redacted: id) was removed here or is past retention: it stays out")
+            await answer(event, from: sender, decision: decision)
             return .duplicate
+        case .tooOld:
+            log.warning("""
+                Turned down \(redacted: id) from \(redacted: sender.fingerprint), unanswered: sent too long ago to \
+                tell from a copy of a message removed here
+                """)
+            return .duplicate
+        case nil:
+            break
         }
         let conversation = try await conversation(for: event, from: sender, decision: decision, creating: true)
         let message = Message(
@@ -150,12 +163,16 @@ extension Messenger {
             inReplyTo: inReplyTo,
             isRead: false
         )
-        guard try await store.add(message) else { return .duplicate }
+        guard try await store.add(message) else {
+            await answer(event, from: sender, decision: decision)
+            return .duplicate
+        }
         let held = heldEvents.take(.message(conversation.id, id))
         let changed = await applyHeldChanges(held, to: id, in: conversation.id)
         if !held.isEmpty {
             log.debug("Applied the \(held.count) changes held for \(redacted: id)")
         }
+        await answer(event, from: sender, decision: decision)
         return .message(changed ?? message)
     }
 

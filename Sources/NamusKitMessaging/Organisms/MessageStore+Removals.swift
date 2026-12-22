@@ -6,34 +6,39 @@ import NamusKitSync
 extension MessageStore {
     // MARK: Removals
 
-    /// Whether the store keeps out the message `author` sent with `id` in `conversationID` at `sentDate`: it removed
-    /// it, would drop it by retention, or can't tell whether it removed it.
+    /// Why the store keeps out a message it doesn't hold.
+    enum Exclusion: Sendable, Hashable {
+        /// The store removed the message, or drops it by retention, as its person asked.
+        case removed
+        /// It was sent before the store's memory of removals begins, so the store can't tell it from a copy of one it
+        /// removed and forgot.
+        case tooOld
+    }
+
+    /// What keeps out the message `author` sent with `id` in `conversationID` at `sentDate`, or nil when nothing does.
     ///
     /// The store remembers a removal for ``removalMemory`` after it, and a message is removed after it was sent, so it
     /// can tell only for a message sent since then: one sent earlier may have been removed and forgotten, such as a
-    /// stored copy of sealed data sent again, and stays out.
-    func keepsOut(
-        _ id: Message.ID,
+    /// stored copy of sealed data sent again, and stays out. A removal it remembers counts first, as it says what the
+    /// message is: a copy of one removed here.
+    func exclusion(
+        of id: Message.ID,
         in conversationID: Conversation.ID,
         by author: Fingerprint,
         sentDate: Date
-    ) throws -> Bool {
-        guard sentDate >= now().addingTimeInterval(-Self.removalMemory) else { return true }
+    ) throws -> Exclusion? {
         let removed = try database.integer(
             "SELECT 1 FROM removed_messages WHERE conversation_id = ? AND author = ? AND id = ?",
             [.text(conversationID.description), .blob(author.rawRepresentation), .text(id.rawValue)]
         )
-        guard removed == nil else { return true }
+        guard removed == nil else { return .removed }
+        guard sentDate >= now().addingTimeInterval(-Self.removalMemory) else { return .tooOld }
         let keptSince = try database.integer(
             "SELECT max(kept_since_ms) FROM retention WHERE scope IN ('', ?)",
             [.text(conversationID.description)]
         )
-        return keptSince.map { sentDate.millisecondsSince1970 < $0 } ?? false
-    }
-
-    /// Whether the store keeps `message` out.
-    func keepsOut(_ message: Message) throws -> Bool {
-        try keepsOut(message.id, in: message.conversationID, by: message.author, sentDate: message.sentDate)
+        guard let keptSince, sentDate.millisecondsSince1970 < keptSince else { return nil }
+        return .removed
     }
 
     /// Removes `message`, and remembers that it did.

@@ -30,7 +30,7 @@ A ``Messenger`` sends and receives:
   group that hasn't come yet waits unanswered, so its sender sends it again if this device forgets it. A message
   removed from the device, or older than its retention, stays out when a copy arrives again, and so does one sent
   more than 30 days before it arrives: the store remembers removals that long, so it can't tell such a message from
-  one it removed.
+  one it removed. That one isn't answered, so a sender whose clock is far behind sees it fail.
 - **Receipts.** Delivery and read receipts count only from the participants a message went to, and someone taken out
   of a group stops counting for the messages that haven't reached everyone. Repeated, late and out-of-order receipts
   and outbox updates are merged, so a delivered or read message never goes back. A ``ReceiptPolicy`` says whether
