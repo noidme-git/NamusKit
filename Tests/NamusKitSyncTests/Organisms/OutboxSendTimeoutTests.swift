@@ -13,7 +13,7 @@ struct OutboxSendTimeoutTests {
 
     /// The waits under way other than the outbox's own timer, which always waits for the item's deadline: the send's
     /// time limit, once it's set. The outbox's stopwatch starts with the clock, so its timer's mark is a clock offset.
-    private func sendWaits(_ outbox: Outbox, on clock: TestClock) async -> [Duration] {
+    private func sendWaits(_ outbox: Outbox, on clock: ManualClock) async -> [Duration] {
         var waits = clock.pendingWaits
         if let wake = await outbox.nextWake, let timer = waits.firstIndex(of: wake - clock.now.offset) {
             waits.remove(at: timer)

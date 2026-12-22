@@ -120,7 +120,7 @@ struct ListeningTests {
 
     /// The app's server can verify a purchase for itself only in the form the marketplace signed it.
     @Test func aPurchaseReachesTheAppAsTheMarketplaceSignedIt() async {
-        let marketplace = InMemoryMarketplace(now: clock.closure)
+        let marketplace = InMemoryMarketplace(now: { clock.date })
         let center = makeCenter(marketplace)
         await center.start()
 

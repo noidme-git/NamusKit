@@ -295,7 +295,7 @@ struct APIClientTimingTests {
         )
         let sending = Task { try await client.send(Endpoint<Void>(path: "ping")) }
         await asked.waitForCount(1)
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(5))
         // The credential is still held, so the send can only have ended at its deadline.
         let error = await #expect(throws: APIError.self) {

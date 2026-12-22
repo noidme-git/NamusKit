@@ -143,7 +143,7 @@ extension PushRegistrationTests {
 
         let report = Task { await wipe.run() }
         await server.waitForHeldUnregisters(1)
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(10))
 
         #expect(await report.value.isComplete)
@@ -171,7 +171,7 @@ extension PushRegistrationTests {
         let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore())
 
         let report = Task { await wipe.run() }
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(10))
         #expect(await report.value.isComplete)
 

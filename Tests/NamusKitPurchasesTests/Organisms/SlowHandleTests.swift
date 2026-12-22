@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitPurchases
 
@@ -6,19 +7,19 @@ import Testing
 /// wait for `handle`, the app's own code, which may be slow: each test holds `handle` at a gate and reads them.
 @Suite("A slow handle")
 struct SlowHandleTests {
-    let clock = ManualClock(Sample.start)
+    let clock = ManualClock(startDate: Sample.start)
     let gate = Gate()
 
     /// A center whose `handle` waits at the gate.
     func makeCenter(_ marketplace: InMemoryMarketplace) -> PurchaseCenter {
-        PurchaseCenter(marketplace: marketplace, clock: clock, now: clock.closure) { [gate] _ in
+        PurchaseCenter(marketplace: marketplace, clock: clock, now: { clock.date }) { [gate] _ in
             await gate.pass()
         }
     }
 
     @Test func startReadsTheEntitlementsWithoutWaitingForHandle() async {
         let subscription = Sample.purchase(4, of: Sample.monthly, expiresAt: Sample.start + 30 * 86_400)
-        let marketplace = InMemoryMarketplace(unfinished: [.verified(subscription)], now: clock.closure)
+        let marketplace = InMemoryMarketplace(unfinished: [.verified(subscription)], now: { clock.date })
         let center = makeCenter(marketplace)
 
         let starting = Task { await center.start() }
@@ -31,7 +32,7 @@ struct SlowHandleTests {
     }
 
     @Test func anArrivingPurchaseEntitlesWithoutWaitingForHandle() async {
-        let marketplace = InMemoryMarketplace(now: clock.closure)
+        let marketplace = InMemoryMarketplace(now: { clock.date })
         let center = makeCenter(marketplace)
         await center.start()
 
@@ -44,7 +45,7 @@ struct SlowHandleTests {
     }
 
     @Test func aRestoreReadsTheEntitlementsWithoutWaitingForHandle() async throws {
-        let marketplace = InMemoryMarketplace(unfinished: [.verified(Sample.purchase(4))], now: clock.closure)
+        let marketplace = InMemoryMarketplace(unfinished: [.verified(Sample.purchase(4))], now: { clock.date })
         let center = makeCenter(marketplace)
 
         let restoring = Task { try await center.restore() }

@@ -56,7 +56,7 @@ struct NetworkRouteChangeTests {
         let harness = Harness(network: ScriptedNetworkMonitor(path: .homeWiFi))
         let old = try await harness.openOnNetwork()
         harness.network?.setPath(.cellular)
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .seconds(1))
         let handover = try await harness.server.nextSocket()
 
@@ -72,7 +72,7 @@ struct NetworkRouteChangeTests {
         let harness = Harness(network: ScriptedNetworkMonitor(path: .homeWiFi))
         let old = try await harness.openOnNetwork()
         harness.network?.setPath(.cellular)
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .seconds(1))
         let handover = try await harness.server.nextSocket()
         handover.accept()
