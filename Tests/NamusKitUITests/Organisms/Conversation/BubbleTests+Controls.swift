@@ -90,6 +90,26 @@ extension BubbleTests {
         #expect(arrived.applied.contains(where: Self.isOneElement))
     }
 
+    /// The card said it held controls whatever it offered, so the person's own card, which offers none, made its
+    /// bubble a group: the card and the time were separate stops, and Try Again and Reply moved to the time.
+    @Test("A shared contact keeps Message and Add apart in a bubble; the person's own card, with none, is one element")
+    func sharedContactKeptApartOnlyWithActions() async {
+        func message(_ relation: SharedContactCard.Relation) -> some View {
+            Bubble(side: .leading, date: Self.moment, onReply: {}, content: {
+                SharedContactCard("Asha Rao", relation: relation, onOpen: {}, onAction: { _ in })
+            })
+            .frame(width: 360)
+        }
+        let stranger = DrawnAccessibility(message(.unknown))
+        await PageChecks.settle(stranger) { stranger.applied.contains(Self.group) }
+        #expect(stranger.applied.contains(Self.group), "Message and Add, each reached on its own")
+        let own = DrawnAccessibility(message(.you))
+        // The settle window: as long as the bubble above took to keep its parts apart, and more.
+        await PageChecks.settle(own) { own.applied.contains(Self.group) }
+        #expect(!own.applied.contains(Self.group))
+        #expect(own.applied.contains(where: Self.isOneElement), "the card and the time, one stop")
+    }
+
     @Test("Words in a bubble stay one element, and its time offers no actions of its own")
     func wordsStayOneElement() async {
         let drawn = DrawnAccessibility(
