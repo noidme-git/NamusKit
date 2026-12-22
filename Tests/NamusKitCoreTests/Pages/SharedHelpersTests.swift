@@ -43,11 +43,11 @@ struct SharedHelpersTests {
 /// What declares a copy of a helper NamusKitCore shares.
 enum SharedHelpers {
     /// The names Core's shared helpers declare.
-    static let names = ["StateBroadcast"]
+    static let names = ["StateBroadcast", "OwnedTasks"]
 
     /// A declaration of a type Core shares.
     static var declaration: Regex<Substring> {
-        /\b(?:class|struct|enum|actor)\s+StateBroadcast\b/
+        /\b(?:class|struct|enum|actor)\s+(?:StateBroadcast|OwnedTasks)\b/
     }
 
     /// The numbers of the lines in `source` that declare a copy, outside comments.
