@@ -8,20 +8,22 @@ extension Messenger {
     ///
     /// The sealing proves who sent it, and the sender policy decides what happens next: nothing from a refused
     /// sender is kept or answered. A message lands in the conversation with its sender, started if it's their first,
-    /// as a request when the policy holds them as one, or in the group it names, whose participant they must be. Its
-    /// sent date is the sender's, unless their clock ran ahead of this device's, when it's the time it arrived.
-    /// Everything but a receipt is answered with a delivery receipt once it's taken in, copies that arrive twice
-    /// included, since the sender may still be waiting for one; nothing in a request is answered until it's accepted.
+    /// as a request when the policy holds them as one, or in the group it names, which the ``GroupMembership`` must
+    /// admit them to; nothing for a group is kept or answered when this device isn't a member, or when the messenger
+    /// takes part in no group. Its sent date is the sender's, unless their clock ran ahead of this device's, when it's
+    /// the time it arrived. Everything but a receipt is answered with a delivery receipt once it's taken in, copies
+    /// that arrive twice included, since the sender may still be waiting for one; nothing in a request is answered
+    /// until it's accepted.
     ///
     /// Only a message's author can edit or delete it, and of two changes to one message, the later one counts. A
     /// change to a message removed from this device, or kept out of it, is answered and dropped, as the message never
     /// comes. A change that comes before its message is kept, and applied when the message comes; so is anything for
-    /// a group the store doesn't hold, or doesn't list its sender in, until the group's conversation is saved. What's
-    /// kept waits unanswered, in memory: should this device forget it, it comes again only if its sender's outbox
-    /// sends it again (see ``Arrival/deferred``). A message removed from this device, or older than its retention,
+    /// a group the membership doesn't hold, or doesn't admit its sender to, until it does. What's kept waits
+    /// unanswered, in memory: should this device forget it, it comes again only if its sender's outbox sends it
+    /// again (see ``Arrival/deferred``). A message removed from this device, or older than its retention,
     /// stays out when a copy arrives again, as does one sent more than 30 days before it arrives, which this device
     /// can't tell from a copy of one it removed: that one isn't answered, so a sender whose clock is far behind sees
-    /// it fail. Receipts count only from the participants a message went to; while this device sends no read receipts
+    /// it fail. Receipts count only from the recipients a message went to; while this device sends no read receipts
     /// and its ``ReceiptPolicy`` is reciprocal, a read receipt counts as delivered.
     ///
     /// - Parameter sealedData: What a transport delivered.
@@ -57,10 +59,12 @@ extension Messenger {
         return arrival
     }
 
-    /// Takes in the events held for `group`, now that its conversation was saved.
-    func releaseHeldEvents(for group: String) async {
+    /// Takes in the events held for `group`, now that its members changed, or holds them again when the group still
+    /// doesn't admit their senders; returns how many were held.
+    @discardableResult
+    func releaseHeldEvents(for group: String) async -> Int {
         let released = heldEvents.take(.group(group))
-        guard !released.isEmpty else { return }
+        guard !released.isEmpty else { return 0 }
         log.debug("Taking in \(released.count) events held for group \(redacted: group)")
         for held in released {
             let decision = await senderPolicy(held.sender)
@@ -74,6 +78,7 @@ extension Messenger {
                 log.warning("Dropped \(redacted: held.event.id), held for a group: \(error)")
             }
         }
+        return released.count
     }
 
     /// Acts on an event that opened and decoded, from a sender the policy doesn't refuse.
@@ -107,14 +112,18 @@ extension Messenger {
                 return .unknown
             }
         } catch is WaitingForGroup {
-            // Neither remembered nor answered: it's taken in when the group's conversation is saved, or when its
-            // sender's outbox sends it again.
+            // Neither remembered nor answered: it's taken in when the group's members change, or when its sender's
+            // outbox sends it again.
             log.debug("""
                 Holding \(redacted: event.id) from \(redacted: sender.fingerprint) until group \
-                \(redacted: event.group ?? "") lists them
+                \(redacted: event.group ?? "") admits them
                 """)
             hold(event, from: sender, byteCount: byteCount, decision: decision, until: .group(event.group ?? ""))
             return .deferred
+        } catch let turnedDown as TurnedDown {
+            // Neither remembered nor answered: this device has no part in the group.
+            log.info("Turned down a group event from \(redacted: sender.fingerprint): \(public: turnedDown.reason)")
+            return .refused
         }
     }
 
@@ -138,7 +147,7 @@ extension Messenger {
     ) async throws -> Arrival {
         guard let id = Message.ID(rawValue: event.id) else { throw MessagingError.malformedPayload }
         let sentDate = min(event.date, now())
-        let conversationID = event.group.map(Conversation.ID.group) ?? .direct(sender.fingerprint)
+        let conversationID = try await admittedConversationID(for: event, from: sender)
         // Checked before the conversation is made, so a removed conversation doesn't come back with an old message.
         let exclusion = try await store.exclusion(
             of: id, in: conversationID, by: sender.fingerprint, sentNoLaterThan: sentDate
@@ -157,10 +166,10 @@ extension Messenger {
         case nil:
             break
         }
-        let conversation = try await conversation(for: event, from: sender, decision: decision, creating: true)
+        try await addConversation(conversationID, with: sender, decision: decision)
         let message = Message(
             id: id,
-            conversationID: conversation.id,
+            conversationID: conversationID,
             author: sender.fingerprint,
             direction: .incoming,
             sentDate: sentDate,
@@ -172,8 +181,8 @@ extension Messenger {
             await answer(event, from: sender, decision: decision)
             return .duplicate
         }
-        let held = heldEvents.take(.message(conversation.id, id))
-        let changed = await applyHeldChanges(held, to: id, in: conversation.id)
+        let held = heldEvents.take(.message(conversationID, id))
+        let changed = await applyHeldChanges(held, to: id, in: conversationID)
         if !held.isEmpty {
             log.debug("Applied the \(held.count) changes held for \(redacted: id)")
         }
@@ -201,7 +210,7 @@ extension Messenger {
             await answer(event, from: sender, decision: decision)
             return .unknown
         }
-        let conversationID = try await conversation(for: event, from: sender, decision: decision, creating: false).id
+        let conversationID = try await admittedConversationID(for: event, from: sender)
         guard try await store.loadMessage(target, in: conversationID, by: nil) != nil else {
             // An edit or a deletion comes from the message's author, after it, so its date bounds the message's; a
             // reaction can come from anyone, and says only which message it names.
@@ -326,33 +335,44 @@ extension Messenger {
 
     // MARK: Conversations
 
-    /// The conversation an event from `sender` belongs in: the one with them, or the group it names, whose
-    /// participant they must be.
+    /// The conversation an event from `sender` belongs in: the one with them, or the group it names, which must hold
+    /// this device and admit them.
     ///
-    /// - Parameter creating: Whether to add the conversation with the sender to the store when it isn't there, as a
-    ///   request when `decision` holds them as one. When it isn't added, it's returned unsaved.
-    /// - Throws: ``WaitingForGroup`` when the store doesn't hold the group, or doesn't list the sender in it.
-    private func conversation(
+    /// - Throws: ``WaitingForGroup`` when the membership doesn't hold the group, or doesn't admit the sender to it;
+    ///   ``TurnedDown`` when this device isn't a member, or the messenger takes part in no group.
+    private func admittedConversationID(
         for event: Event,
-        from sender: PublicIdentity,
-        decision: SenderDecision,
-        creating: Bool
-    ) async throws -> Conversation {
-        guard let group = event.group else {
+        from sender: PublicIdentity
+    ) async throws -> Conversation.ID {
+        guard let group = event.group else { return .direct(sender.fingerprint) }
+        guard let groups else { throw TurnedDown(reason: "this messenger takes part in no group") }
+        guard let members = try await groups.members(of: group) else { throw WaitingForGroup() }
+        guard members.contains(where: { $0.fingerprint == identity.fingerprint }) else {
+            throw TurnedDown(reason: "not a member here")
+        }
+        guard try await groups.admitsMessage(from: sender.fingerprint, in: group) else { throw WaitingForGroup() }
+        return .group(group)
+    }
+
+    /// Adds the conversation with `conversationID` to the store when it isn't there yet: the one with `sender`, as a
+    /// request when `decision` holds them as one, or the group's.
+    private func addConversation(
+        _ conversationID: Conversation.ID,
+        with sender: PublicIdentity,
+        decision: SenderDecision
+    ) async throws {
+        switch conversationID {
+        case .direct:
             let conversation = Conversation(with: sender, isRequest: decision == .holdAsRequest)
-            guard creating else { return conversation }
-            let (stored, isNew) = try await store.loadOrAdd(conversation)
+            let (_, isNew) = try await store.loadOrAdd(conversation)
             if isNew {
                 log.info("""
                     \(redacted: sender.fingerprint) started a conversation, as a request \(conversation.isRequest)
                     """)
             }
-            return stored
+        case .group(let group):
+            try await addGroupConversation(group)
         }
-        guard let conversation = try await store.loadConversation(.group(group)),
-              conversation.participant(sender.fingerprint) != nil
-        else { throw WaitingForGroup() }
-        return conversation
     }
 
     /// Keeps `event`, unanswered, until `wait` is met, warning when the oldest events kept are forgotten to make room.
@@ -370,5 +390,11 @@ extension Messenger {
     }
 }
 
-/// An event names a group the store doesn't hold, or doesn't list its sender in: it waits for the group.
+/// An event names a group the membership doesn't hold, or doesn't admit its sender to: it waits for the group.
 private struct WaitingForGroup: Error {}
+
+/// An event names a group this device has no part in: it's turned down, unanswered.
+private struct TurnedDown: Error {
+    /// Why, for the log.
+    let reason: String
+}

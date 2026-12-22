@@ -7,11 +7,12 @@ reactions, and delivery and read receipts merged into the delivery state each me
 
 A ``Conversation`` is with one person, keyed by their fingerprint from NamusKitIdentity, or among the members of a
 group, keyed by the group's identifier. Whatever transport carries a message to or from a person, it lands in the
-one conversation with them.
+one conversation with them. A group's members aren't kept with its conversation: the messenger reads them from a
+``GroupMembership``, the app's one owner of who is in each group, as Groups, below, shows.
 
 A ``Message`` holds its author, its sent date, a ``Message/Body`` of text and ``Message/Attachment``s by reference, the
 message it replies to, whether it was edited or deleted, its ``Reaction``s, and, for a message sent from here, each
-participant's `DeliveryState` from NamusKitSync.
+recipient's `DeliveryState` from NamusKitSync.
 
 A ``MessageStore`` keeps conversations and messages in an SQLite database, through the system's SQLite, on a queue
 of its own and under the file protection you choose: pages of history by date, unread counts, marking read up to a
@@ -20,10 +21,11 @@ conversation, its author and its ID, so someone reusing another author's ID neve
 
 A ``Messenger`` sends and receives:
 
-- **Going out.** It seals each message, edit, deletion or reaction to each participant with NamusKitIdentity, with
-  the associated data `messaging-event-v1`, so it never opens as another kind of sealed data, and adds one item per
-  participant to an `Outbox` from NamusKitSync. An item's destination is the participant's fingerprint
-  in hexadecimal. The outbox's updates move each participant's delivery state on.
+- **Going out.** It seals each message, edit, deletion or reaction with NamusKitIdentity to each recipient: the
+  conversation's person, or the group's members but this device, as the membership says now. The sealing uses the
+  associated data `messaging-event-v1`, so it never opens as another kind of sealed data. It adds one item per
+  recipient to an `Outbox` from NamusKitSync, whose destination is the recipient's fingerprint in hexadecimal. The
+  outbox's updates move each recipient's delivery state on.
 - **Coming in.** ``Messenger/receive(_:)`` opens what a transport delivered, which proves who sent it, asks the app's
   sender policy whether to accept, hold as a request, or refuse the sender (``SenderDecision``), decodes it with
   NamusKitWire, drops copies, and answers with a delivery receipt once it's taken in: what waits for a message or a
@@ -33,7 +35,7 @@ A ``Messenger`` sends and receives:
   than its retention, stays out when a copy arrives again, and so does one sent more than 30 days before it arrives:
   the store remembers removals that long, so it can't tell such a message from one it removed. That one isn't
   answered, so a sender whose clock is far behind sees it fail.
-- **Receipts.** Delivery and read receipts count only from the participants a message went to, and someone taken out
+- **Receipts.** Delivery and read receipts count only from the recipients a message went to, and someone taken out
   of a group stops counting for the messages that haven't reached everyone. Repeated, late and out-of-order receipts
   and outbox updates are merged, so a delivered or read message never goes back. A ``ReceiptPolicy`` says whether
   this device sends read receipts; a request sends none until it's accepted.
@@ -127,12 +129,38 @@ for await change in await store.updates() {
 }
 ```
 
+## Groups
+
+Give the messenger the groups' membership, and it takes part in them. With NamusKitGroups, ``GroupStoreMembership``
+reads it from the app's `GroupStore`, and a group's conversation is named by its `GroupID`:
+
+```swift
+let messenger = Messenger(
+    identity: identity,
+    store: store,
+    outbox: outbox,
+    groups: GroupStoreMembership(store: groups),
+    log: log
+)
+try await messenger.send(Message.Body(text: "Hi all"), in: Conversation.ID(group: group.id))
+```
+
+What a member sends is taken in while the group admits them: as a member, or for the group store's former-member
+grace after they leave, so what they sent before is still taken in. Anything else for the group waits, unanswered,
+until its members change. Nothing is kept or answered for a group this device left, or by a messenger made without a
+membership. An app that keeps its groups some other way conforms its own type to ``GroupMembership``.
+
 ## Topics
 
 ### Conversations
 
 - ``Conversation``
 - ``ConversationSummary``
+
+### Groups
+
+- ``GroupMembership``
+- ``GroupStoreMembership``
 
 ### Messages
 

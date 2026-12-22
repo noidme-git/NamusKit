@@ -190,7 +190,7 @@ struct ReceiptTests {
         let alice = try await Person.make(followsOutbox: false)
         let ana = try await Person.make()
         let ben = try await Person.make()
-        try await alice.store.save(Conversation(group: "team", participants: [ana.publicIdentity, ben.publicIdentity]))
+        alice.join("team", with: [ana.publicIdentity, ben.publicIdentity])
         let message = try await alice.messenger.send(Message.Body(text: "Hi"), in: .group("team"))
 
         try await alice.messenger.receive(ana.seal(Event.receipt(.read, for: [message.id]), to: alice))

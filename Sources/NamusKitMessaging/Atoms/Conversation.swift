@@ -5,11 +5,12 @@ import NamusKitIdentity
 ///
 /// A conversation with one person is keyed by that person's ``NamusKitIdentity/Fingerprint``, so there is exactly one
 /// per person: every message to or from them lands in it, whichever transport carried it. A group's conversation is
-/// keyed by the group's own identifier, which the app or a groups kit gives it.
+/// keyed by the group's own identifier, which the app or a groups kit gives it, and its members come from the
+/// ``GroupMembership`` the ``Messenger`` reads, never from the conversation.
 ///
 /// ```swift
-/// let chat = Conversation(with: contact)                                  // one person
-/// let team = Conversation(group: "team-42", participants: [ana, ben])   // a group
+/// let chat = Conversation(with: contact)          // one person
+/// let team = Conversation(group: "team-42")       // a group
 /// ```
 public struct Conversation: Sendable, Hashable, Identifiable {
     /// What a conversation is keyed by.
@@ -72,10 +73,9 @@ public struct Conversation: Sendable, Hashable, Identifiable {
     /// The conversation's key: the person's fingerprint, or the group's identifier.
     public let id: ID
 
-    /// Everyone in the conversation but this device's own identity: the one person, or the group's other members.
-    ///
-    /// Messages are sealed to each of them, and receipts and reactions count only from them.
-    public var participants: [PublicIdentity]
+    /// The other person of a conversation with one person, whom its messages are sealed to; nil for a group's, whose
+    /// members come from the messenger's ``GroupMembership``.
+    public let person: PublicIdentity?
 
     /// A name to show for the conversation, or nil to show the person's or the members' names.
     public var title: String?
@@ -114,49 +114,37 @@ public struct Conversation: Sendable, Hashable, Identifiable {
         isRequest: Bool = false
     ) {
         id = .direct(person.fingerprint)
-        participants = [person]
+        self.person = person
         self.title = title
         self.isMuted = isMuted
         self.isArchived = isArchived
         self.isRequest = isRequest
     }
 
-    /// Creates a group's conversation.
+    /// Creates a group's conversation. Its members are the group's, as the messenger's ``GroupMembership`` keeps them.
     ///
     /// - Parameters:
     ///   - group: The group's identifier: not empty, and at most 128 bytes of UTF-8.
-    ///   - participants: The other members, without this device's own identity.
     ///   - title: The group's name, or nil.
     ///   - isMuted: Whether new messages don't alert; false by default.
     ///   - isArchived: Whether it's kept out of the main list; false by default.
-    public init(
-        group: String,
-        participants: [PublicIdentity],
-        title: String? = nil,
-        isMuted: Bool = false,
-        isArchived: Bool = false
-    ) {
+    public init(group: String, title: String? = nil, isMuted: Bool = false, isArchived: Bool = false) {
         id = .group(group)
-        self.participants = participants
+        person = nil
         self.title = title
         self.isMuted = isMuted
         self.isArchived = isArchived
         isRequest = false
     }
 
-    /// The participant whose fingerprint is `fingerprint`, or nil when they aren't in the conversation.
-    public func participant(_ fingerprint: Fingerprint) -> PublicIdentity? {
-        participants.first { $0.fingerprint == fingerprint }
-    }
-
-    /// Whether the conversation is well formed: one with a person holds exactly that person, and a group's has a
-    /// valid identifier, no participant twice, and isn't a request.
+    /// Whether the conversation is well formed: one with a person holds that person, and a group's has a valid
+    /// identifier and isn't a request.
     var isValid: Bool {
         switch id {
-        case .direct(let person):
-            participants.count == 1 && participants[0].fingerprint == person
+        case .direct(let fingerprint):
+            person?.fingerprint == fingerprint
         case .group(let group):
-            !isRequest && ID.isValidGroupID(group) && Set(participants.map(\.fingerprint)).count == participants.count
+            person == nil && !isRequest && ID.isValidGroupID(group)
         }
     }
 }

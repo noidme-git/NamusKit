@@ -51,15 +51,27 @@ extension Messenger {
     }
 
     /// Hands the outbox again the messages stored as queued, in case the last run stopped before it added them, and
-    /// lets go of those taken out of their conversations meanwhile. The outbox leaves those it holds as they are.
+    /// lets go of those taken out of their groups meanwhile. The outbox leaves those it holds as they are. A group
+    /// this device left, or the membership no longer holds, is left as it is.
+    ///
+    /// The messages are read before the recipients, so none is checked against recipients older than it.
     func resumeQueuedMessages() async {
         do {
             var resumed = 0
-            for (conversation, message) in try await undeliveredMessages() where !message.isDeleted {
-                let queued = conversation.participants.filter { message.deliveryStates[$0.fingerprint] == .queued }
-                guard !queued.isEmpty else { continue }
-                let event = Event(message: message, in: conversation)
-                for item in try sealedItems(for: event, to: queued, priority: .high) {
+            var recipientsByConversation: [Conversation.ID: [PublicIdentity]?] = [:]
+            for message in try await store.loadUndeliveredMessages() {
+                let recipients: [PublicIdentity]?
+                if let known = recipientsByConversation[message.conversationID] {
+                    recipients = known
+                } else {
+                    recipients = await knownRecipients(in: message.conversationID)
+                    recipientsByConversation[message.conversationID] = recipients
+                }
+                guard let recipients else { continue }
+                let kept = try await forgetTakenOut(in: message, keeping: Set(recipients.map(\.fingerprint))).message
+                let queued = recipients.filter { kept.deliveryStates[$0.fingerprint] == .queued }
+                guard !kept.isDeleted, !queued.isEmpty else { continue }
+                for item in try sealedItems(for: Event(message: kept), to: queued, priority: .high) {
                     await outbox.add(item)
                 }
                 resumed += 1
@@ -70,74 +82,86 @@ extension Messenger {
         }
     }
 
-    // MARK: Following the store
-
-    /// Acts on a change to the store: once a group's conversation is saved, someone may have been taken out, so they
-    /// let go of its messages that haven't reached everyone, and the events held for the group are taken in.
-    ///
-    /// The change may come late, behind later ones, so it only says that the conversation changed: who's in it is
-    /// read from the store as it is now, never from the change.
-    func apply(_ change: MessageStore.Change) async {
-        guard case .conversationSaved(let conversation) = change, let group = conversation.group else { return }
+    /// Everyone the conversation's messages go to now, or nil, with a line saying why, when that can't be known: the
+    /// conversation or the group is gone, or this device left the group.
+    private func knownRecipients(in conversationID: Conversation.ID) async -> [PublicIdentity]? {
         do {
-            let checked = try await undeliveredMessages(in: conversation.id).count
-            log.debug("""
-                Checked the \(checked) messages of \(redacted: conversation.id) that haven't reached everyone for \
-                those taken out
-                """)
+            return try await requireRecipients(in: conversationID)
         } catch {
-            log.error("Couldn't let go of those taken out of \(redacted: conversation.id): \(error)")
+            log.write("""
+                Left the messages of \(redacted: conversationID) that haven't reached everyone as they are: \(error)
+                """, at: MessagingError.logLevel(of: error))
+            return nil
         }
-        await releaseHeldEvents(for: group)
     }
 
-    /// The messages sent from here that haven't reached everyone, in `conversationID` or in every conversation,
-    /// oldest first, each with its conversation as the store holds it now, once those no longer in it have let go of
-    /// it; a message whose conversation is gone is left out.
+    // MARK: Following the groups
+
+    /// Acts on a change to a group's members: those taken out let go of its messages that haven't reached everyone,
+    /// and the events held for the group are taken in, or held again, as it admits their senders now.
     ///
-    /// The messages are read before their conversations, so no conversation is older than a message read with it:
-    /// someone added since a message went to them is in its conversation, and keeps their copy.
-    private func undeliveredMessages(
-        in conversationID: Conversation.ID? = nil
-    ) async throws -> [(conversation: Conversation, message: Message)] {
-        var undelivered: [(conversation: Conversation, message: Message)] = []
-        for message in try await store.loadUndeliveredMessages(in: conversationID) {
-            guard let conversation = try await store.loadConversation(message.conversationID) else { continue }
-            undelivered.append((conversation, try await forgetTakenOut(of: conversation, in: message)))
+    /// The update may come late, behind later ones, so it only names the group: who's in it is read from the
+    /// membership as it is now, never from the update.
+    func groupChanged(_ group: String) async {
+        var cancelled = 0
+        do {
+            // The messages before the members, so none is checked against members older than it: someone added since
+            // a message went out isn't among those it went to. A group the membership doesn't hold any more is left
+            // as it is.
+            let undelivered = try await store.loadUndeliveredMessages(in: .group(group))
+            if !undelivered.isEmpty, let members = try await groups?.members(of: group) {
+                let kept = Set(members.map(\.fingerprint))
+                for message in undelivered {
+                    cancelled += try await forgetTakenOut(in: message, keeping: kept).cancelled
+                }
+            }
+        } catch {
+            log.error("Couldn't let go of those taken out of group \(redacted: group): \(error)")
         }
-        return undelivered
+        let released = await releaseHeldEvents(for: group)
+        log.info("""
+            Group \(redacted: group) changed: cancelled \(cancelled) items to former members, released \(released) \
+            held events
+            """)
     }
 
-    /// Lets go of those no longer in `conversation` in `message`, sent from here: its copies for them leave the
-    /// outbox, and their states leave it, so they no longer hold back the state it shows, what ``resend(_:)`` sends
-    /// again, or what ``start()`` hands the outbox again.
+    /// Lets go of everyone but `members` in `message`, sent from here: its copies for them leave the outbox, and
+    /// their states leave it, so they no longer hold back the state it shows, what ``resend(_:)`` sends again, or
+    /// what ``start()`` hands the outbox again.
     ///
-    /// - Parameter conversation: The conversation as the store held it after `message` was read from it.
-    /// - Returns: The message as stored now.
-    private func forgetTakenOut(of conversation: Conversation, in message: Message) async throws -> Message {
-        let members = Set(conversation.participants.map(\.fingerprint))
+    /// - Returns: The message as stored now, and how many of its copies left the outbox.
+    private func forgetTakenOut(
+        in message: Message,
+        keeping members: Set<Fingerprint>
+    ) async throws -> (message: Message, cancelled: Int) {
         let takenOut = Set(message.deliveryStates.keys.filter { !members.contains($0) })
-        guard message.direction == .outgoing, !takenOut.isEmpty else { return message }
-        await cancelUndelivered(message, for: takenOut)
+        guard message.direction == .outgoing, !takenOut.isEmpty else { return (message, 0) }
+        let cancelled = await cancelUndelivered(message, for: takenOut)
         let updated = try await store.update(message.id, in: message.conversationID, by: message.author) { message in
             let before = message.deliveryStates.count
             message.deliveryStates = message.deliveryStates.filter { !takenOut.contains($0.key) }
             return message.deliveryStates.count != before
         }
-        log.debug("Let go of \(takenOut.count) taken out of \(redacted: conversation.id) in \(redacted: message.id)")
-        return updated ?? message
+        log.debug("""
+            Let go of \(takenOut.count) taken out of \(redacted: message.conversationID) in \(redacted: message.id)
+            """)
+        return (updated ?? message, cancelled)
     }
 
-    /// Takes a message sent from here out of the outbox for each participant it hasn't reached, or only for those
-    /// of them in `participants`.
-    func cancelUndelivered(_ message: Message, for participants: Set<Fingerprint>? = nil) async {
-        guard message.direction == .outgoing else { return }
+    /// Takes a message sent from here out of the outbox for each recipient it hasn't reached, or only for those of
+    /// them in `recipients`.
+    ///
+    /// - Returns: How many copies left the outbox.
+    @discardableResult
+    func cancelUndelivered(_ message: Message, for recipients: Set<Fingerprint>? = nil) async -> Int {
+        guard message.direction == .outgoing else { return 0 }
         var cancelled = 0
-        for (participant, state) in message.deliveryStates
-        where state < .delivered && participants?.contains(participant) != false {
-            await outbox.cancel(message.id.rawValue, to: participant.destination)
+        for (recipient, state) in message.deliveryStates
+        where state < .delivered && recipients?.contains(recipient) != false {
+            await outbox.cancel(message.id.rawValue, to: recipient.destination)
             cancelled += 1
         }
         log.debug("Took message \(redacted: message.id) out of the outbox for \(cancelled) participants")
+        return cancelled
     }
 }

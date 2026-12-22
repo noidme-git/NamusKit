@@ -24,9 +24,7 @@ struct MessageStoreTests {
 
     @Test func aConversationReadsBackWithEverythingItHolds() async throws {
         let store = try MessageStore(location: .inMemory, now: now.closure)
-        let group = Conversation(
-            group: "team", participants: [ana, ben], title: "Team", isMuted: true, isArchived: true
-        )
+        let group = Conversation(group: "team", title: "Team", isMuted: true, isArchived: true)
 
         try await store.save(group)
 
@@ -47,10 +45,12 @@ struct MessageStoreTests {
 
     @Test func aConversationThatIsNotWellFormedIsRefused() async throws {
         let store = try MessageStore(location: .inMemory, now: now.closure)
-        var chat = Conversation(with: ana)
-        chat.participants = [ben]
+        var request = Conversation(group: "team")
+        request.isRequest = true
 
-        await #expect(throws: MessagingError.invalidConversation) { try await store.save(chat) }
+        await #expect(throws: MessagingError.invalidConversation) { try await store.save(request) }
+        await #expect(throws: MessagingError.invalidConversation) { try await store.save(Conversation(group: "")) }
+        #expect(try await store.loadSummaries().isEmpty)
     }
 
     @Test func removingAConversationRemovesItsMessagesAndReportsThem() async throws {
@@ -169,7 +169,7 @@ struct MessageStoreTests {
         let store = try MessageStore(location: .inMemory, now: now.closure)
         let quiet = Conversation(with: ana)
         let busy = Conversation(with: ben)
-        let empty = Conversation(group: "empty", participants: [])
+        let empty = Conversation(group: "empty")
         try await store.save(quiet)
         try await store.save(busy)
         try await store.save(empty)
@@ -292,7 +292,7 @@ struct MessageStoreTests {
         let (store, chat) = try await storeWithChat()
         let quiet = Conversation(with: ben)
         try await store.save(quiet)
-        let group = Conversation(group: "team", participants: [ana, ben])
+        let group = Conversation(group: "team")
         try await store.save(group)
         try await store.add(storedMessage("first", in: chat.id, author: ana.fingerprint, sentAt: 1))
         try await store.add(storedMessage("later", in: chat.id, author: ana.fingerprint, sentAt: 5))

@@ -54,7 +54,7 @@ extension LogCoverageTests {
         let messageToken = token(message.id)
         expectEntry(.info, category, "Opened a new history in memory")
         expectEntry(.debug, category, """
-            Saved conversation \(chatToken): 1 participants, muted false, archived false, a request false
+            Saved conversation \(chatToken): muted false, archived false, a request false
             """)
         expectEntry(.debug, category, "Loaded conversation \(chatToken): found true")
         expectEntry(.debug, category, "Listed 1 conversations, archived ones too true")
@@ -85,7 +85,7 @@ extension LogCoverageTests {
 
         let category = "messaging.store"
         expectEntry(.debug, category, """
-            Updated conversation \(token(chat.id)): 1 participants, muted true, archived false, a request false
+            Updated conversation \(token(chat.id)): muted true, archived false, a request false
             """)
         expectEntry(.debug, category, "The change left conversation \(token(chat.id)) as it was: nothing saved")
         expectNothingPersonal()
@@ -152,7 +152,7 @@ extension LogCoverageTests {
         let person = Identity().publicIdentity
         let chat = Conversation(with: person)
         try await store.save(chat)
-        let invalid = Conversation(group: "", participants: [person])
+        let invalid = Conversation(group: "")
         let elsewhere = Conversation.ID.group("zebra-elsewhere")
         let stray = storedMessage("zebra", in: elsewhere, author: person.fingerprint)
         let unknown = Message.ID()
@@ -225,6 +225,8 @@ enum LogCoverage {
         "Reaction": "A value whose emoji is personal: never logged.",
         "ReceiptPolicy": "A value: the messenger logs it as a notice when the app changes it.",
         "SenderDecision": "A value: the messenger logs what it does with each decision.",
-        "MessagingError": "A value: the error this kit throws, which the store and the messenger log by its case."
+        "MessagingError": "A value: the error this kit throws, which the store and the messenger log by its case.",
+        "GroupMembership": "A protocol: the messenger logs what it does with each group it reads, redacted.",
+        "GroupStoreMembership": "Reads NamusKitGroups' store, which logs what it can't read under its own category."
     ]
 }

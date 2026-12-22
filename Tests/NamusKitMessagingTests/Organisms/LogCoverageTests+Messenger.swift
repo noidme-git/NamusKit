@@ -124,12 +124,12 @@ extension LogCoverageTests {
 
         let category = "messaging"
         let destination = token(sender.fingerprint.hexEncodedString())
-        expectEntry(.info, category, "Started following the outbox and the store")
+        expectEntry(.info, category, "Started following the outbox, and the groups' members true")
         expectEntry(.debug, category, "Handed the outbox 0 queued messages again")
         expectEntry(.debug, category, "Following the outbox already: the start does nothing")
         expectEntry(.notice, category, "The receipt policy changed: sends read receipts false, reciprocal true")
         #expect(sink.entries.filter { $0.level == .notice }.count == 1)
-        expectEntry(.info, category, "Stopped following the outbox and the store")
+        expectEntry(.info, category, "Stopped following the outbox and the groups' members")
         expectEntry(.debug, category, "Not following the outbox: the stop does nothing")
         expectEntry(.debug, category, "Sent a delivered receipt for 1 messages to \(token(sender.fingerprint))")
         expectEntry(.debug, category, """
@@ -218,7 +218,7 @@ extension LogCoverageTests {
         let alice = Identity()
         let carol = Identity()
         let team = "zebra-team"
-        try await bob.store.save(Conversation(group: team, participants: [alice.publicIdentity, carol.publicIdentity]))
+        bob.join(team, with: [alice.publicIdentity, carol.publicIdentity])
         let later = Message.ID()
         // Carol edits Alice's message before it arrives: it's held, then turned down once the message shows who wrote
         // it, without costing the message itself.
@@ -278,9 +278,9 @@ extension LogCoverageTests {
         let team = "zebra-team"
         let held = Event.message("zebra to all", group: team)
         _ = try await bob.messenger.receive(held.sealed(from: alice, to: bob.publicIdentity))
-        try await bob.store.save(Conversation(group: team, participants: [alice.publicIdentity]))
-        let taken = "Taking in 1 events held for group \(token(team))"
-        await sink.waitForEntry { $0.message == taken }
+        bob.join(team, with: [alice.publicIdentity])
+        let changed = "Group \(token(team)) changed: cancelled 0 items to former members, released 1 held events"
+        await sink.waitForEntry { $0.message == changed }
         // One more event waiting for a group than the messenger keeps: the oldest is forgotten. A group's events wait
         // unanswered, so nothing else piles up meanwhile.
         for _ in 0...1_000 {
@@ -290,14 +290,70 @@ extension LogCoverageTests {
 
         let category = "messaging"
         expectEntry(.debug, category, """
-            Holding \(token(held.id)) from \(token(alice.fingerprint)) until group \(token(team)) lists them
+            Holding \(token(held.id)) from \(token(alice.fingerprint)) until group \(token(team)) admits them
             """)
-        expectEntry(.debug, category, taken)
-        expectEntry(.debug, category, """
-            Checked the 0 messages of \(token(Conversation.ID.group(team))) that haven't reached everyone for those \
-            taken out
-            """)
+        expectEntry(.debug, category, "Taking in 1 events held for group \(token(team))")
+        expectEntry(.info, category, "Started the conversation of group \(token(team))")
+        expectEntry(.info, category, changed)
         expectEntry(.warning, category, "Forgot the 1 oldest events held, to keep within the limits on what's held")
+        expectNothingPersonal()
+    }
+
+    @Test func aMessengerLogsWhatItTurnsDownForTheGroupsItHasNoPartIn() async throws {
+        let bob = try await loggedPerson(isSending: true)
+        let alice = Identity()
+        let team = "zebra-team"
+        bob.join(team, with: [alice.publicIdentity])
+        let sent = try await bob.messenger.send(Message.Body(text: "zebra hi"), in: .group(team))
+        let unread = storedMessage("zebra", in: .group(team), author: alice.fingerprint, sentAt: 1)
+        try await bob.store.add(unread)
+        // Bob is taken out: what Alice sends now is turned down, and nothing Bob sent goes again.
+        bob.groups.set([alice.publicIdentity], of: team)
+        let left = Event.message("zebra after you left", group: team)
+        _ = try await bob.messenger.receive(left.sealed(from: alice, to: bob.publicIdentity))
+        await #expect(throws: MessagingError.notAMember) { try await bob.messenger.resend(sent.id) }
+        try await bob.messenger.markRead(in: .group(team), through: unread.id)
+        await bob.messenger.start()
+        let noGroups = try await loggedPerson(takesPartInGroups: false)
+        _ = try await noGroups.messenger.receive(left.sealed(from: alice, to: noGroups.publicIdentity))
+
+        let category = "messaging"
+        let group = token(Conversation.ID.group(team))
+        let person = token(alice.fingerprint)
+        expectEntry(.info, category, "Turned down a group event from \(person): not a member here")
+        expectEntry(.warning, category, "Couldn't send again \(token(sent.id)): MessagingError.notAMember")
+        expectEntry(.warning, category, "No read receipts for \(group): MessagingError.notAMember")
+        expectEntry(.warning, category, """
+            Left the messages of \(group) that haven't reached everyone as they are: MessagingError.notAMember
+            """)
+        expectEntry(.info, category, """
+            Turned down a group event from \(person): this messenger takes part in no group
+            """)
+        expectNothingPersonal()
+    }
+
+    @Test func aMessengerLogsGroupsItCanNotRead() async throws {
+        let identity = Identity()
+        let store = try MessageStore(location: .inMemory, now: now.closure, log: log)
+        let outbox = Outbox(transports: [UnreachableTransport()], store: InMemoryFileStore(), now: now.closure)
+        let messenger = Messenger(
+            identity: identity,
+            store: store,
+            outbox: outbox,
+            groups: UnreadableGroupMembership(),
+            now: now.closure,
+            log: log
+        )
+        await messenger.start()
+        let team = Conversation.ID.group("zebra-team")
+        await #expect(throws: UnreadableGroupMembership.Unreadable.self) {
+            try await messenger.send(Message.Body(text: "zebra"), in: team)
+        }
+
+        let category = "messaging"
+        expectEntry(.error, category, "Couldn't follow the groups' members: UnreadableGroupMembership.Unreadable")
+        expectEntry(.info, category, "Started following the outbox, and the groups' members false")
+        expectEntry(.error, category, "Couldn't send a message in \(token(team)): UnreadableGroupMembership.Unreadable")
         expectNothingPersonal()
     }
 }

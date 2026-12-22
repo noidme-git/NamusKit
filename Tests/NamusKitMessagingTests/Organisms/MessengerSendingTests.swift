@@ -7,14 +7,13 @@ import Testing
 /// Sending, with outboxes that never start: items stay queued, and the tests hand the messenger the outbox's updates.
 @Suite(.timeLimit(.minutes(1)))
 struct MessengerSendingTests {
-    @Test func aMessageIsStoredQueuedForEachParticipant() async throws {
+    @Test func aMessageIsStoredQueuedForEachMember() async throws {
         let alice = try await Person.make(followsOutbox: false)
         let ana = Identity().publicIdentity
         let ben = Identity().publicIdentity
-        let group = Conversation(group: "team", participants: [ana, ben])
-        try await alice.store.save(group)
+        alice.join("team", with: [ana, ben])
 
-        let message = try await alice.messenger.send(Message.Body(text: "Hi all"), in: group.id)
+        let message = try await alice.messenger.send(Message.Body(text: "Hi all"), in: .group("team"))
 
         #expect(message.direction == .outgoing)
         #expect(message.author == alice.fingerprint)
@@ -43,14 +42,14 @@ struct MessengerSendingTests {
         #expect(item.priority == .high)
         let (event, sender) = try open(item, by: bob)
         #expect(sender == alice.publicIdentity)
-        #expect(event == Event(message: message, in: chat))
+        #expect(event == Event(message: message))
         #expect(event.group == nil)
     }
 
     @Test func aGroupMessageNamesItsGroup() async throws {
         let alice = try await Person.make(isSending: true)
         let bob = try await Person.make()
-        try await alice.store.save(Conversation(group: "team", participants: [bob.publicIdentity]))
+        alice.join("team", with: [bob.publicIdentity])
         var sent = alice.sent.makeAsyncIterator()
 
         try await alice.messenger.send(Message.Body(text: "Hi"), in: .group("team"))
@@ -129,7 +128,7 @@ struct MessengerSendingTests {
         let alice = try await Person.make(followsOutbox: false)
         let ana = Identity().publicIdentity
         let ben = Identity().publicIdentity
-        try await alice.store.save(Conversation(group: "team", participants: [ana, ben]))
+        alice.join("team", with: [ana, ben])
         let message = try await alice.messenger.send(Message.Body(text: "Hi"), in: .group("team"))
         let anaDestination = ana.fingerprint.hexEncodedString()
         let benDestination = ben.fingerprint.hexEncodedString()
@@ -179,18 +178,16 @@ struct MessengerSendingTests {
         #expect(await alice.outbox.state(of: stranded.id.rawValue, to: ana.fingerprint.hexEncodedString()) == .queued)
     }
 
-    // MARK: Participants taken out
+    // MARK: Members taken out
 
     @Test func deletingForEveryoneTakesOutTheCopyQueuedForSomeoneTakenOutSince() async throws {
-        // Not following the store, so only the deletion itself can take the copy out.
+        // Not following the groups, so only the deletion itself can take the copy out.
         let alice = try await Person.make(followsOutbox: false)
         let ana = Identity().publicIdentity
         let cat = Identity().publicIdentity
-        var group = Conversation(group: "team", participants: [ana, cat])
-        try await alice.store.save(group)
-        let message = try await alice.messenger.send(Message.Body(text: "Not for Cat any more"), in: group.id)
-        group.participants = [ana]
-        try await alice.store.save(group)
+        alice.join("team", with: [ana, cat])
+        let message = try await alice.messenger.send(Message.Body(text: "Not for Cat any more"), in: .group("team"))
+        alice.join("team", with: [ana])
 
         try await alice.messenger.delete(message.id)
 
@@ -202,16 +199,13 @@ struct MessengerSendingTests {
         let alice = try await Person.make()
         let ana = Identity().publicIdentity
         let cat = Identity().publicIdentity
-        var group = Conversation(group: "team", participants: [ana, cat])
-        try await alice.store.save(group)
-        let message = try await alice.messenger.send(Message.Body(text: "Hi"), in: group.id)
+        alice.join("team", with: [ana, cat])
+        let message = try await alice.messenger.send(Message.Body(text: "Hi"), in: .group("team"))
         await alice.messenger.apply(.delivered, to: message.id, for: ana.destination)
-        var updates = await alice.store.updates(in: group.id).makeAsyncIterator()
+        var updates = await alice.store.updates(in: .group("team")).makeAsyncIterator()
 
-        group.participants = [ana]
-        try await alice.store.save(group)
+        alice.join("team", with: [ana])
 
-        #expect(try await updates.expectNext() == .conversationSaved(group))
         guard case .messagesSaved(let saved, _) = try await updates.expectNext() else {
             Issue.record("Expected the message without Cat")
             return
@@ -221,17 +215,16 @@ struct MessengerSendingTests {
         #expect(await alice.outbox.state(of: message.id.rawValue, to: cat.destination) == nil)
     }
 
-    @Test func wordOfAnEarlierSaveThatComesLateLeavesSomeoneAddedSinceTheirCopy() async throws {
-        // Not following the store: the test hands the messenger the change itself, as a stream that fell behind does.
+    @Test func wordOfAChangeThatComesLateLeavesSomeoneAddedSinceTheirCopy() async throws {
+        // Not following the groups: the test hands the messenger the word itself, as a stream that fell behind does.
         let alice = try await Person.make(followsOutbox: false)
         let ana = Identity().publicIdentity
         let cat = Identity().publicIdentity
-        let before = Conversation(group: "team", participants: [ana])
-        try await alice.store.save(before)
-        try await alice.store.save(Conversation(group: "team", participants: [ana, cat]))
-        let message = try await alice.messenger.send(Message.Body(text: "Welcome"), in: before.id)
+        alice.join("team", with: [ana])
+        alice.join("team", with: [ana, cat])
+        let message = try await alice.messenger.send(Message.Body(text: "Welcome"), in: .group("team"))
 
-        await alice.messenger.apply(.conversationSaved(before))
+        await alice.messenger.groupChanged("team")
 
         #expect(await alice.outbox.state(of: message.id.rawValue, to: cat.destination) == .queued)
         #expect(try await alice.store.loadMessage(message.id)?.deliveryStates[cat.fingerprint] == .queued)
@@ -241,14 +234,12 @@ struct MessengerSendingTests {
         let alice = try await Person.make(followsOutbox: false)
         let ana = Identity().publicIdentity
         let cat = Identity().publicIdentity
-        var group = Conversation(group: "team", participants: [ana, cat])
-        try await alice.store.save(group)
-        let message = try await alice.messenger.send(Message.Body(text: "Hi"), in: group.id)
+        alice.join("team", with: [ana, cat])
+        let message = try await alice.messenger.send(Message.Body(text: "Hi"), in: .group("team"))
         await alice.messenger.apply(.delivered, to: message.id, for: ana.destination)
         await alice.outbox.cancel(message.id.rawValue, to: cat.destination)
         await alice.messenger.apply(.failed(.expired), to: message.id, for: cat.destination)
-        group.participants = [ana]
-        try await alice.store.save(group)
+        alice.join("team", with: [ana])
 
         await alice.messenger.start()
 

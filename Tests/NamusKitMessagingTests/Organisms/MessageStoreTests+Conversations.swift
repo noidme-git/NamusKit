@@ -40,14 +40,16 @@ extension MessageStoreTests {
     }
 
     @Test func aChangeThatLeavesAConversationIllFormedOrFindsNoneIsRefused() async throws {
-        let (store, chat) = try await storeWithChat()
+        let (store, _) = try await storeWithChat()
+        let group = Conversation(group: "team")
+        try await store.save(group)
 
         await #expect(throws: MessagingError.invalidConversation) {
-            try await store.updateConversation(chat.id) { $0.participants = [] }
+            try await store.updateConversation(group.id) { $0.isRequest = true }
         }
         await #expect(throws: MessagingError.conversationNotFound) {
             try await store.updateConversation(.group("missing")) { $0.isMuted = true }
         }
-        #expect(try await store.loadConversation(chat.id) == chat)
+        #expect(try await store.loadConversation(group.id) == group)
     }
 }

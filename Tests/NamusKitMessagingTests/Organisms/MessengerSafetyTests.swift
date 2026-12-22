@@ -19,9 +19,9 @@ struct MessengerSafetyTests {
         try await Person.make(isSending: true, now: now, senderPolicy: senderPolicy)
     }
 
-    /// A group with Alice and Mallory in it.
-    private var team: Conversation {
-        Conversation(group: "team", participants: [alice.publicIdentity, mallory.publicIdentity])
+    /// Makes Bob a member of a group with Alice and Mallory in it.
+    private func joinTeam(_ bob: Person) {
+        bob.join("team", with: [alice.publicIdentity, mallory.publicIdentity])
     }
 
     func sealed(_ event: Event, from sender: Identity? = nil, to bob: Person) throws -> Data {
@@ -41,7 +41,7 @@ struct MessengerSafetyTests {
 
     @Test func anIDAnotherSenderUsedFirstDoesNotHideTheRealMessage() async throws {
         let bob = try await makeBob()
-        try await bob.store.save(team)
+        joinTeam(bob)
         var sent = bob.sent.makeAsyncIterator()
         let id = Message.ID()
 
@@ -61,7 +61,7 @@ struct MessengerSafetyTests {
 
     @Test func anEditReachesOnlyItsAuthorsMessageWhenAnIDIsReused() async throws {
         let bob = try await makeBob()
-        try await bob.store.save(team)
+        joinTeam(bob)
         let id = Message.ID()
         let decoy = Event.message("Decoy", id: id.rawValue, group: "team")
         try await bob.messenger.receive(sealed(decoy, from: mallory, to: bob))
@@ -117,7 +117,7 @@ struct MessengerSafetyTests {
     @Test func aChangeToAMessageRemovedHereIsAnsweredAndNotHeld() async throws {
         // An outbox that never sends, so every receipt the messenger makes stays among its receipt items.
         let bob = try await Person.make(now: now)
-        try await bob.store.save(team)
+        joinTeam(bob)
         let id = Message.ID()
         let message = Event.message("Delete me here", id: id.rawValue, group: "team", date: at(10))
         try await bob.messenger.receive(sealed(message, to: bob))
@@ -247,14 +247,15 @@ struct MessengerSafetyTests {
     @Test func aGroupIsNeverARequest() async throws {
         let bob = try await makeBob { _ in .holdAsRequest }
         var sent = bob.sent.makeAsyncIterator()
-        try await bob.store.save(Conversation(group: "team", participants: [alice.publicIdentity]))
+        bob.join("team", with: [alice.publicIdentity])
         let event = Event.message("Hi team", group: "team")
 
         try await bob.messenger.receive(sealed(event, to: bob))
 
         #expect(try await nextReceipt(&sent) == .receipt(.delivered, ids: [event.id]))
+        #expect(try await bob.store.loadConversation(.group("team"))?.isRequest == false)
         await #expect(throws: MessagingError.invalidConversation) {
-            var group = Conversation(group: "other", participants: [])
+            var group = Conversation(group: "other")
             group.isRequest = true
             try await bob.store.save(group)
         }
@@ -264,7 +265,7 @@ struct MessengerSafetyTests {
 
     @Test func anEditFromSomeoneElseIsAnsweredSoItIsNotSentAgain() async throws {
         let bob = try await makeBob()
-        try await bob.store.save(team)
+        joinTeam(bob)
         var sent = bob.sent.makeAsyncIterator()
         let id = Message.ID()
         try await bob.messenger.receive(sealed(.message("Mine", id: id.rawValue, group: "team"), to: bob))
@@ -278,17 +279,16 @@ struct MessengerSafetyTests {
         #expect(try await nextReceipt(&sent, openedBy: mallory) == .receipt(.delivered, ids: [edit.id]))
     }
 
-    @Test func aGroupMessageThatComesBeforeItsGroupIsTakenInOnceTheGroupIsSaved() async throws {
+    @Test func aGroupMessageThatComesBeforeItsGroupIsTakenInOnceTheGroupAdmitsItsSender() async throws {
         let bob = try await makeBob()
         var sent = bob.sent.makeAsyncIterator()
         let event = Event.message("Welcome", group: "team")
         #expect(try await bob.messenger.receive(sealed(event, to: bob)) == .deferred)
         var updates = await bob.store.updates(in: .group("team")).makeAsyncIterator()
 
-        try await bob.store.save(Conversation(group: "team", participants: [alice.publicIdentity]))
+        bob.join("team", with: [alice.publicIdentity])
 
-        let group = Conversation(group: "team", participants: [alice.publicIdentity])
-        #expect(try await updates.expectNext() == .conversationSaved(group))
+        #expect(try await updates.expectNext() == .conversationSaved(Conversation(group: "team")))
         guard case .messagesSaved(let messages, _) = try await updates.expectNext() else {
             Issue.record("Expected the held message")
             return

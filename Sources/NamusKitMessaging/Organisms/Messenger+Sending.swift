@@ -5,9 +5,11 @@ import NamusKitSync
 extension Messenger {
     // MARK: Sending
 
-    /// Sends a message to everyone in a conversation.
+    /// Sends a message to everyone in a conversation: its person, or the group's members as the ``GroupMembership``
+    /// says now.
     ///
-    /// The message is stored at once, queued for each participant, and moves on as the outbox and the receipts say.
+    /// The message is stored at once, queued for each recipient, and moves on as the outbox and the receipts say. A
+    /// group's first message starts its conversation in the store, as one that arrives does.
     ///
     /// - Parameters:
     ///   - body: What the message says.
@@ -15,16 +17,18 @@ extension Messenger {
     ///   - inReplyTo: The message this one replies to, if any.
     /// - Returns: The message as stored.
     /// - Throws: ``MessagingError/emptyMessage`` for a body with nothing to show, ``MessagingError/tooLarge`` for
-    ///   one too large to send, and ``MessagingError/conversationNotFound`` when the store holds no such conversation.
+    ///   one too large to send, ``MessagingError/conversationNotFound`` when the store holds no such conversation with
+    ///   a person, or the ``GroupMembership`` no such group, ``MessagingError/notAMember`` for a group this device
+    ///   isn't in, and ``MessagingError/invalidConversation`` for a group when the messenger takes part in none.
     @discardableResult
     public func send(
         _ body: Message.Body,
         in conversationID: Conversation.ID,
         inReplyTo: Message.ID? = nil
     ) async throws -> Message {
-        let (message, participantCount) = try await log.recordingFailure(to: "send a message in", conversationID) {
+        let (message, recipientCount) = try await log.recordingFailure(to: "send a message in", conversationID) {
             guard !body.isEmpty else { throw MessagingError.emptyMessage }
-            let conversation = try await requireConversation(conversationID)
+            let recipients = try await requireRecipients(in: conversationID)
             let message = Message(
                 conversationID: conversationID,
                 author: identity.fingerprint,
@@ -33,42 +37,44 @@ extension Messenger {
                 body: body,
                 inReplyTo: inReplyTo,
                 deliveryStates: Dictionary(
-                    conversation.participants.map { ($0.fingerprint, DeliveryState.queued) },
+                    recipients.map { ($0.fingerprint, DeliveryState.queued) },
                     uniquingKeysWith: { first, _ in first }
                 )
             )
-            let event = Event(message: message, in: conversation)
-            let items = try sealedItems(for: event, to: conversation.participants, priority: .high)
+            let items = try sealedItems(for: Event(message: message), to: recipients, priority: .high)
+            if case .group(let group) = conversationID {
+                try await addGroupConversation(group)
+            }
             try await store.add(message)
             for item in items {
                 await outbox.add(item)
             }
-            return (message, conversation.participants.count)
+            return (message, recipients.count)
         }
         log.info("""
-            Sent \(redacted: message.id) in \(redacted: conversationID) to \(participantCount) participants, with \
+            Sent \(redacted: message.id) in \(redacted: conversationID) to \(recipientCount) participants, with \
             \(body.attachments.count) attachments, a reply \(inReplyTo != nil)
             """)
         return message
     }
 
-    /// Sends a message again to the participants it failed to reach.
+    /// Sends a message again to the recipients it failed to reach who are still in its conversation.
     ///
-    /// - Throws: ``MessagingError/messageNotFound`` when the store holds no such message, and
-    ///   ``MessagingError/notEditable`` when it isn't one this device sent, or it was deleted.
+    /// - Throws: ``MessagingError/messageNotFound`` when the store holds no such message,
+    ///   ``MessagingError/notEditable`` when it isn't one this device sent, or it was deleted, and
+    ///   ``MessagingError/notAMember`` when it's in a group this device left.
     public func resend(_ id: Message.ID) async throws {
         let failedCount = try await log.recordingFailure(to: "send again", id) {
             let message = try await requireOwnMessage(id)
-            let conversation = try await requireConversation(message.conversationID)
-            let failed = conversation.participants.filter { participant in
-                if case .failed = message.deliveryStates[participant.fingerprint] { return true }
+            let failed = try await requireRecipients(in: message.conversationID).filter { recipient in
+                if case .failed = message.deliveryStates[recipient.fingerprint] { return true }
                 return false
             }
             guard !failed.isEmpty else { return 0 }
-            let items = try sealedItems(for: Event(message: message, in: conversation), to: failed, priority: .high)
+            let items = try sealedItems(for: Event(message: message), to: failed, priority: .high)
             try await store.update(id, by: identity.fingerprint) { message in
-                for participant in failed {
-                    message.deliveryStates[participant.fingerprint] = .queued
+                for recipient in failed {
+                    message.deliveryStates[recipient.fingerprint] = .queued
                 }
                 return true
             }
@@ -88,17 +94,17 @@ extension Messenger {
     ///
     /// - Returns: The message as stored.
     /// - Throws: ``MessagingError/emptyMessage`` for text with nothing to show, ``MessagingError/messageNotFound``
-    ///   when the store holds no such message, and ``MessagingError/notEditable`` when it isn't one this device sent,
-    ///   or it was deleted.
+    ///   when the store holds no such message, ``MessagingError/notEditable`` when it isn't one this device sent, or
+    ///   it was deleted, and ``MessagingError/notAMember`` when it's in a group this device left.
     @discardableResult
     public func edit(_ id: Message.ID, text: String) async throws -> Message {
         let edited = try await log.recordingFailure(to: "edit", id) {
             guard !text.allSatisfy(\.isWhitespace) else { throw MessagingError.emptyMessage }
             let message = try await requireOwnMessage(id)
-            let conversation = try await requireConversation(message.conversationID)
+            let recipients = try await requireRecipients(in: message.conversationID)
             let date = now()
-            let event = Event(conversation: conversation, date: date, content: .edit(id, text: text))
-            let items = try sealedItems(for: event, to: conversation.participants, priority: .normal)
+            let event = Event(in: message.conversationID, date: date, content: .edit(id, text: text))
+            let items = try sealedItems(for: event, to: recipients, priority: .normal)
             // Checked again as it's written: a deletion may have come while this waited.
             let edited = try await updateOwnMessage(id) { message in
                 message.body.text = text
@@ -115,21 +121,22 @@ extension Messenger {
 
     /// Deletes a message this device sent, for everyone: its body and reactions go, and it stays as a placeholder.
     ///
-    /// The deletion goes to every participant, since one the store shows as not yet reached may have the message
-    /// already; one who never gets the message drops it. Copies of the message still waiting in the outbox are never
-    /// sent.
+    /// The deletion goes to everyone in the conversation now, since one the store shows as not yet reached may have
+    /// the message already; one who never gets the message drops it. Copies of the message still waiting in the
+    /// outbox are never sent.
     ///
     /// - Returns: The message as stored.
-    /// - Throws: ``MessagingError/messageNotFound`` when the store holds no such message, and
-    ///   ``MessagingError/notEditable`` when it isn't one this device sent, or it was deleted already. To remove a
-    ///   message from this device alone, use ``removeMessage(_:)``.
+    /// - Throws: ``MessagingError/messageNotFound`` when the store holds no such message,
+    ///   ``MessagingError/notEditable`` when it isn't one this device sent, or it was deleted already, and
+    ///   ``MessagingError/notAMember`` when it's in a group this device left. To remove a message from this device
+    ///   alone, use ``removeMessage(_:)``.
     @discardableResult
     public func delete(_ id: Message.ID) async throws -> Message {
         let deleted = try await log.recordingFailure(to: "delete for everyone", id) {
             let message = try await requireOwnMessage(id)
-            let conversation = try await requireConversation(message.conversationID)
-            let event = Event(conversation: conversation, date: now(), content: .deletion(id))
-            let items = try sealedItems(for: event, to: conversation.participants, priority: .normal)
+            let recipients = try await requireRecipients(in: message.conversationID)
+            let event = Event(in: message.conversationID, date: now(), content: .deletion(id))
+            let items = try sealedItems(for: event, to: recipients, priority: .normal)
             let deleted = try await updateOwnMessage(id) { message in
                 message.markDeleted()
             }
@@ -151,8 +158,8 @@ extension Messenger {
     ///   - emoji: The reaction, 1 to 64 bytes of UTF-8, or nil to take it back.
     /// - Returns: The message as stored.
     /// - Throws: ``MessagingError/invalidReaction`` for an empty or overlong reaction,
-    ///   ``MessagingError/messageNotFound`` when the store holds no such message, and ``MessagingError/notEditable``
-    ///   when it was deleted.
+    ///   ``MessagingError/messageNotFound`` when the store holds no such message, ``MessagingError/notEditable``
+    ///   when it was deleted, and ``MessagingError/notAMember`` when it's in a group this device left.
     @discardableResult
     public func react(to id: Message.ID, with emoji: String?) async throws -> Message {
         let reacted = try await log.recordingFailure(to: "react to", id) {
@@ -161,10 +168,10 @@ extension Messenger {
             }
             guard let message = try await store.loadMessage(id) else { throw MessagingError.messageNotFound }
             guard !message.isDeleted else { throw MessagingError.notEditable }
-            let conversation = try await requireConversation(message.conversationID)
+            let recipients = try await requireRecipients(in: message.conversationID)
             let date = now()
-            let event = Event(conversation: conversation, date: date, content: .reaction(id, emoji: emoji))
-            let items = try sealedItems(for: event, to: conversation.participants, priority: .normal)
+            let event = Event(in: message.conversationID, date: date, content: .reaction(id, emoji: emoji))
+            let items = try sealedItems(for: event, to: recipients, priority: .normal)
             let author = identity.fingerprint
             let reacted = try await store.update(id, in: message.conversationID, by: message.author) { message in
                 // Checked again as it's written: a deletion may have come while this waited.
@@ -181,9 +188,10 @@ extension Messenger {
     }
 
     /// Marks a conversation read up to and including a message, and, as the ``ReceiptPolicy`` allows, tells each
-    /// author which of their messages were read.
+    /// author still in the conversation which of their messages were read.
     ///
-    /// A request tells nobody: its read receipts go when the person accepts it, with ``acceptRequest(_:)``.
+    /// A request tells nobody: its read receipts go when the person accepts it, with ``acceptRequest(_:)``. Nor does
+    /// a group this device left.
     ///
     /// - Returns: The messages this marked read, oldest first.
     /// - Throws: ``MessagingError/messageNotFound`` when the message isn't in the conversation.
@@ -201,12 +209,26 @@ extension Messenger {
             log.debug("\(redacted: conversationID) is a request: no read receipt until it's accepted")
             return read
         }
+        let recipients: [Fingerprint: PublicIdentity]
+        do {
+            recipients = Dictionary(
+                try await requireRecipients(in: conversationID).map { ($0.fingerprint, $0) },
+                uniquingKeysWith: { first, _ in first }
+            )
+        } catch {
+            // Marked read all the same: only the receipts can't go.
+            log.write(
+                "No read receipts for \(redacted: conversationID): \(error)",
+                at: MessagingError.logLevel(of: error)
+            )
+            return read
+        }
         var idsByAuthor: [Fingerprint: [String]] = [:]
         for message in read where !message.isDeleted {
             idsByAuthor[message.author, default: []].append(message.id.rawValue)
         }
         for (author, ids) in idsByAuthor {
-            guard let person = conversation.participant(author) else {
+            guard let person = recipients[author] else {
                 log.debug("\(redacted: author) isn't in \(redacted: conversationID) any more: no read receipt")
                 continue
             }
@@ -265,6 +287,37 @@ extension Messenger {
     func requireConversation(_ id: Conversation.ID) async throws -> Conversation {
         guard let conversation = try await store.loadConversation(id) else { throw MessagingError.conversationNotFound }
         return conversation
+    }
+
+    /// Everyone what's sent in the conversation with `id` is sealed to now: its person, or the group's members but
+    /// this device, as the ``GroupMembership`` says.
+    ///
+    /// - Throws: ``MessagingError/conversationNotFound`` when the store holds no such conversation with a person, or
+    ///   the membership no such group; ``MessagingError/notAMember`` when this device isn't among the group's members;
+    ///   and ``MessagingError/invalidConversation`` for a group, when the messenger takes part in none.
+    func requireRecipients(in id: Conversation.ID) async throws -> [PublicIdentity] {
+        switch id {
+        case .direct:
+            // A stored conversation with a person always holds them.
+            return try await requireConversation(id).person.map { [$0] } ?? []
+        case .group(let group):
+            guard let groups else { throw MessagingError.invalidConversation }
+            guard let members = try await groups.members(of: group) else { throw MessagingError.conversationNotFound }
+            guard members.contains(where: { $0.fingerprint == identity.fingerprint }) else {
+                throw MessagingError.notAMember
+            }
+            var seen: Set<Fingerprint> = [identity.fingerprint]
+            return members.filter { seen.insert($0.fingerprint).inserted }
+        }
+    }
+
+    /// Adds the conversation of `group` to the store when it isn't there yet: the membership holds the group, so its
+    /// first message, sent or received, starts it.
+    func addGroupConversation(_ group: String) async throws {
+        let (_, isNew) = try await store.loadOrAdd(Conversation(group: group))
+        if isNew {
+            log.info("Started the conversation of group \(redacted: group)")
+        }
     }
 
     /// The message with `id`, which this device sent and didn't delete.

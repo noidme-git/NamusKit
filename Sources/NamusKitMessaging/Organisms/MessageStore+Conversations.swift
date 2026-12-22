@@ -4,22 +4,21 @@ import NamusKitCore
 extension MessageStore {
     // MARK: Conversations
 
-    /// Adds a conversation, or saves changes to one the store holds, such as its title, participants or flags.
+    /// Adds a conversation, or saves changes to one the store holds, such as its title or flags.
     ///
     /// It replaces all the conversation holds. To change one flag or the title of a conversation that may change
     /// elsewhere meanwhile, use ``updateConversation(_:_:)``, so as not to undo another change.
     ///
-    /// - Throws: ``MessagingError/invalidConversation`` for a conversation that isn't well formed: one with a person
-    ///   must hold exactly that person, and a group's needs a valid identifier, no participant twice, and can't be a
-    ///   request.
+    /// - Throws: ``MessagingError/invalidConversation`` for a conversation that isn't well formed: a group's needs a
+    ///   valid identifier, and can't be a request.
     public func save(_ conversation: Conversation) throws {
         try log.recordingFailure(to: "save conversation", conversation.id) {
             guard conversation.isValid else { throw MessagingError.invalidConversation }
             try write(conversation)
         }
         log.debug("""
-            Saved conversation \(redacted: conversation.id): \(conversation.participants.count) participants, muted \
-            \(conversation.isMuted), archived \(conversation.isArchived), a request \(conversation.isRequest)
+            Saved conversation \(redacted: conversation.id): muted \(conversation.isMuted), archived \
+            \(conversation.isArchived), a request \(conversation.isRequest)
             """)
         publish([.conversationSaved(conversation)])
     }
@@ -69,8 +68,8 @@ extension MessageStore {
             return value
         }
         log.debug("""
-            Updated conversation \(redacted: id): \(updated.participants.count) participants, muted \
-            \(updated.isMuted), archived \(updated.isArchived), a request \(updated.isRequest)
+            Updated conversation \(redacted: id): muted \(updated.isMuted), archived \(updated.isArchived), a \
+            request \(updated.isRequest)
             """)
         publish([.conversationSaved(updated)])
         return value

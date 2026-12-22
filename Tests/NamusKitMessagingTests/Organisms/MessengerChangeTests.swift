@@ -32,7 +32,7 @@ struct MessengerChangeTests {
         let alice = try await Person.make(followsOutbox: false)
         let ana = Identity().publicIdentity
         let ben = Identity().publicIdentity
-        try await alice.store.save(Conversation(group: "team", participants: [ana, ben]))
+        alice.join("team", with: [ana, ben])
         let message = try await alice.messenger.send(Message.Body(text: "Oops"), in: .group("team"))
         let anaDestination = ana.fingerprint.hexEncodedString()
         let benDestination = ben.fingerprint.hexEncodedString()
@@ -56,7 +56,7 @@ struct MessengerChangeTests {
         let alice = try await Person.make(isSending: true, followsOutbox: false)
         let ana = try await Person.make()
         let ben = try await Person.make()
-        try await alice.store.save(Conversation(group: "team", participants: [ana.publicIdentity, ben.publicIdentity]))
+        alice.join("team", with: [ana.publicIdentity, ben.publicIdentity])
         var sent = alice.sent.makeAsyncIterator()
         let message = try await alice.messenger.send(Message.Body(text: "Oops"), in: .group("team"))
         _ = try [await sent.expectNext(), await sent.expectNext()]
@@ -140,7 +140,8 @@ struct MessengerChangeTests {
         let alice = try await Person.make(isSending: true)
         let ana = try await Person.make()
         let ben = try await Person.make()
-        try await alice.store.save(Conversation(group: "team", participants: [ana.publicIdentity, ben.publicIdentity]))
+        alice.join("team", with: [ana.publicIdentity, ben.publicIdentity])
+        try await alice.store.save(Conversation(group: "team"))
         let fromAna = storedMessage("a", id: "a", in: .group("team"), author: ana.fingerprint, sentAt: 1)
         let fromBen = storedMessage("b", id: "b", in: .group("team"), author: ben.fingerprint, sentAt: 2)
         try await alice.store.add(fromAna)
@@ -209,7 +210,7 @@ struct MessengerChangeTests {
     @Test func removingAGroupTakesItsUndeliveredMessagesOutOfTheOutbox() async throws {
         let alice = try await Person.make(followsOutbox: false)
         let ana = Identity().publicIdentity
-        try await alice.store.save(Conversation(group: "team", participants: [ana]))
+        alice.join("team", with: [ana])
         let message = try await alice.messenger.send(Message.Body(text: "Hi"), in: .group("team"))
 
         try await alice.messenger.removeConversation(.group("team"))
@@ -248,7 +249,7 @@ struct MessengerChangeTests {
         let alice = try await Person.make(followsOutbox: false)
         let ana = Identity().publicIdentity
         let chat = try await alice.messenger.conversation(with: ana)
-        try await alice.store.save(Conversation(group: "team", participants: [ana]))
+        alice.join("team", with: [ana])
         let groupMessage = try await alice.messenger.send(Message.Body(text: "Hi team"), in: .group("team"))
 
         try await alice.messenger.removeConversation(chat.id)

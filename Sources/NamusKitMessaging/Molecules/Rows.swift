@@ -94,14 +94,12 @@ enum Rows {
     static let conversationColumns = "id, participants, title, is_muted, is_archived, is_request"
     static let conversationColumnCount: Int32 = 6
 
+    /// A conversation's row. Its `participants` column holds the person of a conversation with one person, and
+    /// nothing for a group's, whose members come from the messenger's membership.
     static func values(of conversation: Conversation) -> [SQLiteValue] {
-        var participants = Data()
-        for participant in conversation.participants {
-            participants.append(participant.rawRepresentation)
-        }
-        return [
+        [
             .text(conversation.id.description),
-            .blob(participants),
+            .blob(conversation.person?.rawRepresentation ?? Data()),
             conversation.title.map { .text($0) } ?? .null,
             .integer(conversation.isMuted ? 1 : 0),
             .integer(conversation.isArchived ? 1 : 0),
@@ -109,25 +107,19 @@ enum Rows {
         ]
     }
 
+    /// The conversation a row holds. What a group's row kept of its members, before they came from the membership,
+    /// is ignored.
     static func conversation(_ cursor: SQLiteRow) throws -> Conversation {
-        guard let id = cursor.text(0).flatMap(Conversation.ID.init), let bytes = cursor.blob(1),
-              bytes.count.isMultiple(of: participantByteCount)
-        else { throw corrupt }
-        var participants: [PublicIdentity] = []
-        var offset = bytes.startIndex
-        while offset < bytes.endIndex {
-            let end = offset + participantByteCount
-            guard let participant = try? PublicIdentity(rawRepresentation: bytes[offset ..< end]) else { throw corrupt }
-            participants.append(participant)
-            offset = end
-        }
+        guard let id = cursor.text(0).flatMap(Conversation.ID.init) else { throw corrupt }
         var conversation: Conversation
         switch id {
-        case .direct:
-            guard let person = participants.first else { throw corrupt }
+        case .direct(let fingerprint):
+            guard let bytes = cursor.blob(1), let person = try? PublicIdentity(rawRepresentation: bytes),
+                  person.fingerprint == fingerprint
+            else { throw corrupt }
             conversation = Conversation(with: person, isRequest: cursor.integer(5) != 0)
         case .group(let group):
-            conversation = Conversation(group: group, participants: participants)
+            conversation = Conversation(group: group)
         }
         conversation.title = cursor.text(2)
         conversation.isMuted = cursor.integer(3) != 0
@@ -236,9 +228,6 @@ enum Rows {
     }
 
     // MARK: Internals
-
-    /// The length of a participant's raw public identity.
-    private static let participantByteCount = 65
 
     /// The error for a row that doesn't read: the database is damaged.
     private static var corrupt: MessagingError {

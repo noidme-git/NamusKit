@@ -68,12 +68,59 @@ struct UnreachableTransport: Outbox.Transport {
     }
 }
 
-/// One person in a test: their identity, store, outbox and messenger.
+/// Group membership a test sets by hand: each group's members, and who else it still admits, as a group admits
+/// someone who left lately.
+final class MemoryGroupMembership: GroupMembership {
+    private struct State {
+        var members: [String: [PublicIdentity]] = [:]
+        var formerMembers: [String: Set<Fingerprint>] = [:]
+        var observers: [UUID: AsyncStream<Set<String>>.Continuation] = [:]
+    }
+
+    private let state = Mutex(State())
+
+    /// Sets the members of `group`, and who else it admits, and tells those following the groups.
+    func set(_ members: [PublicIdentity], of group: String, admitting formerMembers: [Fingerprint] = []) {
+        let observers = state.withLock { state in
+            state.members[group] = members
+            state.formerMembers[group] = Set(formerMembers)
+            return Array(state.observers.values)
+        }
+        for observer in observers {
+            observer.yield([group])
+        }
+    }
+
+    func members(of group: String) async throws -> [PublicIdentity]? {
+        state.withLock { $0.members[group] }
+    }
+
+    func admitsMessage(from sender: Fingerprint, in group: String) async throws -> Bool {
+        state.withLock { state in
+            guard let members = state.members[group] else { return false }
+            return members.contains { $0.fingerprint == sender } || state.formerMembers[group]?.contains(sender) == true
+        }
+    }
+
+    func updates() async throws -> AsyncStream<Set<String>> {
+        let (stream, continuation) = AsyncStream.makeStream(of: Set<String>.self)
+        let id = UUID()
+        state.withLock { $0.observers[id] = continuation }
+        continuation.onTermination = { [weak self] _ in
+            self?.state.withLock { _ = $0.observers.removeValue(forKey: id) }
+        }
+        return stream
+    }
+}
+
+/// One person in a test: their identity, store, outbox and messenger, and the membership of their groups.
 struct Person {
     let identity: Identity
     let store: MessageStore
     let outbox: Outbox
     let messenger: Messenger
+    /// The membership of the groups the messenger takes part in, unless it was made to take part in none.
+    let groups: MemoryGroupMembership
     /// What the outbox sends, when it was made with ``isSending``; otherwise nothing ever comes.
     let sent: AsyncStream<Outbox.Item>
 
@@ -85,19 +132,26 @@ struct Person {
         identity.fingerprint
     }
 
+    /// Makes this person a member of `group`, with `others`, as their membership holds it.
+    func join(_ group: String, with others: [PublicIdentity], admitting formerMembers: [Fingerprint] = []) {
+        groups.set([publicIdentity] + others, of: group, admitting: formerMembers)
+    }
+
     /// A person with an in-memory store.
     ///
     /// - Parameters:
     ///   - isSending: Whether the outbox starts and sends every item through a transport that hands it to ``sent``.
     ///     Otherwise the outbox never starts, so its items stay queued and can be checked by ``Outbox/state(of:to:)``.
-    ///   - followsOutbox: Whether the messenger starts following the outbox. A test that hands the messenger outbox
-    ///     updates itself doesn't, so the outbox's own updates can't race them.
+    ///   - followsOutbox: Whether the messenger starts following the outbox, and the groups' members. A test that
+    ///     hands the messenger outbox updates itself doesn't, so the outbox's own updates can't race them.
+    ///   - takesPartInGroups: Whether the messenger is made with ``groups``; true by default.
     ///   - receiptPolicy: The messenger's receipt policy.
     ///   - now: The messenger's and the store's clock.
     ///   - senderPolicy: The messenger's sender policy; everyone is accepted by default.
     static func make(
         isSending: Bool = false,
         followsOutbox: Bool = true,
+        takesPartInGroups: Bool = true,
         receiptPolicy: ReceiptPolicy = ReceiptPolicy(),
         now: TestNow = TestNow(),
         senderPolicy: @escaping @Sendable (PublicIdentity) async -> SenderDecision = { _ in .accept }
@@ -110,10 +164,12 @@ struct Person {
             store: InMemoryFileStore(),
             now: now.closure
         )
+        let groups = MemoryGroupMembership()
         let messenger = Messenger(
             identity: identity,
             store: store,
             outbox: outbox,
+            groups: takesPartInGroups ? groups : nil,
             receiptPolicy: receiptPolicy,
             now: now.closure,
             senderPolicy: senderPolicy
@@ -124,7 +180,14 @@ struct Person {
         if isSending {
             try await outbox.start()
         }
-        return Person(identity: identity, store: store, outbox: outbox, messenger: messenger, sent: transport.items)
+        return Person(
+            identity: identity,
+            store: store,
+            outbox: outbox,
+            messenger: messenger,
+            groups: groups,
+            sent: transport.items
+        )
     }
 
     /// Data `self` sealed to `recipient` that holds `event`, as a transport would deliver it.

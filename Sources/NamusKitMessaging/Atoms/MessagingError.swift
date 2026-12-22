@@ -6,12 +6,13 @@ import NamusKitCore
 /// Errors opening sealed data are NamusKitIdentity's own `IdentityError`, and a device that's locked or full reports
 /// NamusKitCore's `CoreError`.
 public enum MessagingError: Error, Equatable, Sendable {
-    /// The store holds no conversation with that ID.
+    /// The store holds no conversation with that ID, or, for a group's, the messenger's ``GroupMembership`` holds no
+    /// such group.
     case conversationNotFound
     /// The store holds no message with that ID.
     case messageNotFound
-    /// The conversation isn't well formed: one with a person must hold exactly that person, and a group's needs an
-    /// identifier of 1 to 128 bytes, no participant twice, and can't be a request.
+    /// The conversation isn't well formed: a group's needs an identifier of 1 to 128 bytes and can't be a request. Or
+    /// it's a group's, and the ``Messenger`` was made without a ``GroupMembership``, so takes part in no group.
     case invalidConversation
     /// The message has nothing to send: no text beyond white space, and no attachment.
     case emptyMessage
@@ -21,6 +22,8 @@ public enum MessagingError: Error, Equatable, Sendable {
     case tooLarge
     /// Only a message's author can change or delete it for everyone, and only while it isn't deleted.
     case notEditable
+    /// This device's identity isn't among the group's members: it left the group, or was taken out of it.
+    case notAMember
     /// Received data was written in a format version this kit doesn't read, most likely by a newer version.
     case unsupportedVersion
     /// Received data doesn't parse, or breaks a limit, such as an identifier that's too long.
@@ -46,7 +49,7 @@ extension MessagingError {
         guard let error = error as? MessagingError else { return .error }
         switch error {
         case .conversationNotFound, .messageNotFound, .invalidConversation, .emptyMessage, .invalidReaction, .tooLarge,
-             .notEditable, .unsupportedVersion, .malformedPayload:
+             .notEditable, .notAMember, .unsupportedVersion, .malformedPayload:
             return .warning
         case .storageFailed:
             return .error

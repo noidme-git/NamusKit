@@ -47,7 +47,7 @@ struct MessengerReceivingTests {
         #expect(message.direction == .incoming)
         #expect(message.sentDate == at(990))
         #expect(!message.isRead)
-        #expect(try await bob.store.loadConversation(chatID)?.participants == [alice.publicIdentity])
+        #expect(try await bob.store.loadConversation(chatID)?.person == alice.publicIdentity)
         #expect(try await bob.store.unreadCount(in: chatID) == 1)
     }
 
@@ -152,9 +152,9 @@ struct MessengerReceivingTests {
 
     // MARK: Groups
 
-    @Test func aGroupMessageLandsInItsGroupFromAMember() async throws {
+    @Test func aGroupMessageLandsInItsGroupFromAMemberAndStartsItsConversation() async throws {
         let bob = try await makeBob()
-        try await bob.store.save(Conversation(group: "team", participants: [alice.publicIdentity]))
+        bob.join("team", with: [alice.publicIdentity])
 
         let received = try await bob.messenger.receive(sealed(.message("Hi team", group: "team"), to: bob))
 
@@ -163,19 +163,20 @@ struct MessengerReceivingTests {
             return
         }
         #expect(message.conversationID == .group("team"))
+        #expect(try await bob.store.loadConversation(.group("team")) == Conversation(group: "team"))
         #expect(try await bob.store.loadConversation(.direct(alice.fingerprint)) == nil)
     }
 
     @Test func aGroupMessageFromSomeoneNotInTheGroupWaitsUnanswered() async throws {
         let bob = try await makeBob()
-        try await bob.store.save(Conversation(group: "team", participants: [Identity().publicIdentity]))
+        bob.join("team", with: [Identity().publicIdentity])
 
         let notListed = try await bob.messenger.receive(sealed(.message("Let me in", group: "team"), to: bob))
         let unknownGroup = try await bob.messenger.receive(sealed(.message("Hi", group: "unknown"), to: bob))
 
         #expect(notListed == .deferred)
         #expect(unknownGroup == .deferred)
-        #expect(try await bob.store.loadMessages(in: .group("team"), limit: 10).isEmpty)
+        #expect(try await bob.store.loadConversation(.group("team")) == nil)
         #expect(try await bob.store.loadConversation(.group("unknown")) == nil)
         #expect(await bob.messenger.receiptItems.isEmpty)
     }
@@ -186,7 +187,7 @@ struct MessengerReceivingTests {
     private func bobWithMessage(_ text: String = "Helo", group: String? = nil) async throws -> (Person, Message.ID) {
         let bob = try await makeBob()
         if let group {
-            try await bob.store.save(Conversation(group: group, participants: [alice.publicIdentity]))
+            bob.join(group, with: [alice.publicIdentity])
         }
         let event = Event.message(text, group: group, date: at(10))
         try await bob.messenger.receive(sealed(event, to: bob))
@@ -219,9 +220,7 @@ struct MessengerReceivingTests {
     @Test func onlyTheAuthorCanEditOrDelete() async throws {
         let (bob, id) = try await bobWithMessage(group: "team")
         let carol = Identity()
-        var group = try #require(try await bob.store.loadConversation(.group("team")))
-        group.participants.append(carol.publicIdentity)
-        try await bob.store.save(group)
+        bob.join("team", with: [alice.publicIdentity, carol.publicIdentity])
 
         await #expect(throws: MessagingError.notEditable) {
             let edit = Event.change(.edit(id, text: "Mine now"), group: "team")
@@ -235,7 +234,7 @@ struct MessengerReceivingTests {
 
     @Test func aChangeNamingAnotherConversationLeavesTheMessageAlone() async throws {
         let (bob, id) = try await bobWithMessage(group: "team")
-        try await bob.store.save(Conversation(group: "other", participants: [alice.publicIdentity]))
+        bob.join("other", with: [alice.publicIdentity])
 
         let reaction = Event.change(.reaction(id, emoji: "👍"), group: "other")
         let arrival = try await bob.messenger.receive(sealed(reaction, to: bob))

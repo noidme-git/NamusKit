@@ -11,6 +11,7 @@ extension LogCoverageTests {
     func loggedPerson(
         isSending: Bool = false,
         followsOutbox: Bool = false,
+        takesPartInGroups: Bool = true,
         receiptPolicy: ReceiptPolicy = ReceiptPolicy(),
         senderPolicy: @escaping @Sendable (PublicIdentity) async -> SenderDecision = { _ in .accept }
     ) async throws -> Person {
@@ -22,10 +23,12 @@ extension LogCoverageTests {
             store: InMemoryFileStore(),
             now: now.closure
         )
+        let groups = MemoryGroupMembership()
         let messenger = Messenger(
             identity: identity,
             store: store,
             outbox: outbox,
+            groups: takesPartInGroups ? groups : nil,
             receiptPolicy: receiptPolicy,
             now: now.closure,
             log: log,
@@ -37,7 +40,14 @@ extension LogCoverageTests {
         if isSending {
             try await outbox.start()
         }
-        return Person(identity: identity, store: store, outbox: outbox, messenger: messenger, sent: transport.items)
+        return Person(
+            identity: identity,
+            store: store,
+            outbox: outbox,
+            messenger: messenger,
+            groups: groups,
+            sent: transport.items
+        )
     }
 
     /// The token an identifier is written as.
@@ -79,6 +89,23 @@ extension LogCoverageTests {
             }
             #expect(showsIdentifier == false, "\(entry.message)", sourceLocation: sourceLocation)
         }
+    }
+}
+
+/// Group membership that can't be read, as when the groups' own store is damaged.
+struct UnreadableGroupMembership: GroupMembership {
+    struct Unreadable: Error {}
+
+    func members(of group: String) async throws -> [PublicIdentity]? {
+        throw Unreadable()
+    }
+
+    func admitsMessage(from sender: Fingerprint, in group: String) async throws -> Bool {
+        throw Unreadable()
+    }
+
+    func updates() async throws -> AsyncStream<Set<String>> {
+        throw Unreadable()
     }
 }
 
