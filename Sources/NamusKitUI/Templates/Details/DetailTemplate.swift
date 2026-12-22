@@ -11,7 +11,9 @@ import SwiftUI
 /// leaves out:
 ///
 /// - `media`: photos or a gallery, edge to edge above the rest on a narrow screen or at accessibility text sizes, and
-///   in a leading column on a wide one.
+///   in a leading column on a wide one. Moving between the two, as a window is resized or the text size crosses into
+///   the accessibility sizes, draws the media anew, so keep what it shows in the app, such as the photo a
+///   ``Carousel`` shows, as the selection it's given.
 /// - `header`: the title and what matters most, such as a price and a rating, or a name and what's verified.
 /// - `bar`: a pinned bar at the bottom, which draws its own surface, as an ``ActionBar`` does: add to cart, or send a
 ///   request.
