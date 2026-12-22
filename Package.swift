@@ -92,7 +92,7 @@ let package = Package(
         .testTarget(name: "NamusKitCoreTests", dependencies: ["NamusKitCore", "NamusKitCoreTesting"]),
         .testTarget(name: "NamusKitWireTests", dependencies: ["NamusKitWire"]),
         .testTarget(name: "NamusKitIdentityTests", dependencies: ["NamusKitIdentity", "NamusKitCore"]),
-        .testTarget(name: "NamusKitAPITests", dependencies: ["NamusKitAPI", "NamusKitCore"]),
+        .testTarget(name: "NamusKitAPITests", dependencies: ["NamusKitAPI", "NamusKitCore", "NamusKitCoreTesting"]),
         .testTarget(name: "NamusKitRealtimeTests", dependencies: ["NamusKitRealtime", "NamusKitCore", "NamusKitAPI"]),
         .testTarget(name: "NamusKitSyncTests", dependencies: ["NamusKitSync", "NamusKitCore", "NamusKitWire"]),
         .testTarget(name: "NamusKitAITests", dependencies: ["NamusKitAI", "NamusKitCore"]),
