@@ -5,7 +5,8 @@ Every kit is one library product in one package, with one version for all of the
 
 ## Layers
 
-Arrows point down only: a kit may import kits in its own layer or below, never above.
+Arrows point down only: a kit may import kits in its own layer or below, never above. NamusKitCore's `KitImportsTests`
+checks this on every test run, and that each target in Package.swift declares exactly the kits it imports.
 
 | Layer | Kits |
 |---|---|
@@ -128,8 +129,12 @@ Open theme work, each with the step that owns it:
 - **Below Design, no UIKit or SwiftUI.** Domain and Network kits build and test on the Mac without a simulator.
 - **Small public surface.** Public only what an app needs; everything else is internal.
 - **Tested.** Swift Testing, with an injected clock and in-memory stores; no network, no sleeps, no real keychain in tests.
+  Every suite with a test that waits has a time limit, so a wait that never ends fails instead of holding up the run;
+  NamusKitCore's `TimeLimitTests` checks this.
 - **One clock seam.** A type takes `clock: some Clock<Duration>` and keeps it as Core's `Stopwatch`, which it reads and
-  waits on, never as a `sleep` or `elapsed` closure of its own. NamusKitCore's `ClockUseTests` checks this.
+  waits on, never as a `sleep` or `elapsed` closure of its own, and it takes the date as
+  `now: @escaping @Sendable () -> Date` rather than reading `Date()`. NamusKitCore's `ClockUseTests` checks this,
+  outside previews.
 - **Documented.** A doc comment on every public declaration, and a short "Getting started" in the kit's DocC catalog.
 - **Private by default.** Logs never carry secrets or personal data (see [Logging](#logging)). Code that logs takes
   a `Log` (`log: Log = .disabled`), never a `LogSink`, so every entry goes through Core's redaction and error
