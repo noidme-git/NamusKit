@@ -5,8 +5,8 @@ import SwiftUI
 /// and a button that sends it, on the bar along the screen's bottom.
 ///
 /// The app passes its reasons and its way of sending; the form keeps what's chosen and written. A reason must be chosen
-/// before it sends, and where the app asks for details, they must be written too: sending without them is stopped
-/// with an error under the field. While it sends, the form can't be changed and its button shows a spinner and waits;
+/// before it sends, and where the chosen reason asks for details (``Reason/requiresDetails``), they must be written
+/// too: sending without them is stopped with an error under the field, which choosing another reason clears. While it sends, the form can't be changed and its button shows a spinner and waits;
 /// once sent, the form gives way to the kit's thanks, and VoiceOver announces it; if sending fails, it says so under
 /// the details and keeps what the person chose and wrote, to send again.
 ///
@@ -14,12 +14,13 @@ import SwiftUI
 /// ReportForm("Why are you reporting this profile?", reasons: [
 ///     ReportForm.Reason(id: "fake", title: Text("Fake profile")),
 ///     ReportForm.Reason(id: "abuse", title: Text("Abusive messages")),
+///     ReportForm.Reason(id: "other", title: Text("Something else"), requiresDetails: true),
 /// ]) { reason, details in
 ///     try await reports.send(profile: profile.id, reason: reason, details: details)
 /// }
 /// ```
 ///
-/// - States: choosing; writing details; details missing, where the app asks for them; sending; sent; failed.
+/// - States: choosing; writing details; details missing, where the chosen reason asks for them; sending; sent; failed.
 /// - Interactions: a tap on a reason chooses it; typing details; the send button.
 ///
 /// VoiceOver reads the reasons as a group named by the title, each a button heard as selected while it's chosen, then
@@ -46,38 +47,39 @@ public struct ReportForm: View {
         public var id: String
         /// What the reason says.
         public var title: Text
+        /// Whether a report for this reason needs details written as well, such as "Something else". Not by default.
+        public var requiresDetails: Bool
 
         /// Creates a reason.
         ///
         /// - Parameters:
         ///   - id: The reason's identifier, unique among the form's reasons.
         ///   - title: What it says, such as "Fake profile".
-        public init(id: String, title: Text) {
+        ///   - requiresDetails: Whether a report for it needs details written as well; not by default.
+        public init(id: String, title: Text, requiresDetails: Bool = false) {
             self.id = id
             self.title = title
+            self.requiresDetails = requiresDetails
         }
     }
 
     private let title: Text
     private let reasons: [Reason]
-    private let detailsRequired: Bool
     private let submit: @MainActor (String, String) async throws -> Void
 
     /// Creates a report form, titled by a localized string from the app's main bundle.
     ///
     /// - Parameters:
     ///   - titleKey: What the person is asked, such as "Why are you reporting this profile?".
-    ///   - reasons: The reasons they may choose from, in order.
-    ///   - detailsRequired: Whether details must be written before it sends; false by default.
+    ///   - reasons: The reasons they may choose from, in order, each saying whether it needs details written as well.
     ///   - submit: How the app sends the report: the chosen reason's identifier and the details, without the spaces
     ///     around them. Throw where it fails, and the form says so.
     public init(
         _ titleKey: LocalizedStringKey,
         reasons: [Reason],
-        detailsRequired: Bool = false,
         submit: @escaping @MainActor (_ reasonID: String, _ details: String) async throws -> Void
     ) {
-        self.init(Text(titleKey), reasons: reasons, detailsRequired: detailsRequired, submit: submit)
+        self.init(Text(titleKey), reasons: reasons, submit: submit)
     }
 
     /// Creates a report form, titled by a localized string resource.
@@ -85,10 +87,9 @@ public struct ReportForm: View {
     public init(
         _ titleResource: LocalizedStringResource,
         reasons: [Reason],
-        detailsRequired: Bool = false,
         submit: @escaping @MainActor (_ reasonID: String, _ details: String) async throws -> Void
     ) {
-        self.init(Text(titleResource), reasons: reasons, detailsRequired: detailsRequired, submit: submit)
+        self.init(Text(titleResource), reasons: reasons, submit: submit)
     }
 
     /// Creates a report form, titled by a string shown as it is.
@@ -96,33 +97,29 @@ public struct ReportForm: View {
     public init<Title: StringProtocol>(
         _ title: Title,
         reasons: [Reason],
-        detailsRequired: Bool = false,
         submit: @escaping @MainActor (_ reasonID: String, _ details: String) async throws -> Void
     ) {
-        self.init(Text(title), reasons: reasons, detailsRequired: detailsRequired, submit: submit)
+        self.init(Text(title), reasons: reasons, submit: submit)
     }
 
     /// Creates a report form, titled by a `Text` you have formatted or styled.
     public init(
         _ title: Text,
         reasons: [Reason],
-        detailsRequired: Bool = false,
         submit: @escaping @MainActor (_ reasonID: String, _ details: String) async throws -> Void
     ) {
-        self.init(title: title, reasons: reasons, detailsRequired: detailsRequired, submit: submit, phase: .editing)
+        self.init(title: title, reasons: reasons, submit: submit, phase: .editing)
     }
 
     /// The form titled `title`, as the public initialisers make it, already at `phase`.
     init(
         title: Text,
         reasons: [Reason],
-        detailsRequired: Bool,
         submit: @escaping @MainActor (_ reasonID: String, _ details: String) async throws -> Void,
         phase: ReportFormPhase
     ) {
         self.title = title
         self.reasons = reasons
-        self.detailsRequired = detailsRequired
         self.submit = submit
         _phase = State(initialValue: phase)
     }
@@ -173,7 +170,7 @@ public struct ReportForm: View {
                     ReportFormLook.detailsWords,
                     text: $details,
                     error: ReportFormLook.detailsError(isMissing: isDetailsMissing),
-                    isRequired: detailsRequired,
+                    isRequired: ReportFormLook.requiresDetails(reasonID: reasonID, in: reasons),
                     axis: .vertical
                 )
                 if phase == .failed {
@@ -199,6 +196,9 @@ public struct ReportForm: View {
         .onChange(of: details) {
             isDetailsMissing = false
         }
+        .onChange(of: reasonID) {
+            isDetailsMissing = false
+        }
     }
 
     /// Sends the report through the app, and shows and announces how it went; with details missing, says so without
@@ -206,7 +206,11 @@ public struct ReportForm: View {
     private func send() {
         guard let reasonID, ReportFormLook.canSend(reasonID: reasonID, phase: phase) else { return }
         let events = ReportFormEvents(log: log)
-        let toSend = ReportFormLook.detailsToSend(details, detailsRequired: detailsRequired, events: events)
+        let toSend = ReportFormLook.detailsToSend(
+            details,
+            detailsRequired: ReportFormLook.requiresDetails(reasonID: reasonID, in: reasons),
+            events: events
+        )
         guard let toSend else {
             show(ReportFormLook.step(after: .detailsMissing, from: phase))
             return
@@ -235,8 +239,9 @@ public struct ReportForm: View {
     ThemesPreview {
         ReportForm(Text(verbatim: "Why are you reporting this?"), reasons: [
             ReportForm.Reason(id: "spam", title: Text(verbatim: "Spam")),
-            ReportForm.Reason(id: "fake", title: Text(verbatim: "Fake profile"))
-        ], detailsRequired: true) { _, _ in
+            ReportForm.Reason(id: "fake", title: Text(verbatim: "Fake profile")),
+            ReportForm.Reason(id: "other", title: Text(verbatim: "Something else"), requiresDetails: true)
+        ]) { _, _ in
         }
         .frame(width: 340, height: 560)
     }

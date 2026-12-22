@@ -52,7 +52,6 @@ public struct SafetyMenu<More: View>: View {
     private let name: String
     private let reasons: [ReportForm.Reason]
     private let reportQuestion: Text
-    private let detailsRequired: Bool
     private let blockMessage: Text?
     private let report: @MainActor (String, String) async throws -> Void
     private let block: (@MainActor () async throws -> Void)?
@@ -62,9 +61,8 @@ public struct SafetyMenu<More: View>: View {
     ///
     /// - Parameters:
     ///   - name: The person's name, as the block dialog's question names them: "Block Asha?".
-    ///   - reasons: The reasons the report form offers.
+    ///   - reasons: The reasons the report form offers, each saying whether it needs details written as well.
     ///   - reportQuestion: The report form's title, such as "Why are you reporting Asha?".
-    ///   - detailsRequired: Whether a report needs details written as well as a reason; not by default.
     ///   - blockMessage: What blocking does, in the app's words, under the block dialog's question; none by default.
     ///   - report: How the app sends a report: the chosen reason's identifier and the details, trimmed. Throw to say
     ///     it failed, and the form keeps what the person chose and wrote.
@@ -75,7 +73,6 @@ public struct SafetyMenu<More: View>: View {
         name: String,
         reasons: [ReportForm.Reason],
         reportQuestion: Text,
-        detailsRequired: Bool = false,
         blockMessage: Text? = nil,
         report: @escaping @MainActor (_ reasonID: String, _ details: String) async throws -> Void,
         block: (@MainActor () async throws -> Void)? = nil,
@@ -84,7 +81,6 @@ public struct SafetyMenu<More: View>: View {
         self.name = name
         self.reasons = reasons
         self.reportQuestion = reportQuestion
-        self.detailsRequired = detailsRequired
         self.blockMessage = blockMessage
         self.report = report
         self.block = block
@@ -156,7 +152,7 @@ public struct SafetyMenu<More: View>: View {
     /// The report form, in a sheet the person closes once it's sent or to leave it, but not while it sends.
     private func reportSheet(events: SafetyMenuEvents) -> some View {
         NavigationStack {
-            ReportForm(reportQuestion, reasons: reasons, detailsRequired: detailsRequired) { reasonID, details in
+            ReportForm(reportQuestion, reasons: reasons) { reasonID, details in
                 try await SafetyMenuLook.send(
                     reasonID: reasonID,
                     details: details,
@@ -205,9 +201,8 @@ extension SafetyMenu where More == EmptyView {
     ///
     /// - Parameters:
     ///   - name: The person's name, as the block dialog's question names them: "Block Asha?".
-    ///   - reasons: The reasons the report form offers.
+    ///   - reasons: The reasons the report form offers, each saying whether it needs details written as well.
     ///   - reportQuestion: The report form's title, such as "Why are you reporting Asha?".
-    ///   - detailsRequired: Whether a report needs details written as well as a reason; not by default.
     ///   - blockMessage: What blocking does, in the app's words, under the block dialog's question; none by default.
     ///   - report: How the app sends a report; throw to say it failed.
     ///   - block: How the app blocks the person; throw to say it failed. Nil leaves Block out. Nil by default.
@@ -215,7 +210,6 @@ extension SafetyMenu where More == EmptyView {
         name: String,
         reasons: [ReportForm.Reason],
         reportQuestion: Text,
-        detailsRequired: Bool = false,
         blockMessage: Text? = nil,
         report: @escaping @MainActor (_ reasonID: String, _ details: String) async throws -> Void,
         block: (@MainActor () async throws -> Void)? = nil
@@ -224,7 +218,6 @@ extension SafetyMenu where More == EmptyView {
             name: name,
             reasons: reasons,
             reportQuestion: reportQuestion,
-            detailsRequired: detailsRequired,
             blockMessage: blockMessage,
             report: report,
             block: block

@@ -12,10 +12,25 @@ struct ReportFormTests {
         ReportForm.Reason(id: "fake", title: Text(verbatim: "Fake profile"))
     ]
 
-    static func form(detailsRequired: Bool = false) -> some View {
+    static func form(reasons: [ReportForm.Reason] = Self.reasons) -> some View {
         let title = Text(verbatim: "Why are you reporting this?")
-        return ReportForm(title, reasons: reasons, detailsRequired: detailsRequired) { _, _ in }
+        return ReportForm(title, reasons: reasons) { _, _ in }
             .frame(width: 360, height: 640)
+    }
+
+    /// Details were asked for on every reason or none: a form whose "Something else" needs a word or two had to ask
+    /// for them on "Spam" too.
+    @Test("Only a reason that asks for details needs them, and none before a reason is chosen")
+    func reasonAsksForDetails() {
+        let reasons = [
+            ReportForm.Reason(id: "spam", title: Text(verbatim: "Spam")),
+            ReportForm.Reason(id: "other", title: Text(verbatim: "Something else"), requiresDetails: true)
+        ]
+        #expect(!ReportForm.Reason(id: "spam", title: Text(verbatim: "Spam")).requiresDetails, "not by default")
+        #expect(ReportFormLook.requiresDetails(reasonID: "other", in: reasons))
+        #expect(!ReportFormLook.requiresDetails(reasonID: "spam", in: reasons))
+        #expect(!ReportFormLook.requiresDetails(reasonID: nil, in: reasons), "none before a reason is chosen")
+        #expect(!ReportFormLook.requiresDetails(reasonID: "gone", in: reasons), "none for a reason no longer offered")
     }
 
     @Test("Sending writes the tap, then sends the reason and the details, trimmed, and writes that it went")
@@ -117,7 +132,6 @@ struct ReportFormTests {
         let sending = ReportForm(
             title: Text(verbatim: "Why are you reporting this?"),
             reasons: Self.reasons,
-            detailsRequired: false,
             submit: { _, _ in },
             phase: .sending
         )
@@ -133,7 +147,7 @@ struct ReportFormTests {
         let resource = LocalizedStringResource("Why report this?", bundle: #bundle)
         let forms = [
             AnyView(ReportForm(resource, reasons: Self.reasons) { _, _ in }),
-            AnyView(ReportForm(String("Why report this?"), reasons: Self.reasons, detailsRequired: true) { _, _ in })
+            AnyView(ReportForm(String("Why report this?"), reasons: Self.reasons) { _, _ in })
         ]
         for form in forms {
             let applied = AppliedAccessibilityReading.values(in: form.frame(width: 360, height: 640))

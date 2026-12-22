@@ -30,10 +30,17 @@ enum ReportFormLook {
     enum Outcome: Sendable, Hashable {
         /// The app sent it.
         case sent
-        /// The app asks for details and none were written: nothing was sent.
+        /// The chosen reason asks for details and none were written: nothing was sent.
         case detailsMissing
         /// The app's send failed.
         case failed
+    }
+
+    /// Whether details must be written before the form sends: the chosen reason, the one of `reasons` with the
+    /// identifier `reasonID`, asks for them. Never before a reason is chosen.
+    static func requiresDetails(reasonID: String?, in reasons: [ReportForm.Reason]) -> Bool {
+        guard let reasonID else { return false }
+        return reasons.first { $0.id == reasonID }?.requiresDetails ?? false
     }
 
     /// Whether the form can be sent: once a reason is chosen, and not while it's sending or once it's sent.
@@ -42,7 +49,7 @@ enum ReportFormLook {
     }
 
     /// What a tap on send does before anything is sent: writes the tap, and gives the details to send, without the
-    /// spaces around them; where the app asks for details and there are none, writes that and gives nil, so the form
+    /// spaces around them; where details are required and there are none, writes that and gives nil, so the form
     /// stops where it is, without starting to send. Never writes the details.
     static func detailsToSend(_ details: String, detailsRequired: Bool, events: ReportFormEvents) -> String? {
         events.submitTapped()
@@ -93,7 +100,7 @@ enum ReportFormLook {
         announcer.announce(String(localized: words))
     }
 
-    /// The details field's error while the app asks for details and none were written; nil otherwise.
+    /// The details field's error while the chosen reason asks for details and none were written; nil otherwise.
     static func detailsError(isMissing: Bool) -> ValidationMessage? {
         isMissing ? ValidationMessage(missingWords, reason: .missing) : nil
     }
@@ -118,7 +125,7 @@ enum ReportFormLook {
         )
     }
 
-    /// "Add details to send your report.": the details field's error where the app asks for details.
+    /// "Add details to send your report.": the details field's error where the chosen reason asks for details.
     static var missingWords: LocalizedStringResource {
         LocalizedStringResource(
             "Add details to send your report.",
@@ -188,7 +195,7 @@ struct ReportFormEvents {
         log.info("submitted")
     }
 
-    /// The app asks for details and none were written, so nothing was sent.
+    /// The chosen reason asks for details and none were written, so nothing was sent.
     func detailsMissing() {
         log.warning("detailsMissing")
     }
