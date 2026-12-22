@@ -20,6 +20,7 @@ extension View {
     /// - Used by: ``CallControls``, ``MediaGrid``, ``MediaViewer``, ``ParticipantGrid``, ``RatingPicker``,
     ///   ``SearchField``'s prompts as they take turns,
     ///   ``TabStrip``'s line as it slides to the chosen tab,
+    ///   ``RailSplit``'s chips, as a tab strip's,
     ///   ``SendButton``, ``ShutterButton``, ``StatusTimeline``, `concealed(_:label:)`,
     ///   `selectableRow(isSelecting:isSelected:)`, ``SignInTemplate`` and ``StepFlowTemplate`` as their steps change,
     ///   the templates' full-bleed stage, which ``CallTemplate``, ``CameraTemplate``, ``DiscoveryTemplate``,

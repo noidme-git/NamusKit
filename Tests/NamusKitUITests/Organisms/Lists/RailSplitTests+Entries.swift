@@ -18,23 +18,36 @@ extension RailSplitTests {
         .log(log.log)
     }
 
-    /// Choosing was tested only through the rule it calls; and at accessibility sizes each chip was a toggle that
-    /// could be turned off, which did nothing but write a chip's tap.
-    @Test(
-        "Activating an entry, as VoiceOver and Voice Control do, chooses it and writes its place; a chip is no toggle",
-        arguments: [DynamicTypeSize.large, .accessibility3]
-    )
-    func activatingChooses(textSize: DynamicTypeSize) throws {
+    /// Choosing was tested only through the rule it calls.
+    @Test("Activating an entry in the rail, as VoiceOver and Voice Control do, chooses it and writes its place")
+    func activatingChooses() throws {
         let log = ComponentLog()
         let selection = HeldValue("aisle-0")
-        let drawn = DrawnAccessibility(Self.choosing(selection, textSize: textSize, log: log))
+        let drawn = DrawnAccessibility(Self.choosing(selection, textSize: .large, log: log))
         try drawn.activate { $0 == RailSplitLook.entryAccessibility(index: 2, count: 3, isChosen: false) }
-        #expect(selection.value == "aisle-2", "\(textSize)")
+        #expect(selection.value == "aisle-2")
         let own = log.sink.entries.filter { $0.category == RailSplitEvents.category }.map(Written.init)
-        #expect(own == [Written(.info, "chosen index=2")], "\(textSize)")
-        #expect(log.sink.entries.allSatisfy { $0.category != ChipToggle.category }, "no chip's tap: \(textSize)")
-        #expect(!drawn.applied.contains(ChipToggle.accessibility(isOn: true)), "\(textSize)")
-        #expect(!drawn.applied.contains(ChipToggle.accessibility(isOn: false)), "\(textSize)")
+        #expect(own == [Written(.info, "chosen index=2")])
+    }
+
+    /// At accessibility sizes the split drew a chip row of its own beside the kit's tab strip, which draws a row of
+    /// tabs that always keeps one chosen: two owners of one row. Before that, each chip was a toggle that could be
+    /// turned off, which did nothing but write a chip's tap.
+    @Test("At accessibility sizes the chips are a tab strip: activating one chooses it, and the strip writes its place")
+    func chipsAreATabStrip() throws {
+        let log = ComponentLog()
+        let selection = HeldValue("aisle-0")
+        let drawn = DrawnAccessibility(Self.choosing(selection, textSize: .accessibility3, log: log))
+        let chosen = TabStripLook.tabAccessibility(title: nil, count: nil, index: 0, of: 3, isChosen: true)
+        #expect(drawn.applied.contains(chosen), "the chosen chip reads as the strip's chosen tab, by the app's words")
+        try drawn.activate { $0.value?.spokenEnglish == "3 of 3" && $0.traits.contains(.isButton) }
+        #expect(selection.value == "aisle-2")
+        let strip = log.sink.entries.filter { $0.category == TabStripEvents.category }.map(Written.init)
+        #expect(strip == [Written(.info, "chosen index=2")])
+        #expect(log.sink.entries.allSatisfy { $0.category != RailSplitEvents.category }, "written once, by the strip")
+        #expect(log.sink.entries.allSatisfy { $0.category != ChipToggle.category }, "no chip's tap")
+        #expect(!drawn.applied.contains(ChipToggle.accessibility(isOn: true)))
+        #expect(!drawn.applied.contains(ChipToggle.accessibility(isOn: false)))
     }
 
     /// The square in a placeholder row was 48 points in every theme and at every text size, so at large sizes it sat

@@ -27,7 +27,8 @@ import SwiftUI
 ///
 /// - Made of: a chip for each tab, as a ``Chip`` draws it, or its title in the text roles over a line in the accent,
 ///   with a ``CountText`` after the title where it has a count, each a button, in a horizontal scroll view.
-/// - Used by: ``TabbedTemplate``'s tabs, and an app's feed categories, shop sections and deals by kind.
+/// - Used by: ``TabbedTemplate``'s tabs, ``RailSplit``'s chips at accessibility text sizes, and an app's feed
+///   categories, shop sections and deals by kind.
 public struct TabStrip<Item: Hashable>: View {
     /// How a tab strip draws its tabs.
     public enum Style: Sendable, Hashable, CaseIterable {
@@ -65,13 +66,48 @@ public struct TabStrip<Item: Hashable>: View {
         self.title = title
     }
 
+    /// The row.
+    public var body: some View {
+        TabStripRow(selection: selection, tabs: tabs, style: style, counts: counts, spokenTitle: title, title: title)
+    }
+}
+
+/// A tab strip's row: the one owner of how a row of tabs that always keeps one chosen is drawn, read, chosen and
+/// written, for a ``TabStrip``, whose titles are the app's words, and for a ``RailSplit``'s chips at accessibility text
+/// sizes, whose titles are the app's own views, such as a `Label`.
+struct TabStripRow<Item: Hashable, Title: View>: View {
+    private let selection: Binding<Item>
+    private let tabs: [Item]
+    private let style: TabStrip<Item>.Style
+    private let counts: [Item: Int]
+    private let spokenTitle: ((Item) -> Text)?
+    private let title: (Item) -> Title
+
+    /// A row of `tabs` choosing into `selection`, drawn in `style`, each tab's count from `counts` after its `title`.
+    /// A tab is named for VoiceOver and Voice Control by its `spokenTitle`; with none, by the words its title view
+    /// shows, as a button's label names it.
+    init(
+        selection: Binding<Item>,
+        tabs: [Item],
+        style: TabStrip<Item>.Style = .chips,
+        counts: [Item: Int] = [:],
+        spokenTitle: ((Item) -> Text)?,
+        @ViewBuilder title: @escaping (Item) -> Title
+    ) {
+        self.selection = selection
+        self.tabs = tabs
+        self.style = style
+        self.counts = counts
+        self.spokenTitle = spokenTitle
+        self.title = title
+    }
+
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
     @Namespace private var line
     @State private var choices = 0
 
-    /// The row.
-    public var body: some View {
+    var body: some View {
         let chosen = selection.wrappedValue
         let isUnderlined = style == .underline
         ScrollViewReader { proxy in
@@ -80,6 +116,7 @@ public struct TabStrip<Item: Hashable>: View {
                     ForEach(Array(tabs.enumerated()), id: \.element) { index, item in
                         TabStripTab(
                             title: title(item),
+                            spokenTitle: spokenTitle?(item),
                             count: counts[item],
                             index: index,
                             total: tabs.count,
@@ -118,9 +155,12 @@ public struct TabStrip<Item: Hashable>: View {
 }
 
 /// One tab of the strip as a button: a chip, selected while it's chosen, or its title over the line that marks the
-/// chosen one, with its count after the title; read by its title, its count and its place among the `total`.
-private struct TabStripTab: View {
-    let title: Text
+/// chosen one, with its count after the title; read by its spoken title, or its title view's words, then its count
+/// and its place among the `total`.
+private struct TabStripTab<Title: View>: View {
+    let title: Title
+    /// The tab's name for VoiceOver and Voice Control; nil where the title view's words name it.
+    let spokenTitle: Text?
     let count: Int?
     let index: Int
     let total: Int
@@ -144,7 +184,7 @@ private struct TabStripTab: View {
             focusShape: isUnderlined ? theme.corners.smallControl : ChipToggle.focusShape(in: theme)
         ))
         .viewAccessibility(TabStripLook.tabAccessibility(
-            title: title,
+            title: spokenTitle,
             count: count,
             index: index,
             of: total,
@@ -157,8 +197,8 @@ private struct TabStripTab: View {
 
 /// A tab's words on its chip: its title, then its count where it has one, quieter than the title, as a chip group's
 /// options show theirs.
-private struct TabStripChipTitle: View {
-    let title: Text
+private struct TabStripChipTitle<Title: View>: View {
+    let title: Title
     let count: Int?
 
     @Environment(\.resolvedTheme) private var theme
@@ -178,8 +218,8 @@ private struct TabStripChipTitle: View {
 /// marks the chosen tab, as wide as the title; the line slides between tabs where the theme's motion moves and fades
 /// where it's reduced. Every tab keeps the line's room, and the room of its title's heavier, chosen look, so choosing
 /// one moves nothing else.
-private struct TabStripUnderlinedTitle: View {
-    let title: Text
+private struct TabStripUnderlinedTitle<Title: View>: View {
+    let title: Title
     let count: Int?
     let isChosen: Bool
     let line: Namespace.ID

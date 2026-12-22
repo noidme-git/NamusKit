@@ -181,10 +181,11 @@ struct CategoryBrowserTemplateTests {
             Issue.record("the pane isn't under the chips: \(stacked), \(direction)")
             return
         }
-        // The chips still read as the rail's entries, with their places, the app's chosen one selected.
+        // The chips read as a tab strip's tabs, by the app's words, with their places, the app's chosen one selected.
         let largest = Self.browser().environment(\.dynamicTypeSize, .accessibility5)
         let applied = AppliedAccessibilityReading.values(in: largest)
-        #expect(applied.contains(RailSplitLook.entryAccessibility(index: 0, count: 4, isChosen: true)))
+        let chosen = TabStripLook.tabAccessibility(title: nil, count: nil, index: 0, of: 4, isChosen: true)
+        #expect(applied.contains(chosen))
         let pixels = try ComponentDirection.draw(largest, in: .solid, direction: direction)
         let searchBottom = try #require(pixels.rows(showing: ComponentDirection.blue).last)
         let paneTop = try #require(pixels.rows(showing: ComponentDirection.red).first)

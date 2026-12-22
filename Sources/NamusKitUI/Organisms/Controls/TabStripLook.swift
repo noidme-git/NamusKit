@@ -20,9 +20,10 @@ enum TabStripLook {
 
     /// What VoiceOver hears of the tab titled `title`, at `index` of `total`: one button named by its title, which
     /// Voice Control answers to, selected while it's chosen (`isChosen`), then its count where it has one and its
-    /// place, such as "12, 2 of 6".
+    /// place, such as "12, 2 of 6". With no `title`, for a tab whose title is a view of the app's, the button is named
+    /// by the words that view shows, as a button's label names it.
     static func tabAccessibility(
-        title: Text,
+        title: Text?,
         count: Int?,
         index: Int,
         of total: Int,
@@ -31,12 +32,12 @@ enum TabStripLook {
         let place = Text(PositionWords.ofTotal(index + 1, total))
         let counted = count.map { CountText.spokenText($0, noun: nil) }
         return ViewAccessibility(
-            element: .ignoringParts,
-            label: .words(.given(title)),
+            element: title == nil ? .asDrawn : .ignoringParts,
+            label: title.map { .words(.given($0)) } ?? .own,
             value: SpokenList.joined([counted, place].compactMap { $0 }).map { .given($0) },
             traits: isChosen ? [.isButton, .isSelected] : .isButton,
             activation: ViewAccessibility.ActionValue(Action.choose),
-            inputLabels: [.given(title)]
+            inputLabels: title.map { [.given($0)] } ?? []
         )
     }
 
