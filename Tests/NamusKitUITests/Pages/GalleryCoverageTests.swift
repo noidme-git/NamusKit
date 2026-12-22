@@ -17,9 +17,7 @@ struct GalleryCoverageTests {
         "toast": "It shows a Toast over a view for a time; the toast samples draw that Toast, and ToastTests and "
             + "LogCoverageTests drive the modifier",
         "DecoratedAvatar": "It's what photo(_:), presence(_:), ring(_:) and editable(action:) on an Avatar return; the "
-            + "people samples apply them, alone and together",
-        "SearchSuggestionPhotoRow": "It's what photo(_:) on a SearchSuggestionRow returns; a suggestion sample "
-            + "applies it"
+            + "people samples apply them, alone and together"
     ]
 
     /// The code the gallery's samples run: each case of the samples' views, with the helpers it calls in the view's

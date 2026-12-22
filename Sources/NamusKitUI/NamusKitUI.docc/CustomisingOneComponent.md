@@ -141,6 +141,8 @@ buttons in a toolbar. For that, each component with tokens has a tokens type, wh
 | ``ScanOverlay`` | ``ScanOverlayTokens`` | The aim frame's side, as a share of the overlay's shorter side |
 | ``CelebrationOverlay`` | ``CelebrationOverlayTokens`` | The sparkle's size as it shows and once it has burst, as scales of what it's behind |
 | ``BundlePicker`` | ``BundlePickerTokens`` | Each photo's side, the space between a photo and its plus mark |
+| ``RailSplit`` | ``RailSplitTokens`` | The rail's share of the split's width |
+| ``Shelf`` | ``ShelfTokens`` | How much of the next card shows, as a share of a card's width |
 
 A value you leave out keeps the theme's, worked out where the component is drawn. Lengths are in points at the
 regular density, as the theme's own sizes are, so the theme's ``Theme/Density`` still scales them, unless its row says
