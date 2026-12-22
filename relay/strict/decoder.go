@@ -5,6 +5,7 @@ import (
 	"encoding"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"strconv"
 	"strings"
@@ -20,26 +21,47 @@ type decoder struct {
 	path       []step
 	refusals   Errors
 	keys       map[reflect.Type]map[string]reflect.Type // each struct type's keys, found once per document
+	options    []Option                                 // the caller's rules
 	sawVersion bool                                     // the top-level object gave "v"
 }
 
-// step is one step of a path: an object's key, or an array's index.
+// step is one step of a path: an object's key, which may be withheld, or an array's index.
 type step struct {
-	key   string
-	index int
-	isKey bool
+	key        string
+	index      int
+	isKey      bool
+	isWithheld bool
 }
 
-// newDecoder walks data from a place in a document, sharing the document's keys.
-func newDecoder(data []byte, path []step, keys map[reflect.Type]map[string]reflect.Type) *decoder {
+// newDecoder walks data from a place in a document, sharing the document's keys and the caller's rules.
+func newDecoder(data []byte, path []step, keys map[reflect.Type]map[string]reflect.Type,
+	options []Option) *decoder {
 	tokens := json.NewDecoder(bytes.NewReader(data))
 	tokens.UseNumber()
-	return &decoder{tokens: tokens, path: path, keys: keys}
+	return &decoder{tokens: tokens, path: path, keys: keys, options: options}
 }
 
 // refuse records a problem at the current place.
 func (d *decoder) refuse(problem Problem) {
 	d.refusals = append(d.refusals, Error{Path: render(d.path), Problem: problem})
+}
+
+// matching lists the problems of the caller's rules that refuse text.
+func (d *decoder) matching(text string) []Problem {
+	var problems []Problem
+	for _, option := range d.options {
+		if option.match != nil && option.match(text) {
+			problems = append(problems, option.problem)
+		}
+	}
+	return problems
+}
+
+// refuseEach records each problem at the current place.
+func (d *decoder) refuseEach(problems []Problem) {
+	for _, problem := range problems {
+		d.refuse(problem)
+	}
 }
 
 // token reads the next token, refusing the document when it stops being JSON.
@@ -84,8 +106,10 @@ func (d *decoder) value(t reflect.Type) bool {
 			d.refuse(WrongType)
 		}
 	case string:
+		d.refuseEach(d.matching(token))
 		d.text(token, base)
 	case json.Number:
+		d.refuseEach(d.matching(string(token)))
 		d.number(token, base)
 	}
 	return true
@@ -112,7 +136,9 @@ func (d *decoder) object(base reflect.Type) bool {
 			return false
 		}
 		key, _ := token.(string)
-		d.path = append(d.path, step{key: key, isKey: true})
+		refused := d.matching(key)
+		d.path = append(d.path, step{key: key, isKey: true, isWithheld: len(refused) > 0})
+		d.refuseEach(refused)
 		if seen[key] {
 			d.refuse(DuplicateKey)
 		}
@@ -215,7 +241,7 @@ func (d *decoder) selfDecoding(t, base reflect.Type) bool {
 		d.refuse(Syntax)
 		return false
 	}
-	inner := newDecoder(raw, d.path, d.keys)
+	inner := newDecoder(raw, d.path, d.keys, d.options)
 	inner.value(nil)
 	d.refusals = append(d.refusals, inner.refusals...)
 	d.sawVersion = d.sawVersion || inner.sawVersion
@@ -224,18 +250,26 @@ func (d *decoder) selfDecoding(t, base reflect.Type) bool {
 	}
 	target := reflect.New(base).Interface()
 	if self, isJSON := target.(json.Unmarshaler); isJSON {
-		if self.UnmarshalJSON(raw) != nil {
-			d.refuse(ValueRefused)
+		if err := self.UnmarshalJSON(raw); err != nil {
+			d.refuse(problemOf(err))
 		}
 		return true
 	}
 	var text string
 	if json.Unmarshal(raw, &text) != nil {
 		d.refuse(WrongType)
-	} else if target.(encoding.TextUnmarshaler).UnmarshalText([]byte(text)) != nil {
-		d.refuse(ValueRefused)
+	} else if err := target.(encoding.TextUnmarshaler).UnmarshalText([]byte(text)); err != nil {
+		d.refuse(problemOf(err))
 	}
 	return true
+}
+
+// problemOf is the Problem an error from a type that decodes itself names, or ValueRefused when it names none.
+func problemOf(err error) Problem {
+	if problem, isProblem := errors.AsType[Problem](err); isProblem {
+		return problem
+	}
+	return ValueRefused
 }
 
 // keysOf finds a struct type's keys once per document.
@@ -270,7 +304,7 @@ func canBeNull(t reflect.Type) bool {
 }
 
 // render writes a path as JSONPath: $ for the document, .key for a plain word, ["key"] quoted in ASCII for any
-// other key, and [index] for an array's value.
+// other key, [?] for a key the caller's rules refused, and [index] for an array's value.
 func render(path []step) string {
 	var b strings.Builder
 	b.WriteString("$")
@@ -278,6 +312,8 @@ func render(path []step) string {
 		switch {
 		case !s.isKey:
 			b.WriteString("[" + strconv.Itoa(s.index) + "]")
+		case s.isWithheld:
+			b.WriteString("[?]")
 		case isWord(s.key):
 			b.WriteString("." + s.key)
 		default:

@@ -3,8 +3,10 @@ package strict_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -226,5 +228,99 @@ func TestDecodeNeedsAPointer(t *testing.T) {
 	var invalid *json.InvalidUnmarshalError
 	if err := strict.Decode([]byte(`{}`), target); !errors.As(err, &invalid) {
 		t.Errorf("got %v, want an InvalidUnmarshalError", err)
+	}
+}
+
+// half is a number that decodes itself to its half, and refuses an odd number with a problem of its own.
+type half int
+
+const oddNumber strict.Problem = "odd number"
+
+func (h *half) UnmarshalJSON(data []byte) error {
+	n, err := strconv.Atoi(string(data))
+	if err != nil {
+		return err
+	}
+	if n%2 != 0 {
+		return fmt.Errorf("half of %d: %w", n, oddNumber)
+	}
+	*h = half(n / 2)
+	return nil
+}
+
+// halves is a document of numbers that decode themselves, beside text of other kinds.
+type halves struct {
+	V      int               `json:"v"`
+	Name   string            `json:"name"`
+	Halves []half            `json:"halves"`
+	Words  map[string]string `json:"words"`
+	Extra  json.RawMessage   `json:"extra"`
+}
+
+func TestAValueThatDecodesItselfNamesItsProblem(t *testing.T) {
+	var got halves
+	err := strict.DecodeFile([]byte(`{"v":1,"halves":[2,3,"x"]}`), &got)
+	want := strict.Errors{{Path: "$.halves[1]", Problem: oddNumber}, {Path: "$.halves[2]", Problem: strict.ValueRefused}}
+	var refusals strict.Errors
+	if !errors.As(err, &refusals) || !slices.Equal(refusals, want) {
+		t.Fatalf("got %v, want %v", err, want)
+	}
+	if strings.Contains(err.Error(), "half of") {
+		t.Errorf("repeated what the value's own error says: %q", err)
+	}
+	err = strict.DecodeFile([]byte(`{"v":1,"halves":[2,4]}`), &got)
+	if err != nil || !slices.Equal(got.Halves, []half{1, 2}) {
+		t.Errorf("got %v, %v", got.Halves, err)
+	}
+}
+
+func TestRefuseText(t *testing.T) {
+	const hidden strict.Problem = "hidden text"
+	isHidden := func(text string) bool { return strings.Contains(text, "hush") || text == "42" }
+	tests := []struct {
+		name  string
+		input string
+		want  strict.Errors
+	}{
+		{"nothing to refuse", `{"v":1,"name":"x","halves":[2],"words":{"a":"b"},"extra":[1,"y",{"z":true}]}`, nil},
+		{"a string", `{"v":1,"name":"a hush b"}`, strict.Errors{{Path: "$.name", Problem: hidden}}},
+		{"a string spelt with escapes", `{"v":1,"name":"h\u0075sh"}`, strict.Errors{{Path: "$.name", Problem: hidden}}},
+		{"a number", `{"v":1,"extra":[1,42]}`, strict.Errors{{Path: "$.extra[1]", Problem: hidden}}},
+		{"deep where any value goes", `{"v":1,"extra":{"a":[{"b":"hush"}]}}`,
+			strict.Errors{{Path: "$.extra.a[0].b", Problem: hidden}}},
+		{"a value that decodes itself, which is then not given it", `{"v":1,"halves":[42]}`,
+			strict.Errors{{Path: "$.halves[0]", Problem: hidden}}},
+		{"a key, kept out of its path", `{"v":1,"words":{"hush":"x"}}`,
+			strict.Errors{{Path: "$.words[?]", Problem: hidden}}},
+		{"a value under a refused key", `{"v":1,"extra":{"hush":["hush"]}}`, strict.Errors{
+			{Path: "$.extra[?]", Problem: hidden}, {Path: "$.extra[?][0]", Problem: hidden},
+		}},
+		{"an unknown key, kept out of its other refusals", `{"v":1,"hush":1,"hush":2}`, strict.Errors{
+			{Path: "$[?]", Problem: hidden}, {Path: "$[?]", Problem: strict.UnknownKey},
+			{Path: "$[?]", Problem: hidden}, {Path: "$[?]", Problem: strict.DuplicateKey},
+			{Path: "$[?]", Problem: strict.UnknownKey},
+		}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var got halves
+			err := strict.DecodeFile([]byte(test.input), &got, strict.RefuseText(hidden, isHidden))
+			if test.want == nil {
+				if err != nil {
+					t.Fatalf("refused a clean file: %v", err)
+				}
+				return
+			}
+			var refusals strict.Errors
+			if !errors.As(err, &refusals) || !slices.Equal(refusals, test.want) {
+				t.Fatalf("got %v\nwant %v", err, test.want)
+			}
+			if strings.Contains(err.Error(), "hush") {
+				t.Errorf("repeated the text it refused: %q", err)
+			}
+		})
+	}
+	if err := strict.DecodeFile([]byte(`{"v":1,"name":"hush"}`), &halves{}); err != nil {
+		t.Errorf("refused text with no option asking it to: %v", err)
 	}
 }

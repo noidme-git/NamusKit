@@ -29,9 +29,15 @@ const (
 	Syntax Problem = "not JSON"
 )
 
+// Error renders the problem. A type that decodes itself may return one, or wrap one, to name what's wrong with its
+// value.
+func (p Problem) Error() string {
+	return string(p)
+}
+
 // Error is one refusal: where in the document, as a JSON path such as $.rules[2].kind, and what's wrong there. A
 // path names the document's keys, quoted and escaped where they aren't plain words and shortened where they're
-// long, but never its values.
+// long, but never its values, nor a key an Option refused.
 type Error struct {
 	Path    string
 	Problem Problem
