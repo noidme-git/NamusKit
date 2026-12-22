@@ -5,15 +5,15 @@ extension StockStatus {
     /// while the cart holds `quantity`: from one up to `maximum`, or the stock left where that's fewer, one at least;
     /// and up to the quantity held where that's more, as when the stock fell below it, so the stepper shows what the
     /// cart holds, with its plus disabled, and only takes it down. Nil where it can't be bought now, which shows no
-    /// stepper.
+    /// stepper, such as something not on sale yet; a pre-order runs as something in stock does.
     ///
     /// - Used by: ``CartRow`` and ``ProductCard``.
     func quantityRange(maximum: Int, holding quantity: Int = 0) -> ClosedRange<Int>? {
         let limit: Int
         switch resolved {
-        case .inStock: limit = maximum
+        case .inStock, .preOrder: limit = maximum
         case .limited(let remaining): limit = min(maximum, remaining)
-        case .outOfStock, .unavailableHere: return nil
+        case .outOfStock, .unavailableHere, .comingSoon: return nil
         }
         return 1...max(limit, quantity, 1)
     }

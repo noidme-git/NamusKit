@@ -9,7 +9,7 @@ extension LogCoverageTests {
         switch sample {
         case .edgeSwipeAction, .edgeSwipeActionDragging, .edgeSwipeActionArmed, .edgeSwipeActionTrailing,
              .selectableRow, .selectableRowSelecting, .selectableRowTicked, .snapsToCorners, .snapsToCornersTop,
-             .holdAction:
+             .snapsToCornersFree, .holdAction:
             .silent(.gestureModifiers)
         }
     }

@@ -334,6 +334,7 @@ it's made of and what uses it.
 - ``CategoryTileTokens``
 - ``ThumbnailStripTokens``
 - ``CollectionCardTokens``
+- ``BadgeTokens``
 - ``CompletionListTokens``
 - ``ShelfTokens``
 - ``RailSplitTokens``
@@ -360,6 +361,7 @@ it's made of and what uses it.
 - ``SwiftUI/View/textStyle(_:)``
 - ``SwiftUI/View/motion(_:value:)``
 - ``SwiftUI/View/motionTransition(_:)``
+- ``SwiftUI/View/autoplaysWhenVisible(_:)``
 - ``SwiftUI/View/minimumHitArea(_:)``
 - ``TextButtonStyle``
 - ``CaptionLabelStyle``
@@ -368,6 +370,7 @@ it's made of and what uses it.
 - ``SwiftUI/View/haptic(_:trigger:)``
 - ``SwiftUI/View/holdAction(duration:progress:label:perform:)-(_,_,Text,_)``
 - ``SwiftUI/View/snapsToCorners(allowed:corner:)``
+- ``SwiftUI/View/snapsToCorners(free:)``
 - ``ScreenCorner``
 - ``FlowStack``
 - ``SwiftUI/View/log(_:)``
@@ -420,6 +423,7 @@ it's made of and what uses it.
 - ``PrimaryButtonStyle``
 - ``SecondaryButtonStyle``
 - ``FloatingButtonStyle``
+- ``SwiftUI/View/buttonLoading(_:)``
 - ``IconButton``
 - ``SwiftUI/View/fieldSurface(isFocused:isInvalid:)``
 
@@ -427,6 +431,8 @@ it's made of and what uses it.
 
 - ``Avatar``
 - ``Badge``
+- ``BadgeTransition``
+- ``SwiftUI/View/badgeTransition(_:)``
 - ``Chip``
 - ``ChipToggleStyle``
 - ``IconTile``
@@ -437,6 +443,8 @@ it's made of and what uses it.
 - ``OriginalPriceText``
 - ``CountdownText``
 - ``RatingIndicator``
+- ``RatingIndicatorStyle``
+- ``SwiftUI/View/ratingIndicatorStyle(_:)``
 
 ### Molecules: marks, placeholders and covers
 
@@ -452,6 +460,7 @@ it's made of and what uses it.
 - ``Swatch``
 - ``CapacityGaugeStyle``
 - ``RingGaugeStyle``
+- ``RingGaugeStyle/Reading``
 - ``RingProgressViewStyle``
 - ``SegmentedRing``
 
@@ -491,6 +500,7 @@ it's made of and what uses it.
 ### Molecules: entry and feedback
 
 - ``SearchField``
+- ``SearchField/Accessory``
 - ``SearchSuggestionRow``
 - ``CopyableText``
 - ``Toast``
@@ -526,6 +536,9 @@ it's made of and what uses it.
 ### Organisms: prices, choosing and actions
 
 - ``PriceLabel``
+- ``PriceLabel/SecondPrice``
+- ``PriceTone``
+- ``SwiftUI/View/priceTone(_:)``
 - ``PriceBreakdown``
 - ``RatingBreakdown``
 - ``ChipGroup``
@@ -537,6 +550,8 @@ it's made of and what uses it.
 - ``PaymentMethodRow``
 - ``SwatchPicker``
 - ``SwatchPicker/Option``
+- ``SwatchStyle``
+- ``SwiftUI/View/swatchStyle(_:)``
 - ``FilterToken``
 - ``FilterBar``
 - ``FacetSection``
@@ -581,6 +596,7 @@ it's made of and what uses it.
 - ``NumberPad``
 - ``PollOptionRow``
 - ``SuggestionChips``
+- ``TabStrip``
 - ``QuotaMeter``
 
 ### Organisms: conversation
@@ -745,11 +761,18 @@ it's made of and what uses it.
 - ``DiscoveryTemplate``
 - ``MediaSendTemplate``
 - ``MediaSendProxy``
+- ``PagedFeedTemplate``
 - ``CameraTemplate``
 - ``CameraMode``
 - ``LiveStreamTemplate``
 - ``LiveStreamProxy``
 - ``StreamPhase``
+
+### Templates: tabs, and chrome that follows the scroll
+
+- ``TabbedTemplate``
+- ``SwiftUI/View/foldsOnScroll()``
+- ``SwiftUI/View/revealsBarOnceScrolledPast()``
 
 ### Templates: activities
 

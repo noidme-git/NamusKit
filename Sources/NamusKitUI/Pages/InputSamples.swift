@@ -18,6 +18,8 @@ enum InputSample: String, CaseIterable {
     case pollOptionRow
     case pollOptionRowResults
     case suggestionChips
+    case tabStrip
+    case tabStripUnderline
     case holdToConfirmButton
     case choiceGroup
     case choiceGroupMultiple
@@ -25,6 +27,7 @@ enum InputSample: String, CaseIterable {
     case choiceGroupExpanded
     case swatchPicker
     case swatchPickerOverflow
+    case swatchPickerTiles
     case filterBar
     case optionSearchList
     case optionSearchListSingle
@@ -117,6 +120,8 @@ struct InputSampleView: View {
         case .suggestionChips:
             SuggestionChips(Self.replies) { _ in }
                 .frame(width: Self.rowWidth)
+        case .tabStrip, .tabStripUnderline:
+            TabStripSample(style: sample == .tabStrip ? .chips : .underline).frame(width: Self.rowWidth)
         case .holdToConfirmButton:
             HoldToConfirmButton(
                 String("Delete account"),
@@ -156,6 +161,11 @@ struct InputSampleView: View {
                 .frame(width: Self.rowWidth)
         case .swatchPickerOverflow:
             SwatchPicker(Text(verbatim: "Colour"), options: Self.colours, selection: .constant(nil), maximumShown: 2)
+                .frame(width: Self.rowWidth)
+        case .swatchPickerTiles:
+            // Larger tiles with each option's price, in a row that scrolls.
+            SwatchPicker(Text(verbatim: "Colour"), options: Self.colours, selection: .constant("navy"))
+                .swatchStyle(.tile)
                 .frame(width: Self.rowWidth)
         case .filterBar:
             FilterBar(selection: .constant(Self.filters), facets: Self.facets) {} sort: {
@@ -283,18 +293,21 @@ struct InputSampleView: View {
         SwatchPicker.Option(
             id: "navy",
             name: Text(verbatim: "Navy"),
-            fill: .color(Color(red: 0.1, green: 0.2, blue: 0.45))
+            fill: .color(Color(red: 0.1, green: 0.2, blue: 0.45)),
+            price: Price(amount: 999, currencyCode: "INR")
         ),
         SwatchPicker.Option(
             id: "olive",
             name: Text(verbatim: "Olive"),
             fill: .color(Color(red: 0.5, green: 0.5, blue: 0.2)),
-            isAvailable: false
+            isAvailable: false,
+            price: Price(amount: 999, currencyCode: "INR")
         ),
         SwatchPicker.Option(
             id: "rust",
             name: Text(verbatim: "Rust"),
-            fill: .color(Color(red: 0.7, green: 0.3, blue: 0.1))
+            fill: .color(Color(red: 0.7, green: 0.3, blue: 0.1)),
+            price: Price(amount: 1_099, currencyCode: "INR")
         )
     ]
     static let facets = [
@@ -417,5 +430,25 @@ extension InputSampleView {
             method.id == "upi" ? TextField(text: .constant("")) { Text(verbatim: "UPI ID") }.fieldSurface() : nil
         }
         .frame(width: rowWidth)
+    }
+}
+
+extension InputSampleView {
+    /// A shop's sections, in order.
+    static let tabs = ["All", "Fruit", "Vegetables", "Dairy", "Bakery", "Snacks"]
+
+    /// What's new in the sections: twelve in "Fruit", and no count on the others.
+    static let newCounts = [tabs[1]: 12]
+}
+
+/// A row of tabs whose choice moves as a person chooses, as an app's state would.
+private struct TabStripSample: View {
+    let style: TabStrip<String>.Style
+    @State private var chosen = InputSampleView.tabs[1]
+
+    var body: some View {
+        TabStrip(selection: $chosen, tabs: InputSampleView.tabs, style: style, counts: InputSampleView.newCounts) {
+            Text(verbatim: $0)
+        }
     }
 }

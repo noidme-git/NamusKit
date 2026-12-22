@@ -5,9 +5,10 @@ import SwiftUI
 /// flow of steps on its second step, with its progress and bar; a contact's info page; a settings page; a form with a
 /// field in error; a search, with results and before anything is typed; an order's outcome; a sign-in; a call; a deck
 /// of cards; a conversation; an onboarding's first page; an app's lock; a code to share; photos about to be sent; a
-/// place to send; a sheet of choices with its bar; a shop's aisles beside what the chosen one holds; a camera
-/// scanning; a stream that's on now; an order's progress on the lock screen; a grid with a banner above its cards, a
-/// row across it and its end row; and a grid whose request for more failed, with Try Again after its cards.
+/// place to send; a store's panes under its tabs; a feed of short videos; a sheet of choices with its bar; a shop's
+/// aisles beside what the chosen one holds; a camera scanning; a stream that's on now; an order's progress on the lock
+/// screen; a grid with a banner above its cards, a row across it and its end row; and a grid whose request for more
+/// failed, with Try Again after its cards.
 enum TemplateSample: String, CaseIterable {
     case listTemplate
     case listTemplateLoading
@@ -32,6 +33,8 @@ enum TemplateSample: String, CaseIterable {
     case shareCodeTemplate
     case mediaSendTemplate
     case placePickerTemplate
+    case tabbedTemplate
+    case pagedFeedTemplate
     case sheetTemplate
     case categoryBrowserTemplate
     case cameraTemplate
@@ -142,6 +145,12 @@ struct TemplateSampleView: View {
         case .onboardingTemplate, .lockTemplate, .shareCodeTemplate, .mediaSendTemplate, .placePickerTemplate:
             utilitySample
                 .frame(width: Self.width, height: Self.height)
+        case .tabbedTemplate:
+            tabbedSample
+                .frame(width: Self.width, height: Self.height)
+        case .pagedFeedTemplate:
+            pagedFeedSample
+                .frame(width: Self.width, height: Self.height)
         case .gridTemplateModules, .gridTemplatePageFailed, .sheetTemplate:
             browsingSample
                 .frame(width: Self.width, height: Self.height)
@@ -238,7 +247,7 @@ struct TemplateSampleView: View {
              .callTemplate, .discoveryTemplate, .conversationTemplate, .onboardingTemplate, .lockTemplate,
              .shareCodeTemplate, .mediaSendTemplate, .placePickerTemplate, .sheetTemplate, .categoryBrowserTemplate,
              .cameraTemplate, .liveStreamTemplate, .liveProgressTemplate, .gridTemplateModules,
-             .gridTemplatePageFailed:
+             .gridTemplatePageFailed, .tabbedTemplate, .pagedFeedTemplate:
             // Drawn by the body itself, as a screen or as a utility.
             EmptyView()
         }
@@ -347,7 +356,7 @@ extension TemplateSampleView {
              .formTemplate, .searchTemplate, .searchTemplateIdle, .onboardingTemplate, .lockTemplate,
              .shareCodeTemplate, .mediaSendTemplate, .placePickerTemplate, .sheetTemplate, .categoryBrowserTemplate,
              .cameraTemplate, .liveStreamTemplate, .liveProgressTemplate, .gridTemplateModules,
-             .gridTemplatePageFailed:
+             .gridTemplatePageFailed, .tabbedTemplate, .pagedFeedTemplate:
             // Drawn by the body itself, as a page or as a utility.
             EmptyView()
         }
@@ -455,7 +464,7 @@ extension TemplateSampleView {
              .formTemplate, .searchTemplate, .searchTemplateIdle, .outcomeTemplate, .signInTemplate, .callTemplate,
              .discoveryTemplate, .conversationTemplate, .sheetTemplate, .categoryBrowserTemplate,
              .cameraTemplate, .liveStreamTemplate, .liveProgressTemplate, .gridTemplateModules,
-             .gridTemplatePageFailed:
+             .gridTemplatePageFailed, .tabbedTemplate, .pagedFeedTemplate:
             // Drawn by the body itself, as a page or as a screen.
             EmptyView()
         }

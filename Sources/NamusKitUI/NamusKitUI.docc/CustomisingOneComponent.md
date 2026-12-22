@@ -49,6 +49,7 @@ buttons in a toolbar. For that, each component with tokens has a tokens type, wh
 | ``NumberPad`` | ``NumberPadTokens`` | The keys' control size, spacing, the keys' letters, how far the dots shake |
 | ``SuggestionChips`` | ``SuggestionChipsTokens`` | The symbol before each suggestion, spacing |
 | ``QuotaMeter`` | ``QuotaMeterTokens`` | The bar's tone, and its tone once none are left |
+| ``Badge`` | ``BadgeTokens`` | How much a count badge grows for a moment as its count changes |
 
 A value you leave out keeps the theme's, worked out where the component is drawn. Lengths are in points at the
 regular density, as the theme's own sizes are, so the theme's ``Theme/Density`` still scales them, and components that

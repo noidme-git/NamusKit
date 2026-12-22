@@ -36,7 +36,7 @@ extension View {
     /// - Used by: ``CallControls``, ``ParticipantTile``, ``ProfileTile``; the templates' full-bleed stage, which
     ///   ``CallTemplate``, ``CameraTemplate``, ``DiscoveryTemplate``, ``LiveStreamTemplate`` and ``MediaSendTemplate``
     ///   are drawn on, under its chrome where it lies over media, as over a call's video or a photo about to be sent;
-    ///   and an app's words over photos.
+    ///   ``PagedFeedTemplate``, under the app's words at each page's foot; and an app's words over photos.
     ///
     /// - Parameter edge: The picture's edge the words sit along, where the scrim is darkest.
     public func legibilityScrim(edge: VerticalEdge) -> some View {

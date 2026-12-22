@@ -23,11 +23,13 @@ extension LogCoverageTests {
             .silent(.countText)
         case .countdown, .countdownEndingSoon, .countdownEnded:
             .writes(.countdown)
+        case .countdownMinutes, .countdownDays:
+            .writes(.countdown)
         case .timestampRelative, .timestampDate, .timestampTime:
             .silent(.timestampText)
         case .arrivalText:
             .silent(.arrivalText)
-        case .stockInStock, .stockLimited, .stockOutOfStock, .stockUnavailableHere:
+        case .stockInStock, .stockLimited, .stockOutOfStock, .stockUnavailableHere, .stockComingSoon, .stockPreOrder:
             .silent(.stockStatusText)
         case .matchHighlight:
             .silent(.matchHighlightText)

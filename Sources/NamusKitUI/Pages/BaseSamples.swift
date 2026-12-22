@@ -10,6 +10,7 @@ enum BaseSample: String, CaseIterable {
     case badgeLabel
     case badgeMuted
     case badgeDiscount
+    case badgeStill
     case chip
     case chipSelected
     case chipWithTone
@@ -31,6 +32,8 @@ enum BaseSample: String, CaseIterable {
     case iconButtonFloatingDisabled
     case iconButtonOverMedia
     case iconButtonWithTokens
+    case iconButtonBadge
+    case iconButtonBadgeOverflow
     case listRow
     case listRowPlain
     case banner
@@ -51,6 +54,7 @@ enum BaseSample: String, CaseIterable {
     case surfaceInShape
     case textStyle
     case motion
+    case autoplaysWhenVisible
     case haptic
 }
 
@@ -72,6 +76,7 @@ struct BaseSampleView: View {
     private static let add = "Add"
     private static let delete = "Delete"
     private static let close = "Close"
+    private static let cart = "Cart"
 
     var body: some View {
         switch sample {
@@ -91,6 +96,9 @@ struct BaseSampleView: View {
             Badge(count: 3).badgeProminence(.decreased)
         case .badgeDiscount:
             Badge(discount: Decimal(string: "0.5"))
+        case .badgeStill:
+            // A part of an app whose counts change often keeps its badges still.
+            Badge(count: 3).badgeTransition(.none)
         case .chip:
             Chip(Self.design, systemImage: "paintbrush")
         case .chipSelected:
@@ -154,6 +162,10 @@ struct BaseSampleView: View {
         case .iconButtonWithTokens:
             IconButton(Self.add, systemImage: "plus", style: .secondary) { }
                 .componentTokens(\.iconButton, IconButtonTokens(diameters: [.regular: 40], shape: .roundedRectangle))
+        case .iconButtonBadge:
+            IconButton(Self.cart, systemImage: "cart", style: .floating, badge: 3) { }
+        case .iconButtonBadgeOverflow:
+            IconButton(Self.cart, systemImage: "cart", badge: 250) { }
         case .listRow:
             ListRow(Text(verbatim: Self.name), subtitle: Text(verbatim: "Online")) {
                 Avatar(Self.name)
@@ -229,6 +241,9 @@ struct BaseSampleView: View {
                 .motion(.emphasized, value: 1)
                 .motionTransition(.move(edge: .bottom))
                 .minimumHitArea()
+        case .autoplaysWhenVisible:
+            Text(verbatim: "Plays by itself while it shows")
+                .autoplaysWhenVisible(.constant(false))
         case .haptic:
             Text(verbatim: "Selected")
                 .haptic(.selection, trigger: 1)

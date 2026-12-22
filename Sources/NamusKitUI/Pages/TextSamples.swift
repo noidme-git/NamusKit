@@ -22,6 +22,8 @@ enum TextSample: String, CaseIterable {
     case countdown
     case countdownEndingSoon
     case countdownEnded
+    case countdownMinutes
+    case countdownDays
     case timestampRelative
     case timestampDate
     case timestampTime
@@ -30,6 +32,8 @@ enum TextSample: String, CaseIterable {
     case stockLimited
     case stockOutOfStock
     case stockUnavailableHere
+    case stockComingSoon
+    case stockPreOrder
     case matchHighlight
 }
 
@@ -109,6 +113,10 @@ struct TextSampleView: View {
             CountdownSample(secondsLeft: 30 * 60)
         case .countdownEnded:
             CountdownSample(secondsLeft: -60)
+        case .countdownMinutes:
+            CountdownSample(secondsLeft: 200 * 60, style: .minutes)
+        case .countdownDays:
+            CountdownSample(secondsLeft: 5 * Self.day, warningBelow: .seconds(2 * Self.day), style: .days)
         case .timestampRelative:
             TimestampText(Self.moment)
         case .timestampDate:
@@ -128,6 +136,10 @@ struct TextSampleView: View {
             StockStatusText(.outOfStock)
         case .stockUnavailableHere:
             StockStatusText(.unavailableHere)
+        case .stockComingSoon:
+            StockStatusText(.comingSoon(on: nil))
+        case .stockPreOrder:
+            StockStatusText(.preOrder(shipsOn: Self.moment.addingTimeInterval(34 * Self.day)))
         case .matchHighlight:
             MatchHighlightText("Red running shoes", highlights: [0..<3, 12..<14])
         }
@@ -137,10 +149,17 @@ struct TextSampleView: View {
 /// A countdown to an end fixed when it first appears, so it counts down rather than starting again at each update.
 private struct CountdownSample: View {
     let secondsLeft: TimeInterval
+    var warningBelow = Duration.seconds(3_600)
+    var style = CountdownText.Style.clock
 
     @State private var start = Date.now
 
     var body: some View {
-        CountdownText(until: start.addingTimeInterval(secondsLeft), endedText: Text(verbatim: "Ended"))
+        CountdownText(
+            until: start.addingTimeInterval(secondsLeft),
+            endedText: Text(verbatim: "Ended"),
+            warningBelow: warningBelow,
+            style: style
+        )
     }
 }

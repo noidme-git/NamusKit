@@ -146,7 +146,7 @@ enum FormFieldLook {
     }
 }
 
-/// What a form field writes to the log, under "ui.form-field": its limit, and show and hide; its
+/// What a form field writes to the log, under "ui.form-field": its limit, show and hide, and each option chosen; its
 /// focus and validity go through ``FieldEvents`` under the same category. Never what's typed, its length, the label or
 /// the error's words.
 struct FormFieldEvents {
@@ -174,5 +174,10 @@ struct FormFieldEvents {
     /// A person tapped show or hide, turning what's typed shown (`isOn`) or hidden.
     func revealToggled(isOn: Bool) {
         log.info("revealToggled isOn=\(isOn)")
+    }
+
+    /// A person chose the option at `index`, from 0, from a menu field.
+    func chosen(index: Int) {
+        log.info("chosen index=\(index)")
     }
 }

@@ -71,7 +71,7 @@ extension LogCoverageTests {
 
     /// Draws a ``FormField`` the app gives errors, then takes off, and whose words go over its limit and back, then
     /// shows and hides a secure one through the seam its button calls, then draws one that shows up over its limit,
-    /// and returns what it writes.
+    /// then chooses an option through the seam a menu field's picker calls, and returns what it writes.
     static func driveFormField(_ log: Log) -> [Written] {
         func field(error: ValidationMessage?, text: String) -> some View {
             FormField(
@@ -96,6 +96,12 @@ extension LogCoverageTests {
         FormFieldLook.toggleReveal(isRevealed.binding, events: FormFieldEvents(log: log))
         FormFieldLook.toggleReveal(isRevealed.binding, events: FormFieldEvents(log: log))
         _ = Stage(field(error: nil, text: appText + appText))
+        FormFieldLook.choose(
+            appText,
+            selection: HeldValue<String?>(nil).binding,
+            options: [FormField.Option(id: appText, title: Text(verbatim: appText))],
+            events: FormFieldEvents(log: log)
+        )
         return [
             Written(.warning, "invalid reason=format"),
             Written(.warning, "invalid reason=missing"),
@@ -104,7 +110,8 @@ extension LogCoverageTests {
             Written(.debug, "withinLimit"),
             Written(.info, "revealToggled isOn=true"),
             Written(.info, "revealToggled isOn=false"),
-            Written(.warning, "overLimit")
+            Written(.warning, "overLimit"),
+            Written(.info, "chosen index=0")
         ]
     }
 

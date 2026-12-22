@@ -238,11 +238,12 @@ struct CartRowEvents {
         log.info("chosen isOn=\(isOn) item=\(redacted: id)")
     }
 
-    /// A line shows that can't be bought, with its `status`: sold out or not sold here.
+    /// A line shows that can't be bought, with its `status`: sold out, not sold here, or not on sale yet.
     func outOfStockShown(_ status: StockStatus) {
         let name = switch status {
         case .unavailableHere: "unavailableHere"
-        case .inStock, .limited, .outOfStock: "outOfStock"
+        case .comingSoon: "comingSoon"
+        case .inStock, .limited, .outOfStock, .preOrder: "outOfStock"
         }
         log.warning("outOfStockShown status=\(public: name)")
     }

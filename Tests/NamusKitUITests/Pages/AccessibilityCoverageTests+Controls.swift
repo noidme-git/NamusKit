@@ -2,7 +2,8 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension AccessibilityCoverageTests {
-    // swiftlint:disable cyclomatic_complexity
+    // One case a sample, so it grows with the gallery.
+    // swiftlint:disable cyclomatic_complexity function_body_length
     /// What VoiceOver gets from one of the controls' samples.
     static func controlReading(of sample: ControlSample) -> Reading {
         switch sample {
@@ -26,6 +27,13 @@ extension AccessibilityCoverageTests {
             .element(GaugeLook.accessibility(value: 0.67))
         case .ringGauge:
             .element(GaugeLook.accessibility(value: 0.6))
+        case .ringGaugeOutOf:
+            .element(GaugeLook.accessibility(spokenValue: RingGaugeStyle.Reading.outOf(5).spokenValue(fraction: 0.86)))
+        case .buttonLoading:
+            .control(
+                name: ButtonLoadingLook.accessibility(isLoading: true),
+                target: ButtonChromeLook.labelAccessibility
+            )
         case .codeCharacterBox:
             .hidden(CodeCharacterBoxLook.accessibility)
         case .segmentedRing:
@@ -48,13 +56,24 @@ extension AccessibilityCoverageTests {
                 name: SelectionMarkToggleLook.accessibility(isOn: false),
                 target: ButtonChromeLook.labelAccessibility
             )
+        case .selectionMarkToggleMixed:
+            mixedSelectionMarkToggle
         case .scoreGauge:
             .element(GaugeLook.accessibility(value: 0.25))
         case .disabledReason:
             disabledReason("Return window closed on 2 Dec")
         }
     }
-    // swiftlint:enable cyclomatic_complexity
+    // swiftlint:enable cyclomatic_complexity function_body_length
+
+    /// A checkbox toggle over several values, some of them on: one toggle, read by its own label, with "Mixed" as its
+    /// value, whose row takes taps as a button's.
+    static var mixedSelectionMarkToggle: Reading {
+        .control(
+            name: SelectionMarkToggleLook.accessibility(isOn: false, isMixed: true),
+            target: ButtonChromeLook.labelAccessibility
+        )
+    }
 
     /// What VoiceOver gets from a kit button disabled for `reason`: its title, as a button, and the reason as its hint.
     static func disabledReason(_ reason: String) -> Reading {

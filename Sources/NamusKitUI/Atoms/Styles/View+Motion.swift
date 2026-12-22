@@ -18,6 +18,8 @@ extension View {
     ///
     /// - Made of: the theme's animation for the motion, reduced when motion is reduced.
     /// - Used by: ``CallControls``, ``MediaGrid``, ``MediaViewer``, ``ParticipantGrid``, ``RatingPicker``,
+    ///   ``SearchField``'s prompts as they take turns,
+    ///   ``TabStrip``'s line as it slides to the chosen tab,
     ///   ``SendButton``, ``ShutterButton``, ``StatusTimeline``, `concealed(_:label:)`,
     ///   `selectableRow(isSelecting:isSelected:)`, ``SignInTemplate`` and ``StepFlowTemplate`` as their steps change,
     ///   the templates' full-bleed stage, which ``CallTemplate``, ``CameraTemplate``, ``DiscoveryTemplate``,
@@ -25,6 +27,10 @@ extension View {
     ///   as a video call's does, ``ConversationTemplate`` as
     ///   its jump button comes and goes, ``PlacePickerTemplate`` as its panel grows for a search, and an app's own
     ///   changes.
+    ///   The templates' screen, as the top bar's folding parts fold and the held bottom bar comes in, which
+    ///   ``CategoryBrowserTemplate``, ``DetailTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``,
+    ///   ``ListTemplate``, ``LockTemplate``, ``OnboardingTemplate``, ``OutcomeTemplate``, ``PagedFeedTemplate``,
+    ///   ``SearchTemplate``, ``SettingsTemplate``, ``ShareCodeTemplate`` and ``TabbedTemplate`` are drawn on too.
     public func motion<Value: Equatable>(_ motion: Motion, value: Value) -> some View {
         modifier(MotionModifier(motion: motion, value: value))
     }
@@ -45,6 +51,8 @@ extension View {
     ///
     /// - Made of: the transition given, or an opacity fade where motion is reduced.
     /// - Used by: ``CallControls``,
+    ///   ``Badge``'s count as it comes and goes,
+    ///   ``SearchField``'s prompts as they take turns,
     ///   ``CelebrationOverlay``, ``JumpButton``, ``MediaViewer``, ``ReactionPicker``, ``TypingIndicator``,
     ///   ``MediaGrid``'s checkboxes,
     ///   `completionList(isPresented:items:edge:onChoose:row:)`,
@@ -52,6 +60,11 @@ extension View {
     ///   ``ConversationTemplate``'s jump button, ``SignInTemplate``'s and ``StepFlowTemplate``'s steps,
     ///   ``DisclosureRowStyle``'s content, ``ChoiceGroup``'s content under a chosen row, and an app's views that come
     ///   and go.
+    ///   The templates' screen, as the held bottom bar comes in, which ``CallTemplate``, ``CameraTemplate``,
+    ///   ``CategoryBrowserTemplate``, ``DetailTemplate``, ``DiscoveryTemplate``, ``FormTemplate``, ``GridTemplate``,
+    ///   ``InfoTemplate``, ``ListTemplate``, ``LiveStreamTemplate``, ``LockTemplate``, ``MediaSendTemplate``,
+    ///   ``OnboardingTemplate``, ``OutcomeTemplate``, ``PagedFeedTemplate``, ``PlacePickerTemplate``,
+    ///   ``SearchTemplate``, ``SettingsTemplate``, ``ShareCodeTemplate`` and ``TabbedTemplate`` are drawn on.
     public func motionTransition(_ transition: some Transition) -> some View {
         modifier(MotionTransitionModifier(transition: AnyTransition(transition)))
     }

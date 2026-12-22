@@ -22,8 +22,13 @@ struct ToggleEvents {
         log.info("toggled isOn=\(isOn)")
     }
 
-    /// The toggle's value changed, by a person or by the app.
-    func changed(isOn: Bool) {
-        log.debug("changed isOn=\(isOn)")
+    /// The toggle's value changed, by a person or by the app; `isMixed` while it stands for several values some of
+    /// which are on, as "Select all" over a list does, whose `isOn` is then false.
+    func changed(isOn: Bool, isMixed: Bool = false) {
+        if isMixed {
+            log.debug("changed isOn=\(isOn) isMixed=true")
+        } else {
+            log.debug("changed isOn=\(isOn)")
+        }
     }
 }

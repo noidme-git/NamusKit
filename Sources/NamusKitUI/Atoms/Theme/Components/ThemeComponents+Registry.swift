@@ -153,6 +153,7 @@ extension Theme.Components {
         Registered("categoryTile", \.categoryTile) { $0.overridden(by: $1) },
         Registered("thumbnailStrip", \.thumbnailStrip) { $0.overridden(by: $1) },
         Registered("collectionCard", \.collectionCard) { $0.overridden(by: $1) },
+        Registered("badge", \.badge) { $0.overridden(by: $1) },
         Registered("completionList", \.completionList) { $0.overridden(by: $1) },
         Registered("shelf", \.shelf) { $0.overridden(by: $1) },
         Registered("railSplit", \.railSplit) { $0.overridden(by: $1) },

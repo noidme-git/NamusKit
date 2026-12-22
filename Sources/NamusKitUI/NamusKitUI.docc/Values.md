@@ -76,9 +76,10 @@ A ``Price`` is any amount of money: a `Decimal` amount with an ISO 4217 currency
 `Double`, and the views format it in the person's locale. An amount that came through a `Double` anyway, such as
 `Decimal(19.99)`, which is 19.98999999999999488, shows the digits it was written with, $19.99. The one thing the kit
 works out about money is the discount a badge shows, with ``Price/discountFraction(from:)``: rounded down to a whole
-percent, so a badge never promises more than the real saving, and hidden under 1%. A range facet's numbers are
-`Decimal`s too, snapped onto the facet's steps, so a price filter holds exactly the amounts the person saw. An
-``InstallmentPlan`` takes its payments at any interval, monthly by default.
+percent, so a badge never promises more than the real saving, and hidden under 1%. A ``VariantDimension/Option``
+that costs other than its product carries its own price, and its own discount works out the same way. A range facet's
+numbers are `Decimal`s too, snapped onto the facet's steps, so a price filter holds exactly the amounts the person saw.
+An ``InstallmentPlan`` takes its payments at any interval, monthly by default.
 
 ### Images
 
@@ -107,8 +108,9 @@ says where a call is, from its first ring to its end. An ``UnlockMethod`` says h
 
 Some values carry the rules of an honest interface in their shape. ``ProductSummary`` has no default for
 ``ProductSummary/isSponsored``, so no paid placement goes unlabelled by accident. ``StockStatus`` and ``AuctionState``
-show only the counts and dates the app passes in, and an auction the app's server closed has ended whatever the phone's
-clock says. A ``Quota`` and a ``TimeSlot`` show only the allowance and the availability the app counted, and a
+show only the counts and dates the app passes in, such as the day a pre-order ships, and an auction the app's server
+closed has ended whatever the phone's clock says. A ``Quota`` and a ``TimeSlot`` show only the allowance and the
+availability the app counted, and a
 ``Highlight`` only what the app says is true. A ``ReviewSummary`` shows only the rating, the count and the verification
 the app gives; the one thing its row adds is the person's own Helpful while it's on. A ``ProfileSummary/Photo`` or a
 ``Fact`` the person may not see yet is concealed by the app, and a concealed value can't hold what it hides: the photo,

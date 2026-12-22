@@ -16,8 +16,14 @@ import SwiftUI
 /// refresh: the refresh must stay given, or stay nil, for the screen's life, as the pull is part of the screen's
 /// structure.
 ///
+/// Where the app marks parts of the top bar with ``SwiftUI/View/foldsOnScroll()``, the screen reads the scroll of its
+/// content and folds them as people scroll down, and brings them back as they scroll up; where it marks a view of the
+/// content with ``SwiftUI/View/revealsBarOnceScrolledPast()``, it holds the bottom bar back until that view has
+/// scrolled away. Neither moves under Reduce Motion or with VoiceOver: the parts stay and the bar shows.
+///
 /// It writes, through `Events`, under the template's category, the phase it's given as the screen appears, changes
-/// and goes: loaded, for a template that always draws its content. VoiceOver reads it as a container of the
+/// and goes: loaded, for a template that always draws its content; and at debug the fold as it changes and the held
+/// bar as it comes in. VoiceOver reads it as a container of the
 /// template's parts. A template whose content loads, and so has a phase to draw, is drawn in a ``TemplateFrame``,
 /// which draws on one.
 struct TemplateScreen<
@@ -65,10 +71,22 @@ struct TemplateScreen<
         self.backdrop = backdrop()
     }
 
+    /// Whether the top bar's folding parts are folded, as the content's scroll last left them.
+    @State private var isFolded = false
+    /// How tall the top bar's folding parts are while they show.
+    @State private var foldingHeight: CGFloat = 0
+    /// The markers in the content that hold the bottom bar back, which reach it through the environment from any depth.
+    @State private var barHolds = TemplateBarHolds()
+
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverRunning
+    @EnvironmentLog private var log
 
     var body: some View {
+        let chromeMoves = TemplateChromeLook.moves(motion: theme.motion, isVoiceOverRunning: isVoiceOverRunning)
+        let showsBar = TemplateChromeLook.showsBar(isHeld: barHolds.isHeld, chromeMoves: chromeMoves)
+        let showsFolded = isFolded && chromeMoves
         GeometryReader { proxy in
             let arrangement = TemplateArrangement(
                 width: proxy.size.width,
@@ -76,21 +94,37 @@ struct TemplateScreen<
                 layout: theme.layout,
                 stacksContent: theme.stacksContent
             )
-            // One view, whatever the template draws: content that switches what it draws, as the frame's phases do,
-            // would otherwise take the bars with it, so they'd be drawn anew, and a banner shown and announced again.
-            ZStack(alignment: .top) {
-                content(arrangement)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .safeAreaBar(edge: .top, spacing: 0) {
-                TemplateTopBar(margin: arrangement.margin, bars: bars) {
-                    top(arrangement)
+            // The top bar's parts are read first, so the screen knows whether any folds before it draws the content.
+            Group(subviews: top(arrangement)) { topParts in
+                // One view, whatever the template draws: content that switches what it draws, as the frame's phases
+                // do, would otherwise take the bars with it, so they'd be drawn anew, and a banner shown and announced
+                // again.
+                ZStack(alignment: .top) {
+                    content(arrangement)
                 }
-            }
-            .safeAreaBar(edge: .bottom, spacing: 0) {
-                // Never a bare `EmptyView`: a bar of one leaves the content nothing to draw in.
-                VStack(spacing: 0) {
-                    bottom
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .environment(\.templateBarHolds, barHolds)
+                .modifier(TemplateFoldReader(
+                    isOn: topParts.contains { $0.containerValues.foldsOnScroll },
+                    travel: theme.spacing.xLarge,
+                    foldingHeight: foldingHeight,
+                    isFolded: $isFolded
+                ))
+                .safeAreaBar(edge: .top, spacing: 0) {
+                    TemplateTopBar(margin: arrangement.margin, bars: bars, parts: topParts, isFolded: showsFolded)
+                        .onPreferenceChange(TemplateFoldingHeight.self) { height in
+                            foldingHeight = height
+                        }
+                }
+                .safeAreaBar(edge: .bottom, spacing: 0) {
+                    // Never a bare `EmptyView`: a bar of one leaves the content nothing to draw in.
+                    VStack(spacing: 0) {
+                        if showsBar {
+                            bottom
+                                .motionTransition(.move(edge: .bottom))
+                        }
+                    }
+                    .motion(.standard, value: showsBar)
                 }
             }
         }
@@ -100,16 +134,25 @@ struct TemplateScreen<
         .modifier(TemplateRefresh<Events>(refresh: refresh))
         .viewAccessibility(TemplateFrameLook.frame)
         .logsShowing(loggedPhase.kind, as: Events.self)
+        .onChange(of: showsFolded) { _, isFolded in
+            Events(log: log).chrome(isFolded: isFolded)
+        }
+        .onChange(of: showsBar) { _, isShown in
+            if isShown {
+                Events(log: log).barShown()
+            }
+        }
     }
 }
 
 /// The screen's pinned top bar: the bars it's given, across the screen, each on its own surface, such as the frame's
 /// offline bar and an app's banners; then the template's own bar, such as its filters, at the margins on the theme's
-/// bar surface, where the template put something in it.
-private struct TemplateTopBar<Bars: View, Top: View>: View {
+/// bar surface, where the template put something in it, its folding parts folded while `isFolded`.
+private struct TemplateTopBar<Bars: View>: View {
     let margin: CGFloat
     let bars: Bars
-    @ViewBuilder let top: Top
+    let parts: SubviewsCollection
+    let isFolded: Bool
 
     @Environment(\.resolvedTheme) private var theme
 
@@ -121,10 +164,17 @@ private struct TemplateTopBar<Bars: View, Top: View>: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            TemplateSlot(top) { parts in
+            if !parts.isEmpty {
                 VStack(spacing: 0) {
-                    parts
+                    ForEach(parts) { part in
+                        if part.containerValues.foldsOnScroll {
+                            part.modifier(TemplateFoldingPart(isFolded: isFolded))
+                        } else {
+                            part
+                        }
+                    }
                 }
+                .motion(.standard, value: isFolded)
                 .safeAreaPadding(.horizontal, margin)
                 .padding(.vertical, theme.spacing.small)
                 .frame(maxWidth: .infinity)

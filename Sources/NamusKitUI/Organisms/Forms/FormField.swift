@@ -14,6 +14,7 @@ import SwiftUI
 /// )
 /// FormField("Password", text: $password, isSecure: true)
 /// FormField("About me", text: $about, limit: 500, axis: .vertical)
+/// FormField("Reason", selection: $reason, options: reasons, placeholder: "Select a reason", isRequired: true)
 /// ```
 ///
 /// The label sits above the input, in the label role, with a mark after it when the field is required; the input is
@@ -22,25 +23,28 @@ import SwiftUI
 /// danger tone, or else the help, in the help role, and, given a limit, a counter such as "12/50", in danger once it's
 /// over. At accessibility text sizes the counter goes under the help, so neither is squeezed. A secure field has a
 /// button that shows and hides what's typed, keeping the input's focus and the keyboard as it does. A field on the
-/// vertical axis grows from three lines as the words do. The
-/// roles and space come from the ``FormFieldTokens``.
+/// vertical axis grows from three lines as the words do. A field given options in place of text chooses one from the
+/// system's menu, in a button the shape of a field, which shows the choice, or the app's placeholder in the secondary
+/// role until one is chosen. The roles and space come from the ``FormFieldTokens``.
 ///
 /// VoiceOver reads the input by its label, with "required" after it when it is, its value as the system reads it, and
 /// the error as its hint; then the error or help, and the counter as "38 characters left" or "2 characters over the
 /// limit". Voice Control answers to the label. When an error appears, VoiceOver hears it: it speaks a message given as
 /// a string or a resource, and moves to one given as a `LocalizedStringKey` or a `Text`, whose words the kit can't
 /// read back. The show and hide button is the kit's ``IconButton``, named "Show password" or "Hide password". To move
-/// on with Return, give each field `.focused(_:equals:)` and `.onSubmit(_:)`, as you would a text field.
+/// on with Return, give each field `.focused(_:equals:)` and `.onSubmit(_:)`, as you would a text field. A menu field
+/// reads as one button: its label, "required" where it is, then the choice or the placeholder, and the error after.
 ///
 /// It writes to the log under "ui.form-field": at debug as it gains and loses focus, as it turns valid again and as it
 /// comes back within its limit; at warning as an error appears or changes, with its reason, and as it goes over its
-/// limit or shows up over it; at info each tap on show or hide. Never the label, what's typed, its length or the
-/// error's words.
+/// limit or shows up over it; at info each tap on show or hide, and each option a person chooses from a menu, by its
+/// place. Never the label, what's typed, its length, an option or the error's words.
 ///
 /// Don't use it for a phone number, which takes a ``PhoneField``, or for a search, which takes a search field. Don't
 /// put the help in the prompt: the prompt goes as soon as someone types.
 ///
-/// - Made of: the label in a text role, a text field or a secure field in the kit's field layout, an ``IconButton``
+/// - Made of: the label in a text role, a text field or a secure field in the kit's field layout, or a system `Menu`
+///   in a button laid out as a field, an ``IconButton``
 ///   to show or hide it, an error in ``CaptionLabelStyle`` with an ``Icon``, the help in a text role, and a counter.
 /// - Used by: ``ReportForm``'s details, and an app's sign-up, profile, address and report forms.
 public struct FormField: View {
@@ -53,6 +57,7 @@ public struct FormField: View {
     private let isRequired: Bool
     private let isSecure: Bool
     private let axis: Axis
+    private let menu: FormFieldMenu?
 
     /// Creates a form field labelled by a localized string from the app's main bundle.
     public init(
@@ -155,6 +160,33 @@ public struct FormField: View {
         isSecure: Bool = false,
         axis: Axis = .horizontal
     ) {
+        self.init(
+            label,
+            text: text,
+            prompt: prompt,
+            help: help,
+            error: error,
+            limit: limit,
+            isRequired: isRequired,
+            isSecure: isSecure,
+            axis: axis,
+            menu: nil
+        )
+    }
+
+    /// Creates a form field that takes what's typed into `text`, or, given a `menu`, chooses from it.
+    init(
+        _ label: Text,
+        text: Binding<String>,
+        prompt: Text?,
+        help: Text?,
+        error: ValidationMessage?,
+        limit: Int?,
+        isRequired: Bool,
+        isSecure: Bool,
+        axis: Axis,
+        menu: FormFieldMenu?
+    ) {
         self.label = label
         self.text = text
         self.prompt = prompt
@@ -164,6 +196,7 @@ public struct FormField: View {
         self.isRequired = isRequired
         self.isSecure = isSecure
         self.axis = axis
+        self.menu = menu
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -187,26 +220,11 @@ public struct FormField: View {
         )
         VStack(alignment: .leading, spacing: tokens.spacing(in: theme)) {
             FormFieldLabel(label: label, isRequired: isRequired, role: tokens.resolvedLabelTextRole)
-            HStack(alignment: axis == .vertical ? .firstTextBaseline : .center, spacing: theme.spacing.small) {
-                input
-                    .textFieldStyle(.plain)
-                if isSecure {
-                    IconButton(
-                        title: Text(FormFieldLook.revealName(isRevealed: isRevealed)),
-                        systemImage: FormFieldLook.revealSymbol(isRevealed: isRevealed),
-                        style: .borderless,
-                        role: nil
-                    ) {
-                        FormFieldLook.toggleReveal($isRevealed, events: FormFieldEvents(log: log))
-                        focus = FormFieldLook.focus(after: focus, isRevealed: isRevealed)
-                    }
-                    .controlSize(.small)
-                }
-                if let symbol {
-                    Icon(systemImage: symbol, coloring: .danger)
-                }
+            if let menu {
+                FormFieldMenuButton(menu: menu, label: label, isRequired: isRequired, error: error)
+            } else {
+                textInput(isFocused: isFocused, isInvalid: isInvalid, symbol: symbol)
             }
-            .fieldLayout(isFocused: isFocused, isInvalid: isInvalid)
             FormFieldFooter(
                 help: help,
                 error: error,
@@ -229,6 +247,31 @@ public struct FormField: View {
         .onChange(of: isOverLimit, initial: true) { wasOverLimit, isOverLimit in
             FormFieldEvents(log: log).limitChanged(from: wasOverLimit, to: isOverLimit)
         }
+    }
+
+    /// The typed input in the field's layout: show and hide where it's secure, and the error's symbol where the
+    /// theme marks an error with more than colour.
+    private func textInput(isFocused: Bool, isInvalid: Bool, symbol: String?) -> some View {
+        HStack(alignment: axis == .vertical ? .firstTextBaseline : .center, spacing: theme.spacing.small) {
+            input
+                .textFieldStyle(.plain)
+            if isSecure {
+                IconButton(
+                    title: Text(FormFieldLook.revealName(isRevealed: isRevealed)),
+                    systemImage: FormFieldLook.revealSymbol(isRevealed: isRevealed),
+                    style: .borderless,
+                    role: nil
+                ) {
+                    FormFieldLook.toggleReveal($isRevealed, events: FormFieldEvents(log: log))
+                    focus = FormFieldLook.focus(after: focus, isRevealed: isRevealed)
+                }
+                .controlSize(.small)
+            }
+            if let symbol {
+                Icon(systemImage: symbol, coloring: .danger)
+            }
+        }
+        .fieldLayout(isFocused: isFocused, isInvalid: isInvalid)
     }
 
     /// The input: a secure field and a text field kept side by side, one shown, so show and hide moves the focus from

@@ -11,7 +11,8 @@ import SwiftUI
 ///
 /// - Made of: a play and pause button, an ``IconButton``, or a progress view in ``RingProgressViewStyle`` while it
 ///   loads.
-/// - Used by: ``VoiceClipPlayer`` and ``MediaControls``.
+/// - Used by: ``VoiceClipPlayer``, ``MediaControls``, and ``PagedFeedTemplate``'s pause, which stays put as people
+///   page.
 struct PlaybackButton: View {
     /// What the button is drawn over.
     enum Backdrop: Hashable, Sendable {
@@ -52,8 +53,8 @@ struct PlaybackButton: View {
 /// named Pause or Play, and Voice Control answers to the same name; its taps are written by ``IconButton``.
 ///
 /// - Made of: an ``IconButton``.
-/// - Used by: ``PlaybackButton``, so ``VoiceClipPlayer`` and ``MediaControls``; and ``Carousel``, for pages that move
-///   on by themselves.
+/// - Used by: ``PlaybackButton``, so ``VoiceClipPlayer``, ``MediaControls`` and ``PagedFeedTemplate``'s pause; and
+///   ``Carousel``, for pages that move on by themselves.
 struct PlayPauseButton: View {
     /// Whether it plays now: the button pauses it.
     let isPlaying: Bool

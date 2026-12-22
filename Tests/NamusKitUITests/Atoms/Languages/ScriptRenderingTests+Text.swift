@@ -175,6 +175,20 @@ extension ScriptRenderingTests {
         try ComponentScripts.expectWhole(low, textSize: textSize, locale: sample.nativeDigits, "only 3 left")
     }
 
+    /// A day long past is written with its year whenever the test runs, so every drawing shows the same words.
+    @Test(
+        "A pre-order's day is in the script's own digits, and its words and day stay whole in a narrow space",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func stockStatusDay(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        let preOrder = StockStatusText(.preOrder(shipsOn: Self.longAgo))
+            .environment(\.timeZone, .gmt)
+            .environment(\.calendar, Calendar(identifier: .gregorian))
+            .textMarkRoom()
+        try ComponentScripts.expectNativeDigits(preOrder, sample: sample, textSize: textSize, "ships 4 Dec 2020")
+        try ComponentScripts.expectWhole(preOrder, textSize: textSize, locale: sample.nativeDigits, "ships 4 Dec 2020")
+    }
+
     /// A match counted in characters that ends after a cluster's first one, or starts at its last, would draw one shape
     /// in two weights: the cluster comes apart into the letters and visible viramas it's made of.
     @Test(

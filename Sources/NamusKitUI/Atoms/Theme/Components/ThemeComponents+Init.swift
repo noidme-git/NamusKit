@@ -127,6 +127,7 @@ extension Theme.Components {
     ///   - categoryTile: How a category tile is drawn: its padding, the space under its picture, the picture's shape.
     ///   - thumbnailStrip: How a strip of photos and videos under a heading sizes and spaces its pictures.
     ///   - collectionCard: How a collection's card spaces its words and its covers.
+    ///   - badge: How badges move as their count changes.
     ///   - completionList: How far a list of completions by a field reaches past it before its rows scroll.
     ///   - shelf: How a shelf fits its cards into its width.
     ///   - railSplit: How a rail of choices shares its split with the pane beside it.
@@ -257,6 +258,7 @@ extension Theme.Components {
         categoryTile: CategoryTileTokens = CategoryTileTokens(),
         thumbnailStrip: ThumbnailStripTokens = ThumbnailStripTokens(),
         collectionCard: CollectionCardTokens = CollectionCardTokens(),
+        badge: BadgeTokens = BadgeTokens(),
         completionList: CompletionListTokens = CompletionListTokens(),
         shelf: ShelfTokens = ShelfTokens(),
         railSplit: RailSplitTokens = RailSplitTokens(),
@@ -387,6 +389,7 @@ extension Theme.Components {
         self.categoryTile = categoryTile
         self.thumbnailStrip = thumbnailStrip
         self.collectionCard = collectionCard
+        self.badge = badge
         self.completionList = completionList
         self.shelf = shelf
         self.railSplit = railSplit
