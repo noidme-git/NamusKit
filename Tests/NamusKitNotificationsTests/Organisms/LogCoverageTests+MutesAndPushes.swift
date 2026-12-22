@@ -279,7 +279,7 @@ extension LogCoverageTests {
             Written(.info, category, "Changing push \(token("push-2"))"),
             Written(.debug, category, "Showed push \(token("push-2")) as it came"),
             Written(.info, category, "Changing push \(token("push-3"))"),
-            Written(.debug, category, "Showing push \(token("push-3")) quietly: its thread is muted"),
+            Written(.debug, category, "Showing push \(token("push-3")) quietly: a mute covers it"),
             Written(.debug, category, "Showed push \(token("push-3")) changed"),
             Written(.info, category, "Changing push \(token("push-4"))"),
             Written(

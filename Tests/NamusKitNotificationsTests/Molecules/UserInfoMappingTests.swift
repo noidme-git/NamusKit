@@ -81,4 +81,18 @@ struct UserInfoMappingTests {
         #expect(content.readBack == expected)
         #expect(NotificationContent(UNMutableNotificationContent.make(content)) == expected)
     }
+
+    /// The person is kept under its own key in what the system keeps: set in the user info by hand, the key gives
+    /// way to the person, and the user info reads back without it.
+    @Test func thePersonsKeyIsTheContentsOwn() {
+        let content = NotificationContent(
+            title: "Hi",
+            person: .sam,
+            userInfo: ["notifications.person": "person-ada", "kept": "yes"]
+        )
+
+        let expected = NotificationContent(title: "Hi", person: .sam, userInfo: ["kept": "yes"])
+        #expect(content.readBack == expected)
+        #expect(NotificationContent(UNMutableNotificationContent.make(content)) == expected)
+    }
 }

@@ -31,10 +31,10 @@ import NamusKitCore
 /// Events about a notification whose category has a ``NotificationHandler`` go to the handler; the rest go to
 /// ``events``.
 ///
-/// Given a ``MuteList``, the notifier follows the list's ``MutePolicy`` for a notification in a muted thread: by
-/// default it holds back one that would arrive while the mute lasts, and shows nothing for one that arrives while the
-/// app is in the foreground, but lets time-sensitive and critical ones through. A ``PresentationPolicy`` decides how
-/// to show the notifications that arrive in the foreground otherwise.
+/// Given a ``MuteList``, the notifier follows the list's ``MutePolicy`` for a notification in a muted thread or about
+/// a muted person: by default it holds back one that would arrive while the mute lasts, and shows nothing for one that
+/// arrives while the app is in the foreground, but lets time-sensitive and critical ones through. A
+/// ``PresentationPolicy`` decides how to show the notifications that arrive in the foreground otherwise.
 ///
 /// A mute can't silence what the system delivers while the app is in the background, which it does without asking the
 /// app: a notification that may arrive after the mute ends, such as a repeating one, is scheduled as given and arrives
@@ -73,7 +73,8 @@ public actor Notifier {
     ///
     /// - Parameters:
     ///   - scheduler: Shows the notifications: ``SystemNotificationScheduler`` in the app.
-    ///   - mutes: The threads whose notifications the person has muted, and what a mute does to them; nil for none.
+    ///   - mutes: The threads and people whose notifications the person has muted, and what a mute does to them; nil
+    ///     for none.
     ///   - presentation: How to show a notification that arrives while the app is in the foreground.
     ///   - responseTimeLimit: How long the system waits for the app to handle an event before it's told the event
     ///     was handled anyway. The system gives an app about 30 seconds in the background, so keep it under that.
@@ -170,10 +171,11 @@ public actor Notifier {
 
     /// Schedules a notification, replacing any scheduled or delivered one with the same identifier.
     ///
-    /// In a thread the ``MuteList`` has muted, the list's ``MutePolicy`` decides what becomes of a notification that
-    /// arrives while the mute lasts: one due at once, or after an interval or at a date before the mute ends. It's
-    /// scheduled as given, scheduled quietly, or held back, and the outcome says which. A notification that may arrive
-    /// after the mute ends, such as a repeating one or one matched on the calendar, is scheduled as given.
+    /// In a thread the ``MuteList`` has muted, or about a person it has, the list's ``MutePolicy`` decides what becomes
+    /// of a notification that arrives while the mute lasts: one due at once, or after an interval or at a date before
+    /// the mute ends. It's scheduled as given, scheduled quietly, or held back, and the outcome says which. A
+    /// notification that may arrive after the mute ends, such as a repeating one or one matched on the calendar, is
+    /// scheduled as given.
     ///
     /// When notifications with the same identifier are scheduled at once, they reach the system in the order they were
     /// scheduled, so the last one shows.
@@ -184,8 +186,8 @@ public actor Notifier {
     ///   - trigger: When it's delivered; at once by default.
     /// While a data wipe runs, from the notifier's first wipe step to its last, every notification is held back.
     ///
-    /// - Returns: Whether it was scheduled as given, scheduled quietly or held back, by a mute on its thread or a data
-    ///   wipe.
+    /// - Returns: Whether it was scheduled as given, scheduled quietly or held back, by a mute on its thread or on who
+    ///   it's about, or by a data wipe.
     /// - Throws: ``NotificationError/emptyContent`` when it has no title, subtitle or body;
     ///   ``NotificationError/invalidTrigger`` when the trigger can never fire; and what the system reports when it
     ///   refuses it.
@@ -209,7 +211,7 @@ public actor Notifier {
         let date = now()
         let outcome = muteOutcome(for: content, trigger: trigger, at: date)
         guard outcome != .heldBack else {
-            log.debug("Held back \(redacted: id): its thread is muted when it arrives")
+            log.debug("Held back \(redacted: id): a mute covers it when it arrives")
             return .heldBack
         }
         let request = NotificationRequest(
@@ -218,7 +220,7 @@ public actor Notifier {
             trigger: trigger
         )
         if outcome == .scheduledQuietly {
-            log.debug("Scheduling \(redacted: id) quietly: its thread is muted when it arrives")
+            log.debug("Scheduling \(redacted: id) quietly: a mute covers it when it arrives")
         }
         let number = beginAddition(request, at: date)
         defer { endAddition(number) }
@@ -329,8 +331,8 @@ public actor Notifier {
 
     // MARK: Mutes
 
-    /// What the mute on its thread does to a notification scheduled at `date`: ``SchedulingOutcome/scheduled`` when
-    /// the thread isn't muted when it arrives, or when it may arrive after the mute ends.
+    /// What the mutes covering a notification scheduled at `date` do to it: ``SchedulingOutcome/scheduled`` when
+    /// neither its thread nor who it's about is muted when it arrives, or when it may arrive after the mutes end.
     private func muteOutcome(for content: NotificationContent, trigger: NotificationTrigger, at date: Date)
         -> SchedulingOutcome {
         guard let delivery = trigger.deliveryDate(scheduledAt: date),

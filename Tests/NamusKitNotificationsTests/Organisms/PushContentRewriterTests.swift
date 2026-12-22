@@ -176,6 +176,46 @@ struct PushContentRewriterTests {
         #expect(shown.sound == nil)
     }
 
+    @Test func aChangeNamingAMutedPersonIsDeliveredQuietlyInAnyThread() async throws {
+        let mutes = MuteList(store: InMemoryFileStore())
+        try mutes.mute(.ada)
+        let rewriter = PushContentRewriter(mutes: mutes) { push in
+            var content = push.content
+            content.person = push.id == "from-ada" ? .ada : .sam
+            return content
+        }
+        let fromAda = HandedContent()
+        let fromSam = HandedContent()
+
+        await rewriter.begin(makePush(id: "from-ada", thread: "about-ada-bike"), contentHandler: fromAda.handler).value
+        await rewriter.begin(makePush(id: "from-sam", thread: "about-ada-bike"), contentHandler: fromSam.handler).value
+
+        #expect(fromAda.only?.interruptionLevel == .passive)
+        #expect(fromAda.only?.sound == nil)
+        #expect(fromSam.only?.interruptionLevel == .active)
+        #expect(fromSam.only?.sound != nil)
+    }
+
+    @Test func aPushWhosePayloadNamesAMutedPersonArrivesQuietlyUnchanged() async throws {
+        let mutes = MuteList(store: InMemoryFileStore())
+        try mutes.mute(.ada)
+        let rewriter = PushContentRewriter(mutes: mutes) { _ in nil }
+        let push = makePush()
+        let content = try #require(push.content.mutableCopy() as? UNMutableNotificationContent)
+        content.userInfo["notifications.person"] = PersonID.ada.rawValue
+        let handed = HandedContent()
+
+        await rewriter.begin(
+            UNNotificationRequest(identifier: push.identifier, content: content, trigger: nil),
+            contentHandler: handed.handler
+        ).value
+
+        let shown = try #require(handed.only)
+        #expect(shown.interruptionLevel == .passive)
+        #expect(shown.sound == nil)
+        #expect(shown.title == "New message")
+    }
+
     @Test func whenTimeRunsOutThePushIsShownAsItCameAndOnlyOnce() async throws {
         let push = makePush()
         let (started, start) = AsyncStream<Void>.makeStream()

@@ -49,7 +49,9 @@ public struct NotificationContent: Sendable, Hashable {
     /// in a one-to-one conversation, in every thread of it. Nil for no one.
     ///
     /// A ``MuteList`` mutes notifications by who they're about as well as by their thread, so a mute on someone covers
-    /// every notification about them.
+    /// every notification about them. The system keeps it in the user info under the key `"notifications.person"`,
+    /// where a push's payload can name someone too, beside `aps`. That key is this property's: ``userInfo`` never
+    /// holds it.
     public var person: PersonID?
     /// The ``NotificationCategory`` whose actions the notification offers, by its identifier, or nil for none.
     public var categoryIdentifier: String?

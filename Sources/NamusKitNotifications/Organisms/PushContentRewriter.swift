@@ -33,11 +33,11 @@ import UserNotifications
 /// throws, the push shows as it came. When the system's time runs out first, about 30 seconds after the push arrived,
 /// the push shows as it came, and what your code returns later is ignored.
 ///
-/// Given a ``MuteList``, a push in a muted thread is delivered as the list's ``MutePolicy`` decides: as usual, or
-/// quietly, without a sound, to the notification list only. A push the policy holds back arrives quietly too: an
-/// extension can't stop a push from being shown without an entitlement from Apple. The policy never silences a
-/// critical push, and by default lets a time-sensitive one through. Give the extension's list the same store and
-/// policy as the app's.
+/// Given a ``MuteList``, a push in a muted thread, or about a muted person by its ``NotificationContent/person``, is
+/// delivered as the list's ``MutePolicy`` decides: as usual, or quietly, without a sound, to the notification list
+/// only. A push the policy holds back arrives quietly too: an extension can't stop a push from being shown without an
+/// entitlement from Apple. The policy never silences a critical push, and by default lets a time-sensitive one
+/// through. Give the extension's list the same store and policy as the app's.
 public final class PushContentRewriter: Sendable {
     private let rewriting: @Sendable (NotificationRequest) async throws -> NotificationContent?
     private let mutes: MuteList?
@@ -52,7 +52,7 @@ public final class PushContentRewriter: Sendable {
     /// Creates a rewriter.
     ///
     /// - Parameters:
-    ///   - mutes: The threads the person has muted, and what a mute does to their pushes; nil for none.
+    ///   - mutes: The threads and people the person has muted, and what a mute does to their pushes; nil for none.
     ///   - log: Where the rewriter notes each push it changes and how it was shown, under the
     ///     "notifications.push-content" category: changed, as it came, quietly for a mute, after a failure, or when
     ///     time ran out. Push identifiers are redacted, and no text from a push is ever written.
@@ -76,8 +76,8 @@ public final class PushContentRewriter: Sendable {
         begin(request, contentHandler: contentHandler)
     }
 
-    /// Delivers every push still being rewritten as it came, quietly when its thread is muted. Call it from the
-    /// extension's `serviceExtensionTimeWillExpire()`.
+    /// Delivers every push still being rewritten as it came, quietly when its thread or who it's about is muted. Call
+    /// it from the extension's `serviceExtensionTimeWillExpire()`.
     public func deliverUnchanged() {
         let expiring = state.withLock { state in
             defer { state.sessions = [:] }
@@ -176,13 +176,13 @@ private final class Session: Sendable {
         handler?.call(content(showing: changed ?? snapshot))
     }
 
-    /// The push's content showing `shown`: quietly when a mute on its thread doesn't let it through as usual, and as
-    /// it came when nothing changed.
+    /// The push's content showing `shown`: quietly when a mute on its thread or on who it's about doesn't let it
+    /// through as usual, and as it came when nothing changed.
     private func content(showing shown: NotificationContent) -> UNNotificationContent {
         var shown = shown
         if let mutes, mutes.effect(on: shown) != .deliver {
             // Quiet, or held back: an extension can't hold a push back, so it arrives quietly.
-            log.debug("Showing push \(redacted: id) quietly: its thread is muted")
+            log.debug("Showing push \(redacted: id) quietly: a mute covers it")
             shown = shown.quieted
         }
         guard shown != snapshot,

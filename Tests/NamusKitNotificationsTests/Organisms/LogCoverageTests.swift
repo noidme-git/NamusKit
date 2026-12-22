@@ -89,7 +89,7 @@ struct LogCoverageTests {
         let category = "notifications"
         #expect(sink.entries.map(Written.init) == [
             Written(.info, category, "Scheduled \(token("message-4242")): scheduled"),
-            Written(.debug, category, "Held back \(token("message-4343")): its thread is muted when it arrives"),
+            Written(.debug, category, "Held back \(token("message-4343")): a mute covers it when it arrives"),
             Written(.warning, category, "Didn't schedule \(token("message-1")): NotificationError.emptyContent"),
             Written(.error, category, "Couldn't schedule \(token("message-2")): NotificationError.notAllowed")
         ])
@@ -105,7 +105,7 @@ struct LogCoverageTests {
 
         let id = token("message-1")
         #expect(sink.entries.map(Written.init) == [
-            Written(.debug, "notifications", "Scheduling \(id) quietly: its thread is muted when it arrives"),
+            Written(.debug, "notifications", "Scheduling \(id) quietly: a mute covers it when it arrives"),
             Written(.info, "notifications", "Scheduled \(id): scheduledQuietly")
         ])
         expectNothingPersonal()
@@ -232,8 +232,8 @@ struct LogCoverageTests {
         let category = "notifications"
         #expect(sink.entries.map(Written.init) == [
             Written(.debug, category, "Showed \(token("message-1")) in the foreground as the policy decided"),
-            Written(.debug, category, "Showed nothing for \(token("message-2")): its thread is muted"),
-            Written(.debug, category, "Showed \(token("message-2")) quietly: its thread is muted")
+            Written(.debug, category, "Showed nothing for \(token("message-2")): a mute covers it"),
+            Written(.debug, category, "Showed \(token("message-2")) quietly: a mute covers it")
         ])
         expectNothingPersonal()
         withExtendedLifetime((notifier, quiet)) {}

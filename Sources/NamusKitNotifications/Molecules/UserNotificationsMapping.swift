@@ -105,8 +105,12 @@ extension UNMutableNotificationContent {
         if changed(\.categoryIdentifier) { categoryIdentifier = new.categoryIdentifier ?? "" }
         if changed(\.interruptionLevel) { interruptionLevel = UNNotificationInterruptionLevel(new.interruptionLevel) }
         if changed(\.relevanceScore) { relevanceScore = NotificationContent.clampedRelevance(new.relevanceScore) }
-        if changed(\.userInfo) {
-            userInfo = NotificationContent.userInfo(userInfo, changedFrom: old?.userInfo ?? [:], to: new.userInfo)
+        if changed(\.systemUserInfo) {
+            userInfo = NotificationContent.userInfo(
+                userInfo,
+                changedFrom: old?.systemUserInfo ?? [:],
+                to: new.systemUserInfo
+            )
         }
     }
 }
@@ -121,6 +125,7 @@ extension NotificationContent {
             sound: content.sound == nil ? nil : .default,
             badge: content.badge?.intValue,
             threadIdentifier: content.threadIdentifier.isEmpty ? nil : content.threadIdentifier,
+            person: (content.userInfo[Self.personKey] as? String).flatMap(PersonID.init(rawValue:)),
             categoryIdentifier: content.categoryIdentifier.isEmpty ? nil : content.categoryIdentifier,
             userInfo: Self.values(of: content.userInfo),
             interruptionLevel: InterruptionLevel(content.interruptionLevel),
@@ -129,14 +134,15 @@ extension NotificationContent {
     }
 
     /// The content as the system reads it back once it has it: a sound as the default sound, the user info without
-    /// the push's `aps` dictionary and without nulls, and the badge and relevance score as the system clamps them.
+    /// the push's `aps` dictionary, the person's key and nulls, and the badge and relevance score as the system clamps
+    /// them.
     var readBack: NotificationContent {
         var content = self
         content.sound = sound == nil ? nil : .default
         content.badge = badge.map { max(0, $0) }
         content.threadIdentifier = threadIdentifier?.isEmpty == true ? nil : threadIdentifier
         content.categoryIdentifier = categoryIdentifier?.isEmpty == true ? nil : categoryIdentifier
-        content.userInfo = userInfo.filter { $0.key != Self.systemPayloadKey }.compactMapValues(\.withoutNulls)
+        content.userInfo = userInfo.filter { !Self.ownKeys.contains($0.key) }.compactMapValues(\.withoutNulls)
         content.relevanceScore = Self.clampedRelevance(relevanceScore)
         return content
     }
@@ -144,96 +150,6 @@ extension NotificationContent {
     /// A relevance score the system accepts: from 0 to 1, and 0 for one that isn't a number.
     static func clampedRelevance(_ score: Double) -> Double {
         score.isNaN ? 0 : min(max(score, 0), 1)
-    }
-
-    /// The key of a push's own dictionary, which belongs to the system.
-    static let systemPayloadKey = "aps"
-
-    /// The values of `userInfo` under keys that are text, as JSON, except the push's own `aps` dictionary. Values
-    /// that aren't JSON, such as dates or data, are left out, as are those inside arrays and objects.
-    static func values(of userInfo: [AnyHashable: Any]) -> [String: JSONValue] {
-        var values: [String: JSONValue] = [:]
-        for (key, value) in userInfo {
-            guard let key = key.base as? String, key != systemPayloadKey else { continue }
-            values[key] = JSONValue(propertyList: value)
-        }
-        return values
-    }
-
-    /// `current` with the values changed from `old` to `new`: keys only `old` has are removed, keys whose value
-    /// changed or that only `new` has are set, and everything else, the push's `aps` dictionary included, stays.
-    static func userInfo(
-        _ current: [AnyHashable: Any],
-        changedFrom old: [String: JSONValue],
-        to new: [String: JSONValue]
-    ) -> [AnyHashable: Any] {
-        var result = current
-        for key in old.keys where new[key] == nil {
-            result[key] = nil
-        }
-        for (key, value) in new where old[key] != value {
-            result[key] = value.propertyList
-        }
-        return result
-    }
-}
-
-extension JSONValue {
-    /// The JSON value a property-list value stands for, or nil for one JSON has no form of, such as a date or data.
-    init?(propertyList value: Any) {
-        switch value {
-        case let text as String:
-            self = .string(text)
-        case let number as NSNumber:
-            if CFGetTypeID(number) == CFBooleanGetTypeID() {
-                self = .bool(number.boolValue)
-            } else if number.doubleValue.isFinite {
-                self = .number(number.doubleValue)
-            } else {
-                return nil
-            }
-        case let array as [Any]:
-            self = .array(array.compactMap(JSONValue.init(propertyList:)))
-        case let object as [String: Any]:
-            self = .object(object.compactMapValues(JSONValue.init(propertyList:)))
-        case is NSNull:
-            self = .null
-        default:
-            return nil
-        }
-    }
-
-    /// The value as a property list, which the system keeps a notification's user info as; nil for `null`, which a
-    /// property list has no form of, so it's left out.
-    var propertyList: Any? {
-        switch self {
-        case .null:
-            nil
-        case .bool(let value):
-            value
-        case .number(let value):
-            value
-        case .string(let value):
-            value
-        case .array(let values):
-            values.compactMap(\.propertyList)
-        case .object(let values):
-            values.compactMapValues(\.propertyList)
-        }
-    }
-
-    /// The value as the system keeps it and reads it back: without the nulls a property list can't hold.
-    var withoutNulls: JSONValue? {
-        switch self {
-        case .null:
-            nil
-        case .bool, .number, .string:
-            self
-        case .array(let values):
-            .array(values.compactMap(\.withoutNulls))
-        case .object(let values):
-            .object(values.compactMapValues(\.withoutNulls))
-        }
     }
 }
 

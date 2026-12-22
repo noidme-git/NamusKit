@@ -82,6 +82,52 @@ struct NotifierMuteTests {
         #expect(scheduler.delivered.map(\.id) == ["alert"])
     }
 
+    // MARK: People
+
+    @Test func aMutedPersonsNotificationsAreHeldBackInEveryThread() async throws {
+        let scheduler = InMemoryNotificationScheduler(authorization: .authorized, now: date.clock)
+        let mutes = MuteList(store: InMemoryFileStore(), now: date.clock)
+        try mutes.mute(.ada, for: .eightHours)
+        let notifier = Notifier(scheduler: scheduler, mutes: mutes, now: date.clock)
+
+        #expect(try await notifier.schedule(.message(thread: "chat-ada", person: .ada), id: "m1") == .heldBack)
+        #expect(try await notifier.schedule(.message(thread: "about-ada-bike", person: .ada), id: "m2") == .heldBack)
+        #expect(try await notifier.schedule(.message(thread: "chat-sam", person: .sam), id: "m3") == .scheduled)
+
+        #expect(scheduler.delivered.map(\.id) == ["m3"])
+    }
+
+    /// A notification whose thread and person are both muted stays muted until the later of the two mutes ends.
+    @Test func aNotificationIsHeldBackUntilBothItsThreadsAndItsPersonsMutesEnd() async throws {
+        let scheduler = InMemoryNotificationScheduler(authorization: .authorized, now: date.clock)
+        let mutes = MuteList(store: InMemoryFileStore(), now: date.clock)
+        try mutes.mute("chat-7", for: MuteLength(.seconds(3_600)))
+        try mutes.mute(.ada, for: MuteLength(.seconds(3 * 3_600)))
+        let notifier = Notifier(scheduler: scheduler, mutes: mutes, now: date.clock)
+        let fromAda = NotificationContent.message(thread: "chat-7", person: .ada)
+        let inTwoHours = NotificationTrigger.after(.seconds(2 * 3_600))
+
+        #expect(try await notifier.schedule(fromAda, id: "ada-in-two-hours", trigger: inTwoHours) == .heldBack)
+        #expect(try await notifier.schedule(.message(), id: "thread-in-two-hours", trigger: inTwoHours) == .scheduled)
+        let inFourHours = NotificationTrigger.after(.seconds(4 * 3_600))
+        #expect(try await notifier.schedule(fromAda, id: "ada-in-four-hours", trigger: inFourHours) == .scheduled)
+
+        #expect(scheduler.pending.map(\.id) == ["thread-in-two-hours", "ada-in-four-hours"])
+    }
+
+    @Test func aMutedPersonsNotificationInTheForegroundShowsNothing() async throws {
+        let scheduler = InMemoryNotificationScheduler(authorization: .authorized, now: date.clock)
+        let mutes = MuteList(store: InMemoryFileStore(), now: date.clock)
+        try mutes.mute(.ada)
+        let notifier = Notifier(scheduler: scheduler, mutes: mutes, now: date.clock)
+        let fromAda = DeliveredNotification(id: "m1", content: .message(person: .ada), date: date.now)
+        let fromSam = DeliveredNotification(id: "m2", content: .message(person: .sam), date: date.now)
+
+        #expect(await scheduler.present(fromAda) == [])
+        #expect(await scheduler.present(fromSam) == .standard)
+        withExtendedLifetime(notifier) {}
+    }
+
     @Test func aQuietMuteSchedulesItPassiveAndSilent() async throws {
         let (notifier, scheduler) = try makeMutedNotifier(policy: MutePolicy { _ in .quiet })
 
