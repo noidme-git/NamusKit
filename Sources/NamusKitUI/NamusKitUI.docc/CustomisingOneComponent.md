@@ -165,16 +165,16 @@ let theme = Theme(brand: brand, components: components)
 ### For one part of the app
 
 Apply `componentTokens(_:_:)` to the part that differs. Here it's two of the app's own views, `ProductFilters` and
-`EditorToolbar`, and `ProductFilters` keeps its chips' tokens in one place, so its tests check the values it draws
+`EditorToolbar`, and the app names the product filters' chip tokens once, so its tests check the values they're drawn
 with:
 
 ```swift
-extension ProductFilters {
-    static let chipTokens = ChipTokens(padding: Theme.ControlPadding(vertical: 4, horizontal: 10))
+extension ChipTokens {
+    static let productFilters = ChipTokens(padding: Theme.ControlPadding(vertical: 4, horizontal: 10))
 }
 
 ProductFilters()
-    .componentTokens(\.chip, ProductFilters.chipTokens)
+    .componentTokens(\.chip, .productFilters)
 
 EditorToolbar()
     .componentTokens(\.iconButton, IconButtonTokens(diameters: [.regular: 40]))
@@ -213,8 +213,7 @@ contrast rules still hold. Check a theme with overrides in your tests, as you wo
 
 @Test func productFiltersRead() {
     // The same tokens ProductFilters passes to componentTokens(\.chip, _:).
-    let productFilters = Theme.Components(chip: ProductFilters.chipTokens)
-    #expect(theme.verify(overrides: productFilters).isEmpty)
+    #expect(theme.verify(overrides: Theme.Components(chip: .productFilters)).isEmpty)
 }
 ```
 
