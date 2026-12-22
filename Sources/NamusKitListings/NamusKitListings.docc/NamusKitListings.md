@@ -26,6 +26,10 @@ identifier only redacted, never a title, an amount or a place.
 - ``ListingField``
 - ``AttributeValue``
 
+### A listing's life
+
+- ``ListingLifecycle``
+
 ### Categories and schemas
 
 - ``ListingCategory``
