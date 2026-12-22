@@ -18,8 +18,10 @@ These depend on how the system's networking treats a SOCKS5 proxy, which no test
   at its exit and nothing is looked up on the device's own network.
 - **HTTP/3.** QUIC runs over UDP, which a SOCKS5 proxy for Tor can't carry. Whether a session through the proxy
   never tries HTTP/3, or tries it and fails, or sends it around the proxy, is untested.
+- **WebSockets.** Sockets are most of a realtime app's traffic. Whether a WebSocket task follows its session's SOCKS5
+  proxy, from the handshake to the last frame, as a data task does, is untested.
 
-Until both are checked on a device, don't promise either to people.
+Until all three are checked on a device, don't promise any of them to people.
 
 ## The check
 
@@ -29,9 +31,12 @@ Run it on a device or a Mac on a network you control, with the app's private swi
    virtual interface with `rvictl -s <device id>` and capture on `rvi0`.
 2. In the app, send requests to several host names it hasn't reached before, over HTTPS, including one that offers
    HTTP/3 (its answers carry an `Alt-Svc: h3` header). Send each twice, so a second request could use HTTP/3.
-3. Stop the capture and look for traffic that isn't Tor's: any DNS (`udp port 53` or `tcp port 53`), any UDP at all
+3. Open a `wss` socket through the route, with a `URLSessionWebSocketConnector` given the ``TorRoute``, to a host
+   name the app hasn't reached before. Wait until it's open, send a message and receive one back, then close it.
+4. Stop the capture and look for traffic that isn't Tor's: any DNS (`udp port 53` or `tcp port 53`), any UDP at all
    (`udp`, which includes QUIC on port 443), and any TCP connection to an address other than the Tor relays the
    engine connects to.
 
 The route passes when the capture holds none of these. If it fails on names, the route must resolve them itself
-through the proxy before an app relies on it; if it fails on HTTP/3, the route must turn HTTP/3 off for its sessions.
+through the proxy before an app relies on it; if it fails on HTTP/3, the route must turn HTTP/3 off for its sessions;
+if the socket's traffic leaves outside Tor, sockets must not be opened on the route until it carries them itself.
