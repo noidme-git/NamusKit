@@ -9,7 +9,7 @@ import Observation
 /// The app keeps its contacts and its way of reaching them: it chooses the ``Recipient``s, and its ``AlertSender``
 /// sends each ``SafetyAlert`` in its own words. The SOS looks for the person's location with NamusKitPlaces'
 /// `Locator` from the start of the countdown, so the alert usually carries it, and sends each step to each recipient
-/// one at a time, in order, trying again whatever doesn't go. Every step shows in ``state``.
+/// one at a time, each incident's in order, trying again whatever doesn't go. Every step shows in ``state``.
 ///
 /// ```swift
 /// let source = SystemLocationSource(updatesInBackground: true, log: log)
