@@ -1,7 +1,8 @@
 import NamusKitCore
 import SwiftUI
 
-/// How the flash over a camera's preview moves and reads, and what the controls' taps do.
+/// How the flash over a camera's preview moves and reads, how the choice of photo or video shows and reads, and what
+/// the controls' taps do.
 ///
 /// Pure value code but the functions that run a tap, which write it to the log first.
 enum CaptureControlsLook {
@@ -61,6 +62,62 @@ enum CaptureControlsLook {
         onOpenRecent(recent[index].id)
     }
 
+    /// Whether the choice of photo or video shows: where the app gives a mode, and never while a video records, so the
+    /// mode can't change in the middle of one.
+    static func showsModes(hasMode: Bool, isRecording: Bool) -> Bool {
+        hasMode && !isRecording
+    }
+
+    /// `mode` as the choice sets it: a person's choice of the other mode is written to `events`, then set; choosing
+    /// the mode already set writes nothing, and the app's own changes to `mode` pass by unwritten.
+    static func modeBinding(_ mode: Binding<CaptureMode>, events: CaptureControlsEvents) -> Binding<CaptureMode> {
+        Binding {
+            mode.wrappedValue
+        } set: { chosen in
+            guard chosen != mode.wrappedValue else { return }
+            events.modeChosen(chosen)
+            mode.wrappedValue = chosen
+        }
+    }
+
+    /// "Camera mode": the name of the choice of photo or video, which VoiceOver reads with it.
+    static var modesName: LocalizedStringResource {
+        LocalizedStringResource(
+            "capture-mode.name",
+            defaultValue: "Camera mode",
+            bundle: #bundle,
+            comment: """
+                VoiceOver's name for the choice under a camera's shutter between taking photos and recording videos.
+                """
+        )
+    }
+
+    /// A mode's name in the choice under the shutter: "Photo" or "Video".
+    static func name(of mode: CaptureMode) -> LocalizedStringResource {
+        switch mode {
+        case .photo:
+            LocalizedStringResource(
+                "capture-mode.photo",
+                defaultValue: "Photo",
+                bundle: #bundle,
+                comment: """
+                    A camera's mode, under its shutter, beside Video: a tap on the shutter takes a photo. A noun, \
+                    short enough for half of a narrow control.
+                    """
+            )
+        case .video:
+            LocalizedStringResource(
+                "capture-mode.video",
+                defaultValue: "Video",
+                bundle: #bundle,
+                comment: """
+                    A camera's mode, under its shutter, beside Photo: a tap on the shutter starts a video and the \
+                    next tap stops it. A noun, short enough for half of a narrow control.
+                    """
+            )
+        }
+    }
+
     /// "Flash": VoiceOver's name for the flash button, which shows only its symbol.
     static var flashWords: LocalizedStringResource {
         LocalizedStringResource(
@@ -105,7 +162,8 @@ enum CaptureControlsLook {
 }
 
 /// What the controls over a camera's preview write to the log, under "ui.capture-controls": that they show and go, and
-/// each tap on close, the flash, flip and a capture. Never a capture or what the camera sees.
+/// each tap on close, the flash, flip and a capture, and each choice of photo or video. Never a capture or what the
+/// camera sees.
 struct CaptureControlsEvents {
     private let log: Log
 
@@ -130,6 +188,11 @@ struct CaptureControlsEvents {
     /// A person moved the flash to `mode`.
     func flashChosen(_ mode: FlashMode) {
         log.info("flashChosen mode=\(name: mode)")
+    }
+
+    /// A person chose `mode`, photo or video.
+    func modeChosen(_ mode: CaptureMode) {
+        log.info("modeChosen mode=\(name: mode)")
     }
 
     /// A person tapped close.

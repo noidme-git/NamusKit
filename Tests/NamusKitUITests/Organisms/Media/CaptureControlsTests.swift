@@ -13,6 +13,7 @@ struct CaptureControlsTests {
 
     static func controls(
         isRecording: Bool = false,
+        mode: CaptureMode? = nil,
         flash: FlashMode? = .automatic,
         recent: [GalleryItem] = recent,
         onFlip: (() -> Void)? = {},
@@ -20,6 +21,7 @@ struct CaptureControlsTests {
     ) -> some View {
         CaptureControls(
             isRecording: .constant(isRecording),
+            mode: mode.map { .constant($0) },
             recordingStartedAt: isRecording ? Date(timeIntervalSinceReferenceDate: 0) : nil,
             flash: flash.map { .constant($0) },
             recent: recent,
@@ -85,6 +87,36 @@ struct CaptureControlsTests {
         Look.openRecent(Self.recent.count, in: Self.recent, events: events) { opened.append($0) }
         #expect(opened == ["capture-0"])
         #expect(log.written == [Written(.info, "recentOpened index=0")], "its place, never its identifier")
+    }
+
+    @Test("Photo and Video are offered where the app gives a mode, and hidden while a video records")
+    func modesShown() {
+        #expect(Look.showsModes(hasMode: true, isRecording: false))
+        #expect(!Look.showsModes(hasMode: true, isRecording: true), "no change of mode in the middle of a video")
+        #expect(!Look.showsModes(hasMode: false, isRecording: false), "no picker where the app gives no mode")
+        #expect(CaptureMode.allCases.map { String(localized: Look.name(of: $0)) } == ["Photo", "Video"])
+        #expect(String(localized: Look.modesName) == "Camera mode")
+    }
+
+    @Test("A person's choice of mode sets it and is written with the mode; the app's own choice isn't written")
+    func modeChosen() {
+        let log = ComponentLog()
+        let mode = HeldValue(CaptureMode.photo)
+        let chosen = Look.modeBinding(mode.binding, events: CaptureControlsEvents(log: log.log))
+        chosen.wrappedValue = .video
+        #expect(mode.value == .video)
+        chosen.wrappedValue = .video
+        mode.value = .photo
+        #expect(chosen.wrappedValue == .photo)
+        #expect(log.written == [Written(.info, "modeChosen mode=video")], "a choice of the mode it had isn't one")
+    }
+
+    @Test("In video mode the shutter reads as a video camera's, and its double tap records")
+    func shutterFollowsTheMode() {
+        let drawn = AppliedAccessibilityReading.values(in: Self.controls(mode: .video))
+        #expect(drawn.contains(ShutterButtonLook.accessibility(isRecording: false, isEnabled: true, mode: .video)))
+        let photo = AppliedAccessibilityReading.values(in: Self.controls(mode: .photo))
+        #expect(photo.contains(ShutterButtonLook.accessibility(isRecording: false, isEnabled: true)))
     }
 
     @Test("It writes that it shows, and that it's gone")

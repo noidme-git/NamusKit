@@ -53,7 +53,7 @@ extension View {
     ///   ``LocationCard``'s pin,
     ///   ``ProviderCard``,
     ///   ``BidPanel``, once it has ended,
-    ///   ``CaptureControls``' time recorded,
+    ///   ``CaptureControls``' time recorded and choice of photo or video,
     ///   ``StoryViewer``'s background and bars,
     ///   ``MediaMosaic``, ``MediaThumbnail``, ``MediaViewer``, ``OngoingBar``, ``OptionSearchList``,
     ///   ``ParticipantGrid``, ``ParticipantTile``, ``PeoplePicker``, ``PhotoSlotGrid``, ``PriceBreakdown``,
