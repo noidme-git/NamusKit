@@ -29,8 +29,8 @@ extension Listing.Reference {
     }
 
     /// The reference as bytes, for a typed part of a message, in version ``payloadVersion``: at most 1 KiB of TLV
-    /// records, with its title cut to 256 bytes on a character's edge and a cover kept only as an https address of
-    /// at most 512 bytes.
+    /// records, with its title cut to 256 bytes on a character's edge and a cover kept only as an https address with
+    /// a host, of at most 512 bytes.
     ///
     /// The records are, by tag: 1 the identifier, 2 the title, 3 the amount, 4 the upper amount, 5 the currency, 6
     /// the period, 7 the cover's address, and 8 a 1 when the price is negotiable. Amounts are plain digits with at
@@ -53,8 +53,7 @@ extension Listing.Reference {
                 writer.append(Tag.period, period.rawValue)
             }
         }
-        if let coverURL, coverURL.scheme == "https",
-           coverURL.absoluteString.utf8.count <= Self.maximumCoverByteCount {
+        if let coverURL, Self.isCoverAddress(coverURL) {
             writer.append(Tag.cover, coverURL.absoluteString)
         }
         if pricing?.isNegotiable == true {
@@ -85,9 +84,7 @@ extension Listing.Reference {
         let title = try fields.string(Tag.title, maximumByteCount: Self.maximumTitleByteCount) ?? ""
         var coverURL: URL?
         if let text = try fields.string(Tag.cover, maximumByteCount: Self.maximumCoverByteCount) {
-            guard let url = URL(string: text), url.scheme == "https", url.host()?.isEmpty == false else {
-                throw .malformed
-            }
+            guard let url = URL(string: text), Self.isCoverAddress(url) else { throw .malformed }
             coverURL = url
         }
         self.init(id: id, title: title, pricing: try Self.pricing(in: fields), coverURL: coverURL)
@@ -148,6 +145,13 @@ extension Listing.Reference {
         return text.utf8.count <= maximumAmountByteCount && parts.allSatisfy { part in
             part.isEmpty == false && part.allSatisfy { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) }
         }
+    }
+
+    /// Whether `url` is a cover's address a payload holds: https, with a host, and at most 512 bytes. The writer leaves
+    /// out any other cover, and the reader refuses one.
+    private static func isCoverAddress(_ url: URL) -> Bool {
+        url.scheme == "https" && url.host()?.isEmpty == false
+            && url.absoluteString.utf8.count <= maximumCoverByteCount
     }
 
     /// Whether `code` is three letters A to Z, as an ISO 4217 currency code is.

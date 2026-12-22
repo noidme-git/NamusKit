@@ -120,15 +120,17 @@ struct PayloadTests {
         #expect(throws: ListingsError.malformed) { try Self.read(long) }
     }
 
-    @Test("A cover that isn't an https address of at most 512 bytes is left out, and refused when read")
+    @Test("A cover that isn't an https address with a host, of at most 512 bytes, is left out, and refused when read")
     func coverLimit() throws {
-        let long = try #require(URL(string: "https://photos.example/" + String(repeating: "p", count: 490)))
-        let plain = try #require(URL(string: "http://photos.example/1.jpg"))
-        for cover in [long, plain] {
-            let reference = Listing.Reference(id: .sample("bike-1"), title: "Bike", coverURL: cover)
-            #expect(try Self.read(Array(reference.payload())).coverURL == nil)
+        let long = "https://photos.example/" + String(repeating: "p", count: 490)
+        let unwritten = [long, "http://photos.example/1.jpg", "https:photo.jpg", "https:///p.jpg"]
+        for text in unwritten {
+            let reference = Listing.Reference(
+                id: .sample("bike-1"), title: "Bike", coverURL: try #require(URL(string: text))
+            )
+            #expect(try Self.read(Array(reference.payload())).coverURL == nil, "\(text)")
         }
-        for text in ["http://photos.example/1.jpg", "file:///private/1.jpg", "https://", long.absoluteString] {
+        for text in unwritten + ["file:///private/1.jpg", "https://"] {
             #expect(throws: ListingsError.malformed) { try Self.read(Self.bikeID + Self.record(7, text)) }
         }
     }
