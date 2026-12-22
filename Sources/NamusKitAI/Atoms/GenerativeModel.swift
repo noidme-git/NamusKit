@@ -25,10 +25,15 @@ public protocol GenerativeModel: Sendable {
     /// A session's history counts against the model's context size, so open a new session for each independent
     /// task, and keep one session only for a real back-and-forth.
     ///
+    /// Which tool the model calls, and with what arguments, is the model's output, shaped by everything the session
+    /// reads, prompts included: someone else's words in a prompt can ask for a call and choose what it passes. Give a
+    /// session that reads other people's words only tools that read, have the person confirm anything a tool would
+    /// change or send for them, and keep in mind that what a tool sends leaves the device.
+    ///
     /// - Parameters:
     ///   - instructions: What the model should do throughout the session, written by you. The model is trained to
     ///     obey them over anything a prompt says, so never put people's words in them: those go in prompts.
-    ///   - tools: Functions the model may call while it responds.
+    ///   - tools: Functions the model may call while it responds, with arguments it chooses.
     /// - Returns: The new session.
     func makeSession(instructions: String?, tools: [any Tool]) -> any ModelSession
 }

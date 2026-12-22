@@ -19,9 +19,13 @@ import StoreKit
 /// ``PurchaseError/unsupported``.
 public actor AppStoreMarketplace: Marketplace {
     private let sheets: Sheets
-    private let log: Log
+    /// Where to write what StoreKit is asked and answers, here and in `AppStoreMarketplace+Storefront.swift`.
+    let log: Log
     /// Products loaded so far, to buy without loading them again, each with the storefront it was loaded in.
     private var loadedProducts = LoadedProducts<Product>()
+    /// The non-renewing subscriptions met so far, whose histories a read of the entitlements reads, and whether the
+    /// whole history must be read instead.
+    private var nonRenewingHistory = NonRenewingHistory()
 
     /// Creates the App Store marketplace.
     ///
@@ -132,22 +136,31 @@ public actor AppStoreMarketplace: Marketplace {
     ///
     /// StoreKit's current entitlements hold only the latest transaction of each non-renewing subscription, and none
     /// of one whose latest transaction was refunded, so every one, including earlier ones that may still run, is read
-    /// from the transaction history StoreKit keeps on the device.
+    /// from the transaction history StoreKit keeps on the device. The whole history is read at the first read, and at
+    /// the first after ``sync()``; after that only the histories of the non-renewing subscriptions met since, in a
+    /// read, a purchase or a transaction update.
     public func currentEntitlements() async -> [Verification<Purchase>] {
         var entitlements: [Verification<Purchase>] = []
         for await entitlement in Transaction.currentEntitlements {
             entitlements.append(verification(of: entitlement))
         }
-        var nonRenewing: [Verification<Purchase>] = []
-        for await transaction in Transaction.all where transaction.unsafePayloadValue.productType == .nonRenewable {
-            nonRenewing.append(verification(of: transaction))
+        // Asked after the current entitlements, so a pass among them is read with the rest of its history.
+        let part = nonRenewingHistory.partToRead
+        let nonRenewing = await nonRenewingPurchases(in: part)
+        nonRenewingHistory.finishRead(of: part)
+        switch part {
+        case .whole:
+            log.debug("""
+                Read \(entitlements.count) current entitlements from StoreKit, and \(nonRenewing.count) non-renewing \
+                transactions from the whole history
+                """)
+        case .subscriptions(let productIDs):
+            log.debug("""
+                Read \(entitlements.count) current entitlements from StoreKit, and \(nonRenewing.count) non-renewing \
+                transactions from the histories of \(productIDs.count) non-renewing subscriptions
+                """)
         }
-        let merged = entitlements.mergingNonRenewingPurchases(from: nonRenewing)
-        log.debug("""
-            Read \(entitlements.count) current entitlements and \(nonRenewing.count) non-renewing transactions from \
-            StoreKit
-            """)
-        return merged
+        return entitlements.mergingNonRenewingPurchases(from: nonRenewing)
     }
 
     /// Transactions not yet finished.
@@ -176,7 +189,11 @@ public actor AppStoreMarketplace: Marketplace {
     }
 
     /// Syncs the person's transactions with the App Store, which may ask them to sign in.
+    ///
+    /// The next read of the entitlements reads the whole transaction history again, as a sync may bring purchases not
+    /// met before, even one that fails part way.
     public func sync() async throws(PurchaseError) {
+        defer { nonRenewingHistory.noteSync() }
         do {
             try await AppStore.sync()
         } catch {
@@ -263,33 +280,6 @@ public actor AppStoreMarketplace: Marketplace {
     }
 }
 
-// The storefront, as StoreKit reports it. It keeps no state: each loaded product carries the storefront it was loaded
-// in, which a purchase checks.
-extension AppStoreMarketplace {
-    // MARK: Storefront
-
-    /// The current storefront, then each one StoreKit reports.
-    public func storefrontUpdates() -> AsyncStream<MarketplaceStorefront> {
-        log.debug("Listening to StoreKit's storefront updates")
-        let log = log
-        return AsyncStream { continuation in
-            let task = Task {
-                if let current = await Storefront.current {
-                    continuation.yield(MarketplaceStorefront(current))
-                }
-                for await storefront in Storefront.updates {
-                    continuation.yield(MarketplaceStorefront(storefront))
-                }
-                continuation.finish()
-            }
-            continuation.onTermination = { _ in
-                task.cancel()
-                log.debug("Stopped listening to StoreKit's storefront updates")
-            }
-        }
-    }
-}
-
 // Loading a product before buying it, and turning StoreKit's errors, signed transactions and subscription statuses
 // into the kit's.
 extension AppStoreMarketplace {
@@ -338,38 +328,57 @@ extension AppStoreMarketplace {
         return mapped
     }
 
-    private func verification(of result: VerificationResult<Transaction>) -> Verification<Purchase> {
-        switch result {
-        case .verified(let transaction):
-            return .verified(Purchase(transaction))
-        case .unverified(let transaction, let error):
-            log.debug("Transaction \(redacted: transaction.id) failed verification: \(error)")
-            return .unverified(Purchase(transaction))
+    /// The purchases of non-renewing subscriptions in a part of StoreKit's transaction history, verified or not.
+    private func nonRenewingPurchases(in part: NonRenewingHistory.Part) async -> [Verification<Purchase>] {
+        var purchases: [Verification<Purchase>] = []
+        switch part {
+        case .whole:
+            for await transaction in Transaction.all where transaction.unsafePayloadValue.productType == .nonRenewable {
+                purchases.append(verification(of: transaction))
+            }
+        case .subscriptions(let productIDs):
+            for productID in productIDs {
+                for await transaction in Transaction.all(for: productID) {
+                    purchases.append(verification(of: transaction))
+                }
+            }
         }
+        return purchases
     }
 
-    /// A subscription's status, verified when both its transaction and its renewal details verified.
+    /// The kit's purchase for a transaction StoreKit signed. Every transaction StoreKit reports comes through here, so
+    /// each non-renewing subscription met is noted for the next read of the entitlements.
+    private func verification(of result: VerificationResult<Transaction>) -> Verification<Purchase> {
+        let purchase: Verification<Purchase>
+        switch result {
+        case .verified(let transaction):
+            purchase = .verified(Purchase(transaction, signedRepresentation: result.jwsRepresentation))
+        case .unverified(let transaction, let error):
+            log.debug("Transaction \(redacted: transaction.id) failed verification: \(error)")
+            purchase = .unverified(Purchase(transaction, signedRepresentation: result.jwsRepresentation))
+        }
+        nonRenewingHistory.note(purchase.unsafeValue)
+        return purchase
+    }
+
+    /// A subscription's status, whose transaction and renewal details StoreKit verifies each on its own.
     private func subscription(of status: Product.SubscriptionInfo.Status) -> Verification<GroupSubscription> {
-        let transaction = verification(of: status.transaction)
-        let renewal: GroupSubscription.Renewal
-        let renewalVerified: Bool
-        switch status.renewalInfo {
+        Verification(
+            state: GroupSubscription.State(status.state),
+            latestPurchase: verification(of: status.transaction),
+            renewal: verification(of: status.renewalInfo)
+        )
+    }
+
+    private func verification(
+        of result: VerificationResult<Product.SubscriptionInfo.RenewalInfo>
+    ) -> Verification<GroupSubscription.Renewal> {
+        switch result {
         case .verified(let info):
-            renewal = GroupSubscription.Renewal(info)
-            renewalVerified = true
+            return .verified(GroupSubscription.Renewal(info))
         case .unverified(let info, let error):
             log.debug("A subscription's renewal details failed verification: \(error)")
-            renewal = GroupSubscription.Renewal(info)
-            renewalVerified = false
+            return .unverified(GroupSubscription.Renewal(info))
         }
-        let subscription = GroupSubscription(
-            state: GroupSubscription.State(status.state),
-            latestPurchase: transaction.unsafeValue,
-            renewal: renewal
-        )
-        if case .verified = transaction, renewalVerified {
-            return .verified(subscription)
-        }
-        return .unverified(subscription)
     }
 }

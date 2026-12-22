@@ -123,7 +123,8 @@ struct OfferTests {
             offer: Purchase.Offer(kind: .winBack, id: "come.back")
         )))
 
-        #expect(await eventually { await center.entitlements.contains(Self.monthly.id) })
+        #expect(await eventually { await marketplace.finishedPurchaseIDs == [5] })
+        #expect(await center.entitlements.contains(Self.monthly.id))
         #expect(recorder.delivered.first?.offer?.kind == .winBack)
     }
 

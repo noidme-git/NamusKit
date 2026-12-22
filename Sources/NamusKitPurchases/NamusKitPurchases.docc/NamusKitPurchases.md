@@ -16,7 +16,8 @@ offer the person can't use. ``PurchaseError/isRetryable`` says whether trying ag
 Give ``PurchaseCenter`` and ``AppStoreMarketplace`` the app's NamusKitCore `Log` to see what happens: the center
 writes under "purchases", with each failure at its level, and the marketplace what it asks StoreKit and how StoreKit
 answers under "purchases.app-store", at debug. Products, purchases, offers and subscription groups appear only as
-redacted tokens, never with who bought them, what they paid, an offer's signature or the person's country.
+redacted tokens, never with who bought them, what they paid, an offer's signature, a purchase's signed form or the
+person's country.
 
 ## Getting started
 
@@ -132,8 +133,7 @@ refund and offer code sheets need a window, which the app's interface supplies t
 ## Edge cases
 
 The kit was checked against the edge cases that apps selling through StoreKit meet in production, case by case, with
-Apple's StoreKit 2 documentation and with RevenueCat's purchases-ios (MIT licence) as the reference: its source and
-its changelog. No code was copied from it. How the kit handles each case:
+Apple's StoreKit 2 documentation as the reference. How the kit handles each case:
 
 - **Refunds and revocations.** A refunded or revoked purchase arrives with ``Purchase/revocationDate``: the kit sends
   ``PurchaseEvent/revoked(_:)``, and the purchase leaves ``Entitlements``. A partial refund, such as one of three
@@ -185,7 +185,7 @@ its changelog. No code was copied from it. How the kit handles each case:
 - **A second tap.** A second purchase of a product while one is under way fails with
   ``PurchaseError/purchaseInProgress``, without opening a second payment sheet.
 - **Restore.** ``PurchaseCenter/restore()`` syncs with the App Store, which may ask the person to sign in, then
-  handles the purchases left unfinished and reads the entitlements again. StoreKit keeps purchases current without
+  reads the entitlements again and handles the purchases left unfinished. StoreKit keeps purchases current without
   it, so offer it only behind a Restore Purchases button.
 - **Storefront changes.** The storefront can change while the app runs, and with it which products are sold and at
   what price. While started, the purchase center hears each change and passes it on through
@@ -195,7 +195,9 @@ its changelog. No code was copied from it. How the kit handles each case:
 - **Non-renewing subscriptions bought again.** StoreKit's current entitlements hold only the latest purchase of each
   non-renewing subscription, and none when that one was refunded. ``AppStoreMarketplace`` reads every one from the
   transaction history StoreKit keeps on the device, so a pass bought again while one still runs keeps its time in
-  ``Entitlements/nonRenewingPurchases``, even when the later one is refunded.
+  ``Entitlements/nonRenewingPurchases``, even when the later one is refunded. It reads the whole history at its first
+  read and after a restore, and otherwise only the histories of the passes it has met, so a long history isn't read
+  again at each read.
 - **Sandbox versus production.** Each purchase carries the environment that signed it in ``Purchase/environment``:
   production in an App Store build, the sandbox in development and TestFlight builds, and local testing for a StoreKit
   configuration run from Xcode. An environment the kit doesn't know is taken as the sandbox, never as real money. An
@@ -208,6 +210,11 @@ its changelog. No code was copied from it. How the kit handles each case:
   one past the next read. A new purchase whose period has already ended by the device clock is logged as a warning.
 - **Unverified signatures.** A purchase whose signature doesn't verify on the device grants nothing, is never handed
   to the app or finished, and is logged; it stays unfinished.
+- **A purchase sent to the app's server.** The kit verifies a purchase's signature on the device, so its fields can
+  be trusted there, but a server can't trust what an app tells it. Send the server ``Purchase/signedRepresentation``,
+  the purchase as the App Store signed it, and verify it there: its signature, a certificate chain that leads to
+  Apple's root, the app's bundle identifier and the environment. Or look the purchase up by ``Purchase/id`` with the
+  App Store Server API.
 
 What the kit leaves to the app: a consumable refunded while the app is closed is known only when StoreKit sends it
 through the updates, as the kit keeps no record of its own and has no server for the App Store's notifications. And

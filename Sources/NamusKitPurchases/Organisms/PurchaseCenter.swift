@@ -45,7 +45,9 @@ import NamusKitCore
 ///   on this device at the last read, which includes a subscription in a billing grace period, without the
 ///   subscriptions whose period has ended since. While started, a subscription's end is watched, and a change of its
 ///   state the marketplace reports, such as a grace period ending, reads them again, so ``entitlementUpdates()``
-///   hears of either when it comes.
+///   hears of either when it comes. The marketplace counts a purchase whether or not it's finished, so they're read
+///   before purchases are handled, at ``start()``, at ``restore()`` and as a purchase arrives: they never wait for
+///   `handle`. Only ``purchase(_:options:)`` returns after both.
 public actor PurchaseCenter {
     let marketplace: any Marketplace
     let log: Log
@@ -62,7 +64,7 @@ public actor PurchaseCenter {
     /// Waits for the next subscription period to end, then reads the entitlements again.
     private var expiryWatch: Task<Void, Never>?
 
-    /// What the marketplace reported at the last read, and when that read was.
+    /// What the marketplace reported at the last read, and when that read began.
     private var reported = Entitlements.empty
     private var readDate = Date.distantPast
     /// The entitlements last sent to readers, so they hear only of changes.
@@ -127,8 +129,8 @@ public actor PurchaseCenter {
     // MARK: Starting
 
     /// Starts listening for purchases that arrive outside a call to ``purchase(_:options:)``, for changes of a
-    /// subscription's state and for changes of the storefront, handles and finishes the purchases left unfinished,
-    /// reads the entitlements, and watches for subscription periods to end.
+    /// subscription's state and for changes of the storefront, reads the entitlements, handles and finishes the
+    /// purchases left unfinished, and watches for subscription periods to end.
     ///
     /// Call it as early as possible at launch, so no purchase waits. Calling it again while started does nothing.
     public func start() async {
@@ -164,8 +166,7 @@ public actor PurchaseCenter {
             }
         ]
         log.info("Started listening for purchases")
-        await handleUnfinished()
-        await refreshEntitlements()
+        await catchUpWithMarketplace()
     }
 
     /// Stops listening for purchases, subscription changes and storefront changes, and watching for subscription
@@ -327,6 +328,9 @@ extension PurchaseCenter {
     public func refreshEntitlements() async {
         refreshCount += 1
         let refresh = refreshCount
+        // The marketplace answers with what held when the read began, so the read is dated then: a period that ends
+        // while it runs was running at the read, which the clock ends and the expiry watch asks about at once.
+        let date = now()
         // Read in a task of its own, so a caller's cancellation can't cut the read short and drop entitlements.
         let current = await Task { [marketplace] in await marketplace.currentEntitlements() }.value
         guard refresh > appliedRefresh else {
@@ -347,7 +351,7 @@ extension PurchaseCenter {
         }
         log.info("Read the entitlements: \(verified.count) verified of \(current.count)")
         reported = Entitlements(purchases: verified)
-        readDate = now()
+        readDate = date
         publish()
         watchForExpiry()
     }

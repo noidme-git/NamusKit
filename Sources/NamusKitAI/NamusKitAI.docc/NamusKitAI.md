@@ -6,7 +6,8 @@ prompt templates, and a scripted model for tests.
 ## Overview
 
 Features depend on the ``GenerativeModel`` protocol. The app passes in ``OnDeviceModel``, the model built into the
-operating system, which runs on the device so prompts and responses never leave it. Tests pass in
+operating system, which runs on the device so prompts and responses never leave it, except what the app's own tools
+send. Tests pass in
 ``ScriptedModel``, which gives scripted replies and records what it was asked, so they never need the real model.
 
 Every failure is an ``AIError`` whose cases say what went wrong, such as a guardrail violation, a session past the
@@ -104,13 +105,19 @@ let session = model.makeSession(instructions: "Answer questions about the weathe
 To let the model work around a problem, such as a city it can't find, return a description of it from the tool;
 a tool that throws fails the whole response with ``AIError/toolFailed(name:)``.
 
+Which tool the model calls, and with what arguments, is the model's output, shaped by everything the session reads:
+a message from someone else in the prompt can ask for a call and choose what it passes. In a session that reads other
+people's words, give the model only tools that read, have the person confirm anything a tool would change or send for
+them, and keep in mind that what a tool sends, such as the city above, leaves the device.
+
 ### Fill prompts safely
 
 ``PromptTemplate`` checks that every placeholder gets a value and every value has a placeholder, and puts values in
 without reading them as template text. It removes from values the characters known to hide text or change its order:
 control characters other than tabs, bidirectional embeddings, overrides and isolates, tag characters outside the flags
-written with them, and variation selectors that vary nothing, such as a run of them after an emoji. It can also cut
-long values.
+written with them, and variation selectors that vary nothing, such as a run of them after an emoji. One character
+keeps at most 31 scalars, so a run of combining marks can't hide length in it, and a value can be cut to a number of
+characters, which reads no further.
 
 ```swift
 let summary = try PromptTemplate("Summarise this message in one sentence:\n\n{{message}}", maximumValueLength: 2_000)

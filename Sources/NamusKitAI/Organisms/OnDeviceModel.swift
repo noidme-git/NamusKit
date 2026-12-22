@@ -4,9 +4,10 @@ import NamusKitCore
 
 /// The generative model built into the operating system, through Apple's Foundation Models framework.
 ///
-/// The model runs on the device, so prompts and responses never leave it. It's there on devices that support Apple
-/// Intelligence, once the person has turned Apple Intelligence on and the model has downloaded, so check
-/// ``availability`` before you offer a feature.
+/// The model runs on the device, so prompts and responses never leave it, except what the app's own tools send: a
+/// tool's arguments are the model's output. It's there on devices that support Apple Intelligence, once the person
+/// has turned Apple Intelligence on and the model has downloaded, so check ``availability`` before you offer a
+/// feature.
 ///
 /// ```swift
 /// let model = OnDeviceModel()
@@ -76,7 +77,9 @@ public struct OnDeviceModel: GenerativeModel {
     /// - Parameters:
     ///   - instructions: What the model should do throughout the session, written by you, never by the people using
     ///     the app.
-    ///   - tools: Functions the model may call while it responds.
+    ///   - tools: Functions the model may call while it responds, with arguments it chooses: see
+    ///     ``GenerativeModel/makeSession(instructions:tools:)`` for which tools a session that reads other people's
+    ///     words should have.
     /// - Returns: The new session.
     public func makeSession(instructions: String?, tools: [any Tool]) -> any ModelSession {
         log.info("Opened a session with \(tools.count) tool(s), with instructions: \(instructions != nil)")

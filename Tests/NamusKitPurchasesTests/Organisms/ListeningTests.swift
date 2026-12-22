@@ -117,6 +117,20 @@ struct ListeningTests {
         #expect(await marketplace.finishedPurchaseIDs == [4])
     }
 
+    /// The app's server can verify a purchase for itself only in the form the marketplace signed it.
+    @Test func aPurchaseReachesTheAppAsTheMarketplaceSignedIt() async {
+        let marketplace = InMemoryMarketplace(now: clock.closure)
+        let center = makeCenter(marketplace)
+        await center.start()
+
+        await marketplace.send(.verified(Sample.purchase(4, signedRepresentation: "header.payload.signature")))
+
+        #expect(await eventually { await marketplace.finishedPurchaseIDs == [4] })
+        #expect(recorder.delivered.map(\.signedRepresentation) == ["header.payload.signature"])
+        #expect(await center.entitlements.purchase(for: Sample.lifetime.id)?.signedRepresentation
+            == "header.payload.signature")
+    }
+
     @Test func aRefundEndsTheEntitlementAndIsSentAsARevocation() async {
         let owned = Sample.purchase(1)
         let marketplace = InMemoryMarketplace(entitlements: [.verified(owned)], now: clock.closure)

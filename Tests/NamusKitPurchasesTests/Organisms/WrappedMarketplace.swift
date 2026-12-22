@@ -2,25 +2,20 @@ import Foundation
 @testable import NamusKitPurchases
 
 /// A marketplace that passes each request on to an in-memory one, changing only what a test asks for: products in the
-/// reverse of the order asked for, as a marketplace that ignores the order might; one answer to every purchase, as a
-/// marketplace that answers oddly might; and a count of the reads of the unfinished purchases, so a test knows when a
-/// restore has moved on to handling them.
+/// reverse of the order asked for, as a marketplace that ignores the order might, and one answer to every purchase, as
+/// a marketplace that answers oddly might.
 struct WrappedMarketplace: Marketplace {
     let base: InMemoryMarketplace
     /// Whether products come in the reverse of the order asked for.
     let reversesProducts: Bool
     /// The answer to every purchase; nil to pass purchases on.
     let purchaseAnswer: PurchaseResponse?
-    private let unfinishedReads = Counter()
 
     init(_ base: InMemoryMarketplace, reversesProducts: Bool = false, purchaseAnswer: PurchaseResponse? = nil) {
         self.base = base
         self.reversesProducts = reversesProducts
         self.purchaseAnswer = purchaseAnswer
     }
-
-    /// How many times ``unfinishedPurchases()`` was called.
-    var unfinishedReadCount: Int { unfinishedReads.value }
 
     var canMakePayments: Bool {
         get async { await base.canMakePayments }
@@ -42,11 +37,7 @@ struct WrappedMarketplace: Marketplace {
 
     func currentEntitlements() async -> [Verification<Purchase>] { await base.currentEntitlements() }
 
-    func unfinishedPurchases() async -> [Verification<Purchase>] {
-        let unfinished = await base.unfinishedPurchases()
-        unfinishedReads.increment()
-        return unfinished
-    }
+    func unfinishedPurchases() async -> [Verification<Purchase>] { await base.unfinishedPurchases() }
 
     func finish(_ purchase: Purchase) async { await base.finish(purchase) }
 

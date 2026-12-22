@@ -122,8 +122,9 @@ extension PurchaseOptions {
 }
 
 extension Purchase {
-    /// A transaction, verified or not: whether it verified is kept beside it, in a ``Verification``.
-    init(_ transaction: Transaction) {
+    /// A transaction, verified or not, with the signed form StoreKit received it in: whether it verified is kept
+    /// beside it, in a ``Verification``.
+    init(_ transaction: Transaction, signedRepresentation: String) {
         self.init(
             id: transaction.id,
             originalID: transaction.originalID,
@@ -140,7 +141,8 @@ extension Purchase {
             offer: transaction.offer.flatMap(Offer.init),
             appAccountToken: transaction.appAccountToken,
             environment: Environment(transaction.environment),
-            subscriptionGroupID: transaction.subscriptionGroupID
+            subscriptionGroupID: transaction.subscriptionGroupID,
+            signedRepresentation: signedRepresentation
         )
     }
 }

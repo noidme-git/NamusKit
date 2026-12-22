@@ -33,7 +33,11 @@
 /// - Every other character stays, invisible ones included, since writing uses them: zero-width joiners and
 ///   non-joiners join emoji and shape scripts such as Persian and Hindi, and left-to-right and right-to-left marks
 ///   order mixed scripts.
-/// - With a maximum value length, a longer value is cut to that many characters, never inside a character.
+/// - A character keeps its first scalar and at most 30 more, such as combining marks: the most in a row that Unicode's
+///   Stream-Safe Text Format allows. No writing needs more, and a longer run would hide any length in one character.
+/// - With a maximum value length, a value is cut after that many of its characters, never inside one, counting only
+///   those that keep something once cleaned. So a value takes at most 31 scalars for each character of the limit, and
+///   the rest of a longer value isn't read.
 ///
 /// No template can stop a value from *saying* "ignore your instructions". Keep what the model should do in the
 /// session's instructions, which the model is trained to obey over the prompt, and say there that the prompt holds
@@ -43,7 +47,8 @@ public struct PromptTemplate: Sendable, Hashable {
     public let text: String
     /// The names of the template's placeholders, each once, in the order they first appear.
     public let placeholders: [String]
-    /// The most characters of each value that go into the prompt, or nil for no limit.
+    /// The most characters of each value that go into the prompt, each of at most 31 Unicode scalars, or nil for no
+    /// limit.
     public let maximumValueLength: Int?
 
     private let parts: [Part]
@@ -83,7 +88,7 @@ public struct PromptTemplate: Sendable, Hashable {
         for name in values.keys.sorted() where !placeholders.contains(name) {
             throw .unexpectedValue(placeholder: name)
         }
-        let preparedValues = values.mapValues(prepared)
+        let preparedValues = values.mapValues { Self.cleaned($0, cutAfter: maximumValueLength) }
         var prompt = ""
         for part in parts {
             switch part {
@@ -94,15 +99,6 @@ public struct PromptTemplate: Sendable, Hashable {
             }
         }
         return prompt
-    }
-
-    /// `value` as it goes into the prompt: cleaned, and cut to the limit.
-    private func prepared(_ value: String) -> String {
-        let cleaned = Self.cleaned(value)
-        guard let maximumValueLength else {
-            return cleaned
-        }
-        return String(cleaned.prefix(maximumValueLength))
     }
 }
 
@@ -178,45 +174,66 @@ extension PromptTemplate {
         return name.allSatisfy { $0 == "_" || isLetter($0) || ("0"..."9").contains($0) }
     }
 
-    /// `value` with every line break as a newline, and without the characters known to hide text or change its order.
-    static func cleaned(_ value: String) -> String {
+    /// The most scalars a character of a value keeps: its first, and 30 more, the most combining marks in a row that
+    /// Unicode's Stream-Safe Text Format allows.
+    private static let longestCharacter = 31
+
+    /// `value` with every line break as a newline, without the characters known to hide text or change its order, and
+    /// each character no longer than `longestCharacter`; with a `limit`, cut after that many of its characters that
+    /// keep something, where reading stops.
+    static func cleaned(_ value: String, cutAfter limit: Int? = nil) -> String {
         var cleaned = String.UnicodeScalarView()
+        var keptCharacters = 0
         for character in value {
+            if let limit, keptCharacters == limit {
+                break
+            }
             if character.isNewline {
                 cleaned.append("\n")
+                keptCharacters += 1
             } else if isTaggedFlag(character) {
                 cleaned.append(contentsOf: character.unicodeScalars)
-            } else {
-                cleaned.append(contentsOf: keptScalars(of: character))
+                keptCharacters += 1
+            } else if appendKeptScalars(of: character, to: &cleaned) {
+                keptCharacters += 1
             }
         }
         return String(cleaned)
     }
 
-    /// The scalars of `character` that stay in a value: those `isKept(_:)` keeps, and each variation selector that
-    /// varies the scalar just before it.
+    /// Appends to `cleaned` the scalars of `character` that stay in a value, up to `longestCharacter` of them: those
+    /// `isKept(_:)` keeps, and each variation selector that varies the scalar just before it. Returns whether it kept
+    /// any.
     ///
     /// A character holds its base and every selector after it, so a run of selectors, which can spell out hidden text,
     /// is one character. A selector at the start of a value or after a line break is a character of its own, with
     /// nothing to vary.
-    private static func keptScalars(of character: Character) -> [Unicode.Scalar] {
-        var kept: [Unicode.Scalar] = []
+    private static func appendKeptScalars(
+        of character: Character,
+        to cleaned: inout String.UnicodeScalarView
+    ) -> Bool {
+        var kept = 0
         // The scalar a selector would vary: the one just before it, if that one stays and isn't a selector itself.
         var base: Unicode.Scalar?
         for scalar in character.unicodeScalars {
+            if kept == longestCharacter {
+                break
+            }
             if scalar.properties.isVariationSelector {
                 if let base, canVary(base, with: scalar) {
-                    kept.append(scalar)
+                    cleaned.append(scalar)
+                    kept += 1
                 }
                 base = nil
             } else if isKept(scalar) {
-                kept.append(scalar)
+                cleaned.append(scalar)
+                kept += 1
                 base = scalar
             } else {
                 base = nil
             }
         }
-        return kept
+        return kept > 0
     }
 
     /// Whether `selector` can vary `base`. A selector from the supplement (U+E0100 to U+E01EF) varies only CJK
@@ -229,7 +246,8 @@ extension PromptTemplate {
     }
 
     /// Whether `scalar` stays in a value: anything but a control character other than a tab, a bidirectional
-    /// embedding, override or isolate, or a tag character. Variation selectors are left to `keptScalars(of:)`.
+    /// embedding, override or isolate, or a tag character. Variation selectors are left to
+    /// `appendKeptScalars(of:to:)`.
     private static func isKept(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.value {
         case 0x09:
@@ -248,8 +266,8 @@ extension PromptTemplate {
     /// Whether `character` is one of the flags written with tag characters: a black flag, a subdivision's code as
     /// tags, and a cancel tag.
     private static func isTaggedFlag(_ character: Character) -> Bool {
-        let scalars = Array(character.unicodeScalars)
-        guard scalars.count > 2, scalars.first == "\u{1F3F4}", scalars.last == "\u{E007F}" else {
+        let scalars = character.unicodeScalars
+        guard scalars.first == "\u{1F3F4}", scalars.last == "\u{E007F}", scalars.count > 2 else {
             return false
         }
         let tags = scalars.dropFirst().dropLast()

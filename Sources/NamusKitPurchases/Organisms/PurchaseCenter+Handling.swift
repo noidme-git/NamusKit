@@ -2,7 +2,8 @@ import NamusKitCore
 
 // How a verified purchase reaches the app: each report goes to `handle` as an event, then is finished, once per change
 // of the purchase while the center lives, in the order the marketplace signed them, and the reports of one purchase
-// one at a time.
+// one at a time. The marketplace counts a purchase among the entitlements whether or not it's finished, so they're
+// read before a purchase is handled: what the person has never waits for `handle`, the app's own code.
 extension PurchaseCenter {
     // MARK: Handling purchases
 
@@ -10,14 +11,19 @@ extension PurchaseCenter {
         switch update {
         case .verified(let purchase):
             log.info("Purchase \(redacted: purchase.id) of \(redacted: purchase.productID) arrived")
-            await handleAndFinish(purchase)
         case .unverified(let purchase):
             log.warning("Ignored purchase \(redacted: purchase.id) of \(redacted: purchase.productID): unverified")
         }
         await refreshEntitlements()
+        if let purchase = update.verifiedValue {
+            await handleAndFinish(purchase)
+        }
     }
 
-    func handleUnfinished() async {
+    /// Reads the entitlements, then handles and finishes each purchase left unfinished: how a start and a restore
+    /// catch up with the marketplace.
+    func catchUpWithMarketplace() async {
+        await refreshEntitlements()
         let purchases = await marketplace.unfinishedPurchases()
         log.debug("Found \(purchases.count) unfinished purchases")
         for unfinished in purchases {
