@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 
 /// A word or an emoji in a text: where it is, and the key the index matches it by.
 struct Token: Equatable, Sendable {
@@ -20,15 +21,10 @@ struct Token: Equatable, Sendable {
 /// Thai, Lao, Khmer and Myanmar) are read a character at a time, so a query finds a run of characters anywhere in a
 /// sentence.
 ///
-/// A key ignores case, accents and width ("Café" is "cafe", "ＨＥＬＬＯ" is "hello", "Straße" is "strasse"), and what
-/// keyboards type differently for one word:
-///
-/// - compatibility forms are plain letters ("ﬁ" is "fi"), and a vowel sign typed in two parts is the one sign (Tamil
-///   "கொ", Telugu "కై");
-/// - joiners, variation selectors and skin tones are left out ("👍🏽" is "👍", "❤️" is "❤");
-/// - a nukta is left out ("ज़िंदगी" is "जिंदगी"), and in Devanagari a chandrabindu is an anusvara ("चाँद" is "चांद"),
-///   as is a nasal with a virama before another consonant ("हिन्दी" is "हिंदी");
-/// - digits in any script are 0–9 ("२०२४" is "2024").
+/// A key is the token folded as NamusKitCore's `TextFolding` folds text for every kit, in no language's case rules: it
+/// ignores case, accents and width ("Café" is "cafe", "Straße" is "strasse"), and what keyboards type differently for
+/// one word, such as "हिन्दी" and "हिंदी", or "२०२४" and "2024". So a list a screen filters matches what the index
+/// does.
 ///
 /// The index stores keys and queries look for keys, so the two always agree. SQLite's own `unicode61` tokenizer can't
 /// do this: it splits Indian-script words at their vowel signs, drops most emoji, and folds none of the forms above.
@@ -83,23 +79,11 @@ enum Tokenizer {
 
     /// The key a word or an emoji is matched by; empty when nothing in it is.
     static func key(for token: Substring) -> String {
-        // Most words are plain ASCII letters and digits, which only need lowercasing.
-        if token.utf8.allSatisfy({ $0 < 0x80 }) {
-            return token.lowercased()
+        var key = String.UnicodeScalarView()
+        for scalar in TextFolding.fold(token, locale: nil).unicodeScalars where isKept(scalar) {
+            key.append(scalar)
         }
-        let folded = String(token)
-            .precomposedStringWithCompatibilityMapping
-            .folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
-            // Folding can split a vowel sign in two again.
-            .precomposedStringWithCompatibilityMapping
-        var scalars: [Unicode.Scalar] = []
-        scalars.reserveCapacity(folded.unicodeScalars.count)
-        for scalar in folded.unicodeScalars {
-            if let kept = keyForm(of: scalar) {
-                scalars.append(kept)
-            }
-        }
-        return String(joiningNasals(in: scalars))
+        return String(key)
     }
 
     // MARK: - Reading characters
@@ -164,81 +148,21 @@ enum Tokenizer {
         }
     }
 
-    // MARK: - Folding
+    // MARK: - Keys
 
-    private static let nuktas: Set<UInt32> = [0x093C, 0x09BC, 0x0A3C, 0x0ABC, 0x0B3C, 0x0C3C, 0x0CBC]
-    private static let skinTones: ClosedRange<UInt32> = 0x1F3FB...0x1F3FF
-    private static let chandrabindu: UInt32 = 0x0901
-    private static let anusvara: Unicode.Scalar = "\u{0902}"
-    private static let virama: Unicode.Scalar = "\u{094D}"
-    /// ङ ञ ण न म
-    private static let devanagariNasals: Set<UInt32> = [0x0919, 0x091E, 0x0923, 0x0928, 0x092E]
-    /// क to ह
-    private static let devanagariConsonants: ClosedRange<UInt32> = 0x0915...0x0939
-
-    /// What a scalar of a folded token is in its key, or nil when the key leaves it out.
-    private static func keyForm(of scalar: Unicode.Scalar) -> Unicode.Scalar? {
-        let properties = scalar.properties
-        switch properties.generalCategory {
-        case .format, .control, .enclosingMark, .spaceSeparator, .lineSeparator, .paragraphSeparator:
-            // Joiners, direction marks and keycaps, and spaces a compatibility form can bring.
-            return nil
+    /// Whether a scalar of a folded token stays in its key: what FTS5's `ascii` tokenizer reads as part of one token.
+    /// Spaces a compatibility form can bring, and ASCII punctuation, would split the key.
+    private static func isKept(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.properties.generalCategory {
+        case .control, .spaceSeparator, .lineSeparator, .paragraphSeparator:
+            return false
         default:
             break
         }
-        if properties.isVariationSelector || skinTones.contains(scalar.value) || nuktas.contains(scalar.value) {
-            return nil
+        guard scalar.isASCII else { return true }
+        switch scalar.value {
+        case 0x30...0x39, 0x61...0x7A: return true
+        default: return false
         }
-        if scalar.isASCII {
-            // A compatibility form can bring back uppercase letters, or punctuation, which would split the key in FTS5.
-            switch scalar.value {
-            case 0x30...0x39, 0x61...0x7A: return scalar
-            case 0x41...0x5A: return Unicode.Scalar(UInt8(scalar.value + 0x20))
-            default: return nil
-            }
-        }
-        if properties.numericType == .decimal, let value = properties.numericValue {
-            return Unicode.Scalar(UInt8(0x30 + Int(value)))
-        }
-        if scalar.value == chandrabindu {
-            return anusvara
-        }
-        return scalar
-    }
-
-    /// The start of a word's key as it is when the word goes on with another consonant: a final Devanagari nasal,
-    /// with or without a virama after it, written as an anusvara, as ``key(for:)`` writes it before a consonant. Nil
-    /// when `prefix` doesn't end in a nasal after another letter.
-    ///
-    /// While "हिन्दी" is typed, it starts "हिन" and "हिन्", but its key is "हिंदी": a search for the start of a word looks
-    /// for "हिं" too.
-    static func anusvaraForm(ofPrefix prefix: String) -> String? {
-        var scalars = Array(prefix.unicodeScalars)
-        if scalars.last == virama {
-            scalars.removeLast()
-        }
-        guard scalars.count > 1, let last = scalars.last, devanagariNasals.contains(last.value) else { return nil }
-        scalars[scalars.count - 1] = anusvara
-        var form = String.UnicodeScalarView()
-        form.append(contentsOf: scalars)
-        return String(form)
-    }
-
-    /// The scalars with each Devanagari nasal that has a virama before another consonant written as an anusvara, as
-    /// Hindi writes either way: "हिन्दी" and "हिंदी", "सम्बन्ध" and "संबंध".
-    private static func joiningNasals(in scalars: [Unicode.Scalar]) -> String.UnicodeScalarView {
-        var key = String.UnicodeScalarView()
-        var index = 0
-        while index < scalars.count {
-            if devanagariNasals.contains(scalars[index].value), index + 2 < scalars.count,
-               scalars[index + 1] == virama, devanagariConsonants.contains(scalars[index + 2].value) {
-                key.append(anusvara)
-                index += 2
-            } else {
-                key.append(scalars[index])
-                index += 1
-            }
-        }
-        return key
     }
 }

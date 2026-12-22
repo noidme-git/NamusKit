@@ -39,6 +39,17 @@ struct SettingsSearchTests {
         #expect(found("café") == ["privacy": [Keys.readReceipts]])
     }
 
+    @Test("A setting is found however a keyboard typed its words, as a search index finds them")
+    func byWhatKeyboardsTypeDifferently() {
+        let section = SettingsSection("x", title: "X", settings: [
+            .toggle("x.a", title: "हिन्दी", default: true, keywords: ["२०२४"]),
+            .toggle("x.b", title: "Beta", default: true)
+        ])
+        for query in ["हिंदी", "हिन", "हिं", "2024"] {
+            #expect(found(query, in: [section]) == ["x": ["x.a"]], "\(query)")
+        }
+    }
+
     @Test("A choice is found by its options' titles")
     func byOption() {
         #expect(found("automatic") == ["appearance": [Keys.theme]])

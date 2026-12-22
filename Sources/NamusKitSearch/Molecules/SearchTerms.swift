@@ -1,3 +1,5 @@
+import NamusKitCore
+
 /// What a query looks for, read from what a person typed: terms, each a run of keys (see ``Tokenizer``).
 ///
 /// Outside quotation marks, text is read a word at a time, a word being what's between spaces. Each becomes a term
@@ -18,14 +20,15 @@ struct SearchTerms: Equatable, Sendable {
         /// Whether the last key may be the start of a word.
         let isPrefix: Bool
         /// For a prefix term, the other start of a word its last key stands for: the last key with its final
-        /// Devanagari nasal as an anusvara (see ``Tokenizer/anusvaraForm(ofPrefix:)``). Nil when there's none.
+        /// Devanagari nasal as an anusvara, as NamusKitCore's `TextFolding` folds it once a consonant follows. Nil when
+        /// there's none.
         let otherLastKey: String?
 
         /// Creates a term of `keys`, whose last may be the start of a word when `isPrefix` is true.
         init(keys: [String], isPrefix: Bool) {
             self.keys = keys
             self.isPrefix = isPrefix
-            otherLastKey = isPrefix ? keys.last.flatMap(Tokenizer.anusvaraForm(ofPrefix:)) : nil
+            otherLastKey = isPrefix ? keys.last.flatMap(TextFolding.anusvaraForm(ofPrefix:)) : nil
         }
     }
 

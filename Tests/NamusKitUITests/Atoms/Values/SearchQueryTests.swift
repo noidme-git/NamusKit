@@ -26,4 +26,16 @@ struct SearchQueryTests {
         #expect(!SearchQuery("a", locale: Self.locale).finds([]), "no words of its own: found by no search")
         #expect(SearchQuery("Ra", locale: Self.locale).finds(["Marāthi"]), "an accent in its words doesn't hide it")
     }
+
+    @Test("What keyboards type differently for one word finds it, as the search index matches it")
+    func findsWhatKeyboardsTypeDifferently() {
+        #expect(SearchQuery("हिंदी", locale: Self.locale).finds(["हिन्दी"]), "an anusvara for a nasal with a virama")
+        #expect(SearchQuery("हिन्दी", locale: Self.locale).finds(["हिंदी"]), "a nasal with a virama for an anusvara")
+        #expect(SearchQuery("चांद", locale: Self.locale).finds(["चाँद"]), "an anusvara for a chandrabindu")
+        #expect(SearchQuery("जिंदगी", locale: Self.locale).finds(["ज़िंदगी"]), "a letter without its nukta")
+        #expect(SearchQuery("2024", locale: Self.locale).finds(["२०२४"]), "digits in another script")
+        #expect(SearchQuery("हिन", locale: Self.locale).finds(["हिन्दी"]), "typed before the virama that joins it")
+        #expect(SearchQuery("हिं", locale: Self.locale).finds(["हिन्दी"]), "the joined letter typed as an anusvara")
+        #expect(!SearchQuery("हिन्दु", locale: Self.locale).finds(["हिन्दी"]), "a different word stays apart")
+    }
 }
