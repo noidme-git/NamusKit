@@ -64,7 +64,7 @@ public actor PurchaseCenter {
     /// Waits for the next subscription period to end, then reads the entitlements again.
     private var expiryWatch: Task<Void, Never>?
 
-    /// What the marketplace reported at the last read, and when that read was.
+    /// What the marketplace reported at the last read, and when that read began.
     private var reported = Entitlements.empty
     private var readDate = Date.distantPast
     /// The entitlements last sent to readers, so they hear only of changes.
@@ -328,6 +328,9 @@ extension PurchaseCenter {
     public func refreshEntitlements() async {
         refreshCount += 1
         let refresh = refreshCount
+        // The marketplace answers with what held when the read began, so the read is dated then: a period that ends
+        // while it runs was running at the read, which the clock ends and the expiry watch asks about at once.
+        let date = now()
         // Read in a task of its own, so a caller's cancellation can't cut the read short and drop entitlements.
         let current = await Task { [marketplace] in await marketplace.currentEntitlements() }.value
         guard refresh > appliedRefresh else {
@@ -348,7 +351,7 @@ extension PurchaseCenter {
         }
         log.info("Read the entitlements: \(verified.count) verified of \(current.count)")
         reported = Entitlements(purchases: verified)
-        readDate = now()
+        readDate = date
         publish()
         watchForExpiry()
     }

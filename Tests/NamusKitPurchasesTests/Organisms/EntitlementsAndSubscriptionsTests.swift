@@ -166,6 +166,22 @@ struct EntitlementUpdatesTests {
         #expect(await center.entitlements.isEmpty)
     }
 
+    /// The marketplace answers with what held when the read began, so a period that ends during the read has ended.
+    @Test func aPeriodThatEndsDuringTheFirstReadEndsTheSubscription() async {
+        let monthly = Sample.purchase(1, of: Sample.monthly, expiresAt: Sample.start + 3_600)
+        let marketplace = InMemoryMarketplace(entitlements: [.verified(monthly)], now: clock.closure)
+        let center = PurchaseCenter(marketplace: marketplace, clock: clock, now: clock.closure)
+        await marketplace.hold(.entitlements)
+        let starting = Task { await center.start() }
+        #expect(await eventually { await marketplace.heldCallCount(of: .entitlements) == 1 })
+
+        clock.advance(by: 3_600)
+        await marketplace.release(.entitlements)
+        await starting.value
+
+        #expect(await center.entitlements.isEmpty)
+    }
+
     @Test func everyReaderGetsTheChanges() async {
         let marketplace = InMemoryMarketplace(products: Sample.all, now: clock.closure)
         let center = PurchaseCenter(marketplace: marketplace, clock: clock, now: clock.closure)

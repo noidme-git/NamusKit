@@ -88,8 +88,8 @@ public struct Entitlements: Sendable, Hashable {
         purchases.first { $0.productID == productID }
     }
 
-    /// These entitlements without the subscriptions whose period was still running at `readDate`, when they were
-    /// read, and has ended by `date`. A subscription whose period had already ended when it was read, as in a
+    /// These entitlements without the subscriptions whose period was still running at `readDate`, when their read
+    /// began, and has ended by `date`. A subscription whose period had already ended when it was read, as in a
     /// billing grace period, stays: the marketplace still reported it.
     func removingExpired(readAt readDate: Date, at date: Date) -> Entitlements {
         Entitlements(purchases: purchases.filter { purchase in
@@ -98,8 +98,8 @@ public struct Entitlements: Sendable, Hashable {
         } + nonRenewingPurchases)
     }
 
-    /// The earliest end of a subscription period still running at `readDate`, when these entitlements were read:
-    /// when they next change by themselves.
+    /// The earliest end of a subscription period still running at `readDate`, when the read of these entitlements
+    /// began: when they next change by themselves.
     func nextExpiration(after readDate: Date) -> Date? {
         purchases.compactMap(\.expirationDate).filter { $0 > readDate }.min()
     }
