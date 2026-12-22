@@ -56,6 +56,7 @@ enum LogCoverage {
         "SettingCondition": "A value: the settings registry and model log conditions that never hold, and what shows.",
         "SettingActionRole": "A value: the settings model logs running the action, whatever its role.",
         "SettingsSection": "A value a kit adds: the settings registry logs adding, replacing and leaving out, by ID.",
+        "SettingsReader": "A seam: the settings model that implements it logs who follows what, and refusals.",
         "FileStore": "A seam: the stores that implement it log.",
         "InMemorySecretStore": "A stand-in for tests and previews, silent like the fakes in NamusKitTesting.",
         "InMemoryKeyValueStore": "A stand-in for tests and previews, silent like the fakes in NamusKitTesting.",

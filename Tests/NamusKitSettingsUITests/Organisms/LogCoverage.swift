@@ -78,7 +78,9 @@ enum LogCoverage {
     static let silentFiles: [String: String] = [
         "Molecules/SearchIndex.swift": "Pure value code: matches folded words; the model logs folding and searches.",
         "Molecules/SearchText.swift": "Pure value code: folds words for matching; the model logs searches.",
-        "Molecules/SettingsExport.swift": "Pure value code: a codec; the model logs exporting, importing and refusals."
+        "Molecules/SettingsExport.swift": "Pure value code: a codec; the model logs exporting, importing and refusals.",
+        "Organisms/SettingsModel+Following.swift":
+            "The model's streams, which the broadcast logs as they start and end; the model's check logs refusals."
     ]
 
     /// The entries no test drives, and why.

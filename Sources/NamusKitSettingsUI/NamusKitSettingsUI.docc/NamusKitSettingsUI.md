@@ -14,7 +14,8 @@ This kit adds the frame:
 - A ``SettingsRegistry`` collects every contributor's sections, keeps them in order, and leaves out settings made
   wrongly or under a key that's taken.
 - A ``SettingsModel`` keeps the person's values in a `KeyValueStore`, checks and saves each change, searches, shows
-  each setting only while its condition holds, resets, exports and imports, runs actions, and streams every change.
+  each setting only while its condition holds, resets, exports and imports, runs actions, and streams every change,
+  and each setting's values to the kit that declared it.
 
 ### Getting started
 
@@ -65,8 +66,16 @@ List(settings.sections) { section in
 .searchable(text: $settings.searchText)
 ```
 
-A kit follows its own settings with ``SettingsModel/updates()``, from any thread. When a value is refused, a screen
-shows the error's ``SettingsError/message`` beside the setting.
+The model is NamusKitCore's `SettingsReader`, so the app hands it to the kits whose settings it shows, and each kit
+follows its own from any thread, with Core alone: ``SettingsModel/values(for:)`` gives the value now, then each new
+one. Other code can follow every change with ``SettingsModel/updates()``. When a value is refused, a screen shows the
+error's ``SettingsError/message`` beside the setting.
+
+```swift
+// A kit's actor, as NamusKitCore's `SettingsReader` shows it, follows its setting:
+let receipts = ReadReceipts()
+Task { await receipts.follow(settings) }
+```
 
 ### What's stored
 
