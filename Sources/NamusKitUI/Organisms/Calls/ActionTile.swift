@@ -18,7 +18,8 @@ import SwiftUI
 ///   picture in the symbol's shape, such as a service's logo, once it has loaded through the app's image loader, the
 ///   symbol showing until then and wherever it fails; disabled, as `.disabled(true)` makes it, in the theme's disabled
 ///   opacity. The symbol's shape grows with Dynamic Type, up to twice its size, and the word wraps under it.
-/// - Interactions: a tap runs `action`, or flips `isOn`, with the theme's selection haptic.
+/// - Interactions: a tap runs `action`, or flips `isOn` with the theme's selection haptic, which a change the app makes
+///   to `isOn`, such as a call muted from another device, doesn't play.
 ///
 /// VoiceOver reads it as a button named by its word, or as a toggle, selected while it's on, then the count or how far
 /// the task has gone; Voice Control answers to the word. Activating it, as VoiceOver's double tap, Voice Control's
@@ -254,6 +255,9 @@ public struct ActionTile: View {
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @EnvironmentLog private var log
+    /// The flips a person made, each marked with the theme's selection haptic: a change the app makes to a toggle
+    /// plays none.
+    @State private var flips = 0
 
     /// The tile.
     public var body: some View {
@@ -285,7 +289,7 @@ public struct ActionTile: View {
                 run()
             }
         }
-        .haptic(.selection, trigger: isOn)
+        .haptic(.selection, trigger: flips)
         .onChange(of: isOn) { _, isOn in
             ToggleEvents(log: log, category: ActionTileEvents.category).changed(isOn: isOn)
         }
@@ -342,7 +346,9 @@ public struct ActionTile: View {
     private func run() {
         switch kind {
         case .action(let action): Self.tap(events: ActionTileEvents(log: log), action: action)
-        case .toggle(let isOn): ToggleEvents(log: log, category: ActionTileEvents.category).toggle(isOn)
+        case .toggle(let isOn):
+            flips += 1
+            ToggleEvents(log: log, category: ActionTileEvents.category).toggle(isOn)
         case .choice: break
         }
     }

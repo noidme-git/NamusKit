@@ -16,7 +16,8 @@ import SwiftUI
 /// ```
 ///
 /// - States: nothing chosen, or one choice chosen, drawn on the theme's selected chip surface, a shape as well as a
-///   colour; it comes in with the theme's motion. Each choice plays the theme's selection haptic.
+///   colour; it comes in with the theme's motion. Each choice a person makes plays the theme's selection haptic; a
+///   change the app makes to `selection`, such as a reaction it brings from another device, plays none.
 /// - Interactions: a tap on a choice sets `selection` to it, or to nil when it's the one already chosen; "+" calls
 ///   `onMore`, where the app shows every emoji.
 ///
@@ -54,6 +55,9 @@ public struct ReactionPicker: View {
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
+    /// The choices a person made, each marked with the theme's selection haptic: a change the app makes to the
+    /// selection plays none.
+    @State private var choicesMade = 0
 
     /// The picker.
     public var body: some View {
@@ -62,6 +66,7 @@ public struct ReactionPicker: View {
             ForEach(Array(choices.enumerated()), id: \.element.id) { index, choice in
                 let isChosen = selection.wrappedValue == choice
                 Button {
+                    choicesMade += 1
                     Self.choose(choice, at: index, in: selection, events: ReactionPickerEvents(log: log))
                 } label: {
                     ReactionChoice(content: choice, textStyle: tokens.resolvedEmojiTextStyle, isChosen: isChosen)
@@ -76,7 +81,7 @@ public struct ReactionPicker: View {
         }
         .padding(theme.spacing.xSmall)
         .surface(.floatingControl, in: theme.corners.control)
-        .haptic(.selection, trigger: selection.wrappedValue)
+        .haptic(.selection, trigger: choicesMade)
         .motionTransition(.opacity.combined(with: .scale(0.9, anchor: .bottom)))
         .viewAccessibility(ReactionPickerLook.accessibility)
     }

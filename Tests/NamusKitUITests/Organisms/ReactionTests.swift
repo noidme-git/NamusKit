@@ -101,6 +101,21 @@ struct ReactionTests {
         #expect(sink.entries.map(\.message) == ["chosen index=1", "chosen index=0", "removed"])
     }
 
+    /// The picker played its haptic on every change of the selection, so a reaction the app brought from another
+    /// device, or took back after it failed to send, buzzed with no touch. A person's tap presses the button, which no
+    /// drawing off screen can, so only the app's half is drawn here.
+    @Test("A reaction the app sets, then takes back, plays no haptic")
+    func pickerHapticIgnoresTheApp() {
+        func picker(_ mine: ReactionSummary.Content?) -> some View {
+            ReactionPicker([.emoji("👍"), .emoji("❤️")], selection: .constant(mine)) {}
+        }
+        let drawn = DrawnAccessibility(picker(nil))
+        #expect(drawn.appliedHaptics == [.selection])
+        drawn.show(picker(.emoji("❤️")))
+        drawn.show(picker(nil))
+        #expect(drawn.playedHaptics.isEmpty, "the app reacted, then took it back: nothing a person did")
+    }
+
     @Test("Each quick reaction takes taps over the minimum area; the row is a group of buttons")
     func pickerTargets() {
         let picker = ReactionPicker([.emoji("👍"), .emoji("😂")], selection: .constant(nil)) {}
