@@ -87,6 +87,14 @@ final class TestClock: Clock {
         }
     }
 
+    /// How long each sleep under way still waits, shortest first: what a test checks to know a deadline, rather than
+    /// guess from what has or hasn't happened yet.
+    var pendingWaits: [Duration] {
+        state.withLock { state in
+            state.sleepers.map { state.now.duration(to: $0.deadline) }.sorted()
+        }
+    }
+
     /// Moves the clock by `duration`, and ends every sleep whose deadline it passes.
     func advance(by duration: Duration) {
         let due = state.withLock { state in
