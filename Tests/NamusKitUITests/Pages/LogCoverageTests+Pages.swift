@@ -41,6 +41,7 @@ extension LogCoverageTests {
         case .placePicker: .writes(.placePickerTemplate)
         case .history: .writes(.gridTemplate)
         case .returns: .writes(.stepFlowTemplate)
+        case .productSearch: .writes(.searchTemplate)
         }
     }
 
