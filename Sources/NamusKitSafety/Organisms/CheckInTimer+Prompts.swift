@@ -50,6 +50,12 @@ extension CheckInTimer {
         ("\(path).due", "\(path).warning")
     }
 
+    /// Both of the timer's prompts, for no date, as a run before may have left them: counted as scheduled, the next
+    /// update removes those it doesn't want.
+    var promptsARunBeforeMayHaveLeft: [String: Date] {
+        [promptIDs.due: .distantPast, promptIDs.warning: .distantPast]
+    }
+
     /// Whether `notification` is one of the timer's prompts.
     func isPrompt(_ notification: DeliveredNotification) -> Bool {
         guard let id = prompts?.reminders.reminderID(ofNotification: notification.id) else { return false }

@@ -295,6 +295,17 @@ extension LogCoverageTests {
         expectNothingPersonal()
     }
 
+    @Test func aDataWipeLogsForgettingCheckInsANewerVersionKeptUnread() async throws {
+        try store.save(CheckInTimerTests.keptByNewerVersion, to: "check-ins")
+        let timer = makeTimer(store: store)
+        var registry = Registry()
+        timer.register(into: &registry)
+        _ = await DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore()).run()
+
+        expectEntry(.notice, "safety.check-ins", "Forgetting the check-ins a newer version kept without reading them")
+        expectNothingPersonal()
+    }
+
     @Test func anSOSLogsWhatItLeavesAloneUntilWhatItKeptCanBeRead() async throws {
         var first: SOS? = makeSOS(store: store)
         try await startAndCountDown(try #require(first), alerting: [.sam], at: here)

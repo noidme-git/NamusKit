@@ -46,8 +46,10 @@ import Observation
 /// the escalation scheduler and what it kept as they are, turns down ``start(_:alerting:)`` and ``snooze(for:)`` with
 /// ``SafetyError/storeUnavailable``, and picks the check-ins up at ``reload()``, or at the first of its methods called
 /// once it can read them. What a newer version of the kit kept, as after the app went back to an older version, is
-/// never read by this one: the timer leaves it all the same, turns the same changes down with
-/// ``SafetyError/storeFromNewerVersion``, and a data wipe's step fails with it, until a version that reads it runs.
+/// never read by this one: the timer leaves it all the same, and turns the same changes down with
+/// ``SafetyError/storeFromNewerVersion`` until a version that reads it runs. A data wipe forgets it unread, unless the
+/// timer has an escalation scheduler, which may hold a missed check-in it names: then the wipe's step fails with the
+/// same error until that version runs.
 @MainActor
 @Observable
 public final class CheckInTimer {
