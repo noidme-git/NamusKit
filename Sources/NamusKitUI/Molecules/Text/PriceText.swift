@@ -145,14 +145,18 @@ enum PriceFormat {
         Price.settled(price.amount)
     }
 
-    /// The style the shown amount is written in: the currency's symbol, grouped as the locale groups numbers, with no
-    /// minor units for a whole amount, and otherwise the currency's minor units and as many more digits as the amount
-    /// has, so it's never rounded. SwiftUI gives it the environment's locale.
+    /// The style the shown amount is written in: the currency's symbol, grouped as the locale groups numbers, with the
+    /// digits ``fractionLength(of:)`` gives. SwiftUI gives it the environment's locale.
     static func shownStyle(for price: Price) -> Decimal.FormatStyle.Currency {
-        let style = Decimal.FormatStyle.Currency(code: price.currencyCode)
+        Decimal.FormatStyle.Currency(code: price.currencyCode).precision(.fractionLength(fractionLength(of: price)))
+    }
+
+    /// How many digits after the decimal point `price` is written with: none for a whole amount, and otherwise the
+    /// currency's minor units, or as many more as the amount has, so it's never rounded: 0 for ₹2,000, 2 for ₹499.50,
+    /// 3 for ₹0.995. The one owner of money's digits, for every amount the kit writes.
+    static func fractionLength(of price: Price) -> Int {
         let digits = fractionDigits(of: shownAmount(of: price))
-        guard digits > 0 else { return style.precision(.fractionLength(0)) }
-        return digits > minorUnits(of: price.currencyCode) ? style.precision(.fractionLength(digits)) : style
+        return digits == 0 ? 0 : max(digits, minorUnits(of: price.currencyCode))
     }
 
     /// The style VoiceOver reads the shown amount in: the same digits, with the currency's full name, such as

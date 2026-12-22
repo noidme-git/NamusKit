@@ -121,6 +121,25 @@ struct PriceTextTests {
         #expect(PriceFormat.fractionDigits(of: try #require(Decimal(string: amount))) == digits)
     }
 
+    @Test("A price has no minor units when whole, else its currency's and any more digits it has", arguments: [
+        ("2000", "INR", 0),
+        ("2000.00", "INR", 0),
+        ("499.5", "INR", 2),
+        ("0.995", "INR", 3),
+        ("499.5", "JPY", 1),
+        ("1.5", "KWD", 3)
+    ])
+    func fractionLength(amount: String, currency: String, length: Int) throws {
+        let price = Price(amount: try #require(Decimal(string: amount)), currencyCode: currency)
+        #expect(PriceFormat.fractionLength(of: price) == length)
+    }
+
+    @Test("A price that came through a Double is written with the digits it was written with")
+    func fractionLengthFromDouble() {
+        #expect(PriceFormat.fractionLength(of: Price(amount: Decimal(19.99), currencyCode: "USD")) == 2)
+        #expect(PriceFormat.fractionLength(of: Price(amount: Decimal(864.73561236), currencyCode: "INR")) == 8)
+    }
+
     @Test("A currency's minor units come from the system's currency data", arguments: [
         ("INR", 2),
         ("USD", 2),
