@@ -16,10 +16,11 @@ extension Messenger {
     ///   - conversationID: The conversation.
     ///   - inReplyTo: The message this one replies to, if any.
     /// - Returns: The message as stored.
-    /// - Throws: ``MessagingError/emptyMessage`` for a body with nothing to show, ``MessagingError/tooLarge`` for
-    ///   one too large to send, ``MessagingError/conversationNotFound`` when the store holds no such conversation with
-    ///   a person, or the ``GroupMembership`` no such group, ``MessagingError/notAMember`` for a group this device
-    ///   isn't in, and ``MessagingError/invalidConversation`` for a group when the messenger takes part in none.
+    /// - Throws: ``MessagingError/emptyMessage`` for a body with nothing to send, or a part without text to stand
+    ///   for it, ``MessagingError/tooLarge`` for one too large to send, ``MessagingError/conversationNotFound`` when
+    ///   the store holds no such conversation with a person, or the ``GroupMembership`` no such group,
+    ///   ``MessagingError/notAMember`` for a group this device isn't in, and ``MessagingError/invalidConversation``
+    ///   for a group when the messenger takes part in none.
     @discardableResult
     public func send(
         _ body: Message.Body,
@@ -54,7 +55,7 @@ extension Messenger {
         }
         log.info("""
             Sent \(redacted: message.id) in \(redacted: conversationID) to \(recipientCount) participants, with \
-            \(body.attachments.count) attachments, a reply \(inReplyTo != nil)
+            \(body.attachments.count) attachments, a reply \(inReplyTo != nil), a part \(body.part != nil)
             """)
         return message
     }
@@ -92,7 +93,8 @@ extension Messenger {
         }
     }
 
-    /// Changes the text of the message with `key`, which this device sent, here and for everyone.
+    /// Changes the text of the message with `key`, which this device sent, here and for everyone. Its part, if it
+    /// has one, stays: the text should still stand for it.
     ///
     /// - Returns: The message as stored.
     /// - Throws: ``MessagingError/emptyMessage`` for text with nothing to show, ``MessagingError/messageNotFound``
@@ -100,17 +102,45 @@ extension Messenger {
     ///   it was deleted, and ``MessagingError/notAMember`` when it's in a group this device left.
     @discardableResult
     public func edit(_ key: Message.Key, text: String) async throws -> Message {
+        try await edit(key, text: text, changingPart: { $0 })
+    }
+
+    /// Changes the text and the part of the message with `key`, which this device sent, here and for everyone.
+    ///
+    /// Readers that don't know parts change only the text, so it should say what the new part does.
+    ///
+    /// - Parameters:
+    ///   - key: The message.
+    ///   - text: Its new text, which stands for `part`.
+    ///   - part: Its new part; nil removes the one it has.
+    /// - Returns: The message as stored.
+    /// - Throws: ``MessagingError/emptyMessage`` for text with nothing to show, ``MessagingError/messageNotFound``
+    ///   when the store holds no such message, ``MessagingError/notEditable`` when it isn't one this device sent, or
+    ///   it was deleted, and ``MessagingError/notAMember`` when it's in a group this device left.
+    @discardableResult
+    public func edit(_ key: Message.Key, text: String, part: Message.Part?) async throws -> Message {
+        try await edit(key, text: text, changingPart: { _ in part })
+    }
+
+    /// Edits a message this device sent: its new text, and the part `newPart` gives for the one it has.
+    private func edit(
+        _ key: Message.Key,
+        text: String,
+        changingPart newPart: (Message.Part?) -> Message.Part?
+    ) async throws -> Message {
         let id = key.id
         let edited = try await log.recordingFailure(to: "edit", id) {
             guard !text.allSatisfy(\.isWhitespace) else { throw MessagingError.emptyMessage }
             let message = try await requireOwnMessage(key)
             let recipients = try await requireRecipients(in: message.conversationID)
             let date = now()
-            let event = Event(in: message.conversationID, date: date, content: .edit(id, text: text))
+            let part = newPart(message.body.part)
+            let event = Event(in: message.conversationID, date: date, content: .edit(id, text: text, part: part))
             let items = try sealedItems(for: event, to: recipients, priority: .normal)
             // Checked again as it's written: a deletion may have come while this waited.
             let edited = try await updateOwnMessage(key) { message in
                 message.body.text = text
+                message.body.part = part
                 message.editDate = date
             }
             for item in items {
@@ -118,7 +148,10 @@ extension Messenger {
             }
             return edited
         }
-        log.info("Edited \(redacted: id), for everyone in \(redacted: edited.conversationID)")
+        log.info("""
+            Edited \(redacted: id), for everyone in \(redacted: edited.conversationID), with a part \
+            \(edited.body.part != nil)
+            """)
         return edited
     }
 

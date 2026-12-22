@@ -234,6 +234,13 @@ extension Message.ID {
     }
 }
 
+extension Message.Part {
+    /// A part a test sends: an offer, in `version` of its format, holding `payload`.
+    static func offer(version: Int = 1, _ payload: UInt8...) -> Message.Part {
+        Message.Part(kind: Message.Part.Kind(rawValue: "com.example.offer")!, version: version, payload: Data(payload))!
+    }
+}
+
 extension AsyncStream.Iterator {
     /// The next element, which a test expects to come.
     mutating func expectNext(sourceLocation: SourceLocation = #_sourceLocation) async throws -> Element {

@@ -14,7 +14,8 @@ public enum MessagingError: Error, Equatable, Sendable {
     /// The conversation isn't well formed: a group's needs an identifier of 1 to 128 bytes and can't be a request. Or
     /// it's a group's, and the ``Messenger`` was made without a ``GroupMembership``, so takes part in no group.
     case invalidConversation
-    /// The message has nothing to send: no text beyond white space, and no attachment.
+    /// The message has nothing to send: no text beyond white space and no attachment, or a part without text to stand
+    /// for it.
     case emptyMessage
     /// A reaction is empty, or longer than 64 bytes of UTF-8.
     case invalidReaction

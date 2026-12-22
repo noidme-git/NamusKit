@@ -10,8 +10,8 @@ group, keyed by the group's identifier. Whatever transport carries a message to 
 one conversation with them. A group's members aren't kept with its conversation: the messenger reads them from a
 ``GroupMembership``, the app's one owner of who is in each group, as Groups, below, shows.
 
-A ``Message`` holds its author, its sent date, a ``Message/Body`` of text and ``Message/Attachment``s by reference, the
-message it replies to, whether it was edited or deleted, its ``Reaction``s, and, for a message sent from here, each
+A ``Message`` holds its author, its sent date, a ``Message/Body`` of text, ``Message/Attachment``s by reference and a
+``Message/Part`` the app defines, the message it replies to, whether it was edited or deleted, its ``Reaction``s, and, for a message sent from here, each
 recipient's `DeliveryState` from NamusKitSync. It holds two dates of this device's too: its
 ``Message/historyDate``, which places it in its conversation's history, and its ``Message/receivedDate``, which
 retention goes by. The store sets both as it adds the message: its history date is its sent date, but never earlier
@@ -48,7 +48,8 @@ A ``Messenger`` sends and receives:
 
 Give both the app's NamusKitCore `Log` to see what happens: the messenger writes what it sends, receives and decides
 under "messaging", and the store what it reads, keeps and removes under "messaging.store". Conversations, messages
-and people appear only as redacted identifiers, never with a message's text, a reaction, a title or a name.
+and people appear only as redacted identifiers, never with a message's text, a part's kind or payload, a reaction, a
+title or a name.
 Something turned down, a request the app made or data anyone could send, is a warning; a store that failed is an
 error.
 
@@ -156,6 +157,24 @@ grace after they leave, so what they sent before is still taken in. Anything els
 until its members change. Nothing is kept or answered for a group this device left, or by a messenger made without a
 membership. An app that keeps its groups some other way conforms its own type to ``GroupMembership``.
 
+## Parts
+
+A message can carry one ``Message/Part`` that the app defines, such as an offer: a kind the app names, the version of
+its payload's format, and a payload of at most 8 KiB, which the kit carries and keeps without reading. The message's
+text is its fallback: an app that doesn't know the kind or the version, or an earlier version of this kit, shows the
+text instead, so a part needs text that isn't blank.
+
+```swift
+let kind = Message.Part.Kind(rawValue: "com.example.offer")!
+if let offer = Message.Part(kind: kind, version: 1, payload: try encoder.encode(bid)) {
+    try await messenger.send(Message.Body(text: "Offered 500 for the bicycle", part: offer), in: chat.id)
+}
+```
+
+``Messenger/edit(_:text:part:)`` replaces the text and the part, for readers that know parts, and the text alone for
+those that don't; ``Messenger/edit(_:text:)`` keeps the part. A deletion takes the part with the text. Receipts,
+reactions, retention, removal and unread counts treat a message with a part as any other.
+
 ## Topics
 
 ### Conversations
@@ -173,6 +192,7 @@ membership. An app that keeps its groups some other way conforms its own type to
 - ``Message``
 - ``Message/Key``
 - ``Message/Attachment``
+- ``Message/Part``
 - ``Reaction``
 
 ### History

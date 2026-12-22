@@ -7,7 +7,7 @@ import SQLite3
 /// The store's tables, and how they're made and moved to later versions.
 enum Schema {
     /// The version this kit writes, kept in the database's `user_version`.
-    static let version: Int64 = 2
+    static let version: Int64 = 3
 
     /// What SQLite's failure means to the store: ``CoreError/outOfSpace`` for a full disk, and
     /// ``MessagingError/storageFailed(code:)`` for the rest.
@@ -38,9 +38,10 @@ enum Schema {
 
     /// The tables and indexes of the current version.
     ///
-    /// A message is unique by its conversation, its author and its ID. `removed_messages` remembers messages removed
-    /// lately, and `retention` the cutoff of each retention setting ("" for every conversation), so copies that
-    /// arrive again stay out. A group's conversation keeps no members: its `participants` are empty.
+    /// A message is unique by its conversation, its author and its ID, and its `part` holds its part's records, or
+    /// NULL for none. `removed_messages` remembers messages removed lately, and `retention` the cutoff of each
+    /// retention setting ("" for every conversation), so copies that arrive again stay out. A group's conversation
+    /// keeps no members: its `participants` are empty.
     private static let tables = """
         CREATE TABLE conversations (
             id TEXT PRIMARY KEY NOT NULL,
@@ -68,6 +69,7 @@ enum Schema {
             reactions BLOB NOT NULL,
             delivery BLOB NOT NULL,
             overall_state INTEGER,
+            part BLOB,
             UNIQUE (conversation_id, author, id)
         );
         CREATE INDEX messages_by_id ON messages (id);
@@ -104,6 +106,10 @@ enum Schema {
         CREATE INDEX messages_by_history ON messages (conversation_id, history_ms, seq);
         CREATE INDEX messages_by_arrival ON messages (received_ms);
         UPDATE conversations SET participants = x'' WHERE id LIKE 'group:%';
+        """,
+        // Version 3: a message may carry a part, which none stored before did.
+        """
+        ALTER TABLE messages ADD COLUMN part BLOB;
         """
     ]
 }
@@ -152,9 +158,9 @@ enum Rows {
 
     static let messageColumns = """
         id, conversation_id, author, is_outgoing, sent_ms, text, attachments, reply_to, edit_ms, is_deleted, is_read, \
-        reactions, delivery, overall_state, history_ms, received_ms
+        reactions, delivery, overall_state, history_ms, received_ms, part
         """
-    static let messageColumnCount = 16
+    static let messageColumnCount = 17
     static let messagePlaceholders = Array(repeating: "?", count: messageColumnCount).joined(separator: ", ")
     /// What an upsert changes: everything but the ID, so the row keeps its place.
     static let messageUpdates = messageColumns
@@ -203,7 +209,8 @@ enum Rows {
             .blob(RecordList.encode(delivery)),
             message.deliveryState.map { .integer(Int64($0.storageCode)) } ?? .null,
             .integer(message.historyDate.millisecondsSince1970),
-            .integer(message.receivedDate.millisecondsSince1970)
+            .integer(message.receivedDate.millisecondsSince1970),
+            message.body.part.map { .blob($0.encoded) } ?? .null
         ]
     }
 
@@ -246,7 +253,8 @@ enum Rows {
                     text: cursor.text(5) ?? "",
                     attachments: try RecordList.decode(attachmentBytes).map { data throws(MessagingError) in
                         try Message.Attachment(encoded: data)
-                    }
+                    },
+                    part: try cursor.blob(16).map { data throws(MessagingError) in try Message.Part(encoded: data) }
                 ),
                 inReplyTo: cursor.text(7).flatMap(Message.ID.init(rawValue:)),
                 editDate: cursor.isNull(8) ? nil : Date(millisecondsSince1970: cursor.integer(8)),

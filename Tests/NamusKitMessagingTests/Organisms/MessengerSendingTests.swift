@@ -248,3 +248,26 @@ struct MessengerSendingTests {
         #expect(stored?.deliveryState == .delivered)
     }
 }
+
+// MARK: Parts
+
+extension MessengerSendingTests {
+    @Test func partNeedsFallbackText() async throws {
+        let alice = try await Person.make(followsOutbox: false)
+        let chat = try await alice.messenger.conversation(with: Identity().publicIdentity)
+        let photo = Message.Attachment(reference: "r", contentType: "image/jpeg")
+
+        // A reader that doesn't know the part shows the text, so there must be some, attachments or not.
+        await #expect(throws: MessagingError.emptyMessage) {
+            try await alice.messenger.send(Message.Body(text: " ", attachments: [photo], part: .offer(5)), in: chat.id)
+        }
+        #expect(try await alice.store.loadMessages(in: chat.id, limit: 10).isEmpty)
+
+        let message = try await alice.messenger.send(Message.Body(text: "Offered 500", part: .offer(5)), in: chat.id)
+
+        #expect(try await alice.store.loadMessage(message.key)?.body.part == .offer(5))
+        await #expect(throws: MessagingError.emptyMessage) {
+            try await alice.messenger.edit(message.key, text: "", part: .offer(4))
+        }
+    }
+}

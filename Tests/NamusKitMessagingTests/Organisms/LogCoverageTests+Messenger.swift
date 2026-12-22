@@ -13,7 +13,10 @@ extension LogCoverageTests {
         let bob = Identity().publicIdentity
         let chat = try await alice.messenger.conversation(with: bob)
         _ = try await alice.messenger.conversation(with: bob)
-        let sent = try await alice.messenger.send(Message.Body(text: "zebra hello"), in: chat.id)
+        // Only whether there's a part is written: never its kind or payload.
+        let kind = try #require(Message.Part.Kind(rawValue: "zebra.offer"))
+        let part = try #require(Message.Part(kind: kind, version: 1, payload: Data("zebra".utf8)))
+        let sent = try await alice.messenger.send(Message.Body(text: "zebra hello", part: part), in: chat.id)
         await #expect(throws: MessagingError.emptyMessage) {
             try await alice.messenger.send(Message.Body(text: " "), in: chat.id)
         }
@@ -38,13 +41,13 @@ extension LogCoverageTests {
         expectEntry(.info, category, "Started the conversation with \(token(bob.fingerprint))")
         #expect(sink.entries.filter { $0.message.hasPrefix("Started the conversation") }.count == 1)
         expectEntry(.info, category, """
-            Sent \(message) in \(token(chat.id)) to 1 participants, with 0 attachments, a reply false
+            Sent \(message) in \(token(chat.id)) to 1 participants, with 0 attachments, a reply false, a part true
             """)
         expectEntry(.warning, category, "Couldn't send a message in \(token(chat.id)): MessagingError.emptyMessage")
         expectEntry(.warning, category, """
             Couldn't send a message in \(token(elsewhere)): MessagingError.conversationNotFound
             """)
-        expectEntry(.info, category, "Edited \(message), for everyone in \(token(chat.id))")
+        expectEntry(.info, category, "Edited \(message), for everyone in \(token(chat.id)), with a part true")
         expectEntry(.info, category, "Reacted to \(message)")
         expectEntry(.info, category, "Took back the reaction to \(message)")
         expectEntry(.warning, category, "Couldn't react to \(message): MessagingError.invalidReaction")

@@ -42,27 +42,35 @@ public struct Message: Sendable, Hashable, Identifiable {
         case outgoing
     }
 
-    /// What a message says: its text, and the files it carries by reference.
+    /// What a message says: its text, the files it carries by reference, and a part the app defines.
     public struct Body: Sendable, Hashable {
-        /// The text; empty for a message that only carries attachments.
+        /// The text; empty for a message that only carries attachments. With a part, it's what stands for the part
+        /// where it isn't understood, so it's never blank.
         public var text: String
 
         /// The files the message carries, by reference: a media kit or the app keeps the files themselves.
         public var attachments: [Attachment]
 
+        /// A part the app defines, such as an offer, if any: an app that knows its kind and version shows it, and
+        /// others show ``text``.
+        public var part: Part?
+
         /// Creates a body.
         ///
         /// - Parameters:
-        ///   - text: The text; empty for attachments alone.
+        ///   - text: The text; empty for attachments alone. With a part, the text that stands for it.
         ///   - attachments: The files the message carries; none by default.
-        public init(text: String, attachments: [Attachment] = []) {
+        ///   - part: A part the app defines; none by default.
+        public init(text: String, attachments: [Attachment] = [], part: Part? = nil) {
             self.text = text
             self.attachments = attachments
+            self.part = part
         }
 
-        /// Whether there's nothing to show: no text beyond white space, and no attachment.
+        /// Whether there's nothing to send: no text beyond white space and no attachment, or a part without text to
+        /// stand for it.
         public var isEmpty: Bool {
-            attachments.isEmpty && text.allSatisfy(\.isWhitespace)
+            text.allSatisfy(\.isWhitespace) && (attachments.isEmpty || part != nil)
         }
     }
 

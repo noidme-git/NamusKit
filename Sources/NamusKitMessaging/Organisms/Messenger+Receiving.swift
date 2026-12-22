@@ -270,11 +270,11 @@ extension Messenger {
         let date = min(event.date, now())
         let changed: Message?
         switch event.content {
-        case .edit(let target, let text):
+        case .edit(let target, let text, let part):
             let key = Message.Key(conversationID: conversationID, author: author, id: target)
             try await requireMessage(key)
             changed = try await store.update(key) { message in
-                try message.applyEdit(text, by: author, at: date)
+                try message.applyEdit(text, part: part, by: author, at: date)
             }
         case .deletion(let target):
             let key = Message.Key(conversationID: conversationID, author: author, id: target)

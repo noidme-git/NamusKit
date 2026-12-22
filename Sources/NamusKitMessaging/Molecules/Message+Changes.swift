@@ -44,14 +44,21 @@ extension Message {
         return true
     }
 
-    /// Applies an edit from `author`, unless the message is deleted or shows a later edit already.
+    /// Applies an edit from `author`, which replaces the text and the part, unless the message is deleted or shows a
+    /// later edit already.
     ///
     /// - Returns: Whether anything changed.
     /// - Throws: ``MessagingError/notEditable`` when `author` didn't write the message.
-    mutating func applyEdit(_ text: String, by author: Fingerprint, at date: Date) throws(MessagingError) -> Bool {
+    mutating func applyEdit(
+        _ text: String,
+        part: Part?,
+        by author: Fingerprint,
+        at date: Date
+    ) throws(MessagingError) -> Bool {
         guard self.author == author, direction == .incoming else { throw .notEditable }
         guard !isDeleted, editDate.map({ $0 < date }) ?? true else { return false }
         body.text = text
+        body.part = part
         editDate = date
         return true
     }

@@ -33,6 +33,63 @@ extension MessageStoreTests {
         #expect(try await store.loadMessages(in: chat.id, limit: 10).map(\.body.text) == ["late"])
     }
 
+    @Test func migratesVersion2() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "messages-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "messages.sqlite")
+        let chat = Conversation(with: ana)
+        try Self.writeVersion2(at: url, chat: chat, author: ana.fingerprint)
+        now.advance(by: 60)
+
+        let store = try MessageStore(location: .file(url), now: now.closure)
+
+        // What version 2 kept reads as it did, with no part.
+        let kept = try #require(try await store.loadMessages(in: chat.id, limit: 10).first)
+        #expect(kept.body == Message.Body(text: "kept"))
+        #expect(kept.historyDate == at(2))
+        #expect(kept.receivedDate == at(3))
+        // A part is kept from now on.
+        let part = Message.Part.offer(5)
+        var offer = storedMessage("Offered 500", in: chat.id, author: ana.fingerprint, sentAt: 60)
+        offer.body.part = part
+        try await store.add(offer)
+        #expect(try await store.loadMessage(offer.key)?.body.part == part)
+    }
+
+    /// Writes a database as version 2 of the store wrote it: one message, with its history and arrival dates and no
+    /// part.
+    private static func writeVersion2(at url: URL, chat: Conversation, author: Fingerprint) throws {
+        let database = try SQLiteDatabase<any Error>(path: url.path(percentEncoded: false)) { $0 }
+        try database.execute(version1Tables + version2Step)
+        try database.run(
+            "INSERT INTO conversations VALUES (?, ?, NULL, 0, 0, 0)",
+            [.text(chat.id.description), .blob(chat.person?.rawRepresentation ?? Data())]
+        )
+        try database.run(
+            """
+            INSERT INTO messages (id, conversation_id, author, is_outgoing, sent_ms, history_ms, received_ms, text, \
+            attachments, is_deleted, is_read, reactions, delivery) VALUES (?, ?, ?, 0, ?, ?, ?, ?, x'', 0, 0, x'', x'')
+            """,
+            [
+                .text("kept"), .text(chat.id.description), .blob(author.rawRepresentation),
+                .integer(at(1).millisecondsSince1970), .integer(at(2).millisecondsSince1970),
+                .integer(at(3).millisecondsSince1970), .text("kept")
+            ]
+        )
+        try database.execute("PRAGMA user_version = 2")
+    }
+
+    /// What version 2 changed in version 1's tables, as its step did.
+    private static let version2Step = """
+        ALTER TABLE messages ADD COLUMN history_ms INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE messages ADD COLUMN received_ms INTEGER NOT NULL DEFAULT 0;
+        DROP INDEX messages_by_date;
+        DROP INDEX messages_by_sent_date;
+        CREATE INDEX messages_by_history ON messages (conversation_id, history_ms, seq);
+        CREATE INDEX messages_by_arrival ON messages (received_ms);
+        """
+
     /// Writes a database as version 1 of the store wrote it: messages with no history or arrival dates, and a
     /// group's row that keeps its members.
     private static func writeVersion1(at url: URL, chat: Conversation, team: Conversation, author: Fingerprint) throws {

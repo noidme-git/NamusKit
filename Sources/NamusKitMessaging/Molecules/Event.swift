@@ -22,16 +22,17 @@ import NamusKitWire
 /// | 8 | emoji | UTF-8: a reaction; absent when a reaction is taken back |
 /// | 9 | receipt | varint: 1 delivered, 2 read |
 /// | 10 | acknowledged | UTF-8, repeated: the IDs of the events a receipt is for |
+/// | 12 | part | records: kind (1), version (2), payload (3); a message's or an edit's part, the text its fallback |
 ///
 /// Readers skip tags they don't know, and report a kind they don't know as ``Content/unknown``, so later versions
-/// can add both.
+/// can add both. A reader that skips a part reads the text alone, which is why a part needs text that isn't blank.
 struct Event: Sendable, Equatable {
     /// What the event says.
     enum Content: Sendable, Equatable {
         /// A new message.
         case message(Message.Body, inReplyTo: Message.ID?)
-        /// New text for a message the sender wrote.
-        case edit(Message.ID, text: String)
+        /// New text and part for a message the sender wrote; a nil part removes the one it had.
+        case edit(Message.ID, text: String, part: Message.Part? = nil)
         /// The sender deleted a message they wrote, for everyone.
         case deletion(Message.ID)
         /// The sender reacted to a message, or took their reaction back (nil).
@@ -54,7 +55,7 @@ struct Event: Sendable, Equatable {
     /// The message an edit, a deletion or a reaction changes; nil for other events.
     var target: Message.ID? {
         switch content {
-        case .edit(let id, _), .deletion(let id), .reaction(let id, _): id
+        case .edit(let id, _, _), .deletion(let id), .reaction(let id, _): id
         case .message, .receipt, .unknown: nil
         }
     }
@@ -129,6 +130,7 @@ extension Event {
         static let emoji: UInt64 = 8
         static let receipt: UInt64 = 9
         static let acknowledged: UInt64 = 10
+        static let part: UInt64 = 12
     }
 
     private enum Kind {
@@ -183,10 +185,12 @@ extension Event {
             if let inReplyTo {
                 writer.append(Tag.target, inReplyTo.rawValue)
             }
-        case .edit(let target, let text):
+            write(body.part, to: &writer)
+        case .edit(let target, let text, let part):
             writer.append(Tag.kind, Kind.edit)
             writer.append(Tag.target, target.rawValue)
             writer.append(Tag.text, text)
+            write(part, to: &writer)
         case .deletion(let target):
             writer.append(Tag.kind, Kind.deletion)
             writer.append(Tag.target, target.rawValue)
@@ -204,6 +208,13 @@ extension Event {
             }
         case .unknown(let kind):
             writer.append(Tag.kind, kind)
+        }
+    }
+
+    /// Writes a message's or an edit's part, if it has one: nothing for none, as before parts.
+    private static func write(_ part: Message.Part?, to writer: inout RecordWriter) {
+        if let part {
+            writer.append(Tag.part, part.encoded)
         }
     }
 
@@ -246,7 +257,7 @@ extension Event {
             guard let text = try reader.string(Tag.text), !text.allSatisfy(\.isWhitespace) else {
                 throw .malformedPayload
             }
-            return .edit(try target(in: reader), text: text)
+            return .edit(try target(in: reader), text: text, part: try part(in: reader))
         case Kind.deletion:
             return .deletion(try target(in: reader))
         case Kind.reaction:
@@ -268,7 +279,9 @@ extension Event {
         for encoded in encodedAttachments {
             attachments.append(try Message.Attachment(encoded: encoded))
         }
-        let body = Message.Body(text: try reader.string(Tag.text) ?? "", attachments: attachments)
+        let body = Message.Body(
+            text: try reader.string(Tag.text) ?? "", attachments: attachments, part: try part(in: reader)
+        )
         guard !body.isEmpty else { throw .malformedPayload }
         let inReplyTo = try reader.string(Tag.target).map { text throws(MessagingError) in
             guard let id = Message.ID(rawValue: text) else { throw .malformedPayload }
@@ -294,6 +307,13 @@ extension Event {
             ids.append(acknowledged)
         }
         return .receipt(receipt, ids: ids)
+    }
+
+    /// The part a message or an edit carries, or nil when it carries none.
+    ///
+    /// - Throws: ``MessagingError/malformedPayload`` when it doesn't read as a part, or breaks a part's limits.
+    private static func part(in reader: RecordReader) throws(MessagingError) -> Message.Part? {
+        try reader.data(Tag.part).map { bytes throws(MessagingError) in try Message.Part(encoded: bytes) }
     }
 
     /// The message an edit, deletion or reaction changes.

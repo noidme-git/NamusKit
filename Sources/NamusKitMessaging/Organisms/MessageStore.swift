@@ -77,6 +77,9 @@ public actor MessageStore {
 
     /// Opens a store, creating its database if needed.
     ///
+    /// A database an earlier version of this kit wrote moves on to this version's tables as it opens, a version at a
+    /// time, each step in one transaction, and keeps what it holds.
+    ///
     /// - Parameters:
     ///   - location: Where the database is: a file, or memory.
     ///   - now: The clock removals are dated by, to forget them once copies can't arrive any more.
