@@ -197,9 +197,9 @@ public struct LocationPicker: View {
                             LocationPickerLook.choose(id, in: addresses, selection: selection, events: events)
                         }),
                         row: { address in AddressCard(address) },
-                        disabledReason: disabledReason,
-                        showsTitle: false
+                        disabledReason: disabledReason
                     )
+                    .labelsHidden()
                 }
             }
             if let location {

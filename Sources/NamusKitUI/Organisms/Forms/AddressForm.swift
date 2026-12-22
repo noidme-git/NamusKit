@@ -79,8 +79,8 @@ import SwiftUI
 ///
 /// Don't use it to show an address: that's an ``AddressCard``. Don't save in it: the form template's save does.
 ///
-/// - Made of: a ``FormField`` for each typed part and one that chooses the region from a menu; a ``PhoneField`` with a
-///   form field's label and error; a ``ChipGroup``; and a `Toggle`.
+/// - Made of: a ``FormField`` for each typed part and one that chooses the region from a menu; a ``PhoneField`` in a
+///   ``LabelledInput``; a ``ChipGroup``; and a `Toggle`.
 /// - Used by: an app's address forms in checkout, a profile and its saved addresses.
 public struct AddressForm<Focus: Hashable>: View {
     /// One part the form asks for: an ``AddressFormField``, the same for every focus, so one list of fields serves
@@ -193,7 +193,7 @@ private struct AddressFormPart<Focus: Hashable>: View {
             .addressEntry(field.part)
             .focused(focus, equals: focusValue)
         case .phone(let code, let onChooseCode):
-            LabelledInput(label: field.label, isRequired: field.isRequired, error: field.error, naming: .asGroup) {
+            LabelledInput(field.label, error: field.error, isRequired: field.isRequired, naming: .asGroup) {
                 PhoneField(
                     code: code,
                     number: AddressFormLook.binding(for: .phoneNumber, in: $address),

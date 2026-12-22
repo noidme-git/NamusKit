@@ -304,16 +304,16 @@ struct BidPanelFace: View {
                     options: BidPanelLook.options(suggestedBids),
                     selection: .single(BidPanelLook.suggestionSelection(suggestedBids, bid: bid, events: events)),
                     layout: .scrolling,
-                    accessory: EmptyView(),
-                    showsTitle: false
+                    accessory: EmptyView()
                 )
+                .labelsHidden()
             }
             if let currencyCode = BidPanelLook.currencyCode(
                 bid: bid.wrappedValue,
                 state: state,
                 suggestions: suggestedBids
             ) {
-                LabelledInput(label: words.maximumBid, isRequired: false, error: problem, naming: .byInput) {
+                LabelledInput(words.maximumBid, error: problem) {
                     TextField(
                         value: BidPanelLook.amount(of: bid, currencyCode: currencyCode),
                         format: .currency(code: currencyCode),

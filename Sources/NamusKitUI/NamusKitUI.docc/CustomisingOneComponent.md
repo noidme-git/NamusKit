@@ -64,7 +64,7 @@ all optional:
 | ``LoadedImage`` | ``LoadedImageTokens`` | Whether it's clipped to the card's shape; how far a preview blurs, the same at every density |
 | ``EmptyState`` | ``EmptyStateTokens`` | The symbol of a failure that names none, the retry button's control size |
 | ``ActionBar`` | ``ActionBarTokens`` | Padding, the space between the summary and the actions |
-| ``FormField`` | ``FormFieldTokens`` | The text roles of the label, the help and the symbol or unit beside typed digits, spacing |
+| ``FormField``, ``LabelledInput`` | ``FormFieldTokens`` | The text roles of the label, the help and the symbol or unit beside typed digits, spacing |
 | ``FeatureRow`` | ``FeatureRowTokens`` | The icon's shape and the text style it's sized by, the title's and the detail's text roles, spacing |
 | ``GatedContent`` | ``GatedContentTokens`` | The message's text role, padding, spacing |
 | ``TypingIndicator`` | ``TypingIndicatorTokens`` | The avatar's size in a group, the padding inside the bubble |

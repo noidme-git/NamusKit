@@ -43,11 +43,13 @@ import SwiftUI
 /// by its place. Never the label, what's typed, its length, an option or the error's words.
 ///
 /// Don't use it for a phone number, which takes a ``PhoneField``, or for a search, which takes a search field. Don't
-/// put the help in the prompt: the prompt goes as soon as someone types.
+/// put the help in the prompt: the prompt goes as soon as someone types. For an input that isn't typed, such as chips
+/// or a date, use ``LabelledInput``.
 ///
-/// - Made of: the label in a text role, a text field or a secure field in the kit's field layout, or a system `Menu`
-///   in a button laid out as a field, an ``IconButton``
-///   to show or hide it, an error in ``CaptionLabelStyle`` with an ``Icon``, the help in a text role, and a counter.
+/// - Made of: a text field or a secure field in the kit's field layout, or a system `Menu` in a button laid out as a
+///   field, an ``IconButton`` to show or hide it, and the error's ``Icon``, drawn in a ``LabelledInput``, which gives
+///   the label in a text role, the error in ``CaptionLabelStyle`` with an ``Icon``, the help in a text role, and a
+///   counter.
 /// - Used by: ``ReportForm``'s details, ``AddressForm``'s typed parts and region, ``ReviewComposer``'s title and
 ///   words, and an app's sign-up, profile, address and report forms.
 public struct FormField: View {
@@ -203,61 +205,42 @@ public struct FormField: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
-    @Environment(\.locale) private var locale
-    @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
     @FocusState private var focus: FormFieldInput?
     @State private var isRevealed = false
-    @AccessibilityFocusState private var isReadingError: Bool
 
     /// The field.
     public var body: some View {
-        let tokens = theme.components.formField
-        let isFocused = focus != nil
         let count = text.wrappedValue.count
-        let isOverLimit = FormFieldLook.isOverLimit(count: count, limit: limit)
-        let isInvalid = error != nil || isOverLimit
-        let symbol = FieldLook.symbol(
-            isInvalid: isInvalid,
-            differentiatesWithoutColor: theme.differentiatesWithoutColor
-        )
-        VStack(alignment: .leading, spacing: tokens.spacing(in: theme)) {
-            FormFieldLabel(label: label, isRequired: isRequired, role: tokens.resolvedLabelTextRole)
+        let isInvalid = error != nil || FormFieldLook.isOverLimit(count: count, limit: limit)
+        LabelledInput(
+            label,
+            help: help,
+            error: error,
+            isRequired: isRequired,
+            naming: nil,
+            count: count,
+            limit: limit
+        ) {
             if let menu {
                 FormFieldMenuButton(menu: menu, label: label, isRequired: isRequired, error: error)
             } else {
-                textInput(isFocused: isFocused, isInvalid: isInvalid, symbol: symbol)
+                textInput(isFocused: focus != nil, isInvalid: isInvalid)
             }
-            FormFieldFooter(
-                help: help,
-                error: error,
-                count: count,
-                limit: limit,
-                helpRole: tokens.resolvedHelpTextRole,
-                isReadingError: $isReadingError
-            )
         }
         .onChange(of: focus != nil) { _, isFocused in
             FieldEvents(log: log, category: FormFieldEvents.category).focusChanged(isFocused: isFocused)
-        }
-        .onChange(of: error?.reason, initial: true) { previous, reason in
-            FieldEvents(log: log, category: FormFieldEvents.category).validationChanged(from: previous, to: reason)
-        }
-        .onChange(of: error.map(FormFieldLook.Announced.init)) { previous, announced in
-            guard let error, FormFieldLook.announces(from: previous, to: announced) else { return }
-            FormFieldLook.announce(error, locale: locale, announcer: announcer) {
-                isReadingError = true
-            }
-        }
-        .onChange(of: isOverLimit, initial: true) { wasOverLimit, isOverLimit in
-            FormFieldEvents(log: log).limitChanged(from: wasOverLimit, to: isOverLimit)
         }
     }
 
     /// The typed input in the field's layout: show and hide where it's secure, and the error's symbol where the
     /// theme marks an error with more than colour.
-    private func textInput(isFocused: Bool, isInvalid: Bool, symbol: String?) -> some View {
-        HStack(alignment: axis == .vertical ? .firstTextBaseline : .center, spacing: theme.spacing.small) {
+    private func textInput(isFocused: Bool, isInvalid: Bool) -> some View {
+        let symbol = FieldLook.symbol(
+            isInvalid: isInvalid,
+            differentiatesWithoutColor: theme.differentiatesWithoutColor
+        )
+        return HStack(alignment: axis == .vertical ? .firstTextBaseline : .center, spacing: theme.spacing.small) {
             input
                 .textFieldStyle(.plain)
             if isSecure {

@@ -32,6 +32,7 @@ extension View {
     ///   ``ChoiceGroup``, ``CodeGroupsText``, ``CompletenessCard``, ``Composer``, ``CouponField``, ``DataTable``,
     ///   ``DeliveryCheck``, ``DetailTemplate``, ``ExpandableText``, ``FacetSection``, ``FactRow``, ``FeatureRow``,
     ///   ``FactList``,
+    ///   ``LabelledInput``,
     ///   ``FileCard``, ``Footnote``, ``FormField``, ``FormTemplate``, ``GatedContent``, ``InfoTemplate``, ``LinkCard``,
     ///   ``ListRow``, ``LiveProgressTemplate``, ``LocationCard``,
     ///   ``InstallmentPlanPicker``,
