@@ -43,16 +43,6 @@ enum OrderRowLook {
         ViewAccessibility(element: .ignoringParts, label: .words(.kit(KitWords.more(hidden))))
     }
 
-    /// What VoiceOver hears of the app's action `item`: its title, as a button, which Voice Control answers to.
-    /// Activating it runs the action through the row, as a tap does, so it's written alike.
-    static func actionAccessibility(_ item: MenuAction) -> ViewAccessibility {
-        ViewAccessibility(
-            label: .words(.given(item.title)),
-            activation: ViewAccessibility.ActionValue(item.id),
-            inputLabels: [.given(item.title)]
-        )
-    }
-
     /// Opens the order `id`, written to `events` first, its identifier redacted.
     @MainActor
     static func open(_ id: String, events: OrderRowEvents, onOpen: () -> Void) {

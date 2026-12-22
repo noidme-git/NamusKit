@@ -21,7 +21,7 @@ public struct OrderSummary: Sendable, Equatable, Identifiable {
     public struct Line: Sendable, Equatable, Identifiable {
         /// What was bought, with the price the app gives, such as what was paid.
         public var line: CartLine
-        /// How many of it the order holds; nil to say none.
+        /// How many of it the order holds; nil leaves the quantity out.
         public var quantity: Int?
 
         /// The line's identifier: its ``CartLine``'s.
@@ -33,7 +33,7 @@ public struct OrderSummary: Sendable, Equatable, Identifiable {
         ///
         /// - Parameters:
         ///   - line: What was bought.
-        ///   - quantity: How many of it the order holds; none by default.
+        ///   - quantity: How many of it the order holds; nil, the default, leaves the quantity out.
         public init(_ line: CartLine, quantity: Int? = nil) {
             self.line = line
             self.quantity = quantity

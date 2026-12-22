@@ -349,7 +349,7 @@ public struct CartRow: View {
                 .buttonStyle(TextButtonStyle())
             }
             if case .cart(let cart) = placement {
-                CartRowActions(actions: cart.actions) { id in
+                MenuActionButtons(actions: cart.actions) { id in
                     CartRowLook.runAction(id, in: cart.actions, lineID: line.id, events: events)
                 }
             }

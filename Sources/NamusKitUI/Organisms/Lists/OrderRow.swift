@@ -129,14 +129,8 @@ public struct OrderRow: View {
         let actions = actions
         let id = order.id
         return FlowStack(spacing: \.small) {
-            ForEach(actions) { item in
-                MenuActionButton(item: item) {
-                    OrderRowLook.run(item.id, in: actions, orderID: id, events: events)
-                }
-                .buttonStyle(TextButtonStyle())
-                .viewAccessibility(OrderRowLook.actionAccessibility(item)) { (action: MenuAction.ID) in
-                    OrderRowLook.run(action, in: actions, orderID: id, events: events)
-                }
+            MenuActionButtons(actions: actions) { action in
+                OrderRowLook.run(action, in: actions, orderID: id, events: events)
             }
         }
     }
@@ -150,6 +144,8 @@ public struct OrderRow: View {
         price: Price(amount: 499, currencyCode: "INR")
     )
     let mug = CartLine(id: "mug", title: Text(verbatim: "Steel mug"), price: Price(amount: 249, currencyCode: "INR"))
+    let lamp = CartLine(id: "lamp", title: Text(verbatim: "Desk lamp"), price: Price(amount: 899, currencyCode: "INR"))
+    let rug = CartLine(id: "rug", title: Text(verbatim: "Jute rug"), price: Price(amount: 1_299, currencyCode: "INR"))
     ThemesPreview {
         OrderRow(
             OrderSummary(
@@ -160,8 +156,8 @@ public struct OrderRow: View {
                 lines: [
                     OrderSummary.Line(line, quantity: 2),
                     OrderSummary.Line(mug),
-                    OrderSummary.Line(mug),
-                    OrderSummary.Line(line)
+                    OrderSummary.Line(lamp),
+                    OrderSummary.Line(rug)
                 ]
             ),
             actions: [MenuAction(id: "again", String("Buy again"), systemImage: "arrow.clockwise") {}]

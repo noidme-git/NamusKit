@@ -30,8 +30,12 @@ struct OrderRowTests {
         OrderSummary.Line(line("rug", "Jute rug"))
     ]
 
-    static func order(_ lines: [OrderSummary.Line] = lines, status: String = "Delivered") -> OrderSummary {
-        OrderSummary(id: "order-7", status: Text(verbatim: status), statusTone: .success, date: placed, lines: lines)
+    static func order(
+        _ lines: [OrderSummary.Line] = lines,
+        status: String = "Delivered",
+        tone: Tone = .success
+    ) -> OrderSummary {
+        OrderSummary(id: "order-7", status: Text(verbatim: status), statusTone: tone, date: placed, lines: lines)
     }
 
     static func actions(_ runs: Runs) -> [MenuAction] {
@@ -99,6 +103,45 @@ struct OrderRowTests {
         #expect(header.sortPriority > CartRowLook.wordsAccessibility.sortPriority)
     }
 
+    @Test("When is the order's date, read in full as a date reads")
+    func dateRead() {
+        let calendar = Calendar(identifier: .gregorian)
+        let utc = TimeZone(identifier: "UTC") ?? .gmt
+        let locale = Locale(identifier: "en_IN")
+        let values = AppliedAccessibilityReading.values(
+            in: Self.row()
+                .environment(\.calendar, calendar)
+                .environment(\.timeZone, utc)
+                .environment(\.locale, locale)
+        )
+        let moment = TimestampMoment(
+            date: Self.placed,
+            now: Self.placed,
+            calendar: calendar,
+            timeZone: utc,
+            locale: locale
+        )
+        #expect(values.contains(TimestampFormat.accessibility(.date, at: moment)))
+    }
+
+    @Test("Where it stands is a badge drawn in the app's tone, and in no other")
+    func statusTone() throws {
+        let palette = Theme.Family.solid.theme.palette(for: .light)
+        let drawn = { (tone: Tone) in
+            try ComponentDirection.draw(
+                OrderRow(Self.order(Array(Self.lines.prefix(1)), tone: tone)) {}.frame(width: 360),
+                in: .solid,
+                direction: .leftToRight
+            )
+        }
+        let cancelled = try drawn(.danger)
+        let delivered = try drawn(.success)
+        #expect(!cancelled.rows(showing: palette[.danger].fill).isEmpty, "the danger tone's fill")
+        #expect(cancelled.rows(showing: palette[.success].fill).isEmpty, "and not the success tone's")
+        #expect(!delivered.rows(showing: palette[.success].fill).isEmpty, "the success tone's fill")
+        #expect(delivered.rows(showing: palette[.danger].fill).isEmpty, "and not the danger tone's")
+    }
+
     @Test("It's a group: the button that opens the order, then each of the app's actions, a button of its own")
     func container() {
         let actions = Self.actions(Runs())
@@ -107,11 +150,14 @@ struct OrderRowTests {
         #expect(Look.accessibility.element == .container)
         #expect(values.contains(Look.openAccessibility))
         for item in actions {
-            #expect(values.contains(Look.actionAccessibility(item)), "\(item.id)")
+            #expect(values.contains(MenuActionButtons.accessibility(item)), "\(item.id)")
         }
-        #expect(Look.actionAccessibility(actions[1]).label.words?.spokenEnglish == "Buy again")
+        #expect(MenuActionButtons.accessibility(actions[1]).label.words?.spokenEnglish == "Buy again")
         let plain = AppliedAccessibilityReading.values(in: Self.row())
-        #expect(!plain.contains { $0 == Look.actionAccessibility(actions[0]) }, "no buttons where the app gives none")
+        #expect(
+            !plain.contains { $0 == MenuActionButtons.accessibility(actions[0]) },
+            "no buttons where the app gives none"
+        )
     }
 
     // MARK: - What a person does
