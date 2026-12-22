@@ -192,6 +192,44 @@ struct CallTemplateTests {
         #expect(!tile.isHidden)
     }
 
+    @Test("Made small with a tile the app leaves out through an `if` that's false, nothing is read or takes a tap")
+    func minimizedTileLeftOutByContent() {
+        let showsTile = false
+        let applied = AppliedAccessibilityReading.values(
+            in: CallTemplate(phase: .connected, isMinimized: .constant(true)) {
+                Text(verbatim: "Mute")
+            } minimizedTile: {
+                if showsTile {
+                    Text(verbatim: "Asha Rao, 3:12")
+                }
+            }
+            .frame(width: 390, height: 844)
+        )
+        #expect(!applied.contains(CallTemplateLook.minimizedTile), "no Return to call with nothing in it")
+    }
+
+    @Test("A background the app leaves out through an `if` that's false is no media: no scrim under the chrome")
+    func backgroundLeftOutByContent() throws {
+        let showsVideo = false
+        func call(@ViewBuilder background: () -> some View) throws -> Pixels {
+            let call = CallTemplate(phase: .connected) {
+                Text(verbatim: "Mute")
+            } background: {
+                background()
+            } header: {
+                Text(verbatim: "Asha Rao")
+            }
+            .frame(width: 390, height: 844)
+            return try ComponentDirection.draw(call, in: .solid, direction: .leftToRight)
+        }
+        let leftOut = try call {
+            if showsVideo {
+                Color(ComponentDirection.red)
+            }
+        }
+        #expect(leftOut.matches(try call { EmptyView() }), "drawn as a call with no background")
+    }
+
     @Test("The call's words of its own are keyed to the call and its stage")
     func words() {
         #expect(CallTemplateLook.returnToCallWords.key == "call-template.return-to-call")

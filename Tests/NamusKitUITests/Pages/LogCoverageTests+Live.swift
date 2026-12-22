@@ -66,7 +66,7 @@ extension LogCoverageTests {
         let stage = Stage(stream(.upcoming))
         proxy.reminder(isOn: .constant(false)).wrappedValue = true
         stage.show(stream(.live))
-        proxy.openProduct {}
+        proxy.openPinned {}
         stage.show(stream(.ended))
         stage.show(stream(.ended, isShown: false))
         return [
@@ -74,7 +74,7 @@ extension LogCoverageTests {
             Written(.notice, "streamShown phase=upcoming"),
             Written(.info, "reminderToggled isOn=true"),
             Written(.notice, "streamShown phase=live"),
-            Written(.info, "productOpened"),
+            Written(.info, "pinnedOpened"),
             Written(.notice, "streamShown phase=ended"),
             Written(.notice, "disappeared")
         ]

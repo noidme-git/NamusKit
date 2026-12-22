@@ -213,7 +213,7 @@ private struct GridTemplateCards<Items: View, Filters: View, Modules: View, Head
                     }
                     if let loadMore {
                         TemplateLoadMore<GridTemplateEvents>(pager: pager, count: cards.count, loadMore: loadMore)
-                    } else if End.self != EmptyView.self {
+                    } else {
                         TemplateEnd<GridTemplateEvents, End>(content: end)
                     }
                 }

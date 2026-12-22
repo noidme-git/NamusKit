@@ -123,13 +123,11 @@ public struct MediaSendTemplate<
                 Color.clear
             } top: {
                 HStack(alignment: .top, spacing: theme.spacing.medium) {
-                    if Tools.self != EmptyView.self {
-                        tools
-                            .padding(theme.spacing.xSmall)
-                            .surface(.overlayOnMedia)
-                    }
+                    tools
+                        .padding(theme.spacing.xSmall)
+                        .surface(.overlayOnMedia)
                     Spacer(minLength: 0)
-                    if !isProtected, Options.self != EmptyView.self {
+                    if !isProtected {
                         options(proxy)
                             .padding(theme.spacing.xSmall)
                             .surface(.overlayOnMedia)

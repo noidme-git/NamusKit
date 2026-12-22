@@ -18,7 +18,7 @@ struct CategoryBrowserTemplateTests {
         chosen: String = "aisle-0",
         phase: ContentPhase = .loaded,
         failure: Text? = nil,
-        onRetry: (() -> Void)? = nil
+        onRetry: (@MainActor () -> Void)? = nil
     ) -> some View {
         CategoryBrowserTemplate(
             items: categories,
@@ -149,6 +149,16 @@ struct CategoryBrowserTemplateTests {
         #expect(!log.sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
     }
 
+    @Test("A failed pane's Try Again runs the app's own main-actor action, as every template's actions are")
+    func retry() throws {
+        let pane = PaneModel()
+        let drawn = DrawnAccessibility(
+            Self.browser(phase: .failed, failure: Text(verbatim: "Couldn't load"), onRetry: pane.reload)
+        )
+        try drawn.activate { $0 == ContentLineLook.retryAccessibility }
+        #expect(pane.reloads == 1)
+    }
+
     /// The test checked what the rail and the chips both apply, so a browser that kept its rail at the largest sizes
     /// passed it.
     @Test(
@@ -190,5 +200,17 @@ struct CategoryBrowserTemplateTests {
         let searchBottom = try #require(pixels.rows(showing: ComponentDirection.blue).last)
         let paneTop = try #require(pixels.rows(showing: ComponentDirection.red).first)
         #expect(searchBottom < paneTop)
+    }
+}
+
+/// An app's model of the chosen category's pane, on the main actor, as an app's models are.
+@MainActor
+private final class PaneModel {
+    /// How many times it was asked to load again.
+    private(set) var reloads = 0
+
+    /// Loads the pane again.
+    func reload() {
+        reloads += 1
     }
 }

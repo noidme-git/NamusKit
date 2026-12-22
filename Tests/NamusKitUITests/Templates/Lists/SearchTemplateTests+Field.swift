@@ -53,14 +53,15 @@ extension SearchTemplateTests {
         #expect(applied.contains(SearchFieldLook.fieldAccessibility))
     }
 
-    @Test("The system's field is left off once the kit's is given, and shows without it")
+    @Test("The system's field, the templates' one, is left off once the kit's is given, and shows without it")
     func systemFieldLeftOff() {
         let search = SearchTemplate(text: .constant("")) {
             EmptyView()
         }
-        #expect(search.systemField.isShown)
+        let system: TemplateSearchable = search.systemField
+        #expect(system.text != nil)
         let withKitField = search.searchField { text in SearchField(String("Search products"), text: text) }
-        #expect(!withKitField.systemField.isShown)
+        #expect(withKitField.systemField.text == nil)
     }
 
     @Test("The template makes the kit's field with its own text, so what's typed in it is the template's")

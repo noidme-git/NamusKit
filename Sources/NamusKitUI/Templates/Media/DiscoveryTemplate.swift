@@ -95,11 +95,9 @@ public struct DiscoveryTemplate<Stack: View, Actions: View, Header: View, Empty:
             } top: {
                 EmptyView()
             } bottom: {
-                if Actions.self != EmptyView.self {
-                    actions
-                        .padding(.horizontal, arrangement.margin)
-                        .padding(.vertical, theme.spacing.medium)
-                }
+                actions
+                    .padding(.horizontal, arrangement.margin)
+                    .padding(.vertical, theme.spacing.medium)
             }
         } placeholder: { arrangement in
             GeometryReader { proxy in

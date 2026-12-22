@@ -175,12 +175,10 @@ public struct CallTemplate<
             } content: {
                 stageContent(margin: arrangement.margin)
             } top: {
-                if Header.self != EmptyView.self {
-                    header
-                        .padding(.horizontal, arrangement.margin)
-                        .padding(.vertical, theme.spacing.small)
-                        .simultaneousGesture(TapGesture().onEnded { chrome.touched() })
-                }
+                header
+                    .padding(.horizontal, arrangement.margin)
+                    .padding(.vertical, theme.spacing.small)
+                    .simultaneousGesture(TapGesture().onEnded { chrome.touched() })
             } bottom: {
                 controls
                     .padding(.horizontal, arrangement.margin)
@@ -213,7 +211,7 @@ public struct CallTemplate<
             }
             ZStack {
                 stage
-                if Corner.self != EmptyView.self {
+                TemplateSlot(corner) { _ in
                     corner
                         .snapsToCorners(corner: $cornerPlace)
                 }
@@ -228,7 +226,7 @@ public struct CallTemplate<
         ZStack {
             Color.clear
                 .allowsHitTesting(false)
-            if Tile.self != EmptyView.self {
+            TemplateSlot(tile) { _ in
                 Button {
                     isMinimized.wrappedValue = false
                 } label: {

@@ -323,7 +323,9 @@ struct TemplateColumns<Main: View, Side: View>: View {
 /// where the slot is empty, as a slot the app left out or filled with an `if` that's false, what the template draws
 /// in its place, such as the kit's own label: nothing by default.
 ///
-/// The one owner of how a template tells an empty slot: by what the slot holds, not by its type.
+/// The one owner of how a template tells an empty slot: by what the slot holds, not by its type. Where a slot only
+/// turns a value, such as a toolbar's item (``TemplateToolbarSlot``) or a stage's scrim over its media
+/// (``TemplateStage``), it's read the same way, with no branch, so the views around it keep their state.
 struct TemplateSlot<Slot: View, Content: View, Otherwise: View>: View {
     private let slot: Slot
     private let content: (SubviewsCollection) -> Content

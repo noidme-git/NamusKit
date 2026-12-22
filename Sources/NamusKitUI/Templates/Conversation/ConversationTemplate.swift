@@ -164,13 +164,7 @@ public struct ConversationTemplate<
         } backdrop: {
             backdrop
         }
-        .toolbar {
-            if Header.self != EmptyView.self {
-                ToolbarItem(placement: .principal) {
-                    header
-                }
-            }
-        }
+        .modifier(TemplateToolbarSlot(placement: .principal, slot: header))
     }
 }
 
@@ -236,8 +230,9 @@ private struct ConversationTimeline<ItemID: Hashable & Sendable, Item: View, Foo
         .defaultScrollAnchor(.bottom, for: .alignment)
         .scrollDismissesKeyboard(.interactively)
         .onScrollGeometryChange(for: Bool.self) { geometry in
+            // The bounds, inside the insets: the visible rect reaches under the composer.
             ConversationTemplateLook.isAtNewest(
-                visibleBottom: geometry.visibleRect.maxY,
+                shownBottom: geometry.bounds.maxY,
                 contentHeight: geometry.contentSize.height,
                 tolerance: theme.spacing.large
             )
@@ -263,7 +258,7 @@ private struct ConversationTimeline<ItemID: Hashable & Sendable, Item: View, Foo
         }
         .overlay(alignment: .bottomTrailing) {
             ZStack {
-                if !isAtNewest, Jump.self != EmptyView.self {
+                if !isAtNewest {
                     jump(ConversationScrollToNewest { proxy.scrollToNewest() })
                         .padding(margin)
                         .motionTransition(.opacity)

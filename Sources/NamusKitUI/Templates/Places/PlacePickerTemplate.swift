@@ -293,11 +293,9 @@ public struct PlacePickerTemplate<
     /// and the places nearby.
     private func panel(_ proxy: PlacePickerProxy, margin: CGFloat) -> some View {
         VStack(spacing: 0) {
-            if Search.self != EmptyView.self {
-                search
-                    .padding(.horizontal, margin)
-                    .padding(.vertical, theme.spacing.small)
-            }
+            search
+                .padding(.horizontal, margin)
+                .padding(.vertical, theme.spacing.small)
             ScrollView {
                 LazyVStack(spacing: 0) {
                     if isSearching {
