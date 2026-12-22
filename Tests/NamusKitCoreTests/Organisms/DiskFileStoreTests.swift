@@ -77,6 +77,35 @@ struct DiskFileStoreTests {
         #expect(try store.load("dir/a.txt") == Data("hello".utf8))
     }
 
+    @Test func creatingAnEmptyFileMakesItWithItsDirectoriesAndProtection() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = DiskFileStore(directory: directory, protection: .completeUntilFirstUserAuthentication)
+
+        #expect(try store.createEmptyFile(at: "dir/data.sqlite"))
+
+        #expect(try store.load("dir/data.sqlite") == Data())
+        let path = try store.url(for: "dir/data.sqlite").path(percentEncoded: false)
+        // Where the system reports a protection class: the Mac doesn't always.
+        if let protection = try FileManager.default.attributesOfItem(atPath: path)[.protectionKey] {
+            #expect(protection as? FileProtectionType == .completeUntilFirstUserAuthentication)
+        }
+    }
+
+    @Test func creatingAnEmptyFileLeavesTheOneThatIsThere() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = DiskFileStore(directory: directory)
+        try store.save(Data("written meanwhile".utf8), to: "dir/data.sqlite")
+
+        #expect(try !store.createEmptyFile(at: "dir/data.sqlite"))
+
+        #expect(try store.load("dir/data.sqlite") == Data("written meanwhile".utf8))
+        try store.save(Data(), to: "dir/folder/inside")
+        #expect(throws: CoreError.pathConflict("dir/folder")) { try store.createEmptyFile(at: "dir/folder") }
+        #expect(throws: CoreError.invalidPath("../outside")) { try store.createEmptyFile(at: "../outside") }
+    }
+
     @Test func protectionClassesBecomeWriteOptions() {
         #expect(DiskFileStore.writingOption(for: .complete) == .completeFileProtection)
         #expect(DiskFileStore.writingOption(for: .completeUnlessOpen) == .completeFileProtectionUnlessOpen)

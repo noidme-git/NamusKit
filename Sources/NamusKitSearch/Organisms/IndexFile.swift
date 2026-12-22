@@ -42,12 +42,14 @@ struct IndexFile {
         return FileIdentity(volume: status.st_dev, number: status.st_ino)
     }
 
-    /// Creates the file, empty, which SQLite reads as an empty database. Saved through the store, it gets the store's
-    /// protection class and backup setting, as do the directories on its way. Does nothing for a database in memory.
+    /// Creates the file, empty, which SQLite reads as an empty database, unless there's one already: another process,
+    /// such as an app extension, may have made it, and written documents to it, since this one found none. Created
+    /// through the store, it gets the store's protection class and backup setting, as do the directories on its way.
+    /// Does nothing for a database in memory.
     func create() throws(SearchError) {
         guard case .file(let path, let store) = storage else { return }
         do {
-            try store.save(Data(), to: path)
+            try store.createEmptyFile(at: path)
         } catch {
             throw SearchError(fileStoreError: error)
         }
