@@ -97,7 +97,8 @@ extension LogCoverageTests {
         let messageToken = token(message.id)
         expectEntry(.info, category, "Removed message \(messageToken) from \(chatToken)")
         expectEntry(.debug, category, "Held no message \(messageToken): nothing removed")
-        expectEntry(.debug, category, "Message \(messageToken) was removed here, or is past retention: it stays out")
+        let staysOut = "was removed here, past retention or too old to tell: it stays out"
+        expectEntry(.debug, category, "Message \(messageToken) \(staysOut)")
         expectEntry(.info, category, "Removed 1 messages of \(chatToken) by retention")
         expectEntry(.info, category, "Removed 0 messages of 0 conversations by retention")
         expectEntry(.info, category, "Removed conversation \(chatToken) and its 0 messages")

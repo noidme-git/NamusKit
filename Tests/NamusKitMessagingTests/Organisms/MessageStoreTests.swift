@@ -7,12 +7,14 @@ import Testing
 
 @Suite(.timeLimit(.minutes(1)))
 struct MessageStoreTests {
+    /// The stores' clock, so whether a message is too old to add never hangs on the day the tests run.
+    private let now = TestNow()
     private let me = Identity().fingerprint
     private let ana = Identity().publicIdentity
     private let ben = Identity().publicIdentity
 
     private func storeWithChat() async throws -> (MessageStore, Conversation) {
-        let store = try MessageStore(location: .inMemory)
+        let store = try MessageStore(location: .inMemory, now: now.closure)
         let chat = Conversation(with: ana)
         try await store.save(chat)
         return (store, chat)
@@ -21,7 +23,7 @@ struct MessageStoreTests {
     // MARK: Conversations
 
     @Test func aConversationReadsBackWithEverythingItHolds() async throws {
-        let store = try MessageStore(location: .inMemory)
+        let store = try MessageStore(location: .inMemory, now: now.closure)
         let group = Conversation(
             group: "team", participants: [ana, ben], title: "Team", isMuted: true, isArchived: true
         )
@@ -44,7 +46,7 @@ struct MessageStoreTests {
     }
 
     @Test func aConversationThatIsNotWellFormedIsRefused() async throws {
-        let store = try MessageStore(location: .inMemory)
+        let store = try MessageStore(location: .inMemory, now: now.closure)
         var chat = Conversation(with: ana)
         chat.participants = [ben]
 
@@ -103,6 +105,17 @@ struct MessageStoreTests {
         #expect(try await store.loadMessage(message.id)?.body.text == "Hi")
     }
 
+    @Test func aMessageSentBeforeTheStoreRemembersRemovalsIsNotAdded() async throws {
+        let (store, chat) = try await storeWithChat()
+        now.advance(by: MessageStore.removalMemory + 60)
+        let old = storedMessage("Older than any removal the store remembers", in: chat.id, author: ana.fingerprint)
+        let recent = storedMessage("Recent", in: chat.id, author: ana.fingerprint, sentAt: MessageStore.removalMemory)
+
+        #expect(try await !store.add(old))
+        #expect(try await store.add(recent))
+        #expect(try await store.loadMessages(in: chat.id, limit: 10).map(\.body.text) == ["Recent"])
+    }
+
     @Test func textAndIDsWithANULCharacterReadBackWhole() async throws {
         let (store, chat) = try await storeWithChat()
         let message = Message(
@@ -133,7 +146,7 @@ struct MessageStoreTests {
     }
 
     @Test func aMessageNeedsItsConversation() async throws {
-        let store = try MessageStore(location: .inMemory)
+        let store = try MessageStore(location: .inMemory, now: now.closure)
         let message = storedMessage("Hi", in: .direct(ana.fingerprint), author: ana.fingerprint)
 
         await #expect(throws: MessagingError.conversationNotFound) { try await store.add(message) }
@@ -182,7 +195,7 @@ struct MessageStoreTests {
     // MARK: Summaries
 
     @Test func summariesComeMostRecentlyActiveFirstWithUnreadCounts() async throws {
-        let store = try MessageStore(location: .inMemory)
+        let store = try MessageStore(location: .inMemory, now: now.closure)
         let quiet = Conversation(with: ana)
         let busy = Conversation(with: ben)
         let empty = Conversation(group: "empty", participants: [])
@@ -201,7 +214,7 @@ struct MessageStoreTests {
     }
 
     @Test func archivedConversationsCanBeLeftOut() async throws {
-        let store = try MessageStore(location: .inMemory)
+        let store = try MessageStore(location: .inMemory, now: now.closure)
         let archived = Conversation(with: ana, isArchived: true)
         let shown = Conversation(with: ben)
         try await store.save(archived)
@@ -331,12 +344,12 @@ struct MessageStoreTests {
         let chat = Conversation(with: ana)
         let message = storedMessage("Kept", in: chat.id, author: ana.fingerprint)
         do {
-            let store = try MessageStore(location: .file(url))
+            let store = try MessageStore(location: .file(url), now: now.closure)
             try await store.save(chat)
             try await store.add(message)
         }
 
-        let reopened = try MessageStore(location: .file(url))
+        let reopened = try MessageStore(location: .file(url), now: now.closure)
 
         #expect(try await reopened.loadMessage(message.id) == message)
         #expect(try await reopened.loadConversation(chat.id) == chat)
@@ -348,7 +361,7 @@ struct MessageStoreTests {
         defer { try? FileManager.default.removeItem(at: directory) }
 
         // Such as an app extension's store on the same file: SQLite waits this long for its lock, not failing at once.
-        let store = try MessageStore(location: .file(directory.appending(path: "messages.sqlite")))
+        let store = try MessageStore(location: .file(directory.appending(path: "messages.sqlite")), now: now.closure)
 
         #expect(try await store.busyTimeoutMilliseconds() == 2_000)
     }

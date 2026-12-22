@@ -231,14 +231,43 @@ struct MessengerSafetyTests {
         now.advance(by: MessageStore.removalMemory + 1)
 
         // Another removal makes the store forget the old one.
-        let other = Event.message("Also gone", date: at(20))
+        let other = Event.message("Also gone", date: now.now)
         try await bob.messenger.receive(sealed(other, to: bob))
         try await bob.messenger.removeMessage(Message.ID(other.id))
 
-        let removed = try await bob.store.wasRemoved(
-            Message.ID(event.id), in: .direct(alice.fingerprint), by: alice.fingerprint, sentDate: at(10)
-        )
-        #expect(!removed)
+        #expect(try await bob.store.rememberedRemovalCount() == 1)
+    }
+
+    @Test func aRemovedMessageReplayedOnceItsRemovalIsForgottenStaysOut() async throws {
+        let bob = try await makeBob()
+        let event = Event.message("Delete me here", date: at(10))
+        try await bob.messenger.receive(sealed(event, to: bob))
+        try await bob.messenger.removeMessage(Message.ID(event.id))
+        now.advance(by: MessageStore.removalMemory + 1)
+        let other = Event.message("Also gone", date: now.now)
+        try await bob.messenger.receive(sealed(other, to: bob))
+        try await bob.messenger.removeMessage(Message.ID(other.id))
+        let fresh = Messenger(identity: bob.identity, store: bob.store, outbox: bob.outbox, now: now.closure)
+
+        // A stored copy of the sealed data, sent again: older than any removal the store remembers.
+        #expect(try await fresh.receive(sealed(event, to: bob)) == .duplicate)
+        #expect(try await bob.store.loadMessages(in: .direct(alice.fingerprint), limit: 10).isEmpty)
+    }
+
+    @Test func aRemovedConversationStaysOutWhenAnOldMessageIsReplayedOnceItsRemovalIsForgotten() async throws {
+        let bob = try await makeBob()
+        let event = Event.message("Old news", date: at(10))
+        try await bob.messenger.receive(sealed(event, to: bob))
+        try await bob.messenger.removeConversation(.direct(alice.fingerprint))
+        now.advance(by: MessageStore.removalMemory + 1)
+        // Another removal makes the store forget the old one.
+        let other = Event.message("Also gone", date: now.now)
+        try await bob.messenger.receive(sealed(other, from: mallory, to: bob))
+        try await bob.messenger.removeMessage(Message.ID(other.id))
+        let fresh = Messenger(identity: bob.identity, store: bob.store, outbox: bob.outbox, now: now.closure)
+
+        #expect(try await fresh.receive(sealed(event, to: bob)) == .duplicate)
+        #expect(try await bob.store.loadConversation(.direct(alice.fingerprint)) == nil)
     }
 
     // MARK: Sender policy

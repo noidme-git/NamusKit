@@ -17,7 +17,8 @@ extension Messenger {
     /// change that comes before its message is kept, and applied when the message comes; so is anything for a group
     /// the store doesn't hold, or doesn't list its sender in, until the group's conversation is saved. What's kept
     /// waits unanswered, in memory, so its sender's outbox sends it again should this device forget it. A message
-    /// removed from this device, or older than its retention, stays out when a copy arrives again. Receipts count
+    /// removed from this device, or older than its retention, stays out when a copy arrives again, as does one sent
+    /// more than 30 days before it arrives, which no sender's outbox or server still holds. Receipts count
     /// only from the participants a message went to; while this device sends no read receipts and its
     /// ``ReceiptPolicy`` is reciprocal, a read receipt counts as delivered.
     ///
@@ -134,8 +135,8 @@ extension Messenger {
         let sentDate = min(event.date, now())
         let conversationID = event.group.map(Conversation.ID.group) ?? .direct(sender.fingerprint)
         // Checked before the conversation is made, so a removed conversation doesn't come back with an old message.
-        if try await store.wasRemoved(id, in: conversationID, by: sender.fingerprint, sentDate: sentDate) {
-            log.debug("Message \(redacted: id) was removed here, or is past retention: it stays out")
+        if try await store.keepsOut(id, in: conversationID, by: sender.fingerprint, sentDate: sentDate) {
+            log.debug("Message \(redacted: id) was removed here, past retention or too old to tell: it stays out")
             return .duplicate
         }
         let conversation = try await conversation(for: event, from: sender, decision: decision, creating: true)

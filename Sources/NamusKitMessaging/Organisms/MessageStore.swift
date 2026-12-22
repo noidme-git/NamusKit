@@ -28,7 +28,8 @@ import NamusKitSync
 /// History is ordered by each message's ``Message/sentDate``, and messages sent at the same moment by the order they
 /// were added. Pages come oldest first. A ``Messenger`` adds what it sends and receives; an app can also save and
 /// load messages directly, as to import history. A message removed from the store stays out: a copy that arrives
-/// again later, or one older than the retention cutoff, isn't added back. For a data wipe, add the store's step with
+/// again later, or one older than the retention cutoff, isn't added back, and nor is a message sent more than 30 days
+/// before it's added, which the store couldn't tell from one it removed. For a data wipe, add the store's step with
 /// ``register(into:)``.
 public actor MessageStore {
     /// Where a store keeps its database.
@@ -64,7 +65,8 @@ public actor MessageStore {
     var isSummaryRefreshScheduled = false
 
     /// How long the store remembers a message it removed, so a copy that arrives again stays out: longer than a
-    /// sender's outbox keeps trying, and than servers keep what they hold for a device.
+    /// sender's outbox keeps trying, and than servers keep what they hold for a device. It's also how old a message
+    /// ``add(_:)`` takes at most, as the store can't tell an older one from one it removed and forgot.
     static let removalMemory: TimeInterval = 30 * 86_400
 
     /// The executor the store's work runs on: a serial queue of its own.
@@ -226,10 +228,12 @@ public actor MessageStore {
     // MARK: Messages
 
     /// Adds a message, unless the store holds it already, or removed it: a copy that arrived twice, or after its
-    /// message was removed or fell to retention, is dropped.
+    /// message was removed or fell to retention, is dropped. So is a message sent more than 30 days ago: the store
+    /// remembers removals that long, so it can't tell an older one from a copy of one it removed. To import older
+    /// history, use ``save(_:)-(Message)``.
     ///
     /// - Returns: Whether the message was added: false when the store holds one with its conversation, author and ID
-    ///   already, or removed it.
+    ///   already, removed it, or it's too old to tell.
     /// - Throws: ``MessagingError/conversationNotFound`` when the store holds no conversation for it.
     @discardableResult
     public func add(_ message: Message) throws -> Bool {
@@ -237,8 +241,8 @@ public actor MessageStore {
         let conversationID = message.conversationID
         let isAdded = try log.recordingFailure(to: "add message", id) {
             try requireConversation(conversationID)
-            guard try !wasRemoved(message) else {
-                log.debug("Message \(redacted: id) was removed here, or is past retention: it stays out")
+            guard try !keepsOut(message) else {
+                log.debug("Message \(redacted: id) was removed here, past retention or too old to tell: it stays out")
                 return false
             }
             try database.run(

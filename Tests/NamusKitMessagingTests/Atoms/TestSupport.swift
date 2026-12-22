@@ -138,6 +138,11 @@ extension MessageStore {
     func busyTimeoutMilliseconds() throws -> Int64? {
         try database.integer("PRAGMA busy_timeout")
     }
+
+    /// How many removals the store remembers, to keep copies that arrive again out.
+    func rememberedRemovalCount() throws -> Int64? {
+        try database.integer("SELECT count(*) FROM removed_messages")
+    }
 }
 
 extension Messenger {

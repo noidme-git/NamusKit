@@ -7,12 +7,14 @@ import Testing
 /// A store's history: pages by date, unread counts, marking read and retention.
 @Suite(.timeLimit(.minutes(1)))
 struct MessageHistoryTests {
+    /// The stores' clock, so whether a message is too old to add never hangs on the day the tests run.
+    private let now = TestNow()
     private let me = Identity().fingerprint
     private let ana = Identity().publicIdentity
     private let ben = Identity().publicIdentity
 
     private func storeWithChat() async throws -> (MessageStore, Conversation) {
-        let store = try MessageStore(location: .inMemory)
+        let store = try MessageStore(location: .inMemory, now: now.closure)
         let chat = Conversation(with: ana)
         try await store.save(chat)
         return (store, chat)

@@ -7,6 +7,8 @@ import Testing
 /// What a data wipe leaves of a store's files, and how stores name their wipe steps.
 @Suite(.timeLimit(.minutes(1)))
 struct MessageStoreWipeTests {
+    /// The stores' clock, so whether a message is too old to add never hangs on the day the tests run.
+    private let now = TestNow()
     private let ana = Identity().publicIdentity
 
     @Test func storesInDifferentPlacesAddWipeStepsOfTheirOwn() throws {
@@ -29,7 +31,7 @@ struct MessageStoreWipeTests {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let url = directory.appending(path: "messages.sqlite")
-        let store = try MessageStore(location: .file(url))
+        let store = try MessageStore(location: .file(url), now: now.closure)
         let chat = Conversation(with: ana)
         try await store.save(chat)
         try await store.add(storedMessage("Wipe me", in: chat.id, author: ana.fingerprint))
