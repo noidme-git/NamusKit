@@ -83,6 +83,34 @@ enum TurntableLook {
             .formatted(.measurement(width: .narrow, usage: .asProvided).locale(locale))
     }
 
+    /// What a turntable loads for `request`, its frames at the size they're drawn now, after the last load that ended
+    /// asked for `settled`: `settled` again, so nothing loads, where it asked for the same frames at a size that covers
+    /// the new one, as when bars over the turntable come and go; else `request`, for other frames, or for the frames
+    /// in hand at a larger size, or a wider one, as after a rotation.
+    static func wanted(_ request: TurntableRequest, settled: TurntableRequest?) -> TurntableRequest {
+        guard let settled, settled.covers(request) else { return request }
+        return settled
+    }
+
+    /// What shows as the load for `request` starts, with `load` showing what the load for `settled` left: frames
+    /// already turning keep turning while the same frames load at a new size, so it never flashes back to its ring;
+    /// anything else starts again from none.
+    static func starting(
+        _ load: TurntableLoad,
+        for request: TurntableRequest,
+        after settled: TurntableRequest?
+    ) -> TurntableLoad {
+        guard case .ready = load, request.isResize(of: settled) else { return .loading(loaded: 0) }
+        return load
+    }
+
+    /// What shows once a load ends in `outcome`, with `load` showing while it ran: the outcome, except that frames
+    /// already turning stay where the load of sharper ones failed.
+    static func finished(_ outcome: TurntableLoad, showing load: TurntableLoad) -> TurntableLoad {
+        guard case .ready = load, outcome == .failed else { return outcome }
+        return load
+    }
+
     /// Loads the frames `request` asks for through `loader`, one after another in the app's order, each sized for its
     /// pixel size, through the one place the kit's images load, which writes each load as a loaded image does; tells
     /// `progress` how many have come as each does. Once every frame is there, writes the band of their count to
@@ -175,12 +203,24 @@ enum TurntableLook {
     }
 }
 
-/// What a turntable asks its loader for: loaded again whenever the frames or the size they're drawn at change.
+/// What a turntable asks its loader for: its frames, at the size they're drawn, which
+/// ``TurntableLook/wanted(_:settled:)`` keys the load on.
 struct TurntableRequest: Hashable {
     /// The app's frames, in order.
     let frames: [ImageReference]
     /// The size each frame is drawn at, in whole pixels.
     let pixelSize: CGSize
+
+    /// Whether this asks for the frames `previous` asked for, at another size.
+    func isResize(of previous: TurntableRequest?) -> Bool {
+        guard let previous else { return false }
+        return frames == previous.frames && pixelSize != previous.pixelSize
+    }
+
+    /// Whether frames loaded for this are sharp enough for `other`: the same frames, at least as large either way.
+    func covers(_ other: TurntableRequest) -> Bool {
+        frames == other.frames && pixelSize.width >= other.pixelSize.width && pixelSize.height >= other.pixelSize.height
+    }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.frames == rhs.frames && lhs.pixelSize == rhs.pixelSize
