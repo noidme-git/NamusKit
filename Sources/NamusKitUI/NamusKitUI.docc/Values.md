@@ -81,7 +81,9 @@ works out about money is the discount a badge shows, with ``Price/discountFracti
 percent, so a badge never promises more than the real saving, and hidden under 1%. A ``VariantDimension/Option``
 that costs other than its product carries its own price, and its own discount works out the same way. A range facet's
 numbers are `Decimal`s too, snapped onto the facet's steps, so a price filter holds exactly the amounts the person saw.
-An ``InstallmentPlan`` takes its payments at any interval, monthly by default.
+An ``InstallmentPlan`` takes its payments at any interval, monthly by default. A ``Pricing`` is how something is
+priced: one price or a range, "₹500 – ₹800", paid once or per hour, day, week, month or year, "₹15,000/month"; its
+range's ends are kept lowest first and in one currency, and ends shown alike are one price.
 
 ### Images
 
@@ -127,6 +129,7 @@ they change.
 ### Money and ratings
 
 - ``Price``
+- ``Pricing``
 - ``RatingSummary``
 - ``InstallmentPlan``
 - ``Promotion``
