@@ -48,6 +48,16 @@ struct SearchFieldAccessoryTests {
         #expect(Self.accessoryNames(in: Self.field(three)) == ["Microphone", "Camera"])
     }
 
+    /// The field knows its accessories by their symbols, and drew a second one with a symbol the first had, which
+    /// SwiftUI can't tell apart from it.
+    @Test("Of accessories with one symbol only the first shows, and the next with a symbol of its own takes the place")
+    func repeatedSymbol() {
+        let second = SearchField.Accessory(String("Dictation"), systemImage: "mic") {}
+        let given = [Self.microphone(), second, Self.camera()]
+        #expect(SearchFieldLook.shownAccessories(given).map(\.id) == ["mic", "camera"])
+        #expect(Self.accessoryNames(in: Self.field(given)) == ["Microphone", "Camera"])
+    }
+
     @Test("The accessories stay beside the clear button while there are words to clear")
     func besideTheClearButton() {
         let names = Self.accessoryNames(in: Self.field([Self.microphone()], text: "Red shoes"))
