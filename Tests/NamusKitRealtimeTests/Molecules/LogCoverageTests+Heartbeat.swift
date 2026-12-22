@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitCoreTesting
 @testable import NamusKitRealtime
 import Testing
 
@@ -27,10 +28,10 @@ extension LogCoverageTests {
                 log: Log(category: "app", sink: sink, minimumLevel: .debug)
             )
         }
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(5))
         await waitUntil { socket.pingCount == 1 }
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(3))
         activity.messageReceived(at: .seconds(8))
         clock.advance(by: .seconds(2))

@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitAPI
 import NamusKitCore
+import NamusKitCoreTesting
 @testable import NamusKitRealtime
 import Testing
 
@@ -186,7 +187,7 @@ struct HeartbeatRunTests {
             )
         }
         for _ in 0..<4 {
-            await clock.waitForSleepers(1)
+            await clock.waitForSleepers(count: 1)
             clock.advance(by: .seconds(5))
         }
         #expect(await beating.value == .timedOut)
@@ -206,7 +207,7 @@ struct HeartbeatRunTests {
                 stopwatch: Stopwatch(clock)
             )
         }
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(5))
         await waitUntil { socket.pingCount == 1 }
         socket.fail(with: .connectionFailed(.networkConnectionLost))
@@ -225,7 +226,7 @@ struct HeartbeatRunTests {
                 stopwatch: Stopwatch(clock)
             )
         }
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         beating.cancel()
         #expect(await beating.value == nil)
         #expect(socket.pingCount == 0)
@@ -241,7 +242,7 @@ struct HeartbeatRunTests {
                                 stopwatch: Stopwatch(clock))
         }
         for second in [4, 8, 12, 16] {
-            await clock.waitForSleepers(1)
+            await clock.waitForSleepers(count: 1)
             clock.advance(by: .seconds(4))
             activity.messageReceived(at: .seconds(second))
         }
@@ -259,16 +260,16 @@ struct HeartbeatRunTests {
             await Heartbeat.run(on: socket, activity: activity, every: .seconds(5), missedLimit: 1,
                                 stopwatch: Stopwatch(clock))
         }
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(5))
         await waitUntil { socket.pingCount == 1 }
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(3))
         activity.messageReceived(at: .seconds(8))
         clock.advance(by: .seconds(2))
 
         // The ping at 5 s timed out at 10 s, but a message came at 8 s: the socket is busy, not dead.
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         #expect(clock.pendingWaits == [.seconds(3)])
         beating.cancel()
         #expect(await beating.value == nil)
@@ -286,12 +287,12 @@ struct HeartbeatRunTests {
         }
         // A write may hold the pings off for 2 × 5 seconds; then they come, and two missed ones end the socket.
         for _ in 0..<2 {
-            await clock.waitForSleepers(1)
+            await clock.waitForSleepers(count: 1)
             clock.advance(by: .seconds(5))
         }
         #expect(socket.pingCount == 0)
         for _ in 0..<3 {
-            await clock.waitForSleepers(1)
+            await clock.waitForSleepers(count: 1)
             clock.advance(by: .seconds(5))
         }
         #expect(await beating.value == .timedOut)
