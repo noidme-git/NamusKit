@@ -50,6 +50,32 @@ extension ScriptRenderingOrganismTests {
     }
 
     @Test(
+        "A value field's label, and its digits beside the currency's symbol, show whole, with its error, inside it",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func formFieldValue(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { label in
+            FormField(
+                label,
+                value: .constant(2_225_000),
+                format: .currency(code: "INR"),
+                help: Text(verbatim: sample.label)
+            )
+        }
+        try ComponentScripts.expectInside(
+            FormField(
+                Text(verbatim: sample.label),
+                value: .constant(2_225_000),
+                format: .currency(code: "INR"),
+                error: ValidationMessage(sample.name, reason: .tooShort),
+                isRequired: true
+            ),
+            textSize: textSize,
+            width: ComponentScripts.narrowWidth
+        )
+    }
+
+    @Test(
         "A feature row's title, beside its icon or under it at large sizes, shows whole and draws over neither",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )

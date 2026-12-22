@@ -15,6 +15,7 @@ import SwiftUI
 /// FormField("Password", text: $password, isSecure: true)
 /// FormField("About me", text: $about, limit: 500, axis: .vertical)
 /// FormField("Reason", selection: $reason, options: reasons, placeholder: "Select a reason", isRequired: true)
+/// FormField("Asking price", value: $price, format: .currency(code: "INR"), isRequired: true)
 /// ```
 ///
 /// The label sits above the input, in the label role, with a mark after it when the field is required; the input is
@@ -25,7 +26,9 @@ import SwiftUI
 /// button that shows and hides what's typed, keeping the input's focus and the keyboard as it does. A field on the
 /// vertical axis grows from three lines as the words do. A field given options in place of text chooses one from the
 /// system's menu, in a button the shape of a field, which shows the choice, or the app's placeholder in the secondary
-/// role until one is chosen. The roles and space come from the ``FormFieldTokens``.
+/// role until one is chosen. A field given a value in place of text takes digits on the number pad, with the
+/// currency's symbol, the percent sign or the unit beside them, and writes the number as the locale does once the
+/// person leaves it. The roles and space come from the ``FormFieldTokens``.
 ///
 /// VoiceOver reads the input by its label, with "required" after it when it is, its value as the system reads it, and
 /// the error as its hint; then the error or help, and the counter as "38 characters left" or "2 characters over the
@@ -35,12 +38,14 @@ import SwiftUI
 /// message made again isn't heard again. The show and hide button is the kit's ``IconButton``, named "Show password" or
 /// "Hide password". To move on with Return, give each field `.focused(_:equals:)` and `.onSubmit(_:)`, as you would a
 /// text field. A menu field reads as one button: its label, "required" where it is, then the choice or the placeholder,
-/// and the error after.
+/// and the error after. A value field reads its label and the unit's name, "Asking price, Indian rupees", then
+/// "required" where it is.
 ///
 /// It writes to the log under "ui.form-field": at debug as it gains and loses focus, as it turns valid again and as it
 /// comes back within its limit; at warning as an error appears or its reason changes, with the reason, and as it goes
 /// over its limit or shows up over it; at info each tap on show or hide, and each option a person chooses from a menu,
-/// by its place. Never the label, what's typed, its length, an option or the error's words.
+/// by its place; at debug as a value field drops what it can't take. Never the label, what's typed, its length,
+/// what's dropped, the value, an option or the error's words.
 ///
 /// Don't use it for a phone number, which takes a ``PhoneField``, or for a search, which takes a search field. Don't
 /// put the help in the prompt: the prompt goes as soon as someone types. For an input that isn't typed, such as chips
@@ -51,7 +56,7 @@ import SwiftUI
 ///   the label in a text role, the error in ``CaptionLabelStyle`` with an ``Icon``, the help in a text role, and a
 ///   counter.
 /// - Used by: ``ReportForm``'s details, ``AddressForm``'s typed parts and region, ``ReviewComposer``'s title and
-///   words, and an app's sign-up, profile, address and report forms.
+///   words, ``BidPanel``'s amount, and an app's sign-up, profile, address, report and posting forms.
 public struct FormField: View {
     private let label: Text
     private let text: Binding<String>
@@ -62,7 +67,7 @@ public struct FormField: View {
     private let isRequired: Bool
     private let isSecure: Bool
     private let axis: Axis
-    private let menu: FormFieldMenu?
+    private let entry: FormFieldEntry
 
     /// Creates a form field labelled by a localized string from the app's main bundle.
     public init(
@@ -175,11 +180,11 @@ public struct FormField: View {
             isRequired: isRequired,
             isSecure: isSecure,
             axis: axis,
-            menu: nil
+            entry: .typed
         )
     }
 
-    /// Creates a form field that takes what's typed into `text`, or, given a `menu`, chooses from it.
+    /// Creates a form field that draws `entry`: what's typed into `text`, a choice from a menu, or a number.
     init(
         _ label: Text,
         text: Binding<String>,
@@ -190,7 +195,7 @@ public struct FormField: View {
         isRequired: Bool,
         isSecure: Bool,
         axis: Axis,
-        menu: FormFieldMenu?
+        entry: FormFieldEntry
     ) {
         self.label = label
         self.text = text
@@ -201,7 +206,7 @@ public struct FormField: View {
         self.isRequired = isRequired
         self.isSecure = isSecure
         self.axis = axis
-        self.menu = menu
+        self.entry = entry
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -222,10 +227,20 @@ public struct FormField: View {
             count: count,
             limit: limit
         ) {
-            if let menu {
-                FormFieldMenuButton(menu: menu, label: label, isRequired: isRequired, error: error)
-            } else {
+            switch entry {
+            case .typed:
                 textInput(isFocused: focus != nil, isInvalid: isInvalid)
+            case .menu(let menu):
+                FormFieldMenuButton(menu: menu, label: label, isRequired: isRequired, error: error)
+            case .number(let number):
+                FormFieldNumberInput(
+                    number: number,
+                    label: label,
+                    prompt: prompt,
+                    isRequired: isRequired,
+                    error: error,
+                    focus: $focus
+                )
             }
         }
         .onChange(of: focus != nil) { _, isFocused in
@@ -297,6 +312,16 @@ public struct FormField: View {
                     : .hidden
             )
     }
+}
+
+/// Which input a form field draws.
+enum FormFieldEntry {
+    /// Typed words: one line, several, or secure.
+    case typed
+    /// A choice from the system's menu.
+    case menu(FormFieldMenu)
+    /// A number typed on the number pad.
+    case number(FormFieldNumber)
 }
 
 #Preview("Form field") {

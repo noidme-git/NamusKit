@@ -64,7 +64,7 @@ extension FormField {
             isRequired: isRequired,
             isSecure: false,
             axis: .horizontal,
-            menu: FormFieldMenu(selection: selection, options: options, placeholder: placeholder)
+            entry: .menu(FormFieldMenu(selection: selection, options: options, placeholder: placeholder))
         )
     }
 }

@@ -84,6 +84,21 @@ struct BidPanelTests {
         #expect(!can(Self.rupees(13_000), at: Self.now.addingTimeInterval(4 * 3_600)), "after its end")
         #expect(!can(Self.rupees(13_000), Self.state(isClosed: true)), "closed by the app's server")
         #expect(can(Self.rupees(1), Self.state(minimum: nil)), "any bid where the app gives no least one")
+        // A least next bid that came through a Double, 0.1 + 0.2, is the 0.3 typed, as every price compares.
+        let drifted = AuctionState(
+            currentBid: nil,
+            bidCount: 0,
+            endDate: Self.now.addingTimeInterval(3_600),
+            minimumNextBid: Price(amount: Decimal(0.1 + 0.2), currencyCode: "INR")
+        )
+        #expect(can(Self.rupees(Decimal(string: "0.3")!), drifted), "the least next bid, settled")
+    }
+
+    @Test("The field's prompt is the least next bid in digits alone, the currency's symbol beside them")
+    func prompt() {
+        #expect(Look.promptText(Self.rupees(2_000)).words(in: Locale(identifier: "en_IN")) == "2,000")
+        #expect(Look.promptText(Self.rupees(Decimal(string: "12499.5")!)).words(in: Locale(identifier: "en_IN"))
+            == "12,499.50")
     }
 
     @Test("The money a bid is typed in is the bid's, else the least next bid's, the highest bid's, or a suggestion's")
@@ -219,14 +234,20 @@ struct BidPanelTests {
 
     @Test("While it's open, it offers the suggested bids and the field; once it ends, neither")
     func openAndEnded() {
-        // The field, read by its label: the chooser's group reads as the action bar's does, so it can't tell them.
-        let field = FormFieldLook.inputAccessibility(label: Self.words.maximumBid, isRequired: false, error: nil)
-        let open = AppliedAccessibilityReading.values(in: Self.face())
-        #expect(open.contains(field))
-        let ended = AppliedAccessibilityReading.values(in: Self.face(at: Self.now.addingTimeInterval(4 * 3_600)))
-        #expect(!ended.contains(field))
-        let won = AppliedAccessibilityReading.values(in: Self.face(Self.state(isClosed: true, standing: .won)))
-        #expect(!won.contains(field))
+        // The field, read by its label and the currency's name: the chooser's group reads as the action bar's does,
+        // so it can't tell them.
+        let field = FormFieldLook.inputAccessibility(
+            label: Self.words.maximumBid,
+            isRequired: false,
+            error: nil,
+            unit: Text(verbatim: "Indian rupees")
+        )
+        func reading(_ face: some View) -> [ViewAccessibility] {
+            AppliedAccessibilityReading.values(in: face.environment(\.locale, Locale(identifier: "en_IN")))
+        }
+        #expect(reading(Self.face()).contains(field))
+        #expect(!reading(Self.face(at: Self.now.addingTimeInterval(4 * 3_600))).contains(field))
+        #expect(!reading(Self.face(Self.state(isClosed: true, standing: .won))).contains(field))
     }
 
     @Test("Ended, it's still the action bar, its summary alone in the bar's chrome")

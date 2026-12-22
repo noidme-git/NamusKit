@@ -40,8 +40,8 @@ import SwiftUI
 /// framed already.
 ///
 /// - Made of: a form field's label and footer, around the app's input or a form field's own.
-/// - Used by: ``FormField``, ``AddressForm``'s phone number, ``ReviewComposer``'s rating and photos, ``BidPanel``'s
-///   amount, and an app's forms.
+/// - Used by: ``FormField``, ``AddressForm``'s phone number, ``ReviewComposer``'s rating and photos, and an app's
+///   forms.
 public struct LabelledInput<Input: View>: View {
     /// How VoiceOver finds the input's name.
     public enum Naming: Sendable, Hashable {

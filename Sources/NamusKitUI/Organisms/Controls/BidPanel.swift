@@ -44,7 +44,8 @@ import SwiftUI
 /// has closed or decided it.
 ///
 /// While it's open, the app's suggested bids are chips, and choosing one makes it the bid; the field under them takes
-/// the most the person will pay, typed in the auction's money, with the least next bid as its prompt. Place bid stays
+/// the most the person will pay, typed in the auction's money, its symbol beside the digits, with the least next bid
+/// as its prompt. Place bid stays
 /// disabled until there's a bid of at least the least next bid, and asks first, with the amount as the question, the
 /// app's words under it where it gives some, the app's words to place, and Cancel; the question goes if the auction
 /// ends while it shows. While the app's `placeBid` runs, the button shows a spinner and waits, and VoiceOver announces
@@ -59,7 +60,8 @@ import SwiftUI
 /// - Interactions: choose a suggested bid or type one, place it, confirm or cancel.
 ///
 /// VoiceOver reads its parts one by one, before the button: the highest bid, the count, the standing, the reserve and
-/// the time left, then the chips as toggles in a group named by the field's label, then the field by that label. As
+/// the time left, then the chips as toggles in a group named by the field's label, then the field by that label and
+/// the currency's name. As
 /// the standing or the reserve changes, VoiceOver says the app's words for it; as the time runs low and runs out, the
 /// countdown says so once each, never each minute. Everything wraps, and starts at the leading edge, so it mirrors in
 /// right-to-left languages.
@@ -68,14 +70,14 @@ import SwiftUI
 /// confirmed, the confirmation cancelled, and the bid placed; at debug the standing and the reserve as they appear and
 /// as they change; at warning a bid the app refused, with the kind of problem; at error a `placeBid` that threw, with
 /// the error's summary. Each placing writes one of placed, refused and failed. Never an amount, a bid or any of the
-/// app's words. Its parts write their own: the action bar its taps and spinner, the chips their choices, the countdown
-/// its phases.
+/// app's words. Its parts write their own: the action bar its taps and spinner, the chips their choices, the field its
+/// focus and validity, and the countdown its phases.
 ///
 /// Don't use it for a fixed price: that's an ``ActionBar`` with a ``PriceLabel``.
 ///
 /// - Made of: an ``ActionBar`` whose summary holds a ``PriceText``, a ``CountText``, a ``Badge``, the reserve in a text
-///   role, a ``Countdown``, a ``ChipGroup`` of the suggested bids and a text field on the `fieldSurface(isFocused:
-///   isInvalid:)`, with a form field's label and error, and a confirmation dialog.
+///   role, a ``Countdown``, a ``ChipGroup`` of the suggested bids and a ``FormField`` for the amount, and a
+///   confirmation dialog.
 /// - Used by: an app's auction screens.
 public struct BidPanel: View {
     private let state: AuctionState
@@ -137,7 +139,6 @@ struct BidPanelFace: View {
     @Environment(\.locale) private var locale
     @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
-    @FocusState private var isFieldFocused: Bool
     /// The bid the confirmation asks about; nil while it doesn't show.
     @State private var confirming: Price?
     /// The app's `placeBid` placing the bid confirmed, or ended and not yet told; nil while none is.
@@ -313,32 +314,16 @@ struct BidPanelFace: View {
                 state: state,
                 suggestions: suggestedBids
             ) {
-                LabelledInput(words.maximumBid, error: problem) {
-                    TextField(
-                        value: BidPanelLook.amount(of: bid, currencyCode: currencyCode),
-                        format: .currency(code: currencyCode),
-                        prompt: state.minimumNextBid.map(BidPanelLook.amountText)
-                    ) {
-                        words.maximumBid
-                    }
-                    .amountKeyboard()
-                    .focused($isFieldFocused)
-                    .fieldSurface(isFocused: isFieldFocused, isInvalid: problem != nil)
-                }
+                FormField(
+                    words.maximumBid,
+                    value: BidPanelLook.amount(of: bid, currencyCode: currencyCode),
+                    format: .currency(code: currencyCode),
+                    prompt: state.minimumNextBid.map(BidPanelLook.promptText),
+                    error: problem
+                )
             }
         }
         .viewAccessibility(BidPanelLook.chooserAccessibility)
-    }
-}
-
-private extension View {
-    /// The keyboard for an amount of money on iOS, with a decimal point; the Mac has one keyboard.
-    func amountKeyboard() -> some View {
-        #if os(iOS)
-        keyboardType(.decimalPad)
-        #else
-        self
-        #endif
     }
 }
 
