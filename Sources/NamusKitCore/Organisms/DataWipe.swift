@@ -48,8 +48,12 @@ public actor DataWipe {
     ///
     /// A step must be safe to run again: a resumed wipe runs again the steps that hadn't finished, and every new wipe
     /// runs them all.
-    public struct Step: Identifiable, Sendable {
-        /// A name for the step, unique among a wipe's steps, such as "messages". Reports and the journal use it.
+    public struct Step: Registry.Unreplaceable {
+        /// A name for the step, such as "messages", that reports and the journal use.
+        ///
+        /// Steps may share one, as two stores of one kit do when the kit names its step: a ``Registry`` keeps them
+        /// both, each runs, the report names it once for each, and while either hasn't finished, a resumed wipe runs
+        /// both again.
         public let id: String
         /// When the step runs, relative to the others.
         public let phase: Phase
@@ -61,7 +65,7 @@ public actor DataWipe {
         /// Creates a step.
         ///
         /// - Parameters:
-        ///   - id: A name for the step, unique among a wipe's steps, such as "messages".
+        ///   - id: A name for the step, such as "messages", that reports and the journal use.
         ///   - phase: When the step runs; ``Phase/erase`` by default.
         ///   - timeLimit: How long the wipe waits for the step before cancelling it and going on, or nil, the default,
         ///     to wait until it returns. Give one to a step that waits on something that may not answer, such as
