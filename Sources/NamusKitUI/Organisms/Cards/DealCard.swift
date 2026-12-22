@@ -26,7 +26,8 @@ import SwiftUI
 /// The card shows the deal's phase at each moment, from the app's own start, end and stock, and draws again as it
 /// changes, at the start and at the end:
 ///
-/// - Before its start, the app's words for the wait, such as "Starts in", and the time to the start.
+/// - Before its start, the app's words for the wait, such as "Starts in", and the time to the start, which never
+///   warns: nothing is ending.
 /// - While it's live, the time to its end, as a ``Countdown`` counts it, warning in the last hour.
 /// - While few are left, the same, with how many are left, as the app's stock says: "Only 3 left".
 /// - Once nothing is left, "Out of stock", or "Not available here", and no time: there's nothing to hurry for.
@@ -42,13 +43,16 @@ import SwiftUI
 ///
 /// VoiceOver reads the card as one button, its words in the order shown: the name, the price, the time with its own
 /// label ("Time left", or the app's words before the start) and the share claimed, as a whole percentage; its photo is
-/// left out, as the name says what it is. As the time runs low and as it runs out, VoiceOver says so once each, "Ending
-/// soon" and "Ended", while the card shows; never each minute. Everything wraps at every text size and starts at the
-/// leading edge, so it mirrors in right-to-left languages.
+/// left out, as the name says what it is. The time is read when VoiceOver reaches the card, and the card never
+/// announces it: the deals in a grid often end together, and each saying so would talk over the others. Everything
+/// wraps at every text size and starts at the leading edge, so it mirrors in right-to-left languages.
 ///
 /// It writes to the log under "ui.deal-card": at info a person opening it, with the product's identifier redacted; at
 /// debug its phase as it appears and as it changes. Never the product's name, its price, the time or the share. Its
 /// countdown writes its own phases, and its photo its loads.
+///
+/// Its photo takes a product photo's shape from the theme, ``ProductCardTokens/imageAspectRatio``, as a
+/// ``ProductCard`` in a grid does, so the two look alike side by side.
 ///
 /// Don't use it for a product that isn't on a time-limited deal: that's a ``ProductCard``. Don't give it an end the app
 /// doesn't hold to.
@@ -178,10 +182,11 @@ struct DealCardFace: View {
         }
     }
 
-    /// The photo, square, across the card's top; the theme's placeholder where there's none or it fails.
+    /// The photo across the card's top, in the shape a product card's tokens give a product's photo; the theme's
+    /// placeholder where there's none or it fails.
     private var photo: some View {
         Color.clear
-            .aspectRatio(1, contentMode: .fit)
+            .aspectRatio(ProductCardMetrics.imageAspectRatio(theme.components.productCard), contentMode: .fit)
             .overlay {
                 LoadedImage(product.image, failure: .placeholder)
             }
@@ -228,13 +233,14 @@ struct DealCardFace: View {
                     opening.label
                         .textRole(.secondary)
                         .viewAccessibility(.hidden)
-                    // Past the start the card is live and shows the time to the end, so this never shows its end.
-                    CountdownText(until: opening.date, endedText: Text(verbatim: ""))
+                    // Past the start the card is live and shows the time to the end, so this never shows its end;
+                    // and nothing ends at the start, so it never warns.
+                    CountdownText(until: opening.date, endedText: Text(verbatim: ""), warningBelow: .zero)
                         .viewAccessibility(DealCardLook.startAccessibility(opening.label))
                 }
             }
         case .toEnd:
-            Countdown(until: ends, endedText: endedText)
+            Countdown(until: ends, endedText: endedText, warningBelow: .seconds(3_600), announces: false)
         case nil:
             EmptyView()
         }

@@ -33,6 +33,7 @@ public struct Countdown: View {
     private let end: Date
     private let warning: TimeInterval
     private let endedText: Text
+    private let announces: Bool
 
     /// Creates a countdown.
     ///
@@ -41,15 +42,22 @@ public struct Countdown: View {
     ///   - endedText: What shows once it has run out, in the app's words, such as "Deal ended".
     ///   - warningBelow: How much time left turns it the warning's colour: an hour by default; zero never warns.
     public init(until end: Date, endedText: Text, warningBelow: Duration = .seconds(3_600)) {
+        self.init(until: end, endedText: endedText, warningBelow: warningBelow, announces: true)
+    }
+
+    /// Creates a countdown that says its phases only where it `announces`: a kit view drawn many times on one screen,
+    /// such as a card in a grid whose deals end together, keeps it quiet, and VoiceOver reads its time on focus.
+    init(until end: Date, endedText: Text, warningBelow: Duration, announces: Bool) {
         self.end = end
         warning = TokenSafety.seconds(warningBelow)
         self.endedText = endedText
+        self.announces = announces
     }
 
     /// The countdown.
     public var body: some View {
         TimelineView(CountdownSchedule(end: end, step: .minute, warning: warning)) { context in
-            CountdownLine(now: context.date, end: end, warning: warning, endedText: endedText)
+            CountdownLine(now: context.date, end: end, warning: warning, endedText: endedText, announces: announces)
         }
     }
 }
@@ -61,6 +69,8 @@ struct CountdownLine: View {
     let end: Date
     let warning: TimeInterval
     let endedText: Text
+    /// Whether VoiceOver hears its phase change, as ``Countdown`` says; its time is read on focus either way.
+    var announces = true
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
@@ -76,6 +86,7 @@ struct CountdownLine: View {
         }
         .textMarkRoom(.vertical)
         .onChange(of: phase) { _, phase in
+            guard announces else { return }
             CountdownLook.announce(phase, in: locale, announcer: announcer, events: CountdownEvents(log: log))
         }
     }

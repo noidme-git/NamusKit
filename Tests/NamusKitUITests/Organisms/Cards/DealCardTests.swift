@@ -70,7 +70,7 @@ struct DealCardTests {
         #expect(Look.countdown(in: .upcoming) == .toStart)
         #expect(Look.countdown(in: .live) == .toEnd)
         #expect(Look.countdown(in: .almostGone) == .toEnd)
-        #expect(Look.countdown(in: .ended) == .toEnd, "which says the kit's Ended")
+        #expect(Look.countdown(in: .ended) == .toEnd, "which shows the app's words for the end")
         #expect(Look.countdown(in: .soldOut) == nil, "nothing to hurry for")
         #expect(!Look.showsClaim(in: .upcoming))
         #expect(DealCardPhase.allCases.filter { $0 != .upcoming }.allSatisfy(Look.showsClaim(in:)))
@@ -130,12 +130,28 @@ struct DealCardTests {
     }
 
     @Test("Before its start, the time to it is read by the app's words for the wait, never as time left")
-    func upcomingReadsTheAppsWords() {
+    func upcomingReadsTheAppsWords() throws {
         let upcoming = AppliedAccessibilityReading.values(in: Self.face(opening: Self.opening))
-        #expect(upcoming.contains(Look.startAccessibility(Text(verbatim: "Starts in"))))
-        #expect(!upcoming.contains { $0.label.words?.english == "Ended" }, "it never shows an end it hasn't reached")
+        // Read inner views first: the countdown's own name, "Time left", comes before the words around it that
+        // replace it, so every one of them must sit inside the app's words for the wait.
+        let named = try #require(upcoming.firstIndex(of: Look.startAccessibility(Text(verbatim: "Starts in"))))
+        let timesLeft = upcoming.indices.filter { upcoming[$0].label.words?.english == "Time left" }
+        #expect(!timesLeft.isEmpty && timesLeft.allSatisfy { $0 < named }, "the app's words name the time")
         #expect(Look.shownShare(0.629) == 0.62, "a share is rounded down")
         #expect(Look.shownShare(1.4) == 1 && Look.shownShare(-1) == 0 && Look.shownShare(.nan) == 0)
+    }
+
+    @Test("Its photo takes a product photo's shape from the theme, as a product card's does")
+    func photoShape() throws {
+        func drawn(_ tokens: ProductCardTokens) throws -> Pixels {
+            // Sold out, so no countdown moves between the two drawings.
+            let card = Self.face(stock: .outOfStock).componentTokens(\.productCard, tokens)
+            return try ComponentDirection.draw(card, in: .solid, direction: .leftToRight)
+        }
+        let square = try drawn(ProductCardTokens())
+        let tall = try drawn(ProductCardTokens(imageAspectRatio: 0.5))
+        // 220 points wide: a photo twice as tall as it's wide adds 220 points, 440 pixels at twice the scale.
+        #expect(abs(tall.height - square.height - 440) <= 2)
     }
 
     @Test("A sponsored deal is always labelled")
