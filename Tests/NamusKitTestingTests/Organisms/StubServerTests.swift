@@ -163,6 +163,15 @@ import Testing
         #expect(followed.value(forHTTPHeaderField: "Content-Length") == nil)
     }
 
+    /// Nothing really sleeps: without a clock of the test's, a delayed answer comes at once, however long its delay.
+    @Test func aDelayedResponseFromAServerWithoutAClockComesAtOnce() async throws {
+        let server = StubServer(responses: [StubResponse.text("late").delayed(by: .seconds(3_600))])
+
+        let (data, _) = try await server.makeSession().data(from: server.baseURL)
+
+        #expect(String(bytes: data, encoding: .utf8) == "late")
+    }
+
     @Test func aDelayedResponseComesOnlyWhenTheClockReachesIt() async throws {
         let clock = ManualClock()
         let server = StubServer(responses: [StubResponse.text("late").delayed(by: .seconds(3))], clock: clock)

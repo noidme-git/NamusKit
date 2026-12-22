@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitAPI
 import NamusKitCore
+import NamusKitCoreTesting
 import Synchronization
 
 /// A fake HTTP server inside the test process: it answers with the responses a test queues, records every request,
@@ -41,12 +42,12 @@ public final class StubServer: Sendable {
     /// - Parameters:
     ///   - responses: The answers to the first requests, in order.
     ///   - clock: The clock that times ``StubResponse/delay``: a `ManualClock` lets the test decide when a delayed
-    ///     answer comes.
+    ///     answer comes. By default an `ImmediateClock`, so nothing really sleeps and a delayed answer comes at once.
     ///   - fallback: The answer to each request once the queued responses run out, such as one picked by the
     ///     request's path; 404 (Not Found) by default.
     public init(
         responses: [StubResponse] = [],
-        clock: some Clock<Duration> = ContinuousClock(),
+        clock: some Clock<Duration> = ImmediateClock(),
         fallback: @escaping @Sendable (RecordedRequest) -> StubResponse = { _ in .status(404) }
     ) {
         host = "\(UUID().uuidString.lowercased()).test"
