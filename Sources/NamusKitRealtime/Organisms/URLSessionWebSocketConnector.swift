@@ -59,11 +59,9 @@ public struct URLSessionWebSocketConnector: WebSocketConnector {
             log.debug("The route can't carry a socket now: \(error)")
             throw .routeUnavailable
         }
-        let socket = URLSessionWebSocket(
-            task: session.webSocketTask(with: request),
-            maximumMessageSize: maximumMessageSize,
-            log: log
-        )
+        let task = session.webSocketTask(with: request)
+        task.maximumMessageSize = maximumMessageSize
+        let socket = URLSessionWebSocket(task: task, log: log)
         try await socket.open()
         return socket
     }
@@ -74,9 +72,9 @@ public struct URLSessionWebSocketConnector: WebSocketConnector {
     }
 }
 
-/// A socket on a `URLSessionWebSocketTask`.
+/// A socket on a `URLSessionWebSocketTask`, or in tests on a scripted ``SocketTask``.
 final class URLSessionWebSocket: WebSocket {
-    private let task: URLSessionWebSocketTask
+    private let task: any SocketTask
     /// Whether this side closed the socket, so that what fails after is a cancellation, not a failure.
     private let isClosed = Mutex(false)
     /// Keeps a message the task received for a receive that was cancelled meanwhile, for the next one.
@@ -87,8 +85,7 @@ final class URLSessionWebSocket: WebSocket {
     ///
     /// - Parameter log: Where the socket logs, under the connector's category, "realtime.connector": the redirects
     ///   it doesn't follow, and its closing.
-    init(task: URLSessionWebSocketTask, maximumMessageSize: Int, log: Log = .disabled) {
-        task.maximumMessageSize = maximumMessageSize
+    init(task: some SocketTask, log: Log = .disabled) {
         self.task = task
         var log = log
         log.category = "realtime.connector"
@@ -110,12 +107,11 @@ final class URLSessionWebSocket: WebSocket {
     /// back, whichever is first.
     func open() async throws(RealtimeError) {
         let opening = CompletionSlot<Void>()
-        task.delegate = OpeningDelegate(
+        task.start(
             opened: { opening.resolve(.success(())) },
             failed: { [self] error in opening.resolve(.failure(failure(from: error))) },
             log: log
         )
-        task.resume()
         task.sendPing { [self] error in
             opening.resolve(error.map { .failure(failure(from: $0)) } ?? .success(()))
         }
@@ -174,7 +170,7 @@ final class URLSessionWebSocket: WebSocket {
 
     /// What a failed call on `task` means: the status that refused the handshake, the code the server closed with, or
     /// the transfer error.
-    private static func failure(from error: any Error, on task: URLSessionWebSocketTask) -> RealtimeError {
+    private static func failure(from error: any Error, on task: any SocketTask) -> RealtimeError {
         if let response = task.response as? HTTPURLResponse, response.statusCode != 101 {
             return .handshakeRejected(
                 statusCode: response.statusCode,
@@ -189,8 +185,16 @@ final class URLSessionWebSocket: WebSocket {
     }
 }
 
+extension URLSessionWebSocketTask: SocketTask {
+    /// Hears from the task through a delegate that follows no redirect, and resumes it.
+    func start(opened: @escaping @Sendable () -> Void, failed: @escaping @Sendable (any Error) -> Void, log: Log) {
+        delegate = OpeningDelegate(opened: opened, failed: failed, log: log)
+        resume()
+    }
+}
+
 /// Hears from a socket's task while it opens, and keeps it from following redirects.
-private final class OpeningDelegate: NSObject, URLSessionWebSocketDelegate, Sendable {
+final class OpeningDelegate: NSObject, URLSessionWebSocketDelegate, Sendable {
     private let opened: @Sendable () -> Void
     private let failed: @Sendable (any Error) -> Void
     private let log: Log

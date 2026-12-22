@@ -230,11 +230,7 @@ extension LogCoverageTests {
         await #expect(throws: RealtimeError.routeUnavailable) { _ = try await unready.connect(socketRequest) }
         let session = URLSession(configuration: .ephemeral)
         defer { session.invalidateAndCancel() }
-        let socket = URLSessionWebSocket(
-            task: session.webSocketTask(with: socketRequest),
-            maximumMessageSize: 1,
-            log: log
-        )
+        let socket = URLSessionWebSocket(task: session.webSocketTask(with: socketRequest), log: log)
         socket.close()
         socket.close()
 
