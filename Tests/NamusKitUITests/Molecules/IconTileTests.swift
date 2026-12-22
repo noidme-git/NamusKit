@@ -76,13 +76,38 @@ struct IconTileTests {
     @Test("On a colour the app chose the glyph is white where white reads, and the palette's dark text where not")
     func glyphOnAppColor() {
         let dark = Theme.solid.palette(for: .light).primaryText
-        #expect(GlyphOnAppColor.glyph(on: 0x1E3A8A, darkText: dark) == .white)
-        #expect(GlyphOnAppColor.glyph(on: 0xFFD60A, darkText: dark) == dark)
-        for fill: SRGBColor in [0x1E3A8A, 0xFFD60A, 0xFF3B30, 0x34C759, 0xFF9500, 0xFFFFFF, 0x000000, 0x6B4FD8] {
-            let glyph = GlyphOnAppColor.glyph(on: fill, darkText: dark)
+        let environment = EnvironmentValues()
+        #expect(Self.glyph(on: 0x1E3A8A, darkText: dark, in: environment) == .white)
+        #expect(Self.glyph(on: 0xFFD60A, darkText: dark, in: environment) == dark)
+        for fill in Self.appColors {
+            let glyph = Self.glyph(on: fill, darkText: dark, in: environment)
             #expect(ContrastRequirement.nonText.isMet(by: glyph.contrastRatio(with: fill)), "\(glyph) on \(fill)")
         }
-        let yellow = GlyphOnAppColor(fill: Color(SRGBColor(hex: 0xFFD60A)), darkText: dark)
-        #expect(SRGBColor(yellow.resolve(in: EnvironmentValues())) == dark)
+    }
+
+    /// White read 3.55:1 on the red an app chose, enough for a mark but under the 4.5:1 a mark takes with Increase
+    /// Contrast, where the palette's dark text reads 5.9:1; the glyph stayed white.
+    @Test("With Increase Contrast the glyph on a colour the app chose reads at 4.5:1, as every mark then does")
+    func glyphOnAppColorWithIncreasedContrast() {
+        let dark = Theme.solid.palette(for: Appearance(colorScheme: .light, contrast: .increased)).primaryText
+        var environment = EnvironmentValues()
+        #expect(Self.glyph(on: 0xFF3B30, darkText: dark, in: environment) == .white, "a mark at 3:1 otherwise")
+        environment.forcedAccessibility = .increasesContrast
+        #expect(Self.glyph(on: 0xFF3B30, darkText: dark, in: environment) == dark)
+        for fill in Self.appColors {
+            let glyph = Self.glyph(on: fill, darkText: dark, in: environment)
+            let readable = max(SRGBColor.white.contrastRatio(with: fill), dark.contrastRatio(with: fill))
+            #expect(glyph.contrastRatio(with: fill) >= min(readable, 4.5), "\(glyph) on \(fill)")
+        }
+    }
+
+    /// Colours an app might choose: strong, light, and the two extremes.
+    static let appColors: [SRGBColor] = [
+        0x1E3A8A, 0xFFD60A, 0xFF3B30, 0x34C759, 0xFF9500, 0xFFFFFF, 0x000000, 0x6B4FD8
+    ]
+
+    /// The glyph a tile draws on `fill`, a colour the app chose, with `darkText`, where it's drawn in `environment`.
+    static func glyph(on fill: SRGBColor, darkText: SRGBColor, in environment: EnvironmentValues) -> SRGBColor {
+        SRGBColor(GlyphOnAppColor(fill: Color(fill), darkText: darkText).resolve(in: environment))
     }
 }

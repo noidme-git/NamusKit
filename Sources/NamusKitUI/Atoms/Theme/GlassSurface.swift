@@ -112,7 +112,7 @@ extension GlassSurface {
     /// The tint of clear glass from a tone's `fill`: the fill itself if white reads on it, else the fill deepened in
     /// its own hue until white does. Content on clear glass is white, and the tint may show at full strength.
     static func clearTint(from fill: SRGBColor, in appearance: Appearance) -> SRGBColor {
-        let requirement: ContrastRequirement = appearance.isIncreasedContrast ? .enhancedText : .text
+        let requirement = ContrastRequirement.text(in: appearance)
         return fill.adjusted(toReach: requirement.minimumRatio + PaletteGenerator.margin, against: [.white])
     }
 }

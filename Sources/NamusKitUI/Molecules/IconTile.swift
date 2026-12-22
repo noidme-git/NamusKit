@@ -71,9 +71,9 @@ public struct IconTile: View {
     /// Creates a tile of `icon`'s glyph on `shape` filled with a colour the app chose, such as one colour for each kind
     /// of setting.
     ///
-    /// The glyph is white where white reads on the colour as a mark, at 3:1, as on most strong colours, and the
-    /// palette's dark text where it doesn't, as on yellow, so it shows on whatever colour the app picks. A tone's fill,
-    /// which the theme checks in every appearance, is the safer choice where one fits.
+    /// The glyph is white where white reads on the colour as a mark, at 3:1, or 4.5:1 with Increase Contrast, as on
+    /// most strong colours, and the palette's dark text where it doesn't, as on yellow, so it shows on whatever colour
+    /// the app picks. A tone's fill, which the theme checks in every appearance, is the safer choice where one fits.
     ///
     /// - Parameters:
     ///   - icon: The icon whose glyph, text style and name the tile takes.

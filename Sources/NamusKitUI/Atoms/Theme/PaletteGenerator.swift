@@ -26,8 +26,8 @@ enum PaletteGenerator {
     static func palette(for brand: Brand, in appearance: Appearance) -> Palette<SRGBColor> {
         let isDark = appearance.isDark
         let isIncreased = appearance.isIncreasedContrast
-        let text = (isIncreased ? ContrastRequirement.enhancedText : .text).minimumRatio + margin
-        let nonText = (isIncreased ? ContrastRequirement.enhancedLargeText : .nonText).minimumRatio + margin
+        let text = ContrastRequirement.text(in: appearance).minimumRatio + margin
+        let nonText = ContrastRequirement.nonText(in: appearance).minimumRatio + margin
         let wash = brand.tintsSurfaces ? HueWash(OKLCH(brand.accent)) : .neutral
         let surfaces = brand.tintsSurfaces
             ? Surfaces.tinted(wash, isDark: isDark, increasedContrast: isIncreased)

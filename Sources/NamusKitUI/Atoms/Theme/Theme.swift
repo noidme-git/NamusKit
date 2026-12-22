@@ -331,7 +331,7 @@ public struct Theme: Sendable, Equatable {
     /// The contrast text reads at in `appearance`: AAA (7:1) with Increase Contrast, or where the theme's palettes
     /// are made for it, as the high-contrast family's are; else AA (4.5:1).
     func textContrast(in appearance: Appearance) -> ContrastRequirement {
-        appearance.isIncreasedContrast ? .enhancedText : textContrast
+        max(ContrastRequirement.text(in: appearance), textContrast)
     }
 
     /// A person's colours for `hue`, in whole degrees from 0 to 359, in every appearance, the foreground reading at
