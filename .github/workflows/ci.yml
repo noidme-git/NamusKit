@@ -66,3 +66,37 @@ jobs:
         run: NAMUSKIT_RELEASE_GATE=1 swift test --skip-build
       - name: Test the namus tool
         run: swift test --package-path Tools/namus
+
+  ios:
+    name: iOS
+    # The same image and Xcode as the mac job, and the release gate's simulator: the first iPhone on the newest iOS.
+    runs-on: xcode-27
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Choose the Xcode
+        run: python3 -I -B Tools/ci/xcode.py >> "$GITHUB_ENV"
+      - name: Choose the simulator
+        run: |
+          destination=$(python3 -I -B Tools/release-gate/simulator.py)
+          echo "IOS_DESTINATION=$destination" >> "$GITHUB_ENV"
+      - name: Show the Xcode, its Swift, the simulator and the free disk
+        run: |
+          xcodebuild -version
+          swift --version
+          echo "$IOS_DESTINATION"
+          df -h .
+      # A pull request is only built for testing; the suite runs on the simulator for main, each week and on demand.
+      - name: Build for testing
+        if: github.event_name == 'pull_request'
+        run: |
+          xcodebuild build-for-testing -quiet -scheme NamusKit-Package -destination "$IOS_DESTINATION" \
+            -derivedDataPath build/derived-data CODE_SIGNING_ALLOWED=NO
+      - name: Test, as the release gate does, on one simulator
+        if: github.event_name != 'pull_request'
+        run: |
+          TEST_RUNNER_NAMUSKIT_RELEASE_GATE=1 xcodebuild test -quiet -scheme NamusKit-Package \
+            -destination "$IOS_DESTINATION" -derivedDataPath build/derived-data -parallel-testing-enabled NO \
+            -maximum-concurrent-test-simulator-destinations 1 CODE_SIGNING_ALLOWED=NO

@@ -203,5 +203,50 @@ class MacJobTests(WorkflowTestCase):
         ])
 
 
+class IOSJobTests(WorkflowTestCase):
+    """The package is built for an iPhone simulator, and tested on one, on the same image and Xcode as on the Mac."""
+
+    def xcodebuild(self, action: str) -> tuple[str, str]:
+        """The condition of the one step that runs `xcodebuild <action>`, and that command."""
+        found = [
+            (value(step.get("if")), command)
+            for step in self.workflow.steps("ios")
+            for command in script(step)
+            if f"xcodebuild {action} " in command
+        ]
+        self.assertEqual(len(found), 1, action)
+        return found[0]
+
+    def test_it_runs_on_the_xcode_27_image_with_the_same_xcode_and_the_release_gates_simulator(self):
+        self.assertEqual(value(self.workflow.jobs["ios"].get("runs-on")), "xcode-27")
+        self.assertRunsInOrder("ios", [
+            'python3 -I -B Tools/ci/xcode.py >> "$GITHUB_ENV"',
+            "destination=$(python3 -I -B Tools/release-gate/simulator.py)",
+            'echo "IOS_DESTINATION=$destination" >> "$GITHUB_ENV"',
+            "xcodebuild -version",
+            "swift --version",
+            "df -h .",
+        ])
+
+    def test_a_pull_request_only_builds_for_testing(self):
+        condition, command = self.xcodebuild("build-for-testing")
+        self.assertEqual(condition, "github.event_name == 'pull_request'")
+        for part in ["-scheme NamusKit-Package", '-destination "$IOS_DESTINATION"', "CODE_SIGNING_ALLOWED=NO"]:
+            self.assertIn(part, command)
+
+    def test_main_the_schedule_and_a_manual_run_test_on_one_simulator_unsigned_as_the_release_gate_does(self):
+        condition, command = self.xcodebuild("test")
+        self.assertEqual(condition, "github.event_name != 'pull_request'")
+        self.assertTrue(command.startswith("TEST_RUNNER_NAMUSKIT_RELEASE_GATE=1 xcodebuild test "), command)
+        for part in [
+            "-scheme NamusKit-Package",
+            '-destination "$IOS_DESTINATION"',
+            "-parallel-testing-enabled NO",
+            "-maximum-concurrent-test-simulator-destinations 1",
+            "CODE_SIGNING_ALLOWED=NO",
+        ]:
+            self.assertIn(part, command)
+
+
 if __name__ == "__main__":
     unittest.main()
