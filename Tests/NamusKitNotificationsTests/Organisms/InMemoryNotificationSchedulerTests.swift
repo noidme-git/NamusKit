@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import NamusKitNotifications
 
-@Suite("The in-memory scheduler as a stand-in for the system")
+@Suite("The in-memory scheduler as a stand-in for the system", .timeLimit(.minutes(1)))
 struct InMemoryNotificationSchedulerTests {
     let date = TestDate()
 

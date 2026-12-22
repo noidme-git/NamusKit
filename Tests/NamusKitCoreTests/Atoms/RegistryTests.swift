@@ -44,6 +44,22 @@ struct RegistryTests {
         ])
     }
 
+    @Test func anEntryOfATypeNeverReplacedIsKeptAfterOneWithTheSameID() {
+        struct Job: Registry.Unreplaceable, Equatable {
+            let id: String
+            let owner: String
+        }
+        var registry = Registry()
+        registry.add(Job(id: "sync", owner: "first store"))
+        registry.add(Job(id: "upload", owner: "first store"))
+        registry.add(Job(id: "sync", owner: "second store"))
+        #expect(registry.entries(of: Job.self) == [
+            Job(id: "sync", owner: "first store"),
+            Job(id: "upload", owner: "first store"),
+            Job(id: "sync", owner: "second store")
+        ])
+    }
+
     @Test func theSameIDInAnotherTypeIsAnotherEntry() {
         struct Other: Identifiable, Sendable {
             let id: String

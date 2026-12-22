@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitSync
 
@@ -15,7 +16,7 @@ struct OutboxRedeliveryTests {
     // MARK: Redelivery
 
     @Test func anItemNoReceiptComesForIsSentOnceMoreAfterTheRedeliveryDelay() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport()
         let outbox = makeOutbox([server], policy: Self.threeDayServerPolicy, clock: clock)
         var updates = await outbox.updates().makeAsyncIterator()
@@ -52,7 +53,7 @@ struct OutboxRedeliveryTests {
     }
 
     @Test func aDeliveredItemIsntRedelivered() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport()
         let outbox = makeOutbox([server], policy: Self.threeDayServerPolicy, clock: clock)
         try await outbox.start()
@@ -68,7 +69,7 @@ struct OutboxRedeliveryTests {
     }
 
     @Test func aRefusedRedeliveryIsTriedAgainWithoutFailingTheItem() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport(outcomes: [.accepted, .refused])
         var policy = Self.threeDayServerPolicy
         policy.maximumAttempts = 1
@@ -93,7 +94,7 @@ struct OutboxRedeliveryTests {
     }
 
     @Test func aRedeliveryGoesOnlyByATransportThatKeepsItems() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let link = FakeTransport(keepsAcceptedItems: false)
         let server = FakeTransport()
         link.setReachable(false)
@@ -112,7 +113,7 @@ struct OutboxRedeliveryTests {
     }
 
     @Test func withoutARedeliveryDelayAnAcceptedItemWaitsForItsReceiptUntilItExpires() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport()
         var policy = Outbox.Policy.exact
         policy.lifetime = .seconds(5 * 86_400)
@@ -131,7 +132,7 @@ struct OutboxRedeliveryTests {
     // MARK: Fallback
 
     @Test func anItemADirectLinkTookFallsBackToAServerWithoutAReceipt() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let link = FakeTransport(keepsAcceptedItems: false)
         let server = FakeTransport()
         let outbox = makeOutbox([link, server], clock: clock)
@@ -159,7 +160,7 @@ struct OutboxRedeliveryTests {
     }
 
     @Test func aReceiptWithinTheFallbackDelayEndsTheFallback() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let link = FakeTransport(keepsAcceptedItems: false)
         let server = FakeTransport()
         let outbox = makeOutbox([link, server], clock: clock)
@@ -176,7 +177,7 @@ struct OutboxRedeliveryTests {
     }
 
     @Test func aFallbackWaitsForAServerThatCanCarryIt() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let link = FakeTransport(keepsAcceptedItems: false)
         let server = FakeTransport()
         server.setReachable(false)
@@ -199,7 +200,7 @@ struct OutboxRedeliveryTests {
     }
 
     @Test func withoutATransportThatKeepsItemsADirectLinksItemWaitsForItsReceipt() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let link = FakeTransport(keepsAcceptedItems: false)
         let outbox = makeOutbox([link], clock: clock)
         try await outbox.start()

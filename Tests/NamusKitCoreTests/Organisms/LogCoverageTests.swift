@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCoreTesting
 import Security
 import Testing
 @testable import NamusKitCore
@@ -15,6 +16,7 @@ import Testing
 ///   runner has one, and a test mustn't remove the runner's own defaults.
 /// - ``DiskFileStore``'s debug line for a protection class set after the write: only for a class the write options
 ///   don't name, which the Mac doesn't apply.
+@Suite(.timeLimit(.minutes(1)))
 struct LogCoverageTests {
     let sink = InMemoryLogSink()
     let redactor = Redactor(salt: testSalt)
@@ -68,8 +70,7 @@ struct LogCoverageTests {
             log: log
         )
         let running = Task { await wipe.run() }
-        var sleeps = clock.sleeps.makeAsyncIterator()
-        _ = await sleeps.next()
+        await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(2))
         _ = await running.value
         await held.open()

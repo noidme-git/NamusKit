@@ -2,6 +2,7 @@ import Foundation
 import NamusKitCore
 @testable import NamusKitNostr
 import NamusKitRealtime
+import NamusKitTesting
 import Testing
 
 /// What a pool logs: its relays, its publishes and its merged subscriptions.

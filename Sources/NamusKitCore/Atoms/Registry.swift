@@ -32,12 +32,13 @@ public struct Registry: Sendable {
     /// Adds an entry after the others of its type.
     ///
     /// An entry with the same type and ID is replaced where it is: a later registration overrides an earlier one
-    /// without changing the order.
+    /// without changing the order. An entry of an ``Unreplaceable`` type, such as a ``DataWipe/Step``, is added after
+    /// the others all the same, so both are kept.
     public mutating func add<Entry: Identifiable & Sendable>(_ entry: Entry) {
         let key = ObjectIdentifier(Entry.self)
         // Taken out of the dictionary first, so the array is changed in place rather than copied.
         var list = lists.removeValue(forKey: key) as? [Entry] ?? []
-        if let index = list.firstIndex(where: { $0.id == entry.id }) {
+        if !(Entry.self is any Unreplaceable.Type), let index = list.firstIndex(where: { $0.id == entry.id }) {
             list[index] = entry
         } else {
             list.append(entry)
@@ -49,4 +50,13 @@ public struct Registry: Sendable {
     public func entries<Entry: Identifiable & Sendable>(of type: Entry.Type = Entry.self) -> [Entry] {
         lists[ObjectIdentifier(type)] as? [Entry] ?? []
     }
+}
+
+extension Registry {
+    /// A kind of entry a registry never replaces: an entry added with the ID of one already there is kept after it, so
+    /// neither is lost.
+    ///
+    /// For entries that each stand for work that must be done, where one replaced would go missing unnoticed, such as
+    /// ``DataWipe/Step``: two stores of one kit may add their steps under one ID, and both must be erased.
+    public protocol Unreplaceable: Identifiable, Sendable {}
 }

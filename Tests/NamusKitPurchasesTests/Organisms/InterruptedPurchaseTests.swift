@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitPurchases
 
@@ -6,16 +7,16 @@ import Testing
 /// interrupts to ask the person something first, Ask to Buy, and an app that ends before a purchase is delivered.
 @Suite("Interrupted purchases")
 struct InterruptedPurchaseTests {
-    let clock = ManualClock(Sample.start)
+    let clock = ManualClock(startDate: Sample.start)
     let recorder = EventRecorder()
 
     func makeCenter(_ marketplace: some Marketplace) -> PurchaseCenter {
-        PurchaseCenter(marketplace: marketplace, clock: clock, now: clock.closure, handle: recorder.closure)
+        PurchaseCenter(marketplace: marketplace, clock: clock, now: { clock.date }, handle: recorder.closure)
     }
 
     @Test(.timeLimit(.minutes(1)))
     func aSecondPurchaseOfTheSameProductWhileOneIsUnderWayIsTurnedDown() async {
-        let marketplace = InMemoryMarketplace(products: Sample.all, now: clock.closure)
+        let marketplace = InMemoryMarketplace(products: Sample.all, now: { clock.date })
         await marketplace.hold(.purchase)
         let center = makeCenter(marketplace)
         let first = Task { await center.purchase(Sample.coins) }
@@ -40,7 +41,7 @@ struct InterruptedPurchaseTests {
     }
 
     @Test func aPurchaseTheAppStoreInterruptsArrivesLaterThroughTheUpdates() async {
-        let marketplace = InMemoryMarketplace(products: Sample.all, now: clock.closure)
+        let marketplace = InMemoryMarketplace(products: Sample.all, now: { clock.date })
         await marketplace.setPurchaseBehavior(.cancel)
         let center = makeCenter(marketplace)
         await center.start()
@@ -54,13 +55,13 @@ struct InterruptedPurchaseTests {
     }
 
     @Test func aPurchaseLeftUndeliveredWhenTheAppEndedIsDeliveredAtTheNextLaunch() async {
-        let marketplace = InMemoryMarketplace(products: Sample.all, now: clock.closure)
+        let marketplace = InMemoryMarketplace(products: Sample.all, now: { clock.date })
         let failing = EventRecorder()
         failing.setFailing(true)
         let firstLaunch = PurchaseCenter(
             marketplace: marketplace,
             clock: clock,
-            now: clock.closure,
+            now: { clock.date },
             handle: failing.closure
         )
         guard case .purchased(let bought) = await firstLaunch.purchase(Sample.coins) else {
@@ -81,7 +82,7 @@ struct InterruptedPurchaseTests {
         let marketplace = InMemoryMarketplace(
             products: Sample.all,
             unfinished: [.verified(approved)],
-            now: clock.closure
+            now: { clock.date }
         )
         let center = makeCenter(marketplace)
 
@@ -92,7 +93,7 @@ struct InterruptedPurchaseTests {
     }
 
     @Test func aDeclinedAskToBuyRequestLeavesNothingBehind() async {
-        let marketplace = InMemoryMarketplace(products: Sample.all, now: clock.closure)
+        let marketplace = InMemoryMarketplace(products: Sample.all, now: { clock.date })
         await marketplace.setPurchaseBehavior(.pending)
         let center = makeCenter(marketplace)
         await center.start()

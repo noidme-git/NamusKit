@@ -1,3 +1,4 @@
+import NamusKitCoreTesting
 @testable import NamusKitRealtime
 import Testing
 
@@ -8,7 +9,7 @@ struct HandoverTests {
     private func startHandover(_ harness: Harness) async throws -> (old: ScriptedSocket, new: ScriptedSocket) {
         let old = try await harness.openOnNetwork()
         harness.network?.setPath(.cellular)
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .seconds(1))
         let new = try await harness.server.nextSocket()
         return (old, new)
@@ -28,7 +29,7 @@ struct HandoverTests {
 
         await completeHandover(harness, to: new)
         #expect(old.isOpen)
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         #expect(harness.clock.pendingWaits == [.seconds(2)])
         harness.clock.advance(by: .seconds(2))
         await waitUntil { old.isClosed }
@@ -134,7 +135,7 @@ struct HandoverTests {
         harness.clock.advance(by: .seconds(5))
 
         network.setPath(.cellular)
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .seconds(1))
         let new = try await harness.server.nextSocket()
         new.accept()
@@ -155,7 +156,7 @@ struct HandoverTests {
         harness.clock.advance(by: .seconds(4))
 
         network.setPath(.officeWiFi)
-        await harness.clock.waitForSleepers(2)
+        await harness.clock.waitForSleepers(count: 2)
         harness.clock.advance(by: .seconds(1))
         let newest = try await harness.server.nextSocket()
         await waitUntil { abandoned.isClosed }
@@ -183,7 +184,7 @@ struct HandoverTests {
         let (old, new) = try await startHandover(harness)
         var updates = harness.connection.stateUpdates().makeAsyncIterator()
         await completeHandover(harness, to: new)
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .seconds(2))
         await waitUntil { old.isClosed }
 

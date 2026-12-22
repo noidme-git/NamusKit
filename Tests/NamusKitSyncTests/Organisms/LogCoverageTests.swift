@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitSync
 
@@ -14,7 +15,7 @@ import Testing
 struct LogCoverageTests {
     let sink = InMemoryLogSink()
     let redactor = Redactor(salt: Data(0..<32))
-    let clock = TestClock()
+    let clock = ManualClock()
 
     /// The log the outbox is given: every level, and the test's redactor.
     var log: Log {

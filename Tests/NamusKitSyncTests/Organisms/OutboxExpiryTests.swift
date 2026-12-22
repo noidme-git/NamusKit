@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitSync
 
@@ -6,7 +7,7 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 struct OutboxExpiryTests {
     @Test func anItemThatIsNeverAcceptedExpires() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport()
         server.setReachable(false)
         let outbox = makeOutbox([server], clock: clock)
@@ -25,7 +26,7 @@ struct OutboxExpiryTests {
     }
 
     @Test func anAcceptedItemExpiresUndelivered() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let outbox = makeOutbox([FakeTransport()], clock: clock)
         try await outbox.start()
         await outbox.add(item("1"))
@@ -38,7 +39,7 @@ struct OutboxExpiryTests {
     }
 
     @Test func anItemExpiresByItsOwnExpirationDate() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport()
         server.setReachable(false)
         let outbox = makeOutbox([server], clock: clock)

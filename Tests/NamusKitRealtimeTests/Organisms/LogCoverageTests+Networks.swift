@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitCoreTesting
 @testable import NamusKitRealtime
 import Testing
 
@@ -36,7 +37,7 @@ extension LogCoverageTests {
         await waitUntil { network.watcherCount == 1 }
         harness.clock.advance(by: .seconds(5))
         network.setPath(.cellular)
-        await harness.clock.waitForSleepers(2)
+        await harness.clock.waitForSleepers(count: 2)
         harness.clock.advance(by: .seconds(1))
         _ = try await harness.server.nextSocket()
         await waitUntil { first.isClosed }
@@ -57,7 +58,7 @@ extension LogCoverageTests {
         harness.clock.advance(by: .seconds(5))
         await harness.fail(first)
         network.setPath(.cellular)
-        await harness.clock.waitForSleepers(2)
+        await harness.clock.waitForSleepers(count: 2)
         harness.clock.advance(by: .seconds(1))
         _ = try await harness.server.nextSocket()
 
@@ -76,7 +77,7 @@ extension LogCoverageTests {
         let again = try await harness.server.nextSocket()
         again.accept()
         await waitUntil { await harness.connection.drainingSocketCount == 1 }
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .seconds(2))
         await waitUntil { old.isClosed }
 
@@ -188,7 +189,7 @@ extension LogCoverageTests {
     func startHandover(_ harness: Harness) async throws -> (old: ScriptedSocket, new: ScriptedSocket) {
         let old = try await harness.openOnNetwork()
         harness.network?.setPath(.cellular)
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .seconds(1))
         return (old, try await harness.server.nextSocket())
     }
@@ -205,7 +206,7 @@ extension LogCoverageTests {
         socket.setAnswersPings(false)
         await nextPing(harness, on: socket)
         await nextPing(harness, on: socket)
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .seconds(10))
         await harness.connection.waitUntil { $0.retryReason == .timedOut }
 

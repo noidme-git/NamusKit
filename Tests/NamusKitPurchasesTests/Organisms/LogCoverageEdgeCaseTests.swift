@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitPurchases
 
@@ -103,7 +104,7 @@ extension LogCoverageTests {
         let marketplace = InMemoryMarketplace(
             products: [Self.lifetime, Self.monthly, yearly],
             entitlements: [.verified(current)],
-            now: clock.closure
+            now: { clock.date }
         )
         let center = makeCenter(marketplace)
         await marketplace.setPurchaseBehavior(.changeAtRenewal)
@@ -131,9 +132,9 @@ extension LogCoverageTests {
     }
 
     @Test func aPurchaseThatEndsBeforeNowByTheDeviceClockIsAWarning() async {
-        let marketplaceClock = ManualClock(Sample.start)
-        let marketplace = InMemoryMarketplace(products: [Self.monthly], now: marketplaceClock.closure)
-        clock.advance(by: 40 * 86_400)
+        let marketplaceClock = ManualClock(startDate: Sample.start)
+        let marketplace = InMemoryMarketplace(products: [Self.monthly], now: { marketplaceClock.date })
+        clock.advance(by: .seconds(40 * 86_400))
         let center = makeCenter(marketplace)
 
         guard case .purchased(let bought) = await center.purchase(Self.monthly) else {

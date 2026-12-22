@@ -17,6 +17,10 @@ import Synchronization
 /// clock.advance(by: .seconds(10))         // the timeout ends it; nothing really slept
 /// ```
 ///
+/// It tells the test when code has started waiting, with ``waitForSleepers(count:)``; how many sleeps have started,
+/// the ended ones included, with ``startedSleepCount`` and ``waitForStartedSleeps(count:)``; and how long each waiting
+/// sleep has left, with ``nextDeadline`` and ``pendingWaits``.
+///
 /// It behaves like the system's clocks where code depends on it: a sleep whose deadline has passed ends at once, a
 /// sleep in a cancelled task throws `CancellationError`, and cancelling a sleeping task ends its sleep with
 /// `CancellationError`.
@@ -41,7 +45,9 @@ public final class ManualClock: Clock, Sendable {
         var dateAdjustment = Duration.zero
         var lastID: UInt64 = 0
         var sleepers: [UInt64: Sleeper] = [:]
+        var startedSleepCount = 0
         var sleeperWaiters = CountWaiters()
+        var startedSleepWaiters = CountWaiters()
     }
 
     /// The date the clock's start stands for.
@@ -80,9 +86,24 @@ public final class ManualClock: Clock, Sendable {
         state.withLock { $0.sleepers.count }
     }
 
+    /// How many sleeps have had to wait for the clock to move, the ones that have ended since included.
+    ///
+    /// Read before the test does what the code under test answers by starting a new sleep, it tells when the answer
+    /// has come, even when the new sleep looks the same as one that ended meanwhile.
+    public var startedSleepCount: Int {
+        state.withLock { $0.startedSleepCount }
+    }
+
     /// The deadline of the earliest sleep still waiting, or nil when none is.
     public var nextDeadline: TestInstant? {
         state.withLock { $0.sleepers.values.map(\.deadline).min() }
+    }
+
+    /// How long each sleep still waiting has left, shortest first.
+    public var pendingWaits: [Duration] {
+        state.withLock { state in
+            state.sleepers.values.map { state.now.duration(to: $0.deadline) }.sorted()
+        }
     }
 
     /// Waits until the clock reaches `deadline`.
@@ -106,7 +127,10 @@ public final class ManualClock: Clock, Sendable {
                         return (.success(()), [])
                     }
                     state.sleepers[id] = Sleeper(deadline: deadline, continuation: continuation)
-                    return (nil, state.sleeperWaiters.takeReady(reaching: state.sleepers.count))
+                    state.startedSleepCount += 1
+                    let ready = state.sleeperWaiters.takeReady(reaching: state.sleepers.count)
+                        + state.startedSleepWaiters.takeReady(reaching: state.startedSleepCount)
+                    return (nil, ready)
                 }
                 ready.forEach { $0.resume() }
                 if let outcome {
@@ -153,19 +177,39 @@ public final class ManualClock: Clock, Sendable {
     ///
     /// - Parameter count: How many sleeps to wait for.
     public func waitForSleepers(count: Int) async {
-        let id = state.withLock { $0.sleeperWaiters.makeID() }
-        await CountWaiters.wait { continuation in
-            state.withLock { state in
-                guard !Task.isCancelled, state.sleepers.count < count else { return false }
-                state.sleeperWaiters.add(continuation, id: id, count: count)
-                return true
-            }
-        } dequeue: {
-            self.state.withLock { $0.sleeperWaiters.remove(id) }
-        }
+        await wait(until: \.sleepers.count, reaches: count, waitingIn: \.sleeperWaiters)
+    }
+
+    /// Returns once at least `count` sleeps have had to wait for the clock to move, the ones that have ended since
+    /// included, such as to be sure the code under test has started its next timer after the last one ended. It returns
+    /// early if the waiting task is cancelled.
+    ///
+    /// - Parameter count: How many started sleeps to wait for, counted from the clock's making: see
+    ///   ``startedSleepCount``.
+    public func waitForStartedSleeps(count: Int) async {
+        await wait(until: \.startedSleepCount, reaches: count, waitingIn: \.startedSleepWaiters)
     }
 
     private typealias Resumption = CheckedContinuation<Void, Never>
+
+    /// Returns once the number `counted` reads reaches `count`, or the waiting task is cancelled, keeping the task in
+    /// `waiters` meanwhile.
+    private func wait(
+        until counted: KeyPath<State, Int> & Sendable,
+        reaches count: Int,
+        waitingIn waiters: WritableKeyPath<State, CountWaiters> & Sendable
+    ) async {
+        let id = state.withLock { $0[keyPath: waiters].makeID() }
+        await CountWaiters.wait { continuation in
+            state.withLock { state in
+                guard !Task.isCancelled, state[keyPath: counted] < count else { return false }
+                state[keyPath: waiters].add(continuation, id: id, count: count)
+                return true
+            }
+        } dequeue: {
+            self.state.withLock { $0[keyPath: waiters].remove(id) }
+        }
+    }
 
     /// Moves the clock to the moment `target` gives for the present one, and ends the sleeps that are then due.
     private func move(_ target: (TestInstant) -> TestInstant) {

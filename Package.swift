@@ -1,4 +1,4 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.4
 // NamusKit: a family of small, composable Swift kits for building apps. MIT licence.
 // One package, one version for every kit. Each kit is its own product, so an app links only what it uses.
 // The kit map, layers and rules are in docs/KITS.md. A lower kit never imports a higher one.
@@ -19,6 +19,7 @@ let package = Package(
         .library(name: "NamusKitAI", targets: ["NamusKitAI"]),
         .library(name: "NamusKitUI", targets: ["NamusKitUI"]),
         .library(name: "NamusKitTesting", targets: ["NamusKitTesting"]),
+        .library(name: "NamusKitCoreTesting", targets: ["NamusKitCoreTesting"]),
         .library(name: "NamusKitMessaging", targets: ["NamusKitMessaging"]),
         .library(name: "NamusKitMesh", targets: ["NamusKitMesh"]),
         .library(name: "NamusKitMedia", targets: ["NamusKitMedia"]),
@@ -51,81 +52,69 @@ let package = Package(
         .package(url: "https://github.com/21-DOT-DEV/swift-secp256k1", .upToNextMinor(from: "0.25.1")),
     ],
     targets: [
-        // Base layer
         .target(name: "NamusKitCore"),
         .target(name: "NamusKitWire"),
-        // Identity layer
         .target(name: "NamusKitIdentity", dependencies: ["NamusKitCore", "NamusKitWire"]),
-        // Network layer
         .target(name: "NamusKitAPI", dependencies: ["NamusKitCore"]),
         .target(name: "NamusKitRealtime", dependencies: ["NamusKitCore", "NamusKitAPI"]),
         .target(name: "NamusKitSync", dependencies: ["NamusKitCore", "NamusKitWire"]),
-        // Domain layer
         .target(name: "NamusKitAI", dependencies: ["NamusKitCore"]),
         .target(name: "NamusKitNotifications", dependencies: ["NamusKitCore", "NamusKitWire"]),
         .target(name: "NamusKitContacts", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity"]),
         .target(name: "NamusKitSearch", dependencies: ["NamusKitCore"]),
         .target(name: "NamusKitGroups", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity"]),
-        // Design layer: depends only on Core, for its Log
         .target(name: "NamusKitUI", dependencies: ["NamusKitCore"], resources: [.process("Resources")]),
-
-        // Wave 3
-        .target(name: "NamusKitTesting", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity", "NamusKitAPI", "NamusKitAI", "NamusKitNostr"]),
+        .target(name: "NamusKitCoreTesting", dependencies: ["NamusKitCore"]),
+        .target(name: "NamusKitTesting", dependencies: ["NamusKitCore", "NamusKitCoreTesting", "NamusKitIdentity", "NamusKitAPI", "NamusKitNostr"]),
         .target(name: "NamusKitMessaging", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity", "NamusKitSync"]),
         .target(name: "NamusKitMesh", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity"]),
         .target(name: "NamusKitMedia", dependencies: ["NamusKitCore", "NamusKitWire"]),
         .target(name: "NamusKitCalls", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitNotifications", "NamusKitContacts"]),
         .target(name: "NamusKitPurchases", dependencies: ["NamusKitCore"]),
-        // Wave 4
         .target(name: "NamusKitPlaces", dependencies: ["NamusKitCore"]),
         .target(name: "NamusKitSafety", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitPlaces", "NamusKitNotifications"]),
-        // Wave 5: screen wiring, connecting data kits to NamusKitUI's views
         .target(name: "NamusKitChatUI", dependencies: ["NamusKitCore", "NamusKitIdentity", "NamusKitSync", "NamusKitUI", "NamusKitMessaging", "NamusKitMedia"]),
         .target(name: "NamusKitChatsUI", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitUI", "NamusKitChatUI", "NamusKitMessaging", "NamusKitContacts", "NamusKitGroups", "NamusKitSearch"], resources: [.process("Resources")]),
         .target(name: "NamusKitCallsUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitCalls", "NamusKitContacts"], resources: [.process("Resources")]),
-        .target(name: "NamusKitContactsUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitContacts", "NamusKitIdentity"], resources: [.process("Resources")]),
+        .target(name: "NamusKitContactsUI", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitUI", "NamusKitContacts", "NamusKitIdentity"], resources: [.process("Resources")]),
         .target(name: "NamusKitMediaUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitMedia", "NamusKitRealtime"], resources: [.process("Resources")]),
-        // Network: Tor and WebRTC seams (binaries are optional, separate products later)
         .target(name: "NamusKitTor", dependencies: ["NamusKitCore", "NamusKitAPI"]),
         .target(name: "NamusKitRTC", dependencies: ["NamusKitCore"]),
-        // Domain: wiring of NamusKitCalls' media seam over NamusKitRTC's sessions
         .target(name: "NamusKitCallsRTC", dependencies: ["NamusKitCore", "NamusKitCalls", "NamusKitRTC"]),
-        // Wave 6: screen wiring
-        .target(name: "NamusKitSettingsUI", dependencies: ["NamusKitCore", "NamusKitUI"], resources: [.process("Resources")]),
+        .target(name: "NamusKitSettingsUI", dependencies: ["NamusKitCore"], resources: [.process("Resources")]),
         .target(name: "NamusKitOnboardingUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitNotifications", "NamusKitPlaces", "NamusKitPlacesUI"]),
         .target(name: "NamusKitPlacesUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitPlaces"], resources: [.process("Resources")]),
-        // The Namus language: parser, validator, formulas (no SwiftUI)
         .target(name: "NamusKitLanguage", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity"]),
         .target(name: "NamusKitRenderer", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitLanguage", "NamusKitUI", "NamusKitApp", "NamusKitRealtime", "NamusKitAPI"], resources: [.process("Resources")]),
-        // Beside the renderer, for tests and tools only: describes what it draws. No app links it.
         .target(name: "NamusKitRendererTesting", dependencies: ["NamusKitRenderer", "NamusKitLanguage", "NamusKitUI", "NamusKitCore"]),
         .target(name: "NamusKitApp", dependencies: ["NamusKitCore", "NamusKitUI"], resources: [.process("Resources")]),
         .target(name: "NamusKitNostr", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitRealtime", .product(name: "P256K", package: "swift-secp256k1")]),
-        .testTarget(name: "NamusKitCoreTests", dependencies: ["NamusKitCore"]),
+        .testTarget(name: "NamusKitCoreTests", dependencies: ["NamusKitCore", "NamusKitCoreTesting"]),
         .testTarget(name: "NamusKitWireTests", dependencies: ["NamusKitWire"]),
         .testTarget(name: "NamusKitIdentityTests", dependencies: ["NamusKitIdentity", "NamusKitCore"]),
-        .testTarget(name: "NamusKitAPITests", dependencies: ["NamusKitAPI"]),
-        .testTarget(name: "NamusKitRealtimeTests", dependencies: ["NamusKitRealtime", "NamusKitCore"]),
-        .testTarget(name: "NamusKitSyncTests", dependencies: ["NamusKitSync"]),
+        .testTarget(name: "NamusKitAPITests", dependencies: ["NamusKitAPI", "NamusKitCore", "NamusKitCoreTesting"]),
+        .testTarget(name: "NamusKitRealtimeTests", dependencies: ["NamusKitRealtime", "NamusKitCore", "NamusKitAPI", "NamusKitCoreTesting"]),
+        .testTarget(name: "NamusKitSyncTests", dependencies: ["NamusKitSync", "NamusKitCore", "NamusKitWire", "NamusKitCoreTesting"]),
         .testTarget(name: "NamusKitAITests", dependencies: ["NamusKitAI", "NamusKitCore"]),
         .testTarget(name: "NamusKitUITests", dependencies: ["NamusKitUI", "NamusKitCore", "NamusKitTesting"]),
+        .testTarget(name: "NamusKitCoreTestingTests", dependencies: ["NamusKitCoreTesting", "NamusKitCore"]),
         .testTarget(
             name: "NamusKitTestingTests",
             dependencies: ["NamusKitTesting", "NamusKitCore", "NamusKitIdentity", "NamusKitAPI", "NamusKitNostr"]
         ),
         .testTarget(name: "NamusKitMessagingTests", dependencies: ["NamusKitMessaging", "NamusKitCore", "NamusKitWire", "NamusKitIdentity", "NamusKitSync"]),
-        .testTarget(name: "NamusKitMeshTests", dependencies: ["NamusKitMesh", "NamusKitIdentity", "NamusKitTesting"]),
-        .testTarget(name: "NamusKitMediaTests", dependencies: ["NamusKitMedia"]),
+        .testTarget(name: "NamusKitMeshTests", dependencies: ["NamusKitMesh", "NamusKitCore", "NamusKitIdentity", "NamusKitTesting"]),
+        .testTarget(name: "NamusKitMediaTests", dependencies: ["NamusKitMedia", "NamusKitCore"]),
         .testTarget(name: "NamusKitCallsTests", dependencies: ["NamusKitCalls", "NamusKitCore", "NamusKitWire", "NamusKitNotifications", "NamusKitContacts", "NamusKitTesting"]),
-        .testTarget(name: "NamusKitPurchasesTests", dependencies: ["NamusKitPurchases", "NamusKitCore"]),
-        .testTarget(name: "NamusKitNotificationsTests", dependencies: ["NamusKitNotifications"]),
+        .testTarget(name: "NamusKitPurchasesTests", dependencies: ["NamusKitPurchases", "NamusKitCore", "NamusKitCoreTesting"]),
+        .testTarget(name: "NamusKitNotificationsTests", dependencies: ["NamusKitNotifications", "NamusKitCore", "NamusKitCoreTesting"]),
         .testTarget(name: "NamusKitContactsTests", dependencies: ["NamusKitContacts", "NamusKitCore", "NamusKitIdentity", "NamusKitWire"]),
-        .testTarget(name: "NamusKitSearchTests", dependencies: ["NamusKitSearch"]),
+        .testTarget(name: "NamusKitSearchTests", dependencies: ["NamusKitSearch", "NamusKitCore"]),
         .testTarget(name: "NamusKitGroupsTests", dependencies: ["NamusKitGroups", "NamusKitCore", "NamusKitIdentity", "NamusKitWire", "NamusKitTesting"]),
         .testTarget(name: "NamusKitChatUITests", dependencies: ["NamusKitChatUI", "NamusKitCore", "NamusKitIdentity", "NamusKitSync", "NamusKitUI", "NamusKitMessaging", "NamusKitMedia", "NamusKitTesting"]),
         .testTarget(name: "NamusKitChatsUITests", dependencies: ["NamusKitChatsUI", "NamusKitCore", "NamusKitIdentity", "NamusKitUI", "NamusKitMessaging", "NamusKitContacts", "NamusKitGroups", "NamusKitSearch", "NamusKitSync", "NamusKitTesting"]),
         .testTarget(name: "NamusKitCallsUITests", dependencies: ["NamusKitCallsUI", "NamusKitCore", "NamusKitUI", "NamusKitCalls", "NamusKitContacts", "NamusKitIdentity", "NamusKitTesting"]),
-        .testTarget(name: "NamusKitContactsUITests", dependencies: ["NamusKitContactsUI", "NamusKitCore", "NamusKitUI", "NamusKitContacts", "NamusKitIdentity", "NamusKitTesting"]),
+        .testTarget(name: "NamusKitContactsUITests", dependencies: ["NamusKitContactsUI", "NamusKitCore", "NamusKitWire", "NamusKitUI", "NamusKitContacts", "NamusKitIdentity", "NamusKitTesting"]),
         .testTarget(name: "NamusKitMediaUITests", dependencies: ["NamusKitMediaUI", "NamusKitCore", "NamusKitUI", "NamusKitMedia", "NamusKitRealtime", "NamusKitTesting"]),
         .testTarget(name: "NamusKitPlacesTests", dependencies: ["NamusKitPlaces", "NamusKitCore", "NamusKitTesting"]),
         .testTarget(name: "NamusKitSafetyTests", dependencies: ["NamusKitSafety", "NamusKitPlaces", "NamusKitNotifications", "NamusKitCore", "NamusKitTesting"]),

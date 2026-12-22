@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitSync
 
@@ -51,7 +52,7 @@ struct OutboxSendingTests {
     }
 
     @Test func anAcceptedItemIsNeverSentAgain() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport()
         let outbox = makeOutbox([server], clock: clock)
         try await outbox.start()
@@ -113,7 +114,7 @@ struct OutboxSendingTests {
     }
 
     @Test func aRateLimitedTransportIsLeftAloneForItsWait() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let first = FakeTransport(outcomes: [.rateLimited(retryAfter: .seconds(30))])
         let second = FakeTransport()
         let outbox = makeOutbox([first, second], clock: clock)

@@ -1,7 +1,9 @@
 import Foundation
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitCore
 
+@Suite(.timeLimit(.minutes(1)))
 struct DataWipeTimeLimitTests: DataWipeTesting {
     let journal = InMemoryKeyValueStore()
     let ran = Recorder<String>()
@@ -16,9 +18,8 @@ struct DataWipeTimeLimitTests: DataWipeTesting {
             step("keys", phase: .finish)
         ], journal: journal, clock: clock)
         let running = Task { await wipe.run() }
-        var sleeps = clock.sleeps.makeAsyncIterator()
-        let deadline = await sleeps.next()
-        #expect(deadline?.offset == .seconds(2))
+        await clock.waitForSleepers(count: 1)
+        #expect(clock.nextDeadline?.offset == .seconds(2))
         clock.advance(by: .seconds(2))
         let report = await running.value
         #expect(report.succeeded == ["keys"])
@@ -42,8 +43,7 @@ struct DataWipeTimeLimitTests: DataWipeTesting {
             await stopped.open()
         }], journal: journal, clock: clock)
         let running = Task { await wipe.run() }
-        var sleeps = clock.sleeps.makeAsyncIterator()
-        _ = await sleeps.next()
+        await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(2))
         // The wipe reports without waiting for the step, which is still held.
         #expect(await running.value.isComplete == false)
@@ -51,6 +51,26 @@ struct DataWipeTimeLimitTests: DataWipeTesting {
         await held.open()
         await stopped.wait()
         #expect(sawCancellation.values == [true])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aStepsTimeLimitCountsFromWhenTheWipeStartsIt() async {
+        // The step moves the clock on as soon as it starts, as other work does while a timer waits for a thread. A
+        // limit counted from when the timer's task first runs would end a second late, on some runs; so it runs often.
+        for _ in 0..<50 {
+            let clock = ManualClock()
+            let held = Gate()
+            let wipe = DataWipe(steps: [DataWipe.Step("calls", timeLimit: .seconds(2)) {
+                clock.advance(by: .seconds(1))
+                await held.wait()
+            }], journal: InMemoryKeyValueStore(), clock: clock)
+            let running = Task { await wipe.run() }
+            await clock.waitForSleepers(count: 1)
+            #expect(clock.nextDeadline?.offset == .seconds(2))
+            clock.advance(by: .seconds(2))
+            #expect(await running.value.failures.first?.error as? CoreError == .timedOut)
+            await held.open()
+        }
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -63,10 +83,11 @@ struct DataWipeTimeLimitTests: DataWipeTesting {
             DataWipe.Step("uploads", timeLimit: .seconds(30)) { await second.wait() }
         ], journal: journal, clock: clock)
         let running = Task { await wipe.run() }
-        var sleeps = clock.sleeps.makeAsyncIterator()
-        let firstDeadline = await sleeps.next()
+        await clock.waitForStartedSleeps(count: 1)
+        let firstDeadline = clock.nextDeadline
         await first.open()
-        let secondDeadline = await sleeps.next()
+        await clock.waitForStartedSleeps(count: 2)
+        let secondDeadline = clock.nextDeadline
         await second.open()
         #expect(firstDeadline?.offset == .seconds(4))
         #expect(secondDeadline?.offset == .seconds(30))
@@ -85,7 +106,7 @@ struct DataWipeTimeLimitTests: DataWipeTesting {
         let running = Task { await wipe.run() }
         await started.wait()
         clock.advance(by: .seconds(3_600))
-        #expect(clock.waitingSleepCount == 0)
+        #expect(clock.sleeperCount == 0)
         await held.open()
         #expect(await running.value.isComplete)
     }
@@ -97,6 +118,6 @@ struct DataWipeTimeLimitTests: DataWipeTesting {
             DataWipe.Step("uploads", timeLimit: .seconds(2)) { throw PlannedFailure() }
         ], journal: journal, clock: clock)
         _ = await wipe.run()
-        #expect(clock.waitingSleepCount == 0)
+        #expect(clock.sleeperCount == 0)
     }
 }

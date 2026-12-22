@@ -1,4 +1,4 @@
-import NamusKitTesting
+import NamusKitCoreTesting
 import Testing
 
 @Suite struct SampleTextTests {

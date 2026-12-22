@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitAPI
 import NamusKitCore
+import NamusKitCoreTesting
 @testable import NamusKitRealtime
 import Synchronization
 import Testing
@@ -92,7 +93,7 @@ struct Harness {
     func fail(_ socket: ScriptedSocket, with error: RealtimeError = .connectionFailed(.cannotConnectToHost)) async {
         socket.fail(with: error)
         await connection.waitUntil { $0.isWaitingToRetry }
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
     }
 }
 

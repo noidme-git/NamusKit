@@ -173,13 +173,12 @@ let connection = WebSocketConnection(
 ## Test without a network
 
 A ``ScriptedServer`` takes every socket the connection opens, and the test plays the server. A
-``ScriptedNetworkMonitor`` reports the networks the test sets. Every wait goes through the connection's clock, so give
-it a clock that moves only when the test moves it: any `Clock` whose `Duration` is `Swift.Duration`. This kit doesn't
-ship one; write a small manual clock in your test support, or use a clock library's test clock. Here `ManualClock` is
-such a clock, with an `advance(by:)` that wakes the waits it passes:
+``ScriptedNetworkMonitor`` reports the networks the test sets. Every wait goes through the connection's clock, any
+`Clock` whose `Duration` is `Swift.Duration`, so give it one that moves only when the test moves it, such as
+NamusKitCoreTesting's `ManualClock`, whose `advance(by:)` wakes the waits it passes:
 
 ```swift
-let clock = ManualClock()
+let clock = ManualClock() // from NamusKitCoreTesting
 let server = ScriptedServer()
 let network = ScriptedNetworkMonitor(path: NetworkPath(interface: .wifi))
 let connection = WebSocketConnection(

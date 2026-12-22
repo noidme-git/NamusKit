@@ -2,6 +2,7 @@ import Foundation
 import NamusKitCore
 @testable import NamusKitNostr
 import NamusKitRealtime
+import NamusKitTesting
 import NamusKitWire
 import Testing
 

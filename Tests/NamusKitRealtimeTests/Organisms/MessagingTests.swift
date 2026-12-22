@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCoreTesting
 @testable import NamusKitRealtime
 import Testing
 
@@ -121,7 +122,7 @@ struct MessagingTests {
         first.fail(with: .connectionFailed(.networkConnectionLost))
         let sending = Task { try await harness.connection.send(.text("again")) }
         await harness.connection.waitUntil { $0.isWaitingToRetry }
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
 
         harness.clock.advance(by: .seconds(1))
         let second = try await harness.server.nextSocket()

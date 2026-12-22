@@ -1,3 +1,4 @@
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitAPI
 
@@ -32,7 +33,7 @@ struct WriteBudgetTests {
         try await budget.acquire()
         try await budget.acquire()
         let third = Task { try await budget.acquire() }
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         #expect(await budget.waitingCount == 1)
         clock.advance(by: .seconds(1))
         try await third.value
@@ -208,7 +209,7 @@ struct WriteBudgetTests {
     /// given back, never outrun the burst plus what has refilled since the start.
     @Test(arguments: [1, 2, 3, 4, 5, 6, 7, 8] as [UInt64])
     func grantedWritesNeverOutrunTheBurstAndTheRefill(seed: UInt64) async throws {
-        var random = SeededGenerator(seed: seed)
+        var random = SeededRandomNumberGenerator(seed: seed)
         let clock = ImmediateClock()
         let burst = Int.random(in: 1...6, using: &random)
         let rate = Double.random(in: 0.25...5, using: &random)
@@ -244,25 +245,8 @@ struct WriteBudgetTests {
         await budget.exhaust()
         clock.advance(by: .seconds(-3_600))
         let write = Task { try await budget.acquire() }
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(1))
         try await write.value
-    }
-}
-
-/// A seeded random number generator (SplitMix64), so a run that finds a problem can be repeated.
-struct SeededGenerator: RandomNumberGenerator {
-    private var state: UInt64
-
-    init(seed: UInt64) {
-        state = seed
-    }
-
-    mutating func next() -> UInt64 {
-        state &+= 0x9E37_79B9_7F4A_7C15
-        var mixed = state
-        mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
-        mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
-        return mixed ^ (mixed >> 31)
     }
 }

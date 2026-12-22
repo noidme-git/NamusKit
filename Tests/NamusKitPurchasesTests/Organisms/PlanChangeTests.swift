@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitPurchases
 
@@ -8,12 +9,12 @@ import Testing
 /// the purchase with the current subscription's own transaction.
 @Suite("Changing plans in a subscription group")
 struct PlanChangeTests {
-    let clock = ManualClock(Sample.start)
+    let clock = ManualClock(startDate: Sample.start)
     let recorder = EventRecorder()
     let periodEnd = Sample.start + 30 * 86_400
 
     func makeCenter(_ marketplace: InMemoryMarketplace) -> PurchaseCenter {
-        PurchaseCenter(marketplace: marketplace, clock: clock, now: clock.closure, handle: recorder.closure)
+        PurchaseCenter(marketplace: marketplace, clock: clock, now: { clock.date }, handle: recorder.closure)
     }
 
     @Test func aDowngradeWaitsForTheRenewalAndChargesNothingNow() async {
@@ -21,7 +22,7 @@ struct PlanChangeTests {
         let marketplace = InMemoryMarketplace(
             products: Sample.all,
             entitlements: [.verified(yearly)],
-            now: clock.closure
+            now: { clock.date }
         )
         await marketplace.setPurchaseBehavior(.changeAtRenewal)
         let center = makeCenter(marketplace)
@@ -41,14 +42,14 @@ struct PlanChangeTests {
         let marketplace = InMemoryMarketplace(
             products: Sample.all,
             entitlements: [.verified(yearly)],
-            now: clock.closure
+            now: { clock.date }
         )
         await marketplace.setPurchaseBehavior(.changeAtRenewal)
         let center = makeCenter(marketplace)
         await center.start()
         _ = await center.purchase(Sample.monthly)
 
-        clock.advance(by: periodEnd.timeIntervalSince(Sample.start))
+        clock.advance(by: .seconds(periodEnd.timeIntervalSince(Sample.start)))
         let renewal = Sample.purchase(
             2,
             of: Sample.monthly,
@@ -63,7 +64,7 @@ struct PlanChangeTests {
     }
 
     @Test func withoutASubscriptionInTheGroupTheChangeIsAPurchase() async {
-        let marketplace = InMemoryMarketplace(products: Sample.all, now: clock.closure)
+        let marketplace = InMemoryMarketplace(products: Sample.all, now: { clock.date })
         await marketplace.setPurchaseBehavior(.changeAtRenewal)
         let center = makeCenter(marketplace)
 
@@ -82,7 +83,7 @@ struct PlanChangeTests {
         let marketplace = InMemoryMarketplace(
             products: Sample.all,
             entitlements: [.verified(monthly)],
-            now: clock.closure
+            now: { clock.date }
         )
         let center = makeCenter(marketplace)
         await center.start()
@@ -113,13 +114,13 @@ struct PlanChangeTests {
             subscription: SubscriptionTerms(groupID: "other", period: BillingPeriod(1, .month))
         )
         let odd = Sample.purchase(5, of: elsewhere, expiresAt: periodEnd)
-        let base = InMemoryMarketplace(products: Sample.all, now: clock.closure)
+        let base = InMemoryMarketplace(products: Sample.all, now: { clock.date })
         let marketplace = WrappedMarketplace(base, purchaseAnswer: .completed(.verified(odd)))
         let center = PurchaseCenter(
             marketplace: marketplace,
             log: log,
             clock: clock,
-            now: clock.closure,
+            now: { clock.date },
             handle: recorder.closure
         )
 

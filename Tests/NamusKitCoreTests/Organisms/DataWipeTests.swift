@@ -23,6 +23,7 @@ extension DataWipeTesting {
     }
 }
 
+@Suite(.timeLimit(.minutes(1)))
 struct DataWipeTests: DataWipeTesting {
     let journal = InMemoryKeyValueStore()
     let ran = Recorder<String>()
@@ -148,5 +149,35 @@ struct DataWipeTests: DataWipeTesting {
         let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: journal)
         _ = await wipe.run()
         #expect(ran.values == ["calls", "messages", "keys"])
+    }
+
+    // MARK: Steps that share an ID
+
+    @Test func twoStepsAddedUnderOneIDBothRun() async {
+        // Two stores of one kit, each adding its step under the ID the kit gives it: both stores must be erased.
+        var registry = Registry()
+        registry.add(DataWipe.Step("mutes") { [ran] in ran.record("first store") })
+        registry.add(DataWipe.Step("mutes") { [ran] in ran.record("second store") })
+        let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: journal)
+        let report = await wipe.run()
+        #expect(ran.values == ["first store", "second store"])
+        #expect(report.succeeded == ["mutes", "mutes"])
+        #expect(wipe.isPending == false)
+    }
+
+    @Test func whileOneOfTwoStepsUnderOneIDHasntFinishedAResumeRunsBoth() async {
+        var registry = Registry()
+        registry.add(DataWipe.Step("mutes") { [ran] in ran.record("first store") })
+        registry.add(DataWipe.Step("mutes") { [ran] in
+            ran.record("second store")
+            throw PlannedFailure(reason: "second store")
+        })
+        let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: journal)
+        let report = await wipe.run()
+        #expect(report.succeeded == ["mutes"])
+        #expect(report.failures.map(\.stepID) == ["mutes"])
+        #expect(wipe.isPending)
+        _ = await wipe.resume()
+        #expect(ran.values == ["first store", "second store", "first store", "second store"])
     }
 }

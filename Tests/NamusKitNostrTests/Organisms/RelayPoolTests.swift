@@ -1,6 +1,7 @@
 import Foundation
 @testable import NamusKitNostr
 import NamusKitRealtime
+import NamusKitTesting
 import Testing
 
 /// Two relays, each on its own scripted server, in one pool with a clock of its own.

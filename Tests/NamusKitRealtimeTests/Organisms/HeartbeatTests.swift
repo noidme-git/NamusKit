@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCoreTesting
 @testable import NamusKitRealtime
 import Testing
 
@@ -18,7 +19,7 @@ struct HeartbeatTests {
     /// heartbeat starts waiting a little after the move.
     private func nextPing(_ harness: Harness, on socket: ScriptedSocket) async {
         let pings = socket.pingCount
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .seconds(10))
         await waitUntil { socket.pingCount == pings + 1 }
     }
@@ -28,7 +29,7 @@ struct HeartbeatTests {
     /// however soon the pong came, and count the answered ping as missed.
     private func answerPing(_ harness: Harness, on socket: ScriptedSocket) async {
         // The ping's deadline is the only wait, so the next one to start is the heartbeat's, after the pong.
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         let sleeps = harness.clock.startedSleepCount
         socket.setAnswersPings(true)
         socket.setAnswersPings(false)
@@ -40,7 +41,7 @@ struct HeartbeatTests {
         let socket = try await harness.open()
         #expect(socket.pingCount == 0)
 
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         #expect(harness.clock.pendingWaits == [.seconds(10)])
         await nextPing(harness, on: socket)
         await nextPing(harness, on: socket)
@@ -56,12 +57,12 @@ struct HeartbeatTests {
         await nextPing(harness, on: first)
         await nextPing(harness, on: first)
         #expect(harness.connection.state == .open)
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .seconds(10))
 
         await harness.connection.waitUntil { $0.retryReason == .timedOut }
         #expect(first.isClosed)
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .seconds(1))
         let second = try await harness.server.nextSocket()
         second.accept()
@@ -91,7 +92,7 @@ struct HeartbeatTests {
         socket.setAnswersPings(false)
 
         for number in 1...6 {
-            await harness.clock.waitForSleepers(1)
+            await harness.clock.waitForSleepers(count: 1)
             harness.clock.advance(by: .seconds(5))
             socket.deliver(.text("\(number)"))
             await waitUntil { harness.connection.inbox.unreadCount == number }
@@ -110,7 +111,7 @@ struct HeartbeatTests {
 
         // A write holds the pings off for 2 × 10 seconds; it finishes before then.
         for _ in 0..<2 {
-            await harness.clock.waitForSleepers(1)
+            await harness.clock.waitForSleepers(count: 1)
             harness.clock.advance(by: .seconds(9))
         }
         socket.completeHeldSend()
@@ -122,7 +123,7 @@ struct HeartbeatTests {
     @Test func aSocketFailingBetweenPingsIsDroppedAtOnce() async throws {
         let harness = Harness(configuration: Self.pinging)
         let socket = try await harness.open()
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         socket.fail(with: .connectionFailed(.networkConnectionLost))
 
         await harness.connection.waitUntil { $0.retryReason == .connectionFailed(.networkConnectionLost) }
@@ -141,7 +142,7 @@ struct HeartbeatTests {
     @Test func aClosedSocketIsNoLongerPinged() async throws {
         let harness = Harness(configuration: Self.pinging)
         let socket = try await harness.open()
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         await harness.connection.stop()
 
         await waitUntil { harness.clock.sleeperCount == 0 }

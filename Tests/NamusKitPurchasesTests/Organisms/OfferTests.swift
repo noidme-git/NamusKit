@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitPurchases
 
@@ -6,7 +7,7 @@ import Testing
 /// with a signature from its server, win-back offers for people whose subscription lapsed, and offer codes.
 @Suite("Subscription offers")
 struct OfferTests {
-    let clock = ManualClock(Sample.start)
+    let clock = ManualClock(startDate: Sample.start)
     let recorder = EventRecorder()
 
     static let loyal = SubscriptionOffer(
@@ -45,11 +46,11 @@ struct OfferTests {
     )
 
     func makeCenter(_ marketplace: InMemoryMarketplace) -> PurchaseCenter {
-        PurchaseCenter(marketplace: marketplace, clock: clock, now: clock.closure, handle: recorder.closure)
+        PurchaseCenter(marketplace: marketplace, clock: clock, now: { clock.date }, handle: recorder.closure)
     }
 
     @Test func aPromotionalOfferGoesWithItsSignatureAndIsOnThePurchase() async {
-        let marketplace = InMemoryMarketplace(products: [Self.monthly], now: clock.closure)
+        let marketplace = InMemoryMarketplace(products: [Self.monthly], now: { clock.date })
         let center = makeCenter(marketplace)
         let options = PurchaseOptions(offer: .promotional(id: "loyal", signature: "header.payload.signature"))
 
@@ -64,7 +65,7 @@ struct OfferTests {
     }
 
     @Test func aWinBackOfferIsBoughtLikeAnyOther() async {
-        let marketplace = InMemoryMarketplace(products: [Self.monthly], now: clock.closure)
+        let marketplace = InMemoryMarketplace(products: [Self.monthly], now: { clock.date })
         let center = makeCenter(marketplace)
 
         let outcome = await center.purchase(Self.monthly, options: PurchaseOptions(offer: .winBack(id: "come.back")))
@@ -83,7 +84,7 @@ struct OfferTests {
         .winBack(id: "unknown")
     ])
     func anOfferTheProductDoesntListIsTurnedDownBeforeAsking(offer: PurchaseOptions.Offer) async {
-        let marketplace = InMemoryMarketplace(products: [Self.monthly], now: clock.closure)
+        let marketplace = InMemoryMarketplace(products: [Self.monthly], now: { clock.date })
         let center = makeCenter(marketplace)
 
         let outcome = await center.purchase(Self.monthly, options: PurchaseOptions(offer: offer))
@@ -93,7 +94,7 @@ struct OfferTests {
     }
 
     @Test func anOfferOnAProductThatIsntASubscriptionIsTurnedDown() async {
-        let marketplace = InMemoryMarketplace(products: Sample.all, now: clock.closure)
+        let marketplace = InMemoryMarketplace(products: Sample.all, now: { clock.date })
         let center = makeCenter(marketplace)
 
         let outcome = await center.purchase(Sample.lifetime, options: PurchaseOptions(offer: .winBack(id: "loyal")))
@@ -102,7 +103,7 @@ struct OfferTests {
     }
 
     @Test func theMarketplaceTurnsDownAnOfferItDoesntSell() async {
-        let marketplace = InMemoryMarketplace(products: [Sample.monthly], now: clock.closure)
+        let marketplace = InMemoryMarketplace(products: [Sample.monthly], now: { clock.date })
         let center = makeCenter(marketplace)
 
         let outcome = await center.purchase(Self.monthly, options: PurchaseOptions(offer: .winBack(id: "come.back")))
@@ -112,7 +113,7 @@ struct OfferTests {
     }
 
     @Test func aWinBackOfferRedeemedInTheAppStoreArrivesAsAPurchase() async {
-        let marketplace = InMemoryMarketplace(products: [Self.monthly], now: clock.closure)
+        let marketplace = InMemoryMarketplace(products: [Self.monthly], now: { clock.date })
         let center = makeCenter(marketplace)
         await center.start()
 
@@ -138,7 +139,7 @@ struct OfferTests {
                 eligibleWinBackOfferIDs: ["come.back"]
             )
         )
-        let marketplace = InMemoryMarketplace(products: [Self.monthly], now: clock.closure)
+        let marketplace = InMemoryMarketplace(products: [Self.monthly], now: { clock.date })
         await marketplace.setSubscriptions([.verified(lapsed)], inGroup: "pro")
         let center = makeCenter(marketplace)
 

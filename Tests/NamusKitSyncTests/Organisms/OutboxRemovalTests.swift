@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitSync
 
@@ -22,7 +23,7 @@ struct OutboxRemovalTests {
     }
 
     @Test func aCancelledItemWaitingForARetryIsntTriedAgain() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport(outcomes: [.refused])
         let outbox = makeOutbox([server], clock: clock)
         try await outbox.start()

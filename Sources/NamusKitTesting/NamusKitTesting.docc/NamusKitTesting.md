@@ -12,20 +12,15 @@ The kits take their time, storage and network through seams: a `some Clock<Durat
 `SecretStore`, `KeyValueStore` and `FileStore`, and API's `NetworkRoute`. This kit fills those seams for tests, so an
 app's own tests run fast, the same way every time, and without the network, the keychain or the disk.
 
-- **Clocks.** ``ManualClock`` moves only when the test moves it, and tells the test when code has started waiting.
-  ``ImmediateClock`` ends every sleep at once and records how long it asked for. Both stand for a ``ManualClock/date``
-  too, for the `now` closures that date entries and records.
-- **Stores that fail.** ``FaultInjectingSecretStore`` and ``FaultInjectingFileStore`` keep data in another store and
-  fail the operations a test picks, with the error it picks, as a keychain or disk does while the device is locked or
-  full. They count every call.
+- **Everything in NamusKitCoreTesting.** The doubles for Core's seams live there, so tests that need only those build
+  with Core alone, and this kit gives them too: `ManualClock` and `ImmediateClock`, `FaultInjectingSecretStore` and
+  `FaultInjectingFileStore`, `SeededRandomNumberGenerator` and `SampleText`.
 - **A fake server.** ``StubServer`` answers requests inside the process with ``StubResponse``s, records each
   ``RecordedRequest``, and delays answers on the test's clock. ``StubServer/makeRoute()`` gives a route for an
   `APIClient`.
 - **Keys from a seed.** `Identity(testSeed:)`, `SigningKey(testSeed:)`, `PrivateAgreementKey(testSeed:)`,
   `SecretKey(testSeed:)` and NamusKitNostr's `PrivateKey(testSeed:)` give the same keys every run, so tests can name
   their people.
-- **Sample data.** ``SeededRandomNumberGenerator`` repeats its numbers and bytes for a seed, and ``SampleText`` holds
-  text that breaks code assuming one byte per character, left to right.
 
 The other kits ship doubles of their own, which this kit doesn't repeat: NamusKitCore's `InMemorySecretStore`,
 `InMemoryKeyValueStore`, `InMemoryFileStore` and `InMemoryLogSink`, which records log entries, and NamusKitAI's
@@ -39,9 +34,10 @@ Add the kit to your test target only:
 .testTarget(name: "MyAppTests", dependencies: ["MyApp", .product(name: "NamusKitTesting", package: "NamusKit")])
 ```
 
-The kit builds the kits it gives doubles and seed keys for: Core, Wire, Identity, API, AI and, for
-`PrivateKey(testSeed:)`, NamusKitNostr, which brings NamusKitRealtime and the secp256k1 library with it. They build
-with your test target even when its tests don't use them.
+The kit builds the kits it gives doubles and seed keys for: Core, Identity (with Wire, which Identity builds on), API
+and, for `PrivateKey(testSeed:)`, NamusKitNostr, which brings NamusKitRealtime and the secp256k1 library with it. They
+build with your test target even when its tests don't use them; a test target that needs only the clocks and the
+stores links NamusKitCoreTesting instead.
 
 ### Time a retry by hand
 
@@ -89,24 +85,8 @@ let (opened, sender) = try bob.open(sealed)
 
 ## Topics
 
-### Clocks
-
-- ``ManualClock``
-- ``ImmediateClock``
-- ``TestInstant``
-
-### Stores that fail
-
-- ``FaultInjectingSecretStore``
-- ``FaultInjectingFileStore``
-
 ### A fake HTTP server
 
 - ``StubServer``
 - ``StubResponse``
 - ``RecordedRequest``
-
-### Sample data
-
-- ``SeededRandomNumberGenerator``
-- ``SampleText``

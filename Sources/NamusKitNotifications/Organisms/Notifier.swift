@@ -66,8 +66,6 @@ public actor Notifier {
     /// The additions waiting for an earlier one with their identifier to finish, by number.
     private var waitingAdditions: [Int: CheckedContinuation<Void, Never>] = [:]
     private var nextAddition = 0
-    /// Tests waiting for a number of additions to wait for an earlier one.
-    private var waitingWatchers: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
     /// Whether a data wipe is under way, between the wipe's first step and its last: nothing is scheduled meanwhile.
     var isWiping = false
 
@@ -229,7 +227,6 @@ public actor Notifier {
             log.debug("Waiting for an earlier \(redacted: id) to reach the system first")
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                 waitingAdditions[number] = continuation
-                resumeWaitingWatchers()
             }
         }
         if additions[number]?.isRemoved != true {
@@ -374,23 +371,6 @@ public actor Notifier {
         guard let next = order.first else { return }
         additionOrder[addition.id] = order
         waitingAdditions.removeValue(forKey: next)?.resume()
-    }
-
-    private func resumeWaitingWatchers() {
-        let count = waitingAdditions.count
-        let ready = waitingWatchers.filter { $0.count <= count }
-        waitingWatchers.removeAll { $0.count <= count }
-        for watcher in ready {
-            watcher.continuation.resume()
-        }
-    }
-
-    /// Returns once `count` additions wait for an earlier one with their identifier, for tests.
-    func waitForQueuedAdditions(_ count: Int) async {
-        guard waitingAdditions.count < count else { return }
-        await withCheckedContinuation { continuation in
-            waitingWatchers.append((count, continuation))
-        }
     }
 
     private func markRemoved(where isRemoved: (Addition) -> Bool) {

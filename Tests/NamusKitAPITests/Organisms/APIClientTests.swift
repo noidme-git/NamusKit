@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitAPI
 
@@ -233,7 +234,7 @@ struct APIClientTimingTests {
         let client = makeClient(server, retryPolicy: .never, timeout: .seconds(5), clock: clock)
         let sending = Task { try await client.send(Endpoint<Void>(path: "slow")) }
         await server.waitForRequests(1)
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(5))
         let error = await #expect(throws: APIError.self) {
             try await sending.value
@@ -251,7 +252,7 @@ struct APIClientTimingTests {
             clock: clock
         )
         let sending = Task { try await client.send(Endpoint<Void>(path: "ping")) }
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(5))
         let error = await #expect(throws: APIError.self) {
             try await sending.value
@@ -266,7 +267,7 @@ struct APIClientTimingTests {
         var endpoint = Endpoint<Void>(path: "slow")
         endpoint.timeout = .seconds(2)
         let sending = Task { [endpoint] in try await client.send(endpoint) }
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(2))
         let error = await #expect(throws: APIError.self) {
             try await sending.value
@@ -320,7 +321,7 @@ struct APIClientTimingTests {
         )
         let sending = Task { try await client.send(Endpoint<Void>(path: "ping")) }
         await renewal.waitForWaiters(1)
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(5))
         // The renewal is still held, so the send can only have ended at its deadline.
         let error = await #expect(throws: APIError.self) {
@@ -370,7 +371,7 @@ struct APIClientTimingTests {
         let client = makeClient(server, clock: clock)
         let sending = Task { try await client.send(Endpoint<Void>(path: "ping")) }
         await server.waitForRequests(1)
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         sending.cancel()
         let error = await #expect(throws: APIError.self) {
             try await sending.value

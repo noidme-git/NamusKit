@@ -100,6 +100,27 @@ struct FileStoreTests {
         }
     }
 
+    /// A directory stays when its last file goes, until it's removed itself: listed in its parent, in the way of a
+    /// file with its path.
+    @Test(arguments: FileStoreKind.allCases)
+    func aDirectoryStaysWhenItsLastFileIsRemoved(kind: FileStoreKind) throws {
+        try withFileStore(kind) { store throws in
+            try store.save(hello, to: "chats/42/m1")
+            try store.remove("chats/42/m1")
+
+            #expect(try store.contentsOfDirectory(at: "chats") == ["42"])
+            #expect(try store.contentsOfDirectory(at: "chats/42").isEmpty)
+            #expect(throws: CoreError.pathConflict("chats/42")) { try store.load("chats/42") }
+            #expect(throws: CoreError.pathConflict("chats/42")) { try store.save(hello, to: "chats/42") }
+
+            try store.remove("chats/42")
+            #expect(try store.contentsOfDirectory(at: "") == ["chats"])
+            #expect(try store.contentsOfDirectory(at: "chats").isEmpty)
+            try store.save(hello, to: "chats/42")
+            #expect(try store.load("chats/42") == hello)
+        }
+    }
+
     @Test(arguments: FileStoreKind.allCases)
     func removingSomethingThatIsNotThereSucceeds(kind: FileStoreKind) throws {
         try withFileStore(kind) { store throws in

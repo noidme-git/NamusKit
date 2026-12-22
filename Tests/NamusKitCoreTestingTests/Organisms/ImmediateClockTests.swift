@@ -1,8 +1,8 @@
 import Foundation
-import NamusKitTesting
+import NamusKitCoreTesting
 import Testing
 
-@Suite struct ImmediateClockTests {
+@Suite(.timeLimit(.minutes(1))) struct ImmediateClockTests {
     @Test func sleepsEndAtOnceMovingTheClockAndAreRecorded() async throws {
         let clock = ImmediateClock()
         try await clock.sleep(for: .seconds(2))

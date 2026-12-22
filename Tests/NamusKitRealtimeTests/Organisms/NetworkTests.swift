@@ -1,3 +1,4 @@
+import NamusKitCoreTesting
 @testable import NamusKitRealtime
 import Testing
 
@@ -83,7 +84,7 @@ struct NetworkTests {
         await harness.fail(first)
 
         network.setPath(.cellular)
-        await harness.clock.waitForSleepers(2)
+        await harness.clock.waitForSleepers(count: 2)
         harness.clock.advance(by: .seconds(1))
         _ = try await harness.server.nextSocket()
         #expect(harness.connection.state == .connecting)
@@ -101,7 +102,7 @@ struct NetworkTests {
         harness.clock.advance(by: .seconds(10))
 
         network.setPath(.cellular)
-        await harness.clock.waitForSleepers(2)
+        await harness.clock.waitForSleepers(count: 2)
         harness.clock.advance(by: .seconds(1))
         await waitUntil { harness.clock.pendingWaits == [.seconds(49)] }
         #expect(harness.connection.state.retryReason == .handshakeRejected(statusCode: 503, retryAfter: .seconds(60)))
@@ -136,7 +137,7 @@ struct NetworkTests {
         harness.clock.advance(by: .seconds(5))
 
         network.setPath(.cellular)
-        await harness.clock.waitForSleepers(2)
+        await harness.clock.waitForSleepers(count: 2)
         harness.clock.advance(by: .seconds(1))
         let second = try await harness.server.nextSocket()
         await waitUntil { first.isClosed }
@@ -152,7 +153,7 @@ struct NetworkTests {
         let first = try await harness.openOnNetwork()
 
         network.setPath(.cellular)
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         #expect(harness.clock.pendingWaits == [.seconds(1)])
         harness.clock.advance(by: .milliseconds(999))
         #expect(harness.server.sockets.count == 1)
@@ -167,7 +168,7 @@ struct NetworkTests {
         let first = try await harness.openOnNetwork()
 
         network.setPath(.cellular)
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         network.setPath(.homeWiFi)
         await waitUntil { harness.clock.sleeperCount == 0 }
         harness.clock.advance(by: .seconds(5))
@@ -181,7 +182,7 @@ struct NetworkTests {
         _ = try await harness.openOnNetwork()
 
         network.setPath(.cellular)
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .milliseconds(500))
         network.setPath(.cellular)
         await waitUntil { harness.clock.pendingWaits == [.milliseconds(500)] }
@@ -195,7 +196,7 @@ struct NetworkTests {
         _ = try await harness.openOnNetwork()
 
         network.setPath(.officeWiFi)
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .seconds(1))
         _ = try await harness.server.nextSocket()
     }
@@ -207,7 +208,7 @@ struct NetworkTests {
 
         network.setPath(.unavailable)
         network.setPath(.homeWiFi)
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .seconds(1))
         _ = try await harness.server.nextSocket()
         #expect(first.isOpen)

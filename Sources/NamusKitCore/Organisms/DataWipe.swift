@@ -48,12 +48,17 @@ public actor DataWipe {
     ///
     /// A step must be safe to run again: a resumed wipe runs again the steps that hadn't finished, and every new wipe
     /// runs them all.
-    public struct Step: Identifiable, Sendable {
-        /// A name for the step, unique among a wipe's steps, such as "messages". Reports and the journal use it.
+    public struct Step: Registry.Unreplaceable {
+        /// A name for the step, such as "messages", that reports and the journal use.
+        ///
+        /// Steps may share one, as two stores of one kit do when the kit names its step: a ``Registry`` keeps them
+        /// both, each runs, the report names it once for each, and while either hasn't finished, a resumed wipe runs
+        /// both again.
         public let id: String
         /// When the step runs, relative to the others.
         public let phase: Phase
-        /// How long the wipe waits for the step before giving up on it, or nil to wait until it returns.
+        /// How long the wipe waits for the step, from when it starts the step, before giving up on it; or nil to wait
+        /// until it returns.
         public let timeLimit: Duration?
         /// The work.
         let action: @Sendable () async throws -> Void
@@ -61,7 +66,7 @@ public actor DataWipe {
         /// Creates a step.
         ///
         /// - Parameters:
-        ///   - id: A name for the step, unique among a wipe's steps, such as "messages".
+        ///   - id: A name for the step, such as "messages", that reports and the journal use.
         ///   - phase: When the step runs; ``Phase/erase`` by default.
         ///   - timeLimit: How long the wipe waits for the step before cancelling it and going on, or nil, the default,
         ///     to wait until it returns. Give one to a step that waits on something that may not answer, such as
@@ -275,50 +280,34 @@ public actor DataWipe {
     /// Runs `step` until it returns or its time limit passes, and says which came first: the step returning, the step
     /// throwing, or the time limit, when the wipe cancels the step and leaves it behind.
     ///
-    /// A step with a time limit runs in a task of its own, not a child task: a task group waits for its children
-    /// however long they take, and the wipe must be able to leave behind a step that doesn't stop when cancelled.
+    /// Core's ``Deadline`` holds a step to its limit, counted from this call, and runs it in a task of its own, so the
+    /// wipe can leave behind a step that doesn't stop when cancelled. No one cancels the wipe's own task, so only the
+    /// limit ends the wait early, with an error of the wipe's own that no step can throw: a step that throws
+    /// ``CoreError/timedOut`` itself counts as one that threw, not one left behind.
     private func perform(_ step: Step) async -> StepOutcome {
-        guard let timeLimit = step.timeLimit else {
-            do {
+        do {
+            if let timeLimit = step.timeLimit {
+                try await Deadline.run(
+                    within: timeLimit,
+                    on: stopwatch,
+                    orThrow: { _ in LeftBehind(timeLimit: timeLimit) },
+                    step.action
+                )
+            } else {
                 try await step.action()
-                return .succeeded
-            } catch {
-                return .failed(error)
             }
+            return .succeeded
+        } catch let leftBehind as LeftBehind {
+            return .timedOut(after: leftBehind.timeLimit)
+        } catch {
+            return .failed(error)
         }
-        let (outcomes, continuation) = AsyncStream.makeStream(
-            of: StepOutcome.self,
-            bufferingPolicy: .bufferingOldest(1)
-        )
-        let work = Task {
-            do {
-                try await step.action()
-                continuation.yield(.succeeded)
-            } catch {
-                continuation.yield(.failed(error))
-            }
-        }
-        let stopwatch = stopwatch
-        let timer = Task {
-            do {
-                try await stopwatch.sleep(for: timeLimit)
-                continuation.yield(.timedOut(after: timeLimit))
-            } catch {
-                // Cancelled: the step finished first.
-            }
-        }
-        // The stream keeps only the first outcome, whichever task sends it.
-        var first = StepOutcome.timedOut(after: timeLimit)
-        for await outcome in outcomes {
-            first = outcome
-            break
-        }
-        continuation.finish()
-        timer.cancel()
-        if case .timedOut = first {
-            work.cancel()
-        }
-        return first
+    }
+
+    /// Why the wipe stopped waiting for a step: its time limit passed, and it was left behind.
+    private struct LeftBehind: Error {
+        /// The step's time limit.
+        let timeLimit: Duration
     }
 
     /// A wipe under way.

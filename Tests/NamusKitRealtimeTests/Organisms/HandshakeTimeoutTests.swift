@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCoreTesting
 @testable import NamusKitRealtime
 import Testing
 
@@ -8,7 +9,7 @@ struct HandshakeTimeoutTests {
         let harness = Harness()
         await harness.connection.start()
         let slow = try await harness.server.nextSocket()
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         #expect(harness.clock.pendingWaits == [.seconds(15)])
 
         harness.clock.advance(by: .seconds(15))
@@ -22,7 +23,7 @@ struct HandshakeTimeoutTests {
         var timeouts: [Duration] = []
         for _ in 1...4 {
             let socket = try await harness.server.nextSocket()
-            await harness.clock.waitForSleepers(1)
+            await harness.clock.waitForSleepers(count: 1)
             timeouts.append(contentsOf: harness.clock.pendingWaits)
             await harness.fail(socket)
             harness.clock.advance(by: harness.clock.pendingWaits[0])
@@ -34,7 +35,7 @@ struct HandshakeTimeoutTests {
         let harness = Harness()
         await harness.connection.start()
         let late = try await harness.server.nextSocket()
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .seconds(15))
         await harness.connection.waitUntil { $0.isWaitingToRetry }
 
@@ -55,7 +56,7 @@ struct HandshakeTimeoutTests {
         )
         await connection.start()
         await waitUntil { connector.gate.waiterCount == 1 }
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(15))
         await connection.waitUntil { $0.retryReason == .timedOut }
 

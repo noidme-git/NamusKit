@@ -125,18 +125,6 @@ final class FakeAlertSender: AlertSender {
     }
 }
 
-/// Waits, without sleeping, until `condition` holds: it lets other tasks run between checks, up to a bound.
-@MainActor
-func eventually(_ condition: () -> Bool) async -> Bool {
-    for _ in 0..<10_000 {
-        if condition() {
-            return true
-        }
-        await Task.yield()
-    }
-    return condition()
-}
-
 /// Lets other tasks run for a while, so a test can check that something didn't happen.
 @MainActor
 func settle() async {

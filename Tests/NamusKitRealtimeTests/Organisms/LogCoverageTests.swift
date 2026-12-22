@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitAPI
 import NamusKitCore
+import NamusKitCoreTesting
 @testable import NamusKitRealtime
 import Testing
 
@@ -135,7 +136,7 @@ struct LogCoverageTests {
         _ = try await first.nextHeldSend()
         first.failHeldSend(with: .connectionFailed(.networkConnectionLost))
         await harness.connection.waitUntil { $0.isWaitingToRetry }
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .seconds(1))
         let second = try await harness.server.nextSocket()
         second.setHoldsSends(true)
@@ -145,7 +146,7 @@ struct LogCoverageTests {
         await #expect(throws: RealtimeError.connectionFailed(.networkConnectionLost)) { try await failing.value }
 
         await harness.connection.waitUntil { $0.isWaitingToRetry }
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .seconds(2))
         let third = try await harness.server.nextSocket()
         third.setHoldsSends(true)
@@ -228,7 +229,7 @@ extension LogCoverageTests {
     /// Moves the clock by one ping interval, and waits until the socket has the ping.
     func nextPing(_ harness: Harness, on socket: ScriptedSocket) async {
         let pings = socket.pingCount
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .seconds(10))
         await waitUntil { socket.pingCount == pings + 1 }
     }

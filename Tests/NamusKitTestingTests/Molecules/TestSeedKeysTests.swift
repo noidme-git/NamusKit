@@ -23,6 +23,15 @@ import Testing
                 == "f81027dd0d8fadf7b5a63505d6b769e092219d86393d4e7ce973abf0218b7b99"
         )
         #expect(
+            PrivateAgreementKey(testSeed: "alice").rawRepresentation.hex
+                == "963e3598d08d1851ba54abcc0b15ef59b20dcf4309b6978e02a0b49fbd28163b"
+        )
+        // X25519 of those bytes and the base point, as RFC 7748 works it out.
+        #expect(
+            PrivateAgreementKey(testSeed: "alice").publicKey.rawRepresentation.hex
+                == "ad2162087f052f2c73d92d1ce983eda85ab7e0ddfb6d45c2425be9d22839a85f"
+        )
+        #expect(
             SecretKey(testSeed: "alice").rawRepresentation.hex
                 == "8f1b3beace410d01c036b9b94a89769313856d70087a5eb30c5e611c631f06ce"
         )

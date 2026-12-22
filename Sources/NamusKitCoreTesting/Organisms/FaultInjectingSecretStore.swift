@@ -6,9 +6,9 @@ import NamusKitCore
 ///
 /// ```swift
 /// let secrets = FaultInjectingSecretStore()
-/// secrets.fail([.load, .save], with: CoreError.deviceLocked)    // before the first unlock
-/// #expect(throws: CoreError.deviceLocked) { try await store.loadOrCreate(named: "main") }
-/// secrets.stopFailing()                                         // unlocked
+/// secrets.fail([.load, .save], with: CoreError.deviceLocked)          // before the first unlock
+/// await #expect(throws: CoreError.deviceLocked) { try await store.loadOrCreate(named: "main") }
+/// secrets.stopFailing()                                               // unlocked
 /// ```
 ///
 /// A failed operation changes nothing in the store underneath, as a failed keychain call changes nothing. Every call

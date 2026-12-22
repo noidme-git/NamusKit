@@ -1,9 +1,10 @@
 import Foundation
 import NamusKitCore
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitNotifications
 
-@Suite("What the person does, as events")
+@Suite("What the person does, as events", .timeLimit(.minutes(1)))
 struct NotifierEventsTests {
     let date = TestDate()
 
@@ -90,9 +91,9 @@ struct NotifierEventsTests {
         try await notifier.schedule(.message(), id: "m2")
         // Nobody is looping yet, as when a tap launched the app: both responses wait, each with its time limit running.
         let first = Task { await scheduler.open("m1") }
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         let second = Task { await scheduler.chooseAction("mark-read", on: "m2") }
-        await clock.waitForSleepers(2)
+        await clock.waitForSleepers(count: 2)
 
         var events = notifier.events.makeAsyncIterator()
         let opened = await events.next()
@@ -123,7 +124,7 @@ struct NotifierEventsTests {
         let event = await events.next()
         #expect(event == .opened(firstMessage))
         // The time limit is running, so the response waits for the app.
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         #expect(!responded.isSet)
 
         let next = Task { [events] in
@@ -156,7 +157,7 @@ struct NotifierEventsTests {
         let (notifier, scheduler) = try await makeNotifier(clock: clock)
 
         let response = Task { await scheduler.open("m1") }
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(25))
 
         #expect(await response.value)
@@ -172,7 +173,7 @@ struct NotifierEventsTests {
         try await notifier.schedule(.message(), id: "m1")
 
         let response = Task { await scheduler.open("m1") }
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(4))
         #expect(clock.sleeperCount == 1)
         clock.advance(by: .seconds(1))
@@ -192,7 +193,7 @@ struct NotifierEventsTests {
         await cancelled.ended()
 
         let response = Task { await scheduler.open("m1") }
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         let recorder = EventRecorder.recording(notifier)
         defer { recorder.stop() }
 

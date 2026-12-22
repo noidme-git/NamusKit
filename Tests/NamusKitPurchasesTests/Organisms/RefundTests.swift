@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitPurchases
 
@@ -7,15 +8,15 @@ import Testing
 /// the App Store reverses later, each report signed after the one before.
 @Suite("Refunds and revocations")
 struct RefundTests {
-    let clock = ManualClock(Sample.start)
+    let clock = ManualClock(startDate: Sample.start)
     let recorder = EventRecorder()
 
     func makeCenter(_ marketplace: InMemoryMarketplace) -> PurchaseCenter {
-        PurchaseCenter(marketplace: marketplace, clock: clock, now: clock.closure, handle: recorder.closure)
+        PurchaseCenter(marketplace: marketplace, clock: clock, now: { clock.date }, handle: recorder.closure)
     }
 
     @Test func aReversedRefundGivesThePurchaseBack() async {
-        let marketplace = InMemoryMarketplace(products: Sample.all, now: clock.closure)
+        let marketplace = InMemoryMarketplace(products: Sample.all, now: { clock.date })
         let center = makeCenter(marketplace)
         await center.start()
         let refund = Sample.purchase(4, of: Sample.coins, signedAt: Sample.start + 60, revokedAt: Sample.start + 60)
@@ -31,7 +32,7 @@ struct RefundTests {
     }
 
     @Test func anEarlierCopyOfAPurchaseNeverUndoesItsRefund() async {
-        let marketplace = InMemoryMarketplace(products: Sample.all, now: clock.closure)
+        let marketplace = InMemoryMarketplace(products: Sample.all, now: { clock.date })
         let center = makeCenter(marketplace)
         await center.start()
         let coins = Sample.purchase(4, of: Sample.coins)
@@ -49,7 +50,7 @@ struct RefundTests {
     }
 
     @Test func aLargerShareRefundedLaterIsSentAsAnotherRevocation() async {
-        let marketplace = InMemoryMarketplace(products: Sample.all, now: clock.closure)
+        let marketplace = InMemoryMarketplace(products: Sample.all, now: { clock.date })
         let center = makeCenter(marketplace)
         await center.start()
         let refundedAt = Sample.start + 60
@@ -78,9 +79,9 @@ struct RefundTests {
         let log = Log(category: "app", sink: sink, minimumLevel: .debug)
         let gate = Gate()
         let recorder = recorder
-        let marketplace = InMemoryMarketplace(products: Sample.all, now: clock.closure)
+        let marketplace = InMemoryMarketplace(products: Sample.all, now: { clock.date })
         // Only the purchase waits at the gate: a refund handled before it is recorded first.
-        let center = PurchaseCenter(marketplace: marketplace, log: log, clock: clock, now: clock.closure) { event in
+        let center = PurchaseCenter(marketplace: marketplace, log: log, clock: clock, now: { clock.date }) { event in
             if case .purchased = event {
                 await gate.pass()
             }
@@ -111,7 +112,7 @@ struct RefundTests {
 
     @Test func aReversedRefundOfAProductThatLastsEntitlesAgain() async {
         let owned = Sample.purchase(1)
-        let marketplace = InMemoryMarketplace(entitlements: [.verified(owned)], now: clock.closure)
+        let marketplace = InMemoryMarketplace(entitlements: [.verified(owned)], now: { clock.date })
         let center = makeCenter(marketplace)
         await center.start()
 
@@ -125,7 +126,7 @@ struct RefundTests {
     }
 
     @Test func eachStateOfAPurchaseIsSentOnceHoweverOftenItsReported() async {
-        let marketplace = InMemoryMarketplace(products: Sample.all, now: clock.closure)
+        let marketplace = InMemoryMarketplace(products: Sample.all, now: { clock.date })
         let center = makeCenter(marketplace)
         await center.start()
         let coins = Sample.purchase(4, of: Sample.coins)
@@ -143,7 +144,7 @@ struct RefundTests {
     }
 
     @Test func aPartialRefundIsSentWithItsShare() async {
-        let marketplace = InMemoryMarketplace(products: Sample.all, now: clock.closure)
+        let marketplace = InMemoryMarketplace(products: Sample.all, now: { clock.date })
         let center = makeCenter(marketplace)
         await center.start()
         var oneOfThree = Sample.purchase(4, of: Sample.coins, revokedAt: Sample.start + 60)

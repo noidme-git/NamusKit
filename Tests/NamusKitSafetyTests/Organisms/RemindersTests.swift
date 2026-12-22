@@ -6,6 +6,7 @@ import Testing
 
 /// Reminders go through the app's notifier under a prefix of their own, so the kit sees, replaces and removes only its
 /// own.
+@Suite(.timeLimit(.minutes(1)))
 struct RemindersTests {
     let clock: ManualClock
     let scheduler: InMemoryNotificationScheduler

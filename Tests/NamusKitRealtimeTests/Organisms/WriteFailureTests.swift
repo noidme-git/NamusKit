@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCoreTesting
 @testable import NamusKitRealtime
 import Testing
 
@@ -15,7 +16,7 @@ struct WriteFailureTests {
 
         first.failHeldSend(with: .connectionFailed(.networkConnectionLost))
         await harness.connection.waitUntil { $0.isWaitingToRetry }
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .seconds(1))
         let second = try await harness.server.nextSocket()
         second.accept()
@@ -52,7 +53,7 @@ struct WriteFailureTests {
             try await sending.value
         }
         await harness.connection.waitUntil { $0.isWaitingToRetry }
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .seconds(1))
         let second = try await harness.server.nextSocket()
         second.accept()
@@ -74,7 +75,7 @@ struct WriteFailureTests {
 
         first.failHeldSend(with: tooLarge)
         await harness.connection.waitUntil { $0.isWaitingToRetry }
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: harness.clock.pendingWaits[0])
         let second = try await harness.server.nextSocket()
         second.setHoldsSends(true)
@@ -86,7 +87,7 @@ struct WriteFailureTests {
         }
 
         await harness.connection.waitUntil { $0.isWaitingToRetry }
-        await harness.clock.waitForSleepers(1)
+        await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: harness.clock.pendingWaits[0])
         let third = try await harness.server.nextSocket()
         third.accept()

@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitCoreTesting
 import Synchronization
 import Testing
 
@@ -79,13 +80,12 @@ struct DeadlineTests {
             orThrow: WorkError.init,
             onLateEnd: { _, _ in lateEnds.withLock { $0 += 1 } },
             { () async throws(WorkError) -> Int in
-                var sleeps = clock.sleeps.makeAsyncIterator()
-                _ = await sleeps.next()
+                await clock.waitForSleepers(count: 1)
                 return 7
             }
         )
         #expect(value == 7)
-        #expect(clock.waitingSleepCount == 0)
+        #expect(clock.sleeperCount == 0)
         #expect(lateEnds.withLock { $0 } == 0)
     }
 
@@ -105,7 +105,6 @@ struct DeadlineTests {
         lateResult: Result<Int, WorkError>
     ) async throws {
         let clock = ManualClock()
-        var sleeps = clock.sleeps.makeAsyncIterator()
         let work = HeldWork()
         let (lateEnds, lateEnd) = AsyncStream<LateEnd>.makeStream()
         let caller = Task {
@@ -118,9 +117,10 @@ struct DeadlineTests {
             )
         }
         await work.waitUntilStarted()
-        #expect(await sleeps.next()?.offset == .seconds(10))
+        await clock.waitForSleepers(count: 1)
+        #expect(clock.nextDeadline?.offset == .seconds(10))
         clock.advance(by: .seconds(9))
-        #expect(clock.waitingSleepCount == 1)
+        #expect(clock.sleeperCount == 1)
         clock.advance(by: .seconds(1))
         await #expect(throws: WorkError.timedOut) { try await caller.value }
 
@@ -137,7 +137,6 @@ struct DeadlineTests {
         within limit: Duration?
     ) async throws {
         let clock = ManualClock()
-        var sleeps = clock.sleeps.makeAsyncIterator()
         let work = HeldWork()
         let (lateEnds, lateEnd) = AsyncStream<LateEnd>.makeStream()
         let caller = Task {
@@ -150,10 +149,13 @@ struct DeadlineTests {
             )
         }
         await work.waitUntilStarted()
-        if let limit { #expect(await sleeps.next()?.offset == limit) }
+        if let limit {
+            await clock.waitForSleepers(count: 1)
+            #expect(clock.nextDeadline?.offset == limit)
+        }
         caller.cancel()
         await #expect(throws: WorkError.cancelled) { try await caller.value }
-        #expect(clock.waitingSleepCount == 0)
+        #expect(clock.sleeperCount == 0)
 
         work.release(with: .success(7))
         var ends = lateEnds.makeAsyncIterator()
@@ -171,7 +173,7 @@ struct DeadlineTests {
             }
         }
         await work.waitUntilStarted()
-        #expect(clock.waitingSleepCount == 0)
+        #expect(clock.sleeperCount == 0)
         clock.advance(by: .seconds(365 * 24 * 60 * 60))
         work.release(with: .success(7))
         #expect(try await caller.value == 7)

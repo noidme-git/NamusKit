@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitSync
 
@@ -66,7 +67,7 @@ struct OutboxBeforeStartTests {
         unreachable.setReachable(false)
         let store = try await storeAfterARun(with: unreachable, items: [item("1")], policy: policy)
         let server = FakeTransport()
-        let threeDaysLater = TestClock(startDate: testStartDate.addingTimeInterval(3 * 86_400))
+        let threeDaysLater = ManualClock(startDate: testStartDate.addingTimeInterval(3 * 86_400))
         let relaunched = makeOutbox([server], store: store, policy: policy, clock: threeDaysLater)
 
         await relaunched.add(item("1"))
