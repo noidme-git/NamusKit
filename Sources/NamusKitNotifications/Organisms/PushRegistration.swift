@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 import NamusKitCore
 import NamusKitWire
@@ -24,12 +23,12 @@ import NamusKitWire
 /// ```
 ///
 /// An upload that fails is tried again the next time the token is handed in, or when you call ``uploadIfNeeded()``,
-/// such as once the network is back. The registration saves a hash of the token it last uploaded, never the token,
-/// and logs tokens only redacted.
+/// such as once the network is back. The registration logs tokens only redacted.
 ///
-/// The saved hash tells a launch whether an earlier one uploaded the first token handed in. After that, the
-/// registration goes by what it uploaded itself, so a store that doesn't keep what's saved, such as one protected
-/// while the device is locked, costs at most one upload of a token per launch.
+/// The registration saves the token it last uploaded, so a launch knows what an earlier one uploaded, and a data wipe
+/// can have the server forget it before the system hands the token in again: give it a store only the app can read.
+/// After its first read, the registration goes by what it uploaded itself, so a store that doesn't keep what's saved,
+/// such as one protected while the device is locked, costs at most one upload of a token per launch.
 public actor PushRegistration {
     /// The latest device token handed in, as lowercase hex; nil until one is.
     public private(set) var deviceToken: String?
@@ -39,38 +38,49 @@ public actor PushRegistration {
     private let store: any KeyValueStore
     private let key: String
     private let log: Log
-    /// The upload under way, which other calls join or wait for.
-    private var uploading: (token: String, task: Task<Void, any Error>)?
-    /// Which token the server has, as far as this launch knows.
-    private var uploaded = UploadedToken.unknown
+    /// The call to the server under way, which other calls join or wait for.
+    private var calling: (call: ServerCall, task: Task<Void, any Error>)?
+    /// The tokens the server has, or has to forget, as saved; nil until they're read, once, at the first call that
+    /// needs them.
+    private var saved: SavedTokens?
     /// Counts wipes and forgets, so an upload that finishes after one doesn't note its token as uploaded.
     private var resets = 0
     /// Whether the wipe step is under way: no upload starts meanwhile.
     private var isRemoving = false
-    /// How many times a call has waited for an upload under way, and the tests waiting for that count.
+    /// How many times a call has waited for a call to the server under way, and the tests waiting for that count.
     private var joins = 0
     private var joinWatchers: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
 
-    /// Which token the server has, as far as a launch knows.
-    private enum UploadedToken: Equatable {
-        /// Not asked yet: the saved hash says whether an earlier launch uploaded the first token handed in.
-        case unknown
-        /// This token, as uploaded in this launch or an earlier one; nil for none the registration can name.
-        case known(String?)
+    /// A call that brings the server up to date with the device's tokens.
+    private enum ServerCall: Equatable {
+        /// Asks the server to forget a token a data wipe left.
+        case forget(String)
+        /// Sends the server the latest token.
+        case upload(String)
+
+        /// The token the call is about.
+        var token: String {
+            switch self {
+            case .forget(let token), .upload(let token): token
+            }
+        }
     }
 
     /// Creates a registration.
     ///
     /// - Parameters:
-    ///   - store: Where the registration saves a hash of the token it last uploaded.
-    ///   - key: The key the hash is saved under.
+    ///   - store: Where the registration saves the token it last uploaded, and those a data wipe still has the server
+    ///     forget. Tokens identify the device to the app's server: give it a store only the app can read.
+    ///   - key: The key they're saved under.
     ///   - log: Where the registration notes what it does, under the "notifications.push-registration" category:
     ///     tokens received, uploads skipped, joined, made and failed, and tokens forgotten. Tokens are redacted.
     ///   - upload: Sends the device token, as lowercase hex, to your server. Throw when it didn't get there, so it's
     ///     sent again later.
     ///   - unregister: Asks your server to forget a device token, so it stops sending pushes to it, when the app's
     ///     data is wiped; nil when the server has no such call, in which case the app should unregister for remote
-    ///     notifications itself. Throw when it didn't get there, so the wipe stays pending.
+    ///     notifications itself. Throw only when the server couldn't be asked, so it's asked again later, even in a
+    ///     later launch; a server that doesn't know the token has nothing to forget. The app's data is wiped by then,
+    ///     so make it work without the credentials a wipe erases.
     public init(
         store: any KeyValueStore,
         key: String = "notifications.device-token",
@@ -90,9 +100,10 @@ public actor PushRegistration {
     /// Takes the device token the system handed the app, and uploads it unless it's the token last uploaded.
     ///
     /// Call it from the app delegate's `application(_:didRegisterForRemoteNotificationsWithDeviceToken:)`. An empty
-    /// token is ignored.
+    /// token is ignored. Tokens a data wipe left go first, as ``uploadIfNeeded()`` says.
     ///
-    /// - Throws: What the uploader threw, when the upload failed.
+    /// - Throws: What the uploader threw, when the upload failed, or what `unregister` threw, when the server couldn't
+    ///   be asked to forget a token a data wipe left.
     public func update(deviceToken token: Data) async throws {
         guard !token.isEmpty else {
             log.warning("Ignored an empty device token")
@@ -108,32 +119,37 @@ public actor PushRegistration {
         try await uploadIfNeeded()
     }
 
-    /// Uploads the latest device token if it isn't the one last uploaded, such as after an upload failed.
+    /// Brings the server up to date: asks it to forget the tokens a data wipe left, this launch's or an earlier
+    /// one's, then uploads the latest device token if it isn't the one last uploaded, such as after an upload failed.
     ///
-    /// When an upload of the same token is under way, this waits for it instead of uploading again. When the token
-    /// changed during an upload, the newer one is uploaded after it.
+    /// No upload goes while the server still has to forget a token, so it can't forget one uploaded after the wipe.
+    /// When a call of the same kind for the same token is under way, this waits for it instead of making it again.
+    /// When the token changed during an upload, the newer one is uploaded after it.
     ///
-    /// While the registration's data-wipe step runs, this does nothing.
+    /// While the registration's data-wipe step runs, this only asks the server to forget.
     ///
-    /// - Throws: What the uploader threw, when the upload failed, and `CancellationError` when the calling task is
-    ///   cancelled before an upload starts.
+    /// - Throws: What the uploader or `unregister` threw, when a call failed, and `CancellationError` when the calling
+    ///   task is cancelled before a call starts.
     public func uploadIfNeeded() async throws {
-        while let token = tokenToUpload() {
+        while let call = nextCall() {
             try Task.checkCancellation()
-            if let uploading {
+            if let calling {
                 noteJoin()
-                if uploading.token == token {
-                    log.debug("Joined the upload of \(redacted: token) under way")
-                    try await uploading.task.value
+                if calling.call == call {
+                    switch call {
+                    case .forget(let token): log.debug("Joined the request to forget \(redacted: token) under way")
+                    case .upload(let token): log.debug("Joined the upload of \(redacted: token) under way")
+                    }
+                    try await calling.task.value
                 } else {
                     // An older token is still on its way: let it finish, then send the newer one.
-                    log.debug("Waiting for the upload of an older token before sending \(redacted: token)")
-                    _ = try? await uploading.task.value
+                    log.debug("Waiting for the upload of an older token before sending \(redacted: call.token)")
+                    _ = try? await calling.task.value
                 }
                 continue
             }
-            let task = Task { try await self.send(token) }
-            uploading = (token, task)
+            let task = Task { try await self.make(call) }
+            calling = (call, task)
             try await task.value
         }
     }
@@ -142,51 +158,39 @@ public actor PushRegistration {
     /// when the server has lost it, or the person signed in to another account.
     public func forgetUploadedToken() {
         resets += 1
-        uploaded = .known(nil)
-        store.remove(key)
+        var saved = savedTokens()
+        saved.uploaded = nil
+        save(saved)
         log.info("Forgot which device token was uploaded: the next check uploads it again")
     }
 
     /// Adds the registration's step to a data wipe, with the copies kept on servers.
     ///
-    /// The step stops the upload under way and waits for it, then asks the server to forget the tokens the
-    /// registration knows of, through `unregister`, and forgets them itself, so nothing is uploaded until the system
-    /// hands the token in again. When the server can't be reached, it throws, so the wipe stays pending.
+    /// The step stops the upload under way and waits for it, then forgets the tokens the registration knows of, the
+    /// one an earlier launch uploaded included, so nothing is uploaded until the system hands the token in again, and
+    /// asks the server to forget them through `unregister`. It waits for that first try, but doesn't hold the wipe up
+    /// for a server that can't be reached: the tokens stay saved under the registration's key, which a later step that
+    /// erases the store must leave, and the server is asked again before the next upload, the next time a token is
+    /// handed in or ``uploadIfNeeded()`` is called, in this launch or a later one.
     ///
     /// - Parameters:
     ///   - registry: The registry to add the step to.
     ///   - timeLimit: How long the step may wait for the server, or nil for the wipe's limit for every step.
     public nonisolated func register(into registry: inout Registry, timeLimit: Duration? = nil) {
         registry.add(DataWipe.Step("push-registration", timeLimit: timeLimit) { [self] in
-            try await removeAll()
+            await removeAll()
         })
     }
 
-    // MARK: Uploading
+    // MARK: Calling the server
 
-    /// Uploads `token`, and notes it as uploaded once it got there.
-    private func send(_ token: String) async throws {
-        let resetsBefore = resets
-        log.info("Uploading the device token \(redacted: token)")
-        do {
-            try await upload(token)
-        } catch {
-            uploading = nil
-            log.error("Couldn't upload the device token \(redacted: token): \(error)")
-            throw error
+    /// The call to make now, or nil when the server is up to date, saying why: forgetting a token a wipe left comes
+    /// before any upload.
+    private func nextCall() -> ServerCall? {
+        let saved = savedTokens()
+        if unregister != nil, let token = saved.forgetting.first {
+            return .forget(token)
         }
-        uploading = nil
-        guard resets == resetsBefore else {
-            log.debug("Uploaded \(redacted: token), but it was forgotten meanwhile: not counting it as uploaded")
-            return
-        }
-        uploaded = .known(token)
-        store.save(Self.digest(of: token), to: key)
-        log.info("Uploaded the device token \(redacted: token)")
-    }
-
-    /// The token to upload now, or nil when there's none to upload, saying why.
-    private func tokenToUpload() -> String? {
         guard !isRemoving else {
             log.debug("Not uploading: the device token is being forgotten")
             return nil
@@ -195,60 +199,121 @@ public actor PushRegistration {
             log.debug("Not uploading: there's no device token yet")
             return nil
         }
-        guard !isUploaded(token) else {
+        guard saved.uploaded != token else {
             log.debug("The device token \(redacted: token) is up to date on the server")
             return nil
         }
-        return token
+        return .upload(token)
     }
 
-    /// Whether the server has `token`. Only for the first token handed in is the saved hash asked, since a store that
-    /// doesn't keep what's saved would otherwise hide every upload.
-    private func isUploaded(_ token: String) -> Bool {
-        if uploaded == .unknown {
-            let isSaved = store.load(key) == Self.digest(of: token)
-            uploaded = .known(isSaved ? token : nil)
-            log.debug("Read whether \(redacted: token) was uploaded before: \(isSaved)")
+    private func make(_ call: ServerCall) async throws {
+        defer { calling = nil }
+        switch call {
+        case .forget(let token):
+            try await forget(token)
+        case .upload(let token):
+            try await send(token)
         }
-        return uploaded == .known(token)
     }
 
-    /// Stops the upload under way, asks the server to forget the tokens this registration knows of, then forgets
-    /// them. Throws, leaving them known, when the server couldn't be asked.
-    private func removeAll() async throws {
+    /// Uploads `token`, and notes it as uploaded once it got there.
+    private func send(_ token: String) async throws {
+        let resetsBefore = resets
+        log.info("Uploading the device token \(redacted: token)")
+        do {
+            try await upload(token)
+        } catch {
+            log.error("Couldn't upload the device token \(redacted: token): \(error)")
+            throw error
+        }
+        guard resets == resetsBefore else {
+            log.debug("Uploaded \(redacted: token), but it was forgotten meanwhile: not counting it as uploaded")
+            return
+        }
+        var saved = savedTokens()
+        saved.uploaded = token
+        save(saved)
+        log.info("Uploaded the device token \(redacted: token)")
+    }
+
+    /// Asks the server to forget `token`, and stops keeping it once the server has.
+    private func forget(_ token: String) async throws {
+        guard let unregister else { return }
+        do {
+            try await unregister(token)
+        } catch {
+            log.error("Couldn't ask the server to forget the device token \(redacted: token): \(error)")
+            throw error
+        }
+        var saved = savedTokens()
+        saved.forgetting.removeAll { $0 == token }
+        save(saved)
+        log.info("Asked the server to forget the device token \(redacted: token)")
+    }
+
+    /// Stops the upload under way, forgets every token this registration knows of, and asks the server to forget
+    /// them; what the server couldn't be asked stays saved for the next call.
+    private func removeAll() async {
         isRemoving = true
         defer { isRemoving = false }
         resets += 1
-        if let uploading {
+        var stopped: String?
+        if let calling, case .upload(let token) = calling.call {
             noteJoin()
             log.debug("Cancelling the upload under way before forgetting the device token")
-            uploading.task.cancel()
+            calling.task.cancel()
             // Waited for, so an upload can't reach the server after it was asked to forget the token.
-            _ = try? await uploading.task.value
+            _ = try? await calling.task.value
+            stopped = token
         }
-        if let unregister {
-            var tokens: [String] = []
-            if case .known(let token?) = uploaded { tokens.append(token) }
-            if let deviceToken, !tokens.contains(deviceToken) { tokens.append(deviceToken) }
-            for token in tokens {
-                do {
-                    try await unregister(token)
-                } catch {
-                    log.error("Couldn't ask the server to forget the device token \(redacted: token): \(error)")
-                    throw error
-                }
-                log.info("Asked the server to forget the device token \(redacted: token)")
+        var saved = savedTokens()
+        if unregister != nil {
+            // The upload stopped may have got there all the same.
+            let known = [saved.uploaded, deviceToken, stopped].compactMap(\.self)
+            for token in known where !saved.forgetting.contains(token) {
+                saved.forgetting.append(token)
             }
         }
+        saved.uploaded = nil
         deviceToken = nil
-        uploaded = .known(nil)
-        store.remove(key)
+        save(saved)
         log.info("Forgot the device token")
+        do {
+            try await uploadIfNeeded()
+        } catch {
+            log.notice("The server is asked to forget the device token again before the next upload, in any launch")
+        }
     }
 
-    /// What the registration saves in place of a token: its SHA-256 hash.
-    static func digest(of token: String) -> Data {
-        Data(SHA256.hash(data: Data(token.utf8)))
+    // MARK: Saving
+
+    /// The tokens as saved, read from the store the first time.
+    private func savedTokens() -> SavedTokens {
+        if let saved { return saved }
+        var read = SavedTokens()
+        if let data = store.load(key) {
+            if let tokens = SavedTokens(data: data) {
+                read = tokens
+            } else {
+                log.warning("Couldn't read the device tokens saved before: they're replaced at the next change")
+            }
+        }
+        log.debug("""
+            Read the device tokens saved before: one uploaded: \(read.uploaded != nil), \
+            for the server to forget: \(read.forgetting.count)
+            """)
+        saved = read
+        return read
+    }
+
+    /// Keeps `tokens` as the registration's, and saves them, or removes what's saved when there's nothing to keep.
+    private func save(_ tokens: SavedTokens) {
+        saved = tokens
+        if tokens.uploaded == nil, tokens.forgetting.isEmpty {
+            store.remove(key)
+        } else {
+            store.save(tokens.data, to: key)
+        }
     }
 
     // MARK: Watching, for tests
@@ -269,4 +334,41 @@ public actor PushRegistration {
             joinWatchers.append((count, continuation))
         }
     }
+}
+
+extension PushRegistration {
+    /// The tokens a registration saves: the one it last uploaded, and those a data wipe still has the server forget.
+    struct SavedTokens: Codable, Equatable {
+        /// The token last uploaded, as lowercase hex; nil for none.
+        var uploaded: String?
+        /// The tokens the server has yet to forget, oldest first.
+        var forgetting: [String] = []
+
+        private static let format = EnvelopeFormat<SavedTokensVersion>()
+
+        init(uploaded: String? = nil, forgetting: [String] = []) {
+            self.uploaded = uploaded
+            self.forgetting = forgetting
+        }
+
+        /// The tokens saved as `data`, or nil when it isn't tokens in a version this registration reads.
+        init?(data: Data) {
+            guard case .known(.first, let payload)? = try? Self.format.decode(data),
+                  let tokens = try? JSONDecoder().decode(Self.self, from: payload) else { return nil }
+            self = tokens
+        }
+
+        /// The tokens as saved.
+        var data: Data {
+            // Encoding strings can't fail, and a one-byte version number is always in range.
+            let payload = (try? JSONEncoder().encode(self)) ?? Data()
+            return (try? Self.format.encode(payload, version: .first)) ?? Data()
+        }
+    }
+}
+
+/// The versions of the format a registration saves its tokens in.
+private enum SavedTokensVersion: UInt8 {
+    /// JSON.
+    case first = 1
 }

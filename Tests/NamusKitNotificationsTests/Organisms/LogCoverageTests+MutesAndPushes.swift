@@ -87,9 +87,13 @@ extension LogCoverageTests {
         let category = "notifications.push-registration"
         let id = token(hex)
         #expect(sink.entries.map(Written.init) == [
+            Written(
+                .debug,
+                category,
+                "Read the device tokens saved before: one uploaded: false, for the server to forget: 0"
+            ),
             Written(.debug, category, "Not uploading: there's no device token yet"),
             Written(.info, category, "Got a new device token \(id)"),
-            Written(.debug, category, "Read whether \(id) was uploaded before: false"),
             Written(.info, category, "Uploading the device token \(id)"),
             Written(.error, category, "Couldn't upload the device token \(id): TestFailure"),
             Written(.debug, category, "Got the same device token \(id)"),
@@ -166,22 +170,34 @@ extension LogCoverageTests {
         expectNothingPersonal()
     }
 
-    @Test func aPushRegistrationLogsATokenItCouldntGetForgotten() async throws {
+    @Test func aPushRegistrationLogsATokenItCouldntGetForgottenAndAsksAgain() async throws {
         let server = TokenServer()
-        let registration = makeRegistration(server: server, store: InMemoryKeyValueStore())
-        try await registration.update(deviceToken: Data([0x00, 0x01, 0xAB, 0xCD, 0xEF, 0x7F, 0x80, 0xFF]))
+        let store = InMemoryKeyValueStore()
+        try await makeRegistration(server: server, store: store)
+            .update(deviceToken: Data([0x00, 0x01, 0xAB, 0xCD, 0xEF, 0x7F, 0x80, 0xFF]))
         server.failNextUnregister()
+        let relaunched = makeRegistration(server: server, store: store)
         var registry = Registry()
-        registration.register(into: &registry)
+        relaunched.register(into: &registry)
         let report = await DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore())
             .run()
-        #expect(report.failures.map(\.stepID) == ["push-registration"])
+        #expect(report.isComplete)
+        try await relaunched.uploadIfNeeded()
 
+        let category = "notifications.push-registration"
+        let id = token("0001abcdef7f80ff")
         expectEntry(
-            .error,
-            "notifications.push-registration",
-            "Couldn't ask the server to forget the device token \(token("0001abcdef7f80ff")): TestFailure"
+            .debug,
+            category,
+            "Read the device tokens saved before: one uploaded: true, for the server to forget: 0"
         )
+        expectEntry(.error, category, "Couldn't ask the server to forget the device token \(id): TestFailure")
+        expectEntry(
+            .notice,
+            category,
+            "The server is asked to forget the device token again before the next upload, in any launch"
+        )
+        expectEntry(.info, category, "Asked the server to forget the device token \(id)")
         expectNothingPersonal()
     }
 
