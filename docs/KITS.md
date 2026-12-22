@@ -222,9 +222,10 @@ merges, some of its categories and levels differ from these, and it may have no 
   category. NamusKitUI's views read the log from the SwiftUI environment. Never a `LogSink`, a global or a logger of
   the kit's own: the `Log` is what redacts identifiers, summarises errors, skips levels below its minimum and dates
   entries by the app's clock.
-- **Categories.** `"<kit>"` or `"<kit>.<part>"`, in lower case. `<kit>` is the kit's name without `NamusKit`
-  (NamusKitAPI writes under `"api"`, NamusKitAI under `"ai"`), and a part of several words joins them with hyphens:
-  `"sync"`, `"notifications.mutes"`, `"notifications.push-registration"`, `"ui.chip"`.
+- **Categories.** `"<kit>"` or `"<kit>.<part>"`, in lower case, and a name of several words joins them with hyphens.
+  `<kit>` is the kit's name without `NamusKit` (NamusKitAPI writes under `"api"`, NamusKitAI under `"ai"`,
+  NamusKitCallsUI under `"calls-ui"`): `"sync"`, `"calls-ui.screen"`, `"notifications.mutes"`,
+  `"notifications.push-registration"`, `"ui.chip"`.
 - **Levels.**
 
   | Level | For |
