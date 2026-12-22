@@ -22,7 +22,8 @@ public enum MessagingError: Error, Equatable, Sendable {
     case invalidReaction
     /// The message is too large to send: more than 1 MiB once encoded.
     case tooLarge
-    /// Only a message's author can change or delete it for everyone, and only while it isn't deleted.
+    /// Only a message's author can change or delete it for everyone, and only while it isn't deleted; and no edit
+    /// changes a step of an offer, or makes a message one, as a step is answered or withdrawn instead.
     case notEditable
     /// This device's identity isn't among the group's members: it left the group, or was taken out of it.
     case notAMember

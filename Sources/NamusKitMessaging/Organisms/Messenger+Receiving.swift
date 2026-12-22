@@ -17,7 +17,8 @@ extension Messenger {
     /// copies that arrive twice included, since the sender may still be waiting for one; nothing in a request is
     /// answered until it's accepted.
     ///
-    /// Only a message's author can edit or delete it, and of two changes to one message, the later one counts. A
+    /// Only a message's author can edit or delete it, no one edits a step of an offer (see ``Message/Offer``), and of
+    /// two changes to one message, the later one counts. A
     /// change to a message removed from this device, or kept out of it, is answered and dropped, as the message never
     /// comes. A change that comes before its message is kept, and applied when the message comes; so is anything for
     /// a group the membership doesn't hold, or doesn't admit its sender to, until it does. What's kept waits
@@ -33,8 +34,8 @@ extension Messenger {
     /// - Returns: What arrived, and what it changed.
     /// - Throws: NamusKitIdentity's `IdentityError` when the data doesn't open; ``MessagingError/unsupportedVersion``
     ///   or ``MessagingError/malformedPayload`` when what it holds can't be read; and
-    ///   ``MessagingError/notEditable`` for a change to a message someone else wrote, which is answered all the same
-    ///   so the sender stops sending it.
+    ///   ``MessagingError/notEditable`` for a change to a message someone else wrote, or an edit of a step of an
+    ///   offer or into one, which is answered all the same so the sender stops sending it.
     @discardableResult
     public func receive(_ sealedData: Data) async throws -> Arrival {
         let opened: Event.Opened
@@ -213,8 +214,8 @@ extension Messenger {
     /// message comes and it applies. One for a message the store removed or keeps out never applies, as the message
     /// never comes: it's answered, so its sender's outbox stops sending it, and dropped.
     ///
-    /// - Throws: ``MessagingError/notEditable`` for an edit or a deletion of a message the sender didn't write,
-    ///   answered all the same, since it can never apply.
+    /// - Throws: ``MessagingError/notEditable`` for an edit or a deletion of a message the sender didn't write, or an
+    ///   edit of a step of an offer or into one, answered all the same, since it can never apply.
     private func receiveChange(
         _ event: Event,
         from sender: PublicIdentity,
@@ -272,7 +273,8 @@ extension Messenger {
 
     /// Applies an edit, a deletion or a reaction to the message the store holds in `conversationID`.
     ///
-    /// - Throws: ``MessagingError/notEditable`` for an edit or a deletion of a message the sender didn't write.
+    /// - Throws: ``MessagingError/notEditable`` for an edit or a deletion of a message the sender didn't write, or an
+    ///   edit of a step of an offer or into one.
     private func applyChange(
         _ event: Event,
         from sender: PublicIdentity,
@@ -285,8 +287,10 @@ extension Messenger {
         case .edit(let target, let text, let part):
             let key = Message.Key(conversationID: conversationID, author: author, id: target)
             try await requireMessage(key)
+            let offerKind = offerKind
             changed = try await store.update(key) { message in
-                try message.applyEdit(text, part: part, by: author, at: date)
+                guard message.admitsEdit(to: part, offerKind: offerKind) else { throw MessagingError.notEditable }
+                return try message.applyEdit(text, part: part, by: author, at: date)
             }
         case .deletion(let target):
             let key = Message.Key(conversationID: conversationID, author: author, id: target)

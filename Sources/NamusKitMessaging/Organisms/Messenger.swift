@@ -82,6 +82,9 @@ public actor Messenger {
     let groups: (any GroupMembership)?
     /// How what a person sends is filed: in one conversation with them, or by subject.
     let filing: ConversationFiling
+    /// The kind of part the app sends offers as: a message with such a part is a step of an offer, which no edit
+    /// changes.
+    let offerKind: Message.Part.Kind
     let senderPolicy: @Sendable (PublicIdentity) async -> SenderDecision
     let now: @Sendable () -> Date
     let log: Log
@@ -114,6 +117,9 @@ public actor Messenger {
     ///     messenger that takes part in no group, which turns down what arrives for one.
     ///   - filing: How what a person sends is filed: in one conversation with them, the default, or in a thread for
     ///     each subject it names.
+    ///   - offerKind: The kind of part the app sends offers as, ``Message/Offer/defaultKind`` unless it names its own.
+    ///     A message with such a part is a step of an offer, which is answered or withdrawn but never edited: the
+    ///     messenger edits none, and takes in no edit of one.
     ///   - receiptPolicy: Which receipts are sent; read receipts on by default.
     ///   - now: The clock messages and receipts are dated by.
     ///   - log: Where the messenger writes what it sends, receives and decides, under "messaging", with identifiers
@@ -126,6 +132,7 @@ public actor Messenger {
         outbox: Outbox,
         groups: (any GroupMembership)? = nil,
         filing: ConversationFiling = .perPerson,
+        offerKind: Message.Part.Kind = Message.Offer.defaultKind,
         receiptPolicy: ReceiptPolicy = ReceiptPolicy(),
         now: @escaping @Sendable () -> Date = { Date() },
         log: Log = .disabled,
@@ -136,6 +143,7 @@ public actor Messenger {
         self.outbox = outbox
         self.groups = groups
         self.filing = filing
+        self.offerKind = offerKind
         self.receiptPolicy = receiptPolicy
         self.senderPolicy = senderPolicy
         self.now = now

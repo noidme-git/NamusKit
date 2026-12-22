@@ -98,8 +98,9 @@ extension Messenger {
     ///
     /// - Returns: The message as stored.
     /// - Throws: ``MessagingError/emptyMessage`` for text with nothing to show, ``MessagingError/messageNotFound``
-    ///   when the store holds no such message, ``MessagingError/notEditable`` when it isn't one this device sent, or
-    ///   it was deleted, and ``MessagingError/notAMember`` when it's in a group this device left.
+    ///   when the store holds no such message, ``MessagingError/notEditable`` when it isn't one this device sent, it
+    ///   was deleted, or it's a step of an offer (see ``Message/Offer``), and ``MessagingError/notAMember`` when it's
+    ///   in a group this device left.
     @discardableResult
     public func edit(_ key: Message.Key, text: String) async throws -> Message {
         try await edit(key, text: text, changingPart: { $0 })
@@ -115,8 +116,9 @@ extension Messenger {
     ///   - part: Its new part; nil removes the one it has.
     /// - Returns: The message as stored.
     /// - Throws: ``MessagingError/emptyMessage`` for text with nothing to show, ``MessagingError/messageNotFound``
-    ///   when the store holds no such message, ``MessagingError/notEditable`` when it isn't one this device sent, or
-    ///   it was deleted, and ``MessagingError/notAMember`` when it's in a group this device left.
+    ///   when the store holds no such message, ``MessagingError/notEditable`` when it isn't one this device sent, it
+    ///   was deleted, or it's a step of an offer or `part` is one (see ``Message/Offer``), and
+    ///   ``MessagingError/notAMember`` when it's in a group this device left.
     @discardableResult
     public func edit(_ key: Message.Key, text: String, part: Message.Part?) async throws -> Message {
         try await edit(key, text: text, changingPart: { _ in part })
@@ -132,9 +134,11 @@ extension Messenger {
         let edited = try await log.recordingFailure(to: "edit", id) {
             guard !text.allSatisfy(\.isWhitespace) else { throw MessagingError.emptyMessage }
             let message = try await requireOwnMessage(key)
+            let part = newPart(message.body.part)
+            // Whether it's a step stays as it was sent, as no edit makes a message one or changes one.
+            guard message.admitsEdit(to: part, offerKind: offerKind) else { throw MessagingError.notEditable }
             let recipients = try await requireRecipients(in: message.conversationID)
             let date = now()
-            let part = newPart(message.body.part)
             let event = Event(in: message.conversationID, date: date, content: .edit(id, text: text, part: part))
             let items = try sealedItems(for: event, to: recipients, priority: .normal)
             // Checked again as it's written: a deletion may have come while this waited.

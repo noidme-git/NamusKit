@@ -146,6 +146,7 @@ struct Person {
     ///     hands the messenger outbox updates itself doesn't, so the outbox's own updates can't race them.
     ///   - takesPartInGroups: Whether the messenger is made with ``groups``; true by default.
     ///   - filing: How the messenger files a person's messages; one conversation per person by default.
+    ///   - offerKind: The kind the messenger reads offer steps as; the kit's own by default.
     ///   - receiptPolicy: The messenger's receipt policy.
     ///   - now: The messenger's and the store's clock.
     ///   - senderPolicy: The messenger's sender policy; everyone is accepted by default.
@@ -154,6 +155,7 @@ struct Person {
         followsOutbox: Bool = true,
         takesPartInGroups: Bool = true,
         filing: ConversationFiling = .perPerson,
+        offerKind: Message.Part.Kind = Message.Offer.defaultKind,
         receiptPolicy: ReceiptPolicy = ReceiptPolicy(),
         now: TestNow = TestNow(),
         senderPolicy: @escaping @Sendable (PublicIdentity) async -> SenderDecision = { _ in .accept }
@@ -173,6 +175,7 @@ struct Person {
             outbox: outbox,
             groups: takesPartInGroups ? groups : nil,
             filing: filing,
+            offerKind: offerKind,
             receiptPolicy: receiptPolicy,
             now: now.closure,
             senderPolicy: senderPolicy

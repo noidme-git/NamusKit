@@ -44,6 +44,12 @@ extension Message {
         return true
     }
 
+    /// Whether an edit may leave the message with `part`: not when it's a step of an offer, whose part is of
+    /// `offerKind`, nor when it would become one, as a step is answered or withdrawn but never edited.
+    func admitsEdit(to part: Part?, offerKind: Part.Kind) -> Bool {
+        body.part?.kind != offerKind && part?.kind != offerKind
+    }
+
     /// Applies an edit from `author`, which replaces the text and the part, unless the message is deleted or shows a
     /// later edit already.
     ///
