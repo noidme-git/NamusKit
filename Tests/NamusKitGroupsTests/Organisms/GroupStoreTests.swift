@@ -201,4 +201,28 @@ struct GroupStoreTests {
         }
         #expect(try await ada.store.groups().isEmpty)
     }
+
+    @Test("A version that meets a critical change it doesn't know still lets you leave, and nothing else")
+    func leavesDespiteACriticalChangeANewerVersionMade() async throws {
+        let id = try await climbingGroup()
+        try await deliver(try await ada.store.apply(.promote(bob.id), to: id), to: [bob, cat])
+        // Ada's newer version adds a change of a critical kind this version, Bob's, doesn't know.
+        let latest = try #require(try await ada.store.history(of: id)?.history.orderedRecords.last)
+        let critical = try Records.make(.unknown(kind: 0x80), by: ada.identity, after: [latest], at: 5_000)
+        let contents = DeliveryFormat.Contents(groupID: id, records: [critical.bytes], keys: [])
+        for device in [bob, cat] {
+            let delivery = try DeliveryFormat.seal(contents, from: ada.identity, to: device.publicIdentity)
+            try await device.store.receive(delivery.data)
+        }
+
+        await #expect(throws: GroupsError.unsupportedVersion) { try await bob.store.apply(.rename("Ours"), to: id) }
+        await #expect(throws: GroupsError.unsupportedVersion) { try await bob.store.apply(.rotateKey, to: id) }
+        await #expect(throws: GroupsError.unsupportedVersion) { try await bob.store.apply(.remove(cat.id), to: id) }
+        let left = try await bob.store.apply(.leave, to: id)
+
+        #expect(left.state.member(bob.id) == nil)
+        #expect(left.changes.map(\.kind) == [.leave])
+        let received = try await deliver(left, to: [cat])
+        #expect(try #require(received[cat.id]).state.member(bob.id) == nil)
+    }
 }

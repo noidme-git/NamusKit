@@ -9,7 +9,7 @@ public enum GroupsError: Error, Sendable, Hashable {
 
     /// The data starts with a format version this kit doesn't read, most likely one a newer version of it wrote; or a
     /// group's history holds a change a newer version made that changes who holds the group's key, so this version
-    /// won't seal or rotate the key until the app is updated.
+    /// won't seal, rotate the key or make any change but leaving until the app is updated.
     case unsupportedVersion
 
     /// What the store keeps for a group doesn't parse: a file or a key ring is damaged. The store leaves it as it is.

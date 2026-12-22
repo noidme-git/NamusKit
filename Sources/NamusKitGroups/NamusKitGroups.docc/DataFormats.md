@@ -59,7 +59,8 @@ A record of a kind a reader doesn't know is part of the history and changes noth
 for changes an older reader can safely ignore, such as profile details. Kinds from 128 up are critical: they may change
 who's in the group or who holds its key, such as a ban. A reader that finds a critical kind it doesn't know in effect
 keeps reading the group and opening its messages, but neither seals messages nor rotates the key until it's updated,
-so it never seals a key to someone a newer reader took out.
+so it never seals a key to someone a newer reader took out. Of the changes it might make, it makes only one: leaving,
+which takes only its own identity out and needs no key.
 
 ### The history's order
 

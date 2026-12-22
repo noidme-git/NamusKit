@@ -248,13 +248,15 @@ public actor GroupStore {
     ///   ``GroupsError/alreadyAMember``, ``GroupsError/memberNotFound``, ``GroupsError/roleUnchanged``,
     ///   ``GroupsError/lastAdmin`` or ``GroupsError/groupFull``, which ``GroupState/allows(_:by:)`` tells beforehand;
     ///   and ``GroupsError/unsupportedVersion`` while the group's history holds a critical change a newer version
-    ///   made.
+    ///   made, for every change but ``Change/Edit/leave``.
     public func apply(_ edit: Change.Edit, to id: GroupID) throws -> Report {
         do {
             guard var group = try held(id) else { throw GroupsError.groupNotFound }
             let body = Record.Body(edit)
             try group.fold.roster.check(body, by: identity.fingerprint)
-            guard !group.fold.requiresNewerVersion else { throw GroupsError.unsupportedVersion }
+            // A critical change a newer version made may have changed who's in the group, so this version makes no
+            // change that rotates the key or goes to the members; leaving takes only you out, and needs no key.
+            guard !group.fold.requiresNewerVersion || edit == .leave else { throw GroupsError.unsupportedVersion }
             let membersBefore = group.fold.roster.memberIDs
             var made: [Record] = []
             if case .rotateKey = edit {
