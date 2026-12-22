@@ -13,21 +13,35 @@ enum TemplateFrameLook {
         case column
     }
 
+    /// What a template's top bar does at accessibility text sizes, where the arrangement doesn't pin it.
+    enum TopBarScrolling: Equatable, CaseIterable {
+        /// It leads the template's content, scrolling with it, while that shows, and the frame's own column while none
+        /// does, as a list's filters are its first row.
+        case withContent
+        /// It's pinned over content that doesn't scroll, such as a deck of cards, and leads the frame's own column
+        /// while none shows.
+        case overContent
+        /// It's pinned in every phase, as the kit's search field is, which keeps its place, and the focus in it, as a
+        /// search moves from phase to phase while people type.
+        case never
+    }
+
     /// The frame: a container of the template's parts, so VoiceOver reads them in order and can skip past them.
     static let frame = ViewAccessibility(element: .container)
 
     /// Where the frame draws a template's top bar in `phase`, laid out in `arrangement`: pinned where the arrangement
-    /// pins it. Where it doesn't, at accessibility text sizes: while the template's content shows, loaded or offline,
-    /// at its top where the bar `scrollsWithContent`, and pinned where it doesn't, as over a deck of cards; while none
-    /// shows, loading, empty or failed, at the top of the frame's own column, so it never covers what shows there.
+    /// pins it, and where the bar never scrolls. Elsewhere, at accessibility text sizes: while the template's content
+    /// shows, loaded or offline, at its top where the bar scrolls with it, and pinned over content that doesn't
+    /// scroll, as a deck of cards; while none shows, loading, empty or failed, at the top of the frame's own column,
+    /// so it never covers what shows there.
     static func topBarPlace(
         in phase: ContentPhase,
         arrangement: TemplateArrangement,
-        scrollsWithContent: Bool
+        scrolling: TopBarScrolling
     ) -> TopBarPlace {
-        guard !arrangement.pinsTopBar else { return .pinned }
+        guard !arrangement.pinsTopBar, scrolling != .never else { return .pinned }
         return switch phase {
-        case .loaded, .offline: scrollsWithContent ? .content : .pinned
+        case .loaded, .offline: scrolling == .withContent ? .content : .pinned
         case .loading, .empty, .failed: .column
         }
     }

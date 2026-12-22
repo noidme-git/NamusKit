@@ -57,6 +57,7 @@ import SwiftUI
 ///   after it, and their reasons as ``SwiftUI/View/disabledReason(_:)`` writes them; for the button form, a `Button`
 ///   showing the ``Icon`` and the prompt on the field's surface.
 /// - Used by: ``FindBar``,
+///   ``SearchTemplate``, in place of the system's field,
 ///   ``OptionSearchList``, ``PeoplePicker``, and an app's filters, pickers and lists that search a part of a
 ///   screen.
 public struct SearchField: View {

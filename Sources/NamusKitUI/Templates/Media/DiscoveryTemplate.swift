@@ -86,7 +86,7 @@ public struct DiscoveryTemplate<Stack: View, Actions: View, Header: View, Empty:
             DiscoveryTemplateEvents.self,
             phase: phase,
             refresh: nil,
-            topBarScrollsWithContent: false
+            topBarScrolling: .overContent
         ) { arrangement in
             TemplateStage(contentBleeds: .bottom) {
                 EmptyView()

@@ -19,6 +19,11 @@ import SwiftUI
 /// Given scopes, the search field has the system's scope bar, such as All, People and Groups, which sets `scope`.
 /// Scrolling anything on the screen hides the keyboard: the suggestions, the results, or the no-results content.
 ///
+/// The search field is the system's, unless the app gives the kit's own with ``searchField(_:)``, such as a
+/// ``SearchField`` with a microphone and a camera inside it, which the system's can't hold. The kit's field is pinned
+/// above the suggestions and results at every text size, so it keeps its place, and the focus in it, as the search
+/// moves from step to step while people type.
+///
 /// ```swift
 /// SearchTemplate(
 ///     text: $search.query,
@@ -63,9 +68,9 @@ import SwiftUI
 /// ``PlaceRow``, a ``ThreadRow``, a ``CallRow`` or a ``NotificationRow`` under its own category, and a row of a
 /// ``ChoiceGroup``, an ``OptionSearchList`` or a ``PeoplePicker`` under its list's.
 ///
-/// - Made of: the template frame, `searchable` and `searchScopes`, `scrollDismissesKeyboard`, a scroll view of the
-///   app's sections, ``SkeletonBlock``s while results load, a ``Banner`` in the bar style while offline, and the
-///   theme's background surface.
+/// - Made of: the template frame, `searchable` and `searchScopes` or the app's ``SearchField`` in their place,
+///   `scrollDismissesKeyboard`, a scroll view of the app's sections, ``SkeletonBlock``s while results load, a
+///   ``Banner`` in the bar style while offline, and the theme's background surface.
 /// - Used by: an app's search screens: people, messages, products, places.
 public struct SearchTemplate<
     Scope: Hashable & Sendable, Results: View, Suggestions: View, NoResults: View, Failure: View
@@ -80,6 +85,8 @@ public struct SearchTemplate<
     private let suggestions: Suggestions
     private let noResults: NoResults
     private let failure: Failure
+    /// The kit's search field, in place of the system's; nil for the system's.
+    private var field: SearchField?
 
     /// Creates a search screen without scopes.
     ///
@@ -165,7 +172,8 @@ public struct SearchTemplate<
             SearchTemplateEvents.self,
             phase: SearchTemplateLook.framePhase(searchPhase, results: phase),
             loggedPhase: screenPhase,
-            refresh: nil
+            refresh: nil,
+            topBarScrolling: .never
         ) { arrangement in
             ScrollView {
                 Group {
@@ -191,12 +199,14 @@ public struct SearchTemplate<
         } failure: {
             failure
         } top: {
-            EmptyView()
+            if let field {
+                field
+            }
         } bottom: {
             EmptyView()
         }
         .scrollDismissesKeyboard(SearchTemplateLook.keyboardDismissal)
-        .searchable(text: text, prompt: prompt)
+        .modifier(SearchTemplateSystemField(text: text, prompt: prompt, isShown: field == nil))
         .modifier(
             SearchTemplateScopes(
                 scope: SearchTemplateLook.scopeChoice(scope, scopes: scopes, log: log),
@@ -209,6 +219,47 @@ public struct SearchTemplate<
         }
         .onChange(of: screenPhase, initial: true) { _, screenPhase in
             keptPhase = screenPhase
+        }
+    }
+}
+
+extension SearchTemplate where Scope == Never {
+    /// This search screen with the kit's own `field` in place of the system's search field, such as a ``SearchField``
+    /// with the app's microphone and camera inside it, which the system's field can't hold.
+    ///
+    /// The field is pinned above the suggestions and the results at every text size, at the screen's margins, so it
+    /// keeps its place, and the focus in it, as the search moves from step to step while people type. Bind it to the
+    /// same text as the template: the template's steps follow that text, as they do the system field's. A screen with
+    /// the kit's field has no scope bar, which only the system's field shows.
+    ///
+    /// ```swift
+    /// SearchTemplate(text: $query, phase: search.phase) {
+    ///     results
+    /// } suggestions: {
+    ///     recents
+    /// }
+    /// .searchField(SearchField("Search products", text: $query, accessories: [microphone, camera]))
+    /// ```
+    ///
+    /// - Parameter field: The kit's search field, bound to the template's text.
+    public func searchField(_ field: SearchField) -> Self {
+        var screen = self
+        screen.field = field
+        return screen
+    }
+}
+
+/// The system's search field over the screen, where the template draws no field of the kit's in its place.
+private struct SearchTemplateSystemField: ViewModifier {
+    let text: Binding<String>
+    let prompt: Text?
+    let isShown: Bool
+
+    func body(content: Content) -> some View {
+        if isShown {
+            content.searchable(text: text, prompt: prompt)
+        } else {
+            content
         }
     }
 }

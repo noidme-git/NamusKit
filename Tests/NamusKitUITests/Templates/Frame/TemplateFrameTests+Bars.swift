@@ -8,26 +8,41 @@ import Testing
 extension TemplateFrameTests {
     @Test(
         "Where the arrangement pins the top bar, it's pinned in every phase, whatever the template's content does",
-        arguments: [ContentPhase.loading, .loaded, .empty, .failed, .offline(lastUpdated: nil)], [true, false]
+        arguments: [ContentPhase.loading, .loaded, .empty, .failed, .offline(lastUpdated: nil)],
+        TemplateFrameLook.TopBarScrolling.allCases
     )
-    func topBarPins(phase: ContentPhase, scrollsWithContent: Bool) {
+    func topBarPins(phase: ContentPhase, scrolling: TemplateFrameLook.TopBarScrolling) {
         let place = TemplateFrameLook.topBarPlace(
             in: phase,
             arrangement: Self.phone(stacksContent: false),
-            scrollsWithContent: scrollsWithContent
+            scrolling: scrolling
+        )
+        #expect(place == .pinned)
+    }
+
+    @Test(
+        "A top bar that never scrolls, as a search field, stays pinned in every phase, even at accessibility sizes",
+        arguments: [ContentPhase.loading, .loaded, .empty, .failed, .offline(lastUpdated: nil)]
+    )
+    func topBarNeverScrolls(phase: ContentPhase) {
+        let place = TemplateFrameLook.topBarPlace(
+            in: phase,
+            arrangement: Self.phone(stacksContent: true),
+            scrolling: .never
         )
         #expect(place == .pinned)
     }
 
     @Test(
         "At accessibility text sizes, while none of the template's content shows, the top bar leads the frame's column",
-        arguments: [ContentPhase.loading, .empty, .failed], [true, false]
+        arguments: [ContentPhase.loading, .empty, .failed],
+        [TemplateFrameLook.TopBarScrolling.withContent, .overContent]
     )
-    func topBarLeadsTheColumn(phase: ContentPhase, scrollsWithContent: Bool) {
+    func topBarLeadsTheColumn(phase: ContentPhase, scrolling: TemplateFrameLook.TopBarScrolling) {
         let place = TemplateFrameLook.topBarPlace(
             in: phase,
             arrangement: Self.phone(stacksContent: true),
-            scrollsWithContent: scrollsWithContent
+            scrolling: scrolling
         )
         #expect(place == .column)
     }
@@ -38,8 +53,8 @@ extension TemplateFrameTests {
     )
     func topBarWithTheContent(phase: ContentPhase) {
         let stacked = Self.phone(stacksContent: true)
-        #expect(TemplateFrameLook.topBarPlace(in: phase, arrangement: stacked, scrollsWithContent: true) == .content)
-        #expect(TemplateFrameLook.topBarPlace(in: phase, arrangement: stacked, scrollsWithContent: false) == .pinned)
+        #expect(TemplateFrameLook.topBarPlace(in: phase, arrangement: stacked, scrolling: .withContent) == .content)
+        #expect(TemplateFrameLook.topBarPlace(in: phase, arrangement: stacked, scrolling: .overContent) == .pinned)
     }
 
     /// A phone's arrangement with the standard layout, at a text size where the theme `stacksContent` or not.
