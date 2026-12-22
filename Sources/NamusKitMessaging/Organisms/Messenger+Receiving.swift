@@ -10,12 +10,13 @@ extension Messenger {
     /// sender is kept or answered. A message lands in the conversation with its sender, started if it's their first,
     /// as a request when the policy holds them as one, or in the group it names, whose participant they must be. Its
     /// sent date is the sender's, unless their clock ran ahead of this device's, when it's the time it arrived.
-    /// Everything but a receipt is answered with a delivery receipt, copies that arrive twice included, since the
-    /// sender may still be waiting for one; nothing in a request is answered until it's accepted.
+    /// Everything but a receipt is answered with a delivery receipt once it's taken in, copies that arrive twice
+    /// included, since the sender may still be waiting for one; nothing in a request is answered until it's accepted.
     ///
     /// Only a message's author can edit or delete it, and of two changes to one message, the later one counts. A
     /// change that comes before its message is kept, and applied when the message comes; so is anything for a group
-    /// the store doesn't hold, or doesn't list its sender in, until the group's conversation is saved. A message
+    /// the store doesn't hold, or doesn't list its sender in, until the group's conversation is saved. What's kept
+    /// waits unanswered, in memory, so its sender's outbox sends it again should this device forget it. A message
     /// removed from this device, or older than its retention, stays out when a copy arrives again. Receipts count
     /// only from the participants a message went to; while this device sends no read receipts and its
     /// ``ReceiptPolicy`` is reciprocal, a read receipt counts as delivered.
@@ -84,23 +85,25 @@ extension Messenger {
             // Receipts are safe to count twice: the merge drops what changes nothing.
             return try await receiveReceipt(receipt, for: ids, from: sender)
         }
-        let key = EventKey(sender: sender.fingerprint, id: event.id)
-        if receivedEvents.contains(key) {
+        if receivedEvents.contains(EventKey(sender: sender.fingerprint, id: event.id)) {
             log.debug("\(redacted: event.id) from \(redacted: sender.fingerprint) came before: answered again")
             await acknowledge(event, from: sender, decision: decision)
             return .duplicate
         }
-        let arrival: Arrival
         do {
             switch event.content {
             case .message(let body, let inReplyTo):
-                arrival = try await receiveMessage(
+                let arrival = try await receiveMessage(
                     event, body: body, inReplyTo: inReplyTo, from: sender, decision: decision
                 )
+                await answer(event, from: sender, decision: decision)
+                return arrival
             case .edit, .deletion, .reaction:
-                arrival = try await receiveChange(event, from: sender, byteCount: byteCount, decision: decision)
+                // Answered as it applies: one held for its message waits unanswered until then.
+                return try await receiveChange(event, from: sender, byteCount: byteCount, decision: decision)
             case .receipt, .unknown:
-                arrival = .unknown
+                await answer(event, from: sender, decision: decision)
+                return .unknown
             }
         } catch is WaitingForGroup {
             // Neither remembered nor answered: it's taken in when the group's conversation is saved, or sent again.
@@ -108,17 +111,15 @@ extension Messenger {
                 Holding \(redacted: event.id) from \(redacted: sender.fingerprint) until group \
                 \(redacted: event.group ?? "") lists them
                 """)
-            hold(event, from: sender, byteCount: byteCount, until: .group(event.group ?? ""))
+            hold(event, from: sender, byteCount: byteCount, decision: decision, until: .group(event.group ?? ""))
             return .deferred
-        } catch MessagingError.notEditable {
-            // It can never apply: answered all the same, so the sender's outbox stops sending it.
-            receivedEvents.insert(key)
-            await acknowledge(event, from: sender, decision: decision)
-            throw MessagingError.notEditable
         }
-        receivedEvents.insert(key)
+    }
+
+    /// Answers an event taken in: remembers it, so a copy that comes again is known, and acknowledges it.
+    private func answer(_ event: Event, from sender: PublicIdentity, decision: SenderDecision) async {
+        receivedEvents.insert(EventKey(sender: sender.fingerprint, id: event.id))
         await acknowledge(event, from: sender, decision: decision)
-        return arrival
     }
 
     // MARK: Messages
@@ -150,28 +151,32 @@ extension Messenger {
             isRead: false
         )
         guard try await store.add(message) else { return .duplicate }
-        var latest = message
         let held = heldEvents.take(.message(conversation.id, id))
-        for change in held {
-            if case .change(let changed)? = await applyHeldChange(change, to: id, in: conversation.id) {
-                latest = changed
-            }
-        }
+        let changed = await applyHeldChanges(held, to: id, in: conversation.id)
         if !held.isEmpty {
             log.debug("Applied the \(held.count) changes held for \(redacted: id)")
         }
-        return .message(latest)
+        return .message(changed ?? message)
     }
 
     // MARK: Changes
 
+    /// Takes in an edit, a deletion or a reaction, and answers it once it applies. One for a message that hasn't
+    /// come yet is held unanswered, so its sender's outbox sends it again should this device forget it, as on a
+    /// relaunch or past the limits on what's held; it's answered when the message comes and it applies.
+    ///
+    /// - Throws: ``MessagingError/notEditable`` for an edit or a deletion of a message the sender didn't write,
+    ///   answered all the same, since it can never apply.
     private func receiveChange(
         _ event: Event,
         from sender: PublicIdentity,
         byteCount: Int,
         decision: SenderDecision
     ) async throws -> Arrival {
-        guard let target = event.target else { return .unknown }
+        guard let target = event.target else {
+            await answer(event, from: sender, decision: decision)
+            return .unknown
+        }
         let conversationID = try await conversation(for: event, from: sender, decision: decision, creating: false).id
         guard try await store.loadMessage(target, in: conversationID, by: nil) != nil else {
             let wait = HeldEvents.Wait.message(conversationID, target)
@@ -179,18 +184,21 @@ extension Messenger {
                 Holding the \(public: event.content.logName) of \(redacted: target) until it arrives, from \
                 \(redacted: sender.fingerprint)
                 """)
-            hold(event, from: sender, byteCount: byteCount, until: wait)
+            hold(event, from: sender, byteCount: byteCount, decision: decision, until: wait)
             // The message may have come while this waited: then whichever takes the held changes applies them.
             guard try await store.loadMessage(target, in: conversationID, by: nil) != nil else { return .deferred }
-            var arrival = Arrival.deferred
-            for held in heldEvents.take(wait) {
-                if let applied = await applyHeldChange(held, to: target, in: conversationID) {
-                    arrival = applied
-                }
-            }
-            return arrival
+            let changed = await applyHeldChanges(heldEvents.take(wait), to: target, in: conversationID)
+            return changed.map(Arrival.change) ?? .unchanged
         }
-        return try await applyChange(event, from: sender, in: conversationID)
+        do {
+            let arrival = try await applyChange(event, from: sender, in: conversationID)
+            await answer(event, from: sender, decision: decision)
+            return arrival
+        } catch MessagingError.notEditable {
+            // It can never apply: answered all the same, so the sender's outbox stops sending it.
+            await answer(event, from: sender, decision: decision)
+            throw MessagingError.notEditable
+        }
     }
 
     /// Applies an edit, a deletion or a reaction to the message the store holds in `conversationID`.
@@ -231,24 +239,34 @@ extension Messenger {
         return changed.map(Arrival.change) ?? .unchanged
     }
 
-    /// Applies a change that waited for its message, now that the message with `id` is here, or drops it with a
-    /// line saying why: one that can't apply, such as another sender's edit, mustn't cost the others theirs.
+    /// Applies the changes that waited for their message, now that the message with `id` is here, oldest first, and
+    /// answers each that applied or never can. One that can't apply, such as another sender's edit, is dropped with
+    /// a line saying why, and mustn't cost the others theirs; one the store failed to keep stays unanswered, so its
+    /// sender sends it again.
     ///
-    /// - Returns: What the change did, or nil when it was dropped.
-    private func applyHeldChange(
-        _ held: HeldEvents.Entry,
+    /// - Returns: The message as the last change that changed it left it, or nil when none did.
+    private func applyHeldChanges(
+        _ held: [HeldEvents.Entry],
         to id: Message.ID,
         in conversationID: Conversation.ID
-    ) async -> Arrival? {
-        do {
-            return try await applyChange(held.event, from: held.sender, in: conversationID)
-        } catch {
-            log.write("""
-                Dropped the \(public: held.event.content.logName) held for \(redacted: id) from \
-                \(redacted: held.sender.fingerprint): \(error)
-                """, at: MessagingError.logLevel(of: error))
-            return nil
+    ) async -> Message? {
+        var changed: Message?
+        for entry in held {
+            do {
+                let arrival = try await applyChange(entry.event, from: entry.sender, in: conversationID)
+                if case .change(let message) = arrival {
+                    changed = message
+                }
+            } catch {
+                log.write("""
+                    Dropped the \(public: entry.event.content.logName) held for \(redacted: id) from \
+                    \(redacted: entry.sender.fingerprint): \(error)
+                    """, at: MessagingError.logLevel(of: error))
+                guard case MessagingError.notEditable = error else { continue }
+            }
+            await answer(entry.event, from: entry.sender, decision: entry.decision)
         }
+        return changed
     }
 
     /// Throws ``MessagingError/notEditable`` unless `author` wrote a message with `id` in `conversationID`.
@@ -340,9 +358,15 @@ extension Messenger {
         return conversation
     }
 
-    /// Keeps `event` until `wait` is met, warning when the oldest events kept are forgotten to make room.
-    private func hold(_ event: Event, from sender: PublicIdentity, byteCount: Int, until wait: HeldEvents.Wait) {
-        let forgotten = heldEvents.hold(event, from: sender, byteCount: byteCount, until: wait)
+    /// Keeps `event`, unanswered, until `wait` is met, warning when the oldest events kept are forgotten to make room.
+    private func hold(
+        _ event: Event,
+        from sender: PublicIdentity,
+        byteCount: Int,
+        decision: SenderDecision,
+        until wait: HeldEvents.Wait
+    ) {
+        let forgotten = heldEvents.hold(event, from: sender, byteCount: byteCount, decision: decision, until: wait)
         if forgotten > 0 {
             log.warning("Forgot the \(forgotten) oldest events held, to keep within the limits on what's held")
         }

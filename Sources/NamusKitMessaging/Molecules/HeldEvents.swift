@@ -7,6 +7,8 @@ import NamusKitIdentity
 /// Anyone who can seal to this device can send such events, so what's kept is bounded twice. Changes to one message
 /// are merged: from each sender, only the latest edit, the latest reaction and one deletion are kept, since only the
 /// latest of each can count. And all that's kept is capped by count and by size; past either cap, the oldest goes.
+/// Nothing kept here has been answered, so whatever goes, or is lost with the memory it's kept in, comes again from
+/// its sender's outbox.
 struct HeldEvents {
     /// What a held event waits for.
     enum Wait: Hashable {
@@ -22,6 +24,8 @@ struct HeldEvents {
         var sender: PublicIdentity
         /// The event's size, as it arrived.
         var byteCount: Int
+        /// What the sender policy said of the sender when it arrived, for its answer once it's taken in.
+        var decision: SenderDecision
         /// When it was kept, among the others: the oldest goes first.
         fileprivate var sequence: Int
     }
@@ -58,7 +62,13 @@ struct HeldEvents {
     ///
     /// - Returns: How many events kept before were forgotten to stay within the caps.
     @discardableResult
-    mutating func hold(_ event: Event, from sender: PublicIdentity, byteCount: Int, until wait: Wait) -> Int {
+    mutating func hold(
+        _ event: Event,
+        from sender: PublicIdentity,
+        byteCount: Int,
+        decision: SenderDecision,
+        until wait: Wait
+    ) -> Int {
         let slot = Self.slot(for: event, from: sender.fingerprint, waiting: wait)
         if let kept = entries[wait]?[slot] {
             guard case .message = wait, kept.event.date < event.date else { return 0 }
@@ -68,6 +78,7 @@ struct HeldEvents {
             event: event,
             sender: sender,
             byteCount: byteCount,
+            decision: decision,
             sequence: nextSequence
         )
         nextSequence &+= 1

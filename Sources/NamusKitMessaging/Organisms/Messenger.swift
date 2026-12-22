@@ -50,8 +50,9 @@ public actor Messenger {
         /// An edit, a deletion or a reaction changed this message.
         case change(Message)
         /// Kept until what it needs arrives: a change to a message that hasn't come yet, or something for a group the
-        /// store doesn't hold, or doesn't list its sender in, yet. A group's events wait unanswered, so the sender's
-        /// outbox may send them again; save the group's conversation before its messages are due.
+        /// store doesn't hold, or doesn't list its sender in, yet. It waits unanswered, and in memory alone, so the
+        /// sender's outbox sends it again should this device forget it, as on a relaunch; it's answered once it's
+        /// taken in. Save a group's conversation before its messages are due.
         case deferred
         /// Receipts moved these messages on; empty when none of them changed what a message shows.
         case receipts([Message])

@@ -99,19 +99,51 @@ struct MessengerSafetyTests {
         #expect(await bob.messenger.heldEvents.count == 0)
     }
 
+    @Test func aChangeHeldForAMissingMessageWaitsUnansweredUntilItApplies() async throws {
+        // An outbox that never sends, so every receipt the messenger makes stays among its receipt items.
+        let bob = try await Person.make(now: now)
+        let id = Message.ID()
+        let edit = Event.change(.edit(id, text: "Edited"), date: at(20))
+
+        #expect(try await bob.messenger.receive(sealed(edit, to: bob)) == .deferred)
+
+        // Held in memory alone: answered now, it would be lost for good on a relaunch.
+        #expect(await bob.messenger.receiptItems.isEmpty)
+        try await bob.messenger.receive(sealed(.message("Original", id: id.rawValue, date: at(10)), to: bob))
+        #expect(try await bob.store.loadMessage(id)?.body.text == "Edited")
+        // The message's receipt, and the edit's.
+        #expect(await bob.messenger.receiptItems.count == 2)
+    }
+
+    @Test func aHeldChangeIsAnsweredOnceItsMessageComes() async throws {
+        let bob = try await makeBob()
+        var sent = bob.sent.makeAsyncIterator()
+        let id = Message.ID()
+        let reaction = Event.change(.reaction(id, emoji: "👍"), date: at(20))
+        let message = Event.message("Lunch?", id: id.rawValue, date: at(10))
+        try await bob.messenger.receive(sealed(reaction, to: bob))
+
+        try await bob.messenger.receive(sealed(message, to: bob))
+
+        let answered = [try await nextReceipt(&sent), try await nextReceipt(&sent)]
+        #expect(answered.contains(.receipt(.delivered, ids: [reaction.id])))
+        #expect(answered.contains(.receipt(.delivered, ids: [message.id])))
+    }
+
     @Test func heldEventsAreCappedByCountAndSizeOldestFirst() {
         var held = HeldEvents(maximumCount: 3, maximumByteCount: 1_000)
         let sender = alice.publicIdentity
         let chat = Conversation.ID.direct(alice.fingerprint)
         let targets = (0..<5).map { _ in Message.ID() }
         for target in targets {
-            held.hold(.change(.deletion(target)), from: sender, byteCount: 10, until: .message(chat, target))
+            let deletion = Event.change(.deletion(target))
+            held.hold(deletion, from: sender, byteCount: 10, decision: .accept, until: .message(chat, target))
         }
         #expect(held.count == 3)
         #expect(held.take(.message(chat, targets[0])).isEmpty)
         #expect(held.take(.message(chat, targets[4])).count == 1)
 
-        held.hold(.message("Big"), from: sender, byteCount: 995, until: .group("team"))
+        held.hold(.message("Big"), from: sender, byteCount: 995, decision: .accept, until: .group("team"))
         #expect(held.byteCount <= 1_000)
         #expect(held.count == 1)
     }
