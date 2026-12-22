@@ -9,15 +9,17 @@ A ``Conversation`` is with one person, keyed by their fingerprint from NamusKitI
 group, keyed by the group's identifier. Whatever transport carries a message to or from a person, it lands in the
 one conversation with them, or, for an app that files by subject, in the thread with them about what it names, as
 Subjects, below, shows. A group's members aren't kept with its conversation: the messenger reads them from a
-``GroupMembership``, the app's one owner of who is in each group, as Groups, below, shows.
+``GroupMembership``, the app's one owner of who is in each group, as Groups, below, shows. Nor is whether the person
+muted a conversation: the app's mute list keeps that, by the conversation's ID, as NamusKitNotifications' `MuteList`
+does.
 
 A ``Message`` holds its author, its sent date, a ``Message/Body`` of text, ``Message/Attachment``s by reference and a
-``Message/Part`` the app defines, the message it replies to, whether it was edited or deleted, its ``Reaction``s, and, for a message sent from here, each
-recipient's `DeliveryState` from NamusKitSync. It holds two dates of this device's too: its
-``Message/historyDate``, which places it in its conversation's history, and its ``Message/receivedDate``, which
-retention goes by. The store sets both as it adds the message: its history date is its sent date, but never earlier
-than the conversation's latest message, so a reply from someone whose clock runs behind still comes after the message
-it answers, and shows the time they sent it.
+``Message/Part`` the app defines, the message it replies to, whether it was edited or deleted, its ``Reaction``s,
+and, for a message sent from here, each recipient's `DeliveryState` from NamusKitSync. It holds two dates of this
+device's too: its ``Message/historyDate``, which places it in its conversation's history, and its
+``Message/receivedDate``, which retention goes by. The store sets both as it adds the message: its history date is
+its sent date, but never earlier than the conversation's latest message, so a reply from someone whose clock runs
+behind still comes after the message it answers, and shows the time they sent it.
 
 A ``MessageStore`` keeps conversations and messages in an SQLite database, through the system's SQLite, on a queue
 of its own and under the file protection you choose: pages of history by date, unread counts, marking read up to a
@@ -197,6 +199,57 @@ if let offer = Message.Part(kind: kind, version: 1, payload: try encoder.encode(
 those that don't; ``Messenger/edit(_:text:)`` keeps the part. A deletion takes the part with the text. Receipts,
 reactions, retention, removal and unread counts treat a message with a part as any other.
 
+For offers, the kit has a value of its own: a ``Message/Offer`` is one step of one, an amount made, countered or
+accepted, or an offer declined or withdrawn, and every step of one offer carries the ID its first step was given.
+Whose turn it is, and whether the offer is still open, come from the steps the app holds, by its own rules.
+
+## What travels
+
+Each message, edit, deletion, reaction or receipt is an event sealed to its recipient with NamusKitIdentity, with the
+associated data `messaging-event-v1`, so its sender is proven by the sealing, not written in it. Its bytes are a
+NamusKitWire envelope, version 1, whose payload is TLV records with LEB128 tags and lengths:
+
+| Tag | Field | Value |
+|---|---|---|
+| 1 | kind | varint: 1 message, 2 edit, 3 deletion, 4 reaction, 5 receipt |
+| 2 | id | UTF-8: the event's ID, which for a message is the message's ID |
+| 3 | group | UTF-8: the group's ID; absent in a conversation with one person |
+| 4 | date | varint: milliseconds since 1970, by the sender's clock |
+| 5 | text | UTF-8: a message's or an edit's text |
+| 6 | attachment | records, repeated: reference (1), content type (2), byte count (3), name (4) |
+| 7 | target | UTF-8: the message a message replies to, or an edit, deletion or reaction changes |
+| 8 | emoji | UTF-8: a reaction; absent when a reaction is taken back |
+| 9 | receipt | varint: 1 delivered, 2 read |
+| 10 | acknowledged | UTF-8, repeated: the IDs of the events a receipt is for |
+| 11 | subject | UTF-8, 1 to 128 bytes: what a conversation with one person is about; absent otherwise, and unread beside a group |
+| 12 | part | records: kind (1), version (2), payload (3); a message's or an edit's part, the text its fallback |
+
+Readers skip tags they don't know, and ``Messenger/receive(_:)`` answers a kind it doesn't know as
+``Messenger/Arrival/unknown``, so later versions can add both. Tags 11 and
+12 came after the first version, and both are optional: a reader that skips the subject files a thread's messages in
+the conversation with the person, and one that skips a part shows the text, which is why a part needs text that isn't
+blank.
+
+## The store's versions
+
+The store keeps the version of its tables in the database, and moves a database an earlier version of the kit wrote
+on to this one as it opens, a step at a time, in one transaction. A database a later version wrote isn't opened:
+the store throws ``MessagingError/unsupportedVersion``.
+
+| Version | What its step does |
+|---|---|
+| 1 | The first tables |
+| 2 | Adds each message's history date and arrival, both its sent date for a message stored before, and files the history by the first and retention by the second; lets go of the members a group's row kept, which come from the ``GroupMembership``; and drops the conversations' mute, which the app's mute list keeps |
+| 3 | Adds each message's part, which none stored before had |
+
+## Backends
+
+The kit names no server and opens no connection: the messenger hands sealed events to an `Outbox`, and the
+transports the app gives the outbox carry them, over any network. An event travels as the same bytes on every
+transport, so a subject and a part go wherever the event goes. NamusKitMessagingNostr, a kit still to come and not
+built yet, is to carry events over Nostr, subjects and parts included, and to bind the messenger's identity to the
+person's Nostr key.
+
 ## Topics
 
 ### Conversations
@@ -217,6 +270,7 @@ reactions, retention, removal and unread counts treat a message with a part as a
 - ``Message/Key``
 - ``Message/Attachment``
 - ``Message/Part``
+- ``Message/Offer``
 - ``Reaction``
 
 ### History
