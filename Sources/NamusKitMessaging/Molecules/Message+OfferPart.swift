@@ -48,8 +48,8 @@ extension Message.Offer {
             writer.append(Tag.subject, subject.rawValue)
         }
         if let expirationDate {
-            let seconds = expirationDate.timeIntervalSince1970
-            writer.append(Tag.expiry, UInt64(exactly: seconds) ?? (seconds < 0 ? 0 : .max))
+            // Whole seconds from 1970 on, as the step keeps it.
+            writer.append(Tag.expiry, UInt64(exactly: expirationDate.timeIntervalSince1970) ?? .max)
         }
         guard let part = Message.Part(kind: kind, version: Self.formatVersion, payload: writer.encoded()) else {
             preconditionFailure("A step's payload, at most about 450 bytes, fits a part")

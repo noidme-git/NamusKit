@@ -94,6 +94,16 @@ struct MessageOfferTests {
         #expect(offer.expirationDate == Date(timeIntervalSince1970: 1_800_000_000))
     }
 
+    @Test("An expiry before 1970 is kept as 1970, the earliest that travels")
+    func expiryBefore1970IsKeptAs1970() throws {
+        let offer = try #require(Message.Offer(
+            id: id, step: .counter, amount: 1, currencyCode: "EUR",
+            expirationDate: Date(timeIntervalSince1970: -86_400.5)
+        ))
+
+        #expect(offer.expirationDate == Date(timeIntervalSince1970: 0))
+    }
+
     // MARK: ID
 
     @Test("Every step of one offer carries the ID its first step was given")

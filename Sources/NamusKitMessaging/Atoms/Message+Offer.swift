@@ -35,7 +35,8 @@ extension Message {
         /// What the offer is about, when it isn't the conversation's own subject; nil for the conversation's own.
         public let subject: Conversation.Subject?
 
-        /// When an open make or counter lapses unanswered, to the whole second; nil when it doesn't.
+        /// When an open make or counter lapses unanswered, to the whole second, and never before 1970; nil when it
+        /// doesn't.
         public let expirationDate: Date?
 
         /// Creates a step of an offer; nil when it breaks a rule of steps.
@@ -47,7 +48,7 @@ extension Message {
         ///   - currencyCode: Three capital letters, A to Z.
         ///   - subject: What the offer is about, or nil, the default, for the conversation's own subject.
         ///   - expirationDate: When an open make or counter lapses, or nil, the default, for never; nil for any other
-        ///     step. It's kept to the whole second, rounded down, as it travels.
+        ///     step. It's kept to the whole second, rounded down, and a date before 1970 as 1970, as it travels.
         public init?(
             id: ID,
             step: Step,
@@ -65,7 +66,7 @@ extension Message {
             self.currencyCode = currencyCode
             self.subject = subject
             self.expirationDate = expirationDate.map { date in
-                Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down))
+                Date(timeIntervalSince1970: max(0, date.timeIntervalSince1970.rounded(.down)))
             }
         }
 
