@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import NamusKitIdentity
 
 /// A conversation: with one person, or among the members of a group.
@@ -87,12 +88,10 @@ public struct Conversation: Sendable, Hashable, Identifiable {
             "about:\(person.hexEncodedString()):"
         }
 
-        /// The longest group identifier, in UTF-8 bytes.
-        static let maximumGroupIDByteCount = 128
-
-        /// Whether `id` can identify a group: not empty, and no longer than ``maximumGroupIDByteCount``.
+        /// Whether `id` can identify a group: it travels with the group's messages, so it holds what Core's check
+        /// admits of an identifier sent on a wire, 1 to 128 bytes of UTF-8.
         static func isValidGroupID(_ id: String) -> Bool {
-            !id.isEmpty && id.utf8.count <= maximumGroupIDByteCount
+            IdentifierLimits.wire.admits(id)
         }
     }
 
