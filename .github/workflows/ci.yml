@@ -43,3 +43,26 @@ jobs:
         run: python3 -I -B Tools/publish-guard/guard.py tree --checkout .
       - name: Every word is in every language, and reviewed
         run: python3 -I -B Tools/release-gate/catalogs.py .
+
+  mac:
+    name: macOS
+    # The one free runner image whose Xcode has the Swift that Package.swift's tools version needs.
+    runs-on: xcode-27
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Choose the Xcode
+        run: python3 -I -B Tools/ci/xcode.py >> "$GITHUB_ENV"
+      - name: Show the Xcode, its Swift and the free disk
+        run: |
+          xcodebuild -version
+          swift --version
+          df -h .
+      - name: Build
+        run: swift build --build-tests
+      - name: Test, as the release gate does
+        run: NAMUSKIT_RELEASE_GATE=1 swift test --skip-build
+      - name: Test the namus tool
+        run: swift test --package-path Tools/namus

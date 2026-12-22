@@ -94,6 +94,14 @@ class WorkflowTestCase(unittest.TestCase):
     def setUp(self):
         self.workflow = Workflow(WORKFLOW.read_text(encoding="utf-8"))
 
+    def assertRunsInOrder(self, job: str, expected: list[str]) -> None:
+        """`job` runs each of `expected`, once, in that order, and nothing that builds before xcode.py names the Xcode
+        to build with."""
+        commands = self.workflow.commands(job)
+        self.assertEqual([command for command in commands if command in expected], expected)
+        chosen = commands.index('python3 -I -B Tools/ci/xcode.py >> "$GITHUB_ENV"')
+        self.assertEqual([command for command in commands[:chosen] if "swift" in command or "xcode" in command], [])
+
 
 class SafetyTests(WorkflowTestCase):
     """What lets the workflow run on anyone's pull request: it can only read the repository, holds no secret, keeps
@@ -175,6 +183,24 @@ class ToolsJobTests(WorkflowTestCase):
         checks = ["python3 -I -B Tools/publish-guard/guard.py tree --checkout .",
                   "python3 -I -B Tools/release-gate/catalogs.py ."]
         self.assertEqual([command for command in commands if command in checks], checks)
+
+
+class MacJobTests(WorkflowTestCase):
+    """The package builds and is tested on the Mac, on the one free runner image whose Xcode has Swift 6.4."""
+
+    def test_it_runs_on_the_xcode_27_image(self):
+        self.assertEqual(value(self.workflow.jobs["mac"].get("runs-on")), "xcode-27")
+
+    def test_it_picks_the_xcode_shows_it_and_the_free_disk_then_builds_and_tests_as_the_release_gate_does(self):
+        self.assertRunsInOrder("mac", [
+            'python3 -I -B Tools/ci/xcode.py >> "$GITHUB_ENV"',
+            "xcodebuild -version",
+            "swift --version",
+            "df -h .",
+            "swift build --build-tests",
+            "NAMUSKIT_RELEASE_GATE=1 swift test --skip-build",
+            "swift test --package-path Tools/namus",
+        ])
 
 
 if __name__ == "__main__":
