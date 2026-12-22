@@ -37,10 +37,36 @@ struct FilterTests {
         #expect(try JSONDecoder().decode(Filter.self, from: JSONEncoder().encode(filter)) == filter)
     }
 
-    @Test func tagNamesThatCantBeFilteredOnAreLeftOut() {
-        let filter = Filter(tags: ["1": ["x"], "é": ["y"], "e": ["z"]])
-        #expect(JSONValue.canonicalText(filter.json) == ##"{"#e":["z"]}"##)
+    @Test(arguments: ["1", "é", "#", " ", "ж"] as [Character])
+    func aTagNameIsOnlyALetterFromAToZ(character: Character) {
+        #expect(Filter.TagName(character) == nil)
     }
+
+    @Test(arguments: ["e", "L"] as [Character])
+    func aLetterOfEitherCaseIsATagName(letter: Character) {
+        #expect(Filter.TagName(letter)?.letter == letter)
+    }
+
+    @Test func whatARequestCarriesMatchesWhatTheFilterMatches() throws {
+        let labelled = try makeEvent(tags: [Event.Tag("L", ["a-label"])])
+        let other = try makeEvent()
+        let filter = Filter(kinds: [.textNote], tags: ["L": ["a-label"]])
+
+        let carried = try Filter(json: filter.json)
+        #expect(carried == filter)
+        #expect(filter.matches(labelled) && carried.matches(labelled))
+        #expect(!filter.matches(other) && !carried.matches(other))
+    }
+
+    #if os(macOS)
+    // Exit tests run only where a test can start another process.
+    @Test func aTagNameARequestCantCarryIsRefused() async {
+        // A REQ can't carry it, so a relay would send events the filter then refuses.
+        await #expect(processExitsWith: .failure) {
+            _ = Filter(kinds: [.textNote], tags: ["é": ["x"]])
+        }
+    }
+    #endif
 
     @Test func fieldsItDoesntKnowAreIgnored() throws {
         let json = try JSONValue(parsing: Data(##"{"kinds":[1],"search":"swift","#pp":["x"]}"##.utf8))

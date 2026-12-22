@@ -24,10 +24,9 @@ public struct Filter: Sendable, Hashable {
     /// The kinds an event must be one of, or `nil` for any.
     public var kinds: Set<Event.Kind>?
 
-    /// For each single-letter tag name, the values one of the event's tags of that name must have as its first value,
-    /// such as `["p": [key]]` for events that tag `key`. Only the letters a–z and A–Z can be filtered on. A name
-    /// with an empty set of values matches nothing.
-    public var tags: [Character: Set<String>]
+    /// For each tag name, the values one of the event's tags of that name must have as its first value, such as
+    /// `["p": [key]]` for events that tag `key`. A name with an empty set of values matches nothing.
+    public var tags: [TagName: Set<String>]
 
     /// The earliest date an event may have, or `nil` for no limit.
     public var since: Date?
@@ -45,7 +44,7 @@ public struct Filter: Sendable, Hashable {
     ///   - ids: The IDs an event must have one of; any by default.
     ///   - authors: The authors an event must have one of; any by default.
     ///   - kinds: The kinds an event must be one of; any by default.
-    ///   - tags: For each single-letter tag name, the values one of the event's tags must have; none by default.
+    ///   - tags: For each tag name, the values one of the event's tags must have; none by default.
     ///   - since: The earliest date; none by default.
     ///   - until: The latest date; none by default.
     ///   - limit: How many stored events the relay should send at most; the relay's limit by default.
@@ -53,7 +52,7 @@ public struct Filter: Sendable, Hashable {
         ids: Set<Event.ID>? = nil,
         authors: Set<PublicKey>? = nil,
         kinds: Set<Event.Kind>? = nil,
-        tags: [Character: Set<String>] = [:],
+        tags: [TagName: Set<String>] = [:],
         since: Date? = nil,
         until: Date? = nil,
         limit: Int? = nil
@@ -75,25 +74,19 @@ public struct Filter: Sendable, Hashable {
         let timestamp = event.unsignedEvent.timestamp
         if let since, timestamp < UnsignedEvent.timestamp(of: since) { return false }
         if let until, timestamp > UnsignedEvent.timestamp(of: until) { return false }
-        for (letter, values) in tags {
-            let name = String(letter)
+        for (name, values) in tags {
+            let letter = String(name.letter)
             let tagged = event.tags.contains { tag in
-                tag.name == name && tag.value.map(values.contains) == true
+                tag.name == letter && tag.value.map(values.contains) == true
             }
             guard tagged else { return false }
         }
         return true
     }
-
-    /// Whether `letter` is a tag name a filter can match: a single ASCII letter.
-    static func isFilterable(_ letter: Character) -> Bool {
-        letter.isASCII && letter.isLetter
-    }
 }
 
 extension Filter {
-    /// The filter as the JSON object a `REQ` message carries, its lists sorted. Tag names that can't be filtered on
-    /// are left out.
+    /// The filter as the JSON object a `REQ` message carries, its lists sorted.
     var json: JSONValue {
         var object: [String: JSONValue] = [:]
         if let ids {
@@ -105,8 +98,8 @@ extension Filter {
         if let kinds {
             object["kinds"] = .array(kinds.sorted().map { .number(Double($0.rawValue)) })
         }
-        for (letter, values) in tags where Self.isFilterable(letter) {
-            object["#\(letter)"] = .array(values.sorted().map(JSONValue.string))
+        for (name, values) in tags {
+            object["#\(name.letter)"] = .array(values.sorted().map(JSONValue.string))
         }
         if let since {
             object["since"] = .number(Double(UnsignedEvent.timestamp(of: since)))
@@ -149,8 +142,8 @@ extension Filter {
         case "limit":
             limit = try Self.wholeNumber(value)
         default:
-            guard key.count == 2, key.first == "#", let letter = key.last, Self.isFilterable(letter) else { return }
-            tags[letter] = try Self.set(value) { $0 }
+            guard key.count == 2, key.first == "#", let letter = key.last, let name = TagName(letter) else { return }
+            tags[name] = try Self.set(value) { $0 }
         }
     }
 
