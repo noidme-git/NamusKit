@@ -268,12 +268,24 @@ struct LogCoverageTests {
             newRequest: nowhere
         )
         #expect(followedNowhere == nil)
+        var carrying = URLRequest(url: elsewhere.baseURL.appending(path: "alice"))
+        carrying.httpBody = Data("token=s3cr3t-alice".utf8)
+        let followedCarrying = await RedirectGuard(log: log).urlSession(
+            session,
+            task: session.dataTask(with: source),
+            willPerformHTTPRedirection: try #require(
+                HTTPURLResponse(url: source, statusCode: 307, httpVersion: nil, headerFields: [:])
+            ),
+            newRequest: carrying
+        )
+        #expect(followedCarrying == nil)
 
         let category = "api.redirects"
         expectEntry(.notice, category, "Followed a 302 redirect to another origin, leaving")
         expectEntry(.debug, category, "Followed a 302 redirect within its origin")
         expectEntry(.warning, category, "Didn't follow a 301 redirect from https to another scheme")
         expectEntry(.warning, category, "Didn't follow a 301 redirect without a URL")
+        expectEntry(.warning, category, "Didn't follow a 307 redirect that takes the body to another origin")
         expectNothingPersonal(server, elsewhere)
     }
 }

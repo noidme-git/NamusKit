@@ -213,6 +213,28 @@ struct RedirectGuardTests {
         }
     }
 
+    @Test func aRedirectThatWouldTakeTheBodyToAnotherOriginIsntFollowed() throws {
+        let source = URL(string: "https://api.example.com/v1/token")
+        var withBody = URLRequest(url: try #require(URL(string: "https://elsewhere.example/token")))
+        withBody.httpMethod = "POST"
+        withBody.httpBody = Data("refresh_token=s3cr3t".utf8)
+        #expect(RedirectGuard.redirect(withBody, from: source) == nil)
+
+        var withStream = withBody
+        withStream.httpBody = nil
+        withStream.httpBodyStream = InputStream(data: Data("refresh_token=s3cr3t".utf8))
+        #expect(RedirectGuard.redirect(withStream, from: source) == nil)
+    }
+
+    @Test func aRedirectWithinTheOriginKeepsTheBody() throws {
+        var request = URLRequest(url: try #require(URL(string: "https://api.example.com/v2/token")))
+        request.httpMethod = "POST"
+        request.httpBody = Data("refresh_token=s3cr3t".utf8)
+        let source = URL(string: "https://api.example.com/v1/token")
+        let followed = try #require(RedirectGuard.redirect(request, from: source))
+        #expect(followed.httpBody == request.httpBody)
+    }
+
     @Test func aRedirectFromHTTPSToHTTPIsntFollowed() throws {
         #expect(try redirect(from: "https://api.example.com/a", to: "http://api.example.com/a") == nil)
     }

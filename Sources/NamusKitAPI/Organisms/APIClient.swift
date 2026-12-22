@@ -14,8 +14,9 @@ import Synchronization
 /// When an answer redirects a request to another origin, only the header fields that describe the content asked for
 /// go with it: `Accept`, `Accept-Encoding`, `Accept-Language`, `Content-Encoding`, `Content-Language`,
 /// `Content-Type`, `Range`, `User-Agent` and the conditional `If-` fields. Credentials, cookies, signatures, keys and
-/// every other field stay with the origin they were meant for, and a redirect from `https` to plain `http` isn't
-/// followed at all.
+/// every other field stay with the origin they were meant for. A redirect that would take the request's body to
+/// another origin, as a 307 or a 308 does, isn't followed, nor is a redirect from `https` to plain `http`: its answer
+/// becomes the request's answer.
 ///
 /// ```swift
 /// let client = APIClient(

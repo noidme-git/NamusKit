@@ -242,8 +242,10 @@ private final class SwitchableRouteChoices: Sendable {
 ///
 /// A redirect within one origin is followed as it is. A redirect to another origin is followed with only the header
 /// fields in ``crossOriginFields``, which describe the content asked for, so credentials, cookies, signatures, keys
-/// and every other field the endpoint or a middleware set stay behind. A redirect from `https` to anything else isn't
-/// followed at all: its answer becomes the request's answer.
+/// and every other field the endpoint or a middleware set stay behind. A redirect to another origin that would carry
+/// the request's body there, as a 307 or a 308 does, isn't followed, since a body can hold a credential too, such as a
+/// form with a refresh token; nor is a redirect from `https` to anything else. The answer of a redirect not followed
+/// becomes the request's answer.
 ///
 /// The session follows a redirect itself, without the middleware, so a credential or a signature can't be made
 /// again for the new origin: it's dropped instead.
@@ -261,6 +263,8 @@ final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
         case refusedDowngrade
         /// Not followed: the answer or the new request has no URL.
         case refusedWithoutURL
+        /// Not followed: the new request would take the request's body to another origin.
+        case refusedCarryingBody
         /// Followed as it is, within the origin.
         case followedWithinOrigin(URLRequest)
         /// Followed to another origin, without the fields that don't describe the content asked for.
@@ -269,7 +273,7 @@ final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
         /// The request to follow the redirect with, or `nil` when it isn't followed.
         var request: URLRequest? {
             switch self {
-            case .refusedDowngrade, .refusedWithoutURL: nil
+            case .refusedDowngrade, .refusedWithoutURL, .refusedCarryingBody: nil
             case .followedWithinOrigin(let request), .followedToAnotherOrigin(let request, _): request
             }
         }
@@ -296,6 +300,8 @@ final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
             log.warning("Didn't follow a \(response.statusCode) redirect from https to another scheme")
         case .refusedWithoutURL:
             log.warning("Didn't follow a \(response.statusCode) redirect without a URL")
+        case .refusedCarryingBody:
+            log.warning("Didn't follow a \(response.statusCode) redirect that takes the body to another origin")
         case .followedWithinOrigin:
             log.debug("Followed a \(response.statusCode) redirect within its origin")
         case .followedToAnotherOrigin(_, let dropped):
@@ -319,6 +325,9 @@ final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
         }
         if Origin(source) == Origin(target) {
             return .followedWithinOrigin(request)
+        }
+        if request.httpBody?.isEmpty == false || request.httpBodyStream != nil {
+            return .refusedCarryingBody
         }
         var redirected = request
         let fields = request.allHTTPHeaderFields ?? [:]
