@@ -83,7 +83,6 @@ enum LogCoverage {
     static let silentOrganisms: [String: String] = [
         "Organisms/ContactListModel+Actions.swift":
             "Each action is the shared PersonActions', which logs it under the list's category.",
-        "Organisms/InMemoryMuteStore.swift": "A stand-in for previews and tests, silent like NamusKitTesting's fakes.",
         "Organisms/InMemoryContactMessageDelivery.swift":
             "A stand-in for previews and tests, silent like NamusKitTesting's fakes; the models log handing over."
     ]
@@ -109,8 +108,6 @@ enum LogCoverage {
         "ContactProfilePolicy": "A value of the app's choices: the profile logs it when it changes.",
         "InvitePolicy": "A value of the app's choices: the invite model logs it when it changes.",
         "ContactMessageDelivery": "The app's seam: the models log handing over to it, and its failures.",
-        "MuteStore": "The app's seam: the profile logs reading, setting and failing mutes through it.",
-        "InMemoryMuteStore": "A stand-in for previews and tests: the profile logs what it reads and sets.",
         "InMemoryContactMessageDelivery": "A stand-in for previews and tests: the models log what they hand over."
     ]
 }

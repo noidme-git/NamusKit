@@ -16,7 +16,7 @@ struct ContactCardEncodingTests {
     }
 
     @Test("A card reads back as it was: identity, name and app data", arguments: [
-        try Profile(name: "Ada Lovelace", appData: Data([1, 2, 3])),
+        try Profile(name: "Anya Lal", appData: Data([1, 2, 3])),
         Profile(name: "Ada"),
         Profile()
     ])
@@ -39,9 +39,9 @@ struct ContactCardEncodingTests {
     func cleansName() throws {
         let fields = [
             TLVRecord(tag: 1, value: ada.rawRepresentation),
-            TLVRecord(tag: 2, value: Data("  Ada \u{202E}Lovelace ".utf8))
+            TLVRecord(tag: 2, value: Data("  Anya \u{202E}Lal ".utf8))
         ]
-        #expect(try ContactCard(rawRepresentation: bytes(fields)).profile.name == "Ada Lovelace")
+        #expect(try ContactCard(rawRepresentation: bytes(fields)).profile.name == "Anya Lal")
     }
 
     @Test("Fields a later version adds are skipped")

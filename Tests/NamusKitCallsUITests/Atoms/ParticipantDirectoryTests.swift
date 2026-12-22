@@ -28,9 +28,9 @@ struct ParticipantDirectoryTests {
 
     @Test("Someone unknown keeps the name their call carries apart, cleaned as a contact's name is")
     func claimedName() {
-        let summary = directory.summary(of: stranger, claimedName: "  Ada \u{202E}Lovelace ")
+        let summary = directory.summary(of: stranger, claimedName: "  Anya \u{202E}Lal ")
         #expect(summary.name == Words.unknownName)
-        #expect(summary.claimedName == "Ada Lovelace")
+        #expect(summary.claimedName == "Anya Lal")
         #expect(summary.isKnown == false)
         #expect(summary.colorSeed == stranger.value)
         #expect(summary.image == nil)
@@ -56,11 +56,28 @@ struct ParticipantDirectoryTests {
         #expect(named.claimedName == "Zebra Mail")
     }
 
+    @Test("Someone the directory names without knowing them keeps the name their call carries apart, cleaned")
+    func namedButNotKnown() {
+        let summary = KeysDirectory().summary(of: stranger, claimedName: "  Zebra \u{202E}Sam ")
+        #expect(summary.name == "3F2A 91C0 4D7E 08B1")
+        #expect(summary.isKnown == false)
+        #expect(summary.claimedName == "Zebra Sam")
+        #expect(KeysDirectory().summary(of: stranger, claimedName: nil).claimedName == nil)
+    }
+
     @Test("A summary the app makes is known, and never carries a claimed name")
     func knownSummaries() {
         #expect(ParticipantSummary(name: "Zebra", colorSeed: "seed").isKnown)
         #expect(ParticipantSummary(name: "Zebra", colorSeed: "seed", claimedName: "Other").claimedName == nil)
         let preview = ParticipantSummary(name: "Unknown", colorSeed: "seed", isKnown: false, claimedName: "Zebra")
         #expect(preview.claimedName == "Zebra")
+    }
+}
+
+/// A directory that names everyone by the start of a key's fingerprint, knowing none of them, as an app does for
+/// someone who isn't a contact.
+private struct KeysDirectory: ParticipantDirectory {
+    func participant(for handle: CallHandle) -> ParticipantSummary? {
+        ParticipantSummary(name: "3F2A 91C0 4D7E 08B1", colorSeed: "seed-\(handle.value)", isKnown: false)
     }
 }

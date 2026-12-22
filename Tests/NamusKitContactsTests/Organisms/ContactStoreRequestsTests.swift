@@ -69,7 +69,7 @@ struct ContactStoreRequestsTests {
     @Test("A request carries the profile set with setProfile, with the most app data a profile holds")
     func profileTravels() async throws {
         let appData = Data(repeating: 7, count: Profile.maximumAppDataLength)
-        let profile = try Profile(name: "Ada Lovelace", appData: appData)
+        let profile = try Profile(name: "Anya Lal", appData: appData)
         await ada.store.setProfile(profile)
         let request = try await ada.asks(bob)
         #expect(request.profile == profile)

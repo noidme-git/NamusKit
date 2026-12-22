@@ -1,8 +1,8 @@
-/// Decides what a mute does to a notification in a muted thread: deliver it as usual, deliver it quietly, or hold it
-/// back.
+/// Decides what a mute does to a notification it covers, in a muted thread or about a muted person: deliver it as
+/// usual, deliver it quietly, or hold it back.
 ///
 /// What muting means is the app's choice, so a ``MuteList`` takes a policy, and the ``Notifier`` and the
-/// ``PushContentRewriter`` given the list both follow it. The ``standard`` policy holds a muted thread's notifications
+/// ``PushContentRewriter`` given the list both follow it. The ``standard`` policy holds the notifications a mute covers
 /// back but lets time-sensitive ones through, such as a reminder that's due:
 ///
 /// ```swift
@@ -21,9 +21,9 @@
 ///
 /// The app and its notification service extension each make their own list, so give both the same policy.
 public struct MutePolicy: Sendable {
-    /// What a mute does to a notification in a muted thread.
+    /// What a mute does to a notification it covers.
     public enum Effect: Sendable, Hashable, CaseIterable {
-        /// Delivered as usual, as if its thread weren't muted.
+        /// Delivered as usual, as if nothing were muted.
         case deliver
         /// Delivered quietly: added to the notification list without a sound, a banner or lighting the screen.
         case quiet
@@ -36,15 +36,15 @@ public struct MutePolicy: Sendable {
 
     /// Creates a policy that decides with `decide`.
     ///
-    /// - Parameter decide: What a mute does to a notification with this content, in a muted thread. It isn't asked
+    /// - Parameter decide: What a mute does to a notification with this content, which it covers. It isn't asked
     ///   about critical notifications, which are always delivered. Decide quickly and from the content alone: it runs
-    ///   whenever a notification in a muted thread is scheduled, arrives in the foreground or comes as a push.
+    ///   whenever a notification a mute covers is scheduled, arrives in the foreground or comes as a push.
     public init(_ decide: @escaping @Sendable (_ notification: NotificationContent) -> Effect) {
         self.decide = decide
     }
 
-    /// What a mute does to a notification with `content`, in a muted thread: ``Effect/deliver`` for a critical one,
-    /// and otherwise what the policy decides.
+    /// What a mute does to a notification with `content`, which it covers: ``Effect/deliver`` for a critical one, and
+    /// otherwise what the policy decides.
     public func effect(on content: NotificationContent) -> Effect {
         content.interruptionLevel == .critical ? .deliver : decide(content)
     }

@@ -22,7 +22,8 @@ extension InviteModelTests {
         #expect(received.invite == nil)
         #expect(received.isInPerson == false)
         #expect(received.person.relationship == .stranger)
-        #expect(received.person.name == "Dev")
+        #expect(received.person.name == Cast.dev.id.formatted(.short))
+        #expect(received.person.claimedName == "Dev")
 
         try await invites.sendRequest()
         #expect(invites.received?.person.relationship == .requestSent)
@@ -36,9 +37,9 @@ extension InviteModelTests {
 
     @Test("A card with a contact's name and other keys carries a notice")
     func receiveLookalikeCard() async throws {
-        try await world.addContact(Cast.ada, name: "Ada Lovelace")
+        try await world.addContact(Cast.ada, name: "Anya Lal")
         let invites = world.invites()
-        let card = ContactCard(publicIdentity: Cast.eve.publicIdentity, profile: Profile(name: "Ada Lovelace"))
+        let card = ContactCard(publicIdentity: Cast.eve.publicIdentity, profile: Profile(name: "Anya Lal"))
         try await invites.receive(card)
         #expect(invites.received?.person.notice?.reason == .looksLikeContact)
         #expect(invites.received?.person.notice?.contactID == Cast.ada.id)

@@ -2,6 +2,7 @@ import Foundation
 import NamusKitContacts
 import NamusKitCore
 import NamusKitIdentity
+import NamusKitNotifications
 import NamusKitTesting
 import Testing
 @testable import NamusKitContactsUI
@@ -208,8 +209,9 @@ struct LogCoverageTests {
         try await profile.markVerified()
         try await profile.markUnverified()
         try await profile.setNickname("Zebra Mum")
-        try await profile.mute(for: .seconds(60))
+        try await profile.mute(for: MuteLength(.seconds(60)))
         try await profile.unmute()
+        try await profile.mute(for: MuteLength(.zero))
         try await profile.mute()
         _ = try? profile.share()
         profile.policy.sharesUnverifiedContacts = true
@@ -217,7 +219,7 @@ struct LogCoverageTests {
         _ = try profile.share()
         try await profile.block()
         try await profile.unblock()
-        world.mutes.fail()
+        world.muteFiles.fail([.remove], with: TestFailure())
         _ = try? await profile.unmute()
         try await profile.remove()
         _ = try? await profile.remove()
@@ -235,8 +237,9 @@ struct LogCoverageTests {
         expectEntry(.info, category, "Marked \(ada) not verified")
         expectEntry(.info, category, "Changed the nickname of \(ada); it has one: true")
         expectEntry(.info, category, "Muted \(ada) for 60.0 seconds")
-        expectEntry(.info, category, "Muted \(ada) until unmuted")
         expectEntry(.info, category, "Unmuted \(ada)")
+        expectEntry(.info, category, "Unmuted \(ada) in place of muting them for no time")
+        expectEntry(.info, category, "Muted \(ada) until unmuted")
         expectEntry(.warning, category, "Couldn't share \(ada): their keys aren't verified")
         expectEntry(.notice, category, "Sharing unverified contacts: true")
         expectEntry(.info, category, "Shared the contact \(ada), verified: true")
@@ -260,10 +263,10 @@ struct LogCoverageTests {
         expectNothingPersonal()
     }
 
-    @Test("A profile logs a mute it can't read, one that ends, and an app with no mutes")
+    @Test("A profile logs a mute that ends, and an app with no mutes")
     func profileMutes() async throws {
         try await world.addContact(Cast.ada, name: "Zebra")
-        try await world.mutes.mute(Cast.ada.id, until: testStartDate + 60)
+        try world.mutes.mute(PersonID(Cast.ada.id), for: MuteLength(.seconds(60)))
         let profile = world.profile(of: Cast.ada)
         await profile.start()
         await world.clock.waitForSleepers(count: 1)
@@ -276,11 +279,6 @@ struct LogCoverageTests {
         _ = try? await unmutable.mute()
         expectEntry(.debug, "contacts-ui.profile", "Read no mute on \(token(Cast.ada.id)): the app keeps none")
         expectEntry(.warning, "contacts-ui.profile", "Couldn't mute \(token(Cast.ada.id)): the app keeps no mutes")
-
-        world.mutes.fail()
-        let unreadable = world.profile(of: Cast.ada)
-        await unreadable.start()
-        expectEntry(.error, "contacts-ui.profile", "Couldn't read the mute on \(token(Cast.ada.id)): TestFailure")
         expectNothingPersonal()
     }
 }

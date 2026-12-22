@@ -46,7 +46,7 @@ final class Responder: NotificationSchedulerDelegate {
     func presentation(for notification: DeliveredNotification) async -> ForegroundPresentation {
         let effect = mutes?.effect(on: notification.content) ?? .deliver
         if effect == .holdBack {
-            log.debug("Showed nothing for \(redacted: notification.id): its thread is muted")
+            log.debug("Showed nothing for \(redacted: notification.id): a mute covers it")
             return []
         }
         let policy = self.policy.withLock { $0 }
@@ -56,7 +56,7 @@ final class Responder: NotificationSchedulerDelegate {
             return presentation
         }
         // Quiet: in the notification list, counted in the badge, but without a banner or a sound.
-        log.debug("Showed \(redacted: notification.id) quietly: its thread is muted")
+        log.debug("Showed \(redacted: notification.id) quietly: a mute covers it")
         return presentation.intersection([.list, .badge])
     }
 

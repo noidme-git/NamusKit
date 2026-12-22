@@ -1,12 +1,14 @@
 import Foundation
+import NamusKitCore
 import NamusKitWire
 
-/// What a notification shows and how it behaves: its text, sound and badge, the thread it's grouped in, the category
-/// whose actions it offers, and the values the app reads back when the person responds.
+/// What a notification shows and how it behaves: its text, sound and badge, the thread it's grouped in and who it's
+/// about, the category whose actions it offers, and the values the app reads back when the person responds.
 ///
 /// ```swift
 /// var content = NotificationContent(title: "Sam", body: "Lunch?")
 /// content.threadIdentifier = "chat-7"
+/// content.person = sam
 /// content.categoryIdentifier = "message"
 /// content.userInfo = ["chat": "7", "unread": 3, "mentions": ["ada", "sam"]]
 /// ```
@@ -43,6 +45,14 @@ public struct NotificationContent: Sendable, Hashable {
     ///
     /// A ``MuteList`` mutes notifications by this identifier.
     public var threadIdentifier: String?
+    /// Who the notification is about, by the app's identifier for them, whatever its thread: such as the other person
+    /// in a one-to-one conversation, in every thread of it. Nil for no one.
+    ///
+    /// A ``MuteList`` mutes notifications by who they're about as well as by their thread, so a mute on someone covers
+    /// every notification about them. The system keeps it in the user info under the key `"notifications.person"`,
+    /// where a push's payload can name someone too, beside `aps`. That key is this property's: ``userInfo`` never
+    /// holds it.
+    public var person: PersonID?
     /// The ``NotificationCategory`` whose actions the notification offers, by its identifier, or nil for none.
     public var categoryIdentifier: String?
     /// Values the app reads back when the person responds, such as the identifier of the conversation to open: any
@@ -65,6 +75,7 @@ public struct NotificationContent: Sendable, Hashable {
     ///   - sound: The sound it plays; the system's default sound unless you say otherwise, and nil for none.
     ///   - badge: The number the app's icon shows once it's delivered; nil leaves the badge as it is.
     ///   - threadIdentifier: The stack it's grouped in, or nil for the app's own.
+    ///   - person: Who it's about, whatever its thread, or nil for no one.
     ///   - categoryIdentifier: The category whose actions it offers, or nil for none.
     ///   - userInfo: Values the app reads back when the person responds.
     ///   - interruptionLevel: How strongly it asks for attention; ``InterruptionLevel/active`` by default.
@@ -76,6 +87,7 @@ public struct NotificationContent: Sendable, Hashable {
         sound: NotificationSound? = .default,
         badge: Int? = nil,
         threadIdentifier: String? = nil,
+        person: PersonID? = nil,
         categoryIdentifier: String? = nil,
         userInfo: [String: JSONValue] = [:],
         interruptionLevel: InterruptionLevel = .active,
@@ -87,6 +99,7 @@ public struct NotificationContent: Sendable, Hashable {
         self.sound = sound
         self.badge = badge
         self.threadIdentifier = threadIdentifier
+        self.person = person
         self.categoryIdentifier = categoryIdentifier
         self.userInfo = userInfo
         self.interruptionLevel = interruptionLevel

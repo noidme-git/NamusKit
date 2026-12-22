@@ -12,8 +12,8 @@ import Foundation
 /// set, so an oversized profile can't exist.
 ///
 /// ```swift
-/// let profile = try Profile(name: "  Ada \u{202E}Lovelace ", appData: mailboxAddress)
-/// profile.name // "Ada Lovelace"
+/// let profile = try Profile(name: "  Anya \u{202E}Lal ", appData: mailboxAddress)
+/// profile.name // "Anya Lal"
 /// ```
 public struct Profile: Sendable, Hashable {
     /// The most characters a name keeps; longer names are cut. A name is also cut to 256 bytes of UTF-8, so long emoji

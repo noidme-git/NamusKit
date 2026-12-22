@@ -44,7 +44,7 @@ struct LogCoverageTests {
     ) -> ContactStore {
         ContactStore(
             identity: identity,
-            profile: Profile(name: "Ada Lovelace"),
+            profile: Profile(name: "Anya Lal"),
             files: files,
             limits: limits,
             now: clock.reading,
@@ -69,7 +69,7 @@ struct LogCoverageTests {
         await #expect(throws: ContactsError.notFound) { try await contacts.update(cat.fingerprint) { _ in } }
         try await contacts.remove(cat.fingerprint)
         try await contacts.remove(bob.fingerprint)
-        await contacts.setProfile(Profile(name: "Ada King"))
+        await contacts.setProfile(Profile(name: "Anya Kaur"))
         let updates = try await contacts.updates()
 
         #expect(sink.entries.map(Written.init) == [
@@ -348,7 +348,7 @@ extension LogCoverageTests {
     /// any part of a fingerprint.
     func expectNothingPersonal(sourceLocation: SourceLocation = #_sourceLocation) {
         let entries = sink.entries
-        let personal = ["Ada", "Bob", "King", "Lovelace"]
+        let personal = ["Anya", "Bob", "Kaur", "Lal"]
             + [ada, bob, cat, dan].map { String($0.fingerprint.description.prefix(8)) }
         #expect(entries.isEmpty == false, sourceLocation: sourceLocation)
         for entry in entries {
@@ -375,6 +375,7 @@ enum LogCoverage {
         "ContactsError": "A value: the error this kit throws, which the store logs by its case.",
         "Invite": "Pure value code: signing and checking an invite, which the store logs when a request uses one.",
         "InviteLinkFormat": "A codec: pure encoding of an invite into a link, logged by the app that shares it.",
+        "PersonName": "A policy whose names are personal: pure value code, never logged.",
         "Profile": "A value whose name is personal: never logged.",
         "QRCode": "Pure value code: drawing a code from bytes, which its caller logs.",
         "SafetyNumber": "Pure value code: the maths of a number two people compare."

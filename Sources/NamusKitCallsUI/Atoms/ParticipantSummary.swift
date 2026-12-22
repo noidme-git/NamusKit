@@ -6,17 +6,19 @@ import NamusKitUI
 /// A ``ParticipantDirectory`` makes it for the people the app knows, such as its contacts:
 ///
 /// ```swift
-/// ParticipantSummary(name: contact.displayName, colorSeed: contact.id.description)
+/// ParticipantSummary(name: PersonName(contact).name, colorSeed: contact.id.description)
 /// ```
 ///
-/// The models make it for everyone else, named only by what nobody can fake: a phone number or email address handle
-/// as it is, else "Unknown". A name such a caller gave their call is their claim, kept apart as ``claimedName``: shown
-/// as the name, a stranger could pass for a contact by calling themselves the same. Mark someone who isn't
-/// ``isKnown``, such as with "Not in your contacts", and show their claimed name, if any, as theirs, such as "~Mum".
+/// Everyone else is named only by what nobody can fake: by the directory, such as by the start of their key's
+/// fingerprint, else by the models, by a phone number or email address handle as it is, else "Unknown". A name such a
+/// caller gave their call is their claim, kept apart as ``claimedName``: shown as the name, a stranger could pass for
+/// a contact by calling themselves the same. Mark someone who isn't ``isKnown``, such as with "Not in your contacts",
+/// and show their claimed name, if any, as theirs, such as "~Mum".
 public struct ParticipantSummary: Sendable, Hashable {
-    /// The name to show, as it is: the app's name for them, or for someone it doesn't know, their phone number or
-    /// email address, else "Unknown". Never a name the caller gave. A `String`, not a `Text`, since the views make
-    /// initials from it. The kit's logs never write it.
+    /// The name to show, as it is: the app's name for them, or for someone it doesn't know, what the directory names
+    /// them by, such as the start of their fingerprint, else their phone number or email address, else "Unknown".
+    /// Never a name the caller gave. A `String`, not a `Text`, since the views make initials from it. The kit's logs
+    /// never write it.
     public var name: String
     /// Their picture; nil to show initials.
     public var image: ImageReference?

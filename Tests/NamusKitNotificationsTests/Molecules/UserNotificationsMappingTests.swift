@@ -148,6 +148,7 @@ struct UserNotificationsMappingTests {
         var changed = read
         changed.title = "Sam"
         changed.body = "Lunch?"
+        changed.person = .sam
 
         pushed.apply(changed, changedFrom: read)
 
@@ -155,6 +156,11 @@ struct UserNotificationsMappingTests {
         #expect(pushed.body == "Lunch?")
         #expect(pushed.sound === sound)
         #expect(pushed.userInfo["aps"] != nil)
+        #expect(pushed.userInfo["sealed"] as? String == "abc")
+        #expect(pushed.userInfo["notifications.person"] as? String == "person-sam")
+        changed.person = nil
+        pushed.apply(changed, changedFrom: NotificationContent(pushed))
+        #expect(pushed.userInfo["notifications.person"] == nil)
         #expect(pushed.userInfo["sealed"] as? String == "abc")
     }
 

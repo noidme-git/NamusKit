@@ -130,13 +130,13 @@ struct ContactStoreRedeliveryTests {
 
         clock.advance(by: 1)
         let mailbox = Data("new mailbox".utf8)
-        await ada.store.setProfile(try Profile(name: "Ada Lovelace", appData: mailbox))
+        await ada.store.setProfile(try Profile(name: "Anya Lal", appData: mailbox))
         let retry = try await ada.store.makeRequest(to: bob.publicIdentity)
         #expect(try await bob.store.receive(retry.data).contactAskingAgain?.contact.profile.appData == mailbox)
 
         #expect(try await bob.store.receive(first.data).ignoredReason == .duplicate)
         let contact = try #require(try await bob.store.load(ada.id))
-        #expect(contact.profile.name == "Ada Lovelace")
+        #expect(contact.profile.name == "Anya Lal")
         #expect(contact.profile.appData == mailbox)
     }
 

@@ -120,10 +120,11 @@ struct ContactOrdering: Sendable {
     }
 
     /// Whether `person` has a name holding `query`, as ``query(from:)`` gives it: the name shown, or the name they
-    /// gave themselves, each folded as the query is. So "हिंदी" finds "हिन्दी", "2024" finds "२०२४", and a name typed
-    /// part-way through a joined letter, such as "हिन्" before the "द" that joins it, finds it too.
+    /// gave themselves, a contact's or a stranger's claim, each folded as the query is. So "हिंदी" finds "हिन्दी",
+    /// "2024" finds "२०२४", and a name typed part-way through a joined letter, such as "हिन्" before the "द" that
+    /// joins it, finds it too.
     func matches(_ person: PersonSummary, query: String) -> Bool {
-        [person.name, person.profileName].contains { name in
+        [person.name, person.profileName, person.claimedName].contains { name in
             name.map { TextFolding.finds(query, in: TextFolding.fold($0, locale: policy.locale)) } ?? false
         }
     }

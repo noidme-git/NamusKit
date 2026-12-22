@@ -65,41 +65,6 @@ extension ContactProfileModelTests {
         await waitUntil { profile.person == nil }
     }
 
-    // MARK: No mutes
-
-    @Test("Without the app's mutes, nobody can be muted, and saying so is a refusal")
-    func noMutes() async throws {
-        try await world.addContact(Cast.ada, name: "Ada")
-        let profile = world.profile(of: Cast.ada, keepsMutes: false)
-        await profile.start()
-        #expect(profile.hasLoaded)
-        #expect(profile.canMute == false)
-        #expect(profile.isMuted == false)
-        await #expect(throws: ContactsUIError.mutingUnavailable) { try await profile.mute() }
-        await #expect(throws: ContactsUIError.mutingUnavailable) { try await profile.unmute() }
-    }
-
-    @Test("A mute for no time, or less, ends at once", arguments: [Duration.zero, .seconds(-60)])
-    func muteForNoTime(_ duration: Duration) async throws {
-        let profile = try await adasProfile()
-        #expect(profile.canMute)
-        try await profile.mute(for: duration)
-        #expect(world.mutes.ends[Cast.ada.id] == world.clock.date)
-        await waitUntil { profile.isMuted == false }
-    }
-
-    @Test("A mute until a date that has passed ends at once; one until a later date ends then")
-    func muteUntil() async throws {
-        let profile = try await adasProfile()
-        try await profile.mute(until: world.clock.date - 60)
-        #expect(world.mutes.ends[Cast.ada.id] == world.clock.date)
-        await waitUntil { profile.isMuted == false }
-
-        let end = world.clock.date + 600
-        try await profile.mute(until: end)
-        #expect(profile.muteEnd == end)
-    }
-
     // MARK: Starting and stopping
 
     @Test("A start that a stop overtakes while it reads the store follows nothing, and shows nothing")

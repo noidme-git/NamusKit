@@ -127,10 +127,10 @@ struct InviteTests {
             TLVRecord(tag: Invite.Field.id.rawValue, value: UUID().bytes),
             TLVRecord(tag: Invite.Field.publicIdentity.rawValue, value: identity.publicIdentity.rawRepresentation),
             TLVRecord(tag: Invite.Field.expirationDate.rawValue, value: RecordValue.date(expiration)),
-            TLVRecord(tag: Invite.Field.name.rawValue, value: Data("\u{202E}Ada \n Lovelace".utf8))
+            TLVRecord(tag: Invite.Field.name.rawValue, value: Data("\u{202E}Anya \n Lal".utf8))
         ]
         let bytes = try Invite.format.encode(records, signedWith: identity.signingKey)
-        #expect(try Invite.decode(bytes).profile.name == "Ada Lovelace")
+        #expect(try Invite.decode(bytes).profile.name == "Anya Lal")
     }
 
     @Test("A name that isn't UTF-8 makes an invite malformed")

@@ -2,7 +2,8 @@ import NamusKitContacts
 import NamusKitIdentity
 import NamusKitUI
 
-// Adapters from NamusKitContacts' and NamusKitIdentity's people to the summary every people screen shows.
+// Adapters from NamusKitContacts' and NamusKitIdentity's people to the summary every people screen shows. Each names
+// the person by NamusKitContacts' PersonName, the one rule for every screen kit.
 
 extension PersonSummary {
     /// How to show a contact: by their ``NamusKitContacts/Contact/displayName``, with the name they gave themselves
@@ -24,7 +25,7 @@ extension PersonSummary {
         let profileName = contact.profile.name
         self.init(
             id: contact.id,
-            name: contact.displayName,
+            name: PersonName(contact).name,
             profileName: contact.nickname != nil && profileName != contact.nickname ? profileName : nil,
             relationship: .contact,
             isBlocked: isBlocked,
@@ -35,8 +36,8 @@ extension PersonSummary {
         )
     }
 
-    /// How to show the other person in a request to become contacts: by the name they gave, which is their own
-    /// claim, else the first sixteen digits of their fingerprint. Never verified: they aren't a contact yet.
+    /// How to show the other person in a request to become contacts: by the first sixteen digits of their
+    /// fingerprint, with the name they gave, their own claim, apart. Never verified: they aren't a contact yet.
     ///
     /// - Parameters:
     ///   - request: The request, received or sent.
@@ -63,8 +64,8 @@ extension PersonSummary {
     }
 
     /// How to show someone known by their public identity and what they share about themselves, such as whoever
-    /// made an invite: by the name they gave, which is their own claim, else the first sixteen digits of their
-    /// fingerprint.
+    /// made an invite: by the first sixteen digits of their fingerprint, with the name they gave, their own claim,
+    /// apart.
     ///
     /// - Parameters:
     ///   - publicIdentity: Their public identity.
@@ -84,9 +85,11 @@ extension PersonSummary {
         notice: SafetyNotice? = nil
     ) {
         let id = publicIdentity.fingerprint
+        let person = PersonName(stranger: id, claimedName: profile.name)
         self.init(
             id: id,
-            name: profile.name ?? id.formatted(.short),
+            name: person.name,
+            claimedName: person.claimedName,
             relationship: relationship,
             isBlocked: isBlocked,
             image: image,
@@ -100,7 +103,7 @@ extension PersonSummary {
     init(stranger id: Fingerprint, isBlocked: Bool, image: ImageReference?, presence: Presence) {
         self.init(
             id: id,
-            name: id.formatted(.short),
+            name: PersonName(stranger: id).name,
             relationship: .stranger,
             isBlocked: isBlocked,
             image: image,

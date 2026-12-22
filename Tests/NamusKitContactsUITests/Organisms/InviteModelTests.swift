@@ -54,14 +54,15 @@ struct InviteModelTests {
 
     // MARK: Receiving someone's invite
 
-    @Test("Someone's invite is received as a stranger's, by the name they gave")
+    @Test("Someone's invite is received as a stranger's, by their fingerprint, with the name they gave apart")
     func openStranger() async throws {
         let invites = world.invites()
         try await invites.receive(world.link(from: Cast.dev, name: "Dev"))
 
         let received = try #require(invites.received)
         #expect(received.person.id == Cast.dev.id)
-        #expect(received.person.name == "Dev")
+        #expect(received.person.name == Cast.dev.id.formatted(.short))
+        #expect(received.person.claimedName == "Dev")
         #expect(received.person.relationship == .stranger)
         #expect(received.person.notice == nil)
         #expect(received.isInPerson == false)
@@ -78,9 +79,9 @@ struct InviteModelTests {
 
     @Test("An invite with a contact's name and other keys carries a notice")
     func openLookalike() async throws {
-        try await world.addContact(Cast.ada, name: "Ada Lovelace")
+        try await world.addContact(Cast.ada, name: "Anya Lal")
         let invites = world.invites()
-        try await invites.receive(world.link(from: Cast.eve, name: "Ada Lovelace"))
+        try await invites.receive(world.link(from: Cast.eve, name: "Anya Lal"))
         #expect(invites.received?.person.notice?.reason == .looksLikeContact)
         #expect(invites.received?.person.notice?.contactID == Cast.ada.id)
     }

@@ -8,7 +8,7 @@ import Testing
 @Suite("What a contact list shows")
 struct ContactListContentTests {
     let policy = ContactListPolicy(locale: Locale(identifier: "en_US"))
-    let ada = makeContact(Cast.ada, name: "Ada Lovelace")
+    let ada = makeContact(Cast.ada, name: "Anya Lal")
     let bob = makeContact(Cast.bob, name: "Bob")
 
     func request(
@@ -66,9 +66,9 @@ struct ContactListContentTests {
         let snapshot = ContactStore.Snapshot(
             contacts: [ada],
             requests: [
-                request(.incoming, from: Cast.eve, name: "Ada Lovelace"),
+                request(.incoming, from: Cast.eve, name: "Anya Lal"),
                 request(.incoming, from: Cast.cleo, name: "Cleo"),
-                request(.outgoing, from: Cast.dev, name: "Ada Lovelace")
+                request(.outgoing, from: Cast.dev, name: "Anya Lal")
             ]
         )
         let shown = display(made(snapshot))
@@ -115,12 +115,12 @@ struct ContactListContentTests {
             contacts: [ada, bob],
             requests: [
                 request(.incoming, from: Cast.cleo, name: "Cleo"),
-                request(.outgoing, from: Cast.dev, name: "Mrs Lovelace")
+                request(.outgoing, from: Cast.dev, name: "Mrs Lal")
             ],
             blockedIDs: [Cast.eve.id]
         )
         // Letters no fingerprint has, so a blocked stranger's digits can't match.
-        let shown = display(made(snapshot), search: " lovelace ")
+        let shown = display(made(snapshot), search: " lal ")
         #expect(shown.sections.map(\.title) == ["A"])
         #expect(shown.sections.flatMap(\.people).map(\.id) == [Cast.ada.id])
         #expect(shown.receivedRequests.isEmpty)
@@ -196,14 +196,14 @@ struct ContactListContentTests {
         let shown = display(made(ContactStore.Snapshot(contacts: [ada, verified])), newKeys: [Cast.ada.id, Cast.bob.id])
         let people = shown.sections.flatMap(\.people)
         let notice = people.first { $0.id == Cast.ada.id }?.notice
-        #expect(notice == SafetyNotice(reason: .keysChanged, contactID: Cast.ada.id, contactName: "Ada Lovelace"))
+        #expect(notice == SafetyNotice(reason: .keysChanged, contactID: Cast.ada.id, contactName: "Anya Lal"))
         #expect(people.first { $0.id == Cast.bob.id }?.notice == nil)
     }
 
     @Test("A new order sorts the contacts again, as new contacts do; a search keeps the order there is")
     func orderFollowsPolicyAndContacts() {
-        let zed = makeContact(Cast.cleo, name: "Zed", dateAdded: testStartDate + 60)
-        var content = made(ContactStore.Snapshot(contacts: [ada, zed, bob]))
+        let zoya = makeContact(Cast.cleo, name: "Zoya", dateAdded: testStartDate + 60)
+        var content = made(ContactStore.Snapshot(contacts: [ada, zoya, bob]))
         func names(_ policy: ContactListPolicy, search: String = "") -> [String] {
             content.shown(policy: policy, searchText: search, image: { _ in nil }, hasNewKeys: { _ in false })
                 .sections.flatMap(\.people).map(\.name)
@@ -211,12 +211,12 @@ struct ContactListContentTests {
         var newest = policy
         newest.sorting = .recentlyAdded
         newest.grouping = .ungrouped
-        #expect(names(policy) == ["Ada Lovelace", "Bob", "Zed"])
-        #expect(names(newest).first == "Zed")
-        #expect(names(policy, search: "e") == ["Ada Lovelace", "Zed"])
+        #expect(names(policy) == ["Anya Lal", "Bob", "Zoya"])
+        #expect(names(newest).first == "Zoya")
+        #expect(names(policy, search: "y") == ["Anya Lal", "Zoya"])
 
         let anna = makeContact(Cast.dev, name: "Anna")
-        _ = content.setSnapshot(ContactStore.Snapshot(contacts: [ada, zed, bob, anna]))
-        #expect(names(policy) == ["Ada Lovelace", "Anna", "Bob", "Zed"])
+        _ = content.setSnapshot(ContactStore.Snapshot(contacts: [ada, zoya, bob, anna]))
+        #expect(names(policy) == ["Anna", "Anya Lal", "Bob", "Zoya"])
     }
 }
