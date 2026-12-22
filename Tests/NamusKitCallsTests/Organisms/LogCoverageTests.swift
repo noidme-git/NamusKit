@@ -12,8 +12,7 @@ import Testing
 /// The tests call people "zebra" and check that no message shows that word or a run of hex digits as long as part of
 /// an identifier or a token. They drive ``CallCenter`` with the fake system and media engine, ``InAppCallSystem`` and
 /// ``VoIPPushReceiver``, so they sit with the organisms. ``CallKitSystem``'s lines are checked over a fake system call
-/// service. ``PushKitSource`` talks to PushKit, which runs only on an iOS device: its lines are checked there, and here
-/// only that its source sets the category ``LogCoverage`` gives it.
+/// service, and ``PushKitSource``'s over a fake push registry.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct LogCoverageTests {
