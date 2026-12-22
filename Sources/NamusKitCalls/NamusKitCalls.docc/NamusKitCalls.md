@@ -13,7 +13,9 @@ to connecting, connected, reconnecting, on hold, and ended with a ``CallEndReaso
   app's own screens where there's no CallKit. What the person does there, such as answering, comes back to the center.
 - **The app's media.** The center prepares, starts and stops a ``CallMediaEngine`` the app implements, such as a
   WebRTC peer connection, in the order things happened, and tells it when the system's audio session turns on and
-  off. It owns each call's media from the moment the call comes in or starts until it ends, answered or not.
+  off. It owns each call's media from the moment the call comes in or starts until it ends, answered or not. What
+  the person does with the media beyond that, where the sound plays (``AudioOutput``), the camera and who else
+  joins, goes to the app's ``CallMediaService``, which a call screen calls.
 - **Time.** Rings, connections and reconnections run out after the time its ``CallCenter/Policy`` gives them, on a
   clock the app injects.
 
@@ -152,6 +154,10 @@ follows it.
 ### Media
 
 - ``CallMediaEngine``
+- ``CallMediaService``
+- ``AudioOutput``
+- ``AudioOutputs``
+- ``CameraPosition``
 
 ### VoIP pushes
 

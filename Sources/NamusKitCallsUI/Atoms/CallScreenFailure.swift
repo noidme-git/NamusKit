@@ -5,7 +5,7 @@ import Foundation
 ///
 /// A ``CallScreenModel`` keeps its latest failure in ``CallScreenModel/failure`` until the screen dismisses it. The
 /// error says why: a ``CallScreenError`` when the model turned the action down itself; otherwise what the `CallCenter`
-/// or the app's ``CallMediaService`` threw, such as NamusKitCalls' `CallError.busy`. Its description may hold details
+/// or the app's `CallMediaService` threw, such as NamusKitCalls' `CallError.busy`. Its description may hold details
 /// that aren't for the person to read; word the message from the operation and the error's case.
 ///
 /// A tap that comes too late, such as answering a call whose caller hung up a moment before, isn't a failure: the
@@ -23,8 +23,8 @@ public struct CallScreenFailure: Sendable, Identifiable, Equatable {
         case end
         /// Muting or unmuting the microphone.
         case mute
-        /// Moving the sound to another route, the speaker included.
-        case audioRoute
+        /// Moving the sound to another output, the speaker included.
+        case audioOutput
         /// Turning the camera on or off.
         case camera
         /// Switching cameras.
@@ -68,7 +68,7 @@ extension CallScreenFailure.Operation {
         case .decline: "decline"
         case .end: "end"
         case .mute: "mute or unmute"
-        case .audioRoute: "move the sound"
+        case .audioOutput: "move the sound"
         case .camera: "turn the camera on or off"
         case .flipCamera: "flip the camera"
         case .addParticipant: "add someone"

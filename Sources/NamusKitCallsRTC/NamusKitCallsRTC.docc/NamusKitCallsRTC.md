@@ -11,7 +11,9 @@ other: this kit connects them, so an app that only wants the WebRTC helpers neve
   that rings here or starts one, and closed as the center stops it, answered or not; with its offer or answer, mute,
   hold, video, audio, and recovery when a caller's connection drops. What the sessions signal comes out of
   ``PeerCallMedia/signals()``, each call's in the order the other side must take it, and what happens to their
-  connections and data channels out of ``PeerCallMedia/events()``.
+  connections and data channels out of ``PeerCallMedia/events()``. It's also the `CallMediaService` a call screen
+  calls: where the sound plays, as NamusKitCalls' `AudioOutput` over NamusKitRTC's `CallAudio`, and the camera, as
+  each call's video track.
 - ``CallConnectionReporter`` tells the `CallCenter` when each call's media connects and drops.
 
 It logs under "calls-rtc.media" and "calls-rtc.reporter", with call identifiers redacted; each call's session writes
@@ -36,6 +38,16 @@ let center = CallCenter(system: CallKitSystem(configuration: configuration), med
 Task { await audio.run() }
 Task { await CallConnectionReporter(media: media, center: center, log: log).run() }
 ```
+
+Give a call screen the same media as its `CallMediaService`, so its speaker and route menu move the sound through the
+call's audio session:
+
+```swift
+let screen = CallScreenModel(center: center, directory: directory, service: media, log: log)
+```
+
+It doesn't choose between cameras or invite people: an app with those wraps it in a `CallMediaService` of its own that
+hands the sound and the camera to it.
 
 Carry the signals while the app's signalling is connected, and read them again with a new loop as it reconnects:
 

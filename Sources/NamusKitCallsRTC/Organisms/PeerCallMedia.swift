@@ -4,7 +4,7 @@ import NamusKitCore
 import NamusKitRTC
 
 /// A call's media over WebRTC, as NamusKitCalls' `CallCenter` drives it: one `PeerSession` a call, and the call's
-/// audio.
+/// audio. It's also the `CallMediaService` a call screen calls, to move the sound and turn the camera on and off.
 ///
 /// Give it to the center as its media engine. The center owns each call's media from first to last: it prepares the
 /// session of a call that rings here as the call comes in, starts a call's media as the other side starts ringing or as
@@ -72,7 +72,8 @@ public actor PeerCallMedia: CallMediaEngine {
     let policy: ICEPolicy
     let preferences: CodecPreferences
     let recovery: RecoveryPolicy
-    private let audio: CallAudio?
+    /// The calls' audio session, which ``audioOutputs()`` and ``selectAudioOutput(_:)`` read and move.
+    let audio: CallAudio?
     private let trust: @Sendable (Call) async -> PeerTrust
     /// The clock every call's session reads and waits on: they only compare their own readings.
     let stopwatch: Stopwatch

@@ -368,6 +368,10 @@ enum LogCoverage {
         "VoIPPush": "A value: the receiver logs what a push asks for.",
         "CallSystem": "A protocol: the seam the center logs its reports and requests through.",
         "CallMediaEngine": "A protocol: the seam the center logs its media commands through.",
+        "CallMediaService": "A protocol: the seam a call screen logs the person's media actions through.",
+        "AudioOutput": "A value: a call screen logs each output chosen or reported by its kind.",
+        "AudioOutputs": "A value: a call screen logs each report of where the sound plays.",
+        "CameraPosition": "A value: a call screen logs each switch of cameras.",
         "VoIPPushSource": "A protocol: the seam the receiver logs pushes and tokens through."
     ]
 }

@@ -84,9 +84,10 @@ app is a source of tested behaviour, never of names or shapes: rename and reshap
 - **One word for one idea across all kits.** "store" holds data, "sink" receives log entries, "policy" decides,
   "budget" paces. "Route" alone is the place in an app a link leads to (NamusKitApp's `Route` and `RouteTable`); a
   path that traffic or sound takes is always qualified, as a "network route" (`NetworkRoute`) or an "audio route"
-  (`AudioRoute`). Use the same verbs everywhere: `load`/`save`/`remove`, `start`/`stop`, `seal`/`open`,
-  `encode`/`decode`. "Authentication" means proving data authentic, as when sealed data fails to open
-  (`authenticationFailed`); what a kit attaches to requests to prove who sends them is a "credential".
+  (`AudioRoute`); where a call's sound plays, as a person picks it, is an "audio output" (`AudioOutput`). Use the
+  same verbs everywhere: `load`/`save`/`remove`, `start`/`stop`, `seal`/`open`, `encode`/`decode`.
+  "Authentication" means proving data authentic, as when sealed data fails to open (`authenticationFailed`); what a
+  kit attaches to requests to prove who sends them is a "credential".
 - **A shared type name has one owner.** NamusKitIdentity owns `Signature`, `SigningKey` and `VerifyingKey` for
   Ed25519. A kit with another signature scheme nests its own (`Event.Signature`) or names the scheme
   (`SchnorrSignature`), so an app that imports both kits never meets two types with one name.

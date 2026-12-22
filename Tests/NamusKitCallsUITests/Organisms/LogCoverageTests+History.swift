@@ -183,8 +183,6 @@ enum LogCoverage {
         "CallControl": "A value naming a button: the model logs each action the button leads to.",
         "CallControlItem": "A value: what a button shows, worked out by the control policy for the model.",
         "CallPresentation": "A value: the model logs each change of how the call shows, at notice.",
-        "AudioRoute": "A value: the model logs each route chosen or reported.",
-        "CameraPosition": "A value: the model logs each switch of cameras.",
         "ConnectionQuality": "A value: the model logs each quality that settles, and a weak connection at warning.",
         "ParticipantSummary": "A value the app's directory makes; it holds a name, which no log may carry.",
         "CallParticipant": "A value: the model logs what the app reports about each person, by redacted handle.",
@@ -198,7 +196,6 @@ enum LogCoverage {
         "CallPresentationPolicy": "Pure decisions: the model logs how the call shows and when its end goes.",
         "ConnectionQualityPolicy": "Pure maths: the model logs the quality it settles on.",
         "ParticipantDirectory": "A seam the app implements over its own data: a snapshot read for each person shown.",
-        "CallMediaService": "A seam the app implements over its media: the model logs each request and its outcome.",
         "ContactParticipantDirectory": """
             A snapshot of the app's contacts, read for each person shown: a lookup that changes nothing, over names no \
             log may carry. NamusKitContacts' store logs the contacts' changes under "contacts".
@@ -212,6 +209,8 @@ enum LogCoverage {
         "CallSummary.Outcome": "Maps how a call ended to the list's outcome: pure value code.",
         "CallState": "Names a state for the kit's own logs: it writes nothing itself.",
         "CallEndReason": "Names a reason for the kit's own logs: it writes nothing itself.",
-        "Call.Direction": "Names a direction for the kit's own logs: it writes nothing itself."
+        "Call.Direction": "Names a direction for the kit's own logs: it writes nothing itself.",
+        "AudioOutput": "Names an output for the kit's own logs: it writes nothing itself.",
+        "CameraPosition": "Names a camera for the kit's own logs: it writes nothing itself."
     ]
 }

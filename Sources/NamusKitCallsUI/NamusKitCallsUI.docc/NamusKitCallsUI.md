@@ -13,9 +13,9 @@ Video rendering stays in the app.
 
 ## Getting started
 
-Make a directory of the people calls are with, from the app's contacts, and the app's ``CallMediaService`` for the
-sound's route, the camera and adding people. Then make the models, add the history to the app's data wipe, and start
-them:
+Make a directory of the people calls are with, from the app's contacts, and the app's NamusKitCalls
+`CallMediaService` for where the sound plays, the camera and adding people: NamusKitCallsRTC's `PeerCallMedia` over
+WebRTC, or the app's own. Then make the models, add the history to the app's data wipe, and start them:
 
 ```swift
 let directory = ContactParticipantDirectory(contacts: snapshot.contacts) { contact in
@@ -30,7 +30,7 @@ await history.start()
 ```
 
 The defaults are private and opt-in. A ``CallControlPolicy`` offers voice calls of two until the app allows video or
-more people, as the ``CallMediaService``'s camera and adding methods refuse until the app implements them: turn on
+more people, as the `CallMediaService`'s camera and adding methods refuse until the app implements them: turn on
 both together.
 
 ```swift
@@ -88,8 +88,6 @@ log.
 - ``CallControl``
 - ``CallControlItem``
 - ``CallPresentation``
-- ``AudioRoute``
-- ``CameraPosition``
 - ``ConnectionQuality``
 
 ### Policies
@@ -102,7 +100,6 @@ log.
 
 - ``ParticipantDirectory``
 - ``ContactParticipantDirectory``
-- ``CallMediaService``
 
 ### History
 

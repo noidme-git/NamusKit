@@ -12,12 +12,4 @@ public enum CameraPosition: Sendable, Hashable, CaseIterable {
         case .back: .front
         }
     }
-
-    /// The position's name, for logs.
-    var logName: String {
-        switch self {
-        case .front: "front"
-        case .back: "back"
-        }
-    }
 }

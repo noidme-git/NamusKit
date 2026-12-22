@@ -18,21 +18,25 @@ extension CallScreenModel {
         refresh()
     }
 
-    /// Where the call's sound goes now, and where it can go, as the app's audio session says: such as when the person
-    /// connects headphones, or the system moves the sound.
-    ///
-    /// - Parameters:
-    ///   - route: Where the sound goes now. It's among the available routes, whether or not they list it.
-    ///   - available: Where it can go, in the order a route menu shows them.
-    public func reportAudioRoute(_ route: AudioRoute, available: [AudioRoute]) {
-        var routes: [AudioRoute] = []
-        for candidate in available + [route] where !routes.contains(candidate) {
-            routes.append(candidate)
+    /// Follows where the app's media says the call's sound plays, until the model stops.
+    func followAudioOutputs() async {
+        let outputs = await service.audioOutputs()
+        guard isFollowing else {
+            log.debug("Stopped while the media service was asked where the sound plays")
+            return
         }
-        guard route != audioRoute || routes != availableAudioRoutes else { return }
-        moveAudio(to: route)
-        availableAudioRoutes = routes
-        log.debug("The sound goes to the \(public: route.logName), of \(routes.count) routes")
+        tasks.follow(.audioOutputs, outputs, log: log) { [weak self] outputs in
+            self?.apply(outputs)
+        }
+    }
+
+    /// Takes where the app's media says the call's sound plays now, and where it can go: such as when the person
+    /// connects headphones, or the system moves the sound.
+    func apply(_ outputs: AudioOutputs) {
+        guard outputs.current != audioOutput || outputs.available != availableAudioOutputs else { return }
+        moveAudio(to: outputs.current)
+        availableAudioOutputs = outputs.available
+        log.debug("The sound goes to the \(public: outputs.current.logName), of \(outputs.available.count) outputs")
         refresh()
     }
 

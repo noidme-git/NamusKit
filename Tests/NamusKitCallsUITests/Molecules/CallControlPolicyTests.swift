@@ -79,13 +79,13 @@ struct CallControlPolicyTests {
 
     @Test("Mute is on while muted, the speaker only while the sound is on it, the camera while it's on")
     func toggles() {
-        let muted = Context(state: .connected, isMuted: true, audioRoute: .speaker, isCameraOn: true)
+        let muted = Context(state: .connected, isMuted: true, audioOutput: .speaker, isCameraOn: true)
         #expect(item(.mute, policy, muted)?.isOn == true)
         #expect(item(.speaker, policy, muted)?.isOn == true)
         #expect(item(.camera, policy, muted)?.isOn == true)
         #expect(item(.end, policy, muted)?.isOn == false)
-        for route in [AudioRoute.receiver, .headphones, .bluetooth, .car] {
-            #expect(item(.speaker, policy, Context(state: .connected, audioRoute: route))?.isOn == false, "\(route)")
+        for route in [AudioOutput.receiver, .headphones, .bluetooth, .car] {
+            #expect(item(.speaker, policy, Context(state: .connected, audioOutput: route))?.isOn == false, "\(route)")
         }
         #expect(item(.mute, policy, Context(state: .connected))?.isOn == false)
     }
