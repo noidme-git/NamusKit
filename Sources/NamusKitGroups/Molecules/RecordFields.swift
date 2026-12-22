@@ -62,7 +62,7 @@ struct RecordFields {
         try GroupID(rawRepresentation: try data(field))
     }
 
-    /// The field's public identity, in its 64 raw bytes.
+    /// The field's public identity, in its raw form of ``RecordFormat/identityByteCount`` bytes.
     func publicIdentity(_ field: RecordFormat.Field) throws(GroupsError) -> PublicIdentity {
         guard let identity = try? PublicIdentity(rawRepresentation: try data(field)) else { throw .malformedData }
         return identity
