@@ -265,7 +265,7 @@ private struct BidSample: View {
             bid: $bid,
             suggestedBids: [rupees(2_500), rupees(2_600), rupees(3_000)],
             words: ProgressSampleView.auctionWords
-        ) { _ in }
+        ) { _ in nil }
     }
 }
 

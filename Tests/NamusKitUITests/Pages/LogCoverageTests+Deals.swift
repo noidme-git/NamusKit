@@ -35,8 +35,9 @@ extension LogCoverageTests {
 
     /// Draws a ``BidPanel`` whose words are the app's text, open, the person leading and the reserve not met; then
     /// chooses its second suggested bid, asks to place it, cancels, asks again and confirms, as the seams its chips,
-    /// its button and its confirmation call; then the app refuses it, outbids the person and meets the reserve; and
-    /// returns what it writes. Placing is async, so its tests drive it, with its failure.
+    /// its button and its confirmation call; then the app outbids the person and meets the reserve; and returns what
+    /// it writes. Placing is async, so BidPanelTests drives it through the seam a confirmed bid goes to, with a bid
+    /// placed, one refused in the app's words and one that throws.
     static func driveBidPanel(_ log: Log) -> [Written] {
         let panelWords = appBidWords
         let rupees = { (amount: Decimal) in Price(amount: amount, currencyCode: "INR") }
@@ -56,9 +57,8 @@ extension LogCoverageTests {
                 now: dealMoment,
                 bid: bid.binding,
                 suggestedBids: suggestions,
-                refusal: nil,
                 words: panelWords
-            ) { _ in }
+            ) { _ in nil }
             .frame(width: 360)
             .log(log)
         )
@@ -68,8 +68,7 @@ extension LogCoverageTests {
         events.placeTapped()
         events.cancelled()
         events.placeTapped()
-        events.confirmed()
-        events.refused(.tooShort)
+        _ = BidPanelLook.confirm(rupees(2_600), state: state, at: dealMoment, isPlacing: false, events: events)
         let quiet = Announcer { _ in }
         let english = Locale(identifier: "en")
         BidPanelLook.standingChanged(.outbid, words: panelWords, locale: english, announcer: quiet, events: events)
@@ -81,7 +80,6 @@ extension LogCoverageTests {
             Written(.info, "cancelled"),
             Written(.info, "placeTapped"),
             Written(.info, "confirmed"),
-            Written(.warning, "refused reason=tooShort"),
             Written(.debug, "standingChanged standing=outbid"),
             Written(.debug, "reserveChanged reserve=met")
         ]

@@ -6,6 +6,28 @@ import SwiftUI
 ///
 /// Pure value code but the functions that write to the log, announce, or run the app's `placeBid`.
 enum BidPanelLook {
+    /// How placing a bid came out.
+    enum Placement {
+        /// The app placed it.
+        case placed
+        /// The app refused it, for the reason its message gives in its words.
+        case refused(ValidationMessage)
+        /// The app's `placeBid` threw: it couldn't ask.
+        case failed
+        /// The panel went away while it placed, and shows nothing of it.
+        case cancelled
+
+        /// What shows under the field after it: the app's reason for a refusal, the kit's words for a failure, or
+        /// nothing.
+        var problem: ValidationMessage? {
+            switch self {
+            case .placed, .cancelled: nil
+            case .refused(let reason): reason
+            case .failed: ValidationMessage(KitWords.couldNotDoThat)
+            }
+        }
+    }
+
     /// Whether `bid` can be placed in `state` at `now`: the auction is open, nothing is being placed, and the bid is
     /// more than nothing and, where the app gives a least next bid, at least that, in its money. The rest of the rules
     /// are the app's, which refuses what they don't allow.
@@ -72,10 +94,11 @@ enum BidPanelLook {
         }
     }
 
-    /// Whether the confirmation of the bid `confirming` holds shows; dismissing it lets the bid go.
-    static func isPresented(_ confirming: Binding<Price?>) -> Binding<Bool> {
+    /// Whether the confirmation of the bid `confirming` holds shows: while there's one, and only while the auction
+    /// `isOpen`, so the question goes as it ends; dismissing it lets the bid go.
+    static func isPresented(_ confirming: Binding<Price?>, isOpen: Bool) -> Binding<Bool> {
         Binding {
-            confirming.wrappedValue != nil
+            isOpen && confirming.wrappedValue != nil
         } set: { isPresented in
             if !isPresented {
                 confirming.wrappedValue = nil
@@ -121,22 +144,40 @@ enum BidPanelLook {
         announcer.announce(SpokenTitle.resource(words.reserve(reserve)).resolved(in: locale))
     }
 
-    /// Places `bid` through the app's `placeBid`, and whether it failed: a bid placed is written to `events`, and one
-    /// that threw is written with the error's summary; a placing cancelled because the panel went away is neither.
+    /// What confirming `bid` in `state` at `now` does: writes it to `events` and gives the bid to place, while it can
+    /// still be placed; nil, and nothing written, once the auction has ended or while a bid is being placed.
+    static func confirm(
+        _ bid: Price,
+        state: AuctionState,
+        at now: Date,
+        isPlacing: Bool,
+        events: BidPanelEvents
+    ) -> Price? {
+        guard canPlace(bid, state: state, at: now, isPlacing: isPlacing) else { return nil }
+        events.confirmed()
+        return bid
+    }
+
+    /// Places `bid` through the app's `placeBid`, and how it came out, writing it to `events`: a bid placed, one the
+    /// app refused with the kind of problem, or one that threw with the error's summary; a placing cancelled because
+    /// the panel went away writes nothing.
     @MainActor
     static func place(
         _ bid: Price,
         events: BidPanelEvents,
-        placeBid: @MainActor (Price) async throws -> Void
-    ) async -> Bool {
+        placeBid: @MainActor (Price) async throws -> ValidationMessage?
+    ) async -> Placement {
         do {
-            try await placeBid(bid)
+            if let refusal = try await placeBid(bid) {
+                events.refused(refusal.reason)
+                return .refused(refusal)
+            }
             events.placed()
-            return false
+            return .placed
         } catch {
-            guard !AwaitedWork.wasCancelled(error) else { return false }
+            guard !AwaitedWork.wasCancelled(error) else { return .cancelled }
             events.placeFailed(error)
-            return true
+            return .failed
         }
     }
 
@@ -190,7 +231,7 @@ struct BidPanelEvents {
         log.error("placeFailed error=\(error)")
     }
 
-    /// The app refused the last bid, for `reason`.
+    /// The app refused the bid, for `reason`.
     func refused(_ reason: ValidationMessage.Reason) {
         log.warning("refused reason=\(name: reason)")
     }

@@ -61,21 +61,10 @@ struct BidPanelTests {
         placeBid: Text(verbatim: "Place bid")
     )
 
-    static func face(
-        _ state: AuctionState = state(),
-        at moment: Date = now,
-        bid: Price? = nil,
-        refusal: ValidationMessage? = nil
-    ) -> some View {
-        BidPanelFace(
-            state: state,
-            now: moment,
-            bid: .constant(bid),
-            suggestedBids: suggestions,
-            refusal: refusal,
-            words: words,
-            placeBid: { _ in }
-        )
+    static func face(_ state: AuctionState = state(), at moment: Date = now, bid: Price? = nil) -> some View {
+        BidPanelFace(state: state, now: moment, bid: .constant(bid), suggestedBids: suggestions, words: words) { _ in
+            nil
+        }
         .frame(width: 390)
     }
 
@@ -175,27 +164,57 @@ struct BidPanelTests {
         let log = ComponentLog()
         let events = BidPanelEvents(log: log.log)
         var placed: [Price] = []
-        let failedFirst = await Look.place(Self.rupees(13_000), events: events) { placed.append($0) }
-        let failedThen = await Look.place(Self.rupees(13_500), events: events) { _ in throw Failure() }
-        #expect(!failedFirst && failedThen)
+        let first = await Look.place(Self.rupees(13_000), events: events) { placed.append($0); return nil }
+        let then = await Look.place(Self.rupees(13_500), events: events) { _ in throw Failure() }
+        #expect(first.problem == nil)
+        #expect(then.problem?.reason == .other, "the kit's words for a failure show under the field")
         #expect(placed == [Self.rupees(13_000)])
         #expect(log.written.map(\.level) == [.info, .error])
         #expect(log.written.first == Written(.info, "placed"))
         #expect(!log.sink.entries.contains { $0.message.contains("13") }, "never an amount")
     }
 
-    @Test("Asking, confirming and cancelling are written at info; a refusal at warning, with its reason")
+    /// A refused bid was written as placed, then refused, and played the success haptic before the warning.
+    @Test("A bid the app refuses is written as refused, with the kind of problem, and never as placed")
+    func refused() async {
+        let log = ComponentLog()
+        let reason = ValidationMessage(String(LogCoverageTests.appText), reason: .tooShort)
+        let refused = await Look.place(Self.rupees(13_000), events: BidPanelEvents(log: log.log)) { _ in reason }
+        #expect(refused.problem?.reason == .tooShort, "the app's reason shows under the field")
+        #expect(log.written == [Written(.warning, "refused reason=tooShort")])
+        #expect(!log.sink.entries.contains { $0.message.contains(LogCoverageTests.appText) }, "never the app's words")
+        let again = await Look.place(Self.rupees(13_000), events: BidPanelEvents(log: log.log)) { _ in reason }
+        #expect(again.problem != nil)
+        #expect(log.written.count == 2, "each refusal is written, the same reason again too")
+    }
+
+    @Test("Confirming writes it and gives the bid to place, only while the auction is open and nothing is placing")
     func confirming() {
         let log = ComponentLog()
         let events = BidPanelEvents(log: log.log)
+        let bid = Self.rupees(13_000)
+        func confirm(_ state: AuctionState = Self.state(), at time: Date = Self.now, placing: Bool = false) -> Price? {
+            Look.confirm(bid, state: state, at: time, isPlacing: placing, events: events)
+        }
         events.placeTapped()
-        events.confirmed()
+        #expect(confirm() == bid)
+        #expect(confirm(Self.state(isClosed: true)) == nil, "closed by the app's server while it asked")
+        #expect(confirm(at: Self.now.addingTimeInterval(4 * 3_600)) == nil, "its end passed while it asked")
+        #expect(confirm(placing: true) == nil, "a bid is already being placed")
         events.cancelled()
-        events.refused(.other)
         #expect(log.written == [
-            Written(.info, "placeTapped"), Written(.info, "confirmed"), Written(.info, "cancelled"),
-            Written(.warning, "refused reason=other")
+            Written(.info, "placeTapped"), Written(.info, "confirmed"), Written(.info, "cancelled")
         ])
+    }
+
+    @Test("The question shows while there's a bid to confirm and the auction is open; it goes as the auction ends")
+    func questionGoesAtTheEnd() {
+        let confirming = HeldValue<Price?>(Self.rupees(13_000))
+        #expect(Look.isPresented(confirming.binding, isOpen: true).wrappedValue)
+        #expect(!Look.isPresented(confirming.binding, isOpen: false).wrappedValue)
+        Look.isPresented(confirming.binding, isOpen: true).wrappedValue = false
+        #expect(confirming.value == nil, "dismissing it lets the bid go")
+        #expect(!Look.isPresented(confirming.binding, isOpen: true).wrappedValue)
     }
 
     @Test("While it's open, it offers the suggested bids and the field; once it ends, neither")
@@ -206,6 +225,16 @@ struct BidPanelTests {
         #expect(!ended.contains(BidPanelLook.chooserAccessibility))
         let won = AppliedAccessibilityReading.values(in: Self.face(Self.state(isClosed: true, standing: .won)))
         #expect(!won.contains(BidPanelLook.chooserAccessibility))
+    }
+
+    @Test("Ended, it's still the action bar, its summary alone in the bar's chrome")
+    func endedIsTheActionBar() {
+        func bars(in face: some View) -> Int {
+            AppliedAccessibilityReading.values(in: face).filter { $0 == ActionBarLook.accessibility }.count
+        }
+        let open = bars(in: Self.face())
+        #expect(bars(in: Self.face(Self.state(isClosed: true, standing: .won))) == open - 1, "the chooser's group goes")
+        #expect(bars(in: Self.face(at: Self.now.addingTimeInterval(4 * 3_600))) == open - 1)
     }
 
     @Test("Past its end, the countdown shows the app's words for the end")
@@ -222,6 +251,6 @@ struct BidPanelTests {
     func readsItsParts() {
         let drawn = AppliedAccessibilityReading.values(in: Self.face())
         #expect(drawn.contains(BidPanelLook.summaryAccessibility))
-        #expect(drawn.contains(CountText.accessibility(14, noun: Self.words.bids)))
+        #expect(drawn.contains(CountText.accessibility(14, noun: { Self.words.bids($0) })))
     }
 }

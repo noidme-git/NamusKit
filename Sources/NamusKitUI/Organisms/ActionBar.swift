@@ -60,17 +60,18 @@ import SwiftUI
 public struct ActionBar<Summary: View, Primary: View>: View {
     private let isLoading: Bool
     private let leading: [BarAction]
-    private let primary: ActionBarPrimary<Primary>
+    private let primary: ActionBarPrimary<Primary>?
     private let secondary: BarAction?
     private let summaryAccessibility: ViewAccessibility
     private let summary: Summary
 
-    /// The bar every initializer makes: its leading actions, its primary as the bar's button or the app's own view, its
-    /// secondary, and the summary VoiceOver hears as `summaryAccessibility` says.
+    /// The bar every initializer makes: its leading actions, its primary as the bar's button or the app's own view, or
+    /// none for a kit bar that shows its summary alone for now, its secondary, and the summary VoiceOver hears as
+    /// `summaryAccessibility` says.
     init(
         isLoading: Bool,
         leading: [BarAction],
-        primary: ActionBarPrimary<Primary>,
+        primary: ActionBarPrimary<Primary>?,
         secondary: BarAction?,
         summaryAccessibility: ViewAccessibility,
         summary: Summary
@@ -93,7 +94,7 @@ public struct ActionBar<Summary: View, Primary: View>: View {
         let metrics = ActionBarMetrics(theme.components.actionBar, in: theme)
         let hasSummary = Summary.self != EmptyView.self
         let leadingReasons = ActionBarReason.leading(leading)
-        let reasons = ActionBarReason.buttons(secondary: secondary, primary: primary.action)
+        let reasons = ActionBarReason.buttons(secondary: secondary, primary: primary?.action)
         ActionBarLayout(
             spacing: metrics.spacing,
             reasonSpacing: DisabledReasonLook.spacing(in: theme),
@@ -113,8 +114,10 @@ public struct ActionBar<Summary: View, Primary: View>: View {
                     .viewAccessibility(DisabledReasonLook.accessibility(secondary.disabledReason))
                     .actionBarPart(.secondary)
             }
-            primaryView(fills: !hasSummary)
-                .actionBarPart(.primary)
+            if let primary {
+                primaryView(primary, fills: !hasSummary)
+                    .actionBarPart(.primary)
+            }
             if !leadingReasons.isEmpty {
                 ActionBarReasonList(leadingReasons)
                     .actionBarPart(.leadingReasons)
@@ -129,7 +132,7 @@ public struct ActionBar<Summary: View, Primary: View>: View {
         .frame(maxWidth: .infinity)
         .surface(.bar, extendingInto: .bottom)
         .viewAccessibility(ActionBarLook.accessibility)
-        .modifier(ActionBarDisabledLog(secondary: secondary, primary: primary.action))
+        .modifier(ActionBarDisabledLog(secondary: secondary, primary: primary?.action))
         .onChange(of: isLoading) { _, isLoading in
             ActionBarLook.loadingChanged(
                 isLoading,
@@ -153,9 +156,9 @@ public struct ActionBar<Summary: View, Primary: View>: View {
         }
     }
 
-    /// The primary: the bar's own button, filling its share of the bar where it has no summary, or the app's view.
+    /// The `primary`: the bar's own button, filling its share of the bar where it has no summary, or the app's view.
     @ViewBuilder
-    private func primaryView(fills: Bool) -> some View {
+    private func primaryView(_ primary: ActionBarPrimary<Primary>, fills: Bool) -> some View {
         switch primary {
         case .action(let action):
             ActionBarButton(action: action, kind: .primary, isLoading: isLoading, fills: fills)
@@ -201,10 +204,11 @@ extension ActionBar where Primary == EmptyView {
     }
 
     /// Creates an action bar whose summary VoiceOver hears as `summaryAccessibility` says: for a kit bar whose summary
-    /// holds controls of its own, such as a toggle, which must stay elements of their own.
+    /// holds controls of its own, such as a toggle, which must stay elements of their own. With no `primary`, the
+    /// summary shows alone in the bar's chrome, as a bid panel's does once its auction has ended.
     init(
         isLoading: Bool,
-        primary: BarAction,
+        primary: BarAction?,
         secondary: BarAction?,
         summaryAccessibility: ViewAccessibility,
         @ViewBuilder summary: () -> Summary
@@ -212,7 +216,7 @@ extension ActionBar where Primary == EmptyView {
         self.init(
             isLoading: isLoading,
             leading: [],
-            primary: .action(primary),
+            primary: primary.map { .action($0) },
             secondary: secondary,
             summaryAccessibility: summaryAccessibility,
             summary: summary()

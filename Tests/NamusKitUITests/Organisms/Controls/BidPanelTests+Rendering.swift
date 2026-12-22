@@ -25,9 +25,9 @@ extension BidPanelTests {
                 now: Self.now,
                 bid: .constant(Self.rupees(13_000)),
                 suggestedBids: Self.suggestions,
-                refusal: ValidationMessage(String("Bid at least ₹12,500"), reason: .tooShort),
                 words: Self.words,
-                placeBid: { _ in }
+                problem: ValidationMessage(String("Bid at least ₹12,500"), reason: .tooShort),
+                placeBid: { _ in nil }
             ),
             textSize: textSize,
             width: ComponentScripts.narrowWidth
@@ -53,9 +53,8 @@ extension BidPanelTests {
             now: Self.now,
             bid: .constant(nil),
             suggestedBids: Self.suggestions,
-            refusal: nil,
             words: words,
-            placeBid: { _ in }
+            placeBid: { _ in nil }
         )
         try ComponentScripts.expectNativeDigits(
             panel,

@@ -13,7 +13,6 @@ import SwiftUI
 ///         auction.state,
 ///         bid: $bid,
 ///         suggestedBids: auction.suggestedBids,
-///         refusal: auction.refusal,
 ///         words: BidPanel.Words(
 ///             currentBid: Text("Current bid"),
 ///             bids: { Text("bids \($0)") },
@@ -31,6 +30,7 @@ import SwiftUI
 ///             placeBid: Text("Place bid")
 ///         )
 ///     ) { bid in
+///         // nil once the bid is placed, or why the app refused it, such as a bid under the next step.
 ///         try await auction.place(bid)
 ///     }
 /// }
@@ -46,11 +46,13 @@ import SwiftUI
 /// While it's open, the app's suggested bids are chips, and choosing one makes it the bid; the field under them takes
 /// the most the person will pay, typed in the auction's money, with the least next bid as its prompt. Place bid stays
 /// disabled until there's a bid of at least the least next bid, and asks first, with the amount as the question, the
-/// app's words under it where it gives some, the app's words to place, and Cancel. While the app's `placeBid` runs, the
-/// button shows a spinner and waits, and VoiceOver announces "In progress"; a bid placed plays the theme's success
-/// haptic. Where the app refuses a bid, its reason shows under the field; where `placeBid` throws, "Couldn't do that.
-/// Try again." does, each with the theme's warning haptic. Once it has ended, the chips, the field and the button go,
-/// and the standing stays. At the accessibility text sizes the button goes under the rest.
+/// app's words under it where it gives some, the app's words to place, and Cancel; the question goes if the auction
+/// ends while it shows. While the app's `placeBid` runs, the button shows a spinner and waits, and VoiceOver announces
+/// "In progress". Each bid placed plays the theme's success haptic. Each bid the app refuses plays its warning haptic,
+/// and its reason shows under the field, where VoiceOver says it; a `placeBid` that throws does the same with
+/// "Couldn't do that. Try again.". The reason stays until the person changes their bid or places it again. Once it has
+/// ended, the chips, the field and the button go, and the standing stays on the same bar. At the accessibility text
+/// sizes the button goes under the rest.
 ///
 /// - States: no bids, leading, outbid, reserve met or not, ending soon, ended, won or lost, placing, refused, failed.
 /// - Interactions: choose a suggested bid or type one, place it, confirm or cancel.
@@ -63,9 +65,10 @@ import SwiftUI
 ///
 /// It writes to the log under "ui.bid-panel": at info a suggested bid chosen, by its place, Place bid tapped, the bid
 /// confirmed, the confirmation cancelled, and the bid placed; at debug the standing and the reserve as they appear and
-/// as they change; at warning a refusal, with the app's reason; at error a `placeBid` that threw, with the error's
-/// summary. Never an amount, a bid or any of the app's words. Its parts write their own: the action bar its taps and
-/// spinner, the chips their choices, the countdown its phases.
+/// as they change; at warning a bid the app refused, with the kind of problem; at error a `placeBid` that threw, with
+/// the error's summary. Each placing writes one of placed, refused and failed. Never an amount, a bid or any of the
+/// app's words. Its parts write their own: the action bar its taps and spinner, the chips their choices, the countdown
+/// its phases.
 ///
 /// Don't use it for a fixed price: that's an ``ActionBar`` with a ``PriceLabel``.
 ///
@@ -77,9 +80,8 @@ public struct BidPanel: View {
     private let state: AuctionState
     private let bid: Binding<Price?>
     private let suggestedBids: [Price]
-    private let refusal: ValidationMessage?
     private let words: Words
-    private let placeBid: @MainActor (Price) async throws -> Void
+    private let placeBid: @MainActor (Price) async throws -> ValidationMessage?
 
     /// Creates a bid panel.
     ///
@@ -87,23 +89,20 @@ public struct BidPanel: View {
     ///   - state: Where the auction stands, as the app's server says.
     ///   - bid: The most the person will pay, which choosing a suggested bid or typing sets; nil while there's none.
     ///   - suggestedBids: Bids the app suggests, in order, such as the next few steps; none by default.
-    ///   - refusal: Why the app refused the last bid, in its words, with the kind of problem; nil, the default, while
-    ///     none was refused. The app sets it, and clears it as the person changes their bid.
     ///   - words: The app's words for what the panel shows.
-    ///   - placeBid: Places the bid once the person confirms it; throws where it couldn't, as when the network fails.
-    ///     The app sets `state` and `refusal` before it returns: the panel shows the outcome from them.
+    ///   - placeBid: Places the bid once the person confirms it, and returns nil where it was placed, or why the app
+    ///     refused it, in its words, with the kind of problem, such as a bid under the next step; throws where it
+    ///     couldn't ask, as when the network fails. The app sets `state` as the auction moves on.
     public init(
         _ state: AuctionState,
         bid: Binding<Price?>,
         suggestedBids: [Price] = [],
-        refusal: ValidationMessage? = nil,
         words: Words,
-        placeBid: @escaping @MainActor (Price) async throws -> Void
+        placeBid: @escaping @MainActor (Price) async throws -> ValidationMessage?
     ) {
         self.state = state
         self.bid = bid
         self.suggestedBids = suggestedBids
-        self.refusal = refusal
         self.words = words
         self.placeBid = placeBid
     }
@@ -116,7 +115,6 @@ public struct BidPanel: View {
                 now: context.date,
                 bid: bid,
                 suggestedBids: suggestedBids,
-                refusal: refusal,
                 words: words,
                 placeBid: placeBid
             )
@@ -131,9 +129,8 @@ struct BidPanelFace: View {
     let now: Date
     let bid: Binding<Price?>
     let suggestedBids: [Price]
-    let refusal: ValidationMessage?
     let words: BidPanel.Words
-    let placeBid: @MainActor (Price) async throws -> Void
+    let placeBid: @MainActor (Price) async throws -> ValidationMessage?
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
@@ -144,25 +141,53 @@ struct BidPanelFace: View {
     @State private var confirming: Price?
     /// The bid the app's `placeBid` is placing; nil while none is.
     @State private var placing: Price?
-    /// Whether the last `placeBid` threw, until the bid changes.
-    @State private var didFail = false
+    /// What the last placing left under the field, the app's refusal or the kit's words for a failure, until the bid
+    /// changes or is placed again.
+    @State private var problem: ValidationMessage?
     /// The bids placed, each marked with the theme's success haptic.
     @State private var placements = 0
     /// The refusals and failures, each marked with the theme's warning haptic.
     @State private var problems = 0
+
+    /// A bid panel's face at `now`, showing `problem` under its field as it first appears, as after a refused bid; the
+    /// problem is the face's own from then on, set by each placing.
+    init(
+        state: AuctionState,
+        now: Date,
+        bid: Binding<Price?>,
+        suggestedBids: [Price],
+        words: BidPanel.Words,
+        problem: ValidationMessage? = nil,
+        placeBid: @escaping @MainActor (Price) async throws -> ValidationMessage?
+    ) {
+        self.state = state
+        self.now = now
+        self.bid = bid
+        self.suggestedBids = suggestedBids
+        self.words = words
+        self.placeBid = placeBid
+        _problem = State(initialValue: problem)
+    }
 
     var body: some View {
         let events = BidPanelEvents(log: log)
         panel(events: events)
             .confirmationDialog(
                 confirming.map(BidPanelLook.amountText) ?? Text(verbatim: ""),
-                isPresented: BidPanelLook.isPresented($confirming),
+                isPresented: BidPanelLook.isPresented($confirming, isOpen: !state.hasEnded(at: now)),
                 titleVisibility: .visible,
                 presenting: confirming
             ) { chosen in
                 Button {
-                    events.confirmed()
-                    placing = chosen
+                    guard let confirmed = BidPanelLook.confirm(
+                        chosen,
+                        state: state,
+                        at: now,
+                        isPlacing: placing != nil,
+                        events: events
+                    ) else { return }
+                    problem = nil
+                    placing = confirmed
                 } label: {
                     words.placeBid
                 }
@@ -178,12 +203,12 @@ struct BidPanelFace: View {
             }
             .task(id: placing) {
                 guard let placing else { return }
-                let failed = await BidPanelLook.place(placing, events: events, placeBid: placeBid)
-                didFail = failed
-                if failed {
-                    problems += 1
-                } else {
-                    placements += 1
+                let placement = await BidPanelLook.place(placing, events: events, placeBid: placeBid)
+                problem = placement.problem
+                switch placement {
+                case .placed: placements += 1
+                case .refused, .failed: problems += 1
+                case .cancelled: break
                 }
                 self.placing = nil
             }
@@ -205,42 +230,26 @@ struct BidPanelFace: View {
                 guard let reserve else { return }
                 BidPanelLook.reserveChanged(reserve, words: words, locale: locale, announcer: announcer, events: events)
             }
-            .onChange(of: refusal?.reason) { _, reason in
-                guard let reason else { return }
-                events.refused(reason)
-                problems += 1
-            }
             .onChange(of: bid.wrappedValue) {
-                didFail = false
+                problem = nil
             }
     }
 
-    /// The action bar with Place bid while the auction is open; once it has ended, the summary alone on the bar's
-    /// surface.
-    @ViewBuilder
+    /// The action bar: with Place bid while the auction is open; once it has ended, the summary alone in the bar.
     private func panel(events: BidPanelEvents) -> some View {
-        if state.hasEnded(at: now) {
-            let metrics = ActionBarMetrics(theme.components.actionBar, in: theme)
-            summary(isOpen: false, events: events)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .viewAccessibility(BidPanelLook.summaryAccessibility)
-                .padding(.vertical, metrics.padding.vertical)
-                .padding(.horizontal, metrics.padding.horizontal)
-                .frame(maxWidth: .infinity)
-                .surface(.bar, extendingInto: .bottom)
-        } else {
-            let canPlace = BidPanelLook.canPlace(bid.wrappedValue, state: state, at: now, isPlacing: placing != nil)
-            ActionBar(
-                isLoading: placing != nil,
-                primary: BarAction(words.placeBid, isEnabled: canPlace) {
-                    events.placeTapped()
-                    confirming = bid.wrappedValue
-                },
-                secondary: nil,
-                summaryAccessibility: BidPanelLook.summaryAccessibility
-            ) {
-                summary(isOpen: true, events: events)
-            }
+        let isOpen = !state.hasEnded(at: now)
+        let canPlace = BidPanelLook.canPlace(bid.wrappedValue, state: state, at: now, isPlacing: placing != nil)
+        let place = BarAction(words.placeBid, isEnabled: canPlace) {
+            events.placeTapped()
+            confirming = bid.wrappedValue
+        }
+        return ActionBar(
+            isLoading: isOpen && placing != nil,
+            primary: isOpen ? place : nil,
+            secondary: nil,
+            summaryAccessibility: BidPanelLook.summaryAccessibility
+        ) {
+            summary(isOpen: isOpen, events: events)
         }
     }
 
@@ -265,7 +274,7 @@ struct BidPanelFace: View {
                 PriceText(current, emphasis: .prominent)
             }
             FlowStack(spacing: \.xSmall) {
-                CountText(state.bidCount, noun: words.bids)
+                CountText(state.bidCount, noun: { words.bids($0) })
                     .textRole(.secondary)
                 if let standing = state.standing {
                     Badge(Text(words.standing(standing)), tone: BidPanelLook.tone(of: standing))
@@ -304,8 +313,7 @@ struct BidPanelFace: View {
                 state: state,
                 suggestions: suggestedBids
             ) {
-                let message = refusal ?? (didFail ? ValidationMessage(KitWords.couldNotDoThat) : nil)
-                LabelledInput(label: words.maximumBid, isRequired: false, error: message, naming: .byInput) {
+                LabelledInput(label: words.maximumBid, isRequired: false, error: problem, naming: .byInput) {
                     TextField(
                         value: BidPanelLook.amount(of: bid, currencyCode: currencyCode),
                         format: .currency(code: currencyCode),
@@ -315,7 +323,7 @@ struct BidPanelFace: View {
                     }
                     .amountKeyboard()
                     .focused($isFieldFocused)
-                    .fieldSurface(isFocused: isFieldFocused, isInvalid: message != nil)
+                    .fieldSurface(isFocused: isFieldFocused, isInvalid: problem != nil)
                 }
             }
         }
@@ -359,6 +367,6 @@ private extension View {
             maximumBid: Text(verbatim: "Your maximum bid"),
             placeBid: Text(verbatim: "Place bid")
         )
-    ) { _ in }
+    ) { _ in nil }
     .theme(.glass)
 }

@@ -1,18 +1,17 @@
 import SwiftUI
 
 extension BidPanel {
-    /// The app's words for what the panel shows: the kit has none of its own for an auction, but Cancel.
-    ///
-    /// It holds the app's closures, so it isn't `Sendable`: make it where the panel is drawn, on the main actor.
-    public struct Words {
+    /// The app's words for what the panel shows: the kit has none of its own for an auction, but Cancel. The panel
+    /// asks for the words that hold a count or a state on the main actor, as it draws.
+    public struct Words: Sendable {
         /// Above the highest bid, such as "Current bid".
         let currentBid: Text
         /// The noun after the count of bids, in the form the count needs.
-        let bids: (Int) -> Text
+        let bids: @MainActor (Int) -> Text
         /// How the person stands, which VoiceOver also says as it changes.
-        let standing: (AuctionState.Standing) -> LocalizedStringResource
+        let standing: @MainActor (AuctionState.Standing) -> LocalizedStringResource
         /// Whether the reserve is met, which VoiceOver also says as it changes.
-        let reserve: (AuctionState.Reserve) -> LocalizedStringResource
+        let reserve: @MainActor (AuctionState.Reserve) -> LocalizedStringResource
         /// What shows once the auction has ended, in place of the time left.
         let ended: Text
         /// The field's label, and the name of the suggested bids' group.
@@ -38,9 +37,9 @@ extension BidPanel {
         ///     default.
         public init(
             currentBid: Text,
-            bids: @escaping (Int) -> Text,
-            standing: @escaping (AuctionState.Standing) -> LocalizedStringResource,
-            reserve: @escaping (AuctionState.Reserve) -> LocalizedStringResource,
+            bids: @escaping @MainActor (Int) -> Text,
+            standing: @escaping @MainActor (AuctionState.Standing) -> LocalizedStringResource,
+            reserve: @escaping @MainActor (AuctionState.Reserve) -> LocalizedStringResource,
             ended: Text,
             maximumBid: Text,
             placeBid: Text,
