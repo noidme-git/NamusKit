@@ -128,9 +128,8 @@ extension LogCoverageTests {
         registration.register(into: &registry)
         let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore())
         let report = Task { await wipe.run() }
+        // The wipe's step asks the server to forget the token once the upload it stopped has ended.
         await registration.waitForJoins(2)
-        // While the wipe's step waits for the upload it stopped, no upload starts.
-        try await registration.uploadIfNeeded()
         server.letUploadsThrough()
         #expect(await report.value.isComplete)
         _ = await again.result
@@ -201,6 +200,32 @@ extension LogCoverageTests {
         expectNothingPersonal()
     }
 
+    @Test func aPushRegistrationLogsAWipeThatStopsWaitingForTheServer() async throws {
+        let server = TokenServer()
+        let clock = ManualClock()
+        let registration = makeRegistration(server: server, store: InMemoryKeyValueStore(), clock: clock)
+        try await registration.update(deviceToken: Data([0x00, 0x01, 0xAB, 0xCD, 0xEF, 0x7F, 0x80, 0xFF]))
+        server.holdUnregisters()
+        var registry = Registry()
+        registration.register(into: &registry)
+        let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore())
+        let report = Task { await wipe.run() }
+        await server.waitForHeldUnregisters(1)
+        await clock.waitForSleepers(1)
+        clock.advance(by: .seconds(10))
+        #expect(await report.value.isComplete)
+        server.letUnregistersThrough()
+        try await registration.uploadIfNeeded()
+
+        let category = "notifications.push-registration"
+        expectEntry(.notice, category, """
+            Stopped waiting for the server after 10.0 seconds: it's asked to forget the device token while the app \
+            runs, and before the next upload, in any launch
+            """)
+        expectEntry(.info, category, "Asked the server to forget the device token \(token("0001abcdef7f80ff"))")
+        expectNothingPersonal()
+    }
+
     // MARK: Rewriting pushes
 
     @Test func aPushRewriterLogsEachPushAndHowItWasShown() async throws {
@@ -266,9 +291,14 @@ extension LogCoverageTests {
         expectNothingPersonal()
     }
 
-    /// A registration that uploads to and unregisters from `server`, logging to the test's log.
-    func makeRegistration(server: TokenServer, store: any KeyValueStore) -> PushRegistration {
-        PushRegistration(store: store, log: log) { token in
+    /// A registration that uploads to and unregisters from `server`, logging to the test's log, and times the wipe
+    /// step's wait on `clock`.
+    func makeRegistration(
+        server: TokenServer,
+        store: any KeyValueStore,
+        clock: ManualClock = ManualClock()
+    ) -> PushRegistration {
+        PushRegistration(store: store, clock: clock, log: log) { token in
             try await server.upload(token)
         } unregister: { token in
             try await server.unregister(token)

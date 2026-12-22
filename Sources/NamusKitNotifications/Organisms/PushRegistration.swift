@@ -37,6 +37,8 @@ public actor PushRegistration {
     private let unregister: (@Sendable (String) async throws -> Void)?
     private let store: any KeyValueStore
     private let key: String
+    /// The clock the wipe step's wait for the server is timed on.
+    private let stopwatch: Stopwatch
     private let log: Log
     /// The call to the server under way, which other calls join or wait for.
     private var calling: (call: ServerCall, task: Task<Void, any Error>)?
@@ -72,6 +74,7 @@ public actor PushRegistration {
     ///   - store: Where the registration saves the token it last uploaded, and those a data wipe still has the server
     ///     forget. Tokens identify the device to the app's server: give it a store only the app can read.
     ///   - key: The key they're saved under.
+    ///   - clock: The clock the data-wipe step's wait for the server is timed on.
     ///   - log: Where the registration notes what it does, under the "notifications.push-registration" category:
     ///     tokens received, uploads skipped, joined, made and failed, and tokens forgotten. Tokens are redacted.
     ///   - upload: Sends the device token, as lowercase hex, to your server. Throw when it didn't get there, so it's
@@ -84,6 +87,7 @@ public actor PushRegistration {
     public init(
         store: any KeyValueStore,
         key: String = "notifications.device-token",
+        clock: some Clock<Duration> = ContinuousClock(),
         log: Log = .disabled,
         upload: @escaping @Sendable (_ deviceToken: String) async throws -> Void,
         unregister: (@Sendable (_ deviceToken: String) async throws -> Void)? = nil
@@ -92,6 +96,7 @@ public actor PushRegistration {
         log.category = "notifications.push-registration"
         self.store = store
         self.key = key
+        stopwatch = Stopwatch(clock)
         self.log = log
         self.upload = upload
         self.unregister = unregister
@@ -166,19 +171,24 @@ public actor PushRegistration {
 
     /// Adds the registration's step to a data wipe, with the copies kept on servers.
     ///
-    /// The step stops the upload under way and waits for it, then forgets the tokens the registration knows of, the
-    /// one an earlier launch uploaded included, so nothing is uploaded until the system hands the token in again, and
-    /// asks the server to forget them through `unregister`. It waits for that first try, but doesn't hold the wipe up
-    /// for a server that can't be reached: the tokens stay saved under the registration's key, which a later step that
-    /// erases the store must leave, and the server is asked again before the next upload, the next time a token is
-    /// handed in or ``uploadIfNeeded()`` is called, in this launch or a later one.
+    /// The step stops the upload under way, forgets the tokens the registration knows of, the one an earlier launch
+    /// uploaded and the one being uploaded included, so nothing is uploaded until the system hands the token in again,
+    /// and asks the server to forget them through `unregister`, once the stopped upload has ended. It waits for the
+    /// server up to `timeLimit`, on the registration's clock, then ends without failing, so a server that's slow or
+    /// can't be reached never leaves the wipe pending: the calls carry on while the app runs, the tokens stay saved
+    /// under the registration's key, which a later step that erases the store must leave, and a token the server
+    /// couldn't be asked to forget is asked again before the next upload, the next time a token is handed in or
+    /// ``uploadIfNeeded()`` is called, in this launch or a later one.
+    ///
+    /// The step bounds its own wait, so the wipe gives it no time limit of its own.
     ///
     /// - Parameters:
     ///   - registry: The registry to add the step to.
-    ///   - timeLimit: How long the step may wait for the server, or nil for the wipe's limit for every step.
-    public nonisolated func register(into registry: inout Registry, timeLimit: Duration? = nil) {
-        registry.add(DataWipe.Step("push-registration", timeLimit: timeLimit) { [self] in
-            await removeAll()
+    ///   - timeLimit: The longest the step waits for the server: 10 seconds by default, so the server is usually asked
+    ///     before the wipe's later phases erase what `unregister` may need, such as the app's credentials.
+    public nonisolated func register(into registry: inout Registry, timeLimit: Duration = .seconds(10)) {
+        registry.add(DataWipe.Step("push-registration") { [self] in
+            await removeAll(waitingAtMost: timeLimit)
         })
     }
 
@@ -252,24 +262,17 @@ public actor PushRegistration {
     }
 
     /// Stops the upload under way, forgets every token this registration knows of, and asks the server to forget
-    /// them; what the server couldn't be asked stays saved for the next call.
-    private func removeAll() async {
+    /// them, waiting for it up to `timeLimit`; what the server couldn't be asked stays saved for the next call.
+    private func removeAll(waitingAtMost timeLimit: Duration) async {
         isRemoving = true
         defer { isRemoving = false }
         resets += 1
-        var stopped: String?
-        if let calling, case .upload(let token) = calling.call {
-            noteJoin()
-            log.debug("Cancelling the upload under way before forgetting the device token")
-            calling.task.cancel()
-            // Waited for, so an upload can't reach the server after it was asked to forget the token.
-            _ = try? await calling.task.value
-            stopped = token
-        }
         var saved = savedTokens()
         if unregister != nil {
-            // The upload stopped may have got there all the same.
-            let known = [saved.uploaded, deviceToken, stopped].compactMap(\.self)
+            // The upload under way may get there all the same: the server forgets it once it has ended.
+            var stopping: String?
+            if let calling, case .upload(let token) = calling.call { stopping = token }
+            let known = [saved.uploaded, deviceToken, stopping].compactMap(\.self)
             for token in known where !saved.forgetting.contains(token) {
                 saved.forgetting.append(token)
             }
@@ -277,9 +280,24 @@ public actor PushRegistration {
         saved.uploaded = nil
         deviceToken = nil
         save(saved)
+        if let calling, case .upload = calling.call {
+            log.debug("Cancelling the upload under way before forgetting the device token")
+            calling.task.cancel()
+        }
         log.info("Forgot the device token")
+        // Its own task, so the calls carry on when the step stops waiting; they go one at a time, a forget only once
+        // the stopped upload has ended, so no upload reaches the server after it was asked to forget the token.
+        let catchingUp = Task { try await self.uploadIfNeeded() }
+        let stop: @Sendable (Deadline.Ending) -> any Error = { $0 }
         do {
-            try await uploadIfNeeded()
+            try await Deadline.run(within: timeLimit, on: stopwatch, orThrow: stop) {
+                try await catchingUp.value
+            }
+        } catch Deadline.Ending.timedOut {
+            log.notice("""
+                Stopped waiting for the server after \(timeLimit): it's asked to forget the device token while the app \
+                runs, and before the next upload, in any launch
+                """)
         } catch {
             log.notice("The server is asked to forget the device token again before the next upload, in any launch")
         }

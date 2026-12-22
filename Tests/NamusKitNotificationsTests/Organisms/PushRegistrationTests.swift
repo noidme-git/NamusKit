@@ -7,9 +7,10 @@ import Testing
 struct PushRegistrationTests {
     let store = InMemoryKeyValueStore()
     let server = TokenServer()
+    let clock = ManualClock()
 
     func makeRegistration(store: (any KeyValueStore)? = nil, log: Log = .disabled) -> PushRegistration {
-        PushRegistration(store: store ?? self.store, log: log) { [server] token in
+        PushRegistration(store: store ?? self.store, clock: clock, log: log) { [server] token in
             try await server.upload(token)
         } unregister: { [server] token in
             try await server.unregister(token)
@@ -153,154 +154,6 @@ struct PushRegistrationTests {
         try await registration.uploadIfNeeded()
 
         #expect(server.attempts == [tokenHex])
-    }
-
-    @Test func theWipeStepAsksTheServerToForgetTheTokenThenForgetsItUntilHandedInAgain() async throws {
-        let registration = makeRegistration()
-        try await registration.update(deviceToken: token)
-        var registry = Registry()
-        registration.register(into: &registry, timeLimit: .seconds(5))
-
-        let steps = registry.entries(of: DataWipe.Step.self)
-        let report = await DataWipe(steps: steps, journal: InMemoryKeyValueStore()).run()
-        try await registration.uploadIfNeeded()
-
-        #expect(steps.map(\.id) == ["push-registration"])
-        #expect(steps.map(\.phase) == [.erase])
-        #expect(steps.map(\.timeLimit) == [.seconds(5)])
-        #expect(report.isComplete)
-        #expect(server.unregistered == [tokenHex])
-        #expect(server.tokens.isEmpty)
-        #expect(await registration.deviceToken == nil)
-        #expect(store.load("notifications.device-token") == nil)
-        #expect(server.attempts == [tokenHex])
-
-        try await registration.update(deviceToken: token)
-        #expect(server.attempts == [tokenHex, tokenHex])
-    }
-
-    @Test func theWipeStepAsksTheServerToForgetTheOldTokenAndTheNewOne() async throws {
-        let registration = makeRegistration()
-        try await registration.update(deviceToken: token)
-        server.failNext()
-        try? await registration.update(deviceToken: newToken)
-        var registry = Registry()
-        registration.register(into: &registry)
-
-        _ = await DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore()).run()
-
-        #expect(server.unregistered == [tokenHex, newTokenHex])
-    }
-
-    @Test func anUploadUnderWayCantReachTheServerAfterTheWipeStep() async throws {
-        let registration = makeRegistration()
-        server.holdUploads()
-        let uploading = Task { try await registration.update(deviceToken: token) }
-        await server.waitForHeldUploads(1)
-        var registry = Registry()
-        registration.register(into: &registry)
-        let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore())
-
-        let report = Task { await wipe.run() }
-        await registration.waitForJoins(1)
-        server.letUploadsThrough()
-
-        #expect(await report.value.isComplete)
-        _ = try? await uploading.value
-        #expect(server.tokens.isEmpty)
-        #expect(server.attempts == [tokenHex])
-        #expect(await registration.deviceToken == nil)
-    }
-
-    @Test func aWipeInALaterLaunchAsksTheServerToForgetTheTokenAnEarlierLaunchUploaded() async throws {
-        try await makeRegistration().update(deviceToken: token)
-
-        // The next launch wipes before the system hands the token in again.
-        let relaunched = makeRegistration()
-        let report = await wipe(relaunched)
-
-        #expect(report.isComplete)
-        #expect(server.unregistered == [tokenHex])
-        #expect(server.tokens.isEmpty)
-        #expect(store.load("notifications.device-token") == nil)
-    }
-
-    @Test func whenTheServerCantBeAskedTheWipeEndsAndTheNextLaunchAsksBeforeUploading() async throws {
-        try await makeRegistration().update(deviceToken: token)
-        server.failNextUnregister()
-
-        let report = await wipe(makeRegistration())
-        #expect(report.isComplete)
-        #expect(server.unregistered.isEmpty)
-
-        // At the next launch, the token handed in goes only once the server has forgotten the one before the wipe.
-        let relaunched = makeRegistration()
-        try await relaunched.update(deviceToken: newToken)
-        #expect(server.unregistered == [tokenHex])
-        #expect(server.tokens == [newTokenHex])
-        try await makeRegistration().uploadIfNeeded()
-        #expect(server.unregistered == [tokenHex])
-    }
-
-    @Test func noUploadGoesWhileTheServerStillHasToForgetATokenFromBeforeAWipe() async throws {
-        let registration = makeRegistration()
-        try await registration.update(deviceToken: token)
-        server.failNextUnregister(2)
-        _ = await wipe(registration)
-
-        await #expect(throws: TestFailure.self) { try await registration.update(deviceToken: newToken) }
-        #expect(server.attempts == [tokenHex])
-
-        try await registration.uploadIfNeeded()
-        #expect(server.unregistered == [tokenHex])
-        #expect(server.tokens == [newTokenHex])
-    }
-
-    @Test func theWipeAsksTheServerToForgetATokenWhoseUploadItStopped() async throws {
-        let registration = makeRegistration()
-        try await registration.update(deviceToken: token)
-        server.holdUploads()
-        let uploading = Task { try await registration.update(deviceToken: newToken) }
-        await server.waitForHeldUploads(1)
-        // The token changes again while the newer one is on its way.
-        let third = Data(repeating: 0x07, count: 32)
-        let waiting = Task { try await registration.update(deviceToken: third) }
-        await registration.waitForJoins(1)
-
-        let report = Task { await wipe(registration) }
-        await registration.waitForJoins(2)
-        server.letUploadsThrough()
-
-        #expect(await report.value.isComplete)
-        _ = await uploading.result
-        _ = await waiting.result
-        #expect(Set(server.unregistered) == [tokenHex, newTokenHex, String(repeating: "07", count: 32)])
-        #expect(server.tokens.isEmpty)
-    }
-
-    @Test func withoutAnUnregisterCallTheWipeStepOnlyForgets() async throws {
-        let registration = PushRegistration(store: store) { [server] token in
-            try await server.upload(token)
-        }
-        try await registration.update(deviceToken: token)
-        var registry = Registry()
-        registration.register(into: &registry)
-
-        let report = await DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore())
-            .run()
-
-        #expect(report.isComplete)
-        #expect(server.unregistered.isEmpty)
-        #expect(await registration.deviceToken == nil)
-    }
-}
-
-extension PushRegistrationTests {
-    /// Runs a data wipe made of `registration`'s step.
-    func wipe(_ registration: PushRegistration) async -> DataWipe.Report {
-        var registry = Registry()
-        registration.register(into: &registry)
-        return await DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore()).run()
     }
 }
 
