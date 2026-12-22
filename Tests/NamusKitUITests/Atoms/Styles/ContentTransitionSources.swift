@@ -1,8 +1,8 @@
 import Testing
 
 /// Where the kit's sources set a view's content transition, read as text, since the Mac draws no animation off screen:
-/// the theme's motion (`motionSymbolSwap()`) is the one place a symbol swap is decided, and any other file that sets a
-/// content transition decides one of its own. The kit-wide rule and a part's check of its own file both read it here.
+/// the theme's motion (`motionSymbolSwap()`, `motionNumberChange(_:rolls:)`) is the one place a symbol swap or a number
+/// change is decided, and any other file that sets a content transition decides one of its own. The kit-wide rule and a part's check of its own file both read it here.
 enum ContentTransitionSources {
     /// The motion owner's file, the one place a content transition is set.
     static let owner = "Atoms/Styles/View+MotionSymbolSwap.swift"
@@ -33,8 +33,20 @@ enum ContentTransitionSources {
     /// Whether the file at `path`, such as "Molecules/CopyableText.swift", swaps its symbols through the theme's
     /// motion and sets no content transition of its own.
     static func swapsThroughTheOwner(_ path: String) throws -> Bool {
+        try changesThroughTheOwner(path, calling: ".motionSymbolSwap()")
+    }
+
+    /// Whether the file at `path`, such as "Molecules/Text/PriceText.swift", changes its numbers through the theme's
+    /// motion (`motionNumberChange(_:rolls:)`) and sets no content transition of its own.
+    static func changesNumbersThroughTheOwner(_ path: String) throws -> Bool {
+        try changesThroughTheOwner(path, calling: ".motionNumberChange(")
+    }
+
+    /// Whether the file at `path` calls the motion owner's `call` in its code and sets no content transition of its
+    /// own.
+    private static func changesThroughTheOwner(_ path: String, calling call: String) throws -> Bool {
         let file = try #require(try KitSources.files(withExtension: "swift").first { $0.path == path })
-        let usesOwner = KitSources.code(of: file.text).contains(".motionSymbolSwap()")
+        let usesOwner = KitSources.code(of: file.text).contains(call)
         return try usesOwner && ownContentTransitions().contains { $0.path == path } == false
     }
 }

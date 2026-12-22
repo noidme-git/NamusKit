@@ -38,7 +38,8 @@ import SwiftUI
 ///
 /// The kit runs no auction: the increments, the least next bid, proxy bids and closing-time extensions are the app's,
 /// and so is every word, but Cancel. The panel shows the app's ``AuctionState`` as it is: the highest bid
-/// under the app's words for it, the count of bids with the app's noun, how the person stands as a ``Badge`` with the
+/// under the app's words for it, its digits rolling to the next as the app passes a new one, still where motion is
+/// reduced, the count of bids with the app's noun, how the person stands as a ``Badge`` with the
 /// app's words, in the success tone while they lead or won and the warning tone once they don't, the reserve in the
 /// app's words, and a ``Countdown`` to the end, or the app's words for the end once it has passed or the app's server
 /// has closed or decided it.
@@ -273,6 +274,7 @@ struct BidPanelFace: View {
                     .textRole(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 PriceText(current, emphasis: .prominent)
+                    .motion(.standard, value: current)
             }
             FlowStack(spacing: \.xSmall) {
                 CountText(state.bidCount, noun: { words.bids($0) })
