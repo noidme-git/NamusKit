@@ -341,10 +341,10 @@ extension AppStoreMarketplace {
     private func verification(of result: VerificationResult<Transaction>) -> Verification<Purchase> {
         switch result {
         case .verified(let transaction):
-            return .verified(Purchase(transaction))
+            return .verified(Purchase(transaction, signedRepresentation: result.jwsRepresentation))
         case .unverified(let transaction, let error):
             log.debug("Transaction \(redacted: transaction.id) failed verification: \(error)")
-            return .unverified(Purchase(transaction))
+            return .unverified(Purchase(transaction, signedRepresentation: result.jwsRepresentation))
         }
     }
 

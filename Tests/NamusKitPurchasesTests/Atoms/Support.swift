@@ -265,7 +265,8 @@ enum Sample {
         revokedAt revocationDate: Date? = nil,
         isUpgraded: Bool = false,
         ownership: Purchase.Ownership = .purchased,
-        offer: Purchase.Offer? = nil
+        offer: Purchase.Offer? = nil,
+        signedRepresentation: String? = nil
     ) -> Purchase {
         Purchase(
             id: id,
@@ -278,7 +279,8 @@ enum Sample {
             isUpgraded: isUpgraded,
             ownership: ownership,
             offer: offer,
-            subscriptionGroupID: product.subscription?.groupID
+            subscriptionGroupID: product.subscription?.groupID,
+            signedRepresentation: signedRepresentation
         )
     }
 }

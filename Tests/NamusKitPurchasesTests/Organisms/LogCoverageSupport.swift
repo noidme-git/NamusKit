@@ -59,11 +59,13 @@ extension LogCoverageTests {
         expiresAt expirationDate: Date? = nil,
         isUpgraded: Bool = false
     ) -> Purchase {
+        // Signed with the product's name in it, so `expectNothingPersonal()` finds the signed form in any message.
         Sample.purchase(
             Self.firstID + offset,
             of: product,
             expiresAt: expirationDate,
-            isUpgraded: isUpgraded
+            isUpgraded: isUpgraded,
+            signedRepresentation: "header.\(product.id).signature"
         )
     }
 }

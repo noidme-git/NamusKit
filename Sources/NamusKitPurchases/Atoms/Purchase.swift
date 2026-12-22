@@ -3,7 +3,8 @@ import Foundation
 /// One purchase of a product: a transaction the marketplace signed, from a first payment to each renewal.
 ///
 /// Every renewal of a subscription is a purchase of its own, with its own ``id``; ``originalID`` ties them together.
-/// The kit hands an app only purchases whose signature it verified, so a purchase's fields can be trusted.
+/// The kit hands an app only purchases whose signature it verified on the device, so a purchase's fields can be
+/// trusted there. A server can't trust what an app tells it: send it ``signedRepresentation`` to verify for itself.
 public struct Purchase: Sendable, Hashable, Identifiable {
     /// Who owns a purchase.
     public enum Ownership: Sendable, Hashable, CaseIterable {
@@ -91,6 +92,10 @@ public struct Purchase: Sendable, Hashable, Identifiable {
     public var environment: Environment
     /// The subscription group of a subscription; nil for other products.
     public var subscriptionGroupID: String?
+    /// The purchase as the marketplace signed it, in the marketplace's own format, for the app's server to verify for
+    /// itself: from the App Store, a JSON Web Signature whose certificate chain leads to Apple's root. Nil when the
+    /// marketplace gives none, as for the purchases ``InMemoryMarketplace`` makes. The kit never logs it.
+    public var signedRepresentation: String?
 
     /// Creates a purchase, as a marketplace reports it.
     ///
@@ -112,6 +117,7 @@ public struct Purchase: Sendable, Hashable, Identifiable {
     ///   - appAccountToken: The app's own account identifier, if the app gave one.
     ///   - environment: Which marketplace environment signed it.
     ///   - subscriptionGroupID: The subscription group of a subscription.
+    ///   - signedRepresentation: The purchase as the marketplace signed it, in its own format.
     public init(
         id: UInt64,
         originalID: UInt64? = nil,
@@ -128,7 +134,8 @@ public struct Purchase: Sendable, Hashable, Identifiable {
         offer: Offer? = nil,
         appAccountToken: UUID? = nil,
         environment: Environment = .production,
-        subscriptionGroupID: String? = nil
+        subscriptionGroupID: String? = nil,
+        signedRepresentation: String? = nil
     ) {
         self.id = id
         self.originalID = originalID ?? id
@@ -146,5 +153,6 @@ public struct Purchase: Sendable, Hashable, Identifiable {
         self.appAccountToken = appAccountToken
         self.environment = environment
         self.subscriptionGroupID = subscriptionGroupID
+        self.signedRepresentation = signedRepresentation
     }
 }

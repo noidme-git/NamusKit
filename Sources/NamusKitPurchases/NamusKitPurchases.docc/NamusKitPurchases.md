@@ -16,7 +16,8 @@ offer the person can't use. ``PurchaseError/isRetryable`` says whether trying ag
 Give ``PurchaseCenter`` and ``AppStoreMarketplace`` the app's NamusKitCore `Log` to see what happens: the center
 writes under "purchases", with each failure at its level, and the marketplace what it asks StoreKit and how StoreKit
 answers under "purchases.app-store", at debug. Products, purchases, offers and subscription groups appear only as
-redacted tokens, never with who bought them, what they paid, an offer's signature or the person's country.
+redacted tokens, never with who bought them, what they paid, an offer's signature, a purchase's signed form or the
+person's country.
 
 ## Getting started
 
@@ -208,6 +209,11 @@ its changelog. No code was copied from it. How the kit handles each case:
   one past the next read. A new purchase whose period has already ended by the device clock is logged as a warning.
 - **Unverified signatures.** A purchase whose signature doesn't verify on the device grants nothing, is never handed
   to the app or finished, and is logged; it stays unfinished.
+- **A purchase sent to the app's server.** The kit verifies a purchase's signature on the device, so its fields can
+  be trusted there, but a server can't trust what an app tells it. Send the server ``Purchase/signedRepresentation``,
+  the purchase as the App Store signed it, and verify it there: its signature, a certificate chain that leads to
+  Apple's root, the app's bundle identifier and the environment. Or look the purchase up by ``Purchase/id`` with the
+  App Store Server API.
 
 What the kit leaves to the app: a consumable refunded while the app is closed is known only when StoreKit sends it
 through the updates, as the kit keeps no record of its own and has no server for the App Store's notifications. And
