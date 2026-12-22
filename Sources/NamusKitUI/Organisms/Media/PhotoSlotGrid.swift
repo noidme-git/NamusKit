@@ -265,15 +265,15 @@ public struct PhotoSlotGrid: View {
                 }
             PhotoSlotMarks(isMain: isMain, isConcealed: photo.isConcealed, kind: photo.kind, padding: metrics.spacing)
                 .allowsHitTesting(false)
-            if photo.upload != .complete {
-                TransferOverlay(
-                    photo.upload,
-                    direction: .upload,
-                    onStart: { perform(.retry, on: photo.id, events: events) },
-                    onCancel: { perform(.remove, on: photo.id, events: events) },
-                    onRetry: { perform(.retry, on: photo.id, events: events) }
-                )
-            }
+            // Always in place, though it draws nothing once the upload is complete: it hears the upload complete,
+            // which it writes, and announces where a person acted on it.
+            TransferOverlay(
+                photo.upload,
+                direction: .upload,
+                onStart: { perform(.retry, on: photo.id, events: events) },
+                onCancel: { perform(.remove, on: photo.id, events: events) },
+                onRetry: { perform(.retry, on: photo.id, events: events) }
+            )
         }
     }
 

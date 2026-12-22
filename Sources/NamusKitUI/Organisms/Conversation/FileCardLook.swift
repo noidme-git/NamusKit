@@ -10,11 +10,6 @@ enum FileCardLook {
         case open
     }
 
-    /// Whether the transfer's control shows: until the file is on the device, whichever way it goes.
-    static func showsTransfer(_ transfer: TransferState) -> Bool {
-        transfer != .complete
-    }
-
     /// What VoiceOver hears of the card: one button by the file's name, with the line about it, such as its type, its
     /// pages and its size, as its value; a double tap opens it, and Voice Control answers to the name.
     static func accessibility(name: String, detail: Text?) -> ViewAccessibility {

@@ -89,7 +89,8 @@ public struct FileCard: View {
     public var body: some View {
         let spacing = FileCardSpacing(theme.components.fileCard, in: theme).spacing
         let open = { FileCardLook.open(events: FileCardEvents(log: log), onOpen: onOpen) }
-        HStack(spacing: spacing) {
+        // The control keeps the space before it, so it takes no room once it draws nothing.
+        HStack(spacing: 0) {
             Button(action: open) {
                 file(spacing: spacing)
             }
@@ -97,16 +98,16 @@ public struct FileCard: View {
             .viewAccessibility(FileCardLook.accessibility(name: name, detail: detail)) { (_: FileCardLook.Action) in
                 open()
             }
-            if FileCardLook.showsTransfer(transfer) {
-                TransferOverlay(
-                    transfer,
-                    direction: direction,
-                    onStart: onStartTransfer,
-                    onCancel: onCancelTransfer,
-                    onRetry: onRetryTransfer
-                )
-                .drawn(on: .card)
-            }
+            // Always in place, though it draws nothing once the file is on the device: it hears the transfer
+            // complete, which it writes, and announces where a person acted on it.
+            TransferOverlay(
+                transfer,
+                direction: direction,
+                onStart: onStartTransfer,
+                onCancel: onCancelTransfer,
+                onRetry: onRetryTransfer
+            )
+            .drawn(on: .card(spacing: spacing))
         }
     }
 

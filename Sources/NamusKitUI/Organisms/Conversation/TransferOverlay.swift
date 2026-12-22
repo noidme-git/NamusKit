@@ -85,7 +85,7 @@ public struct TransferOverlay: View {
     /// Whether a person acted on the transfer with its button since it last ended.
     @State private var following = TransferFollowing()
 
-    /// The overlay, or nothing once the transfer is complete.
+    /// The overlay, or nothing once the transfer is complete: no room at all, though it stays to hear the transfer end.
     public var body: some View {
         let state = state.resolved
         let tokens = theme.components.transferOverlay
@@ -124,6 +124,7 @@ public struct TransferOverlay: View {
                 .viewAccessibility(look.accessibility) { (action: TransferOverlayLook.Action) in
                     tap(action)
                 }
+                .padding(.leading, backdrop.spacing)
             }
         }
         .background {
@@ -134,7 +135,8 @@ public struct TransferOverlay: View {
         }
     }
 
-    /// The overlay drawn on `backdrop`: over media, as it is by default, or on a card, such as a file's.
+    /// The overlay drawn on `backdrop`: over media, as it is by default, or on a card, such as a file's, its spacing
+    /// after the card's other parts. The card keeps it in place, as media does, so it hears the transfer complete.
     func drawn(on backdrop: TransferBackdrop) -> TransferOverlay {
         var drawn = self
         drawn.backdrop = backdrop
