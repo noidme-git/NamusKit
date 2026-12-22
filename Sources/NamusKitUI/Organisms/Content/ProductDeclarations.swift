@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// The details a listing of packaged goods must declare, as a titled card of facts: how much the pack holds, where it
-/// comes from, who made, packed or imported it, and how to reach their customer care, then any other details the app
-/// adds, such as how returns work or when it's best before.
+/// The four declarations a listing of packaged goods shows, which some markets' rules require, as a titled card of
+/// facts: how much the pack holds, where it comes from, who made, packed or imported it, and how to reach their
+/// customer care, then any other details the app adds, such as how returns work or when it's best before.
 ///
-/// Its initialiser asks for each of the four, so a listing can't leave one out, and each is shown, never concealed:
-/// a declaration is for everyone who looks. The words are all the app's: what it calls each declaration, in its own
+/// Its initialiser asks for each of the four, so none is forgotten, and each is shown, never concealed: a declaration
+/// is for everyone who looks. The words are all the app's: what it calls each declaration, in its own
 /// language and its market's terms, and each value, formatted. The price, its tax-inclusive caption and the price per
 /// unit belong to the price itself: give them to the ``PriceLabel``.
 ///

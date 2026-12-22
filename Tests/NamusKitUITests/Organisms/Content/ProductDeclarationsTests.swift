@@ -2,8 +2,8 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// A listing's declarations: the four a listing must show, each required by the initialiser, in the app's words,
-/// drawn as a list of facts that never folds them away.
+/// A listing's declarations: the four it shows, each asked for by the initialiser, in the app's words, drawn as a list
+/// of facts that never folds them away.
 @MainActor
 struct ProductDeclarationsTests {
     static func declaration(_ label: String, _ value: String) -> ProductDeclarations.Declaration {
@@ -167,6 +167,13 @@ struct ProductDeclarationsTests {
             maker: Self.declaration("Maker", "3"),
             customerCare: Self.declaration("Care", "4")
         )
+        let resource = ProductDeclarations(
+            LocalizedStringResource("Product details"),
+            netQuantity: Self.declaration("Net", "1"),
+            origin: Self.declaration("Origin", "2"),
+            maker: Self.declaration("Maker", "3"),
+            customerCare: Self.declaration("Care", "4")
+        )
         let string = ProductDeclarations(
             String("Product details"),
             netQuantity: Self.declaration("Net", "1"),
@@ -174,7 +181,16 @@ struct ProductDeclarationsTests {
             maker: Self.declaration("Maker", "3"),
             customerCare: Self.declaration("Care", "4")
         )
-        let applied = AppliedAccessibilityReading.values(in: VStack { key; string }.frame(width: 340))
-        #expect(applied.filter { $0 == FactRowLook.accessibility }.count == 8)
+        let text = ProductDeclarations(
+            Text(verbatim: "Product details"),
+            netQuantity: Self.declaration("Net", "1"),
+            origin: Self.declaration("Origin", "2"),
+            maker: Self.declaration("Maker", "3"),
+            customerCare: Self.declaration("Care", "4")
+        )
+        let applied = AppliedAccessibilityReading.values(
+            in: VStack { key; resource; string; text }.frame(width: 340)
+        )
+        #expect(applied.filter { $0 == FactRowLook.accessibility }.count == 16, "four declarations in each of four")
     }
 }
