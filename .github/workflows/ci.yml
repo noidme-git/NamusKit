@@ -46,8 +46,8 @@ jobs:
 
   go:
     name: Go
-    # The relay module, the Go code in relay/, once the repository has it. GitHub looks for a file only in a step's
-    # condition, after the checkout, so until then the job checks out and does nothing more.
+    # The relay module, the Go code in relay/, once the repository has it. A job's own condition comes before the
+    # checkout and can't look for a file, so each step after the checkout does: until then, the job only checks out.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

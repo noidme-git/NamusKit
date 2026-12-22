@@ -236,8 +236,8 @@ class ToolsJobTests(WorkflowTestCase):
 
 class GoJobTests(WorkflowTestCase):
     """The relay module, the Go code in relay/, is vetted and tested with Go 1.26 on the free Linux runner. Until the
-    repository has it, the job checks out and does nothing more: GitHub looks for a file only in a step's condition,
-    after the checkout. In a job's own condition, hashFiles would make it refuse the whole workflow."""
+    repository has it, the job only checks out: each later step's condition looks for relay/go.mod. A job's own
+    condition comes before the checkout, and GitHub refuses the whole workflow if it calls hashFiles."""
 
     def test_it_runs_on_the_free_linux_runner(self):
         self.assertEqual(value(self.workflow.jobs["go"].get("runs-on")), "ubuntu-latest")
