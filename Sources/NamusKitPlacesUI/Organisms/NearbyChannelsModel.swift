@@ -132,6 +132,10 @@ public final class NearbyChannelsModel {
         isStarted = true
         log.notice("Nearby channels appeared, for a radius of \(radius.meters) m")
         let authorization = await source.authorization
+        guard isStarted else {
+            log.debug("Went away while the permission was read: not following it")
+            return
+        }
         followPermission(from: authorization)
         applyPermission(authorization)
         if authorization.allowsUpdates {
@@ -142,7 +146,8 @@ public final class NearbyChannelsModel {
         scheduleRefreshes()
     }
 
-    /// Stops following the permission and the location. The channels stay; ``start()`` follows again.
+    /// Stops following the permission and the location; a start still reading the permission ends there. The channels
+    /// stay; ``start()`` follows again.
     public func stop() {
         guard isStarted else { return }
         isStarted = false
@@ -259,6 +264,8 @@ public final class NearbyChannelsModel {
     }
 
     func permissionChanged(to authorization: LocationAuthorization) {
+        // A change that came as the model stopped is the next start's to read.
+        guard isStarted else { return }
         log.notice("Location permission changed to \(public: authorization.access.logName)")
         let couldLocate = permission == .authorized || permission == .limited
         applyPermission(authorization)
