@@ -195,6 +195,28 @@ struct CallWaitingTests {
         #expect(!harness.system.records.contains(.requestedEnd(ringing.id)))
     }
 
+    @Test(
+        "A start the system refuses leaves the call under way as it was",
+        arguments: [CallCenter.CallWaiting.holdActiveCall, .endActiveCall]
+    )
+    func refusedStartLeavesActiveCall(_ callWaiting: CallCenter.CallWaiting) async throws {
+        let harness = Harness(policy: Self.policy(callWaiting))
+        let first = try await harness.connectedIncomingCall()
+        harness.system.startError = .systemRefused(code: 6)
+
+        await #expect(throws: CallError.systemRefused(code: 6)) {
+            try await harness.center.startCall(to: CallHandle("other"))
+        }
+        await harness.center.waitUntilIdle()
+
+        #expect(harness.state(of: first.id) == .connected)
+        #expect(harness.center.activeCall?.id == first.id)
+        #expect(!harness.system.records.contains(.requestedHold(first.id, true)))
+        #expect(!harness.system.records.contains(.requestedEnd(first.id)))
+        #expect(!harness.media.commands.contains(.setHeld(first.id, true)))
+        #expect(!harness.media.commands.contains(.stop(first.id, .ended(.hungUp))))
+    }
+
     // MARK: End the active call
 
     @Test("With end, answering the second call hangs up the first")

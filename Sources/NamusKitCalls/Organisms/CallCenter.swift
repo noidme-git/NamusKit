@@ -183,7 +183,7 @@ public final class CallCenter {
     /// Starts a call from this device, which rings until the other side answers, declines or the ring times out.
     ///
     /// The call goes to the system's call screen, and its media starts, so its offer can go. With call waiting, the
-    /// call under way is put on hold or ended, as the policy says.
+    /// call under way is put on hold or ended, as the policy says, once the system has started the new call.
     ///
     /// - Parameters:
     ///   - id: The call's identifier, the same on the system's call screen and in the app's signalling: pass one the
@@ -214,14 +214,17 @@ public final class CallCenter {
         records[id] = Record(call: call)
         let ringing = try transition(id, .dialed)
         let started: Result<Void, CallError> = await withCheckedContinuation { continuation in
-            // The new call goes to the system before the others make way, so audio never stops between them.
             request(.start(ringing)) { continuation.resume(returning: $0) }
-            makeWay(for: id)
         }
         if case .failure(let error) = started {
             log.error("The system didn't start call \(redacted: id): \(error)")
             end(id, reason: .failed, system: .none)
             throw error
+        }
+        // The others make way only once the system has the new call, so a start it refuses changes nothing, and audio
+        // never stops between the calls. A call that ended meanwhile has nothing to make way for.
+        if records[id] != nil {
+            makeWay(for: id)
         }
         startMedia(id)
         return latest(id) ?? ringing
