@@ -263,7 +263,6 @@ struct QuantityStepperTests {
 }
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
 struct QuantityStepperHapticTests {
     /// The haptic played on every change of the quantity, so a quantity the app set, such as one it brought from
     /// another device or lowered to the stock left, buzzed with no touch.

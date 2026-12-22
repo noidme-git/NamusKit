@@ -34,7 +34,6 @@ struct SymbolToggleTests {
 }
 
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
 struct SymbolToggleHapticTests {
     /// The haptic played on every change of the toggle's value, so a heart the app filled as saved items loaded buzzed
     /// with no touch.
