@@ -102,12 +102,12 @@ enum ReportFormLook {
         }
     }
 
-    /// Tells VoiceOver what `step` announces, in `locale`, through `announcer`; nothing where it announces nothing.
+    /// Tells VoiceOver what `step` announces, in `locale`, through `announcer`, which resolves the kit's words;
+    /// nothing where it announces nothing.
     @MainActor
     static func announce(_ step: ReportFormStep, in locale: Locale, through announcer: Announcer) {
-        guard var words = step.announcement else { return }
-        words.locale = locale
-        announcer.announce(String(localized: words))
+        guard let words = step.announcement else { return }
+        announcer.announce(words, in: locale)
     }
 
     /// The details field's error while the chosen reason asks for details and none were written; nil otherwise.
