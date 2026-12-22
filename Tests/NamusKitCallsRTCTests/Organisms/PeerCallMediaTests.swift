@@ -54,11 +54,13 @@ struct PeerCallMediaTests {
     func unpreparedCallIsAStrangers() async throws {
         let callID = UUID()
         let caller = makeMedia(engine)
-        let callee = makeMedia(engine)
+        let callee = makeMedia(engine, trust: .contact)
         try await caller.start(call(callID, .outgoing))
         let offer = try #require(await caller.nextDescription())
 
         try await callee.start(call(callID, .incoming))
+        // The media takes every caller for a contact, but a call it never prepared is a stranger's.
+        #expect(await callee.session(for: callID)?.role == .callee(.stranger))
         #expect(engine.connections.count == 1)
         try await callee.receive(offer, for: callID)
         #expect(await callee.nextDescription()?.kind == .answer)
