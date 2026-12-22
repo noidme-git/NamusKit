@@ -71,7 +71,6 @@ public final class AppModel {
     let routeOwners: [String: ModuleID]
     let capabilities: CapabilityRegistry
     let timeouts: ModuleTimeouts
-    let timeLimit: TimeLimit
     /// The log as the app gave it, for the modules.
     let appLog: Log
     let log: Log
@@ -91,6 +90,9 @@ public final class AppModel {
     /// The latest delivery of an activity change, which the next one waits for, so modules hear changes in order.
     @ObservationIgnored var sceneDelivery: Task<Void, Never>?
     @ObservationIgnored var isStopRequested = false
+    /// The stops under way of modules whose start ended, without failing, after the model stopped waiting for it: a new
+    /// start of the module, and shutdown, wait for them.
+    @ObservationIgnored var lateStops: [ModuleID: Task<Void, Never>] = [:]
 
     /// Creates the model: works out the start-up order, collects the modules' registrations, and reads the routes.
     /// Nothing starts until ``start()``.
@@ -117,7 +119,6 @@ public final class AppModel {
         sceneLog = Self.log(log, "app.scenes")
         routeLog = Self.log(log, "app.routes")
         stopwatch = Stopwatch(clock)
-        timeLimit = TimeLimit(stopwatch: stopwatch)
         capabilities = CapabilityRegistry(log: log)
         self.timeouts = timeouts
         self.requiredModules = requiredModules

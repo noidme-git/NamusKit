@@ -24,8 +24,9 @@ extension ContentKind {
     /// photo, a video for a video, and audio for a voice note. Otherwise, and for a kind an app added, the table
     /// decides, so a file that isn't a picture never reaches an image loader as one.
     ///
-    /// Content types are read without regard to case or parameters, so `Image/JPEG; q=1` is a photo, and a file name
-    /// of nothing but white space counts as none.
+    /// Content types are read without regard to case or parameters, so `Image/JPEG; q=1` is a photo. One with no
+    /// subtype, such as `image`, or with white space inside its type or subtype, such as `image /jpeg`, isn't well
+    /// formed, and is a ``document``. A file name of nothing but white space counts as none.
     ///
     /// - Parameters:
     ///   - attachment: The attachment.
@@ -81,7 +82,7 @@ extension ContentKind {
 }
 
 /// A content type's type and subtype, in lower case, without its parameters: ("image", "jpeg") for
-/// `Image/JPEG; q=1`; both empty when it names no subtype.
+/// `Image/JPEG; q=1`; both empty when it isn't well formed: no subtype, or white space inside the type or subtype.
 private struct MediaType {
     /// The top-level type, such as "image".
     var top: String
@@ -96,8 +97,8 @@ private struct MediaType {
             .split(separator: ";", maxSplits: 1, omittingEmptySubsequences: false)
             .first
             .map { $0.trimmingCharacters(in: .whitespaces).lowercased() } ?? ""
-        let parts = essence.split(separator: "/", maxSplits: 1).map(String.init)
-        guard parts.count == 2, !parts[1].isEmpty else {
+        let parts = essence.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+        guard parts.count == 2, parts.allSatisfy({ !$0.isEmpty && !$0.contains(where: \.isWhitespace) }) else {
             top = ""
             sub = ""
             return

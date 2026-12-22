@@ -81,7 +81,7 @@ let package = Package(
         .target(name: "NamusKitSafety", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitPlaces", "NamusKitNotifications"]),
         // Wave 5: screen wiring, connecting data kits to NamusKitUI's views
         .target(name: "NamusKitChatUI", dependencies: ["NamusKitCore", "NamusKitIdentity", "NamusKitSync", "NamusKitUI", "NamusKitMessaging", "NamusKitMedia"]),
-        .target(name: "NamusKitChatsUI", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitUI", "NamusKitMessaging", "NamusKitContacts", "NamusKitGroups", "NamusKitSearch"], resources: [.process("Resources")]),
+        .target(name: "NamusKitChatsUI", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitUI", "NamusKitChatUI", "NamusKitMessaging", "NamusKitContacts", "NamusKitGroups", "NamusKitSearch"], resources: [.process("Resources")]),
         .target(name: "NamusKitCallsUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitCalls", "NamusKitContacts"], resources: [.process("Resources")]),
         .target(name: "NamusKitContactsUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitContacts", "NamusKitIdentity"], resources: [.process("Resources")]),
         .target(name: "NamusKitMediaUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitMedia", "NamusKitRealtime"], resources: [.process("Resources")]),
@@ -92,7 +92,7 @@ let package = Package(
         .target(name: "NamusKitCallsRTC", dependencies: ["NamusKitCore", "NamusKitCalls", "NamusKitRTC"]),
         // Wave 6: screen wiring
         .target(name: "NamusKitSettingsUI", dependencies: ["NamusKitCore", "NamusKitUI"], resources: [.process("Resources")]),
-        .target(name: "NamusKitOnboardingUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitNotifications", "NamusKitPlaces"]),
+        .target(name: "NamusKitOnboardingUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitNotifications", "NamusKitPlaces", "NamusKitPlacesUI"]),
         .target(name: "NamusKitPlacesUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitPlaces"], resources: [.process("Resources")]),
         // The Namus language: parser, validator, formulas (no SwiftUI)
         .target(name: "NamusKitLanguage", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity"]),

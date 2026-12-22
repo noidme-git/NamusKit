@@ -8,7 +8,8 @@ import NamusKitSearch
 /// Each message is one document in the index (see ``rebuild()``): saved as it arrives or is edited, and taken out when
 /// it's deleted for everyone, removed from the device, or its conversation is. ``start()`` follows the store's changes
 /// from then on; ``rebuild()`` indexes everything the store holds, for the first run, or after the index was lost or
-/// missed changes.
+/// missed changes. The two run side by side: a change that comes while a rebuild saves a page it read before the change
+/// is brought in after that page, so a rebuild never brings back the words of a message deleted or edited meanwhile.
 ///
 /// ```swift
 /// let indexer = MessageIndexer(store: messageStore, index: searchIndex, log: log)
@@ -27,7 +28,7 @@ public actor MessageIndexer {
     /// How many messages a rebuild reads and saves at a time.
     static let pageSize = 200
 
-    private let store: MessageStore
+    private let history: any MessageHistory
     private let index: SearchIndex
     private let log: Log
     /// Whether ``start()`` was called and ``stop()`` wasn't since: set before the start waits for the store, so a
@@ -37,6 +38,11 @@ public actor MessageIndexer {
     /// stream.
     private var runID = 0
     private var followTask: Task<Void, Never>?
+    /// How many pages a rebuild has read and not yet saved, counting the one whose held changes are being brought in:
+    /// while any is open, changes are held, since such a page may be a copy from before them.
+    private var openPages = 0
+    /// The changes that came while a page was open, in the order they came, to bring in once it's saved.
+    private var heldChanges: [MessageStore.Change] = []
 
     /// Creates an indexer. It changes nothing until ``start()`` or ``rebuild()``.
     ///
@@ -45,7 +51,12 @@ public actor MessageIndexer {
     ///   - index: The index to keep them in.
     ///   - log: Where the indexer writes what it indexes and what fails; nothing by default.
     public init(store: MessageStore, index: SearchIndex, log: Log = .disabled) {
-        self.store = store
+        self.init(history: store, index: index, log: log)
+    }
+
+    /// Creates an indexer that reads `history`: a store, or a stand-in in tests.
+    init(history: any MessageHistory, index: SearchIndex, log: Log = .disabled) {
+        self.history = history
         self.index = index
         var log = log
         log.category = "chats-ui.indexer"
@@ -67,7 +78,7 @@ public actor MessageIndexer {
         isFollowing = true
         runID &+= 1
         let run = runID
-        let changes = await store.updates()
+        let changes = await history.updates()
         guard runID == run else {
             log.debug("Stopped while starting: the stream of changes is dropped")
             return
@@ -109,7 +120,7 @@ public actor MessageIndexer {
         var conversationCount = 0
         do {
             try await index.removeAll(matching: MessageDocument.filter())
-            for summary in try await store.loadSummaries(includingArchived: true) {
+            for summary in try await history.loadSummaries(includingArchived: true) {
                 messageCount += try await indexMessages(in: summary.id)
                 conversationCount += 1
             }
@@ -128,12 +139,8 @@ public actor MessageIndexer {
         var before: Message.ID?
         while true {
             try Task.checkCancellation()
-            let page = try await store.loadMessages(in: conversation, before: before, limit: Self.pageSize)
-            let documents = page.compactMap(MessageDocument.document(for:))
-            if !documents.isEmpty {
-                try await index.save(documents)
-                count += documents.count
-            }
+            let (page, saved) = try await indexPage(of: conversation, before: before)
+            count += saved
             guard page.count == Self.pageSize, let oldest = page.first else { break }
             before = oldest.id
         }
@@ -141,8 +148,57 @@ public actor MessageIndexer {
         return count
     }
 
-    /// Brings one change of the store to the index.
+    /// Reads one page of a conversation and saves its documents, holding the changes that come in between and
+    /// bringing them in once it's saved, or has failed: the page, read before them, can't undo them.
+    ///
+    /// - Returns: The messages read, oldest first, and how many documents it saved.
+    private func indexPage(
+        of conversation: Conversation.ID,
+        before: Message.ID?
+    ) async throws -> (page: [Message], saved: Int) {
+        openPages += 1
+        let outcome: Result<(page: [Message], saved: Int), any Error>
+        do {
+            let page = try await history.loadMessages(in: conversation, before: before, limit: Self.pageSize)
+            let documents = page.compactMap(MessageDocument.document(for:))
+            if !documents.isEmpty {
+                try await index.save(documents)
+            }
+            outcome = .success((page, documents.count))
+        } catch {
+            outcome = .failure(error)
+        }
+        await closePage()
+        return try outcome.get()
+    }
+
+    /// Closes a page: the last one open brings in the changes held, in the order they came, holding those that come
+    /// meanwhile too, until none is left.
+    private func closePage() async {
+        var count = 0
+        // Another page opened meanwhile may be a copy from before what's left: the last to close brings that in.
+        while openPages == 1, !heldChanges.isEmpty {
+            await write(heldChanges.removeFirst())
+            count += 1
+        }
+        openPages -= 1
+        if count > 0 {
+            log.debug("Brought in \(count) changes held while a rebuild saved a page read before them")
+        }
+    }
+
+    /// Brings one change of the store to the index, or holds it while a rebuild has a page open.
     func apply(_ change: MessageStore.Change) async {
+        guard openPages == 0 else {
+            heldChanges.append(change)
+            log.debug("Held a change while a rebuild saves a page read before it")
+            return
+        }
+        await write(change)
+    }
+
+    /// Writes one change of the store to the index.
+    private func write(_ change: MessageStore.Change) async {
         do throws(SearchError) {
             switch change {
             case .conversationSaved:

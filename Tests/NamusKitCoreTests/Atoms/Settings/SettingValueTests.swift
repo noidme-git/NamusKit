@@ -1,6 +1,6 @@
 import Foundation
+import NamusKitCore
 import Testing
-@testable import NamusKitSettingsUI
 
 struct SettingValueTests {
     @Test("Literals make the value of their kind")

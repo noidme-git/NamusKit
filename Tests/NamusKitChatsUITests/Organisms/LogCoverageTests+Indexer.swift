@@ -37,6 +37,23 @@ extension LogCoverageTests {
         expectNothingPersonal()
     }
 
+    @Test func theIndexerLogsChangesHeldWhileARebuildSavesAPage() async throws {
+        let scene = try await started()
+        let chat = scene.first
+        let history = ScriptedMessageHistory(store: world.store)
+        let indexer = MessageIndexer(history: history, index: world.index, log: world.log)
+        history.pageGate.arm()
+        let rebuild = Task { try await indexer.rebuild() }
+        await history.pageGate.waitForArrival()
+        await indexer.apply(.messagesSaved([Sample.incoming("zebra", in: chat.id, from: zebra, at: 9)], in: chat.id))
+        history.pageGate.open()
+        try await rebuild.value
+
+        expectEntry(.debug, "chats-ui.indexer", "Held a change while a rebuild saves a page read before it")
+        expectEntry(.debug, "chats-ui.indexer", "Brought in 1 changes held while a rebuild saved a page read before")
+        expectNothingPersonal()
+    }
+
     @Test func anIndexThatFailsIsLoggedAsAnError() async throws {
         let scene = try await started()
         let chat = scene.first

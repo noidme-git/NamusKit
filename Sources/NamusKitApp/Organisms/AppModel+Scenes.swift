@@ -8,7 +8,8 @@ extension AppModel {
     /// The app's activity is the most active of its open scenes, so a second window going to the background changes
     /// nothing while the first is active. The change is recorded at once, in the order the calls come, and delivered
     /// after the changes before it: every running module hears it at the same time, and the whole delivery has
-    /// ``ModuleTimeouts/sceneChange`` to end, however many modules there are. An ``AppRoot`` calls this for its scene.
+    /// ``ModuleTimeouts/sceneChange`` to end, however many modules there are. While the app stops, a change is
+    /// recorded but not delivered: the modules are stopping. An ``AppRoot`` calls this for its scene.
     ///
     /// - Parameters:
     ///   - activity: The scene's activity now.
@@ -32,12 +33,17 @@ extension AppModel {
         await sceneDelivery?.value
     }
 
-    /// Works out the app's activity from its scenes, and delivers a change after the deliveries before it.
+    /// Works out the app's activity from its scenes, and delivers a change after the deliveries before it, unless the
+    /// app is stopping.
     private func updateSceneActivity() {
         let activity = scenes.values.max() ?? .background
         guard activity != sceneActivity else { return }
         sceneActivity = activity
         sceneLog.info("the app is \(public: activity)")
+        guard phase != .stopping else {
+            sceneLog.debug("not telling the modules the app is \(public: activity): they're stopping")
+            return
+        }
         deliverActivityChange(activity)
     }
 
@@ -65,15 +71,25 @@ extension AppModel {
             toldActivity[id] = activity
         }
         let told = HeardModules()
-        let outcome = await timeLimit.run(within: timeouts.sceneChange) {
-            await withTaskGroup(of: Void.self) { group in
-                for module in modules {
-                    group.addTask {
-                        await module.sceneActivityChanged(to: activity)
-                        told.insert(module.id)
+        var ending: Deadline.Ending?
+        do throws(Deadline.Ending) {
+            try await Deadline.run(
+                within: timeouts.sceneChange,
+                on: stopwatch,
+                orThrow: { $0 },
+                { () async throws(Deadline.Ending) in
+                    await withTaskGroup(of: Void.self) { group in
+                        for module in modules {
+                            group.addTask {
+                                await module.sceneActivityChanged(to: activity)
+                                told.insert(module.id)
+                            }
+                        }
                     }
                 }
-            }
+            )
+        } catch {
+            ending = error
         }
         let heard = told.modules
         for id in targets {
@@ -81,11 +97,11 @@ extension AppModel {
                 sceneLog.debug("told \(public: id) the app is \(public: activity)")
                 continue
             }
-            switch outcome {
-            case .finished, .threw, .timedOut:
-                sceneLog.warning("\(public: id) took longer than \(timeouts.sceneChange) over \(public: activity)")
-            case .cancelled:
+            switch ending {
+            case .cancelled?:
                 sceneLog.warning("telling \(public: id) the app is \(public: activity) was cancelled")
+            case .timedOut?, nil:
+                sceneLog.warning("\(public: id) took longer than \(timeouts.sceneChange) over \(public: activity)")
             }
         }
     }

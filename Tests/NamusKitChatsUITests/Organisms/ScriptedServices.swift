@@ -154,6 +154,42 @@ final class ScriptedMessageSearch: MessageSearch {
     }
 }
 
+/// The history an indexer reads, over a real message store, that holds a page it has read before handing it over, and
+/// fails a page read, on command.
+final class ScriptedMessageHistory: MessageHistory {
+    private let store: MessageStore
+    private let failsPages = Mutex(false)
+    /// Holds the next page read, once it's armed, after it's read and before it's handed over.
+    let pageGate = Gate()
+
+    init(store: MessageStore) {
+        self.store = store
+    }
+
+    /// Makes every later page read throw ``ScriptedFailure``, after the gate, as a read that failed would.
+    func failPages() {
+        failsPages.withLock { $0 = true }
+    }
+
+    func loadSummaries(includingArchived: Bool) async throws -> [ConversationSummary] {
+        try await store.loadSummaries(includingArchived: includingArchived)
+    }
+
+    func loadMessages(in conversationID: Conversation.ID, before message: Message.ID?, limit: Int) async throws
+        -> [Message] {
+        let page = try await store.loadMessages(in: conversationID, before: message, limit: limit)
+        await pageGate.pass()
+        if failsPages.withLock({ $0 }) {
+            throw ScriptedFailure()
+        }
+        return page
+    }
+
+    func updates() async -> AsyncStream<MessageStore.Change> {
+        await store.updates()
+    }
+}
+
 /// Holds the next caller of ``pass()`` once it's armed, until ``open()``, and lets a test wait for that caller to
 /// arrive.
 final class Gate: Sendable {

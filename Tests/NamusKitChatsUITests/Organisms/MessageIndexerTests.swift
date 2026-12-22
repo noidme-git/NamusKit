@@ -60,6 +60,73 @@ struct MessageIndexerTests {
         #expect(try await found("gate") == ["fresh"])
     }
 
+    // MARK: Changes during a rebuild
+
+    /// An indexer over `history` whose rebuild is held with its first page read: what a change that comes now meets.
+    func rebuildHeldWithAPageRead(_ history: ScriptedMessageHistory) async -> (MessageIndexer, Task<Void, any Error>) {
+        let indexer = MessageIndexer(history: history, index: world.index, log: world.log)
+        history.pageGate.arm()
+        let rebuild = Task { try await indexer.rebuild() }
+        await history.pageGate.waitForArrival()
+        return (indexer, rebuild)
+    }
+
+    @Test func aMessageRemovedWhileARebuildSavesAPageReadBeforeStaysOut() async throws {
+        let ana = try await world.direct(with: Cast.ana)
+        try await world.receive("North gate", in: ana, from: Cast.ana, at: 1, id: "kept")
+        let gone = try await world.receive("South gate", in: ana, from: Cast.ana, at: 2, id: "gone")
+        let history = ScriptedMessageHistory(store: world.store)
+        let (indexer, rebuild) = await rebuildHeldWithAPageRead(history)
+
+        try await world.store.removeMessage(gone.id)
+        await indexer.apply(.messagesRemoved([gone.id], from: ana.id))
+        history.pageGate.open()
+        try await rebuild.value
+        #expect(try await found("gate") == ["kept"])
+    }
+
+    @Test func aMessageEditedWhileARebuildSavesAPageReadBeforeKeepsItsNewWords() async throws {
+        let ana = try await world.direct(with: Cast.ana)
+        let message = try await world.receive("Meet at the gate", in: ana, from: Cast.ana, at: 1, id: "m1")
+        let history = ScriptedMessageHistory(store: world.store)
+        let (indexer, rebuild) = await rebuildHeldWithAPageRead(history)
+
+        var edited = message
+        edited.body.text = "Meet at the station"
+        await indexer.apply(.messagesSaved([edited], in: ana.id))
+        history.pageGate.open()
+        try await rebuild.value
+        #expect(try await found("gate").isEmpty)
+        #expect(try await found("station") == ["m1"])
+    }
+
+    @Test func everythingRemovedWhileARebuildSavesAPageReadBeforeLeavesNoMessage() async throws {
+        let ana = try await world.direct(with: Cast.ana)
+        try await world.receive("North gate", in: ana, from: Cast.ana, at: 1, id: "a1")
+        let history = ScriptedMessageHistory(store: world.store)
+        let (indexer, rebuild) = await rebuildHeldWithAPageRead(history)
+
+        try await world.store.removeAll()
+        await indexer.apply(.allRemoved)
+        history.pageGate.open()
+        try await rebuild.value
+        #expect(try await world.index.count(matching: MessageDocument.filter()) == 0)
+    }
+
+    @Test func aChangeThatCameWhileARebuildReadAPageReachesTheIndexWhenTheReadFails() async throws {
+        let ana = try await world.direct(with: Cast.ana)
+        try await world.receive("North gate", in: ana, from: Cast.ana, at: 1, id: "a1")
+        let history = ScriptedMessageHistory(store: world.store)
+        let (indexer, rebuild) = await rebuildHeldWithAPageRead(history)
+
+        let arrived = Sample.incoming("South gate", in: ana.id, from: Cast.ana, at: 2, id: "a2")
+        await indexer.apply(.messagesSaved([arrived], in: ana.id))
+        history.failPages()
+        history.pageGate.open()
+        await #expect(throws: ScriptedFailure.self) { try await rebuild.value }
+        #expect(try await found("gate") == ["a2"])
+    }
+
     @Test func savedMessagesAreIndexedAndEmptiedOnesTakenOut() async throws {
         let ana = try await world.direct(with: Cast.ana)
         let indexer = indexer

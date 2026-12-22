@@ -116,6 +116,20 @@ struct ConversationModelTypingTests {
         #expect(model.item("a") != nil)
     }
 
+    @Test("A new directory shows at once on who's composing, still in the order they started and composing the same")
+    func newDirectoryRenamesComposers() {
+        let model = makeModel(ScriptedConversationService())
+        model.updateComposing(.audio, by: ravi.fingerprint)
+        model.updateComposing(.text, by: asha.fingerprint)
+        var renamed = TestPeople()
+        renamed.names[asha.fingerprint] = "Asha Rao"
+        model.people = renamed
+        #expect(model.composingAuthors == [
+            ComposingAuthor(author: ravi.author, kind: .audio),
+            ComposingAuthor(author: AuthorSummary(id: asha.fingerprint, name: "Asha Rao"), kind: .text)
+        ])
+    }
+
     @Test("Stopping the model forgets who was composing")
     func stopForgets() async {
         let model = makeModel(ScriptedConversationService())

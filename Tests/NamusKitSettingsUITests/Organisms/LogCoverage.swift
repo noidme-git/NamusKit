@@ -78,7 +78,9 @@ enum LogCoverage {
     static let silentFiles: [String: String] = [
         "Molecules/SearchIndex.swift": "Pure value code: matches folded words; the model logs folding and searches.",
         "Molecules/SearchText.swift": "Pure value code: folds words for matching; the model logs searches.",
-        "Molecules/SettingsExport.swift": "Pure value code: a codec; the model logs exporting, importing and refusals."
+        "Molecules/SettingsExport.swift": "Pure value code: a codec; the model logs exporting, importing and refusals.",
+        "Organisms/SettingsModel+Following.swift":
+            "The model's streams, which the broadcast logs as they start and end; the model's check logs refusals."
     ]
 
     /// The entries no test drives, and why.
@@ -88,13 +90,6 @@ enum LogCoverage {
 
     /// The public types that don't log, and why.
     static let silentTypes: [String: String] = [
-        "Setting": "A value and its checks: the model logs refusals and changes by the setting's key.",
-        "SettingKey": "A value: the name of a setting, which the registry and model write as it is.",
-        "SettingValue": "A value: the model writes it only for switches, numbers and options of settings not private.",
-        "SettingOption": "A value: the model writes an option's ID, never its title.",
-        "SettingCondition": "A value: the registry and model log conditions that never hold, and what shows.",
-        "SettingActionRole": "A value: the model logs running the action, whatever its role.",
-        "SettingsSection": "A value: the registry logs adding, replacing and leaving out, by section ID.",
         "SettingChange": "A value the model streams after logging the change.",
         "SettingsImportResult": "A value: the model logs the import's counts.",
         "SettingsError": "A value: the error the model throws, after logging the refusal."

@@ -232,6 +232,28 @@ struct LogCoverageTests {
         expectEntry(.debug, "settings-ui", "A change stream ended; 1 following")
     }
 
+    @Test("The model logs a kit following a setting and stopping, and refuses to follow one without a value")
+    func following() async {
+        let model = world.model()
+        let typing = model.values(for: Keys.typing)
+        let theme = model.values(for: Keys.theme)
+        expectEntry(.debug, "settings-ui", "A stream of privacy.typing's values started; 1 following")
+        expectEntry(.debug, "settings-ui", "A stream of appearance.theme's values started; 2 following")
+        let follower = Task.detached {
+            for await _ in typing {}
+        }
+        follower.cancel()
+        await follower.value
+        expectEntry(.debug, "settings-ui", "A stream of privacy.typing's values ended; 1 following")
+        _ = model.values(for: "nobody.has-this")
+        _ = model.values(for: Keys.help)
+        expectEntry(.warning, "settings-ui", "Refused nobody.has-this: no section has it")
+        expectEntry(.warning, "settings-ui", "Refused help.guide: it holds no value")
+        var stillFollowing = theme.makeAsyncIterator()
+        #expect(await stillFollowing.next() == "system")
+        expectNoOptionIDs()
+    }
+
     // MARK: Export and import
 
     @Test("The model logs exports and imports by their counts, and refuses bad imports with a warning")

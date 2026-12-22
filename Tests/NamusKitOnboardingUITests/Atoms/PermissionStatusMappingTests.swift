@@ -1,10 +1,11 @@
 import Contacts
 import NamusKitNotifications
-import NamusKitPlaces
 import NamusKitUI
 import Testing
 @testable import NamusKitOnboardingUI
 
+/// A location permission is NamusKitPlacesUI's to map; its tests are there, and the location source's are with the
+/// sources.
 @Suite("Each framework's permission maps into the one status a screen shows")
 struct PermissionStatusMappingTests {
     @Test(
@@ -25,43 +26,6 @@ struct PermissionStatusMappingTests {
         for authorization in NotificationAuthorization.allCases {
             let state = PermissionState(permission: .notifications, status: PermissionStatus(authorization))
             #expect(state.allowsUse == authorization.allowsDelivery, "\(authorization)")
-        }
-    }
-
-    @Test(
-        "Location: granted is authorized, or limited without Precise Location; services off is restricted",
-        arguments: [
-            (LocationAuthorization.notDetermined, PermissionStatus.notDetermined),
-            (LocationAuthorization(access: .denied), .denied),
-            (LocationAuthorization(access: .servicesOff), .restricted),
-            (LocationAuthorization(access: .restricted), .restricted),
-            (LocationAuthorization(access: .granted(.whileInUse)), .authorized),
-            (LocationAuthorization(access: .granted(.always)), .authorized),
-            (LocationAuthorization(access: .granted(.whileInUse), accuracy: .reduced), .limited),
-            (LocationAuthorization(access: .granted(.always), accuracy: .reduced), .limited)
-        ]
-    )
-    func location(authorization: LocationAuthorization, expected: PermissionStatus) {
-        #expect(PermissionStatus(authorization) == expected)
-    }
-
-    @Test("Location Services off for the whole device offers nothing, since the app's Settings page can't turn it on")
-    func servicesOffOffersNothing() {
-        let status = PermissionStatus(LocationAuthorization(access: .servicesOff))
-        #expect(PermissionState(permission: .location, status: status).action == nil)
-    }
-
-    @Test("Every location authorization allows use exactly when it allows updates")
-    func locationAllowsUseWhenItUpdates() {
-        let accesses: [LocationAuthorization.Access] = [
-            .notDetermined, .denied, .restricted, .servicesOff, .granted(.whileInUse), .granted(.always)
-        ]
-        for access in accesses {
-            for accuracy in LocationAuthorization.Accuracy.allCases {
-                let authorization = LocationAuthorization(access: access, accuracy: accuracy)
-                let state = PermissionState(permission: .location, status: PermissionStatus(authorization))
-                #expect(state.allowsUse == authorization.allowsUpdates, "\(authorization)")
-            }
         }
     }
 

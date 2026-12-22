@@ -39,6 +39,13 @@ struct PermissionStateTests {
         #expect(state.allowsUse)
     }
 
+    @Test("A state allows use exactly when its status does", arguments: Permission.allCases)
+    func allowsUseAsItsStatusDoes(permission: Permission) {
+        for status in PermissionStatus.allCases {
+            #expect(PermissionState(permission: permission, status: status).allowsUse == status.allowsUse, "\(status)")
+        }
+    }
+
     @Test("Limited contacts or location offer Settings", arguments: [Permission.contacts, .location])
     func limitedOthersOpenSettings(permission: Permission) {
         let state = PermissionState(permission: permission, status: .limited)

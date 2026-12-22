@@ -31,8 +31,9 @@ import NamusKitCore
 /// makes once; keep its state in the services it starts, which are actors or `@Observable` models of their own.
 ///
 /// A module's start must end: it's given a time limit (``ModuleTimeouts``), after which it's cancelled and marked
-/// failed, so check for cancellation in long work. A module whose start fails or times out isn't stopped: undo what it
-/// began before throwing, or when it's cancelled.
+/// failed, so check for cancellation in long work. A module whose start fails isn't stopped: undo what it began before
+/// throwing, or when it's cancelled. One that ignores its cancellation and starts after all is stopped once its start
+/// ends, unless a retry has begun starting it again by then; a retry, and shutdown, wait for that stop.
 public protocol Module: Sendable {
     /// The module's name, unique among the app's modules, written in code.
     var id: ModuleID { get }
@@ -59,8 +60,8 @@ public protocol Module: Sendable {
     /// - Throws: Any error, which marks the module failed and every module that needs it unavailable.
     func start(with context: any ModuleContext) async throws
 
-    /// Stops the module, before anything it depends on stops. Called only for a module that started. Does nothing by
-    /// default.
+    /// Stops the module, before anything it depends on stops. Called only for a module that started, in time or, its
+    /// cancellation ignored, after its time limit. Does nothing by default.
     func stop() async
 
     /// Tells a started module the app's activity changed: it came to the front, stopped taking input, or went to the

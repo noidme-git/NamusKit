@@ -91,8 +91,6 @@ These are glue between kits that this kit holds until the kits they belong to ow
   don't know this convention yet; an app that keys its groups' conversations another way passes its own mapping.
 - ``MessageIndexer`` and the way a message becomes a search document live here although they show nothing; they
   belong with NamusKitMessaging and NamusKitSearch.
-- How a message becomes a `ContentKind` and a `DeliveryStatus` follows the same table as the conversation screens'
-  kit, which holds the same adapters.
 - A mute lasts until the person unmutes it: the message store keeps only whether a conversation is muted, so timed
   mutes wait for it to keep when one ends.
 

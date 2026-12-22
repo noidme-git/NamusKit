@@ -132,6 +132,10 @@ public final class NearbyChannelsModel {
         isStarted = true
         log.notice("Nearby channels appeared, for a radius of \(radius.meters) m")
         let authorization = await source.authorization
+        guard isStarted else {
+            log.debug("Went away while the permission was read: not following it")
+            return
+        }
         followPermission(from: authorization)
         applyPermission(authorization)
         if authorization.allowsUpdates {
@@ -142,7 +146,8 @@ public final class NearbyChannelsModel {
         scheduleRefreshes()
     }
 
-    /// Stops following the permission and the location. The channels stay; ``start()`` follows again.
+    /// Stops following the permission and the location; a start still reading the permission ends there. The channels
+    /// stay; ``start()`` follows again.
     public func stop() {
         guard isStarted else { return }
         isStarted = false
@@ -179,7 +184,7 @@ public final class NearbyChannelsModel {
         guard radius != self.radius else { return }
         self.radius = radius
         log.notice("The radius changed to \(radius.meters) m")
-        guard isStarted, permission == .authorized || permission == .limited else { return }
+        guard isStarted, permission.allowsUse else { return }
         tasks.run(.refresh, Task { [weak self] in await self?.refresh() })
     }
 
@@ -234,7 +239,7 @@ public final class NearbyChannelsModel {
                     return
                 }
                 guard let self else { return }
-                guard self.permission == .authorized || self.permission == .limited else {
+                guard self.permission.allowsUse else {
                     self.log.debug("Skipped a refresh: the app may not have the location")
                     continue
                 }
@@ -259,8 +264,10 @@ public final class NearbyChannelsModel {
     }
 
     func permissionChanged(to authorization: LocationAuthorization) {
+        // A change that came as the model stopped is the next start's to read.
+        guard isStarted else { return }
         log.notice("Location permission changed to \(public: authorization.access.logName)")
-        let couldLocate = permission == .authorized || permission == .limited
+        let couldLocate = permission.allowsUse
         applyPermission(authorization)
         if authorization.allowsUpdates {
             guard !couldLocate || channels.isEmpty else { return }

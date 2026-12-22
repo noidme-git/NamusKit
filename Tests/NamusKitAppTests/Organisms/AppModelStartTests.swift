@@ -153,10 +153,18 @@ struct AppModelStartTests: ModuleTesting {
     }
 
     @Test("A module still starting at its limit is cancelled and failed, and the next one starts")
-    func timeout() async {
+    func timeout() async throws {
+        let cancelled = Gate()
         let model = model(
             [
-                module("slow") { _ in try await Gate().wait() },
+                module("slow") { _ in
+                    do {
+                        try await Gate().wait()
+                    } catch {
+                        cancelled.open()
+                        throw error
+                    }
+                },
                 module("after", needs: [.module("slow")]),
                 module("next")
             ],
@@ -172,6 +180,8 @@ struct AppModelStartTests: ModuleTesting {
         ])
         #expect(model.statuses["next"]?.isStarted == true)
         #expect(model.phase == .running)
+        // The cancelled start hears its cancellation in its own time; start-up didn't wait for it.
+        try await cancelled.wait()
     }
 
     @Test("A module that ignores cancellation can't hold up start-up, or provide once it's failed")

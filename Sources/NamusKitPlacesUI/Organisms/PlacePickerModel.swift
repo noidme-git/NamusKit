@@ -171,6 +171,10 @@ public final class PlacePickerModel {
         isStarted = true
         log.notice("The place picker appeared at \(public: precision.rawValue) precision")
         let authorization = await source.authorization
+        guard isStarted else {
+            log.debug("Went away while the permission was read: not following it")
+            return
+        }
         followPermission(from: authorization)
         applyPermission(authorization)
         if authorization.allowsUpdates {
@@ -184,8 +188,8 @@ public final class PlacePickerModel {
         await runSearch(id: nextSearchID(), query: trimmedSearchText, near: currentLocation)
     }
 
-    /// Stops following the permission and cancels every search and timer. What the picker shows stays; ``start()``
-    /// follows again.
+    /// Stops following the permission and cancels every search and timer; a start still reading the permission ends
+    /// there. What the picker shows stays; ``start()`` follows again.
     public func stop() {
         guard isStarted else { return }
         isStarted = false
@@ -313,8 +317,10 @@ public final class PlacePickerModel {
     }
 
     func permissionChanged(to authorization: LocationAuthorization) {
+        // A change that came as the picker stopped is the next start's to read.
+        guard isStarted else { return }
         log.notice("Location permission changed to \(public: authorization.access.logName)")
-        let couldLocate = permission == .authorized || permission == .limited
+        let couldLocate = permission.allowsUse
         applyPermission(authorization)
         if authorization.allowsUpdates {
             // A locating under way asked for the permission itself, and carries on with it.

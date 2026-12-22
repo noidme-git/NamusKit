@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 
 /// The words of every section and setting, folded once in one language, so a search only compares text.
 ///

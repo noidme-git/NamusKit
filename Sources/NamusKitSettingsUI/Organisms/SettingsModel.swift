@@ -11,15 +11,16 @@ import Observation
 ///   who never changed the setting. Values are read from the store when the model is made and again with ``load()``;
 ///   a stored value that no longer fits its setting, such as an option a newer version dropped, gives way to the
 ///   default.
-/// - **What's shown.** ``sections`` hold the settings that match ``searchText`` and whose
-///   ``Setting/shownWhen`` condition holds, leaving out sections with none.
+/// - **What's shown.** ``sections`` hold the settings that match ``searchText`` and whose `shownWhen` condition holds,
+///   leaving out sections with none.
 /// - **Reset, export and import.** ``reset()`` puts every setting back to its default; ``exportValues()`` and
 ///   ``importValues(from:)`` carry what the person changed in the settings that aren't private to another device or
 ///   a backup.
 /// - **Actions.** ``perform(_:)`` runs an action setting, once at a time, and ``runningActions`` says which are
 ///   running.
-/// - **Updates.** The model is `@Observable` for SwiftUI, and ``updates()`` streams each change to code elsewhere,
-///   such as a kit that follows one of its own settings.
+/// - **Updates.** The model is `@Observable` for SwiftUI, and ``updates()`` streams each change to code elsewhere.
+///   It's NamusKitCore's `SettingsReader`, which the app hands the kits whose settings it shows: each follows its own
+///   with ``values(for:)``.
 ///
 /// ```swift
 /// struct SettingsScreen: View {
@@ -206,21 +207,6 @@ public final class SettingsModel {
         let setting = try valueSetting(for: key)
         log.info("Resetting \(public: key) to its default")
         commit([resetChange(for: setting)].compactMap(\.self))
-    }
-
-    // MARK: Updates
-
-    /// A stream of every change from now on, in order, until whoever follows it stops or the model goes away.
-    ///
-    /// Each call makes a stream of its own, so several parts of an app can follow the settings at once.
-    ///
-    /// ```swift
-    /// for await change in settings.updates() where change.key == "privacy.read-receipts" {
-    ///     receipts.isEnabled = change.value.boolValue ?? true
-    /// }
-    /// ```
-    public nonisolated func updates() -> AsyncStream<SettingChange> {
-        broadcast.stream()
     }
 
     // MARK: Inner workings

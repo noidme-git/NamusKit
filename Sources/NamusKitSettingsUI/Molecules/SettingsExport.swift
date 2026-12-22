@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 
 /// The settings a person can carry to another device or keep as a backup, as JSON:
 /// `{"format":1,"values":{"appearance.theme":"dark","privacy.read-receipts":true}}`.

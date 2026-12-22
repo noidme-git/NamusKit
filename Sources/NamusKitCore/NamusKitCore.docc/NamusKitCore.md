@@ -18,6 +18,10 @@ app's defaults or the disk.
   ``InMemorySecretStore``, ``InMemoryKeyValueStore`` and ``InMemoryFileStore`` for tests.
 - **The registry.** Kits add entries, such as wipe steps, to a ``Registry`` at start-up, and the app reads each kind
   back where it needs it, so a kit never needs to know the kits above it.
+- **Settings a kit declares.** A kit at any layer declares the settings a person can change as ``Setting`` values in a
+  ``SettingsSection`` it adds to the registry: switches, choices, numbers, text, links, actions and values to read,
+  each with a ``SettingKey``, a default and the rules its values follow. NamusKitSettingsUI's model shows and stores
+  them, and the kit follows the person's values through the ``SettingsReader`` the app passes it.
 - **The data wipe.** ``DataWipe`` erases everything the kits registered, phase by phase, gives up on a step that runs
   past its time limit, and at the next launch runs again only the steps that hadn't finished.
 - **Diagnostics.** ``InMemoryLogSink`` keeps the most recent entries, which export as JSON Lines.
@@ -162,6 +166,17 @@ let log = Log(category: "test", sink: sink, minimumLevel: .debug, now: { start }
 
 - ``Registry``
 - ``DataWipe``
+
+### Settings a kit declares
+
+- ``Setting``
+- ``SettingKey``
+- ``SettingValue``
+- ``SettingOption``
+- ``SettingCondition``
+- ``SettingActionRole``
+- ``SettingsSection``
+- ``SettingsReader``
 
 ### Errors
 

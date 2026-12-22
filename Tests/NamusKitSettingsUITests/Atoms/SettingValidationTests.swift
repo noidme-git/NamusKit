@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import Testing
 @testable import NamusKitSettingsUI
 
@@ -13,43 +14,6 @@ struct SettingValidationTests {
     static let link = Setting.link("a.link", title: "Link", url: URL(string: "https://example.com")!)
     static let action = Setting.action("a.action", title: "Action") {}
     static let info = Setting.info("a.info", title: "Info", value: "1.0")
-
-    // MARK: Defaults
-
-    @Test("Settings that hold a value have their default as one; links, actions and info have none")
-    func defaults() {
-        #expect(Self.toggle.defaultValue == .bool(false))
-        #expect(Self.choice.defaultValue == .text("one"))
-        #expect(Self.number.defaultValue == .number(0.3))
-        #expect(Self.text.defaultValue == .text("hi"))
-        #expect(Self.link.defaultValue == nil)
-        #expect(Self.action.defaultValue == nil)
-        #expect(Self.info.defaultValue == nil)
-        let holding = [Self.toggle, Self.choice, Self.number, Self.text].map(\.holdsValue)
-        let holdingNone = [Self.link, Self.action, Self.info].map(\.holdsValue)
-        #expect(holding == [true, true, true, true])
-        #expect(holdingNone == [false, false, false])
-    }
-
-    @Test("A setting's ID is its key, and the factories keep what they're given")
-    func factories() {
-        let setting = Setting.toggle(
-            "p.x", title: "X", default: true, subtitle: "More", systemImage: "star", keywords: ["k"],
-            shownWhen: .isOn("p.y"), isPrivate: true
-        )
-        #expect(setting.id == "p.x")
-        #expect(setting.systemImage == "star")
-        #expect(setting.keywords.count == 1)
-        #expect(setting.subtitle != nil)
-        #expect(setting.shownWhen == .isOn("p.y"))
-        #expect(setting.isPrivate)
-        #expect(Self.link.isPrivate == false)
-        if case .action(let role, _) = Self.action.kind {
-            #expect(role == .standard)
-        } else {
-            Issue.record("Not an action")
-        }
-    }
 
     // MARK: Kinds
 
@@ -203,37 +167,5 @@ struct SettingValidationTests {
         for (setting, problem) in cases {
             #expect(setting.definitionProblem == problem, "\(setting.key): \(problem.rawValue)")
         }
-    }
-}
-
-struct SettingConditionTests {
-    @Test("isOn and isOff hold for the switch's state")
-    func switches() {
-        #expect(SettingCondition.isOn("a").isMet(by: true))
-        #expect(!SettingCondition.isOn("a").isMet(by: false))
-        #expect(SettingCondition.isOff("a").isMet(by: false))
-        #expect(!SettingCondition.isOff("a").isMet(by: true))
-    }
-
-    @Test("equals and differs compare the whole value")
-    func values() {
-        #expect(SettingCondition.equals("a", "custom").isMet(by: "custom"))
-        #expect(!SettingCondition.equals("a", "custom").isMet(by: "auto"))
-        #expect(SettingCondition.differs("a", "off").isMet(by: "auto"))
-        #expect(!SettingCondition.differs("a", "off").isMet(by: "off"))
-        #expect(!SettingCondition.isOn("a").isMet(by: 1))
-    }
-
-    @Test("No value never holds, whatever the condition")
-    func missing() {
-        #expect(!SettingCondition.isOn("a").isMet(by: nil))
-        #expect(!SettingCondition.isOff("a").isMet(by: nil))
-        #expect(!SettingCondition.differs("a", "x").isMet(by: nil))
-    }
-
-    @Test("A condition names the key it reads")
-    func key() {
-        #expect(SettingCondition.isOn("a.b").key == "a.b")
-        #expect(SettingCondition.equals("c", 1).key == "c")
     }
 }

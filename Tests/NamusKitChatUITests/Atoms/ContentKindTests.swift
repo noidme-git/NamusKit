@@ -26,7 +26,11 @@ struct ContentKindTests {
             ("image", .document),
             ("image/", .document),
             ("", .document),
-            ("  video/mp4 ", .video(nil))
+            ("  video/mp4 ", .video(nil)),
+            ("image /jpeg", .document),
+            ("image/ jpeg", .document),
+            ("image/ svg+xml", .document),
+            ("text /vcard", .document)
         ]
     )
     func contentTypes(contentType: String, kind: ContentKind) {

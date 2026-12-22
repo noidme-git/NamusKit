@@ -1,3 +1,5 @@
+import NamusKitCore
+
 /// What importing an export did, setting by setting, for a screen to tell the person.
 ///
 /// Every outcome is the list of the keys it holds, in key order, so a screen can count them or name the settings.

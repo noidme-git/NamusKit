@@ -177,7 +177,7 @@ extension LogCoverageTests {
         expectEntry(.notice, "The message the composer was about was removed: the reply or edit ends")
         expectEntry(.debug, "Took 1 removed messages out of the timeline")
         expectEntry(.notice, "The message being edited was deleted: the edit ends")
-        expectEntry(.debug, "The people's names and pictures changed: the timeline shows them")
+        expectEntry(.debug, "The people's names and pictures changed: the timeline and those composing show them")
         expectEntry(.debug, "The media descriptions changed: the timeline shows them")
         expectEntry(.notice, "Conversation \(token(chat.id)) was removed while it showed")
         expectNothingPersonal()

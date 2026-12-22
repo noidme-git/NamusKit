@@ -1,3 +1,5 @@
+import NamusKitCore
+
 /// A setting's value changed: what the settings model's change stream delivers to whoever follows it.
 ///
 /// It carries the new value, private or not: it stays in the app, and only the log is kept free of private values.
