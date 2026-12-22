@@ -6,11 +6,12 @@ import SwiftUI
 ///
 /// The app passes its reasons and its way of sending; the form keeps what's chosen and written. A reason must be chosen
 /// before it sends, and where the chosen reason asks for details (``Reason/requiresDetails``), they must be written
-/// too: sending without them is stopped with an error under the field, which choosing another reason clears. While it sends, the form can't be changed and its button shows a spinner and waits;
-/// once sent, the form gives way to the kit's thanks, and VoiceOver announces it; if sending fails, it says so under
-/// the details and keeps what the person chose and wrote, to send again. The app's send runs to its end even where the
-/// form goes first, and a send the app cancels, by throwing `CancellationError`, isn't a failure: the form goes back
-/// to being filled in and says nothing of it.
+/// too: sending without them is stopped with an error under the field, which choosing another reason clears. While it
+/// sends, the form can't be changed and its button shows a spinner and waits; once sent, the form gives way to the
+/// kit's thanks, and VoiceOver announces it; if sending fails, it says so under the details and keeps what the person
+/// chose and wrote, to send again. The app's send runs to its end even where the form goes first, and a send the app
+/// cancels, by throwing `CancellationError`, isn't a failure: the form goes back to being filled in and says nothing of
+/// it.
 ///
 /// ```swift
 /// ReportForm("Why are you reporting this profile?", reasons: [
@@ -34,8 +35,8 @@ import SwiftUI
 ///
 /// It writes to the log under "ui.report-form": at notice how many reasons it shows; at info the send tapped and sent;
 /// at debug sending; at warning details missing; at error a failed send, by the error's kind; a send the app cancelled
-/// writes nothing. Never the reason chosen or the details. Its reasons write each choice under "ui.choice-group", its field its own under "ui.form-field", and
-/// its bar its own under "ui.action-bar".
+/// writes nothing. Never the reason chosen or the details. Its reasons write each choice under "ui.choice-group",
+/// its field its own under "ui.form-field", and its bar its own under "ui.action-bar".
 ///
 /// Don't use it to block or mute: those are actions of their own, with their own confirmation.
 ///

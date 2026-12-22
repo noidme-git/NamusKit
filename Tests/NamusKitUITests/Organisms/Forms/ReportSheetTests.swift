@@ -73,9 +73,9 @@ struct ReportSheetTests {
         let state = HeldValue(ReportSheetState())
         let gate = LoadGate()
         let send = Task { @MainActor in
-            try await ReportSheetLook.send(state: state.binding, isShown: { true }) {
+            try await ReportSheetLook.send(state: state.binding, isShown: { true }, report: {
                 await gate.load()
-            }
+            })
         }
         await settle()
         #expect(gate.started == 1)
@@ -85,16 +85,16 @@ struct ReportSheetTests {
         try await send.value
         #expect(state.value.report == .sent)
         await #expect(throws: FakeReportFailure.self) {
-            try await ReportSheetLook.send(state: state.binding, isShown: { true }) {
+            try await ReportSheetLook.send(state: state.binding, isShown: { true }, report: {
                 throw FakeReportFailure.offline
-            }
+            })
         }
         #expect(state.value.report == .notSent, "the form keeps what was chosen, to send again")
         #expect(!state.value.hasFailed, "the form says it")
         await #expect(throws: CancellationError.self) {
-            try await ReportSheetLook.send(state: state.binding, isShown: { false }) {
+            try await ReportSheetLook.send(state: state.binding, isShown: { false }, report: {
                 throw CancellationError()
-            }
+            })
         }
         #expect(!state.value.hasFailed, "the app cancelled it: no one says anything")
     }

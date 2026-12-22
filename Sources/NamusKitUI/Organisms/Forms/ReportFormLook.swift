@@ -74,9 +74,10 @@ enum ReportFormLook {
         submit: @MainActor (String, String) async throws -> Void
     ) async -> Outcome {
         events.submitting()
-        let ending = await AwaitedWork.ending(of: { try await submit(reasonID, details) }) { error in
-            events.submitFailed(error)
-        }
+        let ending = await AwaitedWork.ending(
+            of: { try await submit(reasonID, details) },
+            failed: { error in events.submitFailed(error) }
+        )
         switch ending {
         case .went:
             events.submitted()

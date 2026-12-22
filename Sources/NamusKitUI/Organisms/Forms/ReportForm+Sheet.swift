@@ -129,9 +129,11 @@ struct ReportSheetPresenter<Item: Identifiable>: ViewModifier {
                         item = nil
                     },
                     send: { reasonID, details in
-                        try await ReportSheetLook.send(state: $state, isShown: { item != nil }) {
-                            try await report(shown, reasonID, details)
-                        }
+                        try await ReportSheetLook.send(
+                            state: $state,
+                            isShown: { item != nil },
+                            report: { try await report(shown, reasonID, details) }
+                        )
                     }
                 )
             }
