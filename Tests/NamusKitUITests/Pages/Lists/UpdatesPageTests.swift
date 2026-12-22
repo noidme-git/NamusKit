@@ -1,0 +1,112 @@
+import Foundation
+import NamusKitCore
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+/// People's updates: the person's own first, then the recent and the viewed; opening a person's updates where they
+/// left off; each update marked seen as it shows; the person's own with how many viewed them; an update held paused;
+/// what it writes, and its drawing in both directions.
+@MainActor
+struct UpdatesPageTests {
+    typealias Written = LogCoverageTests.Written
+
+    private static let now = SampleChats.moment
+
+    /// The words no entry may carry: the people's names, and what each update shows.
+    private static var privateWords: [String] {
+        PageChecks.chatWords + UpdatesFeed(.unseen, now: now).captions.values
+    }
+
+    @Test("The person's own updates lead; then those with any not seen, the latest first; then those all seen")
+    func sections() {
+        let feed = UpdatesFeed(.unseen, now: Self.now)
+        #expect(feed.own.id == UpdatesFeed.ownID)
+        #expect(feed.recent.map(\.id) == ["c102", "c101"])
+        #expect(feed.viewed.map(\.id) == ["c103"])
+        // Each ring has an arc for each update, in the order posted, filled where it's not seen yet.
+        #expect(feed.ring(of: SampleChats.contact("c101").id) == .segments(seen: [true, false]))
+        #expect(feed.ring(of: "c102") == .segments(seen: [false]))
+        #expect(feed.ring(of: "c103") == .segments(seen: [true, true]))
+        // A person's own updates are theirs, so their ring has nothing new.
+        #expect(feed.ring(of: UpdatesFeed.ownID) == .segments(seen: [true, true]))
+        let seen = UpdatesFeed(.seen, now: Self.now)
+        #expect(seen.recent.isEmpty)
+        #expect(seen.viewed.map(\.id) == ["c102", "c101", "c103"])
+    }
+
+    @Test("Opening a person's updates starts at the first not seen; each shown is seen; seen through, they're viewed")
+    func opening() throws {
+        var feed = UpdatesFeed(.unseen, now: Self.now)
+        #expect(feed.position == nil)
+        feed.open("c101")
+        #expect(feed.position == Story.Position(story: "c101", item: 1))
+        #expect(feed.ring(of: "c101") == .segments(seen: [true, true]))
+        // The viewer goes through the others' updates as the list showed them when it opened.
+        #expect(feed.viewing.map(\.id) == ["c102", "c101", "c103"])
+        let next = try #require(feed.position?.next(in: feed.viewing))
+        feed.show(next)
+        #expect(feed.position == Story.Position(story: "c103", item: 0))
+        feed.close()
+        #expect(feed.position == nil)
+        #expect(feed.recent.map(\.id) == ["c102"])
+        #expect(feed.viewed.map(\.id) == ["c101", "c103"])
+        // Someone seen through starts again at their first.
+        feed.open("c103")
+        #expect(feed.position == Story.Position(story: "c103", item: 0))
+    }
+
+    @Test("The person's own updates open on the first, alone, each with how many people viewed it")
+    func yours() {
+        let feed = UpdatesFeed(.yours, now: Self.now)
+        #expect(feed.position == Story.Position(story: UpdatesFeed.ownID, item: 0))
+        #expect(feed.viewing.map(\.id) == [UpdatesFeed.ownID])
+        #expect(feed.own.items.map { feed.viewers(of: $0.id) } == [12, 3])
+        #expect(feed.viewers(of: "c101-0") == nil, "only the person's own updates show who viewed them")
+    }
+
+    @Test("Paused holds an update where it was; a move starts the next from the beginning, and plays it on")
+    func paused() throws {
+        var feed = UpdatesFeed(.paused, now: Self.now)
+        #expect(feed.position == Story.Position(story: "c101", item: 1))
+        #expect(feed.progress == 0.4)
+        #expect(feed.isPaused)
+        feed.pause(false)
+        #expect(!feed.isPaused)
+        let next = try #require(feed.position?.next(in: feed.viewing))
+        feed.show(next)
+        #expect(feed.progress == 0)
+        // The sample plays nothing on its own: the progress stays where a move left it.
+        #expect(UpdatesFeed(.unseen, now: Self.now).progress == 0)
+    }
+
+    @Test("The viewer's footer shows how many viewed the person's own update, and nothing under anyone else's")
+    func footer() {
+        let yours = UpdatesFeed(.yours, now: Self.now)
+        #expect(UpdatesViewerFooter.words(viewers: yours.viewers(of: "me-0")) == "Viewed by 12")
+        #expect(UpdatesViewerFooter.words(viewers: nil) == nil)
+    }
+
+    @Test(
+        "Each state is drawn in the list template, and nothing written carries a name or what an update shows",
+        arguments: UpdatesState.allCases
+    )
+    func states(state: UpdatesState) {
+        let entries = PageChecks.entries(of: NavigationStack { UpdatesPage(state: state, now: Self.now) })
+        let written = PageChecks.written(entries, in: ListTemplateEvents.category)
+        #expect(written.first == Written(.notice, "appeared phase=loaded"))
+        PageChecks.expectNothingPrivate(in: entries, hiding: Self.privateWords)
+    }
+
+    @Test("Each state draws inside a phone's screen, in both directions", arguments: UpdatesState.allCases)
+    func draws(state: UpdatesState) throws {
+        try PageChecks.expectDraws(UpdatesPage(state: state, now: Self.now))
+    }
+
+    @Test("Each opened state's viewer draws inside a phone's screen, in both directions")
+    func viewerDraws() throws {
+        for state in [UpdatesState.yours, .paused] {
+            try PageChecks.expectDraws(UpdatesViewer(feed: .constant(UpdatesFeed(state, now: Self.now))))
+        }
+    }
+}

@@ -17,7 +17,7 @@ The pages' folder holds the shell and the pages, the pages by the template they 
 | Folder | What's in it |
 |---|---|
 | `Pages/Shell` | The shell a page opens in, the gallery of every page, and the log console |
-| `Pages/Lists` | Pages that fill a list, grid or search template: products, the cart, requests, notifications, chats, calls, search, a product's reviews, matches, the products viewed, the shop's search, a category's or a sale's landing, the shop's home, saved lists |
+| `Pages/Lists` | Pages that fill a list, grid or search template: products, the cart, requests, notifications, chats, calls, search, a product's reviews, matches, the products viewed, the shop's search, a category's or a sale's landing, the shop's home, saved lists, people's updates |
 | `Pages/Details` | Pages that fill the detail or info template: a product's page, a profile, a chat's info, an order |
 | `Pages/Flows` | Pages that fill a step flow, outcome, sign-in or onboarding: checkout, an order's outcome, signing in, the first run, deleting the account, returning an order's items |
 | `Pages/Media` | Pages that fill the discovery or media-send template, or are the media viewer: a deck of profiles, sending picked photos and videos, and a conversation's photos and videos full screen |
@@ -189,6 +189,10 @@ and the calls list calls back and opens the same info. They hold to how people e
 - A place goes from a picker that starts on where the person is, finds places by name, and shares a live location
   only for a length the person chooses, starting at the shortest. The map stays the app's; nothing written carries a
   place, an address or a distance.
+- People's updates list the person's own first, then those with something new, then those seen, each face ringed by
+  an arc for each update. One opens full screen at the first update not seen yet, and each is seen as it shows; the
+  person's own say how many people viewed each. Nothing moves on by itself, and nothing written carries a name or
+  what an update shows.
 
 ### The everyday pages
 
