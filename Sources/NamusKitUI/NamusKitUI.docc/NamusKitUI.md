@@ -27,23 +27,14 @@ they mirror in right-to-left languages. Each says in its documentation what Voic
 the accessibility settings once for all of them: Increase Contrast, Reduce Transparency, Reduce Motion, Differentiate
 Without Color and Dynamic Type.
 
-Templates lay out whole screens from slots the app fills: ``ListTemplate``, ``GridTemplate``, ``SearchTemplate``,
-``DetailTemplate``, ``InfoTemplate``, ``StepFlowTemplate``, ``SettingsTemplate`` and ``FormTemplate``. Each draws the
-``ContentPhase`` the app gives it (placeholders while loading, the app's empty and failure content, and while offline
-the content it last had under a bar that says so) and lays its columns out with the theme's ``Theme/Layout``: one column
-on a phone and at accessibility text sizes, a side column beside the main one on a wide screen. Others take the screen
-for one purpose: ``OutcomeTemplate`` says how something people asked for went, by its ``OutcomeStatus``,
-``SignInTemplate`` signs people in with an identifier and a code, ``CallTemplate`` lays out a call over its video,
-``DiscoveryTemplate`` lays out a deck of cards people swipe through, ``ConversationTemplate`` keeps a
-conversation's timeline at its newest item, ``OnboardingTemplate`` pages through what an app shows people before
-they start, ``LockTemplate`` covers an app while it's locked, ``ShareCodeTemplate`` shares a code to scan and its
-link, ``MediaSendTemplate`` lays out photos and videos full screen with a caption before they're sent,
-``PlacePickerTemplate`` lays out the app's map over a panel of places to send, ``SheetTemplate`` draws a sheet
-over the screen with a title, Close and a bar, at the ``SheetDetent``s the app chooses,
-``CategoryBrowserTemplate`` lays out an app's categories in a rail beside the chosen one's pane,
-``CameraTemplate`` frames the app's camera with its controls and results, by its ``CameraMode``, and
-``LiveStreamTemplate`` frames the app's stream with its header, pinned product and chat, by its ``StreamPhase``.
-``LiveProgressTemplate`` draws something on its way in each of a Live Activity's layouts.
+Templates lay out whole screens from slots the app fills. Those that show the app's content, such as ``ListTemplate``,
+``GridTemplate`` and ``DetailTemplate``, draw the ``ContentPhase`` the app gives them (placeholders while loading, the
+app's empty and failure content, and while offline the content they last had under a bar that says so) and lay their
+columns out with the theme's ``Theme/Layout``: one column on a phone and at accessibility text sizes, a side column
+beside the main one on a wide screen. Others take the screen for one purpose, such as signing in, a call, the camera, a
+live stream or a sheet, and ``LiveProgressTemplate`` draws something on its way in each of a Live Activity's layouts.
+Topics lists every template, grouped by what it's for: lists and grids, details and flows, settings and forms, a
+conversation, security and sharing, places, calls, media, tabs, activities and sheets.
 
 The components write what people do with them, what they show and what fails to NamusKitCore's `Log`, once an app
 gives them one with `log(_:)`, and never the text the app gave them. See <doc:Logging>.
@@ -130,17 +121,10 @@ ListRow(contact.name)                                          // shown as it is
 ListRow(Text(lastSeen, style: .relative))                      // formatted
 ```
 
-The kit's own few words, such as the name of a banner's close button, a badge's count above its maximum, a stock status
-or a price of zero, are in its String Catalog, in English, Hindi, Tamil and Telugu. So are a verification badge's words
-for the kit's kinds, such as "Photo verified", and its hint, "Shows what was checked", and what VoiceOver hears of
-placeholders: "Loading", "Couldn't load" and "Hidden", what it hears of a progress ring that can't say how far it's
-gone, "In progress", what it hears of a segmented ring, such as "3 new" or "All seen", the actions offered in place of
-gestures: "Move to top left" and the other corners, and "Copy" on a QR code, the hint on a control people press and
-hold, "Choose it from the actions; a double tap does nothing", and the other name Voice Control answers to for a
-banner's close button, "Dismiss". Other components add theirs: a price that's "Unavailable", "Rated 4.3 out of 5"
-and "1,204 ratings", "No ratings yet", a stepper's "Quantity", "Decrease quantity", "Increase quantity" and "Remove", a
-range slider's "Price, minimum" and "Price, maximum", a chip group's "3 of 5" and "You can choose up to 5", a filter's
-"Remove filter Red", "Sort", "Tries loading it again", "Try Again" and "Still couldn't load".
+The kit's own words are in its String Catalog, in English, Hindi, Tamil and Telugu: the words its components show, such
+as the name of a banner's close button, a badge's count above its maximum, a stock status or a price of zero, and what
+VoiceOver and Voice Control hear of them, such as a placeholder's "Loading", an action offered in place of a gesture,
+"Move to top left", and the other name Voice Control answers to for a banner's close button, "Dismiss".
 A word that holds a count has a form for one and a form for several in each language, and so does a count with its
 total, by its count: "1 of 6 digits entered" and "2 of 6 digits entered" may read differently.
 To add a language, add it to every word in `Sources/NamusKitUI/Resources/Localizable.xcstrings`; the tests check that
