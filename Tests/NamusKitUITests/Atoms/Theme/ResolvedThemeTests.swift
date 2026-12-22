@@ -78,6 +78,22 @@ struct ResolvedThemeTests {
         #expect(mixed.textContrast == .text)
     }
 
+    /// The resolved theme restated the rule that text needs 7:1 with Increase Contrast beside its owner, so the scrim
+    /// behind white words, which reads it, would have kept the old rule had the owner's changed.
+    @Test(
+        "Text needs 4.5:1, or 7:1 with Increase Contrast, by one rule the theme and the resolved theme both read",
+        arguments: Theme.Family.allCases
+    )
+    func textContrastHasOneOwner(family: Theme.Family) {
+        #expect(ContrastRequirement.text(at: .standard) == .text)
+        #expect(ContrastRequirement.text(at: .increased) == .enhancedText)
+        for appearance in Appearance.allCases {
+            #expect(ContrastRequirement.text(in: appearance) == ContrastRequirement.text(at: appearance.contrast))
+            let resolved = Self.resolved(family.theme, AccessibilityPreferences(contrast: appearance.contrast))
+            #expect(resolved.textContrast == family.theme.textContrast(in: appearance), "\(family), \(appearance)")
+        }
+    }
+
     @Test("Increase Contrast turns clear glass regular, and gives a solid chip an edge")
     func increaseContrastSurfaces() {
         let increased = Appearance(colorScheme: .light, contrast: .increased)
