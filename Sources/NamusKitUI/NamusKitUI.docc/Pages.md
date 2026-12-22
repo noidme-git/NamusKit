@@ -27,6 +27,7 @@ The pages' folder holds the shell and the pages, the pages by the template they 
 | `Pages/Security` | Pages that fill the lock template: the lock over the app |
 | `Pages/Sharing` | Pages that fill the share-code template: a person's code to scan, and a group's |
 | `Pages/Places` | Pages that fill the place-picker template: a place to send, or where one is, shared live |
+| `Pages/Frame` | Pages that fill the tabbed template: a store, with its items, categories and reviews |
 | `Pages/Fixtures` | The pages' sample data: a made-up shop, people, chats and calls, with invented names, places and numbers |
 
 `PageSamples.swift` lists the pages, each in its folder, and draws each in its gallery state, so the component
@@ -118,6 +119,10 @@ goes through checkout to the order's outcome. They hold to an honest shop:
 - The deals show each deal's phase from its real start, end and stock: the time to its start, with Notify Me, the
   time to its end, how many are really left, sold out or ended. Deal of the Day holds the biggest discounts, and a
   second shelf what comes next, the soonest first; nothing counts down that can't be had.
+- A store's page has who the store is on a card that folds away as a tab scrolls, with Follow, which turns to
+  Following and counts its followers; its items on shelves of its best sellers and its newest, then every item in
+  the template's columns; each aisle it sells in, with how many items, which opens that aisle's; and its reviews,
+  their count on their tab. A store with nothing yet says so on each tab.
 - Saved lists each show their covers, how many products they hold and whether they're shared. In a list, a product
   whose price dropped since it was saved shows the price it was saved at, with Move to Cart; the others' hearts take
   them out. A list is shared with friends chosen by name, those who see it already dimmed, and nothing written says

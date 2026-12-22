@@ -47,6 +47,7 @@ extension LogCoverageTests {
         case .wishlist: .writes(.gridTemplate)
         case .updates: .writes(.listTemplate)
         case .deals: .writes(.gridTemplate)
+        case .store: .writes(.tabbedTemplate)
         }
     }
 

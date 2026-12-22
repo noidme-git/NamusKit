@@ -15,7 +15,7 @@ extension AccessibilityCoverageTests {
              .orderDetail, .reviews, .matchList, .deleteAccount,
              .sellerChat, .matchChat, .mediaSend, .placePicker,
              .history, .returns, .productSearch, .landing, .home, .wishlist,
-             .updates, .deals:
+             .updates, .deals, .store:
             .element(TemplateFrameLook.frame)
         case .chatMedia:
             .element(MediaViewerLook.accessibility)
