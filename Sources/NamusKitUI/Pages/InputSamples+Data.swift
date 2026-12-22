@@ -32,7 +32,8 @@ extension InputSampleView {
         ]
     }()
 
-    /// Three monthly plans, the shortest chosen with its interest waived, and the longest not open to this purchase.
+    /// Three monthly plans, the shortest chosen with its interest waived, and the longest not open to this purchase,
+    /// for the app's reason.
     static let plans: [InstallmentPlan] = {
         let rupees = { (amount: Decimal) in Price(amount: amount, currencyCode: "INR") }
         return [
@@ -58,7 +59,8 @@ extension InputSampleView {
                 payment: rupees(680),
                 interest: rupees(660),
                 total: rupees(8_160),
-                isEligible: false
+                isEligible: false,
+                ineligibleReason: Text(verbatim: "Orders over ₹10,000")
             )
         ]
     }()

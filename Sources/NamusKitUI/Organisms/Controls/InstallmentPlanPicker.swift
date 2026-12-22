@@ -7,21 +7,22 @@ import SwiftUI
 /// The picker shows the app's ``InstallmentPlan``s as a ``ChoiceGroup``'s rows, one chosen at a time, as a radio
 /// button's: each named by its months, "6 months", or its payments, "4 payments", with "No interest" where its interest
 /// is waived; then what each payment is and how often, "₹1,300 a month"; then the interest it charges in all, with its
-/// yearly rate where the app gives one, and the total. A plan the person can't choose is dimmed, with "Not available
-/// for this purchase" under it. The kit works nothing out: every amount and rate is the app's, so what a person reads
-/// is what they will pay.
+/// yearly rate where the app gives one, and the total. A plan the person can't choose is dimmed, with the app's reason
+/// under it, such as "Orders over ₹3,000", or "Not available for this purchase" where the app gives none. The kit works
+/// nothing out: every amount and rate is the app's, so what a person reads is what they will pay.
 ///
 /// ```swift
 /// InstallmentPlanPicker("Pay in installments", plans: offer.plans, selection: $planID)
 /// ```
 ///
-/// - States: chosen or not; interest waived; not available for this purchase.
+/// - States: chosen or not; interest waived; not available for this purchase, with or without the app's reason.
 /// - Interactions: a tap on a plan chooses it.
 ///
 /// VoiceOver reads the plans as a group named by the title, and each plan as one button, its name, its badge, its
-/// payment, its interest and its total, selected while it's chosen and dimmed while it can't be chosen. The rows wrap
-/// at every text size and start at the leading edge, so they mirror in right-to-left languages. The space between a
-/// plan's lines comes from ``InstallmentPlanPickerTokens``; the group's look from ``ChoiceGroupTokens``.
+/// payment, its interest and its total, then why it can't be chosen, selected while it's chosen and dimmed while it
+/// can't be chosen. The rows wrap at every text size and start at the leading edge, so they mirror in right-to-left
+/// languages. The space between a plan's lines comes from ``InstallmentPlanPickerTokens``; the group's look from
+/// ``ChoiceGroupTokens``.
 ///
 /// It writes to the log under "ui.installment-plan-picker": at info the plan a person chooses, by how many payments it
 /// takes; at debug how many plans show as not to be chosen. Never an amount, a rate or an identifier. Its choice group
@@ -90,7 +91,7 @@ public struct InstallmentPlanPicker: View {
         ) { plan in
             InstallmentPlanRow(plan: plan)
         } disabledReason: { plan in
-            plan.isEligible ? nil : Text(InstallmentPlanPickerLook.ineligibleWords)
+            InstallmentPlanPickerLook.reason(for: plan)
         }
         .onAppear {
             InstallmentPlanPickerLook.ineligibleShown(in: plans, events: events)
