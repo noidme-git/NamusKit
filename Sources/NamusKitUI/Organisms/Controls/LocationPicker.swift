@@ -258,7 +258,7 @@ private struct LocationPickerLocate: View {
             switch LocationPickerLook.location(for: location.status) {
             case .locate:
                 Button {
-                    LocationPickerLook.locate(events: events, locate: location.locate)
+                    locate()
                 } label: {
                     Label {
                         location.actionTitle
@@ -269,7 +269,7 @@ private struct LocationPickerLocate: View {
                 .buttonStyle(.secondary)
                 .buttonLoading(location.isLocating)
                 .viewAccessibility(LocationPickerLook.locateAccessibility) { (_: LocationPickerLook.Action) in
-                    LocationPickerLook.locate(events: events, locate: location.locate)
+                    locate()
                 }
             case .turnedOff(let offersSettings):
                 VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
@@ -293,6 +293,11 @@ private struct LocationPickerLocate: View {
         .onChange(of: location.status, initial: true) { _, status in
             LocationPickerLook.locationShown(status, events: events)
         }
+    }
+
+    /// The locate button's one action, for a tap and for an activation alike: nothing while the app locates.
+    private func locate() {
+        LocationPickerLook.locate(isLocating: location.isLocating, events: events, locate: location.locate)
     }
 }
 

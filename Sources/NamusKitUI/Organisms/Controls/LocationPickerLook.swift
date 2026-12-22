@@ -4,7 +4,7 @@ import SwiftUI
 /// What a location picker offers for the person's current location, what VoiceOver and its actions run, what a choice,
 /// the locate button, Open Settings and a code's check do, and its words.
 ///
-/// Pure value code but ``choose(_:in:selection:events:)``, ``locate(events:locate:)``,
+/// Pure value code but ``choose(_:in:selection:events:)``, ``locate(isLocating:events:locate:)``,
 /// ``openSettings(events:openSettings:)``, ``locationShown(_:events:)`` and ``check(_:events:check:)``, which write to
 /// the log.
 enum LocationPickerLook {
@@ -70,8 +70,10 @@ enum LocationPickerLook {
         selection.wrappedValue = id
     }
 
-    /// What the locate button does: writes the tap, then runs the app's `locate`.
-    static func locate(events: LocationPickerEvents, locate: () -> Void) {
+    /// What the locate button does, however it's asked: writes the tap, then runs the app's `locate`. While the app
+    /// `isLocating` it does nothing, writes nothing and runs nothing, so a second locate never starts beside the first.
+    static func locate(isLocating: Bool, events: LocationPickerEvents, locate: () -> Void) {
+        guard !isLocating else { return }
         events.locateTapped()
         locate()
     }

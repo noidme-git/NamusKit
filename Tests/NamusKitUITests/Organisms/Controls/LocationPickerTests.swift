@@ -85,8 +85,9 @@ struct LocationPickerTests {
         let log = ComponentLog()
         let events = LocationPickerEvents(log: log.log)
         var located = 0
-        Look.locate(events: events) { located += 1 }
-        #expect(located == 1)
+        Look.locate(isLocating: false, events: events) { located += 1 }
+        Look.locate(isLocating: true, events: events) { located += 1 }
+        #expect(located == 1, "nothing runs while the app locates")
         Look.locationShown(.authorized, events: events)
         Look.locationShown(.denied, events: events)
         Look.locationShown(.restricted, events: events)
@@ -128,10 +129,18 @@ struct LocationPickerTests {
         #expect(!applied.contains(ChoiceGroupLook.accessibility(title: Text(verbatim: "Saved addresses"))))
     }
 
-    @Test("While the app locates, its button reads In progress and takes no taps")
-    func locating() {
-        let applied = AppliedAccessibilityReading.values(in: Self.picker(isLocating: true).frame(width: 360))
-        #expect(applied.contains(ButtonLoadingLook.accessibility(isLoading: true)))
+    /// The busy button took VoiceOver's double tap, Voice Control and Full Keyboard Access: they ran the app's locate a
+    /// second time and wrote a second tap.
+    @Test("While the app locates, its button reads In progress and takes no taps, however it's asked")
+    func locating() throws {
+        let log = ComponentLog()
+        var located = 0
+        let busy = DrawnAccessibility(Self.picker(isLocating: true, located: { located += 1 }, log: log))
+        #expect(busy.applied.contains(ButtonLoadingLook.accessibility(isLoading: true)))
+        try busy.activate { $0 == Look.locateAccessibility }
+        #expect(located == 0, "the app's locate runs once, from the tap that started it")
+        let own = log.sink.entries.filter { $0.category == LocationPickerEvents.category }.map(Written.init)
+        #expect(own.isEmpty, "no second tap written")
     }
 
     @Test("Turned off, Open Settings runs the app's way there and is written; the device's own no offers nothing")

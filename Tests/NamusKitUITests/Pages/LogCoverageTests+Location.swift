@@ -31,7 +31,7 @@ extension LogCoverageTests {
         let events = LocationPickerEvents(log: log)
         let selection = HeldValue<PostalAddress.ID?>(nil)
         LocationPickerLook.choose(appText, in: addresses, selection: selection.binding, events: events)
-        LocationPickerLook.locate(events: events) {}
+        LocationPickerLook.locate(isLocating: false, events: events) {}
         LocationPickerLook.openSettings(events: events) {}
         events.postalCodeChecked(.accepted)
         events.postalCodeChecked(.rejected)
