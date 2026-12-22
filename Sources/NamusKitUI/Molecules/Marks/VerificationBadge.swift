@@ -84,6 +84,10 @@ public struct VerificationBadge: View {
         ))
     }
 
+    /// The one look of a badge's symbol and words: the tag role's weight at the footnote size, in the quieter text
+    /// colour, which the symbol takes in all but its colour, the accent's.
+    static let look = TextLook(.tag, textStyle: .footnote, coloring: .secondary)
+
     /// What a tap does: writes it to `log`, then runs the app's explanation.
     func explain(log: Log) {
         VerificationBadgeEvents(log: log).explainTapped(kind)
@@ -134,7 +138,7 @@ extension VerificationKind {
     /// the phone's handset reaches past the symbol's left side and the identity's shield past its right, by about a
     /// point and a half at the default text size. A symbol isn't mirrored for right-to-left reading, so it passes the
     /// same side in both directions, the leading side in one and the trailing in the other. None for every other
-    /// kind, whose symbol stays inside and is drawn just as an icon of it draws, and none for the app's own symbol.
+    /// kind, whose symbol stays inside and is drawn just as the bare symbol draws, and none for the app's own symbol.
     func badgeSymbolOverhang(in direction: LayoutDirection) -> Edge.Set {
         switch self {
         case .phone: direction == .leftToRight ? .leading : .trailing
@@ -217,7 +221,7 @@ private struct VerificationBadgeMark: View {
             }
         }
         // One look for the seal and its words: the symbol takes the words' size and weight, in its own colour.
-        .textLook(TextLook(.tag, textStyle: .footnote, coloring: .secondary))
+        .textLook(VerificationBadge.look)
         .viewAccessibility(kind.badgeAccessibility)
     }
 }

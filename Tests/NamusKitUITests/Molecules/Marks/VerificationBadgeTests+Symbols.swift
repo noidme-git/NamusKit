@@ -2,9 +2,9 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// Where a badge's symbol is drawn against the badge's frame. A symbol can draw past the box its font gives it, as the
-/// phone kind's handset does at its left and the identity kind's shield at its right, so the badge keeps room at that
-/// side for those kinds alone, and draws every other kind's symbol just as an icon of it draws.
+/// Where a badge's symbol is drawn against the badge's frame and its words. A symbol can draw past the box its font
+/// gives it, as the phone's handset does at its left and the identity's shield at its right, so a badge with one of
+/// those symbols keeps room at that side, and draws every other symbol just as the bare symbol draws.
 extension VerificationBadgeTests {
     /// The phone kind's handset was drawn past the badge's frame by about a point and a half, alone or beside its
     /// words, in every language; the identity kind's shield was too, alone, and beside its words in right-to-left.
@@ -23,13 +23,14 @@ extension VerificationBadgeTests {
         }
     }
 
-    /// The room a symbol that draws past its box needs is its badge's, for that kind: the same room in the icon would
-    /// change every symbol the kit draws.
+    /// The room a symbol that draws past its box needs is the badge's, for that symbol: the same room in ``Icon``
+    /// would change every symbol the kit draws. The bare symbol is the reference, not an icon of it, so room added
+    /// inside the icon would show here too.
     @Test(
-        "Every other kind's badge without words draws its symbol just as an icon of it draws, with nothing added",
+        "Every other symbol's badge without words draws just as the bare symbol does, in the badge's look",
         arguments: ComponentDirection.directions
     )
-    func otherSymbolsDrawnAsIcons(direction: LayoutDirection) throws {
+    func otherSymbolsDrawnBare(direction: LayoutDirection) throws {
         let others: [VerificationKind] = [
             .photo, .email, .purchase, .seller,
             .custom(id: "background", title: Text(verbatim: "Background checked"), systemImage: "shield")
@@ -39,14 +40,25 @@ extension VerificationBadgeTests {
                 VerificationBadge(kind).environment(\.layoutDirection, direction),
                 textSize: .large
             )
-            // The badge's symbol: an icon in the accent, the size of its footnote words.
-            let icon = try ScriptDrawing.draw(
-                Icon(systemImage: kind.badgeSymbol, coloring: .accent)
-                    .textLook(TextLook(.tag, textStyle: .footnote, coloring: .secondary))
-                    .environment(\.layoutDirection, direction),
+            let bare = try ScriptDrawing.draw(
+                BareBadgeSymbol(kind: kind).environment(\.layoutDirection, direction),
                 textSize: .large
             )
-            #expect(!ScriptDrawing.differ(badge, icon), "\(kind), \(direction)")
+            #expect(!ScriptDrawing.differ(badge, bare), "\(kind), \(direction)")
         }
+    }
+}
+
+/// A badge's symbol as SwiftUI draws it with nothing around it: the bare image, in the badge's font and the accent's
+/// text colour.
+private struct BareBadgeSymbol: View {
+    let kind: VerificationKind
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        Image(systemName: kind.badgeSymbol)
+            .font(VerificationBadge.look.font(in: theme.typography))
+            .foregroundStyle(theme.palette[.accent].text)
     }
 }
