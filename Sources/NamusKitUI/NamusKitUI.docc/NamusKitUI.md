@@ -682,6 +682,7 @@ it's made of and what uses it.
 - ``InstallmentPlanPicker``
 - ``StoredBalanceRow``
 - ``ListingRow``
+- ``LocationPicker``
 - ``CategoryTile``
 - ``CollectionCard``
 

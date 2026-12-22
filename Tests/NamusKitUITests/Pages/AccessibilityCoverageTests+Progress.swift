@@ -320,6 +320,12 @@ extension AccessibilityCoverageTests {
         case .filterSheetPanes:
             // The rail first, each facet by its name and how many are chosen in it, the first open.
             .element(FilterSheetLook.railEntryAccessibility(title: Text(verbatim: "Brand"), chosenCount: 2))
+        case .locationPicker:
+            // Each section under its heading; the app's locate button.
+            .element(LocationPickerLook.locateAccessibility)
+        case .locationPickerTurnedOff:
+            // The location turned off: the permission screen's words, then Open Settings.
+            .element(LocationPickerLook.settingsAccessibility)
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

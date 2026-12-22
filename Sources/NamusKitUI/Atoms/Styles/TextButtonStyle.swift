@@ -32,6 +32,7 @@ import SwiftUI
 ///   ``GridTemplate``'s and ``ListTemplate``'s Try Again for more, in the row ``ConversationTemplate`` shares,
 ///   ``RailSplit``'s Try Again,
 ///   ``PromotionList``'s View terms,
+///   ``LocationPicker``'s Open Settings,
 ///   ``QuestionAnswerRow``'s See all, Answer and Report,
 ///   ``SheetTemplate``'s Close,
 ///   ``ShipmentTimeline``'s help,

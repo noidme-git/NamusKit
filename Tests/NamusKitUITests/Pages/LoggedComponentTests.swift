@@ -317,6 +317,9 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case railSplit
     /// ``ListingRow``: a person's add and opening of the provider, by the row's place.
     case listingRow
+    /// ``LocationPicker``: the address chosen, by its place, locate and Open Settings, the location turned off, and
+    /// each code's check, by whether the app accepted it.
+    case locationPicker
     /// ``ListTemplate``: its phase, a failure shown, pulls and requests for more, and how many rows it shows.
     case listTemplate
     /// ``GridTemplate``: its phase, a failure shown, pulls and requests for more, and how many columns it lays out.
@@ -523,6 +526,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .storedBalanceRow: StoredBalanceRowEvents.category
         case .railSplit: RailSplitEvents.category
         case .listingRow: ListingRowEvents.category
+        case .locationPicker: LocationPickerEvents.category
         case .listTemplate: ListTemplateEvents.category
         case .gridTemplate: GridTemplateEvents.category
         case .detailTemplate: DetailTemplateEvents.category

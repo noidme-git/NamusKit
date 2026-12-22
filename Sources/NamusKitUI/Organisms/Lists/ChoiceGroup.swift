@@ -47,7 +47,8 @@ import SwiftUI
 ///   app's accessory after it where it gives one and, under a chosen row, the app's content in a
 ///   ``ChoiceRowExpansion``; the rows between ``Separator``s on the card `surface(_:)`, under the title in a text
 ///   role, with a ``TextMarkRoom``.
-/// - Used by: ``FacetSection``, ``InstallmentPlanPicker``'s plans, ``ReportForm``'s reasons, and an app's payment,
+/// - Used by: ``FacetSection``, ``InstallmentPlanPicker``'s plans, ``ReportForm``'s reasons,
+///   ``LocationPicker``'s saved addresses, and an app's payment,
 ///   delivery slot, address and report pickers, and its returns and cancellations, a ``CartRow`` for each line.
 public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View, Expansion: View>: View {
     private let title: Text

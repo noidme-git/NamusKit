@@ -42,7 +42,8 @@ import SwiftUI
 /// - Made of: a text field drawn by `fieldSurface(isFocused:isInvalid:)`, a button in ``SecondaryButtonStyle``, a
 ///   spinner while it checks, the answer in ``CaptionLabelStyle`` with an ``Icon``, and the theme's warning haptic for
 ///   a refusal.
-/// - Used by: ``DeliveryCheck``'s field, and an app's payment, sign-up and checkout forms.
+/// - Used by: ``DeliveryCheck``'s field,
+///   ``LocationPicker``'s postal code, and an app's payment, sign-up and checkout forms.
 public struct CheckedField: View {
     /// What the app's check found for a value.
     public enum Outcome: Sendable {

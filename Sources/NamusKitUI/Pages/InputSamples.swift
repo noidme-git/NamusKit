@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The samples of the components people choose and adjust with: the quantity stepper, the range slider, the chip group,
 /// the filter token, the sort menu, a poll's options, suggestion chips, the hold-to-confirm button, the lists people
-/// choose from, a filter's sections, a form of preferences, a window of time, a plan to pay in installments and a
-/// stored balance put towards an order.
+/// choose from, a filter's sections, a form of preferences, a window of time, a plan to pay in installments, a
+/// stored balance put towards an order, and where something goes.
 enum InputSample: String, CaseIterable {
     case quantityStepper
     case quantityStepperAtMinimum
@@ -48,6 +48,8 @@ enum InputSample: String, CaseIterable {
     case storedBalanceRowUnavailable
     case variantPickerPrices
     case filterSheetPanes
+    case locationPicker
+    case locationPickerTurnedOff
 }
 
 /// One of the input samples, drawn with the theme above it.
@@ -252,6 +254,11 @@ struct InputSampleView: View {
                 .frame(width: Self.sectionWidth)
         case .filterSheetPanes:
             Self.filterSheetPanes
+        case .locationPicker:
+            Self.locationPicker(status: .authorized)
+        case .locationPickerTurnedOff:
+            // The person said no to their location: the section says where to turn it on.
+            Self.locationPicker(status: .denied)
         }
     }
 

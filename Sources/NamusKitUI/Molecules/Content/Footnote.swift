@@ -30,7 +30,8 @@ import SwiftUI
 ///
 /// - Made of: the line in a text role, a button in ``TextButtonStyle``, and the kit's sheet chrome with the explanation
 ///   and a "Done" button in ``TextButtonStyle``.
-/// - Used by: ``PermissionPrompt``, under its reasons, and an app's settings, permission and form screens, under a
+/// - Used by: ``PermissionPrompt``, under its reasons,
+///   ``LocationPicker``, where location is turned off, and an app's settings, permission and form screens, under a
 ///   control or a section.
 public struct Footnote: View {
     private let text: Text

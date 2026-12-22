@@ -52,7 +52,8 @@ import SwiftUI
 ///
 /// - Made of: ``Badge``s, the address's parts in text roles, and the kit's ellipsis button that opens a `Menu` to edit
 ///   or delete it and to run the app's ``MenuAction``s, on the theme's card surface.
-/// - Used by: an app's checkout, in a ``ChoiceGroup``, its saved addresses and its order details.
+/// - Used by: ``LocationPicker``'s saved addresses,
+///   an app's checkout, in a ``ChoiceGroup``, its saved addresses and its order details.
 public struct AddressCard: View {
     private let address: PostalAddress
     /// The address's lines, worked out once from the address, a value, rather than on each drawing.

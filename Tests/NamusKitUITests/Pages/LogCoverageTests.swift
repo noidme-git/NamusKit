@@ -350,6 +350,7 @@ extension LogCoverageTests {
         case .storedBalanceRow: driveStoredBalanceRow(log)
         case .railSplit: driveRailSplit(log)
         case .listingRow: driveListingRow(log)
+        case .locationPicker: driveLocationPicker(log)
         case .listTemplate: driveListTemplate(log)
         case .gridTemplate: driveGridTemplate(log)
         case .detailTemplate: driveDetailTemplate(log)
