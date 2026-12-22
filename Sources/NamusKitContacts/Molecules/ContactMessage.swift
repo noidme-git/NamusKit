@@ -150,7 +150,7 @@ struct MessageContent: Sendable, Hashable {
         let sendDate = try fields.date(Field.sendDate.rawValue)
         guard sendDate >= date else { throw .malformedMessage }
         // Invite.decode refuses one that's too long, so a long one is dropped like any other that doesn't parse.
-        let invite = fields.unlimitedData(Field.invite.rawValue).flatMap { try? Invite.decode($0) }
+        let invite = try fields.data(Field.invite.rawValue).flatMap { try? Invite.decode($0) }
         return MessageContent(
             kind: kind,
             requestID: try fields.uuid(Field.requestID.rawValue),
@@ -158,13 +158,13 @@ struct MessageContent: Sendable, Hashable {
             date: date,
             sendDate: sendDate,
             profile: Profile(
-                name: try fields.optionalText(
+                name: try fields.string(
                     Field.name.rawValue,
-                    maximumLength: NameCleaning.maximumReceivedByteCount
+                    maximumByteCount: NameCleaning.maximumReceivedByteCount
                 ),
-                checkedAppData: try fields.optionalData(
+                checkedAppData: try fields.data(
                     Field.appData.rawValue,
-                    maximumLength: Profile.maximumAppDataLength
+                    maximumByteCount: Profile.maximumAppDataLength
                 )
             ),
             invite: kind == .request ? invite : nil
