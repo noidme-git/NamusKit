@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitCoreTesting
 import Synchronization
 import Testing
 import UserNotifications
@@ -256,7 +257,7 @@ struct LogCoverageTests {
             }
         ])
         let response = Task { await scheduler.chooseAction("reply", on: "message-2", text: "Lunch at one?") }
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(25))
         #expect(await response.value)
 

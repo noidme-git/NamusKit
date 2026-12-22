@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCoreTesting
 import Security
 import Testing
 @testable import NamusKitCore
@@ -68,8 +69,7 @@ struct LogCoverageTests {
             log: log
         )
         let running = Task { await wipe.run() }
-        var sleeps = clock.sleeps.makeAsyncIterator()
-        _ = await sleeps.next()
+        await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(2))
         _ = await running.value
         await held.open()

@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitNotifications
 
@@ -62,7 +63,7 @@ struct NotificationHandlerTests {
 
         var starts = started.makeAsyncIterator()
         _ = await starts.next()
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         #expect(!responded.isSet)
         finishing.yield()
 
@@ -82,7 +83,7 @@ struct NotificationHandlerTests {
         ])
 
         let response = Task { await scheduler.open("m1") }
-        await clock.waitForSleepers(1)
+        await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(25))
 
         #expect(await response.value)

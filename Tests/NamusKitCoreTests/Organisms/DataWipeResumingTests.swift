@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitCore
 
@@ -28,8 +29,7 @@ struct DataWipeResumingTests: DataWipeTesting {
         ], journal: journal, clock: clock)
         try files.save(Data("before".utf8), to: "before.txt")
         let erasing = Task { await wipe.run() }
-        var sleeps = clock.sleeps.makeAsyncIterator()
-        _ = await sleeps.next()
+        await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(4))
         let first = await erasing.value
         #expect(first.succeeded == ["files", "keys"])
