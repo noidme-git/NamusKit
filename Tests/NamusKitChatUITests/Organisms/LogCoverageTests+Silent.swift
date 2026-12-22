@@ -58,6 +58,12 @@ enum LogCoverage {
         "ConversationService": "A seam: its implementations log what they do; the model logs every call's outcome.",
         "PeopleDirectory": "A seam the app implements over its own data: a snapshot read for each message shown.",
         "MediaDirectory": "A seam the app implements over its own data: a snapshot read for each attachment shown.",
+        "ConversationRecord": """
+            A value the service hands over: the model logs a conversation only by its identifier, redacted.
+            """,
+        "MessageRecord": """
+            A value whose words and files are personal: the model logs a message only by its key, redacted.
+            """,
         "AuthorSummary": "A value whose name is personal: the model logs a person only by their identifier, redacted.",
         "AttachmentItem": """
             A value whose reference and file name are personal: the model logs how many a message carries.
