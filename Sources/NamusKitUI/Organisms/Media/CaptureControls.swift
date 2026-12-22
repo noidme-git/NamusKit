@@ -17,7 +17,7 @@ import SwiftUI
 ///     onVideoStart: { camera.startRecording() },
 ///     onVideoStop: { camera.stopRecording() },
 ///     onFlip: { camera.flip() },
-///     onOpenRecent: { open(camera.recentCaptures[$0]) },
+///     onOpenRecent: { id in open(camera.capture(id)) },
 ///     onClose: { dismiss() },
 ///     preview: { CameraPreview(session: camera.session) }
 /// )
@@ -28,17 +28,18 @@ import SwiftUI
 /// its ring. Close sits at the top's leading edge and the flash at its trailing edge, each on the theme's surface for
 /// controls over media; while a video records, the time since the app's `recordingStartedAt` shows between them. The
 /// flash shows its mode by its symbol, and a tap moves it on: off, on, automatic, off again. Over the shutter, the
-/// last captures scroll sideways, each opening through `onOpenRecent`; flip sits at the shutter's trailing side, and
+/// last captures scroll sideways, each opening through `onOpenRecent` with its identifier, so a capture that lands or
+/// goes between the drawing and the tap never opens another; flip sits at the shutter's trailing side, and
 /// the shutter stays in the middle. A part the app doesn't give, its flash, flip, close or captures, isn't drawn.
 /// Every part starts from the edge it belongs to, so the controls mirror in right-to-left languages.
 ///
 /// - States: idle; recording, with the time and the ring; the flash off, on or automatic; with or without captures.
 /// - Interactions: take a photo, record a video, close, move the flash on, flip the camera, open a capture.
 ///
-/// VoiceOver reads each part as itself, in the order they're laid out: Close, Flash with its mode as the value ("Off",
-/// "On", "Auto"), the time recorded, read when VoiceOver reaches it and never each second, the captures, each as a
-/// photo or a video with its place among them, the shutter, "Take photo", with "Record video" among its actions, and
-/// Flip. Voice Control answers to each by the same words.
+/// VoiceOver reads each part as itself, in the order they're laid out: Close, the time recorded while a video records,
+/// read when VoiceOver reaches it and never each second, Flash with its mode as the value ("Off", "On", "Auto"), the
+/// captures, each as a photo or a video with its place among them, the shutter, "Take photo", with "Record video"
+/// among its actions, and Flip. Voice Control answers to each by the same words.
 ///
 /// It writes to the log under "ui.capture-controls": at notice as it shows and as it goes; at info each tap on close,
 /// the flash, with the mode it chose, flip, and each capture opened, by its place. Never a capture or what the camera
@@ -60,7 +61,7 @@ public struct CaptureControls<Preview: View>: View {
     private let onVideoStart: () -> Void
     private let onVideoStop: () -> Void
     private let onFlip: (() -> Void)?
-    private let onOpenRecent: ((Int) -> Void)?
+    private let onOpenRecent: ((GalleryItem.ID) -> Void)?
     private let onClose: (() -> Void)?
     private let preview: Preview
 
@@ -79,7 +80,7 @@ public struct CaptureControls<Preview: View>: View {
     ///   - onVideoStart: What a hold on the shutter, or its named action, does: start a video.
     ///   - onVideoStop: What lifting the finger, or activating the shutter while it records, does: stop the video.
     ///   - onFlip: What flip does: change between the front and back cameras; nil, the default, shows no flip button.
-    ///   - onOpenRecent: What a tap on a capture does, given its place in `recent`; nil, the default, shows none.
+    ///   - onOpenRecent: What a tap on a capture does, given its identifier in `recent`; nil, the default, shows none.
     ///   - onClose: What close does, such as dismissing the camera; nil, the default, shows no close button.
     ///   - preview: The app's camera preview, which fills the space behind the controls.
     public init(
@@ -92,7 +93,7 @@ public struct CaptureControls<Preview: View>: View {
         onVideoStart: @escaping () -> Void,
         onVideoStop: @escaping () -> Void,
         onFlip: (() -> Void)? = nil,
-        onOpenRecent: ((Int) -> Void)? = nil,
+        onOpenRecent: ((GalleryItem.ID) -> Void)? = nil,
         onClose: (() -> Void)? = nil,
         @ViewBuilder preview: () -> Preview
     ) {
@@ -172,10 +173,11 @@ public struct CaptureControls<Preview: View>: View {
     }
 
     /// The last captures, scrolling sideways from the leading edge.
-    private func captures(open: @escaping (Int) -> Void, events: CaptureControlsEvents) -> some View {
+    private func captures(open: @escaping (GalleryItem.ID) -> Void, events: CaptureControlsEvents) -> some View {
         let metrics = ThumbnailStripMetrics(theme.components.thumbnailStrip, in: theme)
+        let recent = recent
         return ThumbnailRow(items: recent, selection: nil, side: metrics.side, spacing: metrics.spacing) { index in
-            CaptureControlsLook.openRecent(index, events: events, onOpenRecent: open)
+            CaptureControlsLook.openRecent(index, in: recent, events: events, onOpenRecent: open)
         }
     }
 

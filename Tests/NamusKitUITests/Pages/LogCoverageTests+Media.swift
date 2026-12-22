@@ -296,7 +296,7 @@ extension LogCoverageTests {
         CaptureControlsLook.cycleFlash(flash.binding, events: events)
         CaptureControlsLook.close(events: events) {}
         CaptureControlsLook.flip(events: events) {}
-        CaptureControlsLook.openRecent(0, events: events) { _ in }
+        CaptureControlsLook.openRecent(0, in: items, events: events) { _ in }
         return [
             Written(.notice, "shown"),
             Written(.notice, "dismissed"),

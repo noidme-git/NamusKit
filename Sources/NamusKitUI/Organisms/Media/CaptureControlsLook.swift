@@ -47,10 +47,18 @@ enum CaptureControlsLook {
         onFlip()
     }
 
-    /// What a tap on the capture at `index` does: writes its place to `events`, then runs the app's `onOpenRecent`.
-    static func openRecent(_ index: Int, events: CaptureControlsEvents, onOpenRecent: (Int) -> Void) {
+    /// What a tap on the capture at `index` of `recent` does: writes its place to `events`, then runs the app's
+    /// `onOpenRecent` with its identifier, so the app opens the capture tapped whatever its list holds by then.
+    /// Nothing where `index` is outside `recent`.
+    static func openRecent(
+        _ index: Int,
+        in recent: [GalleryItem],
+        events: CaptureControlsEvents,
+        onOpenRecent: (GalleryItem.ID) -> Void
+    ) {
+        guard recent.indices.contains(index) else { return }
         events.recentOpened(index: index)
-        onOpenRecent(index)
+        onOpenRecent(recent[index].id)
     }
 
     /// "Flash": VoiceOver's name for the flash button, which shows only its symbol.

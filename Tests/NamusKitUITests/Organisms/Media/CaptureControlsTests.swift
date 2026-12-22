@@ -68,11 +68,23 @@ struct CaptureControlsTests {
         var runs: [String] = []
         Look.close(events: events) { runs.append("close") }
         Look.flip(events: events) { runs.append("flip") }
-        Look.openRecent(2, events: events) { runs.append("recent \($0)") }
-        #expect(runs == ["close", "flip", "recent 2"])
+        Look.openRecent(2, in: Self.recent, events: events) { runs.append("recent \($0)") }
+        #expect(runs == ["close", "flip", "recent capture-2"])
         #expect(log.written == [
             Written(.info, "closeTapped"), Written(.info, "flipTapped"), Written(.info, "recentOpened index=2")
         ])
+    }
+
+    /// A position handed to the app opened the wrong capture, or none, once a new one landed at the front.
+    @Test("A capture opens by its identifier, never its place, and a tap past the captures opens nothing")
+    func recentOpensByIdentifier() {
+        let log = ComponentLog()
+        let events = CaptureControlsEvents(log: log.log)
+        var opened: [GalleryItem.ID] = []
+        Look.openRecent(0, in: Self.recent, events: events) { opened.append($0) }
+        Look.openRecent(Self.recent.count, in: Self.recent, events: events) { opened.append($0) }
+        #expect(opened == ["capture-0"])
+        #expect(log.written == [Written(.info, "recentOpened index=0")], "its place, never its identifier")
     }
 
     @Test("It writes that it shows, and that it's gone")
