@@ -178,4 +178,66 @@ struct MessengerSendingTests {
 
         #expect(await alice.outbox.state(of: stranded.id.rawValue, to: ana.fingerprint.hexEncodedString()) == .queued)
     }
+
+    // MARK: Participants taken out
+
+    @Test func deletingForEveryoneTakesOutTheCopyQueuedForSomeoneTakenOutSince() async throws {
+        // Not following the store, so only the deletion itself can take the copy out.
+        let alice = try await Person.make(followsOutbox: false)
+        let ana = Identity().publicIdentity
+        let cat = Identity().publicIdentity
+        var group = Conversation(group: "team", participants: [ana, cat])
+        try await alice.store.save(group)
+        let message = try await alice.messenger.send(Message.Body(text: "Not for Cat any more"), in: group.id)
+        group.participants = [ana]
+        try await alice.store.save(group)
+
+        try await alice.messenger.delete(message.id)
+
+        #expect(await alice.outbox.state(of: message.id.rawValue, to: cat.destination) == nil)
+        #expect(await alice.outbox.state(of: message.id.rawValue, to: ana.destination) == nil)
+    }
+
+    @Test func someoneTakenOutOfAGroupNoLongerHoldsItsMessagesBack() async throws {
+        let alice = try await Person.make()
+        let ana = Identity().publicIdentity
+        let cat = Identity().publicIdentity
+        var group = Conversation(group: "team", participants: [ana, cat])
+        try await alice.store.save(group)
+        let message = try await alice.messenger.send(Message.Body(text: "Hi"), in: group.id)
+        await alice.messenger.apply(.delivered, to: message.id, for: ana.destination)
+        var updates = await alice.store.updates(in: group.id).makeAsyncIterator()
+
+        group.participants = [ana]
+        try await alice.store.save(group)
+
+        #expect(try await updates.expectNext() == .conversationSaved(group))
+        guard case .messagesSaved(let saved, _) = try await updates.expectNext() else {
+            Issue.record("Expected the message without Cat")
+            return
+        }
+        #expect(saved.map(\.deliveryStates) == [[ana.fingerprint: .delivered]])
+        #expect(saved.first?.deliveryState == .delivered)
+        #expect(await alice.outbox.state(of: message.id.rawValue, to: cat.destination) == nil)
+    }
+
+    @Test func aFailureForSomeoneTakenOutWhileTheMessengerWasStoppedClearsAtStart() async throws {
+        let alice = try await Person.make(followsOutbox: false)
+        let ana = Identity().publicIdentity
+        let cat = Identity().publicIdentity
+        var group = Conversation(group: "team", participants: [ana, cat])
+        try await alice.store.save(group)
+        let message = try await alice.messenger.send(Message.Body(text: "Hi"), in: group.id)
+        await alice.messenger.apply(.delivered, to: message.id, for: ana.destination)
+        await alice.outbox.cancel(message.id.rawValue, to: cat.destination)
+        await alice.messenger.apply(.failed(.expired), to: message.id, for: cat.destination)
+        group.participants = [ana]
+        try await alice.store.save(group)
+
+        await alice.messenger.start()
+
+        let stored = try await alice.store.loadMessage(message.id)
+        #expect(stored?.deliveryStates == [ana.fingerprint: .delivered])
+        #expect(stored?.deliveryState == .delivered)
+    }
 }

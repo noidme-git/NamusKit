@@ -133,9 +133,8 @@ extension Messenger {
             let deleted = try await updateOwnMessage(id) { message in
                 message.markDeleted()
             }
-            for participant in conversation.participants {
-                await outbox.cancel(id.rawValue, to: participant.destination)
-            }
+            // By the message's own record of whom it went to: someone taken out since has a copy waiting too.
+            await cancelUndelivered(deleted)
             for item in items {
                 await outbox.add(item)
             }

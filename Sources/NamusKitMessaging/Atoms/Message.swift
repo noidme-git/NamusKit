@@ -115,7 +115,8 @@ public struct Message: Sendable, Hashable, Identifiable {
     /// incoming message.
     ///
     /// Each participant's state only moves forward once a receipt counts: repeated, late and out-of-order receipts and
-    /// outbox updates are merged so that a delivered or read message never goes back.
+    /// outbox updates are merged so that a delivered or read message never goes back. Someone taken out of a group
+    /// before the message reached everyone leaves it: a ``Messenger`` drops their state, and their copy.
     public var deliveryStates: [Fingerprint: DeliveryState]
 
     /// For an incoming message, whether this device's person has read it. True for an outgoing message.

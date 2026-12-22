@@ -18,7 +18,8 @@ import NamusKitSync
 ///   and drops copies that arrive twice. It answers what arrived with a delivery receipt, and
 ///   ``markRead(in:through:)`` sends read receipts as the ``ReceiptPolicy`` allows.
 /// - **Receipts.** Receipts count only from the participants a message went to, and are merged with the outbox's
-///   updates so that repeated, late and out-of-order ones never take a message back.
+///   updates so that repeated, late and out-of-order ones never take a message back. Someone taken out of a group
+///   stops counting for the messages that haven't reached everyone: their copies leave the outbox.
 ///
 /// ```swift
 /// let messenger = Messenger(identity: identity, store: store, outbox: outbox, log: log) { sender in
@@ -130,8 +131,9 @@ public actor Messenger {
     // MARK: Running
 
     /// Starts following the outbox, so each participant's delivery state follows it, and the store, so events held
-    /// for a group are taken in once its conversation is saved; and hands the outbox again any message the last run
-    /// stored but didn't get to add to it. Calling it again does nothing.
+    /// for a group are taken in once its conversation is saved, and someone taken out of a group no longer holds back
+    /// the messages that haven't reached everyone; and hands the outbox again any message the last run stored but
+    /// didn't get to add to it. Calling it again does nothing.
     public func start() async {
         guard !isStarted else {
             log.debug("Following the outbox already: the start does nothing")
@@ -156,7 +158,9 @@ public actor Messenger {
             Task { [weak self] in
                 for await change in changes {
                     guard let self else { return }
+                    // Only a group's participants change: someone may have been taken out, or added.
                     if case .conversationSaved(let conversation) = change, let group = conversation.group {
+                        await self.forgetTakenOut(of: conversation)
                         await self.releaseHeldEvents(for: group)
                     }
                 }
