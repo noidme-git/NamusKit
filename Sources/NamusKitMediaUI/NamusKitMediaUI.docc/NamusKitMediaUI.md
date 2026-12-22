@@ -56,8 +56,8 @@ ForEach(GalleryGrouping(by: .month).sections(of: items, now: .now)) { section in
 }
 ```
 
-Open a tapped item in a ``MediaViewerModel``, with the app's ``MediaService``, and tell it the network as it changes,
-so its ``DownloadPolicy`` can download what shows without being asked:
+Open a tapped item in a ``MediaViewerModel``, with the app's ``MediaService``, and tell it the cost of each path the
+app's network monitor reports, so its ``DownloadPolicy`` can download what shows without being asked:
 
 ```swift
 let viewer = MediaViewerModel(items: items, showing: tapped.id, service: media, log: log)

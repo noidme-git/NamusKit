@@ -30,15 +30,16 @@ await network.apply()
 
 Give the route to the clients that send requests and open sockets. While the switch is on, they go through Tor; until
 Tor is ready, each waits, and while Tor can't carry them, they fail with `APIError.routeUnavailable` (a socket with
-`RealtimeError.routeUnavailable`) rather than go directly:
+`RealtimeError.routeUnavailable`) rather than go directly. A socket already open when the switch changes closes as
+``PrivateNetwork/apply()`` runs, before Tor starts or stops, and its connection opens it again on the new route:
 
 ```swift
 let api = APIClient(baseURL: baseURL, route: network.route, log: log)
 let sockets = URLSessionWebSocketConnector(route: network.route, log: log)
 ```
 
-To compose the routes yourself, put a ``TorRoute`` on the private side of a `SwitchableRoute`, and start and stop
-the client yourself:
+To compose the routes yourself, put a ``TorRoute`` on the private side of a `SwitchableRoute`, and after every change
+of the switch call the route's `apply()`, then start or stop the client yourself:
 
 ```swift
 let route = SwitchableRoute(

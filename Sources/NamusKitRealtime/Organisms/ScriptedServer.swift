@@ -21,11 +21,16 @@ import Synchronization
 ///     #expect(socket.sentMessages == [.text("hello")])
 /// }
 /// ```
+///
+/// ``changeNetworkRoute()`` plays a change of network route, as a switchable route signals when a private switch is
+/// turned on.
 public final class ScriptedServer: WebSocketConnector {
     private struct State {
         var sockets: [ScriptedSocket] = []
         var unclaimed: [ScriptedSocket] = []
         var claims: [CompletionSlot<ScriptedSocket>] = []
+        var routeWatchers: [UInt64: AsyncStream<Void>.Continuation] = [:]
+        var lastRouteWatcherID: UInt64 = 0
     }
 
     private let state = Mutex(State())
@@ -76,5 +81,29 @@ public final class ScriptedServer: WebSocketConnector {
         }
         try await socket.waitForHandshake()
         return socket
+    }
+
+    /// Signals a change of network route to every connection using the server, as a switchable route does when its
+    /// switch changes.
+    public func changeNetworkRoute() {
+        state.withLock { state in
+            for watcher in state.routeWatchers.values {
+                watcher.yield()
+            }
+        }
+    }
+
+    /// The changes of network route the test plays with ``changeNetworkRoute()``, from now on.
+    public func networkRouteChanges() -> AsyncStream<Void> {
+        let (stream, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        let id = state.withLock { state in
+            state.lastRouteWatcherID += 1
+            state.routeWatchers[state.lastRouteWatcherID] = continuation
+            return state.lastRouteWatcherID
+        }
+        continuation.onTermination = { [weak self] _ in
+            self?.state.withLock { _ = $0.routeWatchers.removeValue(forKey: id) }
+        }
+        return stream
     }
 }

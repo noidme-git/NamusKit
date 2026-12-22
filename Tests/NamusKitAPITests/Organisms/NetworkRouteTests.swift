@@ -58,6 +58,109 @@ struct NetworkRouteTests {
         #expect(error?.kind == .routeUnavailable)
         #expect(direct.asked.value == 0)
     }
+
+    // MARK: Changes of route
+
+    /// How many changes a switchable route over `isPrivate` signals while `body` runs. The route goes when `body`
+    /// returns, which ends its stream of changes, so every change it signalled is counted.
+    func changesSignalled(by isPrivate: Flag, _ body: (SwitchableRoute) async throws -> Void) async throws -> Int {
+        let changes: AsyncStream<Void>
+        do {
+            let route = SwitchableRoute(
+                direct: FakeRoute(URLSession(configuration: .ephemeral)),
+                private: FakePrivateRoute(URLSession(configuration: .ephemeral)),
+                isPrivate: { isPrivate.value }
+            )
+            changes = route.changes()
+            try await body(route)
+        }
+        return await changes.reduce(0) { count, _ in count + 1 }
+    }
+
+    @Test func turningTheSwitchOnAfterADirectSessionSignalsAChange() async throws {
+        let isPrivate = Flag(false)
+        let count = try await changesSignalled(by: isPrivate) { route in
+            _ = try await route.session(for: request)
+            isPrivate.set(true)
+            #expect(await route.apply())
+        }
+        #expect(count == 1)
+    }
+
+    @Test func turningTheSwitchOffAfterAPrivateSessionSignalsAChange() async throws {
+        let isPrivate = Flag(true)
+        let count = try await changesSignalled(by: isPrivate) { route in
+            _ = try await route.session(for: request)
+            isPrivate.set(false)
+            #expect(await route.apply() == false)
+        }
+        #expect(count == 1)
+    }
+
+    @Test func applyingTheSwitchAsTheSessionsTookItSignalsNothing() async throws {
+        let count = try await changesSignalled(by: Flag(false)) { route in
+            _ = try await route.session(for: request)
+            await route.apply()
+            await route.apply()
+        }
+        #expect(count == 0)
+    }
+
+    @Test func applyingTheSwitchBeforeAnySessionSignalsNothing() async throws {
+        let isPrivate = Flag(false)
+        let count = try await changesSignalled(by: isPrivate) { route in
+            await route.apply()
+            isPrivate.set(true)
+            await route.apply()
+        }
+        #expect(count == 0)
+    }
+
+    @Test func aChangeIsSignalledOnceUntilASessionTakesTheOtherRouteAgain() async throws {
+        let isPrivate = Flag(false)
+        var changes: AsyncStream<Void>.Iterator
+        do {
+            let route = SwitchableRoute(
+                direct: FakeRoute(URLSession(configuration: .ephemeral)),
+                private: FakePrivateRoute(URLSession(configuration: .ephemeral)),
+                isPrivate: { isPrivate.value }
+            )
+            changes = route.changes().makeAsyncIterator()
+            _ = try await route.session(for: request)
+            isPrivate.set(true)
+            await route.apply()
+            #expect(await changes.next() != nil)
+
+            await route.apply()
+            _ = try await route.session(for: request)
+            await route.apply()
+        }
+        #expect(await changes.next() == nil)
+    }
+
+    @Test func aSessionWhoseSwitchWasReadBeforeAnApplyReadsItAgain() async throws {
+        let direct = URLSession(configuration: .ephemeral)
+        let hidden = URLSession(configuration: .ephemeral)
+        let isPrivate = Flag(false)
+        let reads = Recorder<Bool>()
+        let slowFirstRead = Gate()
+        let route = SwitchableRoute(direct: FakeRoute(direct), private: FakePrivateRoute(hidden)) {
+            let value = isPrivate.value
+            reads.append(value)
+            if reads.all.count == 1 {
+                try? await slowFirstRead.wait()
+            }
+            return value
+        }
+        let session = Task { try await route.session(for: request) }
+        await reads.waitForCount(1)
+        isPrivate.set(true)
+        await route.apply()
+        slowFirstRead.open()
+
+        #expect(try await session.value === hidden)
+        #expect(reads.all == [false, true, true])
+    }
 }
 
 struct RedirectGuardTests {
@@ -108,6 +211,28 @@ struct RedirectGuardTests {
         for (field, value) in Self.contentFields {
             #expect(followed.value(forHTTPHeaderField: field) == value)
         }
+    }
+
+    @Test func aRedirectThatWouldTakeTheBodyToAnotherOriginIsntFollowed() throws {
+        let source = URL(string: "https://api.example.com/v1/token")
+        var withBody = URLRequest(url: try #require(URL(string: "https://elsewhere.example/token")))
+        withBody.httpMethod = "POST"
+        withBody.httpBody = Data("refresh_token=s3cr3t".utf8)
+        #expect(RedirectGuard.redirect(withBody, from: source) == nil)
+
+        var withStream = withBody
+        withStream.httpBody = nil
+        withStream.httpBodyStream = InputStream(data: Data("refresh_token=s3cr3t".utf8))
+        #expect(RedirectGuard.redirect(withStream, from: source) == nil)
+    }
+
+    @Test func aRedirectWithinTheOriginKeepsTheBody() throws {
+        var request = URLRequest(url: try #require(URL(string: "https://api.example.com/v2/token")))
+        request.httpMethod = "POST"
+        request.httpBody = Data("refresh_token=s3cr3t".utf8)
+        let source = URL(string: "https://api.example.com/v1/token")
+        let followed = try #require(RedirectGuard.redirect(request, from: source))
+        #expect(followed.httpBody == request.httpBody)
     }
 
     @Test func aRedirectFromHTTPSToHTTPIsntFollowed() throws {

@@ -5,7 +5,9 @@ import Synchronization
 /// The path requests take between this device and the server: the `URLSession` that carries them.
 ///
 /// The client asks its route for a session for every attempt, just before the attempt is sent, so a change in the
-/// route (a private network becoming ready, or the user turning it on) applies to the very next attempt.
+/// route (a private network becoming ready, or the user turning it on) applies to the very next attempt. A socket
+/// asks once, as it opens, so a route that can change signals each change on ``changes()``, and the sockets that
+/// follow it open again on the route as it is then.
 public protocol NetworkRoute: Sendable {
     /// The session to send `request` on.
     ///
@@ -13,6 +15,22 @@ public protocol NetworkRoute: Sendable {
     /// - Throws: ``APIError/routeUnavailable`` when the route can't carry requests now, or ``APIError/cancelled``
     ///   when the waiting task is cancelled.
     func session(for request: URLRequest) async throws(APIError) -> URLSession
+
+    /// A signal each time traffic already under way must leave the way it took, such as a socket opened directly
+    /// once a private switch is on: whoever keeps a connection open on the route closes it, and opens it again on a
+    /// session asked for after the signal.
+    ///
+    /// Each call makes a new stream, which gets the changes from then on, one signal for any number of changes
+    /// signalled while its reader was busy, and ends when the route goes. A route that wraps another passes the
+    /// other's changes on. A route that always takes the same way keeps the default, a stream that ends at once.
+    func changes() -> AsyncStream<Void>
+}
+
+extension NetworkRoute {
+    /// No changes: a stream that ends at once, for a route that always takes the same way.
+    public func changes() -> AsyncStream<Void> {
+        AsyncStream { $0.finish() }
+    }
 }
 
 /// A route that hides the device's network address from the servers it reaches, as a route through Tor does.
@@ -65,12 +83,16 @@ public final class DirectRoute: NetworkRoute {
 ///
 /// The switch is read for every attempt. While it's on, requests go only through the private route: when that route
 /// isn't ready, they fail with ``APIError/routeUnavailable`` and never fall back to the direct one.
+///
+/// A socket reads the switch once, as it opens, so call ``apply()`` after every change of the switch: when a session
+/// went out on the route the switch no longer picks, it signals a change on ``changes()``, and the sockets that follow
+/// it close and open again on the route the switch picks. `PrivateNetwork`, in NamusKitTor, does both for a Tor route.
 public struct SwitchableRoute: NetworkRoute {
     private let directRoute: any NetworkRoute
     private let privateRoute: any PrivateRoute
     private let isPrivate: @Sendable () async -> Bool
-    /// Whether the last attempt took the private route, shared by the route's copies; `nil` before the first.
-    private let lastChoice = LastChoice()
+    /// The routes sessions took and the streams of changes, shared by the route's copies.
+    private let choices = SwitchableRouteChoices()
     private let log: Log
 
     /// Creates a route that follows a switch.
@@ -97,10 +119,13 @@ public struct SwitchableRoute: NetworkRoute {
 
     /// The private route's session while the switch is on, the direct route's while it's off.
     ///
+    /// A switch read before an ``apply()`` that ends while it's read is read again, so no session takes a route the
+    /// switch had left by the time the change was signalled.
+    ///
     /// - Parameter request: The request about to be sent.
     public func session(for request: URLRequest) async throws(APIError) -> URLSession {
-        let isPrivate = await isPrivate()
-        if lastChoice.exchange(isPrivate) != isPrivate {
+        let (isPrivate, isNewRoute) = await takeRoute()
+        if isNewRoute {
             log.notice("Requests take the \(public: isPrivate ? "private" : "direct") route")
         }
         guard isPrivate else {
@@ -114,17 +139,102 @@ public struct SwitchableRoute: NetworkRoute {
         }
     }
 
-    /// The route the last attempt took, kept for every copy of the route.
-    private final class LastChoice: Sendable {
-        private let isPrivate = Mutex<Bool?>(nil)
+    /// Reads the switch and, when a session went out on the route it no longer picks, signals a change on
+    /// ``changes()``. Call it after every change of the switch.
+    ///
+    /// - Returns: Whether the switch is on, as read.
+    @discardableResult
+    public func apply() async -> Bool {
+        let isPrivate = await isPrivate()
+        if choices.apply(isPrivate) {
+            log.notice("The switch changed: sockets leave the \(public: isPrivate ? "direct" : "private") route")
+        }
+        return isPrivate
+    }
 
-        /// Keeps `isPrivate` and gives back what was kept before.
-        func exchange(_ isPrivate: Bool) -> Bool? {
-            self.isPrivate.withLock { kept in
-                defer { kept = isPrivate }
-                return kept
+    /// Reads the switch for a session, and records the route it takes: whether it's the private one, and whether
+    /// the last session took the other.
+    private func takeRoute() async -> (isPrivate: Bool, isNewRoute: Bool) {
+        while true {
+            let appliedCount = choices.appliedCount
+            let isPrivate = await isPrivate()
+            if let isNewRoute = choices.take(isPrivate, ifAppliedCountIs: appliedCount) {
+                return (isPrivate, isNewRoute)
             }
         }
+    }
+
+    /// A signal each time ``apply()`` finds a session on the route the switch no longer picks; the stream ends when
+    /// the route's last copy goes.
+    public func changes() -> AsyncStream<Void> {
+        choices.makeStream()
+    }
+}
+
+/// The routes a ``SwitchableRoute``'s sessions took since the last change, and the streams that hear of the next,
+/// kept for every copy of the route.
+private final class SwitchableRouteChoices: Sendable {
+    private struct State {
+        /// Whether the last session took the private route; `nil` before the first.
+        var last: Bool?
+        /// The routes sessions took since the last change was signalled, `true` for the private one: a socket may
+        /// still be open on each.
+        var taken: Set<Bool> = []
+        /// How many times the switch was applied, so a session can tell that its reading may be out of date.
+        var appliedCount: UInt64 = 0
+        var watchers: [UInt64: AsyncStream<Void>.Continuation] = [:]
+        var lastWatcherID: UInt64 = 0
+    }
+
+    private let state = Mutex(State())
+
+    deinit {
+        for watcher in state.withLock({ Array($0.watchers.values) }) {
+            watcher.finish()
+        }
+    }
+
+    var appliedCount: UInt64 {
+        state.withLock { $0.appliedCount }
+    }
+
+    /// Records a session on the private route or the direct one, and gives back whether the last session took the
+    /// other; `nil`, recording nothing, when the switch was applied since `appliedCount`, so it must be read again.
+    func take(_ isPrivate: Bool, ifAppliedCountIs appliedCount: UInt64) -> Bool? {
+        state.withLock { state in
+            guard state.appliedCount == appliedCount else { return nil }
+            state.taken.insert(isPrivate)
+            defer { state.last = isPrivate }
+            return state.last != isPrivate
+        }
+    }
+
+    /// Takes the switch as read, and signals a change when a session took the route it no longer picks. Gives
+    /// back whether it signalled.
+    func apply(_ isPrivate: Bool) -> Bool {
+        state.withLock { state in
+            state.appliedCount += 1
+            guard state.taken.contains(!isPrivate) else { return false }
+            state.taken = []
+            for watcher in state.watchers.values {
+                watcher.yield()
+            }
+            return true
+        }
+    }
+
+    /// A stream of the changes signalled from now on.
+    func makeStream() -> AsyncStream<Void> {
+        let (stream, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        let id = state.withLock { state in
+            state.lastWatcherID += 1
+            state.watchers[state.lastWatcherID] = continuation
+            return state.lastWatcherID
+        }
+        continuation.onTermination = { [weak self] _ in
+            self?.state.withLock { _ = $0.watchers.removeValue(forKey: id) }
+        }
+        return stream
     }
 }
 
@@ -132,8 +242,10 @@ public struct SwitchableRoute: NetworkRoute {
 ///
 /// A redirect within one origin is followed as it is. A redirect to another origin is followed with only the header
 /// fields in ``crossOriginFields``, which describe the content asked for, so credentials, cookies, signatures, keys
-/// and every other field the endpoint or a middleware set stay behind. A redirect from `https` to anything else isn't
-/// followed at all: its answer becomes the request's answer.
+/// and every other field the endpoint or a middleware set stay behind. A redirect to another origin that would carry
+/// the request's body there, as a 307 or a 308 does, isn't followed, since a body can hold a credential too, such as a
+/// form with a refresh token; nor is a redirect from `https` to anything else. The answer of a redirect not followed
+/// becomes the request's answer.
 ///
 /// The session follows a redirect itself, without the middleware, so a credential or a signature can't be made
 /// again for the new origin: it's dropped instead.
@@ -151,6 +263,8 @@ final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
         case refusedDowngrade
         /// Not followed: the answer or the new request has no URL.
         case refusedWithoutURL
+        /// Not followed: the new request would take the request's body to another origin.
+        case refusedCarryingBody
         /// Followed as it is, within the origin.
         case followedWithinOrigin(URLRequest)
         /// Followed to another origin, without the fields that don't describe the content asked for.
@@ -159,7 +273,7 @@ final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
         /// The request to follow the redirect with, or `nil` when it isn't followed.
         var request: URLRequest? {
             switch self {
-            case .refusedDowngrade, .refusedWithoutURL: nil
+            case .refusedDowngrade, .refusedWithoutURL, .refusedCarryingBody: nil
             case .followedWithinOrigin(let request), .followedToAnotherOrigin(let request, _): request
             }
         }
@@ -186,6 +300,8 @@ final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
             log.warning("Didn't follow a \(response.statusCode) redirect from https to another scheme")
         case .refusedWithoutURL:
             log.warning("Didn't follow a \(response.statusCode) redirect without a URL")
+        case .refusedCarryingBody:
+            log.warning("Didn't follow a \(response.statusCode) redirect that takes the body to another origin")
         case .followedWithinOrigin:
             log.debug("Followed a \(response.statusCode) redirect within its origin")
         case .followedToAnotherOrigin(_, let dropped):
@@ -209,6 +325,9 @@ final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
         }
         if Origin(source) == Origin(target) {
             return .followedWithinOrigin(request)
+        }
+        if request.httpBody?.isEmpty == false || request.httpBodyStream != nil {
+            return .refusedCarryingBody
         }
         var redirected = request
         let fields = request.allHTTPHeaderFields ?? [:]

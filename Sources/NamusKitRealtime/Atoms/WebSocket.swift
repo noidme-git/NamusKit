@@ -34,7 +34,7 @@ public protocol WebSocket: Sendable {
 ///
 /// The connector is where a socket's network route, its maximum message size and any per-socket headers are decided.
 /// To add a fresh credential to every socket's opening request, wrap a connector in one of your own that sets the
-/// header and passes the request on.
+/// header and passes the request on, and passes the wrapped connector's ``networkRouteChanges()`` on too.
 public protocol WebSocketConnector: Sendable {
     /// Opens a socket for `request`, and returns it once the opening handshake is done.
     ///
@@ -46,4 +46,11 @@ public protocol WebSocketConnector: Sendable {
     /// - Throws: Why the socket couldn't be opened, such as ``RealtimeError/handshakeRejected(statusCode:retryAfter:)``
     ///   or ``RealtimeError/connectionFailed(_:)``.
     func connect(_ request: URLRequest) async throws(RealtimeError) -> any WebSocket
+
+    /// A signal each time the sockets this connector opened must leave the network route they took, such as when a
+    /// private switch is turned on: a connection closes them at once, and opens a socket on the route as it is then.
+    ///
+    /// Each call makes a new stream of the changes from then on. A connector on a `NetworkRoute` passes on the
+    /// route's `changes()`; one whose sockets always take the same way returns a stream that ends at once.
+    func networkRouteChanges() -> AsyncStream<Void>
 }

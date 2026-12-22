@@ -61,6 +61,37 @@ struct PrivateNetworkTests {
         #expect(try await goesThroughTor(network) == false)
     }
 
+    @Test func turningTheSwitchOnTellsSocketsToLeaveTheDirectRouteBeforeTorStarts() async throws {
+        let setting = Switch(false)
+        let engine = ScriptedTorEngine()
+        let client = EmbeddedTorClient(engine: engine, dataDirectory: testDataDirectory, clock: ManualClock())
+        let network = PrivateNetwork(client: client, isPrivate: { setting.isOn })
+        var changes = network.route.changes().makeAsyncIterator()
+        #expect(try await goesThroughTor(network) == false)
+        engine.holdStarts()
+
+        setting.isOn = true
+        let turnedOn = Task { await network.apply() }
+        #expect(await changes.next() != nil)
+        engine.releaseStarts()
+        await turnedOn.value
+        #expect(client.state != .off)
+    }
+
+    @Test func turningTheSwitchOffTellsSocketsToLeaveTor() async throws {
+        let setting = Switch(true)
+        let client = InMemoryTorClient()
+        let network = PrivateNetwork(client: client, isPrivate: { setting.isOn })
+        var changes = network.route.changes().makeAsyncIterator()
+        await network.apply()
+        #expect(try await goesThroughTor(network))
+
+        setting.isOn = false
+        await network.apply()
+        #expect(await changes.next() != nil)
+        #expect(client.state == .off)
+    }
+
     @Test func whileTheSwitchIsOnAFailedTorIsNeverBypassed() async {
         let client = InMemoryTorClient(stateAfterStart: .failed(.bootstrapTimedOut))
         let network = PrivateNetwork(client: client, isPrivate: { true })

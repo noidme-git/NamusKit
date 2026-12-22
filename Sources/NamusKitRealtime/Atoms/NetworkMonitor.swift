@@ -8,10 +8,11 @@ public protocol NetworkMonitor: Sendable {
     func pathUpdates() -> AsyncStream<NetworkPath>
 }
 
-/// The network the device sends traffic over, as the system reports it.
+/// The network the device sends traffic over, and what using it costs, as the system reports it.
 ///
-/// Two paths are equal when they're on the same network. A connection compares them to tell when the device has
-/// moved to another network, such as from Wi-Fi to cellular, or from one Wi-Fi network to another.
+/// Two paths are equal when they're on the same network at the same cost. A connection compares only their networks
+/// to tell when the device has moved to another, such as from Wi-Fi to cellular, or from one Wi-Fi network to
+/// another: a change of cost alone, such as Low Data Mode turned on, leaves its sockets where they are.
 public struct NetworkPath: Sendable, Hashable {
     /// A kind of network interface.
     public enum Interface: Sendable, Hashable {
@@ -35,14 +36,31 @@ public struct NetworkPath: Sendable, Hashable {
     /// for showing, storing or logging.
     public let identifier: String?
 
+    /// Whether the system calls the network expensive: one that may cost the person by the amount they use, such as
+    /// cellular data or a phone's hotspot. Never true without a usable network.
+    public let isExpensive: Bool
+
+    /// Whether the person asked apps to use less of the network, with Low Data Mode. Never true without a usable
+    /// network.
+    public let isConstrained: Bool
+
     /// Creates a path.
     ///
     /// - Parameters:
     ///   - interface: The kind of interface traffic goes over, or `nil` for no usable network.
     ///   - identifier: Tells apart networks of the same kind; `nil` when they can't be told apart.
-    public init(interface: Interface?, identifier: String? = nil) {
+    ///   - isExpensive: Whether the system calls the network expensive.
+    ///   - isConstrained: Whether Low Data Mode is on for the network.
+    public init(
+        interface: Interface?,
+        identifier: String? = nil,
+        isExpensive: Bool = false,
+        isConstrained: Bool = false
+    ) {
         self.interface = interface
         self.identifier = interface == nil ? nil : identifier
+        self.isExpensive = interface != nil && isExpensive
+        self.isConstrained = interface != nil && isConstrained
     }
 
     /// No usable network.
@@ -51,6 +69,11 @@ public struct NetworkPath: Sendable, Hashable {
     /// Whether the device has a usable network.
     public var isAvailable: Bool {
         interface != nil
+    }
+
+    /// Whether `other` is on the same network, whatever either costs.
+    func isOnSameNetwork(as other: NetworkPath) -> Bool {
+        interface == other.interface && identifier == other.identifier
     }
 
     /// The kind of network, such as "wifi", or "unavailable", for logs: never the network's identifier.

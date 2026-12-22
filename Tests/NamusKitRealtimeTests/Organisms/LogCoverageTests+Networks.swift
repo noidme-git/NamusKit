@@ -167,6 +167,22 @@ extension LogCoverageTests {
         expectNothingPersonal(harness)
     }
 
+    @Test func aChangeOfNetworkRouteIsLogged() async throws {
+        let harness = Harness()
+        _ = try await harness.open()
+        harness.server.changeNetworkRoute()
+        try await harness.server.nextSocket().accept()
+        await harness.connection.waitUntil(.open)
+
+        expectEntry(
+            harness,
+            .notice,
+            "realtime",
+            "The network route changed: closing its sockets before opening one on the new route"
+        )
+        expectNothingPersonal(harness)
+    }
+
     /// Opens a connection on home Wi-Fi, moves the device to cellular, and returns the old socket, still carrying
     /// the traffic, and the new one, which the connection is opening.
     func startHandover(_ harness: Harness) async throws -> (old: ScriptedSocket, new: ScriptedSocket) {
@@ -214,11 +230,7 @@ extension LogCoverageTests {
         await #expect(throws: RealtimeError.routeUnavailable) { _ = try await unready.connect(socketRequest) }
         let session = URLSession(configuration: .ephemeral)
         defer { session.invalidateAndCancel() }
-        let socket = URLSessionWebSocket(
-            task: session.webSocketTask(with: socketRequest),
-            maximumMessageSize: 1,
-            log: log
-        )
+        let socket = URLSessionWebSocket(task: session.webSocketTask(with: socketRequest), log: log)
         socket.close()
         socket.close()
 

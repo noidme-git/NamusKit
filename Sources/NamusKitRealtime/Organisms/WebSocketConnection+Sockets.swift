@@ -216,21 +216,15 @@ extension WebSocketConnection {
     func shutDown(_ reason: RealtimeError) {
         attempt?.task.cancel()
         attempt = nil
-        handover?.task.cancel()
-        handover = nil
-        cancelHandoverRetry()
         retry?.task.cancel()
         retry = nil
         settling?.task.cancel()
         settling = nil
         watching?.cancel()
         watching = nil
-        active?.shutDown()
-        active = nil
-        for link in draining.values {
-            link.shutDown()
-        }
-        draining = [:]
+        watchingRoute?.cancel()
+        watchingRoute = nil
+        closeSockets()
         if write != nil, write?.failsWith == nil {
             write?.failsWith = reason
         }
@@ -245,6 +239,19 @@ extension WebSocketConnection {
         for item in waiting {
             item.finish(.failure(reason))
         }
+    }
+
+    /// Closes the open socket, the draining ones and the one a handover is opening, and stops trying a handover again.
+    func closeSockets() {
+        handover?.task.cancel()
+        handover = nil
+        cancelHandoverRetry()
+        active?.shutDown()
+        active = nil
+        for link in draining.values {
+            link.shutDown()
+        }
+        draining = [:]
     }
 
     func transition(to newState: State) {

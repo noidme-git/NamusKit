@@ -6,8 +6,9 @@ import Synchronization
 /// Opens sockets with `URLSessionWebSocketTask`, on a network route of the app's choosing.
 ///
 /// Each socket asks the route for a session as it opens, so a change of route, such as a private route becoming
-/// ready, applies to the next socket. The opening handshake is done once the server switches to WebSocket and answers
-/// a first ping.
+/// ready, applies to the next socket, and the route's changes reach the connection through ``networkRouteChanges()``,
+/// so a socket that took the old route closes. The opening handshake is done once the server switches to WebSocket
+/// and answers a first ping.
 ///
 /// A socket doesn't follow redirects: a server that answers the handshake with one fails it with
 /// ``RealtimeError/handshakeRejected(statusCode:retryAfter:)``, so credentials never go to another server.
@@ -58,19 +59,22 @@ public struct URLSessionWebSocketConnector: WebSocketConnector {
             log.debug("The route can't carry a socket now: \(error)")
             throw .routeUnavailable
         }
-        let socket = URLSessionWebSocket(
-            task: session.webSocketTask(with: request),
-            maximumMessageSize: maximumMessageSize,
-            log: log
-        )
+        let task = session.webSocketTask(with: request)
+        task.maximumMessageSize = maximumMessageSize
+        let socket = URLSessionWebSocket(task: task, log: log)
         try await socket.open()
         return socket
     }
+
+    /// The route's changes: a signal each time a socket it carries must leave the way it took.
+    public func networkRouteChanges() -> AsyncStream<Void> {
+        route.changes()
+    }
 }
 
-/// A socket on a `URLSessionWebSocketTask`.
+/// A socket on a `URLSessionWebSocketTask`, or in tests on a scripted ``SocketTask``.
 final class URLSessionWebSocket: WebSocket {
-    private let task: URLSessionWebSocketTask
+    private let task: any SocketTask
     /// Whether this side closed the socket, so that what fails after is a cancellation, not a failure.
     private let isClosed = Mutex(false)
     /// Keeps a message the task received for a receive that was cancelled meanwhile, for the next one.
@@ -81,8 +85,7 @@ final class URLSessionWebSocket: WebSocket {
     ///
     /// - Parameter log: Where the socket logs, under the connector's category, "realtime.connector": the redirects
     ///   it doesn't follow, and its closing.
-    init(task: URLSessionWebSocketTask, maximumMessageSize: Int, log: Log = .disabled) {
-        task.maximumMessageSize = maximumMessageSize
+    init(task: some SocketTask, log: Log = .disabled) {
         self.task = task
         var log = log
         log.category = "realtime.connector"
@@ -104,12 +107,11 @@ final class URLSessionWebSocket: WebSocket {
     /// back, whichever is first.
     func open() async throws(RealtimeError) {
         let opening = CompletionSlot<Void>()
-        task.delegate = OpeningDelegate(
+        task.start(
             opened: { opening.resolve(.success(())) },
             failed: { [self] error in opening.resolve(.failure(failure(from: error))) },
             log: log
         )
-        task.resume()
         task.sendPing { [self] error in
             opening.resolve(error.map { .failure(failure(from: $0)) } ?? .success(()))
         }
@@ -168,7 +170,7 @@ final class URLSessionWebSocket: WebSocket {
 
     /// What a failed call on `task` means: the status that refused the handshake, the code the server closed with, or
     /// the transfer error.
-    private static func failure(from error: any Error, on task: URLSessionWebSocketTask) -> RealtimeError {
+    private static func failure(from error: any Error, on task: any SocketTask) -> RealtimeError {
         if let response = task.response as? HTTPURLResponse, response.statusCode != 101 {
             return .handshakeRejected(
                 statusCode: response.statusCode,
@@ -183,8 +185,16 @@ final class URLSessionWebSocket: WebSocket {
     }
 }
 
+extension URLSessionWebSocketTask: SocketTask {
+    /// Hears from the task through a delegate that follows no redirect, and resumes it.
+    func start(opened: @escaping @Sendable () -> Void, failed: @escaping @Sendable (any Error) -> Void, log: Log) {
+        delegate = OpeningDelegate(opened: opened, failed: failed, log: log)
+        resume()
+    }
+}
+
 /// Hears from a socket's task while it opens, and keeps it from following redirects.
-private final class OpeningDelegate: NSObject, URLSessionWebSocketDelegate, Sendable {
+final class OpeningDelegate: NSObject, URLSessionWebSocketDelegate, Sendable {
     private let opened: @Sendable () -> Void
     private let failed: @Sendable (any Error) -> Void
     private let log: Log
@@ -245,35 +255,5 @@ extension RealtimeError {
         } else {
             self = .connectionFailed(.unknown)
         }
-    }
-}
-
-/// Reads the `Retry-After` header (RFC 9110, section 10.2.3): a number of seconds, or an HTTP date.
-enum RetryAfter {
-    /// The longest wait read from a header, about 31 years: any longer one means the same, too long to wait.
-    private static let longestSeconds: Double = 1_000_000_000
-
-    /// The wait `response` asks for, or `nil` when it has no `Retry-After` header that can be read.
-    ///
-    /// - Parameters:
-    ///   - response: The answer to the opening handshake.
-    ///   - now: The device's time, used only when an HTTP date comes without a `Date` header to measure it against.
-    static func delay(in response: HTTPURLResponse, now: Date) -> Duration? {
-        guard let value = response.value(forHTTPHeaderField: "Retry-After")?.trimmingCharacters(in: .whitespaces),
-              !value.isEmpty else {
-            return nil
-        }
-        if value.utf8.allSatisfy({ (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) }) {
-            guard let seconds = Double(value), seconds.isFinite else {
-                return .seconds(longestSeconds)
-            }
-            return .seconds(min(seconds, longestSeconds))
-        }
-        let format = Date.HTTPFormatStyle()
-        guard let date = try? format.parse(value) else {
-            return nil
-        }
-        let serverNow = response.value(forHTTPHeaderField: "Date").flatMap { try? format.parse($0) } ?? now
-        return .seconds(min(max(0, date.timeIntervalSince(serverNow)), longestSeconds))
     }
 }

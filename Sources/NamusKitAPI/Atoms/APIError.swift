@@ -43,14 +43,14 @@ public enum APIError: Error, LoggableError, CustomStringConvertible, CustomDebug
     /// The server answered with a status code outside 200–299.
     ///
     /// The response holds the status code and headers; `body` holds what the server sent, often a description of
-    /// the problem, cut to the endpoint's ``Endpoint/maximumResponseBytes`` when it has one.
+    /// the problem, cut to the endpoint's ``Endpoint/maximumResponseBytes``, or else the client's limit.
     case unacceptableStatus(HTTPURLResponse, body: Data)
 
     /// The answer's body couldn't be read as the endpoint's response.
     case decodingFailed(any Error)
 
-    /// A 2xx answer's body was longer than the endpoint's ``Endpoint/maximumResponseBytes``: the client stopped
-    /// reading it there. The request isn't sent again, since the answer would be the same.
+    /// A 2xx answer's body was longer than the endpoint's ``Endpoint/maximumResponseBytes``, or else the client's
+    /// limit: the client stopped reading it there. The request isn't sent again, since the answer would be the same.
     case responseTooLarge
 
     /// The request was cancelled.
@@ -105,6 +105,14 @@ public enum APIError: Error, LoggableError, CustomStringConvertible, CustomDebug
 }
 
 extension APIError {
+    /// The error for a wait a `Deadline` stopped: its time limit passed, or the waiting task was cancelled.
+    init(ending: Deadline.Ending) {
+        switch ending {
+        case .timedOut: self = .timedOut
+        case .cancelled: self = .cancelled
+        }
+    }
+
     /// The error for a failed transfer: a timeout, a cancellation, or a failed connection.
     init(transferError error: any Error) {
         switch error {
@@ -171,16 +179,18 @@ extension APIError {
 }
 
 /// Reads the `Retry-After` header (RFC 9110, section 10.2.3): a number of seconds, or an HTTP date.
-enum RetryAfter {
+///
+/// The one reader of the header in the package: NamusKitRealtime reads a socket's refused handshake with it too.
+package enum RetryAfter {
     /// The longest wait read from a header, about 31 years: any longer one means the same, too long to wait.
     private static let longestSeconds: Double = 1_000_000_000
 
     /// The wait `response` asks for, or `nil` when it has no `Retry-After` header that can be read.
     ///
     /// - Parameters:
-    ///   - response: The answer.
+    ///   - response: The answer, to a request or to a socket's opening handshake.
     ///   - now: The device's time, used only when an HTTP date comes without a `Date` header to measure it against.
-    static func delay(in response: HTTPURLResponse, now: Date) -> Duration? {
+    package static func delay(in response: HTTPURLResponse, now: Date) -> Duration? {
         guard let value = response.value(forHTTPHeaderField: "Retry-After")?.trimmingCharacters(in: .whitespaces),
               !value.isEmpty else {
             return nil

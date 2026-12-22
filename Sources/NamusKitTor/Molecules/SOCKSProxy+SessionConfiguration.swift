@@ -9,10 +9,10 @@ extension SOCKSProxy {
     /// directly. The configuration also keeps nothing that links one request to another: no cookies, cache or
     /// credentials.
     ///
-    /// Two things haven't been checked on a device yet, so don't promise them to people: that host names reach the
-    /// proxy unresolved, so none is looked up on the device's own network, and how HTTP/3 (QUIC, over UDP, which a
-    /// SOCKS5 proxy for Tor can't carry) behaves. The kit's documentation describes the packet capture that checks
-    /// both.
+    /// Three things haven't been checked on a device yet, so don't promise them to people: that host names reach the
+    /// proxy unresolved, so none is looked up on the device's own network; how HTTP/3 (QUIC, over UDP, which a SOCKS5
+    /// proxy for Tor can't carry) behaves; and that a WebSocket's traffic follows the proxy as a data task's does. The
+    /// kit's documentation describes the packet capture that checks all three.
     ///
     /// ```swift
     /// let session = URLSession(configuration: proxy.makeSessionConfiguration())

@@ -10,6 +10,16 @@ struct OutboxSendTimeoutTests {
         return policy
     }()
 
+    /// The waits under way other than the outbox's own timer, which always waits for the item's deadline: the send's
+    /// time limit, once it's set. The outbox's stopwatch starts with the clock, so its timer's mark is a clock offset.
+    private func sendWaits(_ outbox: Outbox, on clock: TestClock) async -> [Duration] {
+        var waits = clock.pendingWaits
+        if let wake = await outbox.nextWake, let timer = waits.firstIndex(of: wake - clock.now.offset) {
+            waits.remove(at: timer)
+        }
+        return waits
+    }
+
     @Test func aSendThatDoesntAnswerInTimeIsCancelledAndTheNextTransportTried() async throws {
         let clock = TestClock()
         let stuck = FakeTransport()
@@ -19,9 +29,12 @@ struct OutboxSendTimeoutTests {
         try await outbox.start()
         await outbox.add(item("1"))
         await waitUntil { stuck.heldCount == 1 }
+        await waitUntil { await !sendWaits(outbox, on: clock).isEmpty }
+        #expect(await sendWaits(outbox, on: clock) == [.seconds(10)])
 
         clock.advance(by: .seconds(9))
-        await Task.yield()
+        // The send's time limit still waits its last second, so it can't have cut the send short.
+        #expect(await sendWaits(outbox, on: clock) == [.seconds(1)])
         #expect(server.sentIDs.isEmpty)
 
         clock.advance(by: .seconds(1))

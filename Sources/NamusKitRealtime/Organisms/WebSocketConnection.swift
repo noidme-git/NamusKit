@@ -9,7 +9,9 @@ import NamusKitCore
 /// receives on it until it fails. Then it waits, as its ``Configuration/retryPolicy`` says, and opens another; while
 /// the device has no network, it waits for one instead. When the device moves to another network, such as from Wi-Fi
 /// to cellular, it opens and authenticates a socket on the new network first, moves its traffic over, and only then
-/// closes the old one.
+/// closes the old one. When its connector's network route changes, as when a private switch is turned on, it closes
+/// every socket on the old route at once, and only then opens one on the new route, so nothing more goes out the old
+/// way; messages not yet written wait for the new socket.
 ///
 /// ```swift
 /// let connection = WebSocketConnection(request: URLRequest(url: URL(string: "wss://live.example.com/socket")!))
@@ -106,6 +108,8 @@ public actor WebSocketConnection {
     var write: Write?
     /// Follows the network path while the connection runs.
     var watching: Task<Void, Never>?
+    /// Follows the connector's network route while the connection runs.
+    var watchingRoute: Task<Void, Never>?
     var network: NetworkChangeTracker
     /// When the network last changed for good, on the connection's stopwatch.
     var lastNetworkChange: Duration?
@@ -168,6 +172,7 @@ public actor WebSocketConnection {
         retry?.task.cancel()
         settling?.task.cancel()
         watching?.cancel()
+        watchingRoute?.cancel()
         active?.shutDown()
         for link in draining.values {
             link.shutDown()
@@ -186,6 +191,7 @@ public actor WebSocketConnection {
             failures = 0
             network = NetworkChangeTracker(settleTime: configuration.networkSettleTime)
             startWatchingNetwork()
+            startWatchingNetworkRoute()
             note(.info, "Starting")
             beginAttempt()
         case .waitingToRetry, .waitingForNetwork:

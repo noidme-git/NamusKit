@@ -26,11 +26,13 @@ extension Endpoint where Response == Profile {
 let profileJSON = Data(#"{"id":"42","name":"Zoë"}"#.utf8)
 
 /// A client of `server`. Retries have no jitter, so their waits are exact, and there's no timeout unless a test sets
-/// one, since an immediate clock would end it at once.
+/// one, since an immediate clock would end it at once. It reads answers whole, with no limit on their bodies, unless a
+/// test sets one: `APIClientResponseSizeTests` check the client's own default.
 func makeClient(
     _ server: StubServer,
     retryPolicy: RetryPolicy = .withoutJitter,
     timeout: Duration? = nil,
+    maximumResponseBytes: Int? = nil,
     middleware: [any Middleware] = [],
     writeBudget: WriteBudget? = nil,
     clock: some Clock<Duration> = ImmediateClock(),
@@ -42,6 +44,7 @@ func makeClient(
         middleware: middleware,
         retryPolicy: retryPolicy,
         timeout: timeout,
+        maximumResponseBytes: maximumResponseBytes,
         writeBudget: writeBudget,
         clock: clock,
         log: log

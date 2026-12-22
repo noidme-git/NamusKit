@@ -47,6 +47,24 @@ struct NetworkChangeTrackerTests {
         #expect(tracker.settleDeadline == .seconds(6))
     }
 
+    @Test func aChangeOfCostOnTheSameNetworkIsNoChange() {
+        var tracker = tracker()
+        _ = tracker.observe(.homeWiFi, at: .zero)
+        let lowDataMode = NetworkPath(interface: .wifi, identifier: "home", isConstrained: true)
+        #expect(tracker.observe(lowDataMode, at: .seconds(5)) == nil)
+        #expect(tracker.settleDeadline == nil)
+        #expect(tracker.settle(at: .seconds(10)) == nil)
+    }
+
+    @Test func aPendingNetworkWhoseCostChangesKeepsTheTimeItFirstCame() {
+        var tracker = tracker()
+        _ = tracker.observe(.homeWiFi, at: .zero)
+        _ = tracker.observe(.cellular, at: .seconds(5))
+        let lowDataMode = NetworkPath(interface: .cellular, isConstrained: true)
+        #expect(tracker.observe(lowDataMode, at: .milliseconds(5_900)) == nil)
+        #expect(tracker.settleDeadline == .seconds(6))
+    }
+
     @Test func aDifferentPendingNetworkStartsTheWaitAgain() {
         var tracker = tracker()
         _ = tracker.observe(.homeWiFi, at: .zero)
@@ -95,5 +113,14 @@ struct NetworkChangeTrackerTests {
         #expect(NetworkPath.unavailable.isAvailable == false)
         #expect(NetworkPath.homeWiFi.isAvailable)
         #expect(NetworkPath.homeWiFi != NetworkPath.officeWiFi)
+        #expect(NetworkPath(interface: nil, isExpensive: true, isConstrained: true) == .unavailable)
+    }
+
+    @Test func aPathSaysWhatItsNetworkCosts() {
+        let hotspot = NetworkPath(interface: .wifi, identifier: "home", isExpensive: true)
+        #expect(hotspot.isExpensive)
+        #expect(hotspot.isConstrained == false)
+        #expect(NetworkPath.homeWiFi.isExpensive == false)
+        #expect(hotspot != .homeWiFi)
     }
 }

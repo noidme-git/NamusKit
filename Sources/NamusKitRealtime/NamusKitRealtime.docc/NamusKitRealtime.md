@@ -17,6 +17,10 @@ meanwhile wait their turn, and a message whose write fails is written again, so 
 A written message has only been handed to the system, so when every message must arrive, have the server
 acknowledge them and send again what it doesn't.
 
+When the connector's network route changes, as when a private switch is turned on, the connection breaks before it
+makes: it closes every socket on the old route at once, then opens one on the new route, so nothing more goes out the
+old way.
+
 Its state, ``WebSocketConnection/State``, is a value to read at once and a stream to follow: closed, connecting, open,
 waiting to retry at a given time, or waiting for a network.
 

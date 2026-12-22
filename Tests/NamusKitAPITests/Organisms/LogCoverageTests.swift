@@ -268,13 +268,58 @@ struct LogCoverageTests {
             newRequest: nowhere
         )
         #expect(followedNowhere == nil)
+        var carrying = URLRequest(url: elsewhere.baseURL.appending(path: "alice"))
+        carrying.httpBody = Data("token=s3cr3t-alice".utf8)
+        let followedCarrying = await RedirectGuard(log: log).urlSession(
+            session,
+            task: session.dataTask(with: source),
+            willPerformHTTPRedirection: try #require(
+                HTTPURLResponse(url: source, statusCode: 307, httpVersion: nil, headerFields: [:])
+            ),
+            newRequest: carrying
+        )
+        #expect(followedCarrying == nil)
 
         let category = "api.redirects"
         expectEntry(.notice, category, "Followed a 302 redirect to another origin, leaving")
         expectEntry(.debug, category, "Followed a 302 redirect within its origin")
         expectEntry(.warning, category, "Didn't follow a 301 redirect from https to another scheme")
         expectEntry(.warning, category, "Didn't follow a 301 redirect without a URL")
+        expectEntry(.warning, category, "Didn't follow a 307 redirect that takes the body to another origin")
         expectNothingPersonal(server, elsewhere)
+    }
+}
+
+// MARK: - Changes of route
+
+extension LogCoverageTests {
+    @Test func aSwitchableRouteLogsTheChangesItSignals() async throws {
+        let server = StubServer()
+        let isPrivate = Flag(false)
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let request = URLRequest(url: server.baseURL.appending(path: "people/alice"))
+        let route = SwitchableRoute(
+            direct: server.route(),
+            private: FakePrivateRoute(session),
+            isPrivate: { isPrivate.value },
+            log: log
+        )
+        _ = try await route.session(for: request)
+        isPrivate.set(true)
+        await route.apply()
+        _ = try await route.session(for: request)
+        isPrivate.set(false)
+        await route.apply()
+
+        let category = "api.route"
+        #expect(sink.entries.map(Written.init) == [
+            Written(.notice, category, "Requests take the direct route"),
+            Written(.notice, category, "The switch changed: sockets leave the direct route"),
+            Written(.notice, category, "Requests take the private route"),
+            Written(.notice, category, "The switch changed: sockets leave the private route")
+        ])
+        expectNothingPersonal(server)
     }
 }
 
