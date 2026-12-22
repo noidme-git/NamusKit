@@ -72,18 +72,13 @@ struct CooldownButtonTests {
         ])
     }
 
-    @Test("A tap is written at info, never the title, and the button works until the action returns")
-    func tap() async {
+    /// The tap ran the app's action in a task of its own, which nothing cancelled when the button went.
+    @Test("A tap is written at info, never the title, and starts the work only where none is running")
+    func tap() {
         let log = ComponentLog()
-        let isWorking = HeldValue(false)
-        let (finished, done) = AsyncStream<Void>.makeStream()
-        CooldownButtonLook.tap(isWorking: isWorking.binding, events: CooldownButtonEvents(log: log.log)) {
-            done.finish()
-        }
-        #expect(isWorking.value, "working as soon as it's tapped")
-        for await _ in finished {}
-        await Task.yield()
-        #expect(!isWorking.value, "ready again once the action returned")
+        let events = CooldownButtonEvents(log: log.log)
+        #expect(CooldownButtonLook.tap(isWorking: false, events: events), "the button's task runs the action")
+        #expect(!CooldownButtonLook.tap(isWorking: true, events: events), "one at a time")
         #expect(log.written == [LogCoverageTests.Written(.info, "tapped")])
     }
 
