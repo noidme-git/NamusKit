@@ -24,6 +24,12 @@ import SwiftUI
 ///   time, given the proxy, whose ``PlacePickerProxy/chooseLiveLength(_:)`` writes each length people choose.
 /// - `recentre`: the app's recentring of its map on where people are; without it, no button.
 ///
+/// Where people pick a place by moving the map rather than from a list, the app gives `pinMoved`: a pin stands fixed
+/// at the centre of its map, the kit's map pin, and people move the map under it. The map is given the proxy, so
+/// as the app's map comes to rest the app calls ``PlacePickerProxy/movePin()``, which writes it and runs
+/// `pinMoved`, where the app reads its own map's centre and names the place in its address line. The kit never reads
+/// the centre, and the pin stays still as the map moves.
+///
 /// ```swift
 /// PlacePickerTemplate(isSearching: !query.isEmpty) {
 ///     Map(position: $camera)
@@ -54,24 +60,40 @@ import SwiftUI
 /// }
 /// ```
 ///
+/// ```swift
+/// PlacePickerTemplate { picker in
+///     Map(position: $camera)
+///         .onMapCameraChange(frequency: .onEnd) { context in
+///             centre = context.region.center
+///             picker.movePin()
+///         }
+/// } bar: { _ in
+///     ActionBar(primary: BarAction("Deliver Here") { confirm(centre) })
+/// } pinMoved: {
+///     lookUpAddress(of: centre)
+/// }
+/// ```
+///
 /// VoiceOver reads the template as a container: the map, "Show My Location", the panel's search and rows, and the
-/// bar; while people search, the folded map is skipped. The template writes to the log under
-/// "ui.place-picker-template": at notice when it appears and goes, and at info each place people choose, by its list
-/// and its position in it from 0, each live length, by its position, and each recentre. Never a place, its
-/// coordinates, its distance, what people typed or the app's words. The rows and the search write their own, as a
+/// bar; while people search, the folded map is skipped. It skips the pin, as the app's address line says where it
+/// stands. The template writes to the log under "ui.place-picker-template": at notice when it appears and goes, and at
+/// info each place people choose, by its list and its position in it from 0, each live length, by its position, each
+/// recentre and each time the map comes to rest under the pin. Never a place, its coordinates, its distance, what
+/// people typed or the app's words. The rows and the search write their own, as a
 /// ``PlaceRow`` and a ``SearchField`` do.
 ///
 /// Don't use it to show where a place is, which is a detail screen with the app's map, or to browse places, which is a
 /// list.
 ///
-/// - Made of: the template frame, the app's map with an ``IconButton`` to recentre it, and a panel on the theme's
-///   sheet surface whose height follows the theme's standard motion.
+/// - Made of: the template frame, the app's map with an ``IconButton`` to recentre it and the kit's map pin at its
+///   centre where the app gives `pinMoved`, and a panel on the theme's sheet surface whose height follows the
+///   theme's standard motion.
 /// - Used by: an app's send-a-location and share-live-location screens, and its meeting-point pickers.
 public struct PlacePickerTemplate<
     Map: View, Search: View, Completions: View, CurrentLocation: View, Places: View, Bar: View
 >: View {
     private let isSearching: Bool
-    private let map: Map
+    private let map: (PlacePickerProxy) -> Map
     private let search: Search
     private let completions: (PlacePickerProxy) -> Completions
     private let currentLocation: (PlacePickerProxy) -> CurrentLocation
@@ -80,6 +102,7 @@ public struct PlacePickerTemplate<
     private let recentre: (@MainActor () -> Void)?
     private let choose: @MainActor (PlacePickerList, Int) -> Void
     private let chooseLiveLength: @MainActor (Int) -> Void
+    private let pinMoved: (@MainActor () -> Void)?
 
     /// Creates a place picker.
     ///
@@ -109,16 +132,96 @@ public struct PlacePickerTemplate<
         choose: @escaping @MainActor (PlacePickerList, Int) -> Void = { _, _ in },
         chooseLiveLength: @escaping @MainActor (Int) -> Void = { _ in }
     ) {
+        let built = map()
+        self.init(
+            isSearching: isSearching,
+            map: { _ in built },
+            search: search(),
+            slots: PlacePickerSlots(
+                completions: completions,
+                currentLocation: currentLocation,
+                places: places,
+                bar: bar
+            ),
+            recentre: recentre,
+            choose: choose,
+            chooseLiveLength: chooseLiveLength,
+            pinMoved: nil
+        )
+    }
+
+    /// Creates a place picker whose place is where the centre of the app's map is: a pin fixed at the centre, which
+    /// people move the map under.
+    ///
+    /// - Parameters:
+    ///   - isSearching: Whether people are searching, such as while the app's search has words: the panel takes the
+    ///     screen, over the folded map and its pin, and shows the completions. False by default.
+    ///   - map: The app's map, above the panel, built with the proxy, whose ``PlacePickerProxy/movePin()`` the map
+    ///     calls as it comes to rest.
+    ///   - search: The app's search, at the top of the panel; none by default.
+    ///   - completions: The places that match the search, built with the proxy; none by default.
+    ///   - currentLocation: A row that sends where people are now, built with the proxy; none by default.
+    ///   - places: The places nearby, built with the proxy; none by default.
+    ///   - bar: What people do with the place, pinned at the bottom, built with the proxy, which draws its own
+    ///     surface, as an ``ActionBar`` does; none by default.
+    ///   - recentre: The app's recentring of its map; none by default, for no button.
+    ///   - choose: The app's choice of the place at a position in one of the lists, as the proxy asks; nothing by
+    ///     default.
+    ///   - chooseLiveLength: The app's choice of the live length at a position, as the proxy asks; nothing by default.
+    ///   - pinMoved: The app's answer to its map coming to rest under the pin, as the proxy asks, such as naming the
+    ///     place at the map's centre in its address line.
+    public init(
+        isSearching: Bool = false,
+        @ViewBuilder map: @escaping (PlacePickerProxy) -> Map,
+        @ViewBuilder search: () -> Search = { EmptyView() },
+        @ViewBuilder completions: @escaping (PlacePickerProxy) -> Completions = { _ in EmptyView() },
+        @ViewBuilder currentLocation: @escaping (PlacePickerProxy) -> CurrentLocation = { _ in EmptyView() },
+        @ViewBuilder places: @escaping (PlacePickerProxy) -> Places = { _ in EmptyView() },
+        @ViewBuilder bar: @escaping (PlacePickerProxy) -> Bar = { _ in EmptyView() },
+        recentre: (@MainActor () -> Void)? = nil,
+        choose: @escaping @MainActor (PlacePickerList, Int) -> Void = { _, _ in },
+        chooseLiveLength: @escaping @MainActor (Int) -> Void = { _ in },
+        pinMoved: @escaping @MainActor () -> Void
+    ) {
+        self.init(
+            isSearching: isSearching,
+            map: map,
+            search: search(),
+            slots: PlacePickerSlots(
+                completions: completions,
+                currentLocation: currentLocation,
+                places: places,
+                bar: bar
+            ),
+            recentre: recentre,
+            choose: choose,
+            chooseLiveLength: chooseLiveLength,
+            pinMoved: pinMoved
+        )
+    }
+
+    /// A place picker of the parts both public forms give.
+    private init(
+        isSearching: Bool,
+        map: @escaping (PlacePickerProxy) -> Map,
+        search: Search,
+        slots: PlacePickerSlots<Completions, CurrentLocation, Places, Bar>,
+        recentre: (@MainActor () -> Void)?,
+        choose: @escaping @MainActor (PlacePickerList, Int) -> Void,
+        chooseLiveLength: @escaping @MainActor (Int) -> Void,
+        pinMoved: (@MainActor () -> Void)?
+    ) {
         self.isSearching = isSearching
-        self.map = map()
-        self.search = search()
-        self.completions = completions
-        self.currentLocation = currentLocation
-        self.places = places
-        self.bar = bar
+        self.map = map
+        self.search = search
+        completions = slots.completions
+        currentLocation = slots.currentLocation
+        places = slots.places
+        bar = slots.bar
         self.recentre = recentre
         self.choose = choose
         self.chooseLiveLength = chooseLiveLength
+        self.pinMoved = pinMoved
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -127,12 +230,17 @@ public struct PlacePickerTemplate<
     /// The place picker.
     public var body: some View {
         let events = PlacePickerTemplateEvents(log: log)
-        let proxy = PlacePickerProxy(events: events, choose: choose, chooseLiveLength: chooseLiveLength)
+        let proxy = PlacePickerProxy(
+            events: events,
+            choose: choose,
+            chooseLiveLength: chooseLiveLength,
+            pinMoved: pinMoved
+        )
         TemplateScreen(PlacePickerTemplateEvents.self) { arrangement in
             GeometryReader { geometry in
                 VStack(spacing: 0) {
                     // Always drawn, folded away while people search, so the app's map is never built again.
-                    mapArea(margin: arrangement.margin, events: events)
+                    mapArea(proxy, margin: arrangement.margin, events: events)
                         .frame(height: isSearching ? 0 : nil)
                         .opacity(isSearching ? 0 : 1)
                         .allowsHitTesting(!isSearching)
@@ -153,12 +261,24 @@ public struct PlacePickerTemplate<
         }
     }
 
-    /// The app's map, filling what the panel leaves, with the recentre button over its trailing corner where the app
-    /// recentres.
-    private func mapArea(margin: CGFloat, events: PlacePickerTemplateEvents) -> some View {
-        map
+    /// The app's map, filling what the panel leaves, with the pin at its centre where the app gave `pinMoved`, and the
+    /// recentre button over its trailing corner where the app recentres.
+    private func mapArea(
+        _ proxy: PlacePickerProxy,
+        margin: CGFloat,
+        events: PlacePickerTemplateEvents
+    ) -> some View {
+        map(proxy)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
+            .overlay {
+                if pinMoved != nil {
+                    // Fixed: the map moves under it, and taps and drags reach the map through it.
+                    MapPin(symbol: PlaceRowLook.pinSymbol)
+                        .allowsHitTesting(false)
+                        .viewAccessibility(PlacePickerTemplateLook.pinAccessibility)
+                }
+            }
             .overlay(alignment: .bottomTrailing) {
                 if let recentre {
                     IconButton(PlacePickerTemplateLook.recentreWords, systemImage: "location.fill", style: .floating) {
@@ -195,111 +315,10 @@ public struct PlacePickerTemplate<
     }
 }
 
-/// The list a place in a ``PlacePickerTemplate`` is chosen from, which the template writes beside the place's position
-/// in it, so each list counts from 0.
-public enum PlacePickerList: Sendable, Hashable, CaseIterable {
-    /// The row that sends where people are now: its one place is at 0.
-    case current
-    /// The places nearby, shown while people aren't searching.
-    case nearby
-    /// The places that match what people typed, shown while they search.
-    case completions
-}
-
-/// What a place picker's rows and bar act with: choosing a place, by its list and its position in it, or a live length,
-/// which the template writes before the app's choice runs.
-///
-/// The template gives the slots one as it draws them.
-@MainActor
-public struct PlacePickerProxy {
-    private let events: PlacePickerTemplateEvents
-    private let choosePlace: @MainActor (PlacePickerList, Int) -> Void
-    private let chooseLength: @MainActor (Int) -> Void
-
-    /// A proxy writing to `events`, choosing places with `choose` and live lengths with `chooseLiveLength`.
-    init(
-        events: PlacePickerTemplateEvents,
-        choose: @escaping @MainActor (PlacePickerList, Int) -> Void,
-        chooseLiveLength: @escaping @MainActor (Int) -> Void
-    ) {
-        self.events = events
-        choosePlace = choose
-        chooseLength = chooseLiveLength
-    }
-
-    /// Chooses the place at `index` in `list`, its position among that list's rows from 0: writes both, then runs the
-    /// app's choice.
-    public func choose(_ index: Int, in list: PlacePickerList) {
-        events.placeChosen(list, index: index)
-        choosePlace(list, index)
-    }
-
-    /// Chooses the live length at `index`, its position among the lengths the app offers from 0: writes it, then runs
-    /// the app's choice.
-    public func chooseLiveLength(_ index: Int) {
-        events.liveLengthChosen(index: index)
-        chooseLength(index)
-    }
-}
-
-/// A place picker's rules: how tall its panel is, what VoiceOver reads of its map, its recentre button's words, and
-/// what recentring does. Pure value code, but for the events it's handed.
-enum PlacePickerTemplateLook {
-    /// The panel's height in a screen `height` points tall: all of it while people search, as a sheet's large height;
-    /// else `share` of it, the theme's share for a panel, from 0 to 1.
-    static func panelHeight(in height: CGFloat, isSearching: Bool, share: CGFloat) -> CGFloat {
-        isSearching ? height : height * share
-    }
-
-    /// What VoiceOver reads of the map: the app's map and its button while it shows; nothing while it's folded away,
-    /// as people search.
-    static func map(isShown: Bool) -> ViewAccessibility {
-        ViewAccessibility(isHidden: !isShown)
-    }
-
-    /// "Show My Location": the recentre button's name, which VoiceOver reads and Voice Control answers to.
-    static var recentreWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "place-picker-template.recentre",
-            defaultValue: "Show My Location",
-            bundle: #bundle,
-            comment: "The name of a button over a map that moves the map back to where the person is now."
-        )
-    }
-
-    /// People recentred the map: writes it to `events`, then runs the app's `action`.
-    @MainActor
-    static func recentre(events: PlacePickerTemplateEvents, action: @MainActor () -> Void) {
-        events.recentred()
-        action()
-    }
-}
-
-/// What a place picker writes to the log, under "ui.place-picker-template", besides what every template writes: each
-/// place chosen, by its list and position, each live length, by position, and each recentre. Never a place, its
-/// coordinates or its distance.
-struct PlacePickerTemplateEvents: TemplateEvents {
-    /// The category a place picker writes under.
-    static let category = "ui.place-picker-template"
-
-    let log: Log
-
-    init(log: Log) {
-        self.log = log.component(Self.category)
-    }
-
-    /// People chose the place at `index` in `list`, from 0.
-    func placeChosen(_ list: PlacePickerList, index: Int) {
-        log.info("placeChosen list=\(name: list) index=\(index)")
-    }
-
-    /// People chose the live length at `index`, from 0.
-    func liveLengthChosen(index: Int) {
-        log.info("liveLengthChosen index=\(index)")
-    }
-
-    /// People recentred the map on where they are.
-    func recentred() {
-        log.info("recentred")
-    }
+/// The slots a place picker builds with its proxy, as the app gives them.
+private struct PlacePickerSlots<Completions: View, CurrentLocation: View, Places: View, Bar: View> {
+    let completions: (PlacePickerProxy) -> Completions
+    let currentLocation: (PlacePickerProxy) -> CurrentLocation
+    let places: (PlacePickerProxy) -> Places
+    let bar: (PlacePickerProxy) -> Bar
 }

@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// The kit's shared things, states and counts: "Voice message", "Couldn't play", "Unavailable", "Unlimited", "Unread",
-/// "Pinned", "No results", "3 of 5", "3 chosen", "3 new", "3 left" and "You can choose up to 5". Each is declared here
-/// once, as the shared actions are beside the type, so it keeps one entry in the kit's catalogue.
+/// The kit's shared things, states and counts: "Voice message", "Couldn't play", "Couldn't load", "Unavailable",
+/// "Unlimited", "Unread", "Pinned", "No results", "3 of 5", "3 chosen", "3 new", "3 left" and "You can choose up to
+/// 5". Each is declared here once, as the shared actions are beside the type, so it keeps one entry in the kit's
+/// catalogue.
 extension KitWords {
     /// "Mixed": VoiceOver's value for a checkbox that stands for several values while some of them are on and some
     /// off, such as "Select all" over a list where only some are chosen.
@@ -39,6 +40,19 @@ extension KitWords {
             comment: """
                 What VoiceOver announces when a voice message, a video or a piece of audio can't be played, and its \
                 value for a voice message's player after.
+                """
+        )
+    }
+
+    /// "Couldn't load": what VoiceOver says of something that failed to load: after an image's label, and as a
+    /// screen's next rows or cards fail to load.
+    static var couldNotLoad: LocalizedStringResource {
+        LocalizedStringResource(
+            "Couldn't load",
+            bundle: #bundle,
+            comment: """
+                What VoiceOver says of something that failed to load: after the label of an image that failed, and \
+                announced when the next rows or cards of a list fail to load.
                 """
         )
     }

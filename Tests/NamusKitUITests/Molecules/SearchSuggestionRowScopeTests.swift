@@ -3,32 +3,32 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// A search suggestion with the app's words for where it searches, such as "in Mobiles": what VoiceOver reads, where
+/// A search suggestion with the app's words for where it searches, such as "in Audio": what VoiceOver reads, where
 /// the words are drawn, either way round, and what the row writes.
 @MainActor
 struct SearchSuggestionRowScopeTests {
-    static let text = "iPhone 16"
-    static let scope = Text(verbatim: "in Mobiles")
+    static let text = "Wireless earbuds"
+    static let scope = Text(verbatim: "in Audio")
 
     /// A suggestion row with the scope `scope`, doing nothing when chosen.
     static func row(scope: Text? = Self.scope, kind: SearchSuggestionRow.Kind = .suggestion) -> SearchSuggestionRow {
         SearchSuggestionRow(text, kind: kind, scope: scope, index: 0) {}
     }
 
-    @Test("VoiceOver reads the words, then the scope, then the kind: \"iPhone 16, in Mobiles, Suggestion\"")
+    @Test("VoiceOver reads the words, then the scope, then the kind: \"Wireless earbuds, in Audio, Suggestion\"")
     func spoken() {
         let reading = SearchSuggestionRowLook.accessibility(text: Self.text, kind: .suggestion, scope: Self.scope)
-        #expect(reading.spokenGivenLabel == "iPhone 16, in Mobiles")
+        #expect(reading.spokenGivenLabel == "Wireless earbuds, in Audio")
         #expect(reading.englishValue == "Suggestion")
         // Voice Control answers to the suggestion's words, which are what people see first and say.
-        #expect(reading.inputLabels.map(\.spokenEnglish) == ["iPhone 16"])
+        #expect(reading.inputLabels.map(\.spokenEnglish) == ["Wireless earbuds"])
         #expect(AppliedAccessibilityReading.values(in: Self.row()).contains(reading))
     }
 
     @Test("Without a scope the row reads as it always has")
     func withoutScope() {
         let reading = SearchSuggestionRowLook.accessibility(text: Self.text, kind: .recent)
-        #expect(reading.spokenGivenLabel == "iPhone 16")
+        #expect(reading.spokenGivenLabel == "Wireless earbuds")
         #expect(reading.englishValue == "Recent search")
         #expect(AppliedAccessibilityReading.values(in: Self.row(scope: nil, kind: .recent)).contains(reading))
     }
@@ -40,7 +40,7 @@ struct SearchSuggestionRowScopeTests {
     func scopeUnderTheWords(family: Theme.Family, direction: LayoutDirection) throws {
         // Words across the row, so a scope at the words' leading edge lies well before the middle of what's drawn.
         // All of them matched, so they're drawn in the main text colour, apart from the scope's quieter one.
-        let words = "iPhone 16 Pro Max, 256 GB, Desert Titanium, with a case"
+        let words = "Wireless earbuds with a charging case, noise cancelling, in midnight blue"
         let row = SearchSuggestionRow(
             words,
             highlights: [0..<words.count],

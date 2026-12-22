@@ -22,8 +22,9 @@ extension View {
     ///   ``TabStrip``'s line as it slides to the chosen tab,
     ///   ``SendButton``, ``ShutterButton``, ``StatusTimeline``, `concealed(_:label:)`,
     ///   `selectableRow(isSelecting:isSelected:)`, ``SignInTemplate`` and ``StepFlowTemplate`` as their steps change,
-    ///   the templates' full-bleed stage, which ``CallTemplate``, ``DiscoveryTemplate`` and ``MediaSendTemplate`` are
-    ///   drawn on, as its chrome fades where a template hides it, as a video call's does, ``ConversationTemplate`` as
+    ///   the templates' full-bleed stage, which ``CallTemplate``, ``CameraTemplate``, ``DiscoveryTemplate``,
+    ///   ``LiveStreamTemplate`` and ``MediaSendTemplate`` are drawn on, as its chrome fades where a template hides it,
+    ///   as a video call's does, ``ConversationTemplate`` as
     ///   its jump button comes and goes, ``PlacePickerTemplate`` as its panel grows for a search, and an app's own
     ///   changes.
     ///   The templates' screen, as the top bar's folding parts fold and the held bottom bar comes in, which

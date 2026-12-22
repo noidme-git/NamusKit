@@ -287,6 +287,10 @@ extension Theme {
         public var badge = BadgeTokens()
         /// How far a list of completions by a field reaches past it before its rows scroll.
         public var completionList = CompletionListTokens()
+        /// How a shelf fits its cards into its width: how much of the next card shows.
+        public var shelf = ShelfTokens()
+        /// How a rail of choices shares its split with the pane beside it.
+        public var railSplit = RailSplitTokens()
         /// How large a scan overlay's aim frame is.
         public var scanOverlay = ScanOverlayTokens()
         /// How a celebration overlay's sparkle grows.

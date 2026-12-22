@@ -11,7 +11,10 @@ struct SelectionMarkToggleTests {
         #expect(off.traits == .isToggle)
         #expect(!off.isHidden)
         #expect(off.actions.isEmpty)
-        #expect(off.activation == nil, "the button's own action")
+        #expect(
+            off.activation == ViewAccessibility.ActionValue(SelectionMarkToggleLook.Action.toggle),
+            "a tap's own toggle, which does nothing while the toggle is disabled"
+        )
         let whileOn = SelectionMarkToggleLook.accessibility(isOn: true)
         #expect(whileOn.traits == [.isToggle, .isSelected])
         #expect((ButtonChromeLook.labelAccessibility.minimumHitSide ?? 0) >= HitArea.minimumSize)

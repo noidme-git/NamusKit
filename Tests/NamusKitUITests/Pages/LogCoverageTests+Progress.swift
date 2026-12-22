@@ -235,6 +235,7 @@ extension LogCoverageTests {
         case .preferenceForm: .writes(.preferenceForm)
         case .slotPicker: .writes(.slotPicker)
         case .installmentPlanPicker: .writes(.installmentPlanPicker)
+        case .storedBalanceRow, .storedBalanceRowUnavailable: .writes(.storedBalanceRow)
         }
     }
 
@@ -265,7 +266,8 @@ extension LogCoverageTests {
             .writes(.priceBreakdown)
         case .ratingBreakdown, .ratingBreakdownEmpty:
             .writes(.ratingBreakdown)
-        case .productCard, .productCardList, .productCardCompact, .productCardSoldOut, .productCardLoading:
+        case .productCard, .productCardList, .productCardCompact, .productCardSoldOut, .productCardLoading,
+             .productCardAccessory, .productCardInCart:
             .writes(.productCard)
         case .cartRow, .cartRowSaved, .cartRowOutOfStock, .cartRowSelectable, .cartRowDetailed, .cartRowSummary,
              .cartRowExtras:
@@ -280,6 +282,9 @@ extension LogCoverageTests {
         case .questionAnswerRow: .writes(.questionAnswerRow)
         case .categoryTile: .writes(.categoryTile)
         case .collectionCard: .writes(.collectionCard)
+        case .shelf, .shelfLoading, .shelfFailed: .writes(.shelf)
+        case .railSplit: .writes(.railSplit)
+        case .listingRow, .listingRowOutOfStock: .writes(.listingRow)
         }
     }
 }

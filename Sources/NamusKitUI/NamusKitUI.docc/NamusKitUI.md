@@ -37,8 +37,13 @@ for one purpose: ``OutcomeTemplate`` says how something people asked for went, b
 ``DiscoveryTemplate`` lays out a deck of cards people swipe through, ``ConversationTemplate`` keeps a
 conversation's timeline at its newest item, ``OnboardingTemplate`` pages through what an app shows people before
 they start, ``LockTemplate`` covers an app while it's locked, ``ShareCodeTemplate`` shares a code to scan and its
-link, ``MediaSendTemplate`` lays out photos and videos full screen with a caption before they're sent, and
-``PlacePickerTemplate`` lays out the app's map over a panel of places to send.
+link, ``MediaSendTemplate`` lays out photos and videos full screen with a caption before they're sent,
+``PlacePickerTemplate`` lays out the app's map over a panel of places to send, ``SheetTemplate`` draws a sheet
+over the screen with a title, Close and a bar, at the ``SheetDetent``s the app chooses,
+``CategoryBrowserTemplate`` lays out an app's categories in a rail beside the chosen one's pane,
+``CameraTemplate`` frames the app's camera with its controls and results, by its ``CameraMode``, and
+``LiveStreamTemplate`` frames the app's stream with its header, pinned product and chat, by its ``StreamPhase``.
+``LiveProgressTemplate`` draws something on its way in each of a Live Activity's layouts.
 
 The components write what people do with them, what they show and what fails to NamusKitCore's `Log`, once an app
 gives them one with `log(_:)`, and never the text the app gave them. See <doc:Logging>.
@@ -331,6 +336,8 @@ it's made of and what uses it.
 - ``CollectionCardTokens``
 - ``BadgeTokens``
 - ``CompletionListTokens``
+- ``ShelfTokens``
+- ``RailSplitTokens``
 - ``ScanOverlayTokens``
 - ``CelebrationOverlayTokens``
 
@@ -557,6 +564,7 @@ it's made of and what uses it.
 ### Organisms: forms, features and held-back content
 
 - ``FormField``
+- ``CheckedField``
 - ``FeatureRow``
 - ``PermissionPrompt``
 - ``ReportForm``
@@ -573,7 +581,6 @@ it's made of and what uses it.
 - ``SwipeDirection``
 - ``CodeField``
 - ``AddressCard``
-- ``SearchSuggestionPhotoRow``
 - ``SearchSuggestionRow/photo(_:)``
 - ``Avatar/photo(_:)``
 - ``Avatar/presence(_:)``
@@ -671,6 +678,8 @@ it's made of and what uses it.
 - ``SlotPicker``
 - ``QuestionAnswerRow``
 - ``InstallmentPlanPicker``
+- ``StoredBalanceRow``
+- ``ListingRow``
 - ``CategoryTile``
 - ``CollectionCard``
 
@@ -693,12 +702,16 @@ it's made of and what uses it.
 
 - ``FindBar``
 - ``SwiftUI/View/completionList(isPresented:items:edge:onChoose:row:)``
+- ``RailSplit``
+- ``Shelf``
 
 ### Templates: lists and grids
 
 - ``ListTemplate``
 - ``GridTemplate``
+- ``SwiftUI/View/gridFullWidth(_:)``
 - ``SearchTemplate``
+- ``CategoryBrowserTemplate``
 
 ### Templates: details and flows
 
@@ -715,6 +728,7 @@ it's made of and what uses it.
 ### Templates: settings and forms
 
 - ``SettingsTemplate``
+- ``SwiftUI/View/collapsibleSection(isExpanded:)``
 - ``FormTemplate``
 - ``FormProxy``
 - ``FormProblem``
@@ -748,9 +762,24 @@ it's made of and what uses it.
 - ``MediaSendTemplate``
 - ``MediaSendProxy``
 - ``PagedFeedTemplate``
+- ``CameraTemplate``
+- ``CameraMode``
+- ``LiveStreamTemplate``
+- ``LiveStreamProxy``
+- ``StreamPhase``
 
 ### Templates: tabs, and chrome that follows the scroll
 
 - ``TabbedTemplate``
 - ``SwiftUI/View/foldsOnScroll()``
 - ``SwiftUI/View/revealsBarOnceScrolledPast()``
+
+### Templates: activities
+
+- ``LiveProgressTemplate``
+- ``LiveProgressLayout``
+
+### Templates: sheets
+
+- ``SheetTemplate``
+- ``SheetDetent``

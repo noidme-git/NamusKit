@@ -164,15 +164,18 @@ extension ScriptRenderingMoleculeTests {
     /// card, and less tall.
     static let photo = CGSize(width: 320, height: 240)
 
+    /// A word alone shows a side bearing at the row's leading edge where the label stacks under the mark.
     @Test(
-        "A checkbox's label shows whole beside its mark, wrapped on a narrow phone, over neither, on and off",
+        "A checkbox's label, a word or a sentence, shows whole beside its mark, wrapped on a narrow phone, on and off",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func selectionMarkToggle(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         for isOn in [false, true] {
-            try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { label in
-                Toggle(isOn: .constant(isOn)) { label }
-                    .toggleStyle(.selectionMark)
+            for words in [sample.title, sample.label] {
+                try ComponentScripts.checkNarrowTitle(words, textSize: textSize) { label in
+                    Toggle(isOn: .constant(isOn)) { label }
+                        .toggleStyle(.selectionMark)
+                }
             }
         }
     }

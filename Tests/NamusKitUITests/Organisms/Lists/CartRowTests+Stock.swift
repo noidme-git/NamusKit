@@ -8,9 +8,12 @@ extension CartRowTests {
     func stillToCome() {
         var line = Self.soldOut
         line.stock = .preOrder(shipsOn: StockStatusTests.day)
-        #expect(CartRowLook.quantityRange(for: line) == 1...10, "it can be ordered now, up to the default limit")
+        #expect(
+            line.stock.quantityRange(maximum: line.maximumQuantity) == 1...10,
+            "it can be ordered now, up to the default limit"
+        )
         line.stock = .comingSoon(on: StockStatusTests.day)
-        #expect(CartRowLook.quantityRange(for: line) == nil, "it can't be bought yet")
+        #expect(line.stock.quantityRange(maximum: line.maximumQuantity) == nil, "it can't be bought yet")
         let log = ComponentLog()
         CartRowLook.shown(line, events: CartRowEvents(log: log.log))
         #expect(log.written == [Written(.warning, "outOfStockShown status=comingSoon")])

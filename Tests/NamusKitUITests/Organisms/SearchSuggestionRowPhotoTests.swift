@@ -11,12 +11,12 @@ struct SearchSuggestionRowPhotoTests {
 
     /// A suggestion row with a scope, doing nothing when chosen.
     static var row: SearchSuggestionRow {
-        SearchSuggestionRow(String("iPhone 16"), scope: Text(verbatim: "in Mobiles"), index: 0) {}
+        SearchSuggestionRow(String("Wireless earbuds"), scope: Text(verbatim: "in Audio"), index: 0) {}
     }
 
     /// A suggestion row whose words all matched, so the only marks drawn in the icons' colour are its kind's symbol.
     static var plainRow: SearchSuggestionRow {
-        SearchSuggestionRow(String("iPhone 16"), highlights: [0..<9], index: 0) {}
+        SearchSuggestionRow(String("Wireless earbuds"), highlights: [0..<16], index: 0) {}
     }
 
     /// `view` drawn in `family` and `direction` with a loader that hasn't answered yet, as a photo loading shows.
@@ -46,6 +46,17 @@ struct SearchSuggestionRowPhotoTests {
         #expect(photo.colour(column: column, row: row).alpha > 0, "\(family), \(direction)")
     }
 
+    /// The row with a photo and the row without one were two views, so a photo that arrived after the row showed
+    /// rebuilt it, and VoiceOver's focus on it went.
+    @Test("A photo that arrives after the row shows keeps the row: one layout with the photo or without it")
+    func oneLayout() {
+        for reference in [Self.photo, nil] as [ImageReference?] {
+            let body = SearchSuggestionPhotoRow(row: Self.row, reference: reference).body
+            let structure = String(reflecting: type(of: body))
+            #expect(structure.hasPrefix("NamusKitUI.SearchSuggestionRowLayout<"), "\(structure)")
+        }
+    }
+
     @Test("Without a photo, the row keeps its kind's symbol")
     func noPhotoKeepsTheSymbol() throws {
         let symbol = Theme.Family.glass.theme.palette(for: .light).icon
@@ -59,9 +70,9 @@ struct SearchSuggestionRowPhotoTests {
     @Test("VoiceOver reads the row as it does without the photo, and never the photo, loading or not")
     func spoken() {
         let reading = SearchSuggestionRowLook.accessibility(
-            text: "iPhone 16",
+            text: "Wireless earbuds",
             kind: .suggestion,
-            scope: Text(verbatim: "in Mobiles")
+            scope: Text(verbatim: "in Audio")
         )
         for loader in [FakeImageLoader(.image), nil] as [FakeImageLoader?] {
             let applied = AppliedAccessibilityReading.values(
@@ -88,9 +99,9 @@ struct SearchSuggestionRowPhotoTests {
     @Test("A suggestion with a photo stays inside its frame at every text size, its words wrapping beside it",
           arguments: ScriptRenderingTests.textSizes)
     func largeText(textSize: DynamicTypeSize) throws {
-        let long = String(repeating: "iPhone 16 Pro Max ", count: 4)
+        let long = String(repeating: "Wireless earbuds with case ", count: 4)
         try ComponentScripts.expectInside(
-            SearchSuggestionRow(long, scope: Text(verbatim: "in Mobiles"), index: 0) {}.photo(Self.photo),
+            SearchSuggestionRow(long, scope: Text(verbatim: "in Audio"), index: 0) {}.photo(Self.photo),
             textSize: textSize,
             width: ComponentScripts.narrowWidth
         )

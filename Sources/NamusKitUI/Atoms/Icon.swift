@@ -24,7 +24,7 @@ import SwiftUI
 /// - Used by: ``ActionBar``, ``ActionTile``, ``AddressCard``, ``Avatar``, ``Badge``, ``Banner``, ``CallRow``,
 ///   ``CollectionCard``,
 ///   ``CartRow``, ``CelebrationOverlay``,
-///   ``Chip``, ``ChipToggleStyle``, ``CodeField``, ``Countdown``, ``CountdownText``, ``CouponField``,
+///   ``CheckedField``, ``Chip``, ``ChipToggleStyle``, ``CodeField``, ``Countdown``, ``CountdownText``, ``CouponField``,
 ///   ``ChipGroup``'s marks,
 ///   ``DeliveryCheck``, ``DeliveryMark``, ``EmptyState``, ``FacetSection``, ``FeatureRow``, ``FileCard``,
 ///   ``FormField``, ``GatedContent``, ``HoldToConfirmButton``, ``IconButton``, ``IconTile``, ``ImagePlaceholder``,
@@ -39,15 +39,18 @@ import SwiftUI
 ///   ``PhotoSlotGrid``,
 ///   ``PromotionList``,
 ///   ``RatingIndicator``'s pill,
+///   ``RailSplit``'s chips,
 ///   ``QuoteBlock``, ``RatingSymbol``, ``ReactionPicker``, ``RecordingBar``, ``ReportForm``,
 ///   ``RequestRow``'s warning,
 ///   ``ReviewRow``, ``SafetyMenu``, ``SearchField``, ``SearchSuggestionRow``, ``SelectionMark``, ``SortMenu``,
 ///   ``SponsoredMark``, ``StepMarker``, ``SuggestionChips``, ``SwatchPicker``, ``SymbolToggleStyle``, ``ThreadRow``,
 ///   ``TabStrip``,
 ///   ``ThumbnailStrip``'s video marks,
+///   ``ListingRow``'s highlight,
 ///   ``TimestampLine``, ``VariantPicker``, ``VerificationBadge``, ``VerificationList``, ``VoiceClipPlayer``,
 ///   ``ThresholdNote``'s and
 ///   ``CompletenessCard``'s checkmarks, ``PlaceRow``'s checkmark, ``FormTemplate``'s summary of what to fix,
+///   ``PlacePickerTemplate``'s pin,
 ///   `fieldSurface(isFocused:isInvalid:)`, `concealed(_:label:)`,
 ///   `edgeSwipeAction(edge:systemImage:label:threshold:perform:)`, and an app's rows and marks.
 public struct Icon: View {

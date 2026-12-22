@@ -180,4 +180,35 @@ extension LogCoverageTests {
         )
         return [Written(.notice, "shown reasons=1")]
     }
+
+    /// Draws a ``RailSplit`` whose items are identified with the app's text, with the chosen one's pane failed, then
+    /// chooses another and tries again through the seams its entries and Try Again call, and returns what it writes.
+    static func driveRailSplit(_ log: Log) -> [Written] {
+        struct Item: Identifiable {
+            let id: String
+        }
+        let items = [Item(id: appText), Item(id: "second")]
+        _ = Stage(
+            RailSplit(
+                items: items,
+                selection: .constant(appText),
+                phase: .failed,
+                failure: Text(verbatim: appText),
+                onRetry: {},
+                entry: { item in Text(verbatim: item.id) },
+                pane: { item in Text(verbatim: item.id) }
+            )
+            .frame(width: 360, height: 480)
+            .log(log)
+        )
+        let events = RailSplitEvents(log: log)
+        let selection = HeldValue(appText)
+        RailSplitLook.choose("second", at: 1, selection: selection.binding, events: events)
+        RailSplitLook.retry(events: events) {}
+        return [
+            Written(.warning, "paneFailed index=0"),
+            Written(.info, "chosen index=1"),
+            Written(.info, "retryTapped")
+        ]
+    }
 }

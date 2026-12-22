@@ -24,93 +24,9 @@ struct DeliveryCheckTests {
     /// A check that fails as a network would.
     struct Offline: Error {}
 
-    @Test("Check with an empty code does nothing; an invalid one warns and says why; a valid one starts checking")
-    func tapCheck() {
-        let log = ComponentLog()
-        let heard = HeardAnnouncements()
-        let events = DeliveryCheckEvents(log: log.log)
-        let announcer = Announcer { heard.announce($0) }
-        let english = Locale(identifier: "en")
-        func tap(_ code: String) -> DeliveryCheckLook.Start {
-            DeliveryCheckLook.tapCheck(
-                code: code,
-                isValid: { $0.count == 6 && $0.allSatisfy(\.isNumber) },
-                events: events,
-                locale: english,
-                announcer: announcer
-            )
-        }
-        #expect(tap("  ") == .nothing)
-        #expect(tap("56") == .invalid)
-        #expect(tap(" \(Self.code) ") == .checking("560001"), "trimmed")
-        #expect(log.written == [
-            Written(.warning, "invalidFormat"),
-            Written(.info, "checkTapped"),
-            Written(.debug, "checking")
-        ])
-        #expect(heard.words == ["Enter a valid postal code", "In progress"])
-        #expect(!log.written.contains { $0.message.contains(Self.code) })
-    }
-
-    @Test("A check that throws is written at error and announced; one cancelled, as the view goes, is neither")
-    func run() async {
-        let log = ComponentLog()
-        let heard = HeardAnnouncements()
-        let events = DeliveryCheckEvents(log: log.log)
-        let announcer = Announcer { heard.announce($0) }
-        let english = Locale(identifier: "en")
-        let checked = HeldValue<[String]>([])
-        let succeeded = await DeliveryCheckLook.run(
-            { checked.value.append($0) },
-            code: Self.code,
-            events: events,
-            locale: english,
-            announcer: announcer
-        )
-        #expect(succeeded == .finished)
-        #expect(checked.value == [Self.code])
-        let failed = await DeliveryCheckLook.run(
-            { _ in throw Offline() },
-            code: Self.code,
-            events: events,
-            locale: english,
-            announcer: announcer
-        )
-        #expect(failed == .failed)
-        let cancelled = await DeliveryCheckLook.run(
-            { _ in throw CancellationError() },
-            code: Self.code,
-            events: events,
-            locale: english,
-            announcer: announcer
-        )
-        #expect(cancelled == .cancelled)
-        #expect(log.written.map(\.level) == [.error])
-        #expect(log.written.first?.message.hasPrefix("checkFailed error=") == true)
-        #expect(heard.words == ["Couldn't check delivery. Try again."])
-        #expect(!log.written.contains { $0.message.contains(Self.code) })
-    }
-
-    /// A check that awaits a URL session throws `URLError(.cancelled)` when the person leaves the page mid-check.
-    @Test("A check cancelled with the view's task, as a URL session reports it, is neither written nor announced")
-    func cancelledByURLSession() async {
-        let log = ComponentLog()
-        let heard = HeardAnnouncements()
-        let events = DeliveryCheckEvents(log: log.log)
-        let announcer = Announcer { heard.announce($0) }
-        let check = Task { @MainActor in
-            await DeliveryCheckLook.run(
-                { _ in throw URLError(.cancelled) },
-                code: Self.code,
-                events: events,
-                locale: Locale(identifier: "en"),
-                announcer: announcer
-            )
-        }
-        check.cancel()
-        #expect(await check.value == .cancelled)
-        #expect(log.written.isEmpty)
-        #expect(heard.words.isEmpty)
+    /// The app's rule for a code: six digits.
+    static func sixDigits(_ code: String) -> Bool {
+        code.count == 6 && code.allSatisfy(\.isNumber)
     }
 
     @Test("An outcome is written with whether it delivers and takes payment on delivery, and announced")

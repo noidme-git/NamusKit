@@ -64,6 +64,7 @@ extension LogCoverageTests {
         case scaleIndicator
         case textButtonStyle
         case buttonLoading
+        case liveProgressTemplate
 
         /// Why it writes nothing.
         var reason: String {
@@ -191,6 +192,9 @@ extension LogCoverageTests {
             case .buttonLoading:
                 "buttonLoading(_:) only shows that the app is working on a button's action; the action writes what it "
                     + "does."
+            case .liveProgressTemplate:
+                "LiveProgressTemplate only draws the steps and the arrival its activity's state holds; the app writes "
+                    + "its updates, and its step bar the change of step."
             }
         }
     }

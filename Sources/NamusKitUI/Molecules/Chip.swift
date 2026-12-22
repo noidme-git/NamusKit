@@ -195,20 +195,22 @@ extension Chip where Accessory == EmptyView {
 }
 
 /// A chip drawn as the label of a button that acts, such as a suggestion people tap to send or a cart line's options
-/// people tap to change, or that chooses, such as a tab, selected while it's chosen: the chip's chrome, as something
-/// people act on, so it takes the theme's edge for controls where the theme draws one. The button around it reads it,
-/// writes its taps and draws the focus ring; the chip only draws. Internal: a component that offers actions or tabs as
-/// chips draws them with it, and an app uses a button or ``ChipToggleStyle``.
+/// people tap to change, or that chooses, such as a tab or one of a rail split's choices at accessibility sizes,
+/// selected while it's chosen: the chip's chrome, as something people act on, so it takes the theme's edge for controls
+/// where the theme draws one, and the selected look, with its checkmark, for the one chosen. The button around it reads
+/// it, writes its taps and draws the focus ring; the chip only draws. Internal: a component that offers actions, tabs
+/// or choices as chips draws them with it, and an app uses a button or ``ChipToggleStyle``.
 struct ChipButtonLabel<Title: View>: View {
-    /// The chip's words, and what follows them, such as a tab's count.
+    /// The chip's words, and what follows them, such as a tab's count; or the app's label for a choice.
     let title: Title
     /// An SF Symbol before the words; none for most.
     var systemImage: String?
-    /// Whether the chip is selected: the accent's colours and a checkmark, as a chosen tab's.
-    var isSelected = false
     /// An SF Symbol after the words, in their colour and size, such as a chevron saying the chip opens a choice;
     /// decoration VoiceOver skips, since the button says what it does. None for most.
     var trailingSystemImage: String?
+    /// Whether the chip is the one chosen, such as a chosen tab or choice: the accent's colours and a checkmark; the
+    /// button around it gives VoiceOver the selected trait. False for most.
+    var isSelected = false
 
     var body: some View {
         ChipChrome(isSelected: isSelected, tone: nil, isInteractive: true, systemImage: systemImage) {

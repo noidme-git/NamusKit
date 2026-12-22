@@ -5,7 +5,10 @@ import SwiftUI
 /// flow of steps on its second step, with its progress and bar; a contact's info page; a settings page; a form with a
 /// field in error; a search, with results and before anything is typed; an order's outcome; a sign-in; a call; a deck
 /// of cards; a conversation; an onboarding's first page; an app's lock; a code to share; photos about to be sent; a
-/// place to send; a store's panes under its tabs; and a feed of short videos.
+/// place to send; a store's panes under its tabs; a feed of short videos; a sheet of choices with its bar; a shop's
+/// aisles beside what the chosen one holds; a camera scanning; a stream that's on now; an order's progress on the lock
+/// screen; a grid with a banner above its cards, a row across it and its end row; and a grid whose request for more
+/// failed, with Try Again after its cards.
 enum TemplateSample: String, CaseIterable {
     case listTemplate
     case listTemplateLoading
@@ -32,6 +35,13 @@ enum TemplateSample: String, CaseIterable {
     case placePickerTemplate
     case tabbedTemplate
     case pagedFeedTemplate
+    case sheetTemplate
+    case categoryBrowserTemplate
+    case cameraTemplate
+    case liveStreamTemplate
+    case liveProgressTemplate
+    case gridTemplateModules
+    case gridTemplatePageFailed
 }
 
 /// The fields of the form sample.
@@ -141,6 +151,15 @@ struct TemplateSampleView: View {
         case .pagedFeedTemplate:
             pagedFeedSample
                 .frame(width: Self.width, height: Self.height)
+        case .gridTemplateModules, .gridTemplatePageFailed, .sheetTemplate:
+            browsingSample
+                .frame(width: Self.width, height: Self.height)
+        case .categoryBrowserTemplate, .cameraTemplate, .liveStreamTemplate:
+            browsingSample
+                .frame(width: Self.width, height: Self.height)
+        case .liveProgressTemplate:
+            Self.liveProgress
+                .frame(width: Self.width)
         }
     }
 
@@ -226,7 +245,9 @@ struct TemplateSampleView: View {
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .outcomeTemplate, .signInTemplate,
              .callTemplate, .discoveryTemplate, .conversationTemplate, .onboardingTemplate, .lockTemplate,
-             .shareCodeTemplate, .mediaSendTemplate, .placePickerTemplate, .tabbedTemplate, .pagedFeedTemplate:
+             .shareCodeTemplate, .mediaSendTemplate, .placePickerTemplate, .sheetTemplate, .categoryBrowserTemplate,
+             .cameraTemplate, .liveStreamTemplate, .liveProgressTemplate, .gridTemplateModules,
+             .gridTemplatePageFailed, .tabbedTemplate, .pagedFeedTemplate:
             // Drawn by the body itself, as a screen or as a utility.
             EmptyView()
         }
@@ -254,16 +275,12 @@ struct TemplateSampleView: View {
     }
 
     /// Four cards, each a picture's place on the theme's card surface over its name.
-    private var cards: some View {
+    var cards: some View {
         ForEach(["Linen shirt", "Desk lamp", "Running shoes", "Water bottle"], id: \.self) { name in
-            VStack(alignment: .leading) {
-                Color.clear
-                    .aspectRatio(1, contentMode: .fit)
-                    .surface(.card)
-                Text(verbatim: name)
-            }
+            card(name)
         }
     }
+
 }
 
 /// The samples of the templates that take the screen for one purpose, apart from the view's body so it stays short.
@@ -337,7 +354,9 @@ extension TemplateSampleView {
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
              .formTemplate, .searchTemplate, .searchTemplateIdle, .onboardingTemplate, .lockTemplate,
-             .shareCodeTemplate, .mediaSendTemplate, .placePickerTemplate, .tabbedTemplate, .pagedFeedTemplate:
+             .shareCodeTemplate, .mediaSendTemplate, .placePickerTemplate, .sheetTemplate, .categoryBrowserTemplate,
+             .cameraTemplate, .liveStreamTemplate, .liveProgressTemplate, .gridTemplateModules,
+             .gridTemplatePageFailed, .tabbedTemplate, .pagedFeedTemplate:
             // Drawn by the body itself, as a page or as a utility.
             EmptyView()
         }
@@ -443,7 +462,9 @@ extension TemplateSampleView {
         case .listTemplate, .listTemplateLoading, .listTemplateOffline, .listTemplateEmpty, .gridTemplate,
              .gridTemplateLoading, .detailTemplate, .stepFlowTemplate, .infoTemplate, .settingsTemplate,
              .formTemplate, .searchTemplate, .searchTemplateIdle, .outcomeTemplate, .signInTemplate, .callTemplate,
-             .discoveryTemplate, .conversationTemplate, .tabbedTemplate, .pagedFeedTemplate:
+             .discoveryTemplate, .conversationTemplate, .sheetTemplate, .categoryBrowserTemplate,
+             .cameraTemplate, .liveStreamTemplate, .liveProgressTemplate, .gridTemplateModules,
+             .gridTemplatePageFailed, .tabbedTemplate, .pagedFeedTemplate:
             // Drawn by the body itself, as a page or as a screen.
             EmptyView()
         }

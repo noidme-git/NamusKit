@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The samples of the components people choose and adjust with: the quantity stepper, the range slider, the chip group,
 /// the filter token, the sort menu, a poll's options, suggestion chips, the hold-to-confirm button, the lists people
-/// choose from, a filter's sections, a form of preferences, a window of time and a plan to pay in installments.
+/// choose from, a filter's sections, a form of preferences, a window of time, a plan to pay in installments and a
+/// stored balance put towards an order.
 enum InputSample: String, CaseIterable {
     case quantityStepper
     case quantityStepperAtMinimum
@@ -43,6 +44,8 @@ enum InputSample: String, CaseIterable {
     case preferenceForm
     case slotPicker
     case installmentPlanPicker
+    case storedBalanceRow
+    case storedBalanceRowUnavailable
 }
 
 /// One of the input samples, drawn with the theme above it.
@@ -222,6 +225,25 @@ struct InputSampleView: View {
         case .installmentPlanPicker:
             InstallmentPlanPicker(String("Pay in installments"), plans: Self.plans, selection: .constant("3"))
                 .frame(width: Self.sectionWidth)
+        case .storedBalanceRow:
+            // A gift card's balance put towards the order: what it pays, and what's left to pay another way.
+            StoredBalanceRow(
+                Text(verbatim: "Gift card balance"),
+                available: Text(verbatim: "₹500 available"),
+                applied: Text(verbatim: "₹200 applied"),
+                remainder: Text(verbatim: "Pay ₹300 another way"),
+                isOn: .constant(true)
+            )
+            .frame(width: Self.sectionWidth)
+        case .storedBalanceRowUnavailable:
+            // Store credit this order can't use, with the app's reason under it.
+            StoredBalanceRow(
+                Text(verbatim: "Store credit"),
+                available: Text(verbatim: "₹80 available"),
+                isOn: .constant(false),
+                unavailableReason: Text(verbatim: "Can't be used with pay on delivery")
+            )
+            .frame(width: Self.sectionWidth)
         }
     }
 

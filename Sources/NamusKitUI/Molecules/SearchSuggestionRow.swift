@@ -6,7 +6,7 @@ import SwiftUI
 ///
 /// A symbol at the leading edge says which kind it is, a clock for a recent search, a magnifying glass for a
 /// suggestion and a grid for a category, and the words follow, the matched parts in bold, as ``MatchHighlightText``
-/// draws them. Given a `scope`, the app's words for where the suggestion searches, such as "in Mobiles", the row shows
+/// draws them. Given a `scope`, the app's words for where the suggestion searches, such as "in Audio", the row shows
 /// them under its words in the theme's quieter text. ``photo(_:)`` shows a small photo of the suggestion, such as a
 /// product's, in place of the symbol. The kit never searches: pass the matches the app's search found, such as
 /// NamusKitSearch's highlight ranges. Tapping the row chooses it; the trailing arrow, the kit's borderless
@@ -30,9 +30,9 @@ import SwiftUI
 /// ```
 ///
 /// Its words are a `String`, since the matches are offsets in it. VoiceOver reads the row as a button: the words, then
-/// the scope, then the kind, "Red shoes, suggestion", or "iPhone 16, in Mobiles, suggestion"; a recent search people
-/// can delete offers "Delete" among its actions, so no one needs the swipe. The fill button is "Fill in Red shoes",
-/// which Voice Control also answers to as "Fill in". Both show the theme's focus ring under a keyboard.
+/// the scope, then the kind, "Red shoes, suggestion", or "Wireless earbuds, in Audio, suggestion"; a recent search
+/// people can delete offers "Delete" among its actions, so no one needs the swipe. The fill button is "Fill in Red
+/// shoes", which Voice Control also answers to as "Fill in". Both show the theme's focus ring under a keyboard.
 ///
 /// It writes to the log under "ui.search-suggestion-row": at info when a person chooses the row, with its kind and its
 /// place in the list, fills the field with it, or deletes it, with whether a swipe or the named action did. Never its
@@ -44,8 +44,8 @@ import SwiftUI
 /// - Made of: an ``Icon`` of its kind, a ``MatchHighlightText`` of its words and the app's scope under them, each with
 ///   a ``TextMarkRoom`` above and below, and an ``IconButton`` to fill the field; the kit's edge swipe for a recent
 ///   search people can delete.
-/// - Used by: ``SearchSuggestionPhotoRow``, and an app's search suggestions, recent searches and categories under a
-///   ``SearchField``.
+/// - Used by: ``photo(_:)``, which leads it with a photo, and an app's search suggestions, recent searches and
+///   categories under a ``SearchField``.
 public struct SearchSuggestionRow: View {
     /// What a suggestion is.
     public enum Kind: Sendable, Hashable, CaseIterable {
@@ -72,7 +72,7 @@ public struct SearchSuggestionRow: View {
     ///   - text: The suggestion's words, shown as they are.
     ///   - highlights: The parts that match what was typed, as ranges of character offsets in `text`; none by default.
     ///   - kind: What the suggestion is; a suggestion by default.
-    ///   - scope: The app's words for where it searches, such as "in Mobiles", shown under its words; none by
+    ///   - scope: The app's words for where it searches, such as "in Audio", shown under its words; none by
     ///     default.
     ///   - index: Its place in the list, from 0: what the log writes.
     ///   - onFill: What filling the search field with it does; nil for no fill button.
@@ -103,16 +103,20 @@ public struct SearchSuggestionRow: View {
         laidOut(leading: SearchSuggestionKindSymbol(kind: kind))
     }
 
-    /// The row with `leading` at its leading edge: its kind's symbol, or the photo ``SearchSuggestionPhotoRow`` draws
-    /// in its place.
+    /// The row with `leading` at its leading edge: its kind's symbol, or what leads in its place.
     func laidOut(leading: some View) -> some View {
         SearchSuggestionRowLayout(row: self, leading: leading)
     }
+
+    /// The row with `photo` leading its words in place of its kind's symbol, and the symbol where there's none: one
+    /// layout either way, so a photo that arrives after the row shows keeps the row, and VoiceOver's focus on it.
+    func laidOut<Photo: View>(photo: Photo?) -> some View {
+        laidOut(leading: SearchSuggestionLeading(kind: kind, photo: photo))
+    }
 }
 
-/// A suggestion row laid out around the part at its leading edge: the kind's symbol, or the photo a
-/// ``SearchSuggestionPhotoRow`` loads in its place. The one place the row is laid out, so both read, act and write
-/// alike.
+/// A suggestion row laid out around the part at its leading edge: the kind's symbol, or the photo `photo(_:)` loads
+/// in its place. The one place the row is laid out, so both read, act and write alike.
 struct SearchSuggestionRowLayout<Leading: View>: View {
     /// The row's words, kind, place and actions.
     let row: SearchSuggestionRow
@@ -211,6 +215,22 @@ struct SearchSuggestionKindSymbol: View {
     }
 }
 
+/// What leads a suggestion's words: a photo where the row has one, else its kind's symbol. The row around it stays
+/// one view whichever leads.
+struct SearchSuggestionLeading<Photo: View>: View {
+    let kind: SearchSuggestionRow.Kind
+    /// The photo in the symbol's place; nil for the symbol.
+    let photo: Photo?
+
+    var body: some View {
+        if let photo {
+            photo
+        } else {
+            SearchSuggestionKindSymbol(kind: kind)
+        }
+    }
+}
+
 /// What a search suggestion row shows, what VoiceOver hears of it, and what its actions do.
 enum SearchSuggestionRowLook {
     /// The fill button's symbol, unless the tokens give another.
@@ -231,7 +251,7 @@ enum SearchSuggestionRowLook {
     }
 
     /// What VoiceOver hears of the row's button: its words, then the app's `scope` where there's one, then its kind,
-    /// "iPhone 16, in Mobiles, suggestion"; Voice Control answers to its words.
+    /// "Wireless earbuds, in Audio, suggestion"; Voice Control answers to its words.
     static func accessibility(
         text: String,
         kind: SearchSuggestionRow.Kind,
@@ -366,9 +386,9 @@ struct SearchSuggestionRowEvents {
             SearchSuggestionRow(String("Red sandals"), highlights: [0..<3], index: 1, onFill: {}, onChoose: {})
             SearchSuggestionRow(String("Footwear"), kind: .category, index: 2, onChoose: {})
             SearchSuggestionRow(
-                String("iPhone 16"),
-                highlights: [0..<6],
-                scope: Text(verbatim: "in Mobiles"),
+                String("Wireless earbuds"),
+                highlights: [0..<8],
+                scope: Text(verbatim: "in Audio"),
                 index: 3,
                 onChoose: {}
             )

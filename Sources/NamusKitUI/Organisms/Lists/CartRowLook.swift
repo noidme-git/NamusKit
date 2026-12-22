@@ -64,26 +64,6 @@ enum CartRowLook {
         return savesForLater ? [.saveForLater, .remove] : [.remove]
     }
 
-    /// The quantities `line` may take: from one to the app's limit, or to the stock left where that's fewer, and one
-    /// at least; nil where it can't be bought, which shows no stepper. A pre-order runs to the app's limit, as an
-    /// item in stock does.
-    static func quantityRange(for line: CartLine) -> ClosedRange<Int>? {
-        let limit: Int
-        switch line.stock.resolved {
-        case .inStock, .preOrder: limit = line.maximumQuantity
-        case .limited(let remaining): limit = min(line.maximumQuantity, remaining)
-        case .outOfStock, .unavailableHere, .comingSoon: return nil
-        }
-        return 1...max(limit, 1)
-    }
-
-    /// The range the stepper runs over for the app's `quantity`, the line's `range` of quantities: that range, or, for
-    /// a quantity above it, as when the stock fell, up to the quantity, so the stepper shows what the app holds, with
-    /// its plus disabled, and only takes it down.
-    static func stepperRange(_ range: ClosedRange<Int>, quantity: Int) -> ClosedRange<Int> {
-        range.lowerBound...max(range.upperBound, quantity)
-    }
-
     /// How `line`'s price changed since it was added: nil without both prices, in one currency, apart.
     static func priceChange(of line: CartLine) -> PriceChange? {
         guard let price = line.price, let previous = line.previousPrice,
@@ -144,7 +124,7 @@ enum CartRowLook {
 
     /// What a row writes as `line` shows: a warning where it can't be bought, and a change of its price, at debug.
     static func shown(_ line: CartLine, events: CartRowEvents) {
-        if quantityRange(for: line) == nil {
+        if !line.stock.isAvailable {
             events.outOfStockShown(line.stock.resolved)
         }
         if let change = priceChange(of: line) {

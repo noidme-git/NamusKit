@@ -39,7 +39,8 @@ extension View {
     ///
     /// - Made of: an environment value the banners below read.
     /// - Used by: ``SecurityCodeCard``'s banner, ``ShipmentTimeline``'s, for a problem that arrives while it shows, the
-    ///   offline bar of the templates whose content loads, ``ConversationTemplate``, ``DetailTemplate``,
+    ///   offline bar of the templates whose content loads, ``CategoryBrowserTemplate``, ``ConversationTemplate``,
+    ///   ``DetailTemplate``,
     ///   ``DiscoveryTemplate``, ``FormTemplate``, ``GridTemplate``, ``InfoTemplate``, ``ListTemplate``,
     ///   ``SearchTemplate`` and ``SettingsTemplate``, and an app's screens that show a banner by adding it, or whose
     ///   banner says what something else on them already says.

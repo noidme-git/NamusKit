@@ -60,6 +60,7 @@ extension ScriptRenderingTests {
             ("exact", CountText(1_204)),
             ("short", CountText(1_204, notation: .compact)),
             ("short, in parentheses", CountText(1_250_000, notation: .compact, isParenthesized: true)),
+            ("at least", CountText(1_000, notation: .atLeast)),
             ("with its noun", CountText(1_207) { _ in Text(verbatim: sample.label) })
         ]
         for (name, count) in counts {
@@ -81,6 +82,27 @@ extension ScriptRenderingTests {
                 .environment(\.calendar, Calendar(identifier: .gregorian))
                 .textMarkRoom()
             try ComponentScripts.expectNativeDigits(stamp, sample: sample, textSize: textSize, "\(style)")
+        }
+    }
+
+    /// Days long past, so none is named, whatever day the test runs: each is written as its date, with its weekday
+    /// where days aren't named.
+    @Test(
+        "An arrival's day and range are drawn in the script's own digits",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func arrivalText(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        let later = Self.longAgo.addingTimeInterval(2 * 24 * 60 * 60)
+        let arrivals: [(String, ArrivalText)] = [
+            ("a day", ArrivalText(Self.longAgo...Self.longAgo, namesDays: false)),
+            ("a range", ArrivalText(Self.longAgo...later))
+        ]
+        for (name, arrival) in arrivals {
+            let drawn = arrival
+                .environment(\.timeZone, .gmt)
+                .environment(\.calendar, Calendar(identifier: .gregorian))
+                .textMarkRoom()
+            try ComponentScripts.expectNativeDigits(drawn, sample: sample, textSize: textSize, name)
         }
     }
 

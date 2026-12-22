@@ -41,36 +41,25 @@ enum FindBarLook {
         let position: Position
     }
 
-    /// How many matches there are, in bands, as the log writes it: never the exact count of what the words found.
-    enum MatchBand: String, Hashable, Sendable, CaseIterable, CustomStringConvertible {
-        /// No matches.
-        case none
-        /// One match.
-        case one
-        /// From 2 to 9.
-        case few
-        /// 10 or more.
-        case many
+    /// How many matches there are, as the log writes it: their count in bands (``CountBand``), never the exact count of
+    /// what the words found, or `searching` while the app hasn't counted them.
+    enum MatchBand: Hashable, Sendable, CustomStringConvertible {
+        /// The band of the app's count.
+        case counted(CountBand)
         /// The app hasn't counted them yet: it's still searching.
         case searching
 
         /// The band of `total` matches; ``searching`` while there's no count.
         init(_ total: Int?) {
-            guard let total else {
-                self = .searching
-                return
-            }
-            switch total {
-            case ...0: self = .none
-            case 1: self = .one
-            case 2...9: self = .few
-            default: self = .many
-            }
+            self = total.map { .counted(CountBand($0)) } ?? .searching
         }
 
-        /// The band in a word, as the log writes it.
+        /// The band in a word, as the log writes it: the count's band, or "searching".
         var description: String {
-            rawValue
+            switch self {
+            case .counted(let band): band.description
+            case .searching: "searching"
+            }
         }
     }
 

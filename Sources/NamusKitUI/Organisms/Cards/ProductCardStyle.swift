@@ -2,19 +2,31 @@ import SwiftUI
 
 /// How a ``ProductCard`` lays out: a tile in a grid, a row in a list, or a small tile in a row that scrolls sideways.
 public enum ProductCardStyle: Sendable, Hashable, CaseIterable {
-    /// The photo across the top, then the product's words, its rating, its colours and its price: for a grid of
-    /// products. The default.
+    /// The photo across the top, then the product's words, its rating, its colours, its price, its delivery and a note:
+    /// for a grid of products. The default.
     case grid
-    /// A square photo at the leading edge, and the words beside it: for a list of products, such as search results on
-    /// a narrow screen.
+    /// A square photo at the leading edge, and the words beside it, with up to three notes: for a list of products,
+    /// such as search results on a narrow screen.
     case list
     /// The photo across the top, then only the name and the price: for a row of products that scrolls sideways, such
     /// as "Similar items".
     case compact
 
-    /// Whether the card shows a product's subtitle, rating and colours: every style but the compact one.
+    /// Whether the card shows a product's subtitle, rating and colours, and its delivery after the price: every style
+    /// but the compact one.
     var showsDetails: Bool {
         self != .compact
+    }
+
+    /// How many of a product's notes the card shows after its price, in the app's order: three in a list, where a row
+    /// has room beside its photo, one in a grid, and none in the compact style, which shows only the name and the
+    /// price.
+    var maximumNotes: Int {
+        switch self {
+        case .grid: 1
+        case .list: 3
+        case .compact: 0
+        }
     }
 
     /// The lines a product's name may take before it's cut short: two in every style.

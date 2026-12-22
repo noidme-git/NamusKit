@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// When something arrives, as a line of its own: "Today", "Tomorrow", a weekday within six days, else a date, "Tue,
-/// 24 Dec"; and a range as its first and last day, "24 – 26 Dec".
+/// When something arrives, as a line of its own: "Today" or "Tomorrow", the weekday's name for the five days after
+/// that, and a date from then on, "Tue, 24 Dec"; a range shows its first and last day, "24 – 26 Dec".
 ///
 /// The days are counted in the environment's calendar and time zone and written in its locale, by the system's own
-/// date formats, so the kit adds no words and the date's order is the reader's. The line starts with a capital and
+/// date formats, with no words of the kit's, and the date's order is the reader's. The line starts with a capital and
 /// is written again as each day starts where it's shown, so "Tomorrow" turns "Today" at midnight. An unknown arrival
 /// draws nothing. VoiceOver reads the days in full words, such as "Thursday, 24 December" or "24 – 26 December".
 ///
@@ -18,7 +18,7 @@ import SwiftUI
 ///
 /// - Made of: `Text` formatting the days with ``ArrivalFormatStyle``.
 /// - Used by: ``DeliveryPromiseLine``, which writes its arrivals in the same style, ``LocationCard``, which writes a
-///   courier's on another day in it, and an app's order rows and tracking.
+///   courier's on another day in it, ``LiveProgressTemplate``, and an app's order rows and tracking.
 public struct ArrivalText: View {
     private let arrival: ClosedRange<Date>?
     private let namesDays: Bool
