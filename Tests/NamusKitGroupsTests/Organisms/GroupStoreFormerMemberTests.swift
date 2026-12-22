@@ -6,6 +6,7 @@ import Testing
 
 /// What a store opens from someone taken out of a group, or who left: a message from before, arriving late, opens for
 /// a short while after the store learns they're out; one made later, under a key they kept, doesn't.
+@Suite(.timeLimit(.minutes(1)))
 struct GroupStoreFormerMemberTests {
     let clock = TestClock()
     let ada: Device

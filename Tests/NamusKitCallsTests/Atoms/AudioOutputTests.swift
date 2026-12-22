@@ -2,7 +2,7 @@ import Foundation
 import NamusKitCalls
 import Testing
 
-@Suite("Where a call's sound plays")
+@Suite("Where a call's sound plays", .timeLimit(.minutes(1)))
 struct AudioOutputTests {
     @Test("A report lists each output once, where the sound plays among them")
     func reportListsEachOnce() {

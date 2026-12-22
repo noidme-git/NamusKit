@@ -5,16 +5,16 @@ import Testing
 
 /// The marketplace counts a purchase among the entitlements whether or not it's finished, so the entitlements never
 /// wait for `handle`, the app's own code, which may be slow: each test holds `handle` at a gate and reads them.
-@Suite("A slow handle")
+@Suite("A slow handle", .timeLimit(.minutes(1)))
 struct SlowHandleTests {
     let clock = ManualClock(startDate: Sample.start)
     let gate = Gate()
 
     /// A center whose `handle` waits at the gate.
     func makeCenter(_ marketplace: InMemoryMarketplace) -> PurchaseCenter {
-        PurchaseCenter(marketplace: marketplace, clock: clock, now: { clock.date }) { [gate] _ in
+        PurchaseCenter(marketplace: marketplace, clock: clock, now: { clock.date }, handle: { [gate] _ in
             await gate.pass()
-        }
+        })
     }
 
     @Test func startReadsTheEntitlementsWithoutWaitingForHandle() async {

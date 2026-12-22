@@ -3,6 +3,7 @@ import Foundation
 import NamusKitWire
 import Testing
 
+@Suite(.timeLimit(.minutes(1)))
 struct FilterTests {
     @Test func encodesAsNIP01Describes() throws {
         let event = try makeEvent()
