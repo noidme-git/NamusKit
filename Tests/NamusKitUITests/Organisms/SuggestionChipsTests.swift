@@ -51,6 +51,23 @@ struct SuggestionChipsTests {
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("available") })
     }
 
+    /// Smart replies change after each message, as many each time: the row wrote only the first ones it showed.
+    @Test("New suggestions are written as they change, even as many as before; the same ones again write nothing")
+    func newSuggestionsWritten() {
+        let log = ComponentLog()
+        func chips(_ replies: [String]) -> some View {
+            SuggestionChips(replies) { _ in }.log(log.log)
+        }
+        let next = ["Sounds good", "Not today", "Call me later"]
+        let stage = Stage(chips(Self.replies))
+        stage.show(chips(next))
+        stage.show(chips(next))
+        #expect(log.written == [
+            LogCoverageTests.Written(.debug, "shown count=3"),
+            LogCoverageTests.Written(.debug, "shown count=3")
+        ])
+    }
+
     @Test(
         "The first suggestion sits at the leading edge, in every theme and both directions",
         arguments: Theme.Family.allCases, ComponentDirection.directions
