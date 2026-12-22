@@ -219,12 +219,14 @@ struct BidPanelTests {
 
     @Test("While it's open, it offers the suggested bids and the field; once it ends, neither")
     func openAndEnded() {
+        // The field, read by its label: the chooser's group reads as the action bar's does, so it can't tell them.
+        let field = FormFieldLook.inputAccessibility(label: Self.words.maximumBid, isRequired: false, error: nil)
         let open = AppliedAccessibilityReading.values(in: Self.face())
-        #expect(open.contains(BidPanelLook.chooserAccessibility))
+        #expect(open.contains(field))
         let ended = AppliedAccessibilityReading.values(in: Self.face(at: Self.now.addingTimeInterval(4 * 3_600)))
-        #expect(!ended.contains(BidPanelLook.chooserAccessibility))
+        #expect(!ended.contains(field))
         let won = AppliedAccessibilityReading.values(in: Self.face(Self.state(isClosed: true, standing: .won)))
-        #expect(!won.contains(BidPanelLook.chooserAccessibility))
+        #expect(!won.contains(field))
     }
 
     @Test("Ended, it's still the action bar, its summary alone in the bar's chrome")
