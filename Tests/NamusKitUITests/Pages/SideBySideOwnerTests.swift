@@ -28,8 +28,8 @@ struct SideBySideOwnerTests {
         let files = try KitSources.files(withExtension: "swift")
         let owner = try #require(files.first { $0.path == Self.owner })
         #expect(KitSources.code(of: owner.text).contains(Self.ownColumn), "the owner's own column is found")
-        #expect(files.contains { $0.path.hasPrefix("Organisms/") }, "the organisms are read")
-        #expect(files.contains { $0.path.hasPrefix("Templates/") }, "the templates are read")
+        try #require(files.contains { $0.path.hasPrefix("Organisms/") }, "the organisms are read")
+        try #require(files.contains { $0.path.hasPrefix("Templates/") }, "the templates are read")
         let builders = files.filter { file in
             file.path != Self.owner && KitSources.code(of: file.text).contains(Self.ownColumn)
         }.map(\.path)

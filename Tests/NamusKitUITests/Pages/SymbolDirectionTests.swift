@@ -36,9 +36,8 @@ struct SymbolDirectionTests {
         NamedSymbol(path: "Organisms/Calls/CallRow.swift", symbol: "arrow.up.right"): callDirection
     ]
 
-    /// Why a call's arrows keep their sides: they show a call coming to the person or going from them, not motion
-    /// along the reading order, so the HIG's rule to preserve a direction that refers to an actual direction holds,
-    /// and the system's own call-direction symbols, ``systemCallSymbols``, have no variant that turns.
+    /// Why a call's arrows keep their sides, a judgment: they're kept as the system's own call-direction symbols,
+    /// ``systemCallSymbols``, are, which have no variant that turns.
     static let callDirection = "A call's direction, in or out, isn't reading order; the system's call arrows keep sides"
 
     /// The system's symbols for a call's direction, which ``callDirection`` says keep their sides.
@@ -122,9 +121,9 @@ struct SymbolDirectionTests {
     func symbolsTurnWithTheReadingDirection() throws {
         try #require(Self.systemHasSymbol("chevron.forward"), "the system's symbols are read")
         let read = try Self.checkedFiles().map(\.path)
-        #expect(read.contains("\(Self.catalogue)/NamusKitUI.md"), "the articles are read")
-        #expect(read.contains("Organisms/Calls/CallRow.swift"), "the organisms are read")
-        #expect(read.contains { $0.hasPrefix("Templates/") }, "the templates are read")
+        try #require(read.contains("\(Self.catalogue)/NamusKitUI.md"), "the articles are read")
+        try #require(read.contains("Organisms/Calls/CallRow.swift"), "the organisms are read")
+        try #require(read.contains { $0.hasPrefix("Templates/") }, "the templates are read")
         let findings = try Self.findings()
         let unexplained = findings.filter { Self.keptSides[$0.named] == nil }
         #expect(unexplained.isEmpty, "\(unexplained.map(\.description))")
@@ -135,7 +134,8 @@ struct SymbolDirectionTests {
     }
 
     /// The call row's arrows are kept for a reason that rests on the system: its own call arrows have no variant that
-    /// turns. Were one added, the reason would no longer hold.
+    /// turns. Were one added, the reason would no longer hold. Reads only the variants a symbol has by name, so it
+    /// misses a symbol the system turns itself in right-to-left, with no name of its own for the turned one.
     @Test("The system's own call-direction symbols have no variant that turns, as the call row's kept arrows say")
     func systemCallArrowsKeepTheirSides() throws {
         for symbol in Self.systemCallSymbols {
