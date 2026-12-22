@@ -90,7 +90,8 @@ app is a source of tested behaviour, never of names or shapes: rename and reshap
   kit attaches to requests to prove who sends them is a "credential".
 - **A shared type name has one owner.** NamusKitIdentity owns `Signature`, `SigningKey` and `VerifyingKey` for
   Ed25519. A kit with another signature scheme nests its own (`Event.Signature`) or names the scheme
-  (`SchnorrSignature`), so an app that imports both kits never meets two types with one name.
+  (`SchnorrSignature`), so an app that imports both kits never meets two types with one name. NamusKitCore's
+  `PublicNameTests` checks this, and that no kit takes a name Swift Testing, SwiftUI or Foundation declares.
 - **Errors are typed per kit** (`APIError`, `WireError`) with cases that say what went wrong, not where.
 - **A screen kit's errors** are one per kit when its models fail in the same ways (`ContactsUIError`, shared by the
   contact list, profile and invite models), and one per model when they don't (`InboxError`, `ConversationError`).
