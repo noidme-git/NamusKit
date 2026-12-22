@@ -7,7 +7,7 @@ new socket, and move to a new network without losing a message they haven't writ
 
 A ``WebSocketConnection`` is one long-lived connection to a server, running over a series of sockets. It opens a
 socket with its ``WebSocketConnector``, runs the app's ``SocketAuthenticator`` on it, and carries messages on it until
-it fails. Then it waits, under a ``NamusKitAPI/RetryPolicy``, and opens another. While the device has no network, it
+it fails. Then it waits, under a NamusKitAPI `RetryPolicy`, and opens another. While the device has no network, it
 waits for one instead of spending attempts.
 
 When the ``NetworkMonitor`` reports that the device moved to another network, such as from Wi-Fi to cellular, the

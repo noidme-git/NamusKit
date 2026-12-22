@@ -131,7 +131,7 @@ meet the same answer: refresh the token, then call ``WebSocketConnection/start()
 
 ## Choose the network route
 
-A ``URLSessionWebSocketConnector`` takes the same ``NamusKitAPI/NetworkRoute`` as an `APIClient`, so sockets can go
+A ``URLSessionWebSocketConnector`` takes the same NamusKitAPI `NetworkRoute` as an `APIClient`, so sockets can go
 through a private route while a setting says so:
 
 ```swift
