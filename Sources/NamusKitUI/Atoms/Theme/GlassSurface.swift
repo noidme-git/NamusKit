@@ -5,11 +5,12 @@ import SwiftUI
 ///
 /// Glass belongs on the layer that floats over content: bars, floating controls, menus. Use ``regular`` for most
 /// surfaces, and ``clear`` only over photos, video and other rich backgrounds; clear glass lays a dark dimming layer
-/// beneath itself for the white it draws its content in, as dark as ``dimmed(_:)`` makes it.
+/// beneath itself for the white it draws its content in, as dark as ``dimmed(_:)`` makes it. Where words over media
+/// must read at 7:1, dim it further:
 ///
 /// ```swift
 /// var surfaces = Theme.Surfaces.glass
-/// surfaces[.overlayOnMedia] = .glass(.clear.dimmed(0.55))
+/// surfaces[.overlayOnMedia] = .glass(.clear.dimmed(0.66))
 /// ```
 ///
 /// The surface colours its content for what it actually draws: white on clear glass, the tone's content colour on
@@ -31,10 +32,15 @@ public struct GlassSurface: Sendable, Hashable {
     /// Regular glass: blurs what's behind it so text on it reads. For most floating surfaces.
     public static let regular = GlassSurface(isClear: false, tint: nil, isInteractive: false, dimming: 0)
 
-    /// Clear glass, for surfaces over photos and video, with a black layer at 35% beneath it, as Apple suggests for
-    /// bright content. Content on it is white, tinted or not. At 35%, white words on the brightest pictures read at
-    /// about 2.4:1: where words on it must read on any picture, dim it as far as ``dimmed(_:)`` says text needs.
-    public static let clear = GlassSurface(isClear: true, tint: nil, isInteractive: false, dimming: 0.35)
+    /// Clear glass, for surfaces over photos and video, with a black layer at 54% beneath it: as far as white words
+    /// need to read at 4.5:1 on the brightest picture, as `legibilityScrim(edge:)` dims for them.
+    /// Content on it is white, tinted or not, so it reads on any picture.
+    public static let clear = GlassSurface(
+        isClear: true,
+        tint: nil,
+        isInteractive: false,
+        dimming: dimming(forWhiteReaching: .text)
+    )
 
     /// This glass tinted with `tone`. Regular glass takes the tone's fill, and its content the tone's content colour.
     /// On clear glass the content stays white, which the dimming beneath is there for, so the tint is the fill

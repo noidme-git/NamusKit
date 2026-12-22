@@ -3,14 +3,15 @@ import Testing
 @testable import NamusKitUI
 
 struct GlassSurfaceTests {
-    @Test("Regular glass is plain; clear glass is dimmed by Apple's 35%")
+    /// Clear glass was dimmed by Apple's 35%, under which white words on a white picture read at 2.4:1.
+    @Test("Regular glass is plain; clear glass is dimmed 54%, as far as white words need on the brightest picture")
     func presets() {
         #expect(GlassSurface.regular.isClear == false)
         #expect(GlassSurface.regular.tint == nil)
         #expect(GlassSurface.regular.isInteractive == false)
         #expect(GlassSurface.regular.dimming == 0)
         #expect(GlassSurface.clear.isClear)
-        #expect(GlassSurface.clear.dimming == 0.35)
+        #expect(GlassSurface.clear.dimming == 0.54)
     }
 
     @Test("Each builder changes one thing and leaves the original as it was")
@@ -40,7 +41,7 @@ struct GlassSurfaceTests {
 
     @Test("Glass follows Reduce Transparency and Increase Contrast", arguments: [
         RenderingCase(glass: .regular, rendering: .glass(isClear: false, dimming: 0)),
-        RenderingCase(glass: .clear, rendering: .glass(isClear: true, dimming: 0.35)),
+        RenderingCase(glass: .clear, rendering: .glass(isClear: true, dimming: 0.54)),
         RenderingCase(glass: .clear.dimmed(0.55), rendering: .glass(isClear: true, dimming: 0.55)),
         RenderingCase(glass: .regular.dimmed(0.2), rendering: .glass(isClear: false, dimming: 0.2)),
         RenderingCase(glass: .clear, contrast: .increased, rendering: .glass(isClear: false, dimming: 0)),
