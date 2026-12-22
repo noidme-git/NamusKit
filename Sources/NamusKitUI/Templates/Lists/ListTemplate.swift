@@ -297,17 +297,13 @@ private struct ListTemplateRows<
                         .listRowSeparator(.hidden)
                         .selectionDisabled()
                 }
-                if Header.self != EmptyView.self {
-                    header
-                        .templateRow(column)
-                        .listRowSeparator(.hidden)
-                        .selectionDisabled()
-                }
-                if PinnedRows.self != EmptyView.self {
-                    pinnedRows
-                        .templateRow(column)
-                        .selectionDisabled()
-                }
+                header
+                    .templateRow(column)
+                    .listRowSeparator(.hidden)
+                    .selectionDisabled()
+                pinnedRows
+                    .templateRow(column)
+                    .selectionDisabled()
                 ForEach(sections) { section in
                     if section.header.isEmpty, section.footer.isEmpty {
                         Section {
@@ -332,7 +328,7 @@ private struct ListTemplateRows<
                         .templateRow(column)
                         .listRowSeparator(.hidden)
                         .selectionDisabled()
-                } else if End.self != EmptyView.self {
+                } else {
                     TemplateEnd<ListTemplateEvents, End>(content: end)
                         .templateRow(column)
                         .listRowSeparator(.hidden)

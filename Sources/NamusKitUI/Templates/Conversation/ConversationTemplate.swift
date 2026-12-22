@@ -164,13 +164,7 @@ public struct ConversationTemplate<
         } backdrop: {
             backdrop
         }
-        .toolbar {
-            if Header.self != EmptyView.self {
-                ToolbarItem(placement: .principal) {
-                    header
-                }
-            }
-        }
+        .modifier(TemplateToolbarSlot(placement: .principal, slot: header))
     }
 }
 
@@ -264,7 +258,7 @@ private struct ConversationTimeline<ItemID: Hashable & Sendable, Item: View, Foo
         }
         .overlay(alignment: .bottomTrailing) {
             ZStack {
-                if !isAtNewest, Jump.self != EmptyView.self {
+                if !isAtNewest {
                     jump(ConversationScrollToNewest { proxy.scrollToNewest() })
                         .padding(margin)
                         .motionTransition(.opacity)

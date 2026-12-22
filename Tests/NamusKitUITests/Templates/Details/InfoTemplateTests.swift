@@ -151,6 +151,30 @@ struct InfoTemplateTests {
         )
     }
 
+    @Test("Action tiles the app leaves out through an `if` that's false take no room, as no tiles do")
+    func actionsLeftOutByContent() throws {
+        let showsActions = false
+        func sectionRows(@ViewBuilder actions: () -> some View) throws -> ClosedRange<Int>? {
+            let info = InfoTemplate(String("Asha Rao")) {
+                Section {
+                    Rectangle().fill(Color(ComponentDirection.red)).frame(height: 24)
+                }
+            } actions: {
+                actions()
+            }
+            .frame(width: 390, height: 640)
+            let pixels = try ComponentDirection.draw(info, in: .solid, direction: .leftToRight)
+            return Self.rows(of: ComponentDirection.red, in: pixels)
+        }
+        let leftOut = try #require(try sectionRows {
+            if showsActions {
+                Self.tile(ComponentDirection.blue)
+            }
+        })
+        let none = try #require(try sectionRows { EmptyView() })
+        #expect(leftOut == none, "the section sits where it does with no tiles")
+    }
+
     @Test("The destructive actions come last, under every section")
     func destructiveLast() throws {
         let info = InfoTemplate(String("Asha Rao")) {

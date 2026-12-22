@@ -198,8 +198,8 @@ public struct InfoTemplate<
                     } identifier: {
                         identifier
                     }
-                    if Actions.self != EmptyView.self {
-                        InfoTemplateActions(actions: actions)
+                    TemplateSlot(actions) { tiles in
+                        InfoTemplateActions(tiles: tiles)
                     }
                     TemplateSectionList(
                         sections: sections,
@@ -265,24 +265,22 @@ private struct InfoTemplateHeader<Photo: View, Identifier: View>: View {
 }
 
 /// The action tiles: a grid that keeps them in one row, or in two at accessibility text sizes.
-private struct InfoTemplateActions<Actions: View>: View {
-    let actions: Actions
+private struct InfoTemplateActions: View {
+    let tiles: SubviewsCollection
 
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        Group(subviews: actions) { tiles in
-            let columns = InfoTemplateLook.actionColumns(count: tiles.count, stacksContent: theme.stacksContent)
-            LazyVGrid(
-                columns: Array(
-                    repeating: GridItem(.flexible(), spacing: theme.spacing.small, alignment: .top),
-                    count: columns
-                ),
-                spacing: theme.spacing.small
-            ) {
-                ForEach(tiles) { tile in
-                    tile
-                }
+        let columns = InfoTemplateLook.actionColumns(count: tiles.count, stacksContent: theme.stacksContent)
+        LazyVGrid(
+            columns: Array(
+                repeating: GridItem(.flexible(), spacing: theme.spacing.small, alignment: .top),
+                count: columns
+            ),
+            spacing: theme.spacing.small
+        ) {
+            ForEach(tiles) { tile in
+                tile
             }
         }
     }

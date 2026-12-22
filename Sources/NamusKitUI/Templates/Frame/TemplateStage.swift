@@ -36,13 +36,23 @@ struct TemplateStage<Media: View, Content: View, Top: View, Bottom: View>: View 
     @ViewBuilder let bottom: Bottom
 
     var body: some View {
-        let isOverMedia = Media.self != EmptyView.self
-        content
+        // The media told by what it holds, as a slot is, with no branch: the content and the chrome keep their state as
+        // the media comes and goes, as a call's video does.
+        Group(subviews: media) { parts in
+            stage(media: parts)
+        }
+    }
+
+    /// The stage over `media`, the media's parts: the chrome on the scrim where there are any.
+    private func stage(media: SubviewsCollection) -> some View {
+        let isOverMedia = !media.isEmpty
+        return content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .modifier(TemplateStageTaps(onRequest: onChromeRequest))
             .ignoresSafeArea(.container, edges: contentBleeds)
             .safeAreaInset(edge: .top, spacing: 0) {
-                if Top.self != EmptyView.self {
+                // The bar itself, not its parts, under the chrome, so the scrim's white words reach into it.
+                TemplateSlot(top) { _ in
                     top
                         .modifier(
                             TemplateStageChrome(
@@ -55,7 +65,7 @@ struct TemplateStage<Media: View, Content: View, Top: View, Bottom: View>: View 
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if Bottom.self != EmptyView.self {
+                TemplateSlot(bottom) { _ in
                     bottom
                         .modifier(
                             TemplateStageChrome(

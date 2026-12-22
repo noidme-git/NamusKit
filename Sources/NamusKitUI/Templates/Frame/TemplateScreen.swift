@@ -191,25 +191,14 @@ private struct TemplateBackground<Backdrop: View>: View {
     let backdrop: Backdrop
 
     var body: some View {
-        // A backdrop left out is an `EmptyView`: nothing to look into.
-        if Backdrop.self == EmptyView.self {
-            surface
-        } else {
-            Group(subviews: backdrop) { parts in
-                if parts.isEmpty {
-                    surface
-                } else {
-                    ZStack {
-                        parts
-                    }
-                    .ignoresSafeArea()
-                }
+        TemplateSlot(backdrop) { parts in
+            ZStack {
+                parts
             }
+            .ignoresSafeArea()
+        } otherwise: {
+            Color.clear
+                .surface(.background, extendingInto: .all)
         }
-    }
-
-    private var surface: some View {
-        Color.clear
-            .surface(.background, extendingInto: .all)
     }
 }

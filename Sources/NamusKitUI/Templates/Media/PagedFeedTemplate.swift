@@ -299,15 +299,13 @@ struct PagedFeedPage<Page: View, Overlay: View>: View {
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
-            if Overlay.self != EmptyView.self {
-                overlay
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.leading, safeArea.leading + margin)
-                    .padding(.trailing, safeArea.trailing + margin)
-                    .padding(.top, theme.spacing.xLarge)
-                    .padding(.bottom, safeArea.bottom + theme.spacing.medium)
-                    .legibilityScrim(edge: .bottom)
-            }
+            overlay
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, safeArea.leading + margin)
+                .padding(.trailing, safeArea.trailing + margin)
+                .padding(.top, theme.spacing.xLarge)
+                .padding(.bottom, safeArea.bottom + theme.spacing.medium)
+                .legibilityScrim(edge: .bottom)
         }
         .autoplaysWhenVisible($mayPlay)
         .viewAccessibility(PagedFeedTemplateLook.page(label: label, actions: actions)) { (id: String) in

@@ -145,13 +145,7 @@ public struct DetailTemplate<
         } bottom: {
             bar
         }
-        .toolbar {
-            if MenuContent.self != EmptyView.self {
-                ToolbarItem(placement: .primaryAction) {
-                    menu
-                }
-            }
-        }
+        .modifier(TemplateToolbarSlot(placement: .primaryAction, slot: menu))
     }
 }
 
