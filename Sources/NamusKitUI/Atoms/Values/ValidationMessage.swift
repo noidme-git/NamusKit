@@ -11,8 +11,9 @@ import SwiftUI
 /// ValidationMessage(Text("\(name) is taken"), reason: .unavailable)
 /// ```
 ///
-/// Words given as a string or a localized string resource are announced when the message appears; words given as a
-/// `LocalizedStringKey` or a `Text`, which the kit can't read back, have VoiceOver move to the message instead.
+/// Words given as a string or a localized string resource are announced when the message appears, and again when its
+/// words or its reason change; words given as a `LocalizedStringKey` or a `Text`, which the kit can't read back, have
+/// VoiceOver move to the message instead, when it appears or its reason changes.
 public struct ValidationMessage: Sendable {
     /// The kind of problem, as the log writes it.
     public enum Reason: Sendable, Hashable, CaseIterable {

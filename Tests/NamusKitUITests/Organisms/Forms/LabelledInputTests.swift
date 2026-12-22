@@ -32,6 +32,20 @@ struct LabelledInputTests {
         #expect(heard.words == ["Choose a rating", "Rate at least one star"], "a new reason is read out")
     }
 
+    /// The input read an error out only as its reason changed, so a new message with the last one's reason, as two of
+    /// an app's messages of the default reason are, was never heard.
+    @Test("A new error with the last one's reason is read out; the same words made again are not")
+    func announcesNewWords() {
+        let heard = HeardAnnouncements()
+        let stage = Stage(Self.rating(error: Self.missing, heard: heard))
+        let delivery = ValidationMessage(String("Rate the delivery too"), reason: .missing)
+        stage.show(Self.rating(error: delivery, heard: heard))
+        #expect(heard.words == ["Rate the delivery too"])
+        let remade = ValidationMessage(String("Rate the delivery too"), reason: .missing)
+        stage.show(Self.rating(error: remade, heard: heard))
+        #expect(heard.words == ["Rate the delivery too"], "the same words, made again, already heard")
+    }
+
     @Test("An input that shows up with an error says nothing of it, as a form field doesn't")
     func quietAsItAppears() {
         let heard = HeardAnnouncements()

@@ -7,8 +7,9 @@ import Foundation
 /// Pure value code: it writes nothing to the log.
 ///
 /// A view titled by a `LocalizedStringKey` or a `Text` keeps no `SpokenTitle`, since the kit can't read those words
-/// back; it moves VoiceOver to its words instead, or announces the kit's own words for what happened.
-enum SpokenTitle: Sendable {
+/// back; it moves VoiceOver to its words instead, or announces the kit's own words for what happened. Two titles are
+/// the same where their words are, so a part can tell new words from the same ones made again.
+enum SpokenTitle: Sendable, Equatable {
     /// A string shown as it is.
     case plain(String)
     /// A localized string resource.
