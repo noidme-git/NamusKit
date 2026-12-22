@@ -14,8 +14,9 @@ import SwiftUI
 /// them turning: a smaller one loads nothing, and a larger one loads them again, sharper, behind the frames in hand,
 /// which stay if that load fails.
 ///
-/// Every frame is kept in memory decoded, at the largest size it's been drawn, so it turns without waiting: a square
-/// frame as wide as a phone takes several megabytes, and 36 of them a couple of hundred. Pass 36 frames or fewer.
+/// It turns through 36 frames at most, as each is kept in memory decoded, at the largest size it's been drawn, so it
+/// turns without waiting: a square frame as wide as a phone takes several megabytes, and 36 of them a couple of
+/// hundred. Given more, it turns through 36 of them, one every 10°, spread evenly round the item from the first.
 ///
 /// ```swift
 /// Turntable(frames: product.turntableFrames, label: Text("360-degree view of the shoe"))
@@ -30,9 +31,10 @@ import SwiftUI
 /// they're never mirrored; the symbol sits in the trailing corner, so it moves to the other side in right-to-left
 /// languages.
 ///
-/// It writes to the log under "ui.turntable", at debug its frames loaded, by the band of their count, and at info a
-/// turn, once for each drag and each swipe. Never the frames, nor the app's words. Each frame's load is written as a
-/// loaded image's is, under "ui.loaded-image".
+/// It writes to the log under "ui.turntable", at debug its frames loaded, by the band of their count, after a warning
+/// with the band of the app's where it gave more than it turns through, and at info a turn, once for each drag and
+/// each swipe. Never the frames, nor the app's words. Each frame's load is written as a loaded image's is, under
+/// "ui.loaded-image".
 ///
 /// Don't use it for a gallery of different photos: that's a ``ProductGallery`` or a ``Carousel``.
 ///
@@ -47,8 +49,8 @@ public struct Turntable: View {
     /// Creates a turntable of the app's frames.
     ///
     /// - Parameters:
-    ///   - frames: The app's photos of the item, taken a few degrees apart in order all the way round; 36 or fewer, as
-    ///     each is kept decoded at the size it's drawn.
+    ///   - frames: The app's photos of the item, taken a few degrees apart in order all the way round. It turns
+    ///     through 36 at most, as each is kept decoded at the size it's drawn: of more, 36 spread evenly round.
     ///   - label: VoiceOver's name for the view, such as "360-degree view of the shoe".
     public init(frames: [ImageReference], label: Text) {
         self.frames = frames
@@ -83,7 +85,7 @@ public struct Turntable: View {
             // VoiceOver reads it, adjustable only once the frames turn. Hung on them, the task went with each as the
             // ring gave way to the frames, so the frames, once loaded, started loading again.
             ZStack {
-                content(size: size, events: events)
+                content(turning: wanted.frames, size: size, events: events)
             }
             .task(id: wanted) {
                 await start(wanted, events: events)
@@ -99,18 +101,19 @@ public struct Turntable: View {
         }
     }
 
-    /// The turntable as its load stands, `size` large, read by VoiceOver as one element named by the app: the ring
-    /// while the frames load; the frame showing, adjustable, once they turn; the first frame alone after a failure.
+    /// The turntable of the frames it turns through, `turning`, as its load stands, `size` large, read by VoiceOver as
+    /// one element named by the app: the ring while the frames load; the frame showing, adjustable, once they turn; the
+    /// first frame alone after a failure.
     @ViewBuilder
-    private func content(size: CGSize, events: TurntableEvents) -> some View {
+    private func content(turning: [ImageReference], size: CGSize, events: TurntableEvents) -> some View {
         let angle = TurntableLook.angleWords(
-            degrees: TurntableLook.degrees(of: index, count: frames.count),
+            degrees: TurntableLook.degrees(of: index, count: turning.count),
             locale: locale
         )
         let accessibility = TurntableLook.accessibility(label: label, load: load, angle: angle)
         switch load {
         case .loading(let loaded):
-            ProgressView(value: Double(loaded), total: Double(max(frames.count, 1)))
+            ProgressView(value: Double(loaded), total: Double(max(turning.count, 1)))
                 .progressViewStyle(RingProgressViewStyle())
                 .frame(width: size.width, height: size.height)
                 .viewAccessibility(accessibility)
@@ -125,7 +128,7 @@ public struct Turntable: View {
                     index = TurntableLook.adjusted(index, by: action, count: images.count, events: events)
                 }
         case .failed:
-            LoadedImage(frames.first, contentMode: .fit, failure: .placeholder)
+            LoadedImage(turning.first, contentMode: .fit, failure: .placeholder)
                 .frame(width: size.width, height: size.height)
                 .viewAccessibility(accessibility)
         }

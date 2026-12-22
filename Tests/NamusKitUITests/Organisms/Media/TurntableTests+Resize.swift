@@ -82,7 +82,7 @@ extension TurntableTests {
     }
 
     /// The angle VoiceOver reads of the turntable drawn in `drawn`, once its frames turn; nil before.
-    private static func angle(in drawn: DrawnAccessibility) -> String? {
+    static func angle(in drawn: DrawnAccessibility) -> String? {
         drawn.applied.first { $0.adjustment != nil }.flatMap { AccessibilityWords($0).value }
     }
 }

@@ -29,7 +29,21 @@ enum TurntableLook {
         load != .failed
     }
 
-    /// How many frames a turntable has, as its log writes it, so the count itself is never written.
+    /// The most frames a turntable turns through: one every 10°. Each is kept decoded at the size it's drawn, so it
+    /// turns without waiting, and a square frame as wide as a phone takes several megabytes: 36 take a couple of
+    /// hundred.
+    static let maximumFrames = 36
+
+    /// The frames a turntable turns through, of the app's `frames`: every one, up to ``maximumFrames``; of more,
+    /// ``maximumFrames`` of them spread evenly round the item from the first, so a drag across it still turns it once
+    /// round.
+    static func turning(_ frames: [ImageReference]) -> [ImageReference] {
+        guard frames.count > maximumFrames else { return frames }
+        return (0..<maximumFrames).map { frames[$0 * frames.count / maximumFrames] }
+    }
+
+    /// How many frames a turntable turns through, or the app gave it, as its log writes them, so the count itself is
+    /// never written.
     enum Band: String, Sendable {
         case upToTwelve
         case upToThirtySix
@@ -113,9 +127,10 @@ enum TurntableLook {
 
     /// Loads the frames `request` asks for through `loader`, one after another in the app's order, each sized for its
     /// pixel size, through the one place the kit's images load, which writes each load as a loaded image does; tells
-    /// `progress` how many have come as each does. Once every frame is there, writes the band of their count to
-    /// `events` and returns them; at the first frame that fails, stops asking and returns the failure; cancelled, as
-    /// when the turntable goes, returns nil, still loading.
+    /// `progress` how many have come as each does. Once every frame is there, writes to `events` the band of how many
+    /// the app gave where it gave more than it turns through, then the band of their count, and returns them; at the
+    /// first frame that fails, stops asking and returns the failure; cancelled, as when the turntable goes, returns
+    /// nil, still loading.
     @MainActor
     static func loadFrames(
         _ request: TurntableRequest,
@@ -144,6 +159,9 @@ enum TurntableLook {
             }
         }
         guard !images.isEmpty else { return .failed }
+        if request.given > images.count {
+            events.tooManyFrames(band(of: request.given))
+        }
         events.loaded(band(of: images.count))
         return .ready(images)
     }
@@ -203,13 +221,22 @@ enum TurntableLook {
     }
 }
 
-/// What a turntable asks its loader for: its frames, at the size they're drawn, which
+/// What a turntable asks its loader for: the frames it turns through, of the app's, at the size they're drawn, which
 /// ``TurntableLook/wanted(_:settled:)`` keys the load on.
 struct TurntableRequest: Hashable {
-    /// The app's frames, in order.
+    /// The frames it turns through, in the app's order: at most ``TurntableLook/maximumFrames`` of them.
     let frames: [ImageReference]
+    /// How many frames the app gave: more than ``frames`` where it gave more than a turntable turns through.
+    let given: Int
     /// The size each frame is drawn at, in whole pixels.
     let pixelSize: CGSize
+
+    /// The frames a turntable turns through, of the app's `frames`, each drawn `pixelSize` large.
+    init(frames: [ImageReference], pixelSize: CGSize) {
+        self.frames = TurntableLook.turning(frames)
+        given = frames.count
+        self.pixelSize = pixelSize
+    }
 
     /// Whether this asks for the frames `previous` asked for, at another size.
     func isResize(of previous: TurntableRequest?) -> Bool {
@@ -223,11 +250,12 @@ struct TurntableRequest: Hashable {
     }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.frames == rhs.frames && lhs.pixelSize == rhs.pixelSize
+        lhs.frames == rhs.frames && lhs.given == rhs.given && lhs.pixelSize == rhs.pixelSize
     }
 
     func hash(into hasher: inout Hasher) {
         hasher.combine(frames)
+        hasher.combine(given)
         hasher.combine(pixelSize.width)
         hasher.combine(pixelSize.height)
     }
@@ -241,9 +269,9 @@ enum TurntableAction: Hashable, Sendable {
     case decrement
 }
 
-/// What a turntable writes to the log, under "ui.turntable": its frames loaded, by the band of their count, and each
-/// time people turn it. Never the frames, nor the app's words. Each frame's load is written as a loaded image's is,
-/// under its category.
+/// What a turntable writes to the log, under "ui.turntable": its frames loaded, by the band of their count, after the
+/// band of the app's where it gave more than it turns through, and each time people turn it. Never the frames, nor the
+/// app's words. Each frame's load is written as a loaded image's is, under its category.
 struct TurntableEvents {
     private let log: Log
     /// What each frame's load writes, as a loaded image's does.
@@ -256,6 +284,12 @@ struct TurntableEvents {
     init(log: Log) {
         self.log = log.component(Self.category)
         images = LoadedImageEvents(log: log)
+    }
+
+    /// The app gave more frames than a turntable turns through, a count in `band`: it turned through
+    /// ``TurntableLook/maximumFrames`` of them.
+    func tooManyFrames(_ band: TurntableLook.Band) {
+        log.warning("tooManyFrames frames=\(public: band.rawValue)")
     }
 
     /// Every frame loaded: their count falls in `band`.

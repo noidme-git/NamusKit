@@ -220,7 +220,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     /// ``ProductGallery``: small pictures tapped, videos and models asked for, and the photos shown full screen and
     /// closed.
     case productGallery
-    /// ``Turntable``: its frames loaded, by the band of their count, and each turn, once for each drag or swipe.
+    /// ``Turntable``: its frames loaded, by the band of their count, after too many given, and each turn, once for
+    /// each drag or swipe.
     case turntable
     /// ``ReviewRow``: Helpful turned on and off, photos opened, videos asked for and reports, with the review redacted.
     case reviewRow

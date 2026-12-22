@@ -105,15 +105,21 @@ extension LogCoverageTests {
     }
 
     /// Draws a ``Turntable`` of frames identified with the app's text, which writes nothing until its frames load,
-    /// then writes them loaded and a drag and a swipe that turned it, through the seams its gesture and its
-    /// accessibility call, and returns what it writes.
+    /// then writes that the app gave too many and them loaded, and a drag and a swipe that turned it, through the seams
+    /// its gesture and its accessibility call, and returns what it writes.
     static func driveTurntable(_ log: Log) -> [Written] {
         let frames = [ImageReference(id: appText), ImageReference(id: appText + "-2")]
         _ = Stage(Turntable(frames: frames, label: Text(verbatim: appText)).frame(width: 320, height: 320).log(log))
         let events = TurntableEvents(log: log)
+        events.tooManyFrames(TurntableLook.band(of: TurntableLook.maximumFrames + 1))
         events.loaded(TurntableLook.band(of: frames.count))
         TurntableLook.ended(from: 0, at: 1, events: events)
         _ = TurntableLook.adjusted(1, by: .increment, count: frames.count, events: events)
-        return [Written(.debug, "loaded frames=upToTwelve"), Written(.info, "turned"), Written(.info, "turned")]
+        return [
+            Written(.warning, "tooManyFrames frames=upToSeventyTwo"),
+            Written(.debug, "loaded frames=upToTwelve"),
+            Written(.info, "turned"),
+            Written(.info, "turned")
+        ]
     }
 }

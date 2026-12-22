@@ -57,6 +57,17 @@ struct TurntableTests {
         #expect(Look.stepped(34, by: .increment, count: 36) == 2)
     }
 
+    @Test("Of more than 36 frames it turns through 36, spread evenly round from the first; of 36 or fewer, every one")
+    func turning() {
+        let frames = (0..<100).map { ImageReference(id: "shoe-frame-\($0)") }
+        #expect(Look.turning(Array(frames.prefix(36))) == Array(frames.prefix(36)))
+        #expect(Look.turning(Array(frames.prefix(72))) == stride(from: 0, to: 72, by: 2).map { frames[$0] })
+        let places = Look.turning(frames).compactMap { frames.firstIndex(of: $0) }
+        #expect(places.count == 36 && places.first == 0)
+        #expect(Set(zip(places.dropFirst(), places).map { $0 - $1 }) == [2, 3], "each 2 or 3 of the 100 after the last")
+        #expect(Look.turning([]).isEmpty)
+    }
+
     @Test("The frame count is written as a band, never the count")
     func band() {
         let bands = [1, 12, 13, 36, 72, 73].map { Look.band(of: $0) }
