@@ -38,8 +38,9 @@ import SwiftUI
 /// title. It writes nothing of its own: the data table writes how many rows and columns it shows, and each column
 /// removed by its place, never a title, a value or a thing's identity.
 ///
-/// Don't use it for a single thing's details: that's a ``FactList``. Keep values to a few words, as a table's cells
-/// are, and give a thing's price or rating as words the app formats.
+/// Don't use it for a single thing's details: that's a ``FactList``. Keep attribute titles and values to a few words:
+/// below the accessibility sizes the attributes' column doesn't wrap, so a long title makes it wider than a phone,
+/// and a long value makes a wide column. Give a thing's price or rating as words the app formats.
 ///
 /// - Made of: a ``DataTable``, its columns' pictures and remove buttons included.
 /// - Used by: an app's product comparisons, plan pickers and listings compared side by side.
