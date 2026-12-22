@@ -136,8 +136,9 @@ extension FilterFacet {
             guard allowsMultiple, !first.isExclusive else { return .options([first.id]) }
             return .options(Set(known.filter { !$0.isExclusive }.map(\.id)))
         case let (.range(bounds, step, _), .range(span)):
-            let lower = Self.fitted(span.lowerBound, into: bounds, step: step)
-            let upper = max(Self.fitted(span.upperBound, into: bounds, step: step), lower)
+            let stops = SpanStops(bounds: bounds, step: step)
+            let lower = stops.nearest(to: span.lowerBound)
+            let upper = max(stops.nearest(to: span.upperBound), lower)
             return lower == bounds.lowerBound && upper == bounds.upperBound ? nil : .range(lower...upper)
         case (.toggle, .toggledOn):
             return .toggledOn
@@ -146,18 +147,5 @@ extension FilterFacet {
         default:
             return nil
         }
-    }
-
-    /// `value` pulled inside `bounds` and onto the nearest step: a whole number of `step`s from the lower bound, or the
-    /// upper bound itself, which a span can always reach even when the steps don't land on it.
-    private static func fitted(_ value: Decimal, into bounds: ClosedRange<Decimal>, step: Decimal?) -> Decimal {
-        let clamped = min(max(value, bounds.lowerBound), bounds.upperBound)
-        guard let step, step > 0 else { return clamped }
-        var steps = (clamped - bounds.lowerBound) / step
-        var wholeSteps = Decimal()
-        NSDecimalRound(&wholeSteps, &steps, 0, .plain)
-        let onStep = bounds.lowerBound + wholeSteps * step
-        let isNearerTheEnd = onStep > bounds.upperBound || bounds.upperBound - clamped < abs(clamped - onStep)
-        return isNearerTheEnd ? bounds.upperBound : onStep
     }
 }

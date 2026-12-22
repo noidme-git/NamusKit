@@ -145,27 +145,30 @@ struct SliderDrag: Equatable {
     let startShare: Double
 }
 
-/// A slider's values along its track: kept within its bounds, on its steps, and as shares of the track.
+/// A slider's values along its track: kept within its bounds, on its stops, and as shares of the track.
 struct SliderScale: Hashable {
-    /// The lowest and highest values.
-    let bounds: ClosedRange<Double>
-    /// The distance between the values a thumb stops at; never below zero, and zero for no steps.
-    let step: Double
+    /// Where a thumb stops: every step from the lower bound, and the upper bound, even where the steps don't land on
+    /// it.
+    let stops: SpanStops<Double>
 
     /// A scale from `bounds`, stopping every `step`; a step that isn't a positive number makes no steps.
     init(bounds: ClosedRange<Double>, step: Double) {
-        self.bounds = bounds
-        self.step = step.isFinite && step > 0 ? step : 0
+        stops = SpanStops(bounds: bounds, step: step)
     }
 
-    /// `value` kept within the bounds and on the nearest step from the lower bound; the lower bound for a value that
-    /// isn't a number.
+    /// The lowest and highest values.
+    var bounds: ClosedRange<Double> {
+        stops.bounds
+    }
+
+    /// The distance between the values a thumb stops at; never below zero, and zero for no steps.
+    var step: Double {
+        stops.step
+    }
+
+    /// `value` kept within the bounds and on the nearest stop; the lower bound for a value that isn't a number.
     func snapped(_ value: Double) -> Double {
-        guard !value.isNaN else { return bounds.lowerBound }
-        let kept = min(max(value, bounds.lowerBound), bounds.upperBound)
-        guard step > 0 else { return kept }
-        let stepped = bounds.lowerBound + ((kept - bounds.lowerBound) / step).rounded() * step
-        return min(stepped, bounds.upperBound)
+        stops.nearest(to: value)
     }
 
     /// Where `value` sits along the track, from 0 at the lower bound to 1 at the upper.
@@ -181,17 +184,19 @@ struct SliderScale: Hashable {
         return lower...max(lower, share(of: values.upper))
     }
 
-    /// The value on a step at `share` of the track.
+    /// The value on the stop nearest `share` of the track.
     func value(atShare share: Double) -> Double {
         let share = share.isNaN ? 0 : min(max(share, 0), 1)
         return snapped(bounds.lowerBound + share * (bounds.upperBound - bounds.lowerBound))
     }
 
-    /// `value` moved by `steps` steps, kept within the bounds: a hundredth of the track at a time where there are no
-    /// steps.
+    /// `value` moved `steps` stops, never past a bound, so a step reaches the upper bound from the last whole step and
+    /// back: a hundredth of the track at a time where there are no steps.
     func value(_ value: Double, movedBy steps: Int) -> Double {
-        let distance = step > 0 ? step : (bounds.upperBound - bounds.lowerBound) / 100
-        return snapped(value + Double(steps) * distance)
+        guard step > 0 else {
+            return snapped(value + Double(steps) * (bounds.upperBound - bounds.lowerBound) / 100)
+        }
+        return stops.stop(steps, from: value)
     }
 
     /// How far a drag of `translation` points, along `travel` points of track, moves a thumb, as a share of the track:

@@ -23,6 +23,32 @@ struct RangeSliderTests {
         #expect(SliderScale(bounds: 0...100, step: -1).step == 0)
     }
 
+    /// Steps counted from the lower bound never landed on an upper bound they don't divide: the slider stopped short of
+    /// 12,449 at 12,400, and moving the lower thumb wrote 12,400 over the app's upper end.
+    @Test("The upper bound is a stop where the steps don't land on it: a drag, a step and the lower thumb keep it")
+    func upperBoundOffTheSteps() {
+        let scale = SliderScale(bounds: 0...12_449, step: 100)
+        #expect(scale.snapped(12_449) == 12_449)
+        #expect(scale.snapped(12_430) == 12_449, "nearer the bound than the last whole step")
+        #expect(scale.snapped(12_420) == 12_400)
+        #expect(scale.value(atShare: 1) == 12_449)
+        #expect(scale.value(12_400, movedBy: 1) == 12_449)
+        #expect(scale.value(12_449, movedBy: -1) == 12_400, "one step down from the bound is the last whole step")
+        #expect(scale.value(12_449, movedBy: -2) == 12_300)
+        let range = HeldValue(0.0...12_449.0)
+        RangeSliderSelection.range(range.binding).set(.lower, to: 2_000, in: scale)
+        #expect(range.value == 2_000...12_449, "the lower thumb leaves the app's upper end where it was")
+    }
+
+    @Test("Steps of a binary fraction reach the upper bound exactly, with no second stop a hair below it")
+    func fractionalSteps() {
+        let scale = SliderScale(bounds: 0...0.9, step: 0.3)
+        #expect(scale.snapped(0.9) == 0.9)
+        #expect(scale.value(0.6, movedBy: 1) == 0.9)
+        #expect(scale.value(0.9, movedBy: -1) == 0.6)
+        #expect(scale.value(0.9, movedBy: 1) == 0.9, "a step past the bound stays at it")
+    }
+
     @Test("The log's bands are the quarter of the range a value is in, never the value", arguments: [
         (0.0, 1), (2_499.0, 1), (2_500.0, 2), (7_600.0, 4), (10_000.0, 4)
     ])

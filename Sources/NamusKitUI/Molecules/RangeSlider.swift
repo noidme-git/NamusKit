@@ -4,8 +4,9 @@ import SwiftUI
 /// A slider for a range, such as a price, age or height range, with a thumb for each end; or, given one value, for a
 /// value, such as a distance or a volume.
 ///
-/// Each thumb runs along the theme's track, filled between the two thumbs (or from the start to the one), and snaps to
-/// `step` from the lower bound; the lower thumb never passes the upper. Where the two touch, even at a bound, a drag
+/// Each thumb runs along the theme's track, filled between the two thumbs (or from the start to the one), and stops at
+/// every `step` from the lower bound, and at the upper bound, even where the steps don't land on it, as a
+/// ``FilterFacet``'s range does; the lower thumb never passes the upper. Where the two touch, even at a bound, a drag
 /// moves the one its direction points to, so they always part. Its title and its values, written by `format` in the
 /// locale, show above the track, with room above and beside them for the marks Devanagari, Tamil and Telugu draw past
 /// their lines. The track fills from the leading edge and a drag follows the finger, so the slider
@@ -55,7 +56,7 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
     ///
     /// - Parameters:
     ///   - titleKey: What the range is of, such as "Price".
-    ///   - value: The range; each end is kept within `bounds` and on a step.
+    ///   - value: The range; each end is kept within `bounds`, on a step or the upper bound.
     ///   - bounds: The lowest and highest values.
     ///   - step: The distance between the values the thumbs stop at; 1 by default.
     ///   - format: How the values are written, such as `.currency(code: "INR")`.
@@ -108,7 +109,7 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
     ///
     /// - Parameters:
     ///   - titleKey: What the value is, such as "Distance".
-    ///   - value: The value; kept within `bounds` and on a step.
+    ///   - value: The value; kept within `bounds`, on a step or the upper bound.
     ///   - bounds: The lowest and highest values.
     ///   - step: The distance between the values the thumb stops at; 1 by default.
     ///   - format: How the value is written, such as `.number`.
