@@ -19,6 +19,16 @@ enum TurntableLook {
     /// The 360° symbol in a corner, which says the item turns.
     static let symbol = "rotate.3d"
 
+    /// What the symbol stands on: the theme's surface over media, whose content colour reads on its own fill, so the
+    /// symbol shows over a photo of any colour, as every mark the kit draws over a picture.
+    static let symbolSurface = SurfaceRole.overlayOnMedia
+
+    /// Whether the symbol shows in `load`: while the frames load and once they turn; not after a failure, where the
+    /// first frame shows alone and nothing turns.
+    static func showsSymbol(in load: TurntableLoad) -> Bool {
+        load != .failed
+    }
+
     /// How many frames a turntable has, as its log writes it, so the count itself is never written.
     enum Band: String, Sendable {
         case upToTwelve

@@ -4,16 +4,6 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// An image loader whose loads wait on a clock nobody moves, so a turntable's frames are still loading when it's drawn.
-final class WaitingImageLoader: ImageLoader {
-    private let clock = ManualClock()
-
-    func image(for reference: ImageReference, pixelSize: CGSize) async throws -> Image {
-        try await clock.sleep(for: .seconds(1))
-        return Image(systemName: "photo")
-    }
-}
-
 /// The counts of frames loaded a turntable reported as its frames came, first first.
 @MainActor
 final class TurntableProgress {
@@ -141,16 +131,83 @@ struct TurntableTests {
 
     @Test("Drawn, before its frames load, it's one element named by the app, In progress")
     func drawn() {
+        // A load that's cancelled leaves the frames loading, as the turntable shows them until they come.
         let values = AppliedAccessibilityReading.values(
             in: Turntable(frames: Self.frames, label: Self.label)
                 .frame(width: 320, height: 320)
-                .imageLoader(WaitingImageLoader())
+                .imageLoader(FakeImageLoader(.cancelled))
         )
         #expect(values.contains {
             let words = AccessibilityWords($0)
             return words.label == "360-degree view of the shoe" && words.value == "In progress"
         })
     }
+
+    /// Only the pure step was checked: a swipe that set no frame, or turned the wrong way, still passed every test. And
+    /// drawn, the frames never stayed loaded: the turntable turned adjustable as they came, which rebuilt the view its
+    /// load's task was on, and the new task loaded them all again, so nothing could turn.
+    @Test("Drawn, once its frames load, a swipe up turns it an eighth of the way round, written once")
+    func swipes() async throws {
+        let log = ComponentLog()
+        let drawn = DrawnAccessibility(
+            Turntable(frames: (1...8).map { ImageReference(id: "shoe-frame-\($0)") }, label: Self.label)
+                .frame(width: 320, height: 320)
+                .imageLoader(FakeImageLoader(.image))
+                .environment(\.locale, Locale(identifier: "en_US"))
+                .log(log.log)
+        )
+        let angle = { drawn.applied.first { $0.adjustment != nil }.flatMap { AccessibilityWords($0).value } }
+        for _ in 0..<200 where angle() != "0°" {
+            await Task.yield()
+            drawn.redraw()
+        }
+        #expect(angle() == "0°", "its frames loaded once, the first showing")
+        try drawn.adjust(.increment)
+        // The angle shows once the drawing after the swipe settles, as a screen's next update does.
+        for _ in 0..<20 where angle() != "45°" {
+            await Task.yield()
+            drawn.redraw()
+        }
+        #expect(angle() == "45°", "a step on of the eight frames")
+        let own = log.sink.entries.filter { $0.category == TurntableEvents.category }.map(Written.init)
+        #expect(own.filter { $0.message == "turned" } == [Written(.info, "turned")])
+    }
+
+    /// The symbol was the palette's mark colour straight on the app's photo, promised to read on the theme's surfaces
+    /// only, so a dark or busy photo could hide it; and it stayed after a failure, where nothing turns.
+    @Test("The 360° symbol stands on the surface over media while it loads and once it turns; never after a failure")
+    func symbol() {
+        #expect(Look.symbolSurface == .overlayOnMedia, "as every mark over a picture")
+        #expect(Look.showsSymbol(in: .loading(loaded: 0)))
+        #expect(Look.showsSymbol(in: .ready([Image(systemName: "photo")])))
+        #expect(!Look.showsSymbol(in: .failed))
+    }
+
+    #if os(macOS)
+    @Test("After a failure it draws the first frame alone, as a loaded image draws it, with no symbol over it")
+    func failedDrawsNoSymbol() throws {
+        // No loader: the turntable fails as it appears, and its first frame shows as a loaded image with none does.
+        let failed = try ComponentDirection.drawSettled(
+            Turntable(frames: Self.frames, label: Self.label).frame(width: 200, height: 200),
+            in: .solid,
+            direction: .leftToRight
+        )
+        let firstFrame = try ComponentDirection.drawSettled(
+            LoadedImage(Self.frames.first, contentMode: .fit, failure: .placeholder).frame(width: 200, height: 200),
+            in: .solid,
+            direction: .leftToRight
+        )
+        try #require(failed.width == firstFrame.width && failed.height == firstFrame.height)
+        let differing = (0..<failed.height).reduce(0) { total, row in
+            total + (0..<failed.width).count { column in
+                let one = failed.colour(column: column, row: row)
+                let other = firstFrame.colour(column: column, row: row)
+                return one.colour != other.colour || one.alpha != other.alpha
+            }
+        }
+        #expect(differing == 0, "\(differing) pixels differ from the first frame alone")
+    }
+    #endif
 
     @Test(
         "It draws whole in every theme, from the leading edge in either direction",

@@ -7,9 +7,13 @@ import SwiftUI
 /// The app passes its frames in order round the item and a name for the view. The turntable loads every frame
 /// through the app's ``ImageLoader``, as a ``LoadedImage`` loads its image, one after another, with a ring that fills
 /// as they come; then a drag across its whole width turns the item once round, frame by frame, and it stops where the
-/// finger stops, with no momentum. The 360° symbol in its corner says it turns. Where a frame fails to load, the first
-/// frame shows alone, as a loaded image. It takes the space it's given, the frames fitted inside it; the app sizes
-/// it, such as in a ``ProductGallery``'s viewer.
+/// finger stops, with no momentum. The 360° symbol in its corner says it turns, on the theme's surface over media so
+/// it shows on any photo. Where a frame fails to load, the first frame shows alone, as a loaded image, with no symbol.
+/// It takes the space it's given, the frames fitted inside it; the app sizes it, such as in a ``ProductGallery``'s
+/// viewer.
+///
+/// Every frame is kept in memory decoded, at the size it's drawn, so it turns without waiting: a square frame as wide
+/// as a phone takes several megabytes, and 36 of them a couple of hundred. Pass 36 frames or fewer.
 ///
 /// ```swift
 /// Turntable(frames: product.turntableFrames, label: Text("360-degree view of the shoe"))
@@ -31,7 +35,8 @@ import SwiftUI
 /// Don't use it for a gallery of different photos: that's a ``ProductGallery`` or a ``Carousel``.
 ///
 /// - Made of: the frames, loaded as a ``LoadedImage`` loads, a ring in ``RingProgressViewStyle`` while they load, a
-///   ``LoadedImage`` of the first frame after a failure, and an ``Icon`` of the 360° symbol.
+///   ``LoadedImage`` of the first frame after a failure, and an ``Icon`` of the 360° symbol on the
+///   ``SurfaceRole/overlayOnMedia`` surface, in a circle.
 /// - Used by: an app's product pages, in a ``ProductGallery``'s viewer.
 public struct Turntable: View {
     private let frames: [ImageReference]
@@ -40,7 +45,8 @@ public struct Turntable: View {
     /// Creates a turntable of the app's frames.
     ///
     /// - Parameters:
-    ///   - frames: The app's photos of the item, taken a few degrees apart in order all the way round.
+    ///   - frames: The app's photos of the item, taken a few degrees apart in order all the way round; 36 or fewer, as
+    ///     each is kept decoded at the size it's drawn.
     ///   - label: VoiceOver's name for the view, such as "360-degree view of the shoe".
     public init(frames: [ImageReference], label: Text) {
         self.frames = frames
@@ -62,48 +68,61 @@ public struct Turntable: View {
     /// The turntable.
     public var body: some View {
         let events = TurntableEvents(log: log)
-        let angle = TurntableLook.angleWords(
-            degrees: TurntableLook.degrees(of: index, count: frames.count),
-            locale: locale
-        )
-        let accessibility = TurntableLook.accessibility(label: label, load: load, angle: angle)
         GeometryReader { proxy in
             let size = proxy.size
             let request = TurntableRequest(
                 frames: frames,
                 pixelSize: LoadedImageRequest.pixelSize(size, scale: displayScale)
             )
-            content(width: size.width, events: events)
-                .frame(width: size.width, height: size.height)
-                .task(id: request) {
-                    await start(request, events: events)
-                }
+            // One stack in every state, which holds the load's task. Each state in it is a view of its own kind, as
+            // VoiceOver reads it, adjustable only once the frames turn. Hung on them, the task went with each as the
+            // ring gave way to the frames, so the frames, once loaded, started loading again.
+            ZStack {
+                content(size: size, events: events)
+            }
+            .task(id: request) {
+                await start(request, events: events)
+            }
         }
         .overlay(alignment: .topTrailing) {
-            Icon(systemImage: TurntableLook.symbol)
-                .padding(theme.spacing.small)
-        }
-        .viewAccessibility(accessibility) { (action: TurntableAction) in
-            if case .ready(let images) = load {
-                index = TurntableLook.adjusted(index, by: action, count: images.count, events: events)
+            if TurntableLook.showsSymbol(in: load) {
+                Icon(systemImage: TurntableLook.symbol, coloring: .inherited)
+                    .padding(theme.spacing.xSmall)
+                    .surface(TurntableLook.symbolSurface, in: Circle())
+                    .padding(theme.spacing.small)
             }
         }
     }
 
+    /// The turntable as its load stands, `size` large, read by VoiceOver as one element named by the app: the ring
+    /// while the frames load; the frame showing, adjustable, once they turn; the first frame alone after a failure.
     @ViewBuilder
-    private func content(width: CGFloat, events: TurntableEvents) -> some View {
+    private func content(size: CGSize, events: TurntableEvents) -> some View {
+        let angle = TurntableLook.angleWords(
+            degrees: TurntableLook.degrees(of: index, count: frames.count),
+            locale: locale
+        )
+        let accessibility = TurntableLook.accessibility(label: label, load: load, angle: angle)
         switch load {
         case .loading(let loaded):
             ProgressView(value: Double(loaded), total: Double(max(frames.count, 1)))
                 .progressViewStyle(RingProgressViewStyle())
+                .frame(width: size.width, height: size.height)
+                .viewAccessibility(accessibility)
         case .ready(let images):
             images[min(index, images.count - 1)]
                 .resizable()
                 .scaledToFit()
                 .contentShape(Rectangle())
-                .gesture(turn(width: width, count: images.count, events: events))
+                .gesture(turn(width: size.width, count: images.count, events: events))
+                .frame(width: size.width, height: size.height)
+                .viewAccessibility(accessibility) { (action: TurntableAction) in
+                    index = TurntableLook.adjusted(index, by: action, count: images.count, events: events)
+                }
         case .failed:
             LoadedImage(frames.first, contentMode: .fit, failure: .placeholder)
+                .frame(width: size.width, height: size.height)
+                .viewAccessibility(accessibility)
         }
     }
 
