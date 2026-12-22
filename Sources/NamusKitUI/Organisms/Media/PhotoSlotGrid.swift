@@ -3,8 +3,9 @@ import SwiftUI
 
 /// The photos, and the videos where the app takes them, a person puts on their own profile, listing or report, in a
 /// grid of slots they add to, put in order, hide from others and remove: the main photo first, then the rest, then a
-/// slot that adds each kind the grid takes, then empty slots up to the most there may be. With one place left in a
-/// grid that takes photos and videos, one slot adds either, from its menu, so there's never a slot more than the most.
+/// slot that adds each kind the grid takes, then, while the most fits in two rows, an empty slot for each place left;
+/// a grid that takes more ends at the slot that adds. With one place left in a grid that takes photos and videos, one
+/// slot adds either, from its menu, so there's never a slot more than the most.
 ///
 /// The app passes the photos as a binding and the most it takes. The grid changes the binding itself as people put a
 /// photo first, move one, hide or show one, or remove one; the app saves the order and uploads as the binding changes.
@@ -128,7 +129,8 @@ public struct PhotoSlotGrid: View {
     ///
     /// - Parameters:
     ///   - photos: The person's photos, in order, the main one first; the grid changes them as people act on them.
-    ///   - maximum: The most photos there may be: the grid shows a slot for each, and none that adds once it's full.
+    ///   - maximum: The most photos there may be: the grid shows a slot for each while they fit in two rows, else
+    ///     ends at the slot that adds, and shows none that adds once it's full.
     ///   - marksMain: Whether the first photo is marked as the main one, and others offer to take its place; true by
     ///     default.
     ///   - offersConcealing: Whether each photo offers to be hidden from others, and shown again; false by default.
@@ -158,7 +160,8 @@ public struct PhotoSlotGrid: View {
     /// - Parameters:
     ///   - photos: The person's photos and videos, in order, the main one first; the grid changes them as people act
     ///     on them.
-    ///   - maximum: The most there may be: the grid shows a slot for each, and none that adds once it's full.
+    ///   - maximum: The most there may be: the grid shows a slot for each while they fit in two rows, else ends at
+    ///     the slot that adds, and shows none that adds once it's full.
     ///   - kinds: What people may add, each from a slot of its own, in this order: photos, videos or both. With one
     ///     place left for both, one slot adds either, from its menu.
     ///   - marksMain: Whether the first is marked as the main one where it's a photo, and other photos offer to take

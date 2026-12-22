@@ -26,7 +26,7 @@ struct PhotoSlotGridTests {
             .frame(width: 360)
     }
 
-    @Test("The photos come first, then the one slot that adds, then empty slots up to the most there may be")
+    @Test("The photos come first, then the one slot that adds, then, for six or fewer, empty slots up to the most")
     func slots() {
         #expect(Look.slots(count: 2, maximum: 6) == [.photo(0), .photo(1), .add([.photo]), .empty, .empty, .empty])
         #expect(Look.slots(count: 0, maximum: 3) == [.add([.photo]), .empty, .empty])
@@ -34,6 +34,21 @@ struct PhotoSlotGridTests {
         #expect(Look.slots(count: 4, maximum: 3).count == 4, "photos past the most still show")
         #expect(Look.slots(count: 0, maximum: 0).isEmpty)
         #expect(Look.emptyPlaces(in: Look.slots(count: 2, maximum: 6)) == [3, 4, 5], "known by their places")
+    }
+
+    /// A maximum of 20 drew 17 empty frames past the slot that adds: a page of nothing to scroll past.
+    @Test("A grid whose most is past two standard rows ends at the slot that adds; six or fewer keeps its empty slots")
+    func largeMaximum() {
+        #expect(Look.slots(count: 2, maximum: 20) == [.photo(0), .photo(1), .add([.photo])])
+        #expect(Look.slots(count: 2, maximum: 20, adding: [.photo, .video])
+            == [.photo(0), .photo(1), .add([.photo]), .add([.video])], "a slot per kind, and no empty one")
+        #expect(Look.slots(count: 0, maximum: 7) == [.add([.photo])])
+        #expect(Look.slots(count: 4, maximum: 6)
+            == [.photo(0), .photo(1), .photo(2), .photo(3), .add([.photo]), .empty])
+        #expect(Look.showsEmptySlots(maximum: 6))
+        #expect(!Look.showsEmptySlots(maximum: 7))
+        #expect(Look.showsEmptySlots(maximum: 1))
+        #expect(Look.showsEmptySlots(maximum: 0))
     }
 
     @Test("Each photo offers what applies where it stands: the first is the main one, the last can't move later")
