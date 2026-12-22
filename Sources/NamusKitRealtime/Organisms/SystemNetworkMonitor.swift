@@ -7,7 +7,8 @@ import Network
 ///
 /// Each stream from ``pathUpdates()`` runs its own path monitor, which stops when the task iterating the stream does.
 /// A path that needs a connection to be set up first, such as a VPN on demand, counts as available: opening a socket
-/// sets it up.
+/// sets it up. Each path carries what its network costs, as the system reports it: whether it's expensive, and
+/// whether Low Data Mode is on.
 ///
 /// Wi-Fi and wired networks are told apart by their gateways, so moving from one Wi-Fi network to another is a change.
 /// Cellular networks aren't: their gateways can change as the device moves, without the network changing.
@@ -56,19 +57,23 @@ extension NetworkPath {
         (.wifi, .wifi), (.cellular, .cellular), (.wiredEthernet, .wiredEthernet)
     ]
 
-    /// The path the system reports, with the network it's on, identified under `identifierKey`.
+    /// The path the system reports, with the network it's on, identified under `identifierKey`, and what it costs.
     init(_ path: NWPath, identifierKey: SymmetricKey) {
         guard path.status != .unsatisfied else {
             self = .unavailable
             return
         }
         let interface = Self.interfaceTypes.first { path.usesInterfaceType($0.0) }?.1 ?? .other
-        switch interface {
-        case .wifi, .wiredEthernet:
-            self.init(interface: interface, identifier: Self.identifier(of: path, key: identifierKey))
-        case .cellular, .other:
-            self.init(interface: interface)
+        let identifier: String? = switch interface {
+        case .wifi, .wiredEthernet: Self.identifier(of: path, key: identifierKey)
+        case .cellular, .other: nil
         }
+        self.init(
+            interface: interface,
+            identifier: identifier,
+            isExpensive: path.isExpensive,
+            isConstrained: path.isConstrained
+        )
     }
 
     /// A short keyed hash of the interface in use and its gateways: the same for the same network under the same key,

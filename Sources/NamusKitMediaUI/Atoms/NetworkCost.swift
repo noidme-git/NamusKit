@@ -1,14 +1,14 @@
-import Network
+import NamusKitRealtime
 
 /// What using the network the device is on costs the person: what a ``DownloadPolicy`` weighs before downloading
 /// without being asked.
 ///
-/// The app tells a ``MediaViewerModel`` each time its network monitor reports a change, most simply from the system's
-/// path:
+/// The app tells a ``MediaViewerModel`` each time its network monitor reports a path, from the same monitor its
+/// connections follow:
 ///
 /// ```swift
-/// monitor.pathUpdateHandler = { path in
-///     Task { @MainActor in viewer.network = NetworkCost(path) }
+/// for await path in networkMonitor.pathUpdates() {
+///     viewer.network = NetworkCost(path)
 /// }
 /// ```
 public enum NetworkCost: Sendable, Hashable, CaseIterable {
@@ -21,18 +21,12 @@ public enum NetworkCost: Sendable, Hashable, CaseIterable {
     /// asked.
     case constrained
 
-    /// The cost of the network on `path`; nil until the path is satisfied: while it has no network, and while it waits
-    /// for a connection to set one up, as an on-demand VPN does.
+    /// The cost of the network on `path`; nil while the device has no usable network.
     ///
     /// Low Data Mode makes a network constrained, whatever it is; otherwise one the system calls expensive is metered.
-    public init?(_ path: NWPath) {
-        self.init(status: path.status, isExpensive: path.isExpensive, isConstrained: path.isConstrained)
-    }
-
-    /// The cost of a network whose path has `status`: nil unless it's satisfied.
-    init?(status: NWPath.Status, isExpensive: Bool, isConstrained: Bool) {
-        guard status == .satisfied else { return nil }
-        self.init(isExpensive: isExpensive, isConstrained: isConstrained)
+    public init?(_ path: NetworkPath) {
+        guard path.isAvailable else { return nil }
+        self.init(isExpensive: path.isExpensive, isConstrained: path.isConstrained)
     }
 
     /// The cost of a network the system calls expensive or not, and constrained or not: constrained first, as Low Data

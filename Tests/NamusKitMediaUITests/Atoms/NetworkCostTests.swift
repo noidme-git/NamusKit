@@ -1,4 +1,4 @@
-import Network
+import NamusKitRealtime
 import Testing
 @testable import NamusKitMediaUI
 
@@ -14,11 +14,12 @@ struct NetworkCostTests {
         #expect(NetworkCost(isExpensive: isExpensive, isConstrained: isConstrained) == expected)
     }
 
-    @Test("A path has a cost only once it's satisfied; one with no network, or waiting for a connection, has none")
-    func status() {
-        #expect(NetworkCost(status: .satisfied, isExpensive: true, isConstrained: false) == .metered)
-        #expect(NetworkCost(status: .unsatisfied, isExpensive: false, isConstrained: false) == nil)
-        #expect(NetworkCost(status: .requiresConnection, isExpensive: false, isConstrained: false) == nil)
+    @Test("A network monitor's path costs what its network costs; one with no network has no cost")
+    func path() {
+        #expect(NetworkCost(NetworkPath(interface: .wifi)) == .unmetered)
+        #expect(NetworkCost(NetworkPath(interface: .cellular, isExpensive: true)) == .metered)
+        #expect(NetworkCost(NetworkPath(interface: .wifi, isExpensive: true, isConstrained: true)) == .constrained)
+        #expect(NetworkCost(.unavailable) == nil)
     }
 
     @Test("Each cost has a name of its own for logs")

@@ -3,7 +3,8 @@
 /// A change is another network, or a network back after a time with none, even the same one: a socket opened before
 /// the outage may not have survived it. Path updates come in bursts as a device moves between networks, so a change
 /// counts only once it has held for the settle time: a network that flips back within it is no change, and one seen
-/// again keeps the time it first came. The first network seen is where things start, not a change.
+/// again keeps the time it first came. The first network seen is where things start, not a change. Only the network
+/// counts: a path whose cost alone changed, such as Low Data Mode turned on, is the same network.
 struct NetworkChangeTracker {
     /// How long a new network must hold before it counts as a change.
     let settleTime: Duration
@@ -46,12 +47,12 @@ struct NetworkChangeTracker {
             current = path
             return nil
         }
-        if path == current, !lost {
+        if let current, path.isOnSameNetwork(as: current), !lost {
             // Back where it was: what was pending was a flip.
             pending = nil
             return nil
         }
-        if pending?.path != path {
+        if pending?.path.isOnSameNetwork(as: path) != true {
             pending = (path, now)
         }
         return settle(at: now)
