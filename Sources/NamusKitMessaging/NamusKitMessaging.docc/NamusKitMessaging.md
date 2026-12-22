@@ -9,7 +9,7 @@ A ``Conversation`` is with one person, keyed by their fingerprint from NamusKitI
 group, keyed by the group's identifier. Whatever transport carries a message to or from a person, it lands in the
 one conversation with them.
 
-A ``Message`` holds its author, its sent date, a ``Message/Body`` of text and ``Attachment``s by reference, the
+A ``Message`` holds its author, its sent date, a ``Message/Body`` of text and ``Message/Attachment``s by reference, the
 message it replies to, whether it was edited or deleted, its ``Reaction``s, and, for a message sent from here, each
 participant's `DeliveryState` from NamusKitSync.
 
@@ -137,7 +137,7 @@ for await change in await store.updates() {
 ### Messages
 
 - ``Message``
-- ``Attachment``
+- ``Message/Attachment``
 - ``Reaction``
 
 ### History

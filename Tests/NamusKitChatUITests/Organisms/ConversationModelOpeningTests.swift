@@ -187,7 +187,7 @@ struct ConversationModelOpeningTests {
 
     @Test("The people directory and the media directory show at once when set")
     func directoriesRebuild() async throws {
-        let clip = Attachment(reference: "clip", contentType: "audio/mp4")
+        let clip = Message.Attachment(reference: "clip", contentType: "audio/mp4")
         let service = ScriptedConversationService(messages: [
             incoming("", id: "a", attachments: [clip], isRead: true, reactions: [reaction("👍", by: asha)])
         ])

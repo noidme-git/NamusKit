@@ -32,7 +32,7 @@ struct MessengerSendingTests {
         var sent = alice.sent.makeAsyncIterator()
 
         let message = try await alice.messenger.send(
-            Message.Body(text: "Hello", attachments: [Attachment(reference: "r", contentType: "image/jpeg")]),
+            Message.Body(text: "Hello", attachments: [Message.Attachment(reference: "r", contentType: "image/jpeg")]),
             in: chat.id,
             inReplyTo: Message.ID("earlier")
         )

@@ -264,9 +264,9 @@ extension Event {
     private static func message(in reader: RecordReader) throws(MessagingError) -> Content {
         let encodedAttachments = reader.all(Tag.attachment)
         guard encodedAttachments.count <= maximumAttachmentCount else { throw .malformedPayload }
-        var attachments: [Attachment] = []
+        var attachments: [Message.Attachment] = []
         for encoded in encodedAttachments {
-            attachments.append(try Attachment(encoded: encoded))
+            attachments.append(try Message.Attachment(encoded: encoded))
         }
         let body = Message.Body(text: try reader.string(Tag.text) ?? "", attachments: attachments)
         guard !body.isEmpty else { throw .malformedPayload }

@@ -80,8 +80,8 @@ struct MessageStoreTests {
             direction: .outgoing,
             sentDate: at(10.25),
             body: Message.Body(text: "Look", attachments: [
-                Attachment(reference: "blob:1", contentType: "image/png", byteCount: 42, name: "a.png"),
-                Attachment(reference: "blob:2", contentType: "video/mp4")
+                Message.Attachment(reference: "blob:1", contentType: "image/png", byteCount: 42, name: "a.png"),
+                Message.Attachment(reference: "blob:2", contentType: "video/mp4")
             ]),
             inReplyTo: Message.ID("m0"),
             editDate: at(20),

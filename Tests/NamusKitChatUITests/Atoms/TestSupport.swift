@@ -75,7 +75,7 @@ func incoming(
     from person: TestPerson = asha,
     in conversation: Conversation.ID = chat.id,
     at seconds: TimeInterval = 0,
-    attachments: [Attachment] = [],
+    attachments: [Message.Attachment] = [],
     inReplyTo: Message.ID? = nil,
     isRead: Bool = false,
     isDeleted: Bool = false,
@@ -102,7 +102,7 @@ func outgoing(
     in conversation: Conversation = chat,
     at seconds: TimeInterval = 0,
     state: DeliveryState = .accepted,
-    attachments: [Attachment] = [],
+    attachments: [Message.Attachment] = [],
     inReplyTo: Message.ID? = nil,
     editedAt edit: TimeInterval? = nil,
     isDeleted: Bool = false,
@@ -146,7 +146,7 @@ struct TestPeople: PeopleDirectory {
 struct TestMedia: MediaDirectory {
     var descriptors: [String: MediaDescriptor]
 
-    func descriptor(for attachment: Attachment) -> MediaDescriptor? {
+    func descriptor(for attachment: Message.Attachment) -> MediaDescriptor? {
         descriptors[attachment.reference]
     }
 }

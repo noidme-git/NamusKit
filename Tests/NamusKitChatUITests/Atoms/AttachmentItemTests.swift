@@ -8,7 +8,7 @@ import Testing
 struct AttachmentItemTests {
     @Test("A photo alone shows by its reference, with no shape until a description gives one")
     func photoAlone() {
-        let file = Attachment(reference: "p1", contentType: "image/jpeg", byteCount: 2_048, name: "beach.jpg")
+        let file = Message.Attachment(reference: "p1", contentType: "image/jpeg", byteCount: 2_048, name: "beach.jpg")
         let item = AttachmentItem(file)
         #expect(item.id == "p1")
         #expect(item.kind == .photo)
@@ -23,7 +23,7 @@ struct AttachmentItemTests {
     @Test("A photo's description gives its shape")
     func photoShape() throws {
         let item = AttachmentItem(
-            Attachment(reference: "p1", contentType: "image/heic"),
+            Message.Attachment(reference: "p1", contentType: "image/heic"),
             descriptor: try descriptor(.photo, pixelSize: PixelSize(width: 1_200, height: 1_600))
         )
         #expect(item.aspectRatio == 0.75)
@@ -32,7 +32,7 @@ struct AttachmentItemTests {
     @Test("A video shows its first frame by its reference, with its length")
     func video() throws {
         let item = AttachmentItem(
-            Attachment(reference: "v1", contentType: "video/mp4"),
+            Message.Attachment(reference: "v1", contentType: "video/mp4"),
             descriptor: try descriptor(
                 .video,
                 pixelSize: PixelSize(width: 1_920, height: 1_080),
@@ -48,7 +48,7 @@ struct AttachmentItemTests {
     func voiceNote() throws {
         let levels: [Float] = [0, 0.5, 1]
         let item = AttachmentItem(
-            Attachment(reference: "a1", contentType: "audio/mp4"),
+            Message.Attachment(reference: "a1", contentType: "audio/mp4"),
             descriptor: try descriptor(.voiceNote, duration: .seconds(42), levels: levels)
         )
         #expect(item.kind == .voice(.seconds(42)))
@@ -62,7 +62,7 @@ struct AttachmentItemTests {
     @Test("A document shows no picture, even with a description that gives a shape")
     func document() throws {
         let item = AttachmentItem(
-            Attachment(reference: "d1", contentType: "application/pdf"),
+            Message.Attachment(reference: "d1", contentType: "application/pdf"),
             descriptor: try descriptor(MediaKind(rawValue: 150), pixelSize: PixelSize(width: 10, height: 10))
         )
         #expect(item.kind == .document)
@@ -73,11 +73,11 @@ struct AttachmentItemTests {
     @Test("The attachment's size comes first, then what the description says was sent")
     func byteCount() throws {
         let described = try descriptor(.photo, byteCount: 9_999)
-        let sized = Attachment(reference: "p", contentType: "image/png", byteCount: 10)
-        let unsized = Attachment(reference: "p", contentType: "image/png")
+        let sized = Message.Attachment(reference: "p", contentType: "image/png", byteCount: 10)
+        let unsized = Message.Attachment(reference: "p", contentType: "image/png")
         #expect(AttachmentItem(sized, descriptor: described).byteCount == 10)
         #expect(AttachmentItem(unsized, descriptor: described).byteCount == 9_999)
-        #expect(AttachmentItem(Attachment(reference: "p", contentType: "image/png")).byteCount == nil)
+        #expect(AttachmentItem(Message.Attachment(reference: "p", contentType: "image/png")).byteCount == nil)
     }
 }
 
@@ -88,7 +88,7 @@ struct AttachmentItemTrustTests {
     ])
     func photoDescriptionOnOtherFiles(contentType: String) throws {
         let item = AttachmentItem(
-            Attachment(reference: "f1", contentType: contentType),
+            Message.Attachment(reference: "f1", contentType: contentType),
             descriptor: try descriptor(.photo, pixelSize: PixelSize(width: 10, height: 10))
         )
         #expect(item.kind == .document)

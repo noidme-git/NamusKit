@@ -222,7 +222,6 @@ enum LogCoverage {
         "Conversation": "A value whose title is personal: logged only by its identifier, redacted.",
         "ConversationSummary": "A value: the store logs how many it lists.",
         "Message": "A value whose text is personal: logged only by its identifier, redacted.",
-        "Attachment": "A value whose reference is the app's: the messenger logs how many a message carries.",
         "Reaction": "A value whose emoji is personal: never logged.",
         "ReceiptPolicy": "A value: the messenger logs it as a notice when the app changes it.",
         "SenderDecision": "A value: the messenger logs what it does with each decision.",

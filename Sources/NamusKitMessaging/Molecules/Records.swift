@@ -123,7 +123,7 @@ extension Date {
 
 // MARK: Values kept as records
 
-extension Attachment {
+extension Message.Attachment {
     private enum Tag {
         static let reference: UInt64 = 1
         static let contentType: UInt64 = 2

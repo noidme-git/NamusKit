@@ -15,8 +15,10 @@ struct EventFormatTests {
             date: at(1.5),
             content: .message(
                 Message.Body(text: "", attachments: [
-                    Attachment(reference: "sha256:abc", contentType: "image/jpeg", byteCount: 1_024, name: "photo.jpg"),
-                    Attachment(reference: "k", contentType: "audio/mp4")
+                    Message.Attachment(
+                        reference: "sha256:abc", contentType: "image/jpeg", byteCount: 1_024, name: "photo.jpg"
+                    ),
+                    Message.Attachment(reference: "k", contentType: "audio/mp4")
                 ]),
                 inReplyTo: target
             )

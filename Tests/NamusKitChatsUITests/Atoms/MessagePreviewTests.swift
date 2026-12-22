@@ -9,12 +9,12 @@ import Testing
 struct MessagePreviewTests {
     let chat = Conversation.ID.group("preview")
 
-    func message(_ text: String, attachments: [NamusKitMessaging.Attachment] = [], isDeleted: Bool = false) -> Message {
+    func message(_ text: String, attachments: [Message.Attachment] = [], isDeleted: Bool = false) -> Message {
         Sample.incoming(text, in: chat, from: Cast.ana, at: 0, attachments: attachments, isDeleted: isDeleted)
     }
 
-    func file(_ contentType: String, name: String? = nil) -> NamusKitMessaging.Attachment {
-        NamusKitMessaging.Attachment(reference: "ref", contentType: contentType, name: name)
+    func file(_ contentType: String, name: String? = nil) -> Message.Attachment {
+        Message.Attachment(reference: "ref", contentType: contentType, name: name)
     }
 
     @Test func wordsAloneAreText() {

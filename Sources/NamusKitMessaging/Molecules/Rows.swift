@@ -216,7 +216,7 @@ enum Rows {
                 body: Message.Body(
                     text: cursor.text(5) ?? "",
                     attachments: try RecordList.decode(attachmentBytes).map { data throws(MessagingError) in
-                        try Attachment(encoded: data)
+                        try Message.Attachment(encoded: data)
                     }
                 ),
                 inReplyTo: cursor.text(7).flatMap(Message.ID.init(rawValue:)),

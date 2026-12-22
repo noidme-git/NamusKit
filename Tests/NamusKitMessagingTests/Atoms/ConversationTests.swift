@@ -75,7 +75,8 @@ struct MessageTests {
 
     @Test func aBodyOfWhiteSpaceIsEmptyAndOneWithAnAttachmentIsNot() {
         #expect(Message.Body(text: " \n\t").isEmpty)
-        #expect(!Message.Body(text: "", attachments: [Attachment(reference: "r", contentType: "image/jpeg")]).isEmpty)
+        let photo = Message.Attachment(reference: "r", contentType: "image/jpeg")
+        #expect(!Message.Body(text: "", attachments: [photo]).isEmpty)
         #expect(!Message.Body(text: "hi").isEmpty)
     }
 

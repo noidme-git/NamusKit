@@ -79,7 +79,7 @@ struct ConversationModelComposerTests {
         let model = await openModel(service)
         model.draft = "Still typing"
         model.startReply(to: id("q"))
-        let photo = Attachment(reference: "p", contentType: "image/jpeg")
+        let photo = Message.Attachment(reference: "p", contentType: "image/jpeg")
         await model.send([photo], caption: " Here ")
         #expect(await service.calls.contains(.send(text: "Here", attachmentCount: 1, inReplyTo: id("q"))))
         #expect(model.draft == "Still typing")
