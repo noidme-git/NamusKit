@@ -191,7 +191,7 @@ enum Rows {
             var deliveryStates: [Fingerprint: DeliveryState] = [:]
             for encoded in try RecordList.decode(deliveryBytes) {
                 let reader = try RecordReader(encoded)
-                guard let bytes = reader.data(1), let participant = try? Fingerprint(rawRepresentation: bytes),
+                guard let bytes = try reader.data(1), let participant = try? Fingerprint(rawRepresentation: bytes),
                       let code = try reader.number(2), let state = DeliveryState(storageCode: Int(clamping: code))
                 else { throw corrupt }
                 deliveryStates[participant] = state

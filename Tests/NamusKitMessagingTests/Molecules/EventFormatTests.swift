@@ -50,10 +50,41 @@ struct EventFormatTests {
             Issue.record("Not version 1")
             return
         }
-        let extra = try Records.format.encode([TLVRecord(tag: 99, value: Data("future".utf8))])
+        let extra = try TLVFormat.leb128.encode([TLVRecord(tag: 99, value: Data("future".utf8))])
         let bytes = try envelope.encode(payload + extra, version: .first)
 
         #expect(try Event(decoding: bytes) == event)
+    }
+
+    @Test("A field a later version adds is skipped however often it appears, so it can be a list")
+    func repeatedFieldsOfALaterVersionAreSkipped() throws {
+        let event = Event.message("Hello")
+        let extra = [TLVRecord(tag: 99, value: Data("a".utf8)), TLVRecord(tag: 99, value: Data("b".utf8))]
+        #expect(try Event(decoding: Self.adding(extra, to: event)) == event)
+    }
+
+    @Test("A field read as one value that appears twice is malformed: neither value is picked")
+    func aFieldGivenTwiceIsMalformed() throws {
+        let event = Event.message("Hello", id: "m-1")
+        let secondID = TLVRecord(tag: 2, value: Data("m-2".utf8))
+        #expect(throws: MessagingError.malformedPayload) {
+            try Event(decoding: Self.adding([secondID], to: event))
+        }
+        let delivery = TLVRecord(tag: 9, value: Data([1]))
+        let receipt = Event.receipt(.delivered, for: [Self.target])
+        #expect(throws: MessagingError.malformedPayload) {
+            try Event(decoding: Self.adding([delivery], to: receipt))
+        }
+    }
+
+    /// `event`'s bytes with `records` after its own.
+    private static func adding(_ records: [TLVRecord], to event: Event) throws -> Data {
+        let envelope = EnvelopeFormat<Event.Version>()
+        guard case .known(_, let payload) = try envelope.decode(event.encoded()) else {
+            throw MessagingError.unsupportedVersion
+        }
+        let extra = try TLVFormat.leb128.encode(records)
+        return try envelope.encode(payload + extra, version: .first)
     }
 
     @Test func aLaterVersionIsUnsupported() throws {
