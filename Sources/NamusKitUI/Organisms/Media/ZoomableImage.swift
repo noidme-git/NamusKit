@@ -32,7 +32,8 @@ import SwiftUI
 ///   around the tap, or back to fitting; a drag moves a zoomed picture, never past its edges, and a zoomed picture
 ///   whose frame changes, as on turning the phone, or whose picture is drawn, is kept to its edges there at once,
 ///   without motion. Fitting, where the app gives `onDismiss`, a drag down pulls the picture with the finger, and
-///   letting go past a fifth of the height, or flicking past two fifths, closes it; a shorter pull settles back.
+///   letting go past a fifth of the height, or flicking past two fifths, closes it; a shorter pull settles back. A drag
+///   that starts more sideways than down, as a swipe to the next page does, never pulls, however it curves after.
 ///   Fitting, without `onDismiss`, it leaves drags to the views around it, such as a viewer's pages. Under a keyboard,
 ///   plus zooms in a step and minus out, as VoiceOver's swipes do, and Escape closes it where the app gives
 ///   `onDismiss`. The double tap, the steps and the settling move in the theme's motion, which Reduce Motion makes a
@@ -186,7 +187,10 @@ public struct ZoomableImage: View {
         DragGesture()
             .updating($isDragging) { _, isDragging, _ in isDragging = true }
             .onChanged { value in
-                var progress = drag ?? ZoomGesture(band: zoom.band)
+                var progress = drag ?? ZoomGesture(
+                    band: zoom.band,
+                    pulls: ZoomableImageLook.pulls(firstMove: value.translation)
+                )
                 let delta = CGSize(
                     width: value.translation.width - progress.lastTranslation.width,
                     height: value.translation.height - progress.lastTranslation.height
@@ -196,7 +200,7 @@ public struct ZoomableImage: View {
                 guard pinch == nil else { return }
                 if zoom.isZoomed {
                     zoom = zoom.panned(by: delta, in: ZoomFrame(size, picture: pictureSize))
-                } else if onDismiss != nil {
+                } else if onDismiss != nil, progress.pulls {
                     zoom = zoom.pulled(by: delta)
                 }
             }
@@ -297,14 +301,17 @@ extension View {
 }
 
 /// A pinch or a drag in progress on a zoomable image: what it last moved by, so each change moves the picture by the
-/// difference, and the band the zoom was in when it began, for the log.
+/// difference; the band the zoom was in when it began, for the log; and, for a drag, whether it pulls a fitting
+/// picture down, as its first movement decided.
 private struct ZoomGesture: Equatable {
     var lastMagnification: CGFloat = 1
     var lastTranslation: CGSize = .zero
     let band: ZoomBand
+    let pulls: Bool
 
-    init(band: ZoomBand) {
+    init(band: ZoomBand, pulls: Bool = false) {
         self.band = band
+        self.pulls = pulls
     }
 }
 

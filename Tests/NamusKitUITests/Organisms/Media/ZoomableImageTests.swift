@@ -71,6 +71,17 @@ struct ZoomableImageTests {
         #expect(!ZoomableImageLook.dismisses(distance: 30, predicted: 60, height: 0))
     }
 
+    /// The pull had no axis: a swipe to the next page that arced down moved the picture down with the page, and a
+    /// flick whose downward part was fast enough closed the viewer instead of paging.
+    @Test("Only a drag that starts more down than sideways pulls the picture; a page swipe that arcs down never does")
+    func pullAxis() {
+        #expect(ZoomableImageLook.pulls(firstMove: CGSize(width: 2, height: 12)))
+        #expect(ZoomableImageLook.pulls(firstMove: CGSize(width: -6, height: 9)))
+        #expect(!ZoomableImageLook.pulls(firstMove: CGSize(width: 12, height: 4)), "a swipe to the next page")
+        #expect(!ZoomableImageLook.pulls(firstMove: CGSize(width: -12, height: 11)), "to the page before")
+        #expect(!ZoomableImageLook.pulls(firstMove: CGSize(width: 10, height: 10)), "as far each way: the pages'")
+    }
+
     @Test("VoiceOver reads the picture with its zoom, adjustable, and Escape closes it only where the app can close it")
     func words() throws {
         let picture = LoadedImageReading(.loaded, of: Self.photo, hasLoader: true)
