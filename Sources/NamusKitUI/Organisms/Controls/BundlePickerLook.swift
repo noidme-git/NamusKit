@@ -18,6 +18,17 @@ enum BundlePickerLook {
         index > 0 && items.indices.contains(index) && items[index].stock.isAvailable
     }
 
+    /// The identifiers in `chosen` that can't be in the bundle among `items`, the viewed item first: a suggestion that
+    /// can't be bought, the viewed item's own, which is always in, and one that isn't among them. The picker takes
+    /// these out of the app's `chosen`, so the total and the words the app works out from it follow the rows.
+    static func unchoosable(
+        in chosen: Set<ProductSummary.ID>,
+        among items: [ProductSummary]
+    ) -> Set<ProductSummary.ID> {
+        let choosable = items.indices.filter { canChoose(at: $0, in: items) }.map { items[$0].id }
+        return chosen.subtracting(choosable)
+    }
+
     /// How many items Add adds: the viewed item and each suggestion in the bundle.
     static func count(of items: [ProductSummary], chosen: Set<ProductSummary.ID>) -> Int {
         items.indices.filter { isChosen(at: $0, in: items, chosen: chosen) }.count

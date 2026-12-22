@@ -403,10 +403,10 @@ private struct VariantPickerSample: View {
     }
 }
 
-/// The bundle picker's sample: a kurta with three suggestions to add with it, one of them chosen and one sold out, its
+/// The bundle picker's sample: a kurta with three suggestions to add with it, none chosen yet and one sold out, its
 /// photos loaded by the gallery's loader and its total worked out as an app would.
 private struct BundlePickerSample: View {
-    @State private var chosen: Set<ProductSummary.ID> = ["p03"]
+    @State private var chosen: Set<ProductSummary.ID> = []
     @State private var loader = SampleImageLoader()
 
     /// The kurta a person is looking at.

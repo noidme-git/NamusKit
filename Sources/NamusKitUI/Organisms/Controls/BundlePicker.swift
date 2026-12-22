@@ -9,7 +9,8 @@ import SwiftUI
 /// out. Under it each item is a row with a checkbox, as ``SelectionMarkToggleStyle`` draws one, and its name and price.
 /// The viewed item is always in the bundle: its box is ticked and can't be cleared. A suggestion starts out of it,
 /// as the app's `chosen` starts empty, so nothing is added that the person didn't choose. One that can't be bought
-/// says so in its stock words and can't be chosen. After the rows come the app's total and the app's button, such as
+/// says so in its stock words and can't be chosen; the picker takes it out of `chosen`, as it shows and whenever the
+/// suggestions change, such as when one sells out. After the rows come the app's total and the app's button, such as
 /// "Add 2 to cart": the kit works out neither, so what a person reads is what the app charges. The button runs the
 /// app's `onAdd` and waits on it, its words kept in place under a spinner while the rows wait too; once the app is
 /// done, the picker shows what the app passes then, such as new words for the button.
@@ -65,7 +66,8 @@ public struct BundlePicker: View {
     ///   - item: The item a person is looking at, always in the bundle.
     ///   - suggestions: The items the app suggests adding with it, in order.
     ///   - chosen: The identifiers of the suggestions in the bundle. Start it empty, so each suggestion is the
-    ///     person's choice.
+    ///     person's choice. The picker takes out any identifier that isn't a suggestion that can be bought, such as
+    ///     one that sold out, and writes nothing of it to the log, so `chosen` always holds what the rows show.
     ///   - total: What the bundle costs, as the app worked it out from `chosen`.
     ///   - actionTitle: The button's words, such as "Add 2 to cart".
     ///   - onAdd: How the app adds the viewed item and the chosen suggestions; the picker waits on it, and leaving the
@@ -198,6 +200,10 @@ public struct BundlePicker: View {
         .task(id: work.pending) {
             await perform(work.pending)
         }
+        .onChange(of: BundlePickerLook.unchoosable(in: chosen.wrappedValue, among: items), initial: true) { _, out in
+            guard !out.isEmpty else { return }
+            chosen.wrappedValue.subtract(out)
+        }
     }
 
     /// The row of the item at `index` among `items`: a checkbox that puts it in the bundle or takes it out, fixed on
@@ -281,7 +287,7 @@ private struct BundlePickerRowWords: View {
 }
 
 #Preview {
-    @Previewable @State var chosen: Set<ProductSummary.ID> = ["charger"]
+    @Previewable @State var chosen: Set<ProductSummary.ID> = []
     let product = { (id: String, name: String, rupees: Decimal, stock: StockStatus) in
         ProductSummary(
             id: id,
@@ -302,8 +308,8 @@ private struct BundlePickerRowWords: View {
                 product("cable", "Cable", 299, .outOfStock)
             ],
             chosen: $chosen,
-            total: Text(verbatim: "Total ₹15,998"),
-            actionTitle: Text(verbatim: "Add 2 to cart")
+            total: Text(verbatim: "Total ₹14,999"),
+            actionTitle: Text(verbatim: "Add 1 to cart")
         ) {}
         .frame(width: 340)
     }

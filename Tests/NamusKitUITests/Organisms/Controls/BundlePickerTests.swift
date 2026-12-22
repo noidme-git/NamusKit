@@ -63,9 +63,10 @@ struct BundlePickerTests {
         [phone] + suggestions
     }
 
-    /// A picker of the phone and its suggestions, with `chosen` held as the app holds it, adding through `gate`.
+    /// A picker of the phone and `suggestions`, with `chosen` held as the app holds it, adding through `gate`.
     static func picker(
         chosen: HeldValue<Set<ProductSummary.ID>>,
+        suggestions: [ProductSummary] = BundlePickerTests.suggestions,
         gate: BundleAddGate = BundleAddGate(),
         actionTitle: String = "Add 2 to cart"
     ) -> BundlePicker {
@@ -111,6 +112,37 @@ struct BundlePickerTests {
             Written(.info, "toggled index=1 isOn=true"),
             Written(.info, "toggled index=1 isOn=false")
         ])
+    }
+
+    /// The picker drew a chosen suggestion gone out of stock unticked and left it out of its count, while the app's
+    /// total, its button's words and its add still took it from `chosen`: what people read wasn't what the app charged.
+    @Test("What can't be chosen is out of the bundle: a suggestion that can't be bought, the item, an unknown ID")
+    func unchoosable() {
+        let held: Set<ProductSummary.ID> = ["charger", "cable", "phone", "elsewhere"]
+        #expect(Look.unchoosable(in: held, among: Self.items) == ["cable", "phone", "elsewhere"])
+        #expect(Look.unchoosable(in: ["case", "charger"], among: Self.items).isEmpty, "both can be bought")
+        #expect(Look.unchoosable(in: [], among: Self.items).isEmpty)
+    }
+
+    @Test("Drawn with a chosen suggestion that can't be bought, the picker takes it out of the app's chosen")
+    func dropsUnchoosableAsItShows() {
+        let soldOut = HeldValue<Set<ProductSummary.ID>>(["cable"])
+        _ = Stage(Self.picker(chosen: soldOut).frame(width: 360))
+        #expect(soldOut.value.isEmpty, "the cable is out of stock, so the app's total and words can't count it")
+        let mixed = HeldValue<Set<ProductSummary.ID>>(["charger", "cable", "elsewhere"])
+        _ = Stage(Self.picker(chosen: mixed).frame(width: 360))
+        #expect(mixed.value == ["charger"], "what can be bought stays chosen")
+    }
+
+    @Test("A chosen suggestion that goes out of stock while the picker shows is taken out of the app's chosen")
+    func dropsWhatGoesOutOfStock() {
+        let chosen = HeldValue<Set<ProductSummary.ID>>(["case", "charger"])
+        let stage = Stage(Self.picker(chosen: chosen).frame(width: 360))
+        #expect(chosen.value == ["case", "charger"], "both can be bought")
+        var soldOut = Self.suggestions
+        soldOut[0].stock = .outOfStock
+        stage.show(Self.picker(chosen: chosen, suggestions: soldOut).frame(width: 360))
+        #expect(chosen.value == ["charger"], "the case sold out")
     }
 
     @Test("Add starts the app's work once at a time, written at info with how many items it adds, never a price")
