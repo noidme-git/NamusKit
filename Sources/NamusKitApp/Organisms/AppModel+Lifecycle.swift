@@ -232,7 +232,8 @@ extension AppModel {
     /// Stops every running module, in the reverse of the order they started, and returns when they have.
     ///
     /// A start-up under way is cancelled first: the module starting is cancelled and marked failed, and the modules
-    /// after it stay waiting. Each module has its time limit to stop, after which it's cancelled and the app moves on.
+    /// after it stay waiting. An activity change on its way to the modules ends next, within its time limit, and none
+    /// is delivered after it. Each module has its time limit to stop, after which it's cancelled and the app moves on.
     /// A link waiting for start-up is dropped. Calling it while the app is stopping, from anywhere, waits for that
     /// stop: each module stops once.
     public func stop() async {
@@ -267,6 +268,8 @@ extension AppModel {
 
     private func runShutdown() async {
         phase = .stopping
+        // No change is delivered from here on: the one on its way ends, within its time limit, before a module stops.
+        await sceneDelivery?.value
         let lateStarts = lateStops.values
         lateStops = [:]
         for lateStop in lateStarts {

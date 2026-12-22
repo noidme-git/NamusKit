@@ -47,6 +47,31 @@ struct AppModelStopTests: ModuleTesting {
         #expect(model.phase == .stopped)
     }
 
+    @Test("Stopping waits for an activity change under way before it stops a module, and delivers none after")
+    func stopWaitsForAnActivityChange() async throws {
+        let heard = Gate()
+        let release = Gate()
+        let scene = UUID()
+        let model = model([TestModule(id: "a", journal: journal, sceneBody: { _ in
+            heard.open()
+            await release.waitIgnoringCancellation()
+        })])
+        await model.start()
+        model.setActivity(.active, ofScene: scene)
+        try await heard.wait()
+
+        let shutdown = Task { await model.stop() }
+        await until { model.phase == .stopping }
+        #expect(model.statuses["a"]?.isStarted == true, "not stopped while it takes in the change")
+        model.setActivity(.background, ofScene: scene)
+        release.open()
+        await shutdown.value
+        #expect(journal.entries(startingWith: "scene") + journal.entries(startingWith: "stop") == [
+            "scene a active", "stop a"
+        ])
+        #expect(model.phase == .stopped)
+    }
+
     @Test("Stopping during start-up cancels the module starting, leaves the rest waiting, and stops what started")
     func stopDuringStartup() async throws {
         let began = Gate()

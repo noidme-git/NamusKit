@@ -8,7 +8,8 @@ extension AppModel {
     /// The app's activity is the most active of its open scenes, so a second window going to the background changes
     /// nothing while the first is active. The change is recorded at once, in the order the calls come, and delivered
     /// after the changes before it: every running module hears it at the same time, and the whole delivery has
-    /// ``ModuleTimeouts/sceneChange`` to end, however many modules there are. An ``AppRoot`` calls this for its scene.
+    /// ``ModuleTimeouts/sceneChange`` to end, however many modules there are. While the app stops, a change is
+    /// recorded but not delivered: the modules are stopping. An ``AppRoot`` calls this for its scene.
     ///
     /// - Parameters:
     ///   - activity: The scene's activity now.
@@ -32,12 +33,17 @@ extension AppModel {
         await sceneDelivery?.value
     }
 
-    /// Works out the app's activity from its scenes, and delivers a change after the deliveries before it.
+    /// Works out the app's activity from its scenes, and delivers a change after the deliveries before it, unless the
+    /// app is stopping.
     private func updateSceneActivity() {
         let activity = scenes.values.max() ?? .background
         guard activity != sceneActivity else { return }
         sceneActivity = activity
         sceneLog.info("the app is \(public: activity)")
+        guard phase != .stopping else {
+            sceneLog.debug("not telling the modules the app is \(public: activity): they're stopping")
+            return
+        }
         deliverActivityChange(activity)
     }
 
