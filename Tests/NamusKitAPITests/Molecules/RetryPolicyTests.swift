@@ -114,6 +114,7 @@ struct RetryPolicyTests {
 
     @Test func retryAfterSecondsSetTheShortestWait() {
         #expect(wait(after: Self.status(503, retryAfter: "7")) == 7_000)
+        #expect(wait(after: Self.status(503, retryAfter: " 7 ")) == 7_000)
     }
 
     @Test func aShortRetryAfterDoesntShortenTheBackoff() {

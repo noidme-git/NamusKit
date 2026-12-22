@@ -257,33 +257,3 @@ extension RealtimeError {
         }
     }
 }
-
-/// Reads the `Retry-After` header (RFC 9110, section 10.2.3): a number of seconds, or an HTTP date.
-enum RetryAfter {
-    /// The longest wait read from a header, about 31 years: any longer one means the same, too long to wait.
-    private static let longestSeconds: Double = 1_000_000_000
-
-    /// The wait `response` asks for, or `nil` when it has no `Retry-After` header that can be read.
-    ///
-    /// - Parameters:
-    ///   - response: The answer to the opening handshake.
-    ///   - now: The device's time, used only when an HTTP date comes without a `Date` header to measure it against.
-    static func delay(in response: HTTPURLResponse, now: Date) -> Duration? {
-        guard let value = response.value(forHTTPHeaderField: "Retry-After")?.trimmingCharacters(in: .whitespaces),
-              !value.isEmpty else {
-            return nil
-        }
-        if value.utf8.allSatisfy({ (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) }) {
-            guard let seconds = Double(value), seconds.isFinite else {
-                return .seconds(longestSeconds)
-            }
-            return .seconds(min(seconds, longestSeconds))
-        }
-        let format = Date.HTTPFormatStyle()
-        guard let date = try? format.parse(value) else {
-            return nil
-        }
-        let serverNow = response.value(forHTTPHeaderField: "Date").flatMap { try? format.parse($0) } ?? now
-        return .seconds(min(max(0, date.timeIntervalSince(serverNow)), longestSeconds))
-    }
-}
