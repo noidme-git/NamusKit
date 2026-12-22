@@ -13,7 +13,8 @@ import SwiftUI
 /// out:
 ///
 /// - `overlay`: the page's words and the app's buttons, such as its caption, a column of Like and Share, and its
-///   pinned item, at the page's foot on the theme's legibility scrim, so they read on any frame.
+///   pinned item, at the page's foot inside the screen's safe area, on the theme's legibility scrim, so they read on
+///   any frame.
 /// - `sheet`: what an item pins, such as the items a video shows, as a ``SheetTemplate``, which rises over the feed as
 ///   the app sets `pinnedSheet` to the item, as its pinned item's button does, and stands, looks and closes as the
 ///   sheet template says.
@@ -224,8 +225,9 @@ extension PagedFeedTemplate where Sheet == EmptyView {
 }
 
 /// The feed's pages: one to the screen, edge to edge under the safe areas, in a vertical scroll view that pages as the
-/// system pages, each a ``PagedFeedPage``. The page on screen, `position`, is the one mostly in view, as autoplay reads
-/// it, however the scroll got there; the scroll view pages to it as it's set.
+/// system pages, each a ``PagedFeedPage``. The scroll view lays its pages under the screen's safe area, so it hands
+/// each page that safe area, which its overlay keeps clear of. The page on screen, `position`, is the one mostly in
+/// view, as autoplay reads it, however the scroll got there; the scroll view pages to it as it's set.
 private struct PagedFeedPages<Item: Identifiable, Page: View, Overlay: View>: View {
     let items: [Item]
     @Binding var position: Item.ID?
@@ -239,7 +241,7 @@ private struct PagedFeedPages<Item: Identifiable, Page: View, Overlay: View>: Vi
 
     var body: some View {
         GeometryReader { proxy in
-            let foot = proxy.safeAreaInsets.bottom
+            let safeArea = proxy.safeAreaInsets
             ScrollView(.vertical) {
                 LazyVStack(spacing: 0) {
                     ForEach(items) { item in
@@ -248,7 +250,7 @@ private struct PagedFeedPages<Item: Identifiable, Page: View, Overlay: View>: Vi
                             label: label(item),
                             actions: actions(item),
                             margin: margin,
-                            foot: foot
+                            safeArea: safeArea
                         ) {
                             page(item, mayPlay[mayPlay: item.id], isMuted)
                         } overlay: {
@@ -272,16 +274,21 @@ private struct PagedFeedPages<Item: Identifiable, Page: View, Overlay: View>: Vi
     }
 }
 
-/// One page of a feed: the app's page edge to edge, gated by autoplay, under the app's overlay at its foot, clear of
-/// the safe area's `foot`, on the theme's legibility scrim; one element to VoiceOver, read by the app's label and
+/// One page of a feed: the app's page edge to edge, gated by autoplay, under the app's overlay at its foot, on the
+/// theme's legibility scrim, which reaches the page's edges; one element to VoiceOver, read by the app's label and
 /// offering the app's actions by their names.
+///
+/// The page lies under the screen's safe area, `safeArea`, as the feed's scroll view lays it: the overlay keeps the
+/// screen's margin from where the safe area ends, at the sides and at the foot, so a phone held sideways never puts the
+/// app's words under its sensor housing or its rounded corners.
 struct PagedFeedPage<Page: View, Overlay: View>: View {
     /// Whether the page's video may play now: set by the autoplay gate, and by the feed's pause.
     @Binding var mayPlay: Bool
     let label: Text
     let actions: [MenuAction]
     let margin: CGFloat
-    let foot: CGFloat
+    /// The screen's safe area the page lies under.
+    let safeArea: EdgeInsets
     @ViewBuilder let page: Page
     @ViewBuilder let overlay: Overlay
 
@@ -295,9 +302,10 @@ struct PagedFeedPage<Page: View, Overlay: View>: View {
             if Overlay.self != EmptyView.self {
                 overlay
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, margin)
+                    .padding(.leading, safeArea.leading + margin)
+                    .padding(.trailing, safeArea.trailing + margin)
                     .padding(.top, theme.spacing.xLarge)
-                    .padding(.bottom, foot + theme.spacing.medium)
+                    .padding(.bottom, safeArea.bottom + theme.spacing.medium)
                     .legibilityScrim(edge: .bottom)
             }
         }

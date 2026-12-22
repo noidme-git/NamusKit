@@ -124,7 +124,7 @@ struct PagedFeedTemplateTests {
             label: Text(verbatim: "Clip 10"),
             actions: actions,
             margin: 16,
-            foot: 0
+            safeArea: EdgeInsets()
         ) {
             Color.gray
         } overlay: {
