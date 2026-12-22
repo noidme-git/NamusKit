@@ -6,28 +6,42 @@ import Testing
 /// fails here rather than becoming another private copy.
 ///
 /// Kits name the clock they're given `clock`, so the check looks for `clock.now` and `clock.sleep` outside comments. It
-/// also looks for time taken from the system's clocks directly, which no test can move: `Task.sleep`, and a
-/// `ContinuousClock` or `SuspendingClock` made or read in place. The system's clock comes in only as the default of a
-/// `clock: some Clock<Duration>` parameter, except in the few files listed with their reasons. It reads the whole
+/// also looks for time taken from the system's clocks directly, which no test can move: `Task.sleep`, a
+/// `ContinuousClock` or `SuspendingClock` made or read in place, and `Date()` or `Date.now`. The system's time comes in
+/// only as the default of a `clock: some Clock<Duration>` or `now: @escaping @Sendable () -> Date` parameter, except in
+/// previews, which show it as a person sees it, and in the few files listed with their reasons. It reads the whole
 /// package, every kit, so it sits with the highest level.
 struct ClockUseTests {
     /// The one file that reads and waits on a clock, relative to `Sources`.
     static let owner = "NamusKitCore/Atoms/Stopwatch.swift"
 
-    /// The files that take time from the system's clock themselves, relative to `Sources`, each with why it may.
+    /// The files that take time from the system's clock themselves, relative to `Sources`, each with why it may. A path
+    /// ending in "/" stands for every file in that folder.
     ///
     /// Each entry is a decision: it goes once its file takes a clock, and the check fails on an entry no longer used.
     static let systemClockUsers: [String: String] = [
+        "NamusKitAI/Organisms/OnDeviceModel.swift":
+            "the system model's adapter: it dates a refusal's retry from the system's clock, and takes no now yet",
         "NamusKitCalls/Organisms/CallKitSystem.swift":
             "CallKit glue: it holds an Accept until shortly before CallKit's own timeout date, and takes no clock yet",
         "NamusKitCalls/Organisms/CallKitSystem+Delegate.swift":
             "CallKit glue: held calls come off hold a moment after the device's other call ends; it takes no clock yet",
+        "NamusKitCore/Molecules/Log.swift":
+            "the disabled log, which writes nothing, so never dates an entry",
+        "NamusKitNotifications/Organisms/SystemNotificationScheduler.swift":
+            "the system's scheduler: a trigger's date counts from the system's clock, which fires it",
+        "NamusKitRealtime/Organisms/WebSocketConnection+Sockets.swift":
+            "the date of the next attempt, which it waits for on its clock; it takes no now yet",
+        "NamusKitUI/Atoms/Text/ArrivalFormatStyle.swift":
+            "the day a format style counts from when it's given no now, as the system's date styles do",
+        "NamusKitUI/Atoms/Values/Pasteboard.swift":
+            "the system pasteboard's expiry date, which the system reads against its own clock",
         "NamusKitUI/Atoms/Values/ViewClock.swift":
             "the views' clock by default, which a test replaces through the environment",
         "NamusKitUI/Organisms/LoadedImage.swift":
             "the previews' image loader, whose slow load waits an hour so the loading state shows",
-        "NamusKitUI/Organisms/EmptyState+Failure.swift":
-            "a preview's retry that waits an hour so the button shows its spinner"
+        "NamusKitUI/Pages/":
+            "the gallery's samples, which show the system's time as a person sees it, as previews do"
     ]
 
     // MARK: The package
@@ -47,7 +61,7 @@ struct ClockUseTests {
     @Test("Only the files listed take time from the system's clock themselves")
     func onlyTheListedFilesUseTheSystemClock() throws {
         let uses = try Self.lines(in: Self.sources(), ClockUse.systemClockLines(in:)).filter { use in
-            !Self.systemClockUsers.keys.contains { use.hasPrefix($0 + ":") }
+            !Self.systemClockUsers.keys.contains { use.hasPrefix($0.hasSuffix("/") ? $0 : $0 + ":") }
         }
         #expect(uses == [])
     }
@@ -57,8 +71,14 @@ struct ClockUseTests {
         arguments: ClockUseTests.systemClockUsers.keys.sorted()
     )
     func everyListedFileStillUsesTheSystemClock(path: String) throws {
-        let source = try String(contentsOf: Self.sources().appending(path: path), encoding: .utf8)
-        #expect(ClockUse.systemClockLines(in: source).isEmpty == false, "\(path) takes a clock now: remove its entry")
+        let kit = Self.sources().appending(path: String(path.prefix { $0 != "/" }))
+        // A kit the package doesn't hold is left alone, as in a copy of the package with only some kits.
+        guard FileManager.default.fileExists(atPath: kit.path(percentEncoded: false)) else { return }
+        let location = Self.sources().appending(path: path)
+        let isUsed = path.hasSuffix("/")
+            ? try Self.lines(in: location, ClockUse.systemClockLines(in:)).isEmpty == false
+            : ClockUse.systemClockLines(in: try String(contentsOf: location, encoding: .utf8)).isEmpty == false
+        #expect(isUsed, "\(path) takes a clock now: remove its entry")
     }
 
     // MARK: The check
@@ -86,7 +106,7 @@ struct ClockUseTests {
         #expect(ClockUse.lines(in: source) == [])
     }
 
-    @Test("Waiting on the system's clock, and making or reading one in place, are found, by line")
+    @Test("Waiting on the system's clock, making or reading one in place, and reading the date are found, by line")
     func systemClockUses() {
         let source = """
             try await Task.sleep(for: wait)
@@ -94,20 +114,40 @@ struct ClockUseTests {
             static let continuous = ViewClock(ContinuousClock())
             let start = ContinuousClock.now
             try await SuspendingClock().sleep(for: .seconds(1))
+            let today = calendar.startOfDay(for: now ?? Date())
+            let retry = Date.now.addingTimeInterval(delay)
             """
-        #expect(ClockUse.systemClockLines(in: source) == [1, 2, 3, 4, 5])
+        #expect(ClockUse.systemClockLines(in: source) == [1, 2, 3, 4, 5, 6, 7])
     }
 
-    @Test("The system's clock as a parameter's default, a wait of no time and comments aren't uses of it")
+    @Test("The system's time as a parameter's default or in a preview, a wait of no time and comments aren't uses")
     func notSystemClockUses() {
         let source = """
             clock: some Clock<Duration> = ContinuousClock(),
             clock: some Clock<Duration> = ContinuousClock()
+            now: @escaping @Sendable () -> Date = { Date() },
             try await Task.sleep(for: .zero)
+            let start = Date(timeIntervalSince1970: 0)
             /// Pass `ContinuousClock()`, or a test's clock.
             let clock = clock // try await Task.sleep(for: wait)
+            #Preview {
+                @Previewable @State var start = Date.now
+                Countdown(start)
+            }
             """
         #expect(ClockUse.systemClockLines(in: source) == [])
+    }
+
+    @Test("A preview ends with its closing brace, and the system's time after it is found")
+    func previewsEnd() {
+        let source = """
+            #Preview {
+                Countdown(Date.now)
+            }
+
+            let start = Date.now
+            """
+        #expect(ClockUse.systemClockLines(in: source) == [5])
     }
 
     // MARK: Reading the package
@@ -138,18 +178,34 @@ enum ClockUse {
         }
     }
 
-    /// The numbers of the lines in `source`, from 1, that take time from the system's clock directly, leaving out
-    /// comments and the system's clock as the default of a `clock: some Clock<Duration>` parameter: a `Task.sleep` for
-    /// any time but none, and a `ContinuousClock` or `SuspendingClock` made or read in place.
+    /// The numbers of the lines in `source`, from 1, that take time from the system's clock directly: a `Task.sleep`
+    /// for any time but none, a `ContinuousClock` or `SuspendingClock` made or read in place, and `Date()` or
+    /// `Date.now`. It leaves out comments, previews, and the system's time as the default of a parameter that takes a
+    /// clock, `clock: some Clock<Duration>`, or the date, `now: @escaping @Sendable () -> Date`.
     static func systemClockLines(in source: String) -> [Int] {
-        lines(of: source) { code in
-            // Most lines name neither, and are left before the slower patterns run.
-            guard code.contains("Task.sleep") || code.contains("Clock") else { return false }
-            let injected = #/clock: some Clock<Duration> = (Continuous|Suspending)Clock\(\)/#
-            let code = String(code).replacing(injected, with: "")
+        lines(of: withoutPreviews(source)) { code in
+            // Most lines name none of them, and are left before the slower patterns run.
+            guard code.contains("Task.sleep") || code.contains("Clock") || code.contains("Date") else { return false }
+            let code = String(code)
+                .replacing(#/clock: some Clock<Duration> = (Continuous|Suspending)Clock\(\)/#, with: "")
+                .replacing("now: @escaping @Sendable () -> Date = { Date() }", with: "")
             return code.contains(#/\bTask\.sleep\((?!for: \.zero\))/#)
                 || code.contains(#/\b(Continuous|Suspending)Clock(\(\)|\.now\b)/#)
+                || code.contains(#/\bDate(\(\)|\.now\b)/#)
         }
+    }
+
+    /// `source` with the lines of each `#Preview` blanked, so the others keep their numbers: a preview starts its first
+    /// line and ends at the closing brace that starts a line.
+    private static func withoutPreviews(_ source: String) -> String {
+        var isInPreview = false
+        var kept: [Substring] = []
+        for line in source.split(separator: "\n", omittingEmptySubsequences: false) {
+            isInPreview = isInPreview || line.hasPrefix("#Preview")
+            kept.append(isInPreview ? "" : line)
+            isInPreview = isInPreview && line.hasPrefix("}") == false
+        }
+        return kept.joined(separator: "\n")
     }
 
     /// The numbers of the lines in `source`, from 1, whose code outside comments `matches`.
