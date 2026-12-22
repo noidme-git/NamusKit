@@ -117,6 +117,21 @@ extension ProductDetailPageTests {
         #expect(actions == [["Visit Store"], [choices.buyTitle]], "the store leads; the buy button is the bar's own")
     }
 
+    /// VoiceOver heard "Notified, button": no state, and nothing said that a second tap stops asking.
+    @Test("VoiceOver hears the buy box's Notify Me as a toggle, on once asked; Add to Cart as a plain button")
+    func notifyReading() {
+        func toggles(_ choices: ProductDetailChoices) -> [ViewAccessibility] {
+            let box = ProductBuyBox(product: SampleShop.featured, choices: .constant(choices))
+            return AppliedAccessibilityReading.values(in: box.frame(width: PageChecks.width))
+                .filter { $0.traits.contains(.isToggle) }
+        }
+        var soldOut = ProductDetailChoices(.outOfStock, now: Self.opened)
+        #expect(toggles(soldOut) == [.toggle(isOn: false)])
+        soldOut.buy()
+        #expect(toggles(soldOut) == [.toggle(isOn: true)])
+        #expect(toggles(ProductDetailChoices(.deliverable, now: Self.opened)).isEmpty)
+    }
+
     @Test("Products like it come from its own aisle, never the product itself")
     func similar() {
         let product = SampleShop.featured

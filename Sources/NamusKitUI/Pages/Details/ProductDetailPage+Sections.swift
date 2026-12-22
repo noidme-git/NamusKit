@@ -28,6 +28,12 @@ extension ProductDetailChoices {
         offersNotify || canAdd
     }
 
+    /// What VoiceOver hears of the buy button besides its words: Notify Me as a toggle, on once the person asked, so
+    /// it's heard that a second tap stops asking; Add to Cart as the button it is.
+    var buyAccessibility: ViewAccessibility {
+        offersNotify ? .toggle(isOn: isNotified) : ViewAccessibility()
+    }
+
     /// When the buy box draws its header again: as it shows, then as its live deal ends, where its price leaves the
     /// deal's tone.
     var schedule: MomentsSchedule {
@@ -93,6 +99,7 @@ struct ProductBuyBox: View {
                 }
                 .buttonStyle(.primary)
                 .disabled(!choices.canBuy)
+                .viewAccessibility(choices.buyAccessibility)
             }
         }
         .revealsBarOnceScrolledPast()
