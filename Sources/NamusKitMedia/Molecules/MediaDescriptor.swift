@@ -101,24 +101,24 @@ public struct MediaDescriptor: Sendable, Hashable {
 
     /// The descriptor in its compact binary form: a format version, then one record for each value it has.
     public var rawRepresentation: Data {
-        var fields = FieldWriter()
-        fields.add(Tag.kind.rawValue, integers: UInt64(kind.rawValue))
-        fields.add(Tag.byteCount.rawValue, integers: UInt64(byteCount))
-        fields.add(Tag.contentHash.rawValue, contentHash.rawRepresentation)
-        if let mimeType { fields.add(Tag.mimeType.rawValue, Data(mimeType.utf8)) }
+        var fields = TLVFieldWriter()
+        fields.append(Tag.kind.rawValue, varints: UInt64(kind.rawValue))
+        fields.append(Tag.byteCount.rawValue, varints: UInt64(byteCount))
+        fields.append(Tag.contentHash.rawValue, contentHash.rawRepresentation)
+        if let mimeType { fields.append(Tag.mimeType.rawValue, Data(mimeType.utf8)) }
         if let pixelSize {
-            fields.add(Tag.pixelSize.rawValue, integers: UInt64(pixelSize.width), UInt64(pixelSize.height))
+            fields.append(Tag.pixelSize.rawValue, varints: UInt64(pixelSize.width), UInt64(pixelSize.height))
         }
-        if let duration { fields.add(Tag.duration.rawValue, integers: duration.wholeMilliseconds) }
-        if let keyReference { fields.add(Tag.keyReference.rawValue, keyReference) }
+        if let duration { fields.append(Tag.duration.rawValue, varints: duration.wholeMilliseconds) }
+        if let keyReference { fields.append(Tag.keyReference.rawValue, keyReference) }
         if let placeholder {
             var writer = ByteWriter()
             writer.writeLEB128(UInt64(placeholder.pixelSize.width))
             writer.writeLEB128(UInt64(placeholder.pixelSize.height))
             writer.write(placeholder.jpegData)
-            fields.add(Tag.placeholder.rawValue, writer.data)
+            fields.append(Tag.placeholder.rawValue, writer.data)
         }
-        if let waveform { fields.add(Tag.waveform.rawValue, Data(waveform.samples)) }
+        if let waveform { fields.append(Tag.waveform.rawValue, Data(waveform.samples)) }
         return RecordLayout.encode(fields.records)
     }
 
@@ -133,21 +133,21 @@ public struct MediaDescriptor: Sendable, Hashable {
         guard let kind = UInt8(exactly: try fields.requiredInt(Tag.kind.rawValue)) else { throw .malformedData }
 
         var mimeType: String?
-        if let bytes = fields.data(Tag.mimeType.rawValue) {
+        if let bytes = try fields.data(Tag.mimeType.rawValue) {
             guard let text = String(validating: bytes, as: UTF8.self) else { throw .malformedData }
             mimeType = text
         }
         var pixelSize: PixelSize?
-        if let sides = try fields.integers(Tag.pixelSize.rawValue, count: 2) {
+        if let sides = try fields.varints(Tag.pixelSize.rawValue, count: 2) {
             pixelSize = try Self.pixelSize(sides)
         }
         var duration: Duration?
-        if let milliseconds = try fields.integers(Tag.duration.rawValue, count: 1)?.first {
+        if let milliseconds = try fields.varint(Tag.duration.rawValue) {
             guard let value = Int64(exactly: milliseconds) else { throw .malformedData }
             duration = .milliseconds(value)
         }
         var placeholder: Placeholder?
-        if let bytes = fields.data(Tag.placeholder.rawValue) {
+        if let bytes = try fields.data(Tag.placeholder.rawValue) {
             var reader = ByteReader(bytes)
             let sides: [UInt64]
             do { sides = [try reader.readLEB128(UInt64.self), try reader.readLEB128(UInt64.self)] } catch {
@@ -156,7 +156,7 @@ public struct MediaDescriptor: Sendable, Hashable {
             placeholder = try Placeholder(jpegData: reader.readRemainingBytes(), pixelSize: Self.pixelSize(sides))
         }
         var waveform: Waveform?
-        if let bytes = fields.data(Tag.waveform.rawValue) {
+        if let bytes = try fields.data(Tag.waveform.rawValue) {
             guard bytes.count <= Waveform.maximumBarCount else { throw .malformedData }
             waveform = Waveform(samples: Array(bytes))
         }

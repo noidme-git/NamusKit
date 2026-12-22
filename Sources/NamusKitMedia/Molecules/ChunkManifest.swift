@@ -79,13 +79,13 @@ public struct ChunkManifest: Sendable, Hashable {
     /// The manifest in its compact binary form: a format version, then the size, the chunk size, the whole file's
     /// hash and every chunk's hash, 32 bytes each.
     public var rawRepresentation: Data {
-        var fields = FieldWriter()
-        fields.add(Tag.byteCount.rawValue, integers: UInt64(byteCount))
-        fields.add(Tag.chunkSize.rawValue, integers: UInt64(chunkSize))
-        fields.add(Tag.contentHash.rawValue, contentHash.rawRepresentation)
+        var fields = TLVFieldWriter()
+        fields.append(Tag.byteCount.rawValue, varints: UInt64(byteCount))
+        fields.append(Tag.chunkSize.rawValue, varints: UInt64(chunkSize))
+        fields.append(Tag.contentHash.rawValue, contentHash.rawRepresentation)
         var hashes = Data(capacity: chunkHashes.count * ContentHash.byteCount)
         for hash in chunkHashes { hashes.append(hash.rawRepresentation) }
-        fields.add(Tag.chunkHashes.rawValue, hashes)
+        fields.append(Tag.chunkHashes.rawValue, hashes)
         return RecordLayout.encode(fields.records)
     }
 

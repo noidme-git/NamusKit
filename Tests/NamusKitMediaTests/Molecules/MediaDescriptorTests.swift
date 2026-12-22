@@ -89,7 +89,7 @@ struct MediaDescriptorTests {
 
     @Test("Fields a newer writer adds are skipped")
     func skipsUnknownFields() throws {
-        let bytes = [0x01] + requiredRecords + record(99, [1, 2, 3]) + record(42, [])
+        let bytes = [0x01] + requiredRecords + record(99, [1, 2, 3]) + record(42, []) + record(99, [4])
         let decoded = try MediaDescriptor(rawRepresentation: bytes)
         #expect(decoded.kind == .photo)
         #expect(decoded.byteCount == 5)
