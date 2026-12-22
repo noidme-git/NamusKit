@@ -62,7 +62,8 @@ public struct Price: Sendable, Hashable {
     /// Whether this price is higher than `other` as the kit's views show the two: in the same currency, with both
     /// amounts settled to the digits they really have, so a price that came through a `Double` is neither higher nor
     /// lower than the same price written exactly. The one owner of that comparison, for a price struck through as the
-    /// one before a deal and for the discount from it, so the two never disagree.
+    /// one before a deal, for the discount from it, and for a cart line's price change since it was added, so none of
+    /// them disagrees with the prices shown.
     func isHigher(than other: Price) -> Bool {
         currencyCode == other.currencyCode && Self.settled(amount) > Self.settled(other.amount)
     }

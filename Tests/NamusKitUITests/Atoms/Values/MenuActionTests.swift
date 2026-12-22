@@ -22,6 +22,21 @@ struct MenuActionTests {
         #expect(remove.role == .destructive)
     }
 
+    /// Eight components each kept a copy of this rule, and one of them, the voice search's languages, ran the item it
+    /// was handed whether or not its menu still held it.
+    @Test("An item run by its identifier has its place written first, then runs once; one gone runs nothing")
+    func runsByIdentifier() {
+        let runs = MenuRuns()
+        let items = [
+            MenuAction(id: "a", String("A")) { runs.names.append("a") },
+            MenuAction(id: "b", String("B")) { runs.names.append("b") }
+        ]
+        items.run("b") { runs.names.append("chosen \($0)") }
+        #expect(runs.names == ["chosen 1", "b"], "its place, then the item, and never the other")
+        items.run("gone") { runs.names.append("chosen \($0)") }
+        #expect(runs.names == ["chosen 1", "b"], "nothing run and nothing written for an item the menu doesn't hold")
+    }
+
     @Test("A menu draws an item with its symbol beside its title where it has one, and its title alone otherwise")
     func label() throws {
         func width(_ item: MenuAction) throws -> Int {

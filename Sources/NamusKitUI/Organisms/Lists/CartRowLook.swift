@@ -64,12 +64,15 @@ enum CartRowLook {
         return savesForLater ? [.saveForLater, .remove] : [.remove]
     }
 
-    /// How `line`'s price changed since it was added: nil without both prices, in one currency, apart.
+    /// How `line`'s price changed since it was added: nil without both prices, and where neither is higher than the
+    /// other as the two show (``Price/isHigher(than:)``), so in one currency, and never for a price that came through a
+    /// `Double` beside the same price written exactly.
     static func priceChange(of line: CartLine) -> PriceChange? {
-        guard let price = line.price, let previous = line.previousPrice,
-              price.currencyCode == previous.currencyCode, price.amount != previous.amount
-        else { return nil }
-        return price.amount < previous.amount ? .dropped(from: previous) : .rose(from: previous)
+        guard let price = line.price, let previous = line.previousPrice else { return nil }
+        if previous.isHigher(than: price) {
+            return .dropped(from: previous)
+        }
+        return price.isHigher(than: previous) ? .rose(from: previous) : nil
     }
 
     /// What VoiceOver hears of the row: a group whose parts keep their own elements: the words, then the checkbox

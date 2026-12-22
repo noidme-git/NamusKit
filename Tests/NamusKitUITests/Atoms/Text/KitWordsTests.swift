@@ -22,4 +22,15 @@ struct KitWordsTests {
         #expect(KitWords.newCount(3).key == "%lld new")
         #expect(BuiltStrings.string(KitWords.newCount(3), in: Locale(identifier: "en_IN")) == "3 new")
     }
+
+    @Test("A range is read from its lower end to its upper in one entry, each end written in its own style")
+    func spokenRange() {
+        let years = IntegerFormatStyle<Int>.number.grouping(.never)
+        let range = KitWords.spokenRange(2_015, format: years, 2_024, format: years)
+        #expect(range.key == "From %@ to %@")
+        #expect(BuiltStrings.string(range, in: Locale(identifier: "en_IN")) == "From 2015 to 2024")
+        let percent = IntegerFormatStyle<Int>.Percent.percent
+        let mixed = KitWords.spokenRange(2_015, format: years, 40, format: percent)
+        #expect(BuiltStrings.string(mixed, in: Locale(identifier: "en_IN")) == "From 2015 to 40%")
+    }
 }

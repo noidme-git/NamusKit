@@ -55,9 +55,7 @@ enum OrderRowLook {
     /// in place of another.
     @MainActor
     static func run(_ id: MenuAction.ID, in actions: [MenuAction], orderID: String, events: OrderRowEvents) {
-        guard let index = actions.firstIndex(where: { $0.id == id }) else { return }
-        events.actionTapped(index: index, id: orderID)
-        actions[index].perform()
+        actions.run(id) { events.actionTapped(index: $0, id: orderID) }
     }
 }
 

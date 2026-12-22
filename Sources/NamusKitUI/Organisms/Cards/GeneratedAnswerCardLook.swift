@@ -95,9 +95,7 @@ enum GeneratedAnswerCardLook {
     /// where the ratings no longer hold it, so ratings that changed never run one in place of another.
     @MainActor
     static func rate(_ id: MenuAction.ID, in feedback: [MenuAction], events: GeneratedAnswerCardEvents) {
-        guard let index = feedback.firstIndex(where: { $0.id == id }) else { return }
-        events.rated(index: index)
-        feedback[index].perform()
+        feedback.run(id) { events.rated(index: $0) }
     }
 
     /// What Try Again does: writes it to `events`, then runs the app's `action`.
