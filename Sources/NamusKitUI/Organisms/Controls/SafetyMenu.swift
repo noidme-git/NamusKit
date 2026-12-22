@@ -33,7 +33,7 @@ import SwiftUI
 /// - Interactions: a tap opens the menu; choosing an action; sending or leaving the report; confirming or cancelling
 ///   a block.
 ///
-/// VoiceOver hears the menu as a button named "More options", and its items by their names, Block as destructive; the
+/// VoiceOver hears the menu as a button named "More actions", and its items by their names, Block as destructive; the
 /// block dialog reads its question, what blocking does, and its buttons; a failure is an alert it reads. The menu's
 /// button takes taps over at least ``HitArea/minimumSize`` and shows the theme's focus ring under a keyboard. It
 /// mirrors in right-to-left languages.
@@ -98,7 +98,7 @@ public struct SafetyMenu<More: View>: View {
     /// The menu's button.
     public var body: some View {
         let events = SafetyMenuEvents(log: log)
-        OverflowMenu {
+        OverflowMenuButton {
             more
             if More.self != EmptyView.self {
                 Divider()
@@ -116,7 +116,6 @@ public struct SafetyMenu<More: View>: View {
                 .disabled(!SafetyMenuLook.isEnabled(action, in: state))
             }
         }
-        .viewAccessibility(SafetyMenuLook.labelAccessibility)
         .reportSheet(isPresented: $state.isReporting, question: reportQuestion, reasons: reasons) { reasonID, details in
             try await SafetyMenuLook.submit(reasonID: reasonID, details: details, events: events, report: report)
         }

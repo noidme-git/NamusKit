@@ -22,8 +22,8 @@ extension AccessibilityCoverageTests {
             // A group: "New" first, then the app's reason in the person's place and its way forward; never the name.
             .element(ProfileTileLook.hiddenAccessibility)
         case .safetyMenu:
-            // A button named More options, whose items are the app's and Report… and Block.
-            .element(SafetyMenuLook.labelAccessibility)
+            // A button named More actions, whose items are the app's and Report… and Block.
+            .element(OverflowMenuLook.accessibility())
         case .profilePhotoGallery, .profilePhotoGalleryConcealed:
             // A group named Photos holding the current photo, then the bars; the halves are left to the bars, and a
             // concealed photo reads the app's message in its place, then the request button.

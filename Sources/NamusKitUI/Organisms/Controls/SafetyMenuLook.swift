@@ -76,9 +76,6 @@ enum SafetyMenuLook {
         return ending
     }
 
-    /// What VoiceOver hears of the menu's button: "More options".
-    static let labelAccessibility = ViewAccessibility(label: .words(.kit(labelWords)))
-
     /// The words for `action` in the menu.
     static func title(of action: Action) -> LocalizedStringResource {
         switch action {
@@ -93,18 +90,6 @@ enum SafetyMenuLook {
         case .report: "exclamationmark.bubble"
         case .block: "hand.raised"
         }
-    }
-
-    /// "More options": what VoiceOver calls the menu's button.
-    static var labelWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "More options",
-            bundle: #bundle,
-            comment: """
-                What VoiceOver calls the button with an ellipsis on a person's profile or conversation that opens a \
-                menu of actions about them, such as reporting or blocking them.
-                """
-        )
     }
 
     /// "Report…": the menu item that opens the report form; the ellipsis says more is asked before anything is sent.

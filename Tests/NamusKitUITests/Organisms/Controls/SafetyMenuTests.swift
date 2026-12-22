@@ -93,19 +93,19 @@ struct SafetyMenuTests {
         #expect(Look.isEnabled(.block, in: state), "and can be tried again")
     }
 
-    @Test("Its words: the menu's name, Report… for the form it opens, Block, and the question naming the person")
+    @Test("Its words: Report… for the form it opens, Block, and the question naming the person")
     func words() {
-        #expect(String(localized: Look.labelWords) == "More options")
         #expect(String(localized: Look.reportWords) == "Report…")
         #expect(String(localized: Look.blockWords) == "Block")
         #expect(String(localized: Look.blockQuestion(name: "Asha")) == "Block Asha?")
     }
 
-    @Test("VoiceOver hears the menu by its name, as a button, and the app's actions keep their own words")
+    /// Its button said "More options", where every other ellipsis button says "More actions" (owner, 23 Dec).
+    @Test("VoiceOver hears the menu as More actions, as every menu of more actions, and as a button")
     func accessibility() {
-        #expect(AccessibilityWords(Look.labelAccessibility).label == "More options")
         let applied = AppliedAccessibilityReading.values(in: Self.menu())
-        #expect(applied.contains(Look.labelAccessibility))
+        #expect(applied.contains(OverflowMenuLook.accessibility()))
+        #expect(AccessibilityWords(OverflowMenuLook.accessibility()).label == "More actions")
     }
 
     @Test("It offers Block only where the app can block")

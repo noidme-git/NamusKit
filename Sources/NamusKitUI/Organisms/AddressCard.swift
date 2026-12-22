@@ -163,7 +163,7 @@ public struct AddressCard: View {
 
     /// The menu that edits or deletes the address, then runs the app's items.
     private var menu: some View {
-        OverflowMenu {
+        OverflowMenuButton {
             if onEdit != nil {
                 Button {
                     run(.edit)

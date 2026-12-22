@@ -413,6 +413,7 @@ it's made of and what uses it.
 - ``FloatingButtonStyle``
 - ``SwiftUI/View/buttonLoading(_:)``
 - ``IconButton``
+- ``OverflowMenu``
 - ``SwiftUI/View/fieldSurface(isFocused:isInvalid:)``
 
 ### Molecules: people, labels and symbols
