@@ -212,7 +212,7 @@ def main() -> None:
         if not revisions:
             push.error("give the revisions to check after --, as git rev-list takes them")
         found = push_problems(arguments.checkout, revisions, machine)
-        verdict = "these would publish what names this machine; take them out of the commits before pushing"
+        verdict = "what the push would publish names this machine; take it out before pushing"
     if found:
         print(f"guard.py: {verdict}:", *found, sep="\n  ", file=sys.stderr)
         sys.exit(1)
