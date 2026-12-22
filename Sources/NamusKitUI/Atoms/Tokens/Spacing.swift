@@ -52,13 +52,8 @@ public struct Spacing: Sendable, Hashable {
         [xxSmall, xSmall, small, medium, large, xLarge, xxLarge, xxxLarge]
     }
 
-    /// This scale with each step multiplied by `factor`, on the 2-point grid.
-    func scaled(by factor: CGFloat) -> Spacing {
-        Spacing(steps.map { Self.onGrid($0 * factor) })
-    }
-
-    /// `value` rounded to the 2-point grid, and at least 2 points.
-    static func onGrid(_ value: CGFloat) -> CGFloat {
-        max(2, (value / 2).rounded() * 2)
+    /// This scale at `density`, each step on the 2-point grid.
+    func scaled(for density: Theme.Density) -> Spacing {
+        Spacing(steps.map { density.length($0, on: .twoPoint) })
     }
 }

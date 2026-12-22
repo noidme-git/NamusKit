@@ -55,6 +55,6 @@ public struct CallRowTokens: Sendable, Hashable {
 
     /// The space between the row's parts in `theme`.
     func spacing(in theme: ResolvedTheme) -> CGFloat {
-        TokenSafety.densityLength(spacing, otherwise: theme.spacing.medium, in: theme)
+        TokenSafety.spacing(spacing, in: theme, standard: theme.spacing.medium)
     }
 }

@@ -9,7 +9,8 @@ import SwiftUI
 /// words sit over a bar filled to the option's share of `total`, with its votes and its percentage beside them: the
 /// app counts and decides when to show; the kit only divides. Results shown before anyone has voted, a total of 0,
 /// read "0 votes, 0%". A closed poll still shows its results, and no longer takes taps. The bars' tones and the
-/// spacing come from ``PollOptionRowTokens``. Each change of the person's choice plays the theme's selection haptic.
+/// spacing come from ``PollOptionRowTokens``. Each tap plays the theme's selection haptic, as the person votes or
+/// changes the vote; a change the app makes to the choice, such as a vote it takes back, plays none.
 /// The words are in the body text role, and start, and end, the theme's smallest spacing in from their side of the
 /// row, grown with the text, as ``TextMarkRoom`` keeps, with or without the results, so they don't move or change size
 /// when the results show.
@@ -73,6 +74,9 @@ public struct PollOptionRow: View {
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
+    /// The person's taps on the row, and VoiceOver's activations of it, each marked with the theme's selection haptic:
+    /// a change the app makes to the choice plays none.
+    @State private var taps = 0
 
     /// The row.
     public var body: some View {
@@ -110,14 +114,15 @@ public struct PollOptionRow: View {
         .viewAccessibility(accessibility) { (_: PollOptionRowLook.Action) in
             vote()
         }
-        .haptic(.selection, trigger: option.isChosen)
+        .haptic(.selection, trigger: taps)
         .onChange(of: option.isChosen) { _, isChosen in
             PollOptionRowEvents(log: log).chosen(isChosen, index: index)
         }
     }
 
-    /// Writes the tap, then votes: what a tap and VoiceOver's activation do.
+    /// Writes the tap, then votes, marked with the haptic: what a tap and VoiceOver's activation do.
     private func vote() {
+        taps += 1
         PollOptionRowLook.tap(index: index, events: PollOptionRowEvents(log: log), onTap: onTap)
     }
 }

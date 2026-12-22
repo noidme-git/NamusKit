@@ -14,7 +14,7 @@ struct LegibilityScrimTests {
             let backdrop = SRGBColor.black.composited(over: picture, opacity: opacity)
             #expect(SRGBColor.white.contrastRatio(with: backdrop) >= target, "\(picture)")
         }
-        let lighter = LegibilityScrimLook.backdrop(opacity: opacity - LegibilityScrimLook.opacityStep)
+        let lighter = GlassSurface.brightestPicture(dimmedBy: opacity - GlassSurface.dimmingStep)
         #expect(SRGBColor.white.contrastRatio(with: lighter) < target)
     }
 
@@ -27,7 +27,7 @@ struct LegibilityScrimTests {
             let backdrop = SRGBColor.black.composited(over: picture, opacity: opacity)
             #expect(SRGBColor.white.contrastRatio(with: backdrop) >= target, "\(picture)")
         }
-        let lighter = LegibilityScrimLook.backdrop(opacity: opacity - LegibilityScrimLook.opacityStep)
+        let lighter = GlassSurface.brightestPicture(dimmedBy: opacity - GlassSurface.dimmingStep)
         #expect(SRGBColor.white.contrastRatio(with: lighter) < target)
     }
 

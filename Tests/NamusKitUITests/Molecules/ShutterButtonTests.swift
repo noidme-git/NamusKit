@@ -158,9 +158,9 @@ struct ShutterButtonTests {
         #expect(standard.resolvedHoldDuration == SendButtonTokens().resolvedScheduleHold, "held as Send is")
         #expect(standard.resolvedRecordingTone == .danger)
         let side = RingMetrics.side(.extraLarge, sizes: theme.sizes, textScale: 1)
-        #expect(standard.diameter(in: theme, textScale: 1) == max(side, HitArea.minimumSize))
+        #expect(ShutterButtonLook.diameter(standard, in: theme, textScale: 1) == max(side, HitArea.minimumSize))
         let small = ShutterButtonTokens(controlSize: .mini)
-        #expect(small.diameter(in: theme, textScale: 1) >= HitArea.minimumSize)
+        #expect(ShutterButtonLook.diameter(small, in: theme, textScale: 1) >= HitArea.minimumSize)
         #expect(ShutterButtonTokens(holdDuration: .zero).resolvedHoldDuration == ShutterButtonTokens.shortestHold)
         #expect(ShutterButtonTokens(holdDuration: .seconds(-2)).resolvedHoldDuration == 0.1)
         let custom = standard.overridden(
@@ -179,7 +179,8 @@ struct ShutterButtonTests {
     )
     func ringFitsButton(size: ControlSize, textScale: CGFloat) {
         let theme = ResolvedTheme(theme: .solid, settings: .standard)
-        let diameter = ShutterButtonTokens(controlSize: size).diameter(in: theme, textScale: textScale)
+        let tokens = ShutterButtonTokens(controlSize: size)
+        let diameter = ShutterButtonLook.diameter(tokens, in: theme, textScale: textScale)
         let style = ShutterButtonLook.ringStyle(tone: .danger, diameter: diameter)
         let side = RingProgressLook.side(style.side, controlSize: size, sizes: theme.sizes, textScale: 1)
         #expect(side == diameter)

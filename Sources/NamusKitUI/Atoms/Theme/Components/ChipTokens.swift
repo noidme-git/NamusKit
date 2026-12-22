@@ -128,11 +128,8 @@ struct ChipMetrics: Hashable {
 
     /// The metrics of a chip with `tokens` in `theme`.
     init(_ tokens: ChipTokens, in theme: ResolvedTheme) {
-        let scale = theme.density.scale
-        padding = TokenSafety.padding(
-            (tokens.padding ?? theme.theme.sizes.controlPadding(.small)).scaled(by: scale)
-        )
-        spacing = TokenSafety.length(tokens.spacing.map { ($0 * scale).rounded() } ?? theme.spacing.xSmall)
+        padding = theme.density.padding(tokens.padding ?? theme.theme.sizes.controlPadding(.small))
+        spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.xSmall)
         text = TextLook(
             tokens.textRole ?? .tag,
             textStyle: tokens.textStyle ?? Self.standardTextStyle,

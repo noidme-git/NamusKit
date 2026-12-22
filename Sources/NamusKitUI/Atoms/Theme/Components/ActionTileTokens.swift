@@ -48,7 +48,7 @@ public struct ActionTileTokens: Sendable, Hashable {
 
     /// The width of the symbol's shape in `theme`, at the regular text size: on the 2-point grid, at least 2 points.
     func diameter(in theme: ResolvedTheme) -> CGFloat {
-        Spacing.onGrid(TokenSafety.length(diameter ?? Self.standardDiameter) * theme.density.scale)
+        theme.density.length(diameter ?? Self.standardDiameter, on: .twoPoint)
     }
 
     /// The tone a tile that's on is filled in.
@@ -58,6 +58,6 @@ public struct ActionTileTokens: Sendable, Hashable {
 
     /// The space between the symbol and its word in `theme`.
     func spacing(in theme: ResolvedTheme) -> CGFloat {
-        TokenSafety.densityLength(spacing, otherwise: theme.spacing.xSmall, in: theme)
+        TokenSafety.spacing(spacing, in: theme, standard: theme.spacing.xSmall)
     }
 }

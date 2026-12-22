@@ -24,15 +24,38 @@ struct SwatchPickerTests {
         let events = SwatchPickerEvents(log: log.log)
         let chosen = HeldValue<String?>("colour0")
         let options = Self.options(3, unavailable: [2])
-        SwatchPickerLook.choose(options[1], at: 1, selection: chosen.binding, events: events)
+        #expect(SwatchPickerLook.choose(options[1], at: 1, selection: chosen.binding, events: events))
         #expect(chosen.value == "colour1")
-        SwatchPickerLook.choose(options[1], at: 1, selection: chosen.binding, events: events)
-        SwatchPickerLook.choose(options[2], at: 2, selection: chosen.binding, events: events)
+        #expect(!SwatchPickerLook.choose(options[1], at: 1, selection: chosen.binding, events: events))
+        #expect(SwatchPickerLook.choose(options[2], at: 2, selection: chosen.binding, events: events))
         #expect(chosen.value == "colour2", "one that's unavailable can be chosen, to show it's out of stock")
         #expect(log.written == [
             LogCoverageTests.Written(.info, "chosen index=1"),
             LogCoverageTests.Written(.info, "chosen index=2")
         ])
+    }
+
+    /// The haptic played on every change of the selection, so a colour the app chose as the product loaded, or once it
+    /// came back in stock, buzzed with no touch.
+    @Test("A person's choice plays the haptic; the one already chosen, or a change the app makes, plays none")
+    func hapticFollowsThePerson() async throws {
+        let options = Self.options(3)
+        func picker(_ chosen: String?) -> some View {
+            SwatchPicker(String("Colour"), options: options, selection: .constant(chosen))
+        }
+        let drawn = DrawnAccessibility(picker(nil))
+        #expect(drawn.appliedHaptics == [.selection])
+        drawn.show(picker("colour0"))
+        drawn.show(picker("colour2"))
+        #expect(drawn.playedHaptics.isEmpty, "the app chose, then chose again: nothing a person did")
+        try drawn.activate(named: "Colour 2")
+        await settle()
+        drawn.draw()
+        #expect(drawn.playedHaptics.isEmpty, "the chosen one again changes nothing")
+        try drawn.activate(named: "Colour 1")
+        await settle()
+        drawn.draw()
+        #expect(drawn.playedHaptics == [.selection], "the person's own choice, whatever the app makes of it")
     }
 
     @Test("A change of the choice is written at debug by position, and a choice that's unavailable as such")

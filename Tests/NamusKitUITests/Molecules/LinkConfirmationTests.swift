@@ -21,7 +21,7 @@ struct LinkConfirmationTests {
     @Test("Every web link asks first where it should; only an address that could pass for another asks otherwise")
     func decisions() throws {
         let plain = "https://example.com/guide"
-        let punycode = "https://xn--80ak6aa92e.com/"
+        let punycode = "https://xn--bnk-6cd.example/"
         let named = "https://someone@example.com/"
         #expect(LinkConfirmationLook.decision(for: try Self.url(plain), confirmation: .always)
             == .ask(try Self.destination(plain)))
@@ -71,13 +71,13 @@ struct LinkConfirmationTests {
 
     @Test("The question warns first, then names the host the link reaches, then shows the whole address")
     func message() throws {
-        let destination = try Self.destination("https://someone@xn--80ak6aa92e.com/pay")
+        let destination = try Self.destination("https://someone@xn--bnk-6cd.example/pay")
         let paragraphs = LinkConfirmationLook.message(for: destination, in: Self.english)
             .components(separatedBy: "\n\n")
         #expect(paragraphs.count == 4)
         #expect(paragraphs.first?.contains("another alphabet") == true)
         #expect(paragraphs[1].contains("@"))
-        #expect(paragraphs[2] == "It goes to xn--80ak6aa92e.com.")
+        #expect(paragraphs[2] == "It goes to xn--bnk-6cd.example.")
         #expect(paragraphs.last == destination.displayString)
         let plain = try Self.destination("https://example.com/guide")
         #expect(LinkConfirmationLook.message(for: plain, in: Self.english)

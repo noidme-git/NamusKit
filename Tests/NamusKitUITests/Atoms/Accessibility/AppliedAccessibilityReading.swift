@@ -29,7 +29,8 @@ enum AppliedAccessibilityReading {
 /// A view drawn off screen, and kept drawn, so a test runs its accessibility actions as VoiceOver does: a swipe up or
 /// down on an adjustable element, a named action, or activation. Each runs what the drawn view gave
 /// `viewAccessibility(_:perform:)`, read through ``AppliedAccessibilityActions``: so a test checks what a real
-/// component does when VoiceOver asks, not a value or a rule it called itself.
+/// component does when VoiceOver asks, not a value or a rule it called itself. Each drawing also notes the haptics the
+/// view plays, read through ``AppliedHaptics``, so a test checks which of its changes a person feels.
 @MainActor
 final class DrawnAccessibility {
     /// Why an action couldn't run.
@@ -42,27 +43,36 @@ final class DrawnAccessibility {
 
     private let renderer: ImageRenderer<AnyView>
     private let recording: Recording
+    private let theme: Theme
+    /// The haptics the last drawing applied, which the next drawing's are compared with.
+    private var lastHaptics: [AppliedHaptics.Haptic] = []
+
+    /// The events of the haptics the view played since it was first drawn, in turn: each haptic whose value changed
+    /// from one drawing to the next, as the system's sensory feedback plays it on a screen's next update. A drawing
+    /// whose haptics differ in number from the last one's, as when a part with its own haptic appears, adds none.
+    private(set) var playedHaptics: [Theme.HapticEvent] = []
 
     /// Draws `view` under `theme`.
     init(_ view: some View, theme: Theme = .glass) {
         let recording = Recording()
         self.recording = recording
-        renderer = ImageRenderer(content: AnyView(
-            view
-                .theme(theme)
-                .overlayPreferenceValue(AppliedAccessibilityActions.self) { performers -> Color in
-                    recording.performers = performers
-                    return Color.clear
-                }
-        ))
-        _ = renderer.cgImage
+        self.theme = theme
+        renderer = ImageRenderer(content: Self.recorded(view, theme: theme, into: recording))
+        render()
+    }
+
+    /// Draws `view` in place of what was drawn, as one view whose state carries over: what a test calls with the
+    /// value an app changed, such as a choice it brought from another device, where the view was given the old one.
+    func show(_ view: some View) {
+        renderer.content = Self.recorded(view, theme: theme, into: recording)
+        render()
     }
 
     /// Draws the view again, as its state now stands, and returns what it drew: what a test calls once the view's
     /// state changed, such as after one of its actions ran or its clock moved, before it reads what the view applies.
     @discardableResult
     func draw() -> CGImage? {
-        renderer.cgImage
+        render()
     }
 
     /// Every value the drawn views applied, inner views first.
@@ -70,10 +80,43 @@ final class DrawnAccessibility {
         recording.performers.map(\.accessibility)
     }
 
+    /// The events of the haptics the drawn views applied, inner views first: each one plays as its value changes.
+    var appliedHaptics: [Theme.HapticEvent] {
+        recording.haptics.map(\.event)
+    }
+
     /// Draws the view again, as a screen's next update does: after its tasks have changed its state, such as an
     /// image's load that finished.
     func redraw() {
-        _ = renderer.cgImage
+        render()
+    }
+
+    /// `view` under `theme`, leaving what it applies in `recording` each time it's drawn.
+    private static func recorded(_ view: some View, theme: Theme, into recording: Recording) -> AnyView {
+        AnyView(
+            view
+                .theme(theme)
+                .overlayPreferenceValue(AppliedAccessibilityActions.self) { performers -> Color in
+                    recording.performers = performers
+                    return Color.clear
+                }
+                .overlayPreferenceValue(AppliedHaptics.self) { haptics -> Color in
+                    recording.haptics = haptics
+                    return Color.clear
+                }
+        )
+    }
+
+    /// Draws the view as it stands, and adds the haptics that played since the last drawing to ``playedHaptics``.
+    @discardableResult
+    private func render() -> CGImage? {
+        let image = renderer.cgImage
+        let haptics = recording.haptics
+        if haptics.count == lastHaptics.count {
+            playedHaptics += zip(lastHaptics, haptics).filter { $0.plays(as: $1) }.map(\.1.event)
+        }
+        lastHaptics = haptics
+        return image
     }
 
     /// Swipes up, for `.increment`, or down on the first adjustable element whose value `matches`.
@@ -141,6 +184,7 @@ final class DrawnAccessibility {
     /// Where the drawing leaves what it read.
     private final class Recording {
         var performers: [AppliedAccessibilityActions.Performer] = []
+        var haptics: [AppliedHaptics.Haptic] = []
     }
 }
 

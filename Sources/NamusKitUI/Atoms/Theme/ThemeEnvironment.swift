@@ -7,12 +7,40 @@ extension EnvironmentValues {
     /// To draw, read ``resolvedTheme`` instead, which applies the accessibility settings here.
     public internal(set) var theme: Theme {
         get { self[ThemeKey.self] }
-        set { self[ThemeKey.self] = newValue }
+        set {
+            self[ThemeKey.self] = newValue
+            self[ThemeComponentsKey.self] = newValue.sharedComponents.overridden(by: self[ComponentOverridesKey.self])
+        }
+    }
+
+    /// The component overrides of the part of the app a view is drawn in, nearest last; the theme's own come under
+    /// them, merged with them as either is set (``themeComponents``).
+    var componentOverrides: Theme.Components {
+        get { self[ComponentOverridesKey.self].components }
+        set {
+            let overrides = SharedComponents(newValue)
+            self[ComponentOverridesKey.self] = overrides
+            self[ThemeComponentsKey.self] = theme.sharedComponents.overridden(by: overrides)
+        }
+    }
+
+    /// The component tokens here: the theme's own with the overrides of the part of the app over them, merged where
+    /// the theme or the overrides are set, so a view reading them merges nothing (``ResolvedTheme/components``).
+    var themeComponents: SharedComponents {
+        self[ThemeComponentsKey.self]
     }
 }
 
 private struct ThemeKey: EnvironmentKey {
     static let defaultValue = Theme.glass
+}
+
+private struct ComponentOverridesKey: EnvironmentKey {
+    static let defaultValue = SharedComponents.none
+}
+
+private struct ThemeComponentsKey: EnvironmentKey {
+    static let defaultValue = ThemeKey.defaultValue.sharedComponents
 }
 
 extension View {

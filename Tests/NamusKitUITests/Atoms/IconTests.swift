@@ -71,13 +71,6 @@ struct IconTests {
         #expect(Icon(systemImage: "chevron.right").accessibility == .hidden)
     }
 
-    @Test("An icon grows with its text at every text size")
-    func textSizes() {
-        #expect(IconMetrics.anyTextSize.upperBound == .accessibility5)
-        #expect(IconMetrics.anyTextSize.lowerBound == DynamicTypeSize.allCases.first)
-        #expect(IconMetrics.anyTextSize.upperBound == DynamicTypeSize.allCases.last)
-    }
-
     /// The test only checked the enumeration, never that the doubled glyph draws a second copy.
     @Test("A doubled glyph draws the symbol twice, the second copy part of its width after the first")
     func doubledGlyph() throws {

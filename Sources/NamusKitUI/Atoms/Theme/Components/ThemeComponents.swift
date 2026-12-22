@@ -23,9 +23,9 @@ extension Theme {
     /// last. The kit's accessibility rules come after all three, in one place, so no override breaks them: taps count
     /// over at least ``HitArea/minimumSize``, people act on nothing without the theme's edge for it (at least thin with
     /// Increase Contrast), Reduce Transparency turns any material solid, and motion goes through the theme's
-    /// ``MotionStyle``. Overrides are values, not code: a theme's are compared with it, can be exported as design
-    /// tokens, and give their colours as a ``Tone``, never as a colour, so ``verify(overrides:)`` checks that they
-    /// read: a theme's own alone, a part of the app's when it passes them as the overrides.
+    /// ``MotionStyle``. Overrides are values, not code: a theme's are compared with it, are values an app can map into
+    /// its own design-token format, and give their colours as a ``Tone``, never as a colour, so ``verify(overrides:)``
+    /// checks that they read: a theme's own alone, a part of the app's when it passes them as the overrides.
     ///
     /// Tokens are design decisions below every level of component, so these hold a molecule's or an organism's as
     /// well as an atom's, and name the component each styles, without using it. A component's tokens are added at
@@ -196,9 +196,9 @@ extension Theme {
         public var mediaControls = MediaControlsTokens()
         /// How far zoomable images magnify: ``ZoomableImage``.
         public var zoomableImage = ZoomableImageTokens()
-        /// How lists people search lay out their title, search and rows.: ``OptionSearchList``.
+        /// How lists people search lay out their title, search and rows: ``OptionSearchList``.
         public var optionSearchList = OptionSearchListTokens()
-        /// How the entries of a list of what happened lay out.: ``NotificationRow``.
+        /// How the entries of a list of what happened lay out: ``NotificationRow``.
         public var notificationRow = NotificationRowTokens()
         /// How lists of people to choose from lay out their title, the people chosen, their search and their rows:
         /// ``PeoplePicker``.
@@ -307,12 +307,6 @@ extension Theme {
         /// No overrides: every component keeps the theme's own look.
         public init() {}
     }
-}
-
-extension EnvironmentValues {
-    /// The component overrides of the part of the app a view is drawn in, nearest last; the theme's own come under
-    /// them (``ResolvedTheme/components``).
-    @Entry var componentOverrides = Theme.Components()
 }
 
 extension View {

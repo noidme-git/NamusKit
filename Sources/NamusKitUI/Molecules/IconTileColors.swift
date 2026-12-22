@@ -34,7 +34,8 @@ extension IconTileColors where Value == Color {
 }
 
 /// A glyph's colour on a fill the app chose, worked out where it's drawn, as the fill may follow the appearance: white
-/// where white reads on the fill as a mark, at 3:1, and otherwise the palette's dark text, where that reads better.
+/// where white reads on the fill as a mark does there, at 3:1, or 4.5:1 with Increase Contrast, and otherwise the
+/// palette's dark text, where that reads better.
 struct GlyphOnAppColor: ShapeStyle, Hashable {
     /// The app's fill.
     let fill: Color
@@ -42,15 +43,16 @@ struct GlyphOnAppColor: ShapeStyle, Hashable {
     let darkText: SRGBColor
 
     func resolve(in environment: EnvironmentValues) -> Color.Resolved {
-        Self.glyph(on: SRGBColor(fill.resolve(in: environment)), darkText: darkText).resolved
+        Self.glyph(on: SRGBColor(fill.resolve(in: environment)), darkText: darkText, in: Appearance(environment))
+            .resolved
     }
 
-    /// The glyph on `fill`: white where it reaches 3:1, as icons on strong colours are; else whichever of white and
-    /// `darkText` contrasts more.
-    static func glyph(on fill: SRGBColor, darkText: SRGBColor) -> SRGBColor {
+    /// The glyph on `fill` in `appearance`: white where it reaches what a mark needs there, as icons on strong colours
+    /// do; else whichever of white and `darkText` contrasts more.
+    static func glyph(on fill: SRGBColor, darkText: SRGBColor, in appearance: Appearance) -> SRGBColor {
         let white = SRGBColor.white
         let whiteContrast = white.contrastRatio(with: fill)
-        guard !ContrastRequirement.nonText.isMet(by: whiteContrast) else { return white }
+        guard !ContrastRequirement.nonText(in: appearance).isMet(by: whiteContrast) else { return white }
         return darkText.contrastRatio(with: fill) > whiteContrast ? darkText : white
     }
 }

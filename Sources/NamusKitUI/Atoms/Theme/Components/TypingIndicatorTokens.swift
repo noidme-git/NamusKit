@@ -41,6 +41,6 @@ public struct TypingIndicatorTokens: Sendable, Hashable {
 
     /// The space inside the bubble in `theme`.
     func padding(in theme: ResolvedTheme) -> CGFloat {
-        TokenSafety.densityLength(padding, otherwise: theme.spacing.medium, in: theme)
+        TokenSafety.spacing(padding, in: theme, standard: theme.spacing.medium)
     }
 }

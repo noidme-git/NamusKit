@@ -3,8 +3,8 @@ import SwiftUI
 /// When something happened, in the person's locale and calendar: "2 hr. ago", "4 Dec", "14:05", "Yesterday",
 /// "last seen today at 14:05".
 ///
-/// A relative time stays current, updating once a minute; anything under a minute old reads "now", as does a time a
-/// little in the future, as a clock that runs ahead can make, rather than "in 1 min.". A date leaves out the year
+/// A relative time stays current, updating once a minute; anything under a minute old reads "now", as does any time
+/// in the future, as a clock that runs ahead can make, rather than "in 1 min.". A date leaves out the year
 /// while it's this year, and updates only when a new year starts; a time of day never updates. The styles that name
 /// days (``Style/compact``, ``Style/day`` and ``Style/lastSeen``) update as each day starts where they're shown, so
 /// "Today" turns "Yesterday" at midnight.

@@ -141,7 +141,7 @@ struct ActionBarMetrics: Hashable {
     /// The metrics of an action bar with `tokens` in `theme`.
     init(_ tokens: ActionBarTokens, in theme: ResolvedTheme) {
         padding = TokenSafety.padding(
-            tokens.padding?.scaled(by: theme.density.scale)
+            tokens.padding.map { theme.density.padding($0) }
                 ?? Theme.ControlPadding(vertical: theme.spacing.medium, horizontal: theme.spacing.large)
         )
         spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.medium)

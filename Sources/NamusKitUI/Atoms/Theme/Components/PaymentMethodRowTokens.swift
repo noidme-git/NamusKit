@@ -28,7 +28,7 @@ public struct PaymentMethodRowTokens: Sendable, Hashable {
 
     /// The logo's side in `theme`, at the default text size.
     func logoSide(in theme: ResolvedTheme) -> CGFloat {
-        logoSide.map { Spacing.onGrid(TokenSafety.length($0) * theme.density.scale) }
+        logoSide.map { theme.density.length($0, on: .twoPoint) }
             ?? theme.sizes.controlSide(.large)
     }
 

@@ -38,7 +38,7 @@ public struct SwatchPickerTokens: Sendable, Hashable {
 
     /// The side of a tile's face in `theme`, at the default text size: on the 2-point grid, at least 2 points.
     func tileSide(in theme: ResolvedTheme) -> CGFloat {
-        Spacing.onGrid(TokenSafety.length(tileSide ?? Self.standardTileSide) * theme.density.scale)
+        theme.density.length(tileSide ?? Self.standardTileSide, on: .twoPoint)
     }
 
     /// These tokens with each value `overrides` sets in place of this one.

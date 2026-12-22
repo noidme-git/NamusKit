@@ -175,7 +175,7 @@ public struct ScanOverlay: View {
         return ZStack(alignment: .topLeading) {
             if let dimming = ScanOverlayLook.dimming(phase, in: size, metrics: metrics) {
                 ScanDimming(dimming: dimming, radius: theme.corners.large)
-                    .fill(Color.black.opacity(LegibilityScrimLook.opacity(in: theme)), style: FillStyle(eoFill: true))
+                    .fill(LegibilityScrimLook.fill(in: theme), style: FillStyle(eoFill: true))
                     .allowsHitTesting(false)
                     .viewAccessibility(ScanOverlayLook.dimmingAccessibility)
             }

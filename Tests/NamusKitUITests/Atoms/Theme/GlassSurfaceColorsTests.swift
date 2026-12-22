@@ -8,9 +8,12 @@ struct GlassSurfaceColorsTests {
         [GlassSurface.regular.tinted(tone), .clear.tinted(tone)]
     }
 
-    /// A mid-grey photo under the black layer of `rendering`.
-    static func photo(under rendering: GlassSurface.Rendering) -> SRGBColor {
-        SRGBColor.black.composited(over: 0x808080, opacity: rendering.dimming)
+    /// A mid-grey photo, as most are: the brightest picture is white.
+    static let midGrey: SRGBColor = 0x808080
+
+    /// `picture` under the black layer of `rendering`.
+    static func picture(_ picture: SRGBColor, under rendering: GlassSurface.Rendering) -> SRGBColor {
+        SRGBColor.black.composited(over: picture, opacity: rendering.dimming)
     }
 
     /// The colours of `glass` carrying `kind` in the standard theme's `appearance`, as the surface draws them.
@@ -36,7 +39,8 @@ struct GlassSurfaceColorsTests {
     /// The lowest contrast of the content where the kit can measure it: on the solid surface; on a tone's fill for
     /// tinted regular glass; on the palette's surface for untinted regular glass (it stands in for the glass); and on
     /// clear glass, over a mid-grey photo under its dimming and on its tint at full strength, since how strongly a
-    /// tint shows depends on what's behind it. `nil` for content that keeps its own colour.
+    /// tint shows depends on what's behind it (the brightest picture is measured on its own, below). `nil` for content
+    /// that keeps its own colour.
     static func contrast(
         of colors: GlassSurfaceColors<SRGBColor>,
         on rendering: GlassSurface.Rendering,
@@ -46,7 +50,7 @@ struct GlassSurfaceColorsTests {
         case .own:
             return nil
         case .white(let opacity):
-            let backdrops = [Self.photo(under: rendering)] + (colors.tint.map { [$0] } ?? [])
+            let backdrops = [Self.picture(Self.midGrey, under: rendering)] + (colors.tint.map { [$0] } ?? [])
             return backdrops.map { backdrop in
                 SRGBColor.white.composited(over: backdrop, opacity: opacity).contrastRatio(with: backdrop)
             }.min()
@@ -125,10 +129,28 @@ struct GlassSurfaceColorsTests {
         let (colors, rendering) = Self.colors(.clear, carrying: .destructive, in: appearance)
         #expect(colors.foreground == .white(opacity: 1))
         #expect(colors.tint == Theme.glass.clearGlassTint(.danger, in: appearance))
-        let photo = Self.photo(under: rendering)
+        let photo = Self.picture(Self.midGrey, under: rendering)
         #expect(SRGBColor.white.contrastRatio(with: photo) > 7.6)
         #expect(SRGBColor.white.contrastRatio(with: colors.tint ?? .white) >= 4.5)
         #expect(palette.danger.text.contrastRatio(with: photo) < ContrastRequirement.nonText.minimumRatio)
+    }
+
+    /// Clear glass lays black at 35% under what it carries, as Apple suggests, and keeps its words white: on the
+    /// brightest picture, white, they read about 2.4:1, where text needs 4.5:1 and the kit's legibility scrim dims to
+    /// 54%. Dimming clear glass as far changes how every surface over media looks, which waits for a decision; until
+    /// then the gap is a known issue here, and once it closes this test fails, so the known issue goes with it.
+    @Test("White words on clear glass read on the brightest picture", arguments: [Appearance.light, .dark])
+    func clearGlassOnTheBrightestPicture(appearance: Appearance) {
+        for glass in Self.surfaces where glass.isClear {
+            for kind in [SurfaceContent.standard, .destructive] {
+                let (colors, rendering) = Self.colors(glass, carrying: kind, in: appearance)
+                #expect(colors.foreground == .white(opacity: 1), "\(glass) carrying \(kind)")
+                let ratio = SRGBColor.white.contrastRatio(with: Self.picture(.white, under: rendering))
+                withKnownIssue("Clear glass dims the picture to 35%, short of what white words need on a white one") {
+                    #expect(ContrastRequirement.text.isMet(by: ratio), "\(glass) carrying \(kind): \(ratio)")
+                }
+            }
+        }
     }
 
     @Test("The label follows what the surface draws, not the glass it was asked for")

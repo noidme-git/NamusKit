@@ -29,8 +29,8 @@ extension View {
     ///
     /// The scrim is decoration: it takes no taps, and VoiceOver reads only the words. It writes nothing to the log.
     ///
-    /// Don't apply it to the picture, or under words already on a surface over media, which reads on any picture by
-    /// itself.
+    /// Don't apply it to the picture, or under words already on a surface over media (``SurfaceRole/overlayOnMedia``),
+    /// which lays its own dimming beneath what it carries.
     ///
     /// - Made of: a gradient behind the view, dark enough for white text at the theme's text contrast.
     /// - Used by: ``CallControls``, ``ParticipantTile``, ``ProfileTile``; the templates' full-bleed stage, which
@@ -54,26 +54,21 @@ private struct LegibilityScrimModifier: ViewModifier {
         content
             .foregroundStyle(.white)
             .background {
-                LegibilityScrim(
-                    edge: edge,
-                    opacity: LegibilityScrimLook.opacity(in: theme),
-                    fade: theme.spacing.xxLarge
-                )
+                LegibilityScrim(edge: edge, fill: LegibilityScrimLook.fill(in: theme), fade: theme.spacing.xxLarge)
             }
     }
 }
 
-/// Black at `opacity` behind the view, from `edge` to its other side, then fading to nothing over `fade` points
-/// beyond it.
+/// `fill` behind the view, from `edge` to its other side, then fading to nothing over `fade` points beyond it.
 private struct LegibilityScrim: View {
     let edge: VerticalEdge
-    let opacity: Double
+    let fill: Color
     let fade: CGFloat
 
     var body: some View {
-        let band = Color.black.opacity(opacity)
+        let band = fill
         let ramp = LinearGradient(
-            colors: [Color.black.opacity(opacity), Color.black.opacity(0)],
+            colors: [fill, fill.opacity(0)],
             startPoint: edge == .bottom ? .bottom : .top,
             endPoint: edge == .bottom ? .top : .bottom
         )
@@ -93,14 +88,17 @@ private struct LegibilityScrim: View {
     }
 }
 
-/// How dark a legibility scrim is, worked out from the contrast white text needs on the brightest picture, and what
-/// VoiceOver hears of it.
+/// How dark a legibility scrim is, from the dimming white text needs on the brightest picture
+/// (``GlassSurface/dimming(forWhiteReaching:)``), and what VoiceOver hears of it.
 enum LegibilityScrimLook {
     /// What VoiceOver hears of the scrim: nothing, since it's decoration; the words on it are read as they are.
     static let accessibility = ViewAccessibility.hidden
 
-    /// How finely the opacity is searched: whole percents.
-    static let opacityStep = 0.01
+    /// The scrim's colour at its strongest in `theme`: black at ``opacity(in:)``. What else darkens a picture for
+    /// white as the scrim does, such as a scan overlay's dimming around where to aim, fills with it.
+    static func fill(in theme: ResolvedTheme) -> Color {
+        Color.black.opacity(opacity(in: theme))
+    }
 
     /// The opacity of black at the scrim's strongest in `theme`: enough for white text to reach the contrast the
     /// theme's text reads at there on a white picture, or the dimming the theme gives its surface over media,
@@ -111,29 +109,10 @@ enum LegibilityScrimLook {
     }
 
     /// The least opacity for white text to read at AA, 4.5:1, on white.
-    static let standardOpacity = minimumOpacity(reaching: .text)
+    static let standardOpacity = GlassSurface.dimming(forWhiteReaching: .text)
 
     /// The least opacity for white text to read at AAA, 7:1, on white: the scrim where the theme's text reads at it.
-    static let enhancedOpacity = minimumOpacity(reaching: .enhancedText)
-
-    /// The least opacity of black, in whole percents, over a white picture under which white text reaches
-    /// `requirement`, with the palettes' margin; 1 if none does.
-    static func minimumOpacity(reaching requirement: ContrastRequirement) -> Double {
-        let target = requirement.minimumRatio + PaletteGenerator.margin
-        let steps = Int((1 / opacityStep).rounded())
-        for step in 0...steps {
-            let opacity = Double(step) * opacityStep
-            if SRGBColor.white.contrastRatio(with: backdrop(opacity: opacity)) >= target {
-                return opacity
-            }
-        }
-        return 1
-    }
-
-    /// A white picture under black at `opacity`: what the scrim leaves of the brightest picture.
-    static func backdrop(opacity: Double) -> SRGBColor {
-        SRGBColor.black.composited(over: .white, opacity: opacity)
-    }
+    static let enhancedOpacity = GlassSurface.dimming(forWhiteReaching: .enhancedText)
 
     /// How much a theme's surface over media dims what's behind it, as the theme made it: a glass surface's dimming,
     /// and none for any other material.

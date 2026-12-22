@@ -153,9 +153,7 @@ public struct Toast<Leading: View>: View {
     public var body: some View {
         let tokens = theme.components.toast
         let shape = theme.corners.shape(for: .floatingControl)
-        let padding = TokenSafety.padding(
-            (tokens.padding ?? theme.theme.sizes.controlPadding(.large)).scaled(by: theme.density.scale)
-        )
+        let padding = theme.density.padding(tokens.padding ?? theme.theme.sizes.controlPadding(.large))
         let layout = theme.sideBySideLayout(spacing: theme.spacing.medium, stackedSpacing: theme.spacing.small)
         Group {
             if let action, actionTitle == nil {

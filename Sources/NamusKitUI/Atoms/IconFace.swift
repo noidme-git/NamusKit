@@ -4,8 +4,6 @@ import SwiftUI
 enum IconMetrics {
     /// How far apart a doubled glyph's two copies sit, as a share of one copy's width: they overlap by the rest.
     static let doubledOffset: CGFloat = 0.42
-    /// Every text size: an icon grows with its text.
-    static let anyTextSize: ClosedRange<DynamicTypeSize> = .xSmall ... .accessibility5
 }
 
 /// An icon's glyph, in its colour. A symbol drawn once is one image; one drawn twice adds its second copy beside the

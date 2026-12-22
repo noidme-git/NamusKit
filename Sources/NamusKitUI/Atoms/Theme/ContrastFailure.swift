@@ -41,8 +41,8 @@ extension Palette where Value == SRGBColor {
     ///   failure names it.
     /// - Returns: The failing pairs, or an empty array when every pair reads.
     public func contrastFailures(in appearance: Appearance) -> [ContrastFailure] {
-        let text: ContrastRequirement = appearance.isIncreasedContrast ? .enhancedText : .text
-        let nonText: ContrastRequirement = appearance.isIncreasedContrast ? .enhancedLargeText : .nonText
+        let text = ContrastRequirement.text(in: appearance)
+        let nonText = ContrastRequirement.nonText(in: appearance)
         let neutralSurfaces = [
             RoleColor("background", background),
             RoleColor("groupedBackground", groupedBackground),

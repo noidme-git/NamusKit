@@ -39,8 +39,9 @@ extension Theme {
     /// }
     ///
     /// @Test func filterBarReads() {
-    ///     let filterBar = Theme.Components(chip: FilterBar.chipTokens)
-    ///     #expect(AppTheme.make().verify(overrides: filterBar).isEmpty)
+    ///     // The chip tokens the app passes to componentTokens(\.chip, _:) around its filter bar.
+    ///     let filterBarChips = ChipTokens(shape: .roundedRectangle, selectedTone: .success)
+    ///     #expect(AppTheme.make().verify(overrides: Theme.Components(chip: filterBarChips)).isEmpty)
     /// }
     /// ```
     ///

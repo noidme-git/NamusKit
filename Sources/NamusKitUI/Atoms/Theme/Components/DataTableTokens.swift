@@ -66,7 +66,7 @@ public struct DataTableTokens: Sendable, Hashable {
 
     /// The padding inside each cell in `theme`.
     func cellPadding(in theme: ResolvedTheme) -> CGFloat {
-        TokenSafety.densityLength(cellPadding, otherwise: theme.spacing.small, in: theme)
+        TokenSafety.spacing(cellPadding, in: theme, standard: theme.spacing.small)
     }
 
     /// The side of a column's square picture in `theme`: a large ring's diameter, as the theme gives it, unless the

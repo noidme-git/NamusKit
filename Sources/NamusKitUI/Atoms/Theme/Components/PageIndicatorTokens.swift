@@ -60,7 +60,7 @@ public struct PageIndicatorTokens: Sendable, Hashable {
 
     /// The space between the dots or bars in `theme`.
     func spacing(in theme: ResolvedTheme) -> CGFloat {
-        TokenSafety.densityLength(spacing, otherwise: theme.spacing.small, in: theme)
+        TokenSafety.spacing(spacing, in: theme, standard: theme.spacing.small)
     }
 
     /// The tone of the current page.

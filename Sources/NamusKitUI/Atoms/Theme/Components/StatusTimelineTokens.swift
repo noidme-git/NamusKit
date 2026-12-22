@@ -52,6 +52,6 @@ public struct StatusTimelineTokens: Sendable, Hashable {
 
     /// The space between one step's words and the next step's in `theme`.
     func spacing(in theme: ResolvedTheme) -> CGFloat {
-        TokenSafety.densityLength(spacing, otherwise: theme.spacing.medium, in: theme)
+        TokenSafety.spacing(spacing, in: theme, standard: theme.spacing.medium)
     }
 }

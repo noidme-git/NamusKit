@@ -56,3 +56,17 @@ public struct ContrastRequirement: Sendable, Hashable, Comparable, ExpressibleBy
         lhs.minimumRatio < rhs.minimumRatio
     }
 }
+
+extension ContrastRequirement {
+    /// What text needs in `appearance`: ``text``, 4.5:1, or ``enhancedText``, 7:1, with Increase Contrast. The one
+    /// place the kit raises text for Increase Contrast.
+    static func text(in appearance: Appearance) -> ContrastRequirement {
+        appearance.isIncreasedContrast ? .enhancedText : .text
+    }
+
+    /// What marks that aren't words and the edges of controls need in `appearance`: ``nonText``, 3:1, or
+    /// ``enhancedLargeText``, 4.5:1, with Increase Contrast. The one place the kit raises them for Increase Contrast.
+    static func nonText(in appearance: Appearance) -> ContrastRequirement {
+        appearance.isIncreasedContrast ? .enhancedLargeText : .nonText
+    }
+}

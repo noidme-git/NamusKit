@@ -313,8 +313,7 @@ enum BadgeMetrics {
     /// default size: the tokens' side, or 18 points where they give none, never below 0, scaled by the density onto
     /// the 2-point grid, so at least 2 points, then grown with the text, in whole points.
     static func minimumSide(_ tokens: BadgeTokens, density: Theme.Density, textScale: CGFloat) -> CGFloat {
-        let side = TokenSafety.length(tokens.minimumSide ?? 18)
-        return growth.scaled(Spacing.onGrid(side * density.scale), textScale: textScale)
+        growth.scaled(density.length(tokens.minimumSide ?? 18, on: .twoPoint), textScale: textScale)
     }
 
     /// The space above and below a badge's words: none on one line, where the badge's least side leaves room, and the

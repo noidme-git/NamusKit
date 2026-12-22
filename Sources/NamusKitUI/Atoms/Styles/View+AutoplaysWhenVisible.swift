@@ -47,6 +47,11 @@ extension View {
 }
 
 /// Keeps a view's ``AutoplayState``, tells it each change it sees, and hands its decisions to the app's binding.
+///
+/// Each input reaches the state from the one place that reads it fresh: Reduce Motion and VoiceOver as the view appears
+/// and from their change handlers, which SwiftUI runs on the view as it is now; the device's settings as the view
+/// appears and as its task hears them change. The task keeps the copy of the view it started with, whose environment
+/// values are those of the moment the video appeared, so it records nothing but what it hears.
 private struct AutoplayModifier: ViewModifier {
     @Binding var mayPlay: Bool
 
@@ -66,16 +71,21 @@ private struct AutoplayModifier: ViewModifier {
                 settle { $0.isReportedPartlyInView = isPartlyInView }
             }
             .onAppear {
-                settle { $0.isShown = true }
+                settle { state in
+                    state.isShown = true
+                    state.deviceAllows = deviceSettings.allows()
+                    state.reducesMotion = theme.settings.reducesMotion
+                    state.isVoiceOverRunning = isVoiceOverRunning
+                }
             }
             .onDisappear {
                 settle { $0.isShown = false }
             }
-            .onChange(of: theme.settings.reducesMotion) {
-                settle()
+            .onChange(of: theme.settings.reducesMotion) { _, reducesMotion in
+                settle { $0.reducesMotion = reducesMotion }
             }
-            .onChange(of: isVoiceOverRunning) {
-                settle()
+            .onChange(of: isVoiceOverRunning) { _, isRunning in
+                settle { $0.isVoiceOverRunning = isRunning }
             }
             .onChange(of: mayPlay) {
                 // The binding's value now, not the one the change reports: a change SwiftUI reports late can carry a
@@ -84,19 +94,18 @@ private struct AutoplayModifier: ViewModifier {
                 settle { $0.bindingChanged(to: value) }
             }
             .task {
-                for await _ in deviceSettings.changes() {
-                    settle()
+                // Listening from here, then read once more: a change made before the listening began isn't missed.
+                let changes = deviceSettings.changes()
+                settle { $0.deviceAllows = deviceSettings.allows() }
+                for await _ in changes {
+                    settle { $0.deviceAllows = deviceSettings.allows() }
                 }
             }
     }
 
-    /// Applies `change`, with the settings as they are now, then hands out the decision where it changed: to the log,
-    /// once, and to the app's binding.
-    private func settle(_ change: (inout AutoplayState) -> Void = { _ in }) {
+    /// Applies `change`, then hands out the decision where it changed: to the log, once, and to the app's binding.
+    private func settle(_ change: (inout AutoplayState) -> Void) {
         var next = state
-        next.deviceAllows = deviceSettings.allows()
-        next.reducesMotion = theme.settings.reducesMotion
-        next.isVoiceOverRunning = isVoiceOverRunning
         change(&next)
         let decision = next.decide(events: AutoplayEvents(log: log))
         state = next

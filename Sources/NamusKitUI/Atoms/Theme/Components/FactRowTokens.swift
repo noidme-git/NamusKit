@@ -60,6 +60,6 @@ public struct FactRowTokens: Sendable, Hashable {
 
     /// The space between the label and the value in `theme`.
     func spacing(in theme: ResolvedTheme) -> CGFloat {
-        TokenSafety.densityLength(spacing, otherwise: theme.spacing.medium, in: theme)
+        TokenSafety.spacing(spacing, in: theme, standard: theme.spacing.medium)
     }
 }

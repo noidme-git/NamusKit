@@ -5,7 +5,7 @@ import SwiftUI
 ///
 /// Glass belongs on the layer that floats over content: bars, floating controls, menus. Use ``regular`` for most
 /// surfaces, and ``clear`` only over photos, video and other rich backgrounds; clear glass lays a dark dimming layer
-/// beneath itself so what sits on it stays readable.
+/// beneath itself for the white it draws its content in, as dark as ``dimmed(_:)`` makes it.
 ///
 /// ```swift
 /// var surfaces = Theme.Surfaces.glass
@@ -32,7 +32,8 @@ public struct GlassSurface: Sendable, Hashable {
     public static let regular = GlassSurface(isClear: false, tint: nil, isInteractive: false, dimming: 0)
 
     /// Clear glass, for surfaces over photos and video, with a black layer at 35% beneath it, as Apple suggests for
-    /// bright content. Content on it is white, tinted or not.
+    /// bright content. Content on it is white, tinted or not. At 35%, white words on the brightest pictures read at
+    /// about 2.4:1: where words on it must read on any picture, dim it as far as ``dimmed(_:)`` says text needs.
     public static let clear = GlassSurface(isClear: true, tint: nil, isInteractive: false, dimming: 0.35)
 
     /// This glass tinted with `tone`. Regular glass takes the tone's fill, and its content the tone's content colour.
@@ -51,8 +52,8 @@ public struct GlassSurface: Sendable, Hashable {
         return glass
     }
 
-    /// This glass with a black layer at `opacity` beneath it, from 0 (none) to 1. Over bright content, white text
-    /// needs about 55% to reach 4.5:1 and icons about 45% to reach 3:1.
+    /// This glass with a black layer at `opacity` beneath it, from 0 (none) to 1. On the brightest pictures, white
+    /// text needs 54% to reach 4.5:1, or 66% to reach 7:1, and icons need 43% to reach 3:1.
     public func dimmed(_ opacity: Double) -> GlassSurface {
         var glass = self
         glass.dimming = min(max(opacity, 0), 1)
@@ -112,8 +113,36 @@ extension GlassSurface {
     /// The tint of clear glass from a tone's `fill`: the fill itself if white reads on it, else the fill deepened in
     /// its own hue until white does. Content on clear glass is white, and the tint may show at full strength.
     static func clearTint(from fill: SRGBColor, in appearance: Appearance) -> SRGBColor {
-        let requirement: ContrastRequirement = appearance.isIncreasedContrast ? .enhancedText : .text
+        let requirement = ContrastRequirement.text(in: appearance)
         return fill.adjusted(toReach: requirement.minimumRatio + PaletteGenerator.margin, against: [.white])
+    }
+}
+
+// MARK: - How dark white needs it
+
+extension GlassSurface {
+    /// How finely ``dimming(forWhiteReaching:)`` searches: whole percents.
+    static let dimmingStep = 0.01
+
+    /// The least black, in whole percents, laid over the brightest picture, white, under which white reaches
+    /// `requirement`, with the palettes' margin; 1 if none does: 54% for text at 4.5:1, 66% at 7:1, and 43% for marks
+    /// at 3:1. The one rule for how dark what lies under white words and marks over a photo or a video must be, which
+    /// a legibility scrim takes.
+    static func dimming(forWhiteReaching requirement: ContrastRequirement) -> Double {
+        let target = requirement.minimumRatio + PaletteGenerator.margin
+        let steps = Int((1 / dimmingStep).rounded())
+        for step in 0...steps {
+            let opacity = Double(step) * dimmingStep
+            if SRGBColor.white.contrastRatio(with: brightestPicture(dimmedBy: opacity)) >= target {
+                return opacity
+            }
+        }
+        return 1
+    }
+
+    /// The brightest picture, white, under black at `opacity`: what a dimming leaves of it.
+    static func brightestPicture(dimmedBy opacity: Double) -> SRGBColor {
+        SRGBColor.black.composited(over: .white, opacity: opacity)
     }
 }
 

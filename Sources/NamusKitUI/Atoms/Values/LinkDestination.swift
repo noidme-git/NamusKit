@@ -8,7 +8,7 @@ import Foundation
 /// The value names the host the browser would really reach, in the forms that can't be misread:
 ///
 /// - The ``host`` is in lower case and in its ASCII form: a host written in other alphabets reads in its "xn--" form,
-///   as browsers resolve it, so `аpple.com` written with a Cyrillic "а" shows as `xn--pple-43d.com`, and
+///   as browsers resolve it, so `bаnk.example` written with a Cyrillic "а" shows as `xn--bnk-6cd.example`, and
 ///   ``hasPunycodeHost`` says to warn about it.
 /// - A host that spells an IPv4 address in a browser's shorthand, such as `0x7f.1`, `0177.0.0.1` or `2130706433`,
 ///   reads as the dotted quad the browser reaches, `127.0.0.1`.

@@ -54,11 +54,12 @@ extension AccessibilityPreferences {
 ///     @State private var isExpanded = false
 ///
 ///     var body: some View {
-///         VStack(alignment: .leading, spacing: theme.spacing.small) { ... }
-///             .padding(theme.spacing.large)
-///             .onTapGesture {
-///                 withAnimation(theme.motion.animation(.standard)) { isExpanded.toggle() }
-///             }
+///         Button {
+///             withAnimation(theme.motion.animation(.standard)) { isExpanded.toggle() }
+///         } label: {
+///             VStack(alignment: .leading, spacing: theme.spacing.small) { ... }
+///                 .padding(theme.spacing.large)
+///         }
 ///     }
 /// }
 /// ```
@@ -77,14 +78,23 @@ public struct ResolvedTheme: Equatable, Sendable {
     public let theme: Theme
     /// The settings it's resolved for.
     let settings: AccessibilityPreferences
-    /// The component overrides of the part of the app it's resolved in, over the theme's own.
-    let overrides: Theme.Components
+    /// The theme's components with the overrides of the part of the app it's resolved in over them, merged where they
+    /// were set: ``components``.
+    private let sharedComponents: SharedComponents
 
-    /// A theme resolved for `settings`, in a part of the app with `overrides`.
-    init(theme: Theme, settings: AccessibilityPreferences, overrides: Theme.Components = Theme.Components()) {
+    /// A theme resolved for `settings`, drawn with `components`: the theme's own with the overrides of the part of the
+    /// app over them, merged where they were set, as the environment hands them down.
+    init(theme: Theme, settings: AccessibilityPreferences, components: SharedComponents) {
         self.theme = theme
         self.settings = settings
-        self.overrides = overrides
+        sharedComponents = components
+    }
+
+    /// A theme resolved for `settings`, in a part of the app with `overrides` over the theme's own components, or
+    /// none.
+    init(theme: Theme, settings: AccessibilityPreferences, overrides: Theme.Components? = nil) {
+        let components = overrides.map { theme.sharedComponents.overridden(by: SharedComponents($0)) }
+        self.init(theme: theme, settings: settings, components: components ?? theme.sharedComponents)
     }
 
     /// The colours to draw with. Each follows the appearance it's drawn in, Increase Contrast included.
@@ -108,9 +118,10 @@ public struct ResolvedTheme: Equatable, Sendable {
     }
 
     /// The component tokens here: the theme's ``Theme/components``, with the overrides of the part of the app it's
-    /// drawn in over them, value by value, the nearest last. A nil value keeps the theme's standard one.
+    /// drawn in over them, value by value, the nearest last. A nil value keeps the theme's standard one. They're
+    /// merged where the theme and the overrides are set, so reading them merges nothing.
     public var components: Theme.Components {
-        theme.components.overridden(by: overrides)
+        sharedComponents.components
     }
 
     /// The theme's haptics. The system's own setting is applied by the system.
@@ -252,6 +263,6 @@ extension EnvironmentValues {
     /// own views for the same reason. It's equal from one update to the next while neither the theme nor a setting
     /// changes, so reading it doesn't make a view draw again.
     public var resolvedTheme: ResolvedTheme {
-        ResolvedTheme(theme: theme, settings: AccessibilityPreferences(self), overrides: componentOverrides)
+        ResolvedTheme(theme: theme, settings: AccessibilityPreferences(self), components: themeComponents)
     }
 }

@@ -277,6 +277,66 @@ struct AutoplayTests {
     #endif
 }
 
+/// A device change heard while a video shows, weighed against the view's settings as they are then.
+@MainActor
+struct AutoplayDeviceChangeTests {
+    /// The task that hears the device's settings kept the copy of the view it started with, whose Reduce Motion was
+    /// that of the moment the video appeared: a change it heard later wrote that back, and the video played.
+    @Test("A device setting that changes while the video shows leaves Reduce Motion, turned on since, holding it")
+    func deviceChangeKeepsLaterSettings() async {
+        let player = HeldValue(false)
+        let device = ChangingDeviceSettings()
+        func video(_ forced: ForcedAccessibility) -> some View {
+            Text(verbatim: "Video")
+                .autoplaysWhenVisible(player.binding)
+                .environment(\.autoplayDeviceSettings, device.settings)
+                .environment(\.forcedAccessibility, forced)
+        }
+        let stage = Stage(video([]))
+        await settle()
+        #expect(player.value, "in view, with nothing against it, it may play")
+        stage.show(video(.reducesMotion))
+        #expect(!player.value, "Reduce Motion holds it")
+        device.change()
+        for _ in 0..<200 where !device.isChangeHeard {
+            await Task.yield()
+        }
+        #expect(device.isChangeHeard, "the change was heard")
+        #expect(!player.value, "Reduce Motion still holds it")
+    }
+}
+
+/// The device's settings as a test changes them, as the system does when Low Power Mode ends: they always let a video
+/// play, and say once autoplay has read them since they last changed.
+@MainActor
+private final class ChangingDeviceSettings {
+    /// The settings autoplay reads.
+    private(set) var settings = AutoplayDeviceSettings.fixed(allowing: true)
+    /// Whether autoplay has read the settings since they last changed: it heard the change.
+    private(set) var isChangeHeard = false
+    private var isChanged = false
+    private let continuation: AsyncStream<Void>.Continuation
+
+    init() {
+        let (changes, continuation) = AsyncStream<Void>.makeStream()
+        self.continuation = continuation
+        settings = AutoplayDeviceSettings(
+            allows: { [weak self] in
+                self?.isChangeHeard = self?.isChanged ?? false
+                return true
+            },
+            changes: { changes }
+        )
+    }
+
+    /// Changes the settings, and signs it, as the system posts its notice.
+    func change() {
+        isChanged = true
+        isChangeHeard = false
+        continuation.yield()
+    }
+}
+
 /// The system's settings, heard off the main actor: in the whole suite the main actor draws for minutes on end, and
 /// this test, waiting there to resume, ran past its time limit.
 struct AutoplayDeviceSettingsTests {

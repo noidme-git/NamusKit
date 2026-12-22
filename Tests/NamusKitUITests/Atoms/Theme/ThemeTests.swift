@@ -61,6 +61,15 @@ struct ThemeTests {
         #expect(Theme(typography: Typography(design: .rounded)) { Theme.glass.palette(for: $0) } != Theme.glass)
     }
 
+    /// A theme carried every component's tokens inline, about 4 KB copied with each theme, and the resolved theme a
+    /// view reads carried two sets of them, merged again on every read of its components in a view's body.
+    @Test("A theme and the resolved theme views read keep their component tokens behind a reference, so copy cheaply")
+    func componentsCopyCheaply() {
+        let tokens = MemoryLayout<Theme.Components>.size
+        #expect(MemoryLayout<Theme>.size < tokens)
+        #expect(MemoryLayout<ResolvedTheme>.size < tokens)
+    }
+
     @Test("A hand-made palette that doesn't read is reported in the appearance it fails in")
     func handMadeFailures() {
         let theme = Theme { appearance in

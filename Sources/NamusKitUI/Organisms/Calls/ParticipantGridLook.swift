@@ -292,21 +292,13 @@ struct ParticipantGridMetrics {
 
     /// The metrics `tokens` give in `theme`.
     init(_ tokens: ParticipantGridTokens, in theme: ResolvedTheme) {
-        spacing = TokenSafety.densityLength(tokens.spacing, otherwise: theme.spacing.xSmall, in: theme)
-        yourWidth = TokenSafety.densityLength(
-            tokens.yourWidth,
-            otherwise: (ParticipantGridTokens.standardYourWidth * theme.density.scale).rounded(),
-            in: theme
-        )
-        stripHeight = TokenSafety.densityLength(
-            tokens.stripHeight,
-            otherwise: (ParticipantGridTokens.standardStripHeight * theme.density.scale).rounded(),
-            in: theme
-        )
-        minimumTileSide = TokenSafety.densityLength(
-            tokens.minimumTileSide,
-            otherwise: (ParticipantGridTokens.standardMinimumTileSide * theme.density.scale).rounded(),
-            in: theme
+        spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.xSmall)
+        let density = theme.density
+        yourWidth = density.length(tokens.yourWidth ?? ParticipantGridTokens.standardYourWidth, on: .wholePoint)
+        stripHeight = density.length(tokens.stripHeight ?? ParticipantGridTokens.standardStripHeight, on: .wholePoint)
+        minimumTileSide = density.length(
+            tokens.minimumTileSide ?? ParticipantGridTokens.standardMinimumTileSide,
+            on: .wholePoint
         )
     }
 

@@ -118,7 +118,7 @@ struct PaymentMethodRowTests {
         #expect(PaymentMethodRowTokens().logoSide(in: theme) == theme.sizes.controlSide(.large))
         #expect(PaymentMethodRowTokens().resolvedBadgeTone == .accent)
         let custom = PaymentMethodRowTokens(logoSide: 40, badgeTone: .success)
-        #expect(custom.logoSide(in: theme) == Spacing.onGrid(40 * theme.density.scale))
+        #expect(custom.logoSide(in: theme) == Theme.Density.Grid.twoPoint.rounded(40 * theme.density.scale))
         #expect(custom.resolvedBadgeTone == .success)
     }
 }

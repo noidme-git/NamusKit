@@ -48,9 +48,9 @@ import Synchronization
 /// as made, before any setting.
 ///
 /// Generating the palettes takes a little work, so build a theme once (a `static let`, or `@State`) rather than in a
-/// view's `body`. A theme keeps its palettes behind a single reference: copying and storing it is cheap, and two
-/// themes with the same parts, the same type and the same colours in every appearance are equal, as two themes made
-/// from equal brands are.
+/// view's `body`. A theme keeps its palettes and its ``components`` behind shared references: copying and storing it
+/// is cheap, and two themes with the same parts, the same type and the same colours in every appearance are equal, as
+/// two themes made from equal brands are.
 public struct Theme: Sendable, Equatable {
     private final class Storage: Sendable {
         let typography: Typography
@@ -133,7 +133,14 @@ public struct Theme: Sendable, Equatable {
     /// How strongly events are answered with haptics.
     public var haptics: Haptics
     /// How each kind of component looks where it differs from the theme's standard look: none by default.
-    public var components: Components
+    public var components: Components {
+        get { sharedComponents.components }
+        set { sharedComponents = SharedComponents(newValue) }
+    }
+
+    /// The theme's ``components``, behind one reference: copying the theme copies none of them, and the environment
+    /// hands them down as they are where no part of the app overrides them.
+    private(set) var sharedComponents: SharedComponents
 
     /// Creates a theme from `brand`, generating its palettes, with the parts you choose. Every part defaults to the
     /// glass family's, today's look.
@@ -272,7 +279,7 @@ public struct Theme: Sendable, Equatable {
         self.opacities = opacities
         self.motion = motion
         self.haptics = haptics
-        self.components = components
+        sharedComponents = SharedComponents(components)
     }
 
     /// The colours to draw with. Each follows the appearance it is drawn in.
@@ -331,7 +338,7 @@ public struct Theme: Sendable, Equatable {
     /// The contrast text reads at in `appearance`: AAA (7:1) with Increase Contrast, or where the theme's palettes
     /// are made for it, as the high-contrast family's are; else AA (4.5:1).
     func textContrast(in appearance: Appearance) -> ContrastRequirement {
-        appearance.isIncreasedContrast ? .enhancedText : textContrast
+        max(ContrastRequirement.text(in: appearance), textContrast)
     }
 
     /// A person's colours for `hue`, in whole degrees from 0 to 359, in every appearance, the foreground reading at
@@ -372,7 +379,7 @@ public struct Theme: Sendable, Equatable {
             && lhs.opacities == rhs.opacities
             && lhs.motion == rhs.motion
             && lhs.haptics == rhs.haptics
-            && lhs.components == rhs.components
+            && lhs.sharedComponents == rhs.sharedComponents
             && (lhs.storage === rhs.storage
                 || (lhs.storage.typography == rhs.storage.typography && lhs.storage.palettes == rhs.storage.palettes))
     }
