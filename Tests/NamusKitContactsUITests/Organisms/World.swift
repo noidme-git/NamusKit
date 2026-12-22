@@ -2,14 +2,15 @@ import Foundation
 import NamusKitContacts
 import NamusKitCore
 import NamusKitIdentity
+import NamusKitNotifications
 import NamusKitTesting
 import NamusKitUI
 import Synchronization
 @testable import NamusKitContactsUI
 
 /// Everything a model test needs: the person's contact store on a file store that fails on command, a clock moved by
-/// hand, a log over memory, the delivery and mutes the models hand things to, and other people with stores of their
-/// own who can ask the person, answer them, and open their invites.
+/// hand, a log over memory, the delivery the models hand things to, the app's mute list on files that fail on command,
+/// and other people with stores of their own who can ask the person, answer them, and open their invites.
 @MainActor
 final class World {
     let clock: ManualClock
@@ -17,7 +18,10 @@ final class World {
     let redactor = Redactor(salt: Data("a salt of the test world".utf8))
     let files: FaultInjectingFileStore
     let delivery = RecordingDelivery()
-    let mutes = RecordingMutes()
+    /// The files the app's mute list keeps, which fail on command.
+    let muteFiles: FaultInjectingFileStore
+    /// The app's mute list, dated by the world's clock: the one its notifications would follow too.
+    let mutes: MuteList
     let format = InviteLinkFormat(scheme: "https", host: "example.com", path: "/invite")
     let store: ContactStore
     /// The other people's stores, by their fingerprints.
@@ -33,6 +37,9 @@ final class World {
         let clock = ManualClock(startDate: testStartDate)
         self.clock = clock
         files = FaultInjectingFileStore(base)
+        let muteFiles = FaultInjectingFileStore()
+        self.muteFiles = muteFiles
+        mutes = MuteList(store: muteFiles, now: { clock.date })
         let lag = storeLag.timeInterval
         store = ContactStore(
             identity: Cast.person,

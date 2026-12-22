@@ -67,8 +67,9 @@ List {
 .searchable(text: $list.searchText)
 ```
 
-A profile also needs the person's own public identity, for the safety number, and the app's ``MuteStore`` if it
-keeps mutes:
+A profile also needs the person's own public identity, for the safety number, and the app's `MuteList` from
+NamusKitNotifications if it keeps mutes: the same list its notifier follows, so muting someone on their profile
+mutes the notifications about them.
 
 ```swift
 let profile = ContactProfileModel(
@@ -81,7 +82,7 @@ let profile = ContactProfileModel(
 )
 ```
 
-Previews can use ``InMemoryContactMessageDelivery`` and ``InMemoryMuteStore``.
+Previews can use ``InMemoryContactMessageDelivery``, and a `MuteList` over an `InMemoryFileStore`.
 
 Invites need the person's identity, which signs them, and the app's invite links:
 
@@ -143,9 +144,7 @@ nicknames, links, safety numbers and searches never.
 ### Seams
 
 - ``ContactMessageDelivery``
-- ``MuteStore``
 - ``InMemoryContactMessageDelivery``
-- ``InMemoryMuteStore``
 
 ### Errors
 

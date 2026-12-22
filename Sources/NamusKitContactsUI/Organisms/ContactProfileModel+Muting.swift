@@ -1,49 +1,50 @@
 import Foundation
+import NamusKitContacts
 import NamusKitCore
 import NamusKitIdentity
+import NamusKitNotifications
 
 // MARK: Muting
 
 extension ContactProfileModel {
-    /// Mutes the person for `duration`, replacing any mute they had. A duration of zero or less mutes them until now:
-    /// the mute has ended.
+    /// Mutes the person for `length`, replacing any mute they had: until they're unmuted by default. The mute is in
+    /// the app's `MuteList`, so it covers every notification about them, whatever its conversation. A length of no
+    /// time, or less, unmutes them.
     ///
     /// - Throws: ``ContactsUIError/mutingUnavailable`` if the app keeps no mutes; ``ContactsUIError/storageFailed`` if
-    ///   the app's mutes couldn't be saved.
-    public func mute(for duration: Duration) async throws(ContactsUIError) {
-        try await mute(until: now().addingTimeInterval(max(duration, .zero).timeInterval))
-    }
-
-    /// Mutes the person until `end`, replacing any mute they had: until they're unmuted by default. An end that has
-    /// passed mutes them until now: the mute has ended.
-    ///
-    /// - Throws: ``ContactsUIError/mutingUnavailable`` if the app keeps no mutes; ``ContactsUIError/storageFailed`` if
-    ///   the app's mutes couldn't be saved.
-    public func mute(until end: Date = .distantFuture) async throws(ContactsUIError) {
+    ///   the mute couldn't be saved.
+    public func mute(for length: MuteLength = .always) async throws(ContactsUIError) {
         let mutes = try availableMutes(for: .mute)
-        let date = now()
-        let end = max(end, date)
+        let person = PersonID(id)
+        let end: Date?
         do {
-            try await mutes.mute(id, until: end)
+            end = try await Self.withList(mutes) { list in
+                try list.mute(person, for: length)
+                return list.muteEnd(for: person)
+            }
         } catch {
             throw log.failure(of: .mute, on: id, error)
         }
         setMuteEnd(end)
-        if end == .distantFuture {
+        switch length.duration {
+        case nil:
             log.info("Muted \(redacted: id) until unmuted")
-        } else {
-            log.info("Muted \(redacted: id) for \(Duration.time(until: end, from: date))")
+        case let duration? where duration > .zero:
+            log.info("Muted \(redacted: id) for \(duration)")
+        case .some:
+            log.info("Unmuted \(redacted: id) in place of muting them for no time")
         }
     }
 
     /// Unmutes the person. Unmuting someone who isn't muted does nothing.
     ///
     /// - Throws: ``ContactsUIError/mutingUnavailable`` if the app keeps no mutes; ``ContactsUIError/storageFailed`` if
-    ///   the app's mutes couldn't be saved.
+    ///   the mute couldn't be removed.
     public func unmute() async throws(ContactsUIError) {
         let mutes = try availableMutes(for: .unmute)
+        let person = PersonID(id)
         do {
-            try await mutes.unmute(id)
+            try await Self.withList(mutes) { list in try list.unmute(person) }
         } catch {
             throw log.failure(of: .unmute, on: id, error)
         }
@@ -54,31 +55,38 @@ extension ContactProfileModel {
     /// The app's mutes, for `action`.
     ///
     /// - Throws: ``ContactsUIError/mutingUnavailable`` if the app keeps none.
-    private func availableMutes(for action: PersonAction) throws(ContactsUIError) -> any MuteStore {
+    private func availableMutes(for action: PersonAction) throws(ContactsUIError) -> MuteList {
         guard let mutes else {
             log.warning("Couldn't \(public: action.rawValue) \(redacted: id): the app keeps no mutes")
             throw .mutingUnavailable
         }
         return mutes
     }
+
+    /// Runs `work` on the app's mute list away from the main actor, as the list reads and writes its files.
+    @concurrent
+    nonisolated static func withList<Value: Sendable>(
+        _ mutes: MuteList,
+        _ work: @Sendable (MuteList) throws -> Value
+    ) async rethrows -> Value {
+        try work(mutes)
+    }
 }
 
 // MARK: Following the mute
 
 extension ContactProfileModel {
-    /// Reads the mute on the person, when the app keeps mutes.
+    /// Reads the mute on the person, when the app keeps mutes. One the list can't read, such as while the device is
+    /// locked, counts as none, as it does for the notifications about them.
     func loadMute() async {
         guard let mutes else {
             log.debug("Read no mute on \(redacted: id): the app keeps none")
             return
         }
-        do {
-            let end = try await mutes.muteEnd(for: id)
-            setMuteEnd(end)
-            log.debug("Read the mute on \(redacted: id): muted: \(end != nil)")
-        } catch {
-            log.error("Couldn't read the mute on \(redacted: id): \(error)")
-        }
+        let person = PersonID(id)
+        let end = await Self.withList(mutes) { list in list.muteEnd(for: person) }
+        setMuteEnd(end)
+        log.debug("Read the mute on \(redacted: id): muted: \(end != nil)")
     }
 
     /// Shows the mute ending at `end`, and waits for it to end while the profile shows.

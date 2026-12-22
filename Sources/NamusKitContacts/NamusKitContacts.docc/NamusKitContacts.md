@@ -10,6 +10,8 @@ code with someone's keys and profile, which whoever opens it can send a request 
 
 - **Contacts.** A ``Contact`` is keyed by the fingerprint of its public identity, so one person is one contact whatever
   carried their messages. It has their ``Profile``, your nickname for them, and whether you've verified their keys.
+  `PersonID(_:)` names them by that fingerprint for the kits that keep things by person, such as mutes, and
+  `Fingerprint(_:)` reads it back.
 - **Requests.** A ``ContactStore`` keeps contacts, pending ``ContactRequest``s and blocked identities in a file, and
   makes and reads the messages requests travel in. It never sends anything itself: it hands the app a
   ``ContactMessage`` to deliver over any transport, and tells it what each message that arrives changed. Messages are

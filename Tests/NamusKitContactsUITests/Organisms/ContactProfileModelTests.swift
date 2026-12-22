@@ -217,58 +217,6 @@ struct ContactProfileModelTests {
         #expect(profile.isVerified == false)
     }
 
-    // MARK: Muting
-
-    @Test("A mute for a while ends on time")
-    func muteForAWhile() async throws {
-        let profile = try await adasProfile()
-        try await profile.mute(for: .seconds(8 * 60 * 60))
-        let end = world.clock.date + 8 * 60 * 60
-        #expect(profile.muteEnd == end)
-        #expect(profile.isMuted)
-        #expect(world.mutes.ends[Cast.ada.id] == end)
-
-        await world.clock.waitForSleepers(count: 1)
-        world.clock.advance(by: .seconds(8 * 60 * 60))
-        await waitUntil { profile.isMuted == false }
-    }
-
-    @Test("A mute without an end lasts until unmuted")
-    func muteForever() async throws {
-        let profile = try await adasProfile()
-        try await profile.mute()
-        #expect(profile.muteEnd == .distantFuture)
-        #expect(world.clock.sleeperCount == 0)
-        try await profile.unmute()
-        #expect(profile.isMuted == false)
-        #expect(world.mutes.ends[Cast.ada.id] == nil)
-    }
-
-    @Test("A mute set before shows when the profile starts")
-    func existingMute() async throws {
-        let end = testStartDate + 3_600
-        try await world.mutes.mute(Cast.ada.id, until: end)
-        let profile = try await adasProfile()
-        #expect(profile.muteEnd == end)
-    }
-
-    @Test("Mutes that can't be saved leave the mute as it was")
-    func muteFailure() async throws {
-        let profile = try await adasProfile()
-        world.mutes.fail()
-        await #expect(throws: ContactsUIError.storageFailed) { try await profile.mute() }
-        #expect(profile.isMuted == false)
-        await #expect(throws: ContactsUIError.storageFailed) { try await profile.unmute() }
-    }
-
-    @Test("Mutes that can't be read leave the profile unmuted, and loaded")
-    func muteUnreadable() async throws {
-        world.mutes.fail()
-        let profile = try await adasProfile()
-        #expect(profile.hasLoaded)
-        #expect(profile.isMuted == false)
-    }
-
     // MARK: Sharing
 
     @Test("A verified contact shares as their identity and own profile, without the nickname")

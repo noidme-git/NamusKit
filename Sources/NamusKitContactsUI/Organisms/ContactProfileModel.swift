@@ -2,6 +2,7 @@ import Foundation
 import NamusKitContacts
 import NamusKitCore
 import NamusKitIdentity
+import NamusKitNotifications
 import NamusKitUI
 import Observation
 
@@ -18,8 +19,9 @@ import Observation
 ///   with theirs, then ``markVerified()``.
 /// - **Keys changed.** While the app's `hasNewKeys` says this contact's keys replaced ones it knew, and the person
 ///   hasn't verified them, the ``person``'s ``PersonSummary/notice`` says so.
-/// - **Mute.** Through the app's ``MuteStore``, for a while or until unmuted; a mute that ends while the profile shows,
-///   shows ended on time. An app with no mutes leaves ``canMute`` false.
+/// - **Mute.** In the app's `MuteList` from NamusKitNotifications, the one its notifications follow: for a while or
+///   until unmuted, the person's mute covers every notification about them, in every conversation. A mute that ends
+///   while the profile shows, shows ended on time. An app with no mute list leaves ``canMute`` false.
 /// - **Share.** ``share()`` gives the ``ContactCard`` to pass on: by default only for a contact whose keys the person
 ///   checked (see ``ContactProfilePolicy``).
 ///
@@ -114,7 +116,7 @@ public final class ContactProfileModel {
     let ownIdentity: PublicIdentity
     let contacts: ContactStore
     let actions: PersonActions
-    let mutes: (any MuteStore)?
+    let mutes: MuteList?
     let stopwatch: Stopwatch
     let now: @Sendable () -> Date
     let image: @Sendable (Fingerprint) -> ImageReference?
@@ -149,7 +151,8 @@ public final class ContactProfileModel {
     ///   - ownIdentity: The person's own public identity, for the safety number.
     ///   - contacts: The person's contacts, requests and blocks.
     ///   - delivery: Where the acceptances and requests the actions make go, for the app to deliver.
-    ///   - mutes: Where the app keeps whom the person muted; none by default, when nobody can be muted.
+    ///   - mutes: The app's mute list, which the profile mutes the person in by their fingerprint's `PersonID`: the
+    ///     one the app's notifier follows. None by default, when nobody can be muted.
     ///   - policy: Whether sharing passes on unverified contacts; not by default.
     ///   - clock: The clock that waits for a mute to end, and for a request to expire. Tests pass one they move by
     ///     hand.
@@ -164,7 +167,7 @@ public final class ContactProfileModel {
         ownIdentity: PublicIdentity,
         contacts: ContactStore,
         delivery: any ContactMessageDelivery,
-        mutes: (any MuteStore)? = nil,
+        mutes: MuteList? = nil,
         policy: ContactProfilePolicy = ContactProfilePolicy(),
         clock: some Clock<Duration> = ContinuousClock(),
         now: @escaping @Sendable () -> Date = { Date() },

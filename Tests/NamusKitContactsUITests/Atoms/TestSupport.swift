@@ -75,47 +75,6 @@ final class RecordingDelivery: ContactMessageDelivery {
     }
 }
 
-/// Mutes kept in memory, as they were set, which can fail on command.
-final class RecordingMutes: MuteStore {
-    private struct State {
-        var ends: [Fingerprint: Date] = [:]
-        var error: TestFailure?
-    }
-
-    private let state = Mutex(State())
-
-    /// The mutes kept now.
-    var ends: [Fingerprint: Date] {
-        state.withLock { $0.ends }
-    }
-
-    /// Makes every call from now on throw.
-    func fail() {
-        state.withLock { $0.error = TestFailure() }
-    }
-
-    func muteEnd(for person: Fingerprint) async throws -> Date? {
-        try state.withLock { current in
-            if let error = current.error { throw error }
-            return current.ends[person]
-        }
-    }
-
-    func mute(_ person: Fingerprint, until end: Date) async throws {
-        try state.withLock { current in
-            if let error = current.error { throw error }
-            current.ends[person] = end
-        }
-    }
-
-    func unmute(_ person: Fingerprint) async throws {
-        try state.withLock { current in
-            if let error = current.error { throw error }
-            current.ends[person] = nil
-        }
-    }
-}
-
 /// A value a test changes while a model reads it, from a closure it was given.
 final class Shared<Value: Sendable>: Sendable {
     private let mutex: Mutex<Value>
