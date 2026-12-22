@@ -348,28 +348,24 @@ extension AppStoreMarketplace {
         }
     }
 
-    /// A subscription's status, verified when both its transaction and its renewal details verified.
+    /// A subscription's status, whose transaction and renewal details StoreKit verifies each on its own.
     private func subscription(of status: Product.SubscriptionInfo.Status) -> Verification<GroupSubscription> {
-        let transaction = verification(of: status.transaction)
-        let renewal: GroupSubscription.Renewal
-        let renewalVerified: Bool
-        switch status.renewalInfo {
+        Verification(
+            state: GroupSubscription.State(status.state),
+            latestPurchase: verification(of: status.transaction),
+            renewal: verification(of: status.renewalInfo)
+        )
+    }
+
+    private func verification(
+        of result: VerificationResult<Product.SubscriptionInfo.RenewalInfo>
+    ) -> Verification<GroupSubscription.Renewal> {
+        switch result {
         case .verified(let info):
-            renewal = GroupSubscription.Renewal(info)
-            renewalVerified = true
+            return .verified(GroupSubscription.Renewal(info))
         case .unverified(let info, let error):
             log.debug("A subscription's renewal details failed verification: \(error)")
-            renewal = GroupSubscription.Renewal(info)
-            renewalVerified = false
+            return .unverified(GroupSubscription.Renewal(info))
         }
-        let subscription = GroupSubscription(
-            state: GroupSubscription.State(status.state),
-            latestPurchase: transaction.unsafeValue,
-            renewal: renewal
-        )
-        if case .verified = transaction, renewalVerified {
-            return .verified(subscription)
-        }
-        return .unverified(subscription)
     }
 }
