@@ -63,11 +63,11 @@ private struct ToastPresenter<Item: Identifiable, Leading: View>: ViewModifier {
             .overlay(alignment: edge == .top ? .top : .bottom) {
                 if let shown = item.wrappedValue {
                     toast(shown)
+                        .dismissing(through: dismissal)
                         .padding(margin)
                         .offset(y: dragOffset)
                         .gesture(swipe)
                         .accessibilityFocused($isReadingToast)
-                        .environment(\.toastDismissal, ToastDismissal { reason in dismiss(reason) })
                         .motionTransition(.move(edge: edge == .top ? .top : .bottom).combined(with: .opacity))
                         .id(shown.id)
                 }
@@ -78,7 +78,7 @@ private struct ToastPresenter<Item: Identifiable, Leading: View>: ViewModifier {
                 await ToastLook.timeOut(
                     after: ToastLook.duration(duration, isVoiceOverRunning: isVoiceOverRunning),
                     stopwatch: clock.stopwatch(),
-                    dismissal: ToastDismissal { reason in dismiss(reason) }
+                    dismissal: dismissal
                 )
             }
             .onAppear {
@@ -106,6 +106,11 @@ private struct ToastPresenter<Item: Identifiable, Leading: View>: ViewModifier {
                     }
                 }
             }
+    }
+
+    /// What takes the toast away: its time, its action and its named "Dismiss".
+    private var dismissal: ToastDismissal {
+        ToastDismissal { reason in dismiss(reason) }
     }
 
     /// Takes the toast away for `reason`, which the log writes as it goes.
@@ -147,7 +152,8 @@ private struct ToastPresenter<Item: Identifiable, Leading: View>: ViewModifier {
     }
 }
 
-/// What a toast's action and swipe ask of the view showing it: to take it away, and why.
+/// What a toast's time, its action, its named "Dismiss" and its swipe ask of the view showing it: to take it away,
+/// and why. The view hands it to the toast through `dismissing(through:)`.
 struct ToastDismissal: Sendable {
     /// Why a toast went.
     enum Reason: Hashable, Sendable, CaseIterable {
@@ -167,9 +173,4 @@ struct ToastDismissal: Sendable {
 
     /// Takes the toast away for a reason.
     let dismiss: @MainActor @Sendable (Reason) -> Void
-}
-
-extension EnvironmentValues {
-    /// What takes away the toast a view is in; nil outside `toast(item:edge:duration:content:)`.
-    @Entry var toastDismissal: ToastDismissal?
 }

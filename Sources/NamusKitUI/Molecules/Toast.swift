@@ -52,6 +52,9 @@ public struct Toast<Leading: View>: View {
     private let actionTitle: Text?
     private let action: (() -> Void)?
     private let leading: Leading
+    /// What takes the toast away as its action runs or a person dismisses it by name: the view showing it gives it,
+    /// through ``dismissing(through:)``; none for a toast drawn alone.
+    private var dismissal: ToastDismissal?
 
     /// Creates a toast titled by a localized string from the app's main bundle, its action named by another.
     ///
@@ -145,8 +148,15 @@ public struct Toast<Leading: View>: View {
         action != nil
     }
 
+    /// This toast, which its action and its named "Dismiss" take away through `dismissal`: how
+    /// `toast(item:edge:duration:content:)` reaches the toast it shows.
+    func dismissing(through dismissal: ToastDismissal) -> Self {
+        var toast = self
+        toast.dismissal = dismissal
+        return toast
+    }
+
     @Environment(\.resolvedTheme) private var theme
-    @Environment(\.toastDismissal) private var dismissal
     @EnvironmentLog private var log
 
     /// The toast.
