@@ -89,6 +89,16 @@ struct ReturnsPageTests {
         #expect(ReturnRequest(.requested).isRequested)
     }
 
+    @Test("Requesting the return gives when the courier comes, for the order it's from, and nothing a second time")
+    func requestGivesPickup() {
+        var review = ReturnRequest(.review)
+        // Tuesday 1 December 2026, 09:00 in India: the morning slot the review state chose.
+        #expect(review.request() == Date(timeIntervalSince1970: 1_796_095_800))
+        #expect(review.request() == nil, "a return requested once isn't requested again")
+        var early = ReturnRequest(.pickup)
+        #expect(early.request() == nil, "a return isn't requested before its last step")
+    }
+
     @Test(
         "Each state is drawn as its step or the outcome, and nothing written carries the shop's words",
         arguments: ReturnsState.allCases

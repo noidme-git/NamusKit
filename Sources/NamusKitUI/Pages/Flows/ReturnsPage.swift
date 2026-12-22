@@ -164,10 +164,13 @@ struct ReturnRequest: Equatable {
         step == Self.stepIDs.count - 1 && canContinue && !isRequested
     }
 
-    /// Requests the return, where it can be requested.
-    mutating func request() {
-        guard canRequest else { return }
+    /// Requests the return, where it can be requested, and gives when the courier comes: the start of the slot
+    /// chosen, for the order the return is from. Nil where nothing was requested, as on a second request.
+    @discardableResult
+    mutating func request() -> Date? {
+        guard canRequest, let slot else { return nil }
         isRequested = true
+        return slot.interval.start
     }
 }
 
@@ -181,25 +184,24 @@ struct ReturnRequest: Equatable {
 /// fee before anyone chooses it; a ``SlotPicker`` of the courier's slots, a full one struck through; a review whose
 /// parts each have a ``SectionHeader``; a ``PriceBreakdown`` of the refund with the fee as a line of its own from the
 /// first step; and an ``ActionBar``. Requesting the return shows the outcome template in the flow's place, so it can't
-/// be requested twice, with the refund and the pickup as ``FactRow``s. Nothing is chosen for a person, and the page
-/// writes nothing of its own: its parts write their choices.
+/// be requested twice, with the refund and the pickup as ``FactRow``s; where the flow was opened from an order's page,
+/// Back to Order goes back to it. Nothing is chosen for a person, and the page writes nothing of its own: its parts
+/// write their choices.
 struct ReturnsPage: View {
     @State private var request: ReturnRequest
-    private let onLeave: (() -> Void)?
+    private let onRequested: ((Date) -> Void)?
 
-    @Environment(\.locale) private var locale
-
-    /// The return in `state`; `onLeave` closes the flow from the outcome's Back to Order, which shows only where it's
-    /// given. The state sets the page up once, as it opens; the shell draws a state it switches to afresh, with
+    /// The return in `state`; `onRequested` tells the order's page the return is requested, with when the courier
+    /// comes. The state sets the page up once, as it opens; the shell draws a state it switches to afresh, with
     /// `.id(state)`.
-    init(state: ReturnsState, onLeave: (() -> Void)? = nil) {
+    init(state: ReturnsState, onRequested: ((Date) -> Void)? = nil) {
         _request = State(initialValue: ReturnRequest(state))
-        self.onLeave = onLeave
+        self.onRequested = onRequested
     }
 
     var body: some View {
         if request.isRequested {
-            ReturnOutcome(request: request, onLeave: onLeave)
+            ReturnOutcome(request: request)
         } else {
             StepFlowTemplate(
                 step: $request.step,
@@ -222,7 +224,9 @@ struct ReturnsPage: View {
             } bar: { flow in
                 if flow.isLast {
                     ActionBar(primary: BarAction(String("Request Return"), isEnabled: request.canRequest) {
-                        request.request()
+                        if let pickup = request.request() {
+                            onRequested?(pickup)
+                        }
                     })
                 } else {
                     ActionBar(primary: BarAction(String("Continue")) { flow.next() })
@@ -321,12 +325,13 @@ private struct ReturnReviewStep: View {
 }
 
 /// The return requested: that a courier collects the items in the slot chosen, the refund and the pickup as facts, and,
-/// where the flow has somewhere to go back to, Back to Order.
+/// where the flow was opened from an order's page, Back to Order, which goes back to it.
 private struct ReturnOutcome: View {
     let request: ReturnRequest
-    let onLeave: (() -> Void)?
 
     @Environment(\.locale) private var locale
+    @Environment(\.isPresented) private var isOpenedFromOrder
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         OutcomeTemplate(
@@ -351,8 +356,8 @@ private struct ReturnOutcome: View {
                 }
             },
             bar: {
-                if let onLeave {
-                    ActionBar(primary: BarAction(String("Back to Order"), action: onLeave))
+                if isOpenedFromOrder {
+                    ActionBar(primary: BarAction(String("Back to Order")) { dismiss() })
                 }
             }
         )

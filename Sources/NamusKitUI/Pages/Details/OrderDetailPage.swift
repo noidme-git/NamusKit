@@ -24,13 +24,13 @@ enum OrderDetailState: PageState {
 /// happened instead, with the items' photos, a problem at the door where a delivery failed, and "Need help?", which
 /// opens the app's help, a stand-in here; the items, each an ``OrderItemRow`` as checkout's review shows them; the
 /// ``AddressCard`` it goes to; and a ``PriceBreakdown`` of what checkout charged, every fee a line of its own. Its
-/// ``ActionBar`` offers what the order allows: cancelling, until it ships, and returning the items, for a week after
-/// delivery, the last day said beside the button. Each asks first and says where the money goes back to. A real
-/// return asks which items and why, on its own steps; the sample returns them all.
+/// ``ActionBar`` offers what the order allows: cancelling, until it ships, which asks first and says where the money
+/// goes back to; and returning the items, for a week after delivery, the last day said beside the button, which opens
+/// the return's own steps, ``ReturnsPage``. Once the return is requested there, the order shows the pickup it booked.
 struct OrderDetailPage: View {
     @State private var order: PlacedOrder
     @State private var isConfirmingCancel = false
-    @State private var isConfirmingReturn = false
+    @State private var isReturning = false
     @State private var isShowingHelp = false
 
     @Environment(\.locale) private var locale
@@ -78,7 +78,7 @@ struct OrderDetailPage: View {
                     isConfirmingCancel = true
                 })
             } else if order.canReturn, let deadline = order.returnDeadline {
-                ActionBar(primary: BarAction(String("Return Items")) { isConfirmingReturn = true }) {
+                ActionBar(primary: BarAction(String("Return Items")) { isReturning = true }) {
                     Text(verbatim: "Returnable until \(OrderDates.day(deadline, in: locale))")
                         .textRole(.secondary)
                 }
@@ -104,17 +104,10 @@ struct OrderDetailPage: View {
         } message: {
             Text(verbatim: order.cancelNotice)
         }
-        .confirmationDialog(
-            Text(verbatim: "Return all items?"),
-            isPresented: $isConfirmingReturn,
-            titleVisibility: .visible
-        ) {
-            Button(String("Request Return")) {
-                order.requestReturn()
+        .navigationDestination(isPresented: $isReturning) {
+            ReturnsPage(state: .items) { pickup in
+                order.requestReturn(pickup: pickup)
             }
-            Button(String("Keep Items"), role: .cancel) {}
-        } message: {
-            Text(verbatim: order.returnNotice)
         }
         .sheet(isPresented: $isShowingHelp) {
             Self.help

@@ -103,8 +103,8 @@ goes through checkout to the order's outcome. They hold to an honest shop:
 - A payment is never shown as paid before the shop says so, and nothing on a pending payment asks people to pay
   twice.
 - An order's page follows it to the door: each stage, a delivery that failed and when it's tried again, and what
-  it cost, every fee a line. It can be cancelled until it ships and returned for a week after delivery, the last day
-  said; each asks first and says where the money goes.
+  it cost, every fee a line. It can be cancelled until it ships, which asks first and says where the money goes, and
+  returned for a week after delivery, the last day said, through the return's own steps.
 - The shop's search holds search by voice and by photo in its field; while the microphone isn't allowed, its button
   is dimmed and says why under the field. As people type, products whose names hold the words show with their photos,
   the matched part in bold and the aisle they're in, and opening one keeps the search among the recent ones.
@@ -113,7 +113,8 @@ goes through checkout to the order's outcome. They hold to an honest shop:
 - A return asks which items go back and why, then when a courier collects them. An item sold as final sale shows
   why it can't be returned; a change of mind costs a pickup fee, which the reason's menu says before it's chosen and
   the refund shows as a line of its own from the first step; nothing is chosen for a person; and once requested, the
-  return shows its outcome in the flow's place, so it can't be requested twice.
+  return shows its outcome in the flow's place, so it can't be requested twice. Opened from an order's page, it books
+  the order's pickup in the slot chosen, and Back to Order goes back to it.
 - A product's reviews open from its page, the most helpful first: each star level shows its share of the ratings and
   each topic how many reviews mention it, a star level chosen stays in the filters bar to remove on its own, filters
   that match nothing say so with a way back, and a review can be reported, giving a reason. Wherever the page asks

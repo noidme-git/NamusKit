@@ -76,21 +76,23 @@ struct OrderDetailPageTests {
         }
     }
 
-    @Test("Delivered items can be returned until the window closes, and a return books a pickup")
+    @Test("Delivered items can be returned until the window closes, and a return books the pickup chosen")
     func returns() throws {
         var order = PlacedOrder(.delivered, now: Self.now)
         #expect(order.canReturn)
         let deadline = try #require(order.returnDeadline)
         #expect(deadline > Self.now)
-        order.requestReturn()
+        let pickup = Date(timeIntervalSince1970: 1_796_095_800)
+        order.requestReturn(pickup: pickup)
         #expect(order.progress == .returnRequested)
+        #expect(order.arrival == .pickup(pickup), "the courier comes in the slot the return's steps chose")
         #expect(order.returnDeadline == nil)
         #expect(!order.canReturn, "a return asked for isn't asked for twice")
 
         var late = PlacedOrder(.delivered, now: Self.now)
         late.now = deadline
         #expect(!late.canReturn)
-        late.requestReturn()
+        late.requestReturn(pickup: pickup)
         #expect(late.progress == .delivered, "nothing is returned once the window has closed")
 
         for state in [OrderDetailState.placed, .shipped, .outForDelivery, .deliveryAttempted, .cancelled] {
@@ -98,13 +100,12 @@ struct OrderDetailPageTests {
         }
     }
 
-    /// The return's question said a refund followed, not where it went, as the cancel's question did.
-    @Test("Cancelling and returning each say first where the money goes back to: the way the order was paid for")
+    /// A return says where its refund goes on its own steps, ``ReturnsPage``'s review.
+    @Test("Cancelling says first where the money goes back to: the way the order was paid for")
     func refundNotices() {
         let order = PlacedOrder(.placed, now: Self.now)
         #expect(order.paidWith == "UPI account")
         #expect(order.cancelNotice == "What you paid goes back to your UPI account within five days.")
-        #expect(PlacedOrder(.delivered, now: Self.now).returnNotice.contains("refund goes back to your UPI account"))
     }
 
     @Test("The order cost what checkout charged: the items and delivery, each a line, adding up to the total")
