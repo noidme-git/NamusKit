@@ -123,7 +123,8 @@ goes through checkout to the order's outcome. They hold to an honest shop:
   its end warns as it nears.
 - The deals show each deal's phase from its real start, end and stock: the time to its start, with Notify Me, the
   time to its end, how many are really left, sold out or ended. Deal of the Day holds the biggest discounts, and a
-  second shelf what comes next, the soonest first; nothing counts down that can't be had.
+  second shelf what comes next, the soonest first; nothing counts down that can't be had. The page keeps its cards'
+  time, so a deal that starts loses its Notify Me and leaves the second shelf.
 - A store's page has who the store is on a card that folds away as a tab scrolls, with Follow, which turns to
   Following and counts its followers; its items on shelves of its best sellers and its newest, then every item in
   the template's columns; each aisle it sells in, with how many items, which opens that aisle's; and its reviews,

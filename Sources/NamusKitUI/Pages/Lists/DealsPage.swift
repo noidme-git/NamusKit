@@ -74,8 +74,6 @@ struct Deals: Equatable {
 
     /// Every deal, in the shop's order.
     let deals: [SampleDeal]
-    /// The moment the page opened, which the deals' phases are read at.
-    private let now: Date
     private var notified: Set<String> = []
 
     /// The aisle chosen: one with deals, or nil for All.
@@ -84,7 +82,6 @@ struct Deals: Equatable {
     /// The deals in `state`, at `now`: their starts, ends and stock are set from it, so their countdowns run to them in
     /// real time.
     init(_ state: DealsState, now: Date) {
-        self.now = now
         deals = DealListing.sale.enumerated().map { index, listing in
             let window = state.window(hours: listing.hours, now: now)
             return SampleDeal(
@@ -114,15 +111,21 @@ struct Deals: Equatable {
         Array(deals.sorted { $0.discount > $1.discount }.prefix(Self.featuredSize))
     }
 
-    /// The deals that come next, the soonest first: those still to start, by their start, before the sale; those
-    /// still to be had, by their end, while it runs; none once none can be had.
-    var next: Next {
-        let upcoming = deals.filter { $0.phase(at: now) == .upcoming }
+    /// When the page draws again: as it shows, then at each deal's start and end still to come, where a deal's card
+    /// changes phase, so Notify Me and what comes next move on with the cards.
+    var schedule: MomentsSchedule {
+        MomentsSchedule(moments: deals.flatMap { [$0.start, $0.end] })
+    }
+
+    /// The deals that come next at `date`, the soonest first: those still to start, by their start, before the sale;
+    /// those still to be had, by their end, while it runs; none once none can be had.
+    func next(at date: Date) -> Next {
+        let upcoming = deals.filter { $0.phase(at: date) == .upcoming }
         if !upcoming.isEmpty {
             let soonest = upcoming.sorted { $0.start < $1.start }
             return Next(title: "Starting Soon", deals: Array(soonest.prefix(Self.shelfSize)))
         }
-        let open = deals.filter { [.live, .almostGone].contains($0.phase(at: now)) }
+        let open = deals.filter { [.live, .almostGone].contains($0.phase(at: date)) }
         return Next(title: "Ending Soon", deals: Array(open.sorted { $0.end < $1.end }.prefix(Self.shelfSize)))
     }
 
@@ -208,42 +211,44 @@ extension DealsState {
 /// It fills the grid template with a ``TabStrip`` in its top bar, two ``Shelf``s of ``DealCard``s and the cards in the
 /// grid. Each card shows its deal's phase from the deal's real start, end and stock: the time to its start, the time
 /// to its end, how many are really left, that it sold out, or that it ended; it never invents urgency. Before a deal
-/// starts, its card offers Notify Me, a toggle in ``ChipToggleStyle``. A card opens the product's page. The page writes
-/// nothing of its own: the tab strip writes each tab chosen, the cards each opening and their phases, and Notify Me
-/// its taps.
+/// starts, its card offers Notify Me, a toggle in ``ChipToggleStyle``. The page draws again at each deal's start and
+/// end, its ``Deals/schedule``, so Notify Me and the second shelf keep the cards' time. A card opens the product's
+/// page. The page writes nothing of its own: the tab strip writes each tab chosen, the cards each opening and their
+/// phases, and Notify Me its taps.
 struct DealsPage: View {
     @State private var deals: Deals
     @State private var opened: String?
-    private let now: Date
 
     /// The deals in `state`, at `now`, the real moment by default, from which the deals' starts and ends are set. The
     /// state sets the page up once, as it opens; the shell draws a state it switches to afresh, with `.id(state)`.
     init(state: DealsState, now: Date = .now) {
-        self.now = now
         _deals = State(initialValue: Deals(state, now: now))
     }
 
     var body: some View {
-        GridTemplate {
-            ForEach(deals.picks) { deal in
-                cell(deal)
+        TimelineView(deals.schedule) { context in
+            let next = deals.next(at: context.date)
+            GridTemplate {
+                ForEach(deals.picks) { deal in
+                    cell(deal, at: context.date)
+                }
+            } filters: {
+                TabStrip(selection: $deals.tab, tabs: deals.tabs) { aisle in
+                    Text(verbatim: aisle?.name ?? "All")
+                }
+            } modules: {
+                Shelf(Text(verbatim: "Deal of the Day"), items: deals.featured) { deal in
+                    cell(deal, at: context.date)
+                }
+                Shelf(Text(verbatim: next.title), items: next.deals) { deal in
+                    cell(deal, at: context.date)
+                }
+            } header: {
+                CountText(deals.picks.count) { count in
+                    Text(verbatim: count == 1 ? "deal" : "deals")
+                }
+                .textRole(.secondary)
             }
-        } filters: {
-            TabStrip(selection: $deals.tab, tabs: deals.tabs) { aisle in
-                Text(verbatim: aisle?.name ?? "All")
-            }
-        } modules: {
-            Shelf(Text(verbatim: "Deal of the Day"), items: deals.featured) { deal in
-                cell(deal)
-            }
-            Shelf(Text(verbatim: deals.next.title), items: deals.next.deals) { deal in
-                cell(deal)
-            }
-        } header: {
-            CountText(deals.picks.count) { count in
-                Text(verbatim: count == 1 ? "deal" : "deals")
-            }
-            .textRole(.secondary)
         }
         .navigationTitle(Text(verbatim: "Deals"))
         .navigationDestination(item: $opened) { id in
@@ -251,11 +256,11 @@ struct DealsPage: View {
         }
     }
 
-    /// `deal`'s card, with Notify Me under it before it starts.
-    private func cell(_ deal: SampleDeal) -> some View {
+    /// `deal`'s card, with Notify Me under it while, at `date`, it's still to start.
+    private func cell(_ deal: SampleDeal, at date: Date) -> some View {
         VStack(alignment: .leading) {
             card(deal)
-            if deals.offersNotify(deal.id, at: now) {
+            if deals.offersNotify(deal.id, at: date) {
                 Toggle(isOn: $deals[isNotified: deal.id]) {
                     Label {
                         Text(verbatim: "Notify Me")
