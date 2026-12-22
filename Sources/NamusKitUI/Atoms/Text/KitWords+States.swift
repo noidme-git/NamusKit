@@ -131,16 +131,17 @@ extension KitWords {
         )
     }
 
-    /// "3 left": how many of something limited are left, in the form the language gives that number; below zero reads
-    /// as none.
+    /// "3 left": how many of something limited are left, in the form the language gives that number, such as how many
+    /// more photos fit under the slot that adds them; below zero reads as none.
     static func left(_ count: Int) -> LocalizedStringResource {
         LocalizedStringResource(
             "\(max(count, 0)) left",
             bundle: #bundle,
             comment: """
                 How many of something limited are left, such as 3 left: VoiceOver's value for a button under a card \
-                people swipe through, such as Highlight, that people can use a limited number of times; and the words \
-                beside an allowance, such as likes or contacts a person may view. The one form is for a single one.
+                people swipe through, such as Highlight, that people can use a limited number of times; the words \
+                beside an allowance, such as likes or contacts a person may view; and, under the slot that adds \
+                photos, how many more photos fit, such as 12 left. The one form is for a single one.
                 """
         )
     }
