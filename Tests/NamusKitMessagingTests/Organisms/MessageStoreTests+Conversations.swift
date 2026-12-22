@@ -48,7 +48,7 @@ extension MessageStoreTests {
             try await store.updateConversation(group.id) { $0.isRequest = true }
         }
         await #expect(throws: MessagingError.conversationNotFound) {
-            try await store.updateConversation(.group("missing")) { $0.isMuted = true }
+            try await store.updateConversation(.group("missing")) { $0.isArchived = true }
         }
         #expect(try await store.loadConversation(group.id) == group)
     }

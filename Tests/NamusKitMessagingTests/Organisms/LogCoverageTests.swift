@@ -57,7 +57,7 @@ extension LogCoverageTests {
         let messageToken = token(message.id)
         expectEntry(.info, category, "Opened a new history in memory")
         expectEntry(.debug, category, """
-            Saved conversation \(chatToken): muted false, archived false, a request false
+            Saved conversation \(chatToken): archived false, a request false
             """)
         expectEntry(.debug, category, "Loaded conversation \(chatToken): found true")
         expectEntry(.debug, category, "Listed 1 conversations, archived ones too true")
@@ -71,7 +71,7 @@ extension LogCoverageTests {
         expectEntry(.debug, category, "Loaded 1 messages of \(chatToken) from a date, 10 at most")
         expectEntry(.debug, category, "Asked for a page of no messages of \(chatToken)")
         expectEntry(.debug, category, "1 unread in \(chatToken)")
-        expectEntry(.debug, category, "1 unread in every conversation, muted ones too true")
+        expectEntry(.debug, category, "1 unread in every conversation")
         expectEntry(.debug, category, "Marked 1 messages of \(chatToken) read, through \(messageToken)")
         expectEntry(.debug, category, """
             Filed \(token(late.id)) after its conversation's latest, 5s behind its sender's time
@@ -85,13 +85,13 @@ extension LogCoverageTests {
         try await store.save(chat)
         try await store.updateConversation(chat.id) { conversation in
             conversation.title = "zebra"
-            conversation.isMuted = true
+            conversation.isArchived = true
         }
-        try await store.updateConversation(chat.id) { $0.isMuted = true }
+        try await store.updateConversation(chat.id) { $0.isArchived = true }
 
         let category = "messaging.store"
         expectEntry(.debug, category, """
-            Updated conversation \(token(chat.id)): muted true, archived false, a request false
+            Updated conversation \(token(chat.id)): archived true, a request false
             """)
         expectEntry(.debug, category, "The change left conversation \(token(chat.id)) as it was: nothing saved")
         expectNothingPersonal()
@@ -167,7 +167,7 @@ extension LogCoverageTests {
         await #expect(throws: MessagingError.conversationNotFound) { try await store.add(stray) }
         await #expect(throws: MessagingError.conversationNotFound) { try await store.save(stray) }
         await #expect(throws: MessagingError.conversationNotFound) {
-            try await store.updateConversation(elsewhere) { $0.isMuted = true }
+            try await store.updateConversation(elsewhere) { $0.isArchived = true }
         }
         await #expect(throws: MessagingError.messageNotFound) {
             try await store.loadMessages(in: chat.id, before: unknown, limit: 10)

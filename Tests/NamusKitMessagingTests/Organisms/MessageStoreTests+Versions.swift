@@ -23,8 +23,9 @@ extension MessageStoreTests {
         let history = try await store.loadMessages(in: chat.id, limit: 10)
         #expect(history.map(\.body.text) == ["first", "second", "tie"])
         #expect(history.allSatisfy { $0.historyDate == $0.sentDate && $0.receivedDate == $0.sentDate })
-        // A group's row lets go of the members it kept.
+        // A group's row lets go of the members it kept, and no row keeps a mute: the app's mute list owns those.
         #expect(try await store.storedParticipants(of: team.id) == Data())
+        #expect(try await store.conversationColumns() == Self.conversationColumns)
         #expect(try await store.loadConversation(team.id) == team)
         // What comes next is filed after them, and retention goes by arrival.
         let late = try #require(try await store.add(storedMessage("late", in: chat.id, author: ana.fingerprint)))
@@ -32,6 +33,15 @@ extension MessageStoreTests {
         #expect(try await store.removeMessages(before: at(30)) == 3)
         #expect(try await store.loadMessages(in: chat.id, limit: 10).map(\.body.text) == ["late"])
     }
+
+    @Test func aNewDatabaseKeepsNoMute() async throws {
+        let store = try MessageStore(location: .inMemory, now: now.closure)
+
+        #expect(try await store.conversationColumns() == Self.conversationColumns)
+    }
+
+    /// The columns of the conversations table, in order, from version 2 on.
+    private static let conversationColumns = ["id", "participants", "title", "is_archived", "is_request"]
 
     @Test func migratesVersion2() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: "messages-\(UUID().uuidString)")
@@ -63,7 +73,7 @@ extension MessageStoreTests {
         let database = try SQLiteDatabase<any Error>(path: url.path(percentEncoded: false)) { $0 }
         try database.execute(version1Tables + version2Step)
         try database.run(
-            "INSERT INTO conversations VALUES (?, ?, NULL, 0, 0, 0)",
+            "INSERT INTO conversations VALUES (?, ?, NULL, 0, 0)",
             [.text(chat.id.description), .blob(chat.person?.rawRepresentation ?? Data())]
         )
         try database.run(
@@ -88,6 +98,7 @@ extension MessageStoreTests {
         DROP INDEX messages_by_sent_date;
         CREATE INDEX messages_by_history ON messages (conversation_id, history_ms, seq);
         CREATE INDEX messages_by_arrival ON messages (received_ms);
+        ALTER TABLE conversations DROP COLUMN is_muted;
         """
 
     /// Writes a database as version 1 of the store wrote it: messages with no history or arrival dates, and a

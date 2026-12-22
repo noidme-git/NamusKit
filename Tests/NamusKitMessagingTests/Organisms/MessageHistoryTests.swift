@@ -104,16 +104,15 @@ struct MessageHistoryTests {
         #expect(try await store.unreadCount(in: chat.id) == 1)
     }
 
-    @Test func theTotalUnreadCountCanLeaveOutMutedConversations() async throws {
+    @Test func theTotalUnreadCountCountsEveryConversation() async throws {
         let (store, chat) = try await storeWithChat()
-        let muted = Conversation(with: ben, isMuted: true)
-        try await store.save(muted)
+        let other = Conversation(with: ben, isArchived: true)
+        try await store.save(other)
         try await store.add(storedMessage("1", in: chat.id, author: ana.fingerprint))
-        try await store.add(storedMessage("2", in: muted.id, author: ben.fingerprint))
-        try await store.add(storedMessage("3", in: muted.id, author: ben.fingerprint))
+        try await store.add(storedMessage("2", in: other.id, author: ben.fingerprint))
+        try await store.add(storedMessage("3", in: other.id, author: ben.fingerprint, isRead: true))
 
-        #expect(try await store.unreadCount() == 3)
-        #expect(try await store.unreadCount(includingMuted: false) == 1)
+        #expect(try await store.unreadCount() == 2)
     }
 
     @Test func markingReadThroughAMessageMarksThoseUpToItOnce() async throws {

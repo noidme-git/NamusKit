@@ -6,13 +6,10 @@ extension MessageStore {
     // MARK: Unread
 
     /// How many incoming messages haven't been read, not counting deleted ones: in one conversation, or in all of
-    /// them.
+    /// them. Muted conversations count too: an app that leaves them out of a badge asks its mute list which they are.
     ///
-    /// - Parameters:
-    ///   - conversationID: The conversation, or nil, the default, for every conversation.
-    ///   - includingMuted: Whether to count muted conversations when counting all of them, as an app badge may not;
-    ///     true by default.
-    public func unreadCount(in conversationID: Conversation.ID? = nil, includingMuted: Bool = true) throws -> Int {
+    /// - Parameter conversationID: The conversation, or nil, the default, for every conversation.
+    public func unreadCount(in conversationID: Conversation.ID? = nil) throws -> Int {
         let count: Int64? = try log.recordingFailure(to: "count unread messages") {
             if let conversationID {
                 try database.integer(
@@ -24,18 +21,14 @@ extension MessageStore {
                 )
             } else {
                 try database.integer(
-                    """
-                    SELECT count(*) FROM messages m JOIN conversations c ON c.id = m.conversation_id
-                    WHERE m.is_outgoing = 0 AND m.is_read = 0 AND m.is_deleted = 0 AND (? OR c.is_muted = 0)
-                    """,
-                    [.integer(includingMuted ? 1 : 0)]
+                    "SELECT count(*) FROM messages WHERE is_outgoing = 0 AND is_read = 0 AND is_deleted = 0"
                 )
             }
         }
         if let conversationID {
             log.debug("\(count ?? 0) unread in \(redacted: conversationID)")
         } else {
-            log.debug("\(count ?? 0) unread in every conversation, muted ones too \(includingMuted)")
+            log.debug("\(count ?? 0) unread in every conversation")
         }
         return Int(count ?? 0)
     }

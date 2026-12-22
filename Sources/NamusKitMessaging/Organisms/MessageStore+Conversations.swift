@@ -5,7 +5,8 @@ import NamusKitIdentity
 extension MessageStore {
     // MARK: Conversations
 
-    /// Adds a conversation, or saves changes to one the store holds, such as its title or flags.
+    /// Adds a conversation, or saves changes to one the store holds, such as its title or flags. Whether the person
+    /// muted it is the app's mute list's to keep, not the store's.
     ///
     /// It replaces all the conversation holds. To change one flag or the title of a conversation that may change
     /// elsewhere meanwhile, use ``updateConversation(_:_:)``, so as not to undo another change.
@@ -18,8 +19,8 @@ extension MessageStore {
             try write(conversation)
         }
         log.debug("""
-            Saved conversation \(redacted: conversation.id): muted \(conversation.isMuted), archived \
-            \(conversation.isArchived), a request \(conversation.isRequest)
+            Saved conversation \(redacted: conversation.id): archived \(conversation.isArchived), a request \
+            \(conversation.isRequest)
             """)
         publish([.conversationSaved(conversation)])
     }
@@ -87,8 +88,7 @@ extension MessageStore {
             return value
         }
         log.debug("""
-            Updated conversation \(redacted: id): muted \(updated.isMuted), archived \(updated.isArchived), a \
-            request \(updated.isRequest)
+            Updated conversation \(redacted: id): archived \(updated.isArchived), a request \(updated.isRequest)
             """)
         publish([.conversationSaved(updated)])
         return value
@@ -189,9 +189,9 @@ extension MessageStore {
     private func write(_ conversation: Conversation) throws {
         try database.run(
             """
-            INSERT INTO conversations (\(Rows.conversationColumns)) VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO conversations (\(Rows.conversationColumns)) VALUES (?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET participants = excluded.participants, title = excluded.title,
-                is_muted = excluded.is_muted, is_archived = excluded.is_archived, is_request = excluded.is_request
+                is_archived = excluded.is_archived, is_request = excluded.is_request
             """,
             Rows.values(of: conversation)
         )

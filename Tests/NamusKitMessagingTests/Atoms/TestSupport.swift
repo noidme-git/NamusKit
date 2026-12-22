@@ -210,6 +210,11 @@ extension MessageStore {
         try database.integer("SELECT count(*) FROM removed_messages")
     }
 
+    /// The names of the conversations table's columns, in order.
+    func conversationColumns() throws -> [String] {
+        try database.query("SELECT name FROM pragma_table_info('conversations') ORDER BY cid", []) { $0.text(0) ?? "" }
+    }
+
     /// What the row of the conversation with `id` holds in its `participants` column.
     func storedParticipants(of id: Conversation.ID) throws -> Data? {
         try database.query("SELECT participants FROM conversations WHERE id = ?1", [.text(id.description)]) {

@@ -8,7 +8,8 @@ import NamusKitIdentity
 /// per person: every message to or from them lands in it, whichever transport carried it. A ``Messenger`` that files
 /// by subject keeps a thread with them for each ``Subject`` too, keyed by both. A group's conversation is keyed by the
 /// group's own identifier, which the app or a groups kit gives it, and its members come from the ``GroupMembership``
-/// the ``Messenger`` reads, never from the conversation.
+/// the ``Messenger`` reads, never from the conversation. Whether the person muted it is kept by the app's mute list,
+/// keyed by the conversation's ``ID``, not here.
 ///
 /// ```swift
 /// let chat = Conversation(with: contact)                  // one person
@@ -113,9 +114,6 @@ public struct Conversation: Sendable, Hashable, Identifiable {
     /// A name to show for the conversation, or nil to show the person's or the members' names.
     public var title: String?
 
-    /// Whether the person muted the conversation, so new messages don't alert them.
-    public var isMuted: Bool
-
     /// Whether the person archived the conversation, to keep it out of their main list.
     public var isArchived: Bool
 
@@ -137,21 +135,18 @@ public struct Conversation: Sendable, Hashable, Identifiable {
     ///   - person: The person's public identity.
     ///   - subject: What the thread is about, or nil, the default, for the conversation with them.
     ///   - title: A name to show, or nil for the person's.
-    ///   - isMuted: Whether new messages don't alert; false by default.
     ///   - isArchived: Whether it's kept out of the main list; false by default.
     ///   - isRequest: Whether it's a request the person hasn't accepted; false by default.
     public init(
         with person: PublicIdentity,
         about subject: Subject? = nil,
         title: String? = nil,
-        isMuted: Bool = false,
         isArchived: Bool = false,
         isRequest: Bool = false
     ) {
         id = subject.map { .about($0, with: person.fingerprint) } ?? .direct(person.fingerprint)
         self.person = person
         self.title = title
-        self.isMuted = isMuted
         self.isArchived = isArchived
         self.isRequest = isRequest
     }
@@ -161,13 +156,11 @@ public struct Conversation: Sendable, Hashable, Identifiable {
     /// - Parameters:
     ///   - group: The group's identifier: not empty, and at most 128 bytes of UTF-8.
     ///   - title: The group's name, or nil.
-    ///   - isMuted: Whether new messages don't alert; false by default.
     ///   - isArchived: Whether it's kept out of the main list; false by default.
-    public init(group: String, title: String? = nil, isMuted: Bool = false, isArchived: Bool = false) {
+    public init(group: String, title: String? = nil, isArchived: Bool = false) {
         id = .group(group)
         person = nil
         self.title = title
-        self.isMuted = isMuted
         self.isArchived = isArchived
         isRequest = false
     }

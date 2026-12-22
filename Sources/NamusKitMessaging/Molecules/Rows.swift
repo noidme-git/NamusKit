@@ -41,13 +41,12 @@ enum Schema {
     /// A message is unique by its conversation, its author and its ID, and its `part` holds its part's records, or
     /// NULL for none. `removed_messages` remembers messages removed lately, and `retention` the cutoff of each
     /// retention setting ("" for every conversation), so copies that arrive again stay out. A group's conversation
-    /// keeps no members: its `participants` are empty.
+    /// keeps no members: its `participants` are empty. No conversation keeps a mute: the app's mute list owns those.
     private static let tables = """
         CREATE TABLE conversations (
             id TEXT PRIMARY KEY NOT NULL,
             participants BLOB NOT NULL,
             title TEXT,
-            is_muted INTEGER NOT NULL,
             is_archived INTEGER NOT NULL,
             is_request INTEGER NOT NULL
         );
@@ -96,7 +95,8 @@ enum Schema {
     /// along, so ``tables`` and the last step always agree.
     private static let steps = [
         // Version 2: a message is filed by its history date and kept by its arrival, which for a message stored before
-        // both were known are its sent date. A group's members come from the messenger's membership.
+        // both were known are its sent date. A group's members come from the messenger's membership, and a
+        // conversation's mute from the app's mute list.
         """
         ALTER TABLE messages ADD COLUMN history_ms INTEGER NOT NULL DEFAULT 0;
         ALTER TABLE messages ADD COLUMN received_ms INTEGER NOT NULL DEFAULT 0;
@@ -106,6 +106,7 @@ enum Schema {
         CREATE INDEX messages_by_history ON messages (conversation_id, history_ms, seq);
         CREATE INDEX messages_by_arrival ON messages (received_ms);
         UPDATE conversations SET participants = x'' WHERE id LIKE 'group:%';
+        ALTER TABLE conversations DROP COLUMN is_muted;
         """,
         // Version 3: a message may carry a part, which none stored before did.
         """
@@ -118,8 +119,8 @@ enum Schema {
 enum Rows {
     // MARK: Conversations
 
-    static let conversationColumns = "id, participants, title, is_muted, is_archived, is_request"
-    static let conversationColumnCount: Int32 = 6
+    static let conversationColumns = "id, participants, title, is_archived, is_request"
+    static let conversationColumnCount: Int32 = 5
 
     /// A conversation's row. Its `participants` column holds the person of a conversation with one person, about a
     /// subject or not, and nothing for a group's, whose members come from the messenger's membership.
@@ -128,7 +129,6 @@ enum Rows {
             .text(conversation.id.description),
             .blob(conversation.person?.rawRepresentation ?? Data()),
             conversation.title.map { .text($0) } ?? .null,
-            .integer(conversation.isMuted ? 1 : 0),
             .integer(conversation.isArchived ? 1 : 0),
             .integer(conversation.isRequest ? 1 : 0)
         ]
@@ -144,13 +144,12 @@ enum Rows {
             guard let bytes = cursor.blob(1), let person = try? PublicIdentity(rawRepresentation: bytes),
                   person.fingerprint == fingerprint
             else { throw corrupt }
-            conversation = Conversation(with: person, about: id.subject, isRequest: cursor.integer(5) != 0)
+            conversation = Conversation(with: person, about: id.subject, isRequest: cursor.integer(4) != 0)
         case .group(let group):
             conversation = Conversation(group: group)
         }
         conversation.title = cursor.text(2)
-        conversation.isMuted = cursor.integer(3) != 0
-        conversation.isArchived = cursor.integer(4) != 0
+        conversation.isArchived = cursor.integer(3) != 0
         return conversation
     }
 

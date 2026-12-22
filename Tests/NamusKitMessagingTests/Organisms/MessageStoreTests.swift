@@ -24,7 +24,7 @@ struct MessageStoreTests {
 
     @Test func aConversationReadsBackWithEverythingItHolds() async throws {
         let store = try MessageStore(location: .inMemory, now: now.closure)
-        let group = Conversation(group: "team", title: "Team", isMuted: true, isArchived: true)
+        let group = Conversation(group: "team", title: "Team", isArchived: true)
 
         try await store.save(group)
 
@@ -36,7 +36,7 @@ struct MessageStoreTests {
         let (store, chat) = try await storeWithChat()
         var changed = chat
         changed.title = "Ana"
-        changed.isMuted = true
+        changed.isArchived = true
 
         try await store.save(changed)
 

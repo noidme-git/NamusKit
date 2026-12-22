@@ -18,7 +18,7 @@ struct ConversationTests {
     @Test func twoConversationsWithOnePersonHaveOneID() {
         let person = Identity().publicIdentity
 
-        #expect(Conversation(with: person, title: "Ana").id == Conversation(with: person, isMuted: true).id)
+        #expect(Conversation(with: person, title: "Ana").id == Conversation(with: person, isArchived: true).id)
     }
 
     @Test(arguments: [
