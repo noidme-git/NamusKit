@@ -33,7 +33,7 @@ Then add the kits you need to your target, for example `NamusKitUI` and `NamusKi
 ## The kits
 
 The first wave: NamusKitCore, NamusKitWire, NamusKitIdentity, NamusKitAPI, NamusKitAI and NamusKitUI.
-The full map of 36 kits, their layers and the rules they follow are in [docs/KITS.md](docs/KITS.md).
+The full map of the kits, their layers and the rules they follow are in [docs/KITS.md](docs/KITS.md).
 
 Kits ready on `main`:
 
@@ -276,11 +276,14 @@ Kits ready on `main`:
   Its tests count the work the example apps take (the nodes and rows drawn, each formula's steps, the definitions'
   nesting and lengths, the longest run) and hold it to a committed table that changes only when a run sets
   `NAMUSKIT_UPDATE_BASELINE=1`; each limit the table measures cites its numbers.
-- **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: a manual
-  clock that moves only when the test moves it and an immediate clock that records each sleep, secret and file stores
-  that fail the operations a test picks, a stub HTTP server inside the process that records requests and gives a
-  route for the API kit's client, identities and keys from a seed, a seeded random number generator, and sample text
-  that breaks code assuming one byte per character.
+- **NamusKitCoreTesting** (Scaffold, for test targets only): test doubles for Core's seams, built with Core alone so
+  that a kit's tests need nothing above it: a manual clock that moves only when the test moves it and tells when code
+  has started waiting, an immediate clock that records each sleep, secret and file stores that fail the operations a
+  test picks, a wait until a condition holds that only the suite's time limit bounds, a seeded random number
+  generator, and sample text that breaks code assuming one byte per character.
+- **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: everything in
+  NamusKitCoreTesting, which it re-exports, a stub HTTP server inside the process that records requests and gives a
+  route for the API kit's client, and identities and keys from a seed.
 
 ## Contributing
 
