@@ -4,14 +4,6 @@ import Foundation
 // How Core Location's values map to the kit's: the authorization, a location, a monitor's event and record, and the
 // flags the system sets on its updates and events.
 
-/// The permission as Core Location reports it.
-struct SystemAuthorization: Sendable, Equatable {
-    /// Whether, and when, the app may have the location.
-    var status: CLAuthorizationStatus
-    /// Whether Precise Location is on for the app.
-    var accuracy: CLAccuracyAuthorization
-}
-
 extension LocationAuthorization {
     /// The permission Core Location's `authorization` stands for.
     init(_ authorization: SystemAuthorization, servicesEnabled: Bool) {

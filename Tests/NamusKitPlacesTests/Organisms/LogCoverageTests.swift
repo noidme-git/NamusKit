@@ -9,10 +9,9 @@ import Testing
 /// coordinate, no geohash, and geofence identifiers only redacted.
 ///
 /// The tests drive the locator, the share (LogCoverageTests+Sharing.swift) and the geofence monitor
-/// (LogCoverageTests+Geofences.swift) over the scripted source, so they sit with the organisms. Of
-/// ``SystemLocationSource``, the lines about what the system says on its updates and region events are driven through
-/// the flags they're logged from; the rest need Core Location's prompt, live updates and monitor, which a test process
-/// doesn't have, so they're left to the app.
+/// (LogCoverageTests+Geofences.swift) over the scripted source, so they sit with the organisms.
+/// ``SystemLocationSource`` is driven over a scripted Core Location (LogCoverageTests+System.swift), and the lines
+/// about what the system says on its updates and region events through the flags they're logged from.
 @Suite(.timeLimit(.minutes(1)))
 struct LogCoverageTests {
     let sink = InMemoryLogSink()
@@ -162,8 +161,7 @@ struct LogCoverageTests {
 
 /// Which of the kit's public types log, under which category, and why the others don't.
 enum LogCoverage {
-    /// The public types that log, and the category each writes under. ``SystemLocationSource`` needs Core Location,
-    /// so it isn't driven here.
+    /// The public types that log, and the category each writes under.
     static let categories: [String: String] = [
         "Locator": "places",
         "LocationShare": "places.sharing",

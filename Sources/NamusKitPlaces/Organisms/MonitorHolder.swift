@@ -1,49 +1,22 @@
-import CoreLocation
 import Foundation
 import NamusKitCore
 import Synchronization
 
-/// Keeps a Core Location manager on the main actor, where it reports the permission.
-@MainActor
-final class AuthorizationObserver: NSObject, CLLocationManagerDelegate {
-    private let manager = CLLocationManager()
-    private let onChange: @Sendable (SystemAuthorization) -> Void
-
-    init(onChange: @escaping @Sendable (SystemAuthorization) -> Void) {
-        self.onChange = onChange
-        super.init()
-        manager.delegate = self
-    }
-
-    var authorization: SystemAuthorization {
-        SystemAuthorization(status: manager.authorizationStatus, accuracy: manager.accuracyAuthorization)
-    }
-
-    func request(_ scope: LocationAuthorization.Scope) {
-        switch scope {
-        case .whileInUse: manager.requestWhenInUseAuthorization()
-        case .always: manager.requestAlwaysAuthorization()
-        }
-    }
-
-    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        onChange(SystemAuthorization(status: manager.authorizationStatus, accuracy: manager.accuracyAuthorization))
-    }
-}
-
-/// Makes the source's Core Location monitor once, and passes on its events.
+/// Makes a source's region monitor once, however many ask for it at once, and passes on its events.
 final class MonitorHolder: Sendable {
     private struct State {
-        var making: Task<CLMonitor, Never>?
+        var making: Task<any RegionMonitor, Never>?
         var listening: Task<Void, Never>?
         var onUpdate: (@Sendable (RegionUpdate) -> Void)?
     }
 
+    private let system: any LocationSystem
     private let name: String
     private let log: Log
     private let state = Mutex(State())
 
-    init(name: String, log: Log) {
+    init(system: any LocationSystem, name: String, log: Log) {
+        self.system = system
         self.name = name
         self.log = log
     }
@@ -61,13 +34,14 @@ final class MonitorHolder: Sendable {
     }
 
     /// The monitor, made the first time it's needed, with a task passing on its events.
-    func monitor() async -> CLMonitor {
-        let (making, isNew) = state.withLock { state -> (Task<CLMonitor, Never>, Bool) in
+    func monitor() async -> any RegionMonitor {
+        let (making, isNew) = state.withLock { state -> (Task<any RegionMonitor, Never>, Bool) in
             if let making = state.making {
                 return (making, false)
             }
+            let system = system
             let name = name
-            let making = Task { await CLMonitor(name) }
+            let making = Task { await system.makeMonitor(named: name) }
             state.making = making
             return (making, true)
         }
@@ -78,13 +52,13 @@ final class MonitorHolder: Sendable {
         return monitor
     }
 
-    private func listen(to monitor: CLMonitor) {
+    private func listen(to monitor: any RegionMonitor) {
         let log = log
         let task = Task { [weak self] in
             do {
-                for try await event in await monitor.events {
-                    Self.note(SystemDiagnostics(event), for: event.identifier, in: log)
-                    self?.onUpdate?(RegionUpdate(event))
+                for try await event in await monitor.events() {
+                    Self.note(event.diagnostics, for: event.update.identifier, in: log)
+                    self?.onUpdate?(event.update)
                 }
             } catch {
                 log.error("The system's region events failed: \(error)")
