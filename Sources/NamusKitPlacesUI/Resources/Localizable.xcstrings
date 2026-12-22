@@ -1,282 +1,696 @@
 {
-  "sourceLanguage": "en",
-  "strings": {
-    "%@ left": {
-      "comment": "How long a live location share has left, rounded up to a minute. The argument is the time: 45 min.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ left"
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ left" : {
+      "comment" : "How long a live location share has left, rounded up to a minute. The argument is the time: 45 min.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ left"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ बाकी"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ மீதம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ మిగిలి ఉంది"
           }
         }
       }
     },
-    "District": {
-      "comment": "A location precision: to a district of a town, about 5 km.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "District"
+    "District" : {
+      "comment" : "A location precision: to a district of a town, about 5 km.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "District"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "इलाका"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வட்டாரம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రాంతం"
           }
         }
       }
     },
-    "East": {
-      "comment": "The nearby channel for the area east of the person's.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "East"
+    "East" : {
+      "comment" : "The nearby channel for the area east of the person's.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "East"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पूर्व"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கிழக்கு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "తూర్పు"
           }
         }
       }
     },
-    "Exact": {
-      "comment": "A location precision: the device's own measure.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Exact"
+    "Exact" : {
+      "comment" : "A location precision: the device's own measure.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exact"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सटीक"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "துல்லியமானது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఖచ్చితమైనది"
           }
         }
       }
     },
-    "Here": {
-      "comment": "The nearby channel for the area the person is in.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Here"
+    "Here" : {
+      "comment" : "The nearby channel for the area the person is in.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Here"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "यहाँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இங்கே"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఇక్కడ"
           }
         }
       }
     },
-    "Live location ended": {
-      "comment": "A live location share whose time ran out.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live location ended"
+    "Live location ended" : {
+      "comment" : "A live location share whose time ran out.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live location ended"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "लाइव लोकेशन बंद हो गई"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நேரலை இருப்பிடம் முடிந்தது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "లైవ్ లొకేషన్ ముగిసింది"
           }
         }
       }
     },
-    "Neighbourhood": {
-      "comment": "A location precision: to a neighbourhood, about 1 km.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neighbourhood"
+    "Neighbourhood" : {
+      "comment" : "A location precision: to a neighbourhood, about 1 km.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neighbourhood"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आस-पड़ोस"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அக்கம்பக்கம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పరిసరాలు"
           }
         }
       }
     },
-    "North": {
-      "comment": "The nearby channel for the area north of the person's.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "North"
+    "North" : {
+      "comment" : "The nearby channel for the area north of the person's.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "North"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "उत्तर"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வடக்கு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఉత్తరం"
           }
         }
       }
     },
-    "North-east": {
-      "comment": "The nearby channel for the area north-east of the person's.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "North-east"
+    "North-east" : {
+      "comment" : "The nearby channel for the area north-east of the person's.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "North-east"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "उत्तर-पूर्व"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வடகிழக்கு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈశాన్యం"
           }
         }
       }
     },
-    "North-west": {
-      "comment": "The nearby channel for the area north-west of the person's.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "North-west"
+    "North-west" : {
+      "comment" : "The nearby channel for the area north-west of the person's.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "North-west"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "उत्तर-पश्चिम"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வடமேற்கு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వాయువ్యం"
           }
         }
       }
     },
-    "Sharing live location": {
-      "comment": "A live location share that's on.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sharing live location"
+    "Sharing live location" : {
+      "comment" : "A live location share that's on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sharing live location"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "लाइव लोकेशन शेयर हो रही है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நேரலை இருப்பிடம் பகிரப்படுகிறது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "లైవ్ లొకేషన్ షేర్ అవుతోంది"
           }
         }
       }
     },
-    "Sharing stopped: it couldn't carry on": {
-      "comment": "A live location share that ended because it couldn't go on, after more time or a restart.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sharing stopped: it couldn't carry on"
+    "Sharing stopped: it couldn't carry on" : {
+      "comment" : "A live location share that ended because it couldn't go on, after more time or a restart.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sharing stopped: it couldn't carry on"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "शेयर करना रुक गया: यह जारी नहीं रह सका"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பகிர்வு நின்றுவிட்டது: தொடர முடியவில்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "షేర్ చేయడం ఆగిపోయింది: కొనసాగించలేకపోయింది"
           }
         }
       }
     },
-    "South": {
-      "comment": "The nearby channel for the area south of the person's.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "South"
+    "South" : {
+      "comment" : "The nearby channel for the area south of the person's.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "South"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "दक्षिण"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தெற்கு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "దక్షిణం"
           }
         }
       }
     },
-    "South-east": {
-      "comment": "The nearby channel for the area south-east of the person's.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "South-east"
+    "South-east" : {
+      "comment" : "The nearby channel for the area south-east of the person's.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "South-east"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "दक्षिण-पूर्व"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தென்கிழக்கு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఆగ్నేయం"
           }
         }
       }
     },
-    "South-west": {
-      "comment": "The nearby channel for the area south-west of the person's.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "South-west"
+    "South-west" : {
+      "comment" : "The nearby channel for the area south-west of the person's.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "South-west"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "दक्षिण-पश्चिम"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தென்மேற்கு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నైరుతి"
           }
         }
       }
     },
-    "Starting live location…": {
-      "comment": "A live location share waiting for its first location.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Starting live location…"
+    "Starting live location…" : {
+      "comment" : "A live location share waiting for its first location.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starting live location…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "लाइव लोकेशन शुरू हो रही है…"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நேரலை இருப்பிடம் தொடங்குகிறது…"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "లైవ్ లొకేషన్ ప్రారంభమవుతోంది…"
           }
         }
       }
     },
-    "Stopped to save battery": {
-      "comment": "A live location share the app stopped as Low Power Mode came on.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stopped to save battery"
+    "Stopped to save battery" : {
+      "comment" : "A live location share the app stopped as Low Power Mode came on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped to save battery"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "बैटरी बचाने के लिए रोका गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பேட்டரியைச் சேமிக்க நிறுத்தப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "బ్యాటరీని ఆదా చేయడానికి ఆపివేయబడింది"
           }
         }
       }
     },
-    "Stopped: location access is off": {
-      "comment": "A live location share that ended because the person turned location access off.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stopped: location access is off"
+    "Stopped: location access is off" : {
+      "comment" : "A live location share that ended because the person turned location access off.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped: location access is off"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "रुक गया: लोकेशन एक्सेस बंद है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நிறுத்தப்பட்டது: இருப்பிட அணுகல் முடக்கப்பட்டுள்ளது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఆగిపోయింది: లొకేషన్ యాక్సెస్ ఆఫ్ చేయబడింది"
           }
         }
       }
     },
-    "Stopped: your location isn't available": {
-      "comment": "A live location share that ended because the device stopped giving locations.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stopped: your location isn't available"
+    "Stopped: your location isn't available" : {
+      "comment" : "A live location share that ended because the device stopped giving locations.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped: your location isn't available"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "रुक गया: आपकी लोकेशन उपलब्ध नहीं है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நிறுத்தப்பட்டது: உங்கள் இருப்பிடம் கிடைக்கவில்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఆగిపోయింది: మీ లొకేషన్ అందుబాటులో లేదు"
           }
         }
       }
     },
-    "West": {
-      "comment": "The nearby channel for the area west of the person's.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "West"
+    "West" : {
+      "comment" : "The nearby channel for the area west of the person's.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "West"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पश्चिम"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மேற்கு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పడమర"
           }
         }
       }
     },
-    "Within about %@": {
-      "comment": "Under a coarse precision: how wide the area it narrows the person down to is. The argument is 1 km.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Within about %@"
+    "Within about %@" : {
+      "comment" : "Under a coarse precision: how wide the area it narrows the person down to is. The argument is 1 km.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Within about %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "लगभग %@ के भीतर"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சுமார் %@-க்குள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సుమారు %@ లోపల"
           }
         }
       }
     },
-    "You stopped sharing": {
-      "comment": "A live location share the person stopped.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You stopped sharing"
+    "You stopped sharing" : {
+      "comment" : "A live location share the person stopped.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You stopped sharing"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आपने शेयर करना बंद किया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நீங்கள் பகிர்வதை நிறுத்தினீர்கள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మీరు షేర్ చేయడం ఆపారు"
           }
         }
       }
     },
-    "Your exact location": {
-      "comment": "Under the Exact precision: the location goes as the device measured it.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your exact location"
+    "Your exact location" : {
+      "comment" : "Under the Exact precision: the location goes as the device measured it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your exact location"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आपकी सटीक लोकेशन"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "உங்கள் துல்லியமான இருப்பிடம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మీ ఖచ్చితమైన లొకేషన్"
           }
         }
       }
     }
   },
-  "version": "1.0"
+  "version" : "1.0"
 }
