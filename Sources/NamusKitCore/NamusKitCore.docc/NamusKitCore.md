@@ -1,7 +1,7 @@
 # ``NamusKitCore``
 
 The base every kit builds on: logging, secrets, settings, files, a registry kits add themselves to, a data wipe,
-diagnostics, and a stopwatch on an injected clock.
+diagnostics, a stopwatch on an injected clock, and the identifier kits know a person by.
 
 ## Overview
 
@@ -31,6 +31,8 @@ app's defaults or the disk.
   on that clock: the caller stops waiting when the limit passes or its task is cancelled, and tells the two apart,
   without waiting for work that ignores its cancellation. ``Backoff`` says how long to wait before trying something
   again: waits that grow up to a longest one, each made partly random from a number the caller passes.
+- **People.** ``PersonID`` is a person by the app's own identifier for them, which kits compare and hand back to the
+  app for a name or a photo. A kit never shows one, and a log writes it only with `redacted:`.
 
 ## Getting started
 
@@ -177,6 +179,10 @@ let log = Log(category: "test", sink: sink, minimumLevel: .debug, now: { start }
 - ``SettingActionRole``
 - ``SettingsSection``
 - ``SettingsReader``
+
+### People
+
+- ``PersonID``
 
 ### Errors
 
