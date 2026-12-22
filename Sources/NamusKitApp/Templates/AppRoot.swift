@@ -19,37 +19,60 @@ import SwiftUI
 /// content as it is. Both screens are NamusKitUI's own parts (``RingProgressViewStyle``, `EmptyState` and the primary
 /// button style) on the theme's background, in the kit's words.
 ///
+/// Give the root the app's mark and the start-up screen shows it above the ring, in a square as wide as the ring, on
+/// the theme's accent fill with the colour that reads on it, at the theme's large corners. The mark is decoration:
+/// VoiceOver skips it and hears the ring and its words, which stay the kit's. Pass art that fits the room it's given,
+/// such as a template image, resizable and scaled to fit, or a symbol; the failure screen and the content don't show
+/// it.
+///
+/// ```swift
+/// AppRoot(model: model, theme: .solid) {
+///     ShopTabs()
+/// } brand: {
+///     Image("Mark").resizable().scaledToFit()
+/// }
+/// ```
+///
 /// Below it, views read the model with `@Environment(AppModel.self)`, the app's clock with `@Environment(\.stopwatch)`,
 /// and NamusKitUI's views find the theme and the app model's log. Use one root per scene, all with the same model: the
 /// model works out the app's activity from all of them.
 ///
 /// The root writes to the log under "app.root": at notice which screen shows, at info when people try again.
-public struct AppRoot<Content: View>: View {
+public struct AppRoot<Content: View, Brand: View>: View {
     private let model: AppModel
     private let theme: Theme
     private let role: SceneRole
     private let content: Content
+    private let brand: Brand?
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var sceneID = UUID()
 
-    /// Creates the root of a scene.
+    /// Creates the root of a scene whose start-up screen shows the app's mark above the ring.
     ///
     /// - Parameters:
     ///   - model: The app's model, the same for every scene.
     ///   - theme: The theme the scene wears. NamusKitUI's glass theme by default.
     ///   - role: What the scene is for. The main window by default.
     ///   - content: What the scene shows once the app runs.
+    ///   - brand: The app's mark, drawn on the theme's accent fill while the app starts; decoration, which VoiceOver
+    ///     skips.
     public init(
         model: AppModel,
         theme: Theme = .glass,
         role: SceneRole = .main,
-        @ViewBuilder content: () -> Content
+        @ViewBuilder content: () -> Content,
+        @ViewBuilder brand: () -> Brand
     ) {
+        self.init(model: model, theme: theme, role: role, content: content(), brand: brand())
+    }
+
+    private init(model: AppModel, theme: Theme, role: SceneRole, content: Content, brand: Brand?) {
         self.model = model
         self.theme = theme
         self.role = role
-        self.content = content()
+        self.content = content
+        self.brand = brand
     }
 
     /// The scene: progress, a failure or the content, with the theme, log and model installed.
@@ -58,7 +81,7 @@ public struct AppRoot<Content: View>: View {
         Group {
             switch screen {
             case .progress:
-                StartupProgressScreen(progress: model.progress)
+                StartupProgressScreen(progress: model.progress, brand: brand)
             case .failure(let canRetry):
                 StartupFailureScreen(canRetry: canRetry, retry: retry)
             case .content:
@@ -89,6 +112,24 @@ public struct AppRoot<Content: View>: View {
     private func retry() {
         RootEvents(log: model.appLog).retried()
         Task { await model.start() }
+    }
+}
+
+extension AppRoot where Brand == EmptyView {
+    /// Creates the root of a scene, its start-up screen the ring alone.
+    ///
+    /// - Parameters:
+    ///   - model: The app's model, the same for every scene.
+    ///   - theme: The theme the scene wears. NamusKitUI's glass theme by default.
+    ///   - role: What the scene is for. The main window by default.
+    ///   - content: What the scene shows once the app runs.
+    public init(
+        model: AppModel,
+        theme: Theme = .glass,
+        role: SceneRole = .main,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(model: model, theme: theme, role: role, content: content(), brand: nil)
     }
 }
 
@@ -166,18 +207,56 @@ struct RootEvents {
     }
 }
 
-/// The progress ring the root shows while the app starts, on the theme's background.
-private struct StartupProgressScreen: View {
+/// The progress ring the root shows while the app starts, under the app's mark where it gives one, on the theme's
+/// background.
+private struct StartupProgressScreen<Brand: View>: View {
     let progress: StartupProgress
+    let brand: Brand?
+
+    @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        ProgressView(value: progress.fractionCompleted) {
-            Text(RootStrings.starting)
+        VStack(spacing: theme.spacing.xLarge) {
+            if let brand {
+                StartupBrand(mark: brand)
+            }
+            ProgressView(value: progress.fractionCompleted) {
+                Text(RootStrings.starting)
+            }
+            .progressViewStyle(.ring)
+            .controlSize(RootLook.ringSize)
         }
-        .progressViewStyle(.ring)
-        .controlSize(.large)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .surface(.background, in: Rectangle())
+    }
+}
+
+/// The app's mark on the start-up screen: in a square as wide as the ring under it, inset by the theme's spacing, on
+/// the accent fill with the colour that reads on it, at the theme's large corners. Decoration, which VoiceOver skips.
+private struct StartupBrand<Mark: View>: View {
+    let mark: Mark
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        let side = RootLook.brandSide(theme.sizes)
+        mark
+            .foregroundStyle(theme.palette.accent.onFill)
+            .padding(theme.spacing.medium)
+            .frame(width: side, height: side)
+            .background(theme.palette.accent.fill, in: .rect(cornerRadius: theme.corners.large))
+            .accessibilityHidden(true)
+    }
+}
+
+/// The start-up screen's rules: the size of its ring, and of the app's mark above it.
+enum RootLook {
+    /// The control size the progress ring is drawn at.
+    static let ringSize = ControlSize.large
+
+    /// The side of the square the app's mark sits in, in `sizes`: the ring's diameter, so the two line up.
+    static func brandSide(_ sizes: Theme.Sizes) -> CGFloat {
+        sizes.ringDiameter(ringSize)
     }
 }
 

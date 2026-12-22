@@ -5,8 +5,8 @@ import SwiftUI
 import Testing
 @testable import NamusKitApp
 
-/// The root shows progress while the app starts, the content once it runs, and a failure screen when it can't be
-/// used, writing which under "app.root".
+/// The root shows progress while the app starts, under the app's mark where it gives one, the content once it runs,
+/// and a failure screen when it can't be used, writing which under "app.root".
 @MainActor
 struct AppRootTests {
     @Test("Each phase shows its screen; a blocking failure shows the failure screen with a way to try again")
@@ -79,10 +79,25 @@ struct AppRootTests {
         ])
     }
 
-    @Test("A root can be made over a model with any content")
+    @Test("A root can be made over a model with any content, with the app's mark for its start-up screen or without")
     func builds() {
         let model = AppModel(modules: [], clock: ManualClock())
         let root = AppRoot(model: model, theme: .glass, role: SceneRole("compose")) { Text("Shop") }
-        #expect(type(of: root) == AppRoot<Text>.self)
+        #expect(type(of: root) == AppRoot<Text, EmptyView>.self)
+        let branded = AppRoot(model: model) {
+            Text("Shop")
+        } brand: {
+            Image(systemName: "bag.fill")
+        }
+        #expect(type(of: branded) == AppRoot<Text, Image>.self)
+    }
+
+    @Test("The app's mark sits in a square as wide as the progress ring under it, at each theme's sizes")
+    func brandSide() {
+        #expect(RootLook.ringSize == .large)
+        for family in Theme.Family.allCases {
+            let sizes = family.theme.sizes
+            #expect(RootLook.brandSide(sizes) == sizes.ringDiameter(.large), "\(family)")
+        }
     }
 }
