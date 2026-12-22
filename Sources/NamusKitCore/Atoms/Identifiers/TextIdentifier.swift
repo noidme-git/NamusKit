@@ -3,14 +3,14 @@ import Foundation
 /// The one shape of the identifiers apps and peers give a kit: text, checked once, and written as it is.
 ///
 /// A type takes the shape by conforming: it keeps its text as `rawValue`, and checks it with ``IdentifierLimits`` in
-/// `init?(rawValue:)`, the one way to make one. This protocol gives it the rest:
+/// `init?(rawValue:)`, which every way of making one goes through. This protocol gives it the rest:
 ///
 /// - it's `Codable` as its bare text, decoded through that same initialiser, so text the type refuses doesn't decode;
 /// - a dictionary keyed by it is coded as an object keyed by the text, through that initialiser too;
 /// - its `description` is the text.
 ///
-/// So the shape has no string literal and no initialiser that can't fail: every identifier passed its type's check.
-/// Only a type whose identifiers are made on this device also has `init()`, which makes a random one with
+/// So the shape has no string literal and no initialiser from text that can't fail: every identifier passed its type's
+/// check. Only a type whose identifiers are made on this device also has `init()`, which makes a random one with
 /// ``random()``; one an app or a peer names has none.
 ///
 /// ```swift
