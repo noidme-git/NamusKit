@@ -91,12 +91,21 @@ public struct Reminders: Sendable {
     /// reads them back, which loses some detail: see ``NotificationScheduler/pendingRequests()``.
     public func pending() async -> [NotificationRequest] {
         let reminders = await notifier.pendingRequests().compactMap { request -> NotificationRequest? in
-            guard request.id.hasPrefix(prefix) else { return nil }
+            guard let id = reminderID(ofNotification: request.id) else { return nil }
             var reminder = request
-            reminder.id = String(request.id.dropFirst(prefix.count))
+            reminder.id = id
             return reminder
         }
         log.debug("Read \(reminders.count) pending reminder(s)")
         return reminders
+    }
+
+    /// The identifier the reminder a notification shows was scheduled with, or nil when the notification isn't one of
+    /// the kit's reminders.
+    ///
+    /// - Parameter id: The notification's identifier, as the notifier has it.
+    func reminderID(ofNotification id: String) -> String? {
+        guard id.hasPrefix(prefix) else { return nil }
+        return String(id.dropFirst(prefix.count))
     }
 }

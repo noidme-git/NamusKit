@@ -122,6 +122,9 @@ try checkIns.start(
 checkIns.checkIn()
 ```
 
+With several timers, give each a path of its own and register the actions once, for all of them:
+`actions.register(into: &registry, for: walkHome, daily)`. Each button then goes to the timer whose prompt it's on.
+
 Add the services' steps to the app's data wipe, which stops them without sending an all-clear:
 
 ```swift
