@@ -25,10 +25,10 @@ struct LogCoverageTests {
         Log(category: "app", sink: sink, minimumLevel: .debug, redactor: redactor, now: { .distantPast })
     }
 
-    /// Text the messages must never show: the notifications' words, the identifiers and threads the tests use, the
-    /// category's identifier and the device token.
+    /// Text the messages must never show: the notifications' words, the identifiers, threads and people the tests use,
+    /// the category's identifier and the device token.
     let personal = [
-        "Sam", "Lunch", "Secret", "Muted plans", "message", "chat-", "push-", "0001abcdef7f80ff", "reply"
+        "Sam", "Lunch", "Secret", "Muted plans", "message", "chat-", "person-", "push-", "0001abcdef7f80ff", "reply"
     ]
 
     /// The token a redacted identifier is written as.
@@ -330,6 +330,7 @@ enum LogCoverage {
         "ForegroundPresentation": "A value: the notifier's responder logs how it showed a notification.",
         "InMemoryNotificationScheduler": "A stand-in for tests and previews: like NamusKitTesting's fakes, it doesn't "
             + "log, and the notifier using it logs every call.",
+        "MuteLength": "A value: how long a mute lasts, which the mute list logs as it mutes.",
         "MutePolicy": "A policy: pure decisions, which the mute list logs as it applies them.",
         "NotificationAction": "A value: part of a category, which the notifier counts when it sets them.",
         "NotificationAuthorization": "A value: the notifier logs the person's answer.",

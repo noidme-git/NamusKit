@@ -11,7 +11,7 @@ struct NotifierMuteTests {
     func makeMutedNotifier(policy: MutePolicy = .standard) throws -> (Notifier, InMemoryNotificationScheduler) {
         let scheduler = InMemoryNotificationScheduler(authorization: .authorized, now: date.clock)
         let mutes = MuteList(store: InMemoryFileStore(), policy: policy, now: date.clock)
-        try mutes.mute("chat-7", until: date.now.addingTimeInterval(3_600))
+        try mutes.mute("chat-7", for: MuteLength(.seconds(3_600)))
         return (Notifier(scheduler: scheduler, mutes: mutes, now: date.clock), scheduler)
     }
 

@@ -5,16 +5,29 @@ import Synchronization
 @testable import NamusKitNotifications
 
 extension NotificationContent {
-    /// A message from Sam, in a chat's thread, offering the message category's actions.
-    static func message(_ body: String = "Lunch?", thread: String? = "chat-7") -> NotificationContent {
+    /// A message from Sam, in a chat's thread, offering the message category's actions, and naming `person` when it
+    /// names one.
+    static func message(
+        _ body: String = "Lunch?",
+        thread: String? = "chat-7",
+        person: PersonID? = nil
+    ) -> NotificationContent {
         NotificationContent(
             title: "Sam",
             body: body,
             threadIdentifier: thread,
+            person: person,
             categoryIdentifier: "message",
             userInfo: ["chat": "7"]
         )
     }
+}
+
+extension PersonID {
+    /// Sam, as the app's identifier for them.
+    static let sam = PersonID(rawValue: "person-sam")!
+    /// Ada, as the app's identifier for them.
+    static let ada = PersonID(rawValue: "person-ada")!
 }
 
 extension NotificationCategory {

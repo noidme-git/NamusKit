@@ -11,8 +11,8 @@ actions and text replies into ``NotificationEvent`` values. It works through a `
 ``SystemNotificationScheduler`` is the device's notification center, and ``InMemoryNotificationScheduler`` stands in
 for it in tests, where it also acts as the person tapping and replying.
 
-- **Content and triggers.** ``NotificationContent`` says what a notification shows, its thread and its category;
-  ``NotificationTrigger`` says when: at once, after a delay, at a date, or when the calendar matches.
+- **Content and triggers.** ``NotificationContent`` says what a notification shows, its thread, who it's about and its
+  category; ``NotificationTrigger`` says when: at once, after a delay, at a date, or when the calendar matches.
 - **Categories and actions.** A ``NotificationCategory`` lists the ``NotificationAction``s its notifications offer:
   buttons, destructive ones, ones that open the app, and text fields for replies. Actions need the device unlocked
   unless you say otherwise.
@@ -21,9 +21,10 @@ for it in tests, where it also acts as the person tapping and replying.
   ``NotificationHandler`` takes the events of one category instead, so each part of the app handles its own.
 - **Foreground.** A ``PresentationPolicy`` decides how a notification arriving while the app is open is shown, such
   as not at all for the conversation on screen.
-- **Mutes.** A ``MuteList`` mutes threads until a date, and its ``MutePolicy`` says what a mute does: hold a
-  notification back, deliver it quietly, or let it through. Critical notifications always get through. The notifier
-  and a ``PushContentRewriter`` both follow the policy.
+- **Mutes.** A ``MuteList`` mutes threads and people, each for a ``MuteLength`` such as 8 hours, 1 week or always,
+  and its ``MutePolicy`` says what a mute does: hold a notification back, deliver it quietly, or let it through. A mute
+  on someone covers every notification about them, whatever its thread. Critical notifications always get through. The
+  notifier and a ``PushContentRewriter`` both follow the policy.
 - **Push.** ``PushRegistration`` turns the device token into hex and gives it to your uploader only when it changed,
   and asks your server to forget it when the app's data is wiped.
 - **Notification service extensions.** ``PushContentRewriter`` rewrites a push before it's shown and hands the system
@@ -133,13 +134,17 @@ notifier.setPresentationPolicy(PresentationPolicy { notification in
 })
 ```
 
-### Mute a thread
+### Mute a thread or a person
 
 ```swift
-try mutes.mute("chat-7", until: .now.addingTimeInterval(8 * 60 * 60))
-try mutes.mute("chat-9")              // until it's unmuted
+try mutes.mute("chat-7", for: .eightHours)
+try mutes.mute("chat-9")              // always: until it's unmuted
 try mutes.unmute("chat-9")
+try mutes.mute(sam, for: .oneWeek)    // every notification about Sam, whatever its thread
 ```
+
+A notification names who it's about in ``NotificationContent/person``. ``MuteLength/standardChoices`` are the lengths
+to offer by default; an app offers its own if it likes.
 
 ``Notifier/schedule(_:id:trigger:)`` returns a ``SchedulingOutcome`` that says whether a mute held a notification
 back. A mute can't silence what the system delivers in the background: a notification that may arrive after the mute
@@ -223,6 +228,7 @@ await scheduler.chooseAction("reply", on: "message-42", text: "On my way")
 ### Mutes
 
 - ``MuteList``
+- ``MuteLength``
 - ``MutePolicy``
 - ``SchedulingOutcome``
 

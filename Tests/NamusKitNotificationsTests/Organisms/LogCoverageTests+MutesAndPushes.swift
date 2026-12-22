@@ -13,8 +13,8 @@ extension LogCoverageTests {
     @Test func aMuteListLogsMutesUnmutesAndWhatTheyDecide() throws {
         let mutes = MuteList(store: InMemoryFileStore(), now: date.clock, log: log)
         try mutes.mute("chat-9")
-        try mutes.mute("chat-7", until: date.now.addingTimeInterval(3_600))
-        try mutes.mute("chat-8", until: date.now.addingTimeInterval(-1))
+        try mutes.mute("chat-7", for: MuteLength(.seconds(3_600)))
+        try mutes.mute("chat-8", for: MuteLength(.seconds(-1)))
         #expect(mutes.effect(on: .message(thread: "chat-9")) == .holdBack)
         try mutes.unmute("chat-9")
         date.advance(by: 3_601)
@@ -23,14 +23,44 @@ extension LogCoverageTests {
 
         let category = "notifications.mutes"
         #expect(sink.entries.map(Written.init) == [
-            Written(.info, category, "Muted \(token("chat-9")) until it's unmuted"),
-            Written(.info, category, "Muted \(token("chat-7")) for 3600.0 seconds"),
-            Written(.debug, category, "Unmuting \(token("chat-8")) in place of muting it: the end has passed"),
-            Written(.info, category, "Unmuted \(token("chat-8"))"),
-            Written(.debug, category, "The mute on \(token("chat-9")) decides: holdBack"),
-            Written(.info, category, "Unmuted \(token("chat-9"))"),
-            Written(.debug, category, "Tidied away the ended mute on \(token("chat-7"))"),
-            Written(.info, category, "Unmuted every thread")
+            Written(.info, category, "Muted thread \(token("chat-9")) until unmuted"),
+            Written(.info, category, "Muted thread \(token("chat-7")) for 3600.0 seconds"),
+            Written(.debug, category, "Unmuting thread \(token("chat-8")) in place of muting it for no time"),
+            Written(.info, category, "Unmuted thread \(token("chat-8"))"),
+            Written(.debug, category, "The mute on thread \(token("chat-9")) decides: holdBack"),
+            Written(.info, category, "Unmuted thread \(token("chat-9"))"),
+            Written(.debug, category, "Tidied away the ended mute on thread \(token("chat-7"))"),
+            Written(.info, category, "Unmuted every thread and person")
+        ])
+        expectNothingPersonal()
+    }
+
+    @Test func aMuteListLogsPeopleMutedAndWhatTheirMutesDecide() throws {
+        let mutes = MuteList(store: InMemoryFileStore(), now: date.clock, log: log)
+        try mutes.mute(PersonID.ada)
+        try mutes.mute(PersonID.sam, for: MuteLength(.seconds(60)))
+        try mutes.mute("chat-7")
+        #expect(mutes.effect(on: .message(thread: "chat-ada", person: .ada)) == .holdBack)
+        #expect(mutes.effect(on: .message(thread: "chat-7", person: .ada)) == .holdBack)
+        try mutes.unmute(PersonID.ada)
+        date.advance(by: 61)
+        #expect(!mutes.isMuted(PersonID.sam))
+
+        let category = "notifications.mutes"
+        let ada = token(PersonID.ada.rawValue)
+        let sam = token(PersonID.sam.rawValue)
+        #expect(sink.entries.map(Written.init) == [
+            Written(.info, category, "Muted person \(ada) until unmuted"),
+            Written(.info, category, "Muted person \(sam) for 60.0 seconds"),
+            Written(.info, category, "Muted thread \(token("chat-7")) until unmuted"),
+            Written(.debug, category, "The mute on person \(ada) decides: holdBack"),
+            Written(
+                .debug,
+                category,
+                "The mutes on thread \(token("chat-7")) and person \(ada) decide: holdBack"
+            ),
+            Written(.info, category, "Unmuted person \(ada)"),
+            Written(.debug, category, "Tidied away the ended mute on person \(sam)")
         ])
         expectNothingPersonal()
     }
@@ -38,8 +68,8 @@ extension LogCoverageTests {
     @Test func aMuteListLogsWhatItCantReadSaveOrRemove() throws {
         let store = FailingFileStore()
         let mutes = MuteList(store: store, now: date.clock, log: log)
-        try mutes.mute("chat-7", until: date.now.addingTimeInterval(60))
-        try store.save(Data("not a mute".utf8), to: mutes.path(for: "chat-8"))
+        try mutes.mute("chat-7", for: MuteLength(.seconds(60)))
+        try store.save(Data("not a mute".utf8), to: mutes.path(for: .thread("chat-8")))
         #expect(!mutes.isMuted("chat-8"))
         date.advance(by: 61)
         store.failsRemoving = true
@@ -54,17 +84,13 @@ extension LogCoverageTests {
         let category = "notifications.mutes"
         let id = token("chat-7")
         #expect(sink.entries.map(Written.init) == [
-            Written(.info, category, "Muted \(id) for 60.0 seconds"),
-            Written(.warning, category, "Couldn't decode a mute, so its thread counts as not muted"),
-            Written(.warning, category, "Couldn't tidy away the ended mute on \(id): CoreError.outOfSpace"),
-            Written(.error, category, "Couldn't unmute \(id): CoreError.outOfSpace"),
-            Written(.error, category, "Couldn't unmute every thread: CoreError.outOfSpace"),
-            Written(.error, category, "Couldn't mute \(token("chat-9")): CoreError.outOfSpace"),
-            Written(
-                .warning,
-                category,
-                "Couldn't read a mute, so its thread counts as not muted: CoreError.deviceLocked"
-            )
+            Written(.info, category, "Muted thread \(id) for 60.0 seconds"),
+            Written(.warning, category, "Couldn't decode a mute, so it counts as not muted"),
+            Written(.warning, category, "Couldn't tidy away the ended mute on thread \(id): CoreError.outOfSpace"),
+            Written(.error, category, "Couldn't unmute thread \(id): CoreError.outOfSpace"),
+            Written(.error, category, "Couldn't unmute every thread and person: CoreError.outOfSpace"),
+            Written(.error, category, "Couldn't mute thread \(token("chat-9")): CoreError.outOfSpace"),
+            Written(.warning, category, "Couldn't read a mute, so it counts as not muted: CoreError.deviceLocked")
         ])
         expectNothingPersonal()
     }

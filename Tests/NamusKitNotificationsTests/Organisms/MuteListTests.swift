@@ -12,11 +12,11 @@ struct MuteListTests {
         MuteList(store: store, now: date.clock)
     }
 
-    @Test func aThreadMutedUntilADateIsMutedUntilThen() throws {
+    @Test func aThreadMutedForAWhileIsMutedUntilItEnds() throws {
         let mutes = makeList()
         let end = date.now.addingTimeInterval(8 * 3_600)
 
-        try mutes.mute("chat-7", until: end)
+        try mutes.mute("chat-7", for: .eightHours)
 
         #expect(mutes.isMuted("chat-7"))
         #expect(mutes.muteEnd(for: "chat-7") == end)
@@ -28,22 +28,34 @@ struct MuteListTests {
         #expect(mutes.muteEnd(for: "chat-7") == nil)
     }
 
-    @Test func aThreadMutedWithoutADateStaysMutedUntilUnmuted() throws {
+    @Test func aThreadMutedForAWeekEndsSevenDaysOn() throws {
         let mutes = makeList()
 
-        try mutes.mute("chat-7")
+        try mutes.mute("chat-7", for: .oneWeek)
+
+        #expect(mutes.muteEnd(for: "chat-7") == date.now.addingTimeInterval(7 * 24 * 3_600))
+    }
+
+    @Test func aThreadMutedAlwaysStaysMutedUntilUnmuted() throws {
+        let mutes = makeList()
+
+        try mutes.mute("chat-7", for: .always)
+        try mutes.mute("chat-8")
         date.advance(by: 10 * 365 * 24 * 3_600)
 
         #expect(mutes.muteEnd(for: "chat-7") == .distantFuture)
+        #expect(mutes.muteEnd(for: "chat-8") == .distantFuture)
         try mutes.unmute("chat-7")
         #expect(!mutes.isMuted("chat-7"))
     }
 
-    @Test func mutingUntilADateThatHasPassedUnmutes() throws {
+    /// Decision 1: a person chooses 8 hours, 1 week or always, in that order.
+    @Test(arguments: [Duration.zero, .seconds(-60)])
+    func mutingForNoTimeOrLessUnmutes(_ duration: Duration) throws {
         let mutes = makeList()
         try mutes.mute("chat-7")
 
-        try mutes.mute("chat-7", until: date.now)
+        try mutes.mute("chat-7", for: MuteLength(duration))
 
         #expect(!mutes.isMuted("chat-7"))
         #expect(try store.contentsOfDirectory(at: "notification-mutes").isEmpty)
@@ -51,12 +63,11 @@ struct MuteListTests {
 
     @Test func mutingAgainMovesTheEnd() throws {
         let mutes = makeList()
-        let later = date.now.addingTimeInterval(7 * 24 * 3_600)
 
-        try mutes.mute("chat-7", until: date.now.addingTimeInterval(3_600))
-        try mutes.mute("chat-7", until: later)
+        try mutes.mute("chat-7", for: MuteLength(.seconds(3_600)))
+        try mutes.mute("chat-7", for: .oneWeek)
 
-        #expect(mutes.muteEnd(for: "chat-7") == later)
+        #expect(mutes.muteEnd(for: "chat-7") == date.now.addingTimeInterval(7 * 24 * 3_600))
     }
 
     @Test func unmutingAThreadThatIsntMutedDoesNothing() throws {
@@ -69,7 +80,7 @@ struct MuteListTests {
     }
 
     @Test func mutesLastAcrossLaunches() throws {
-        try makeList().mute("chat-7", until: date.now.addingTimeInterval(3_600))
+        try makeList().mute("chat-7", for: MuteLength(.seconds(3_600)))
 
         let relaunched = makeList()
 
@@ -85,13 +96,14 @@ struct MuteListTests {
         #expect(!mutes.isMuted("Caf\u{E9}"))
     }
 
-    @Test func theStoreHoldsNoThreadIdentifier() throws {
+    @Test func theStoreHoldsNoThreadOrPersonIdentifier() throws {
         let mutes = makeList()
 
         try mutes.mute("chat-with-sam")
+        try mutes.mute(.sam)
 
         let names = try store.contentsOfDirectory(at: "notification-mutes")
-        #expect(names.count == 1)
+        #expect(names.count == 2)
         #expect(names.allSatisfy { !$0.contains("sam") && $0.count == 32 })
     }
 
@@ -100,9 +112,10 @@ struct MuteListTests {
 
         try mutes.mute("chat-1")
         try mutes.mute("chat-2")
+        try mutes.mute(.sam)
 
-        #expect(try store.contentsOfDirectory(at: "settings/mutes").count == 2)
-        #expect(try store.load(mutes.path(for: "chat-1")) == MuteList.encode(.distantFuture))
+        #expect(try store.contentsOfDirectory(at: "settings/mutes").count == 3)
+        #expect(try store.load(mutes.path(for: .thread("chat-1"))) == MuteList.encode(.distantFuture))
     }
 
     /// Two processes, the app and its notification service extension, each with its own list on one store: neither
@@ -111,23 +124,99 @@ struct MuteListTests {
         let app = makeList()
         let serviceExtension = makeList()
         try app.mute("chat-1")
-        try serviceExtension.mute("chat-3", until: date.now.addingTimeInterval(60))
+        try serviceExtension.mute("chat-3", for: MuteLength(.seconds(60)))
         try app.mute("chat-2")
+        try app.mute(.sam, for: .oneWeek)
 
         #expect(serviceExtension.isMuted("chat-1"))
         #expect(app.isMuted("chat-3"))
+        #expect(serviceExtension.isMuted(.sam))
         try app.removeAll()
 
         for thread in ["chat-1", "chat-2", "chat-3"] {
             #expect(!serviceExtension.isMuted(thread))
         }
+        #expect(!serviceExtension.isMuted(.sam))
         #expect(try store.contentsOfDirectory(at: "").isEmpty)
+    }
+
+    // MARK: People
+
+    @Test func aPersonMutedForAWhileIsMutedUntilItEnds() throws {
+        let mutes = makeList()
+
+        try mutes.mute(.ada, for: .eightHours)
+
+        #expect(mutes.isMuted(.ada))
+        #expect(mutes.muteEnd(for: .ada) == date.now.addingTimeInterval(8 * 3_600))
+        #expect(!mutes.isMuted(.sam))
+        date.advance(by: 8 * 3_600)
+        #expect(!mutes.isMuted(.ada))
+        #expect(mutes.muteEnd(for: .ada) == nil)
+    }
+
+    @Test func aPersonMutedAlwaysStaysMutedUntilUnmuted() throws {
+        let mutes = makeList()
+        try mutes.mute(.sam)
+
+        try mutes.mute(.ada)
+        date.advance(by: 10 * 365 * 24 * 3_600)
+
+        #expect(mutes.muteEnd(for: .ada) == .distantFuture)
+        try mutes.unmute(.ada)
+        #expect(!mutes.isMuted(.ada))
+        #expect(mutes.isMuted(.sam))
+    }
+
+    @Test func mutingAPersonForNoTimeUnmutesThem() throws {
+        let mutes = makeList()
+        try mutes.mute(.ada)
+
+        try mutes.mute(.ada, for: MuteLength(.zero))
+
+        #expect(!mutes.isMuted(.ada))
+    }
+
+    @Test func aThreadAndAPersonWithTheSameTextAreMutedApart() throws {
+        let mutes = makeList()
+        let ada = PersonID.ada
+
+        try mutes.mute(ada.rawValue)
+
+        #expect(!mutes.isMuted(ada))
+        try mutes.mute(ada, for: .eightHours)
+        try mutes.unmute(ada.rawValue)
+        #expect(mutes.isMuted(ada))
+        #expect(!mutes.isMuted(ada.rawValue))
+    }
+
+    /// Decision 1: a person's mute covers every conversation with them, whatever its thread, such as their own and
+    /// one about a subject; a notification names its person.
+    @Test func aPersonsMuteCoversEveryNotificationThatNamesThem() throws {
+        let mutes = makeList()
+
+        try mutes.mute(.ada, for: .oneWeek)
+
+        #expect(mutes.effect(on: .message(thread: "chat-ada", person: .ada)) == .holdBack)
+        #expect(mutes.effect(on: .message(thread: "about-ada-bike", person: .ada)) == .holdBack)
+        #expect(mutes.effect(on: .message(thread: nil, person: .ada)) == .holdBack)
+        #expect(mutes.effect(on: .message(thread: "chat-ada")) == .deliver)
+        #expect(mutes.effect(on: .message(thread: "chat-sam", person: .sam)) == .deliver)
+    }
+
+    @Test func aNotificationInAMutedThreadIsMutedWhoeverItNames() throws {
+        let mutes = makeList()
+
+        try mutes.mute("chat-7")
+
+        #expect(mutes.effect(on: .message(thread: "chat-7", person: .sam)) == .holdBack)
+        #expect(mutes.effect(on: .message(thread: "chat-9", person: .sam)) == .deliver)
     }
 
     @Test func savedDataThatIsntAMuteMutesNothing() throws {
         let mutes = makeList()
         try mutes.mute("chat-7")
-        let path = mutes.path(for: "chat-7")
+        let path = mutes.path(for: .thread("chat-7"))
         let notANumber = Data([1]) + withUnsafeBytes(of: Double.nan.bitPattern.bigEndian) { Data($0) }
         let truncated = MuteList.encode(.now).dropLast()
         let tooLong = MuteList.encode(.now) + [0]
@@ -158,7 +247,7 @@ struct MuteListTests {
     @Test func removingAllUnmutesEveryThreadAndLeavesNothingSaved() throws {
         let mutes = makeList()
         try mutes.mute("chat-1")
-        try mutes.mute("chat-2", until: date.now.addingTimeInterval(60))
+        try mutes.mute("chat-2", for: MuteLength(.seconds(60)))
 
         try mutes.removeAll()
 
@@ -196,13 +285,13 @@ struct MuteListTests {
 
     @Test func anEndedMuteLeavesTheStoreOnceItsSeen() throws {
         let mutes = makeList()
-        try mutes.mute("chat-1", until: date.now.addingTimeInterval(60))
+        try mutes.mute("chat-1", for: MuteLength(.seconds(60)))
         try mutes.mute("chat-2")
         date.advance(by: 61)
 
         #expect(!mutes.isMuted("chat-1"))
 
-        #expect(try store.load(mutes.path(for: "chat-1")) == nil)
+        #expect(try store.load(mutes.path(for: .thread("chat-1"))) == nil)
         #expect(try store.contentsOfDirectory(at: "notification-mutes").count == 1)
         #expect(mutes.isMuted("chat-2"))
     }
