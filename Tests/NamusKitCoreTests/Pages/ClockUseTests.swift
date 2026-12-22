@@ -9,8 +9,12 @@ import Testing
 /// also looks for time taken from the system's clocks directly, which no test can move: `Task.sleep`, a
 /// `ContinuousClock` or `SuspendingClock` made or read in place, and `Date()` or `Date.now`. The system's time comes in
 /// only as the default of a `clock: some Clock<Duration>` or `now: @escaping @Sendable () -> Date` parameter, except in
-/// previews, which show it as a person sees it, and in the few files listed with their reasons. It reads the whole
-/// package, every kit, so it sits with the highest level.
+/// previews, which show it as a person sees it, and in the few files listed with their reasons.
+///
+/// Tests wait on NamusKitCoreTesting's clocks, whose waits end when the test is cancelled at its time limit. A test
+/// target that declares an instant of its own, the mark of a copied clock, fails here: a clock a test needs for one
+/// purpose wraps that kit's `ManualClock` and keeps its `TestInstant`. It reads the whole package, every kit and every
+/// test target, so it sits with the highest level.
 struct ClockUseTests {
     /// The one file that reads and waits on a clock, relative to `Sources`.
     static let owner = "NamusKitCore/Atoms/Stopwatch.swift"
@@ -79,6 +83,13 @@ struct ClockUseTests {
             ? try Self.lines(in: location, ClockUse.systemClockLines(in:)).isEmpty == false
             : ClockUse.systemClockLines(in: try String(contentsOf: location, encoding: .utf8)).isEmpty == false
         #expect(isUsed, "\(path) takes a clock now: remove its entry")
+    }
+
+    @Test("Test targets wait on NamusKitCoreTesting's clocks, never on a copy of their own")
+    func testsKeepNoClockOfTheirOwn() throws {
+        let tests = PackageLayoutTests.root.appending(path: "Tests")
+        let copies = try Self.lines(in: tests, ClockUse.instantDeclarationLines(in:))
+        #expect(copies == [])
     }
 
     // MARK: The check
@@ -151,6 +162,25 @@ struct ClockUseTests {
         #expect(ClockUse.systemClockLines(in: source) == [5])
     }
 
+    @Test("A type that conforms to InstantProtocol is found, by line; a constraint, an alias or a comment isn't one")
+    func instantDeclarations() {
+        // Line by line, so this file's own lines don't read as declarations.
+        let source = [
+            "struct TestInstant: InstantProtocol {",
+            "    struct Instant: InstantProtocol {",
+            "public struct Moment: Hashable, InstantProtocol, Sendable {",
+            "@usableFromInline struct Tick: InstantProtocol {",
+            "extension Ticker.Moment: InstantProtocol {}",
+            "typealias Instant = TestInstant",
+            "struct Measured<Moment: InstantProtocol> {",
+            "func elapsed<Moment: InstantProtocol>(since start: Moment) -> Duration {",
+            "/// Each clock's `Instant` conforms to `InstantProtocol`.",
+            "// struct Copy: InstantProtocol {",
+            #"let note = "struct Copy: InstantProtocol {}""#
+        ].joined(separator: "\n")
+        #expect(ClockUse.instantDeclarationLines(in: source) == [1, 2, 3, 4, 5])
+    }
+
     // MARK: Reading the package
 
     /// The package's `Sources` folder.
@@ -195,6 +225,19 @@ enum ClockUse {
                 #/\b(?:Continuous|Suspending)Clock(?:\(\)|\.now\b)/#,
                 #/\bDate(?:\(\)|\.now\b)/#
             ])
+        }
+    }
+
+    /// The numbers of the lines in `source`, from 1, that declare a type, or extend one, to conform to
+    /// `InstantProtocol`: a clock's own instant, where a test's clock is a copy. A declaration begins its line, after
+    /// any attributes and modifiers, so comments and text in quotes aren't ones.
+    static func instantDeclarationLines(in source: String) -> [Int] {
+        let declaration = #/
+            \s* (?:@\w+ \s+)* (?:(?:public|package|internal|fileprivate|private|final) \s+)*
+            (?:struct|class|enum|actor|extension) \s+ [\w.]+ (?:<[^>]*>)? \s* : [^{]* \bInstantProtocol\b
+            /#
+        return lines(of: source) { code in
+            code.contains("InstantProtocol") && code.prefixMatch(of: declaration) != nil
         }
     }
 

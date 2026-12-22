@@ -132,7 +132,8 @@ Open theme work, each with the step that owns it:
 - **Small public surface.** Public only what an app needs; everything else is internal.
 - **Tested.** Swift Testing, with an injected clock and in-memory stores; no network, no sleeps, no real keychain in tests.
   Every suite with a test that waits has a time limit, so a wait that never ends fails instead of holding up the run;
-  NamusKitCore's `TimeLimitTests` checks this.
+  NamusKitCore's `TimeLimitTests` checks this. Tests wait on NamusKitCoreTesting's clocks, whose waits end at that
+  limit, never on a copy of their own, which NamusKitCore's `ClockUseTests` checks.
 - **One clock seam.** A type takes `clock: some Clock<Duration>` and keeps it as Core's `Stopwatch`, which it reads and
   waits on, never as a `sleep` or `elapsed` closure of its own, and it takes the date as
   `now: @escaping @Sendable () -> Date` rather than reading `Date()`. NamusKitCore's `ClockUseTests` checks this,
