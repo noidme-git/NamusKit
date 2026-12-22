@@ -1,0 +1,326 @@
+"""Tests of .github/workflows/ci.yml, the checks GitHub's hosted runners make on the public repository: what keeps it
+safe to run on anyone's pull request, and what each job runs, on which runner. The workflow is read as text, as block
+style YAML, with no YAML parser. Run by CI with the other tools' tests:
+python3 -I -B -m unittest discover -s Tools/ci -p 'test_*.py'."""
+
+from __future__ import annotations
+
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+
+# A key as the workflow writes one: a plain word, then a colon and a space or the line's end. A key in quotes, a flow
+# style mapping, an anchor or an alias isn't one.
+KEY = re.compile(r"([A-Za-z_][\w-]*):(?:\s|$)")
+
+
+def indentation(line: str) -> int:
+    return len(line) - len(line.lstrip(" "))
+
+
+def meaningful(lines: list[str]) -> list[str]:
+    """`lines` without blank lines and lines that are only a comment."""
+    return [line for line in lines if line.strip() and not line.lstrip().startswith("#")]
+
+
+def mapping(lines: list[str]) -> dict[str, list[str]]:
+    """A block style mapping: each key at the block's own indentation, with its own line and the lines beneath it.
+    A line that is neither, or a key given twice, is refused with a ValueError, never passed over."""
+    lines = meaningful(lines)
+    margin = min((indentation(line) for line in lines), default=0)
+    found: dict[str, list[str]] = {}
+    entry: list[str] = []
+    for line in lines:
+        key = KEY.match(line.strip())
+        if indentation(line) == margin and key and key.group(1) not in found:
+            entry = found[key.group(1)] = [line]
+        elif indentation(line) > margin and entry:
+            entry.append(line)
+        else:
+            raise ValueError(f"not a block style mapping's key: {line.strip()}")
+    return found
+
+
+def sequence(lines: list[str]) -> list[list[str]]:
+    """A block style sequence's items, each as the lines of a mapping, its dash turned to a space. A line that is
+    neither an item's first nor beneath one is refused with a ValueError, never passed over."""
+    lines = meaningful(lines)
+    margin = min((indentation(line) for line in lines), default=0)
+    items: list[list[str]] = []
+    for line in lines:
+        if indentation(line) == margin and line.lstrip().startswith("- "):
+            items.append([line.replace("- ", "  ", 1)])
+        elif indentation(line) > margin and items:
+            items[-1].append(line)
+        else:
+            raise ValueError(f"not a block style sequence's item: {line.strip()}")
+    return items
+
+
+def value(entry: list[str] | None) -> str:
+    """What follows a key on its own line, without a comment; empty for a missing key."""
+    return re.sub(r"\s+#.*$", "", entry[0].split(":", 1)[1]).strip() if entry else ""
+
+
+def beneath(entry: list[str]) -> dict[str, list[str]]:
+    """The mapping beneath a key."""
+    return mapping(entry[1:])
+
+
+def script(step: dict[str, list[str]]) -> list[str]:
+    """A step's commands, one a line, a line that ends in a backslash joined to the next."""
+    entry = step.get("run")
+    if entry is None:
+        return []
+    lines = [line.strip() for line in entry[1:]] if value(entry) in ("|", "|-") else [value(entry)]
+    commands, continued = [], ""
+    for line in lines:
+        if line.endswith("\\"):
+            continued += line[:-1].strip() + " "
+        else:
+            commands.append(continued + line)
+            continued = ""
+    return commands
+
+
+class Workflow:
+    """The workflow file, read into its top-level keys, its jobs and their steps."""
+
+    def __init__(self, text: str):
+        self.text = text
+        self.top = mapping(text.splitlines())
+        self.jobs = {name: beneath(entry) for name, entry in beneath(self.top["jobs"]).items()}
+
+    def steps(self, job: str) -> list[dict[str, list[str]]]:
+        return [mapping(item) for item in sequence(self.jobs[job]["steps"][1:])]
+
+    def commands(self, job: str) -> list[str]:
+        return [command for step in self.steps(job) for command in script(step)]
+
+
+class ReaderTests(unittest.TestCase):
+    """The checks read the workflow in the block style it's written in. A step written another way is refused, so no
+    check passes over its action or its commands, or misreads them."""
+
+    @staticmethod
+    def workflow(step: str) -> Workflow:
+        """A workflow whose one job has `step` as its one step."""
+        lines = "".join(f"      {line}\n" for line in step.splitlines())
+        return Workflow(f"jobs:\n  build:\n    steps:\n{lines}")
+
+    def test_a_step_in_block_style_is_read(self):
+        steps = self.workflow("- name: Build\n  uses: someone/action@main").steps("build")
+        self.assertEqual([value(step.get("uses")) for step in steps], ["someone/action@main"])
+
+    def test_a_step_written_another_way_is_refused(self):
+        for step in [
+            "- { uses: someone/action@main }",
+            '- "uses": someone/action@main',
+            "-\n  uses: someone/action@main",
+            "- *build",
+            "- uses: someone/action@main\n  uses: actions/checkout@v7",
+        ]:
+            with self.subTest(step=step), self.assertRaises(ValueError):
+                self.workflow(step).steps("build")
+
+
+class WorkflowTestCase(unittest.TestCase):
+    def setUp(self):
+        self.workflow = Workflow(WORKFLOW.read_text(encoding="utf-8"))
+
+    def assertRunsInOrder(self, job: str, expected: list[str]) -> None:
+        """`job` runs each of `expected`, once, in that order, and nothing that builds before xcode.py names the Xcode
+        to build with."""
+        commands = self.workflow.commands(job)
+        self.assertEqual([command for command in commands if command in expected], expected)
+        chosen = commands.index('python3 -I -B Tools/ci/xcode.py >> "$GITHUB_ENV"')
+        self.assertEqual([command for command in commands[:chosen] if "swift" in command or "xcode" in command], [])
+
+
+class SafetyTests(WorkflowTestCase):
+    """What lets the workflow run on anyone's pull request: it can only read the repository, holds no secret, keeps
+    nothing between runs, runs only on GitHub's free runners, and runs only what its pinned actions and the
+    repository's own files say."""
+
+    def test_it_runs_on_pushes_to_main_pull_requests_once_a_week_and_on_demand(self):
+        triggers = beneath(self.workflow.top["on"])
+        self.assertEqual(sorted(triggers), ["pull_request", "push", "schedule", "workflow_dispatch"])
+        self.assertEqual(value(beneath(triggers["push"]).get("branches")), "[main]")
+        schedule = [mapping(item) for item in sequence(triggers["schedule"][1:])]
+        self.assertEqual(len(schedule), 1)
+        self.assertRegex(value(schedule[0].get("cron")), r'^"\d+ \d+ \* \* [0-6]"$')
+
+    def test_it_may_only_read_the_repository(self):
+        self.assertEqual({key: value(entry) for key, entry in beneath(self.workflow.top["permissions"]).items()},
+                         {"contents": "read"})
+        for name, job in self.workflow.jobs.items():
+            self.assertNotIn("permissions", job, name)
+
+    def test_a_newer_run_for_the_same_ref_cancels_the_older(self):
+        concurrency = beneath(self.workflow.top["concurrency"])
+        self.assertIn("${{ github.ref }}", value(concurrency.get("group")))
+        self.assertEqual(value(concurrency.get("cancel-in-progress")), "true")
+
+    def test_every_step_stops_at_its_first_failing_command(self):
+        # GitHub runs a step named as bash with -e and -o pipefail; one that names no shell, without pipefail.
+        self.assertEqual(value(beneath(beneath(self.workflow.top["defaults"])["run"]).get("shell")), "bash")
+
+    def test_every_job_has_a_time_limit(self):
+        self.assertTrue(self.workflow.jobs)
+        for name, job in self.workflow.jobs.items():
+            self.assertRegex(value(job.get("timeout-minutes")), r"^\d+$", name)
+
+    def test_every_job_runs_on_a_free_runner_linux_or_the_xcode_27_image(self):
+        # The other macOS images have no Xcode with Swift 6.4. A larger runner is billed even for a public repository,
+        # and a self-hosted one would run anyone's pull request on the machine that hosts it.
+        for name, job in self.workflow.jobs.items():
+            self.assertIn(value(job.get("runs-on")), ["ubuntu-latest", "xcode-27"], name)
+
+    def test_every_job_starts_with_a_checkout_that_keeps_no_credentials(self):
+        for name in self.workflow.jobs:
+            steps = self.workflow.steps(name)
+            self.assertTrue(steps, name)
+            for index, step in enumerate(steps):
+                checkout = value(step.get("uses")).startswith("actions/checkout@")
+                self.assertEqual(checkout, index == 0, f"{name}, step {index + 1}")
+                if checkout:
+                    self.assertEqual(value(beneath(step["with"]).get("persist-credentials")), "false", name)
+
+    def test_every_action_is_pinned_to_a_commit_with_its_tag_beside_it(self):
+        actions = [
+            step["uses"][0].split(":", 1)[1].strip()
+            for name in self.workflow.jobs
+            for step in self.workflow.steps(name)
+            if "uses" in step
+        ]
+        self.assertTrue(actions)
+        for action in actions:
+            self.assertRegex(action, r"^[\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+(\.\d+)*$")
+
+    def test_no_command_holds_an_expression_a_pull_request_could_fill(self):
+        # GitHub writes an expression's value into the script before the shell reads it, so text from a pull request,
+        # such as its branch's name, would run as a command. A step reads such values from its environment instead.
+        for name in self.workflow.jobs:
+            for command in self.workflow.commands(name):
+                self.assertNotIn("${{", command, name)
+
+    def test_it_holds_no_secret_cache_pull_request_target_or_private_path(self):
+        for forbidden in ["secrets.", "pull_request_target", "actions/cache", "/Users/", "/home/"]:
+            self.assertNotIn(forbidden, self.workflow.text)
+        for cache in re.findall(r"^\s*cache:\s*(\S*)", self.workflow.text, re.MULTILINE):
+            self.assertEqual(cache, "false")
+
+
+class ToolsJobTests(WorkflowTestCase):
+    """The Python checks run on the free Linux runner, which leaves the macOS runners for Swift."""
+
+    def test_it_runs_on_the_free_linux_runner(self):
+        self.assertEqual(value(self.workflow.jobs["tools"].get("runs-on")), "ubuntu-latest")
+
+    def test_it_runs_the_tests_of_every_tool_folder_that_has_them(self):
+        folders = sorted({path.parent.name for path in ROOT.glob("Tools/*/test_*.py")})
+        self.assertLessEqual({"ci", "docs", "publish-guard", "release-gate"}, set(folders))
+        commands = self.workflow.commands("tools")
+        for folder in folders:
+            self.assertIn(f"python3 -I -B -m unittest discover -s Tools/{folder} -p 'test_*.py'", commands)
+
+    def test_it_checks_every_tracked_file_and_then_every_word(self):
+        commands = self.workflow.commands("tools")
+        checks = ["python3 -I -B Tools/publish-guard/guard.py tree --checkout .",
+                  "python3 -I -B Tools/release-gate/catalogs.py ."]
+        self.assertEqual([command for command in commands if command in checks], checks)
+
+
+class GoJobTests(WorkflowTestCase):
+    """The relay module, the Go code in relay/, is vetted and tested with Go 1.26 on the free Linux runner. Until the
+    repository has it, the job only checks out: each later step's condition looks for relay/go.mod. A job's own
+    condition comes before the checkout, and GitHub refuses the whole workflow if it calls hashFiles."""
+
+    def test_it_runs_on_the_free_linux_runner(self):
+        self.assertEqual(value(self.workflow.jobs["go"].get("runs-on")), "ubuntu-latest")
+
+    def test_each_step_after_the_checkout_runs_only_once_the_module_is_there(self):
+        self.assertNotIn("hashFiles", " ".join(self.workflow.jobs["go"].get("if", [])))
+        steps = self.workflow.steps("go")[1:]
+        self.assertTrue(steps)
+        for number, step in enumerate(steps, start=2):
+            self.assertEqual(value(step.get("if")), "hashFiles('relay/go.mod') != ''", f"step {number}")
+
+    def test_it_sets_up_go_1_26_keeping_no_cache_then_vets_and_tests_every_package_in_relay(self):
+        setup, *rest = self.workflow.steps("go")[1:]
+        self.assertTrue(value(setup.get("uses")).startswith("actions/setup-go@"))
+        # setup-go caches the modules it downloads unless told not to. The version is quoted: a number 1.20 is 1.2.
+        self.assertEqual({key: value(entry) for key, entry in beneath(setup["with"]).items()},
+                         {"go-version": '"1.26"', "cache": "false"})
+        self.assertEqual([value(step.get("working-directory")) for step in rest], ["relay"] * len(rest))
+        self.assertEqual(self.workflow.commands("go"), ["go vet ./...", "go test ./..."])
+
+
+class MacJobTests(WorkflowTestCase):
+    """The package builds and is tested on the Mac, on the one free runner image whose Xcode has Swift 6.4."""
+
+    def test_it_runs_on_the_xcode_27_image(self):
+        self.assertEqual(value(self.workflow.jobs["mac"].get("runs-on")), "xcode-27")
+
+    def test_it_picks_the_xcode_shows_it_and_the_free_disk_then_builds_and_tests_as_the_release_gate_does(self):
+        self.assertRunsInOrder("mac", [
+            'python3 -I -B Tools/ci/xcode.py >> "$GITHUB_ENV"',
+            "xcodebuild -version",
+            "swift --version",
+            "df -h .",
+            "swift build --build-tests",
+            "NAMUSKIT_RELEASE_GATE=1 swift test --skip-build",
+            "swift test --package-path Tools/namus",
+        ])
+
+
+class IOSJobTests(WorkflowTestCase):
+    """The package is built for an iPhone simulator, and tested on one, on the same image and Xcode as on the Mac."""
+
+    def xcodebuild(self, action: str) -> tuple[str, str]:
+        """The condition of the one step that runs `xcodebuild <action>`, and that command."""
+        found = [
+            (value(step.get("if")), command)
+            for step in self.workflow.steps("ios")
+            for command in script(step)
+            if f"xcodebuild {action} " in command
+        ]
+        self.assertEqual(len(found), 1, action)
+        return found[0]
+
+    def test_it_runs_on_the_xcode_27_image_with_the_same_xcode_and_the_release_gates_simulator(self):
+        self.assertEqual(value(self.workflow.jobs["ios"].get("runs-on")), "xcode-27")
+        self.assertRunsInOrder("ios", [
+            'python3 -I -B Tools/ci/xcode.py >> "$GITHUB_ENV"',
+            "destination=$(python3 -I -B Tools/release-gate/simulator.py)",
+            'echo "IOS_DESTINATION=$destination" >> "$GITHUB_ENV"',
+            "xcodebuild -version",
+            "swift --version",
+            "df -h .",
+        ])
+
+    def test_a_pull_request_only_builds_for_testing(self):
+        condition, command = self.xcodebuild("build-for-testing")
+        self.assertEqual(condition, "github.event_name == 'pull_request'")
+        for part in ["-scheme NamusKit-Package", '-destination "$IOS_DESTINATION"', "CODE_SIGNING_ALLOWED=NO"]:
+            self.assertIn(part, command)
+
+    def test_main_the_schedule_and_a_manual_run_test_on_one_simulator_unsigned_as_the_release_gate_does(self):
+        condition, command = self.xcodebuild("test")
+        self.assertEqual(condition, "github.event_name != 'pull_request'")
+        self.assertTrue(command.startswith("TEST_RUNNER_NAMUSKIT_RELEASE_GATE=1 xcodebuild test "), command)
+        for part in [
+            "-scheme NamusKit-Package",
+            '-destination "$IOS_DESTINATION"',
+            "-parallel-testing-enabled NO",
+            "-maximum-concurrent-test-simulator-destinations 1",
+            "CODE_SIGNING_ALLOWED=NO",
+        ]:
+            self.assertIn(part, command)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
-"""Checks that what NamusKit publishes names neither the machine it was made on nor, on the website, anyone's email
-address, before it leaves the machine. Run with python3 -I, as:
+"""Checks that what NamusKit publishes names neither the machine it was made on nor anyone's home folder or email
+address. Run with python3 -I, as:
 
   guard.py site --site <folder> --checkout <root> --package <name>
       by build-site.sh once the site is written, over every file in it;
   guard.py push --checkout <root> -- <revision>...
       by git's pre-push hook beside it (hooks/pre-push), over every object `git rev-list --objects <revision>...`
       lists: each commit, folder and file a push would publish, at every commit it makes. By hand,
-      `guard.py push --checkout . -- --all` reads the whole history.
+      `guard.py push --checkout . -- --all` reads the whole history;
+  guard.py tree --checkout <root>
+      by CI (.github/workflows/ci.yml) on every push and pull request, over every file git tracks in the checkout, as
+      the checkout holds it.
 
-Both read bytes, text or binary, so a compiled file that keeps its source's path, as a Python cache file does, fails as
-text would. Both fail, naming what they found, on what names this machine:
+All three read bytes, text or binary, so a compiled file that keeps its source's path, as a Python cache file does,
+fails as text would. The site and a push are checked before they leave this machine, and fail, naming what they
+found, on what names it:
   - its home folder or the checkout's own path;
   - its names (the host's, short and full, and a Mac's computer name), as whole words, where they're long enough to
     be its own (a short name such as "mac" is a word the documentation uses).
@@ -21,14 +25,23 @@ The site also fails on:
   - in a text file, an email address but at a domain kept for examples (example, example.com, .org and .net, and
     .example, .invalid, .test and .localhost). Binary files aren't read for addresses: compressed bytes take an
     address's shape by chance, as a machine's path or long name doesn't.
-A push isn't checked for those: the sources hold placeholder paths and addresses as test data, in text that review
+A push isn't checked for those: its history holds placeholder paths and addresses as test data, in text that review
 reads in every diff. What review can't read is a binary or generated file, and what such a file gives away is the
 machine it was made on.
+
+The tree is checked where CI runs, on a machine that knows nothing of the ones the files were made on, so it looks for
+anyone's, and fails on:
+  - a home folder, /Users/<name>/ or /home/<name>/, but the one the sources' test data names, /Users/someone/;
+  - in a text file, an email address but at a domain kept for examples, as on the site;
+  - a file a machine makes for itself: compiled Python (.pyc, __pycache__), Finder's folder settings (.DS_Store) and
+    Xcode's state for one person (xcuserdata, .xcuserstate).
+It names each file and what it holds, never the folder's name or the address, as CI's log is public.
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import shutil
 import socket
@@ -52,6 +65,18 @@ EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})")
 
 # Any user's folder on a Mac, which no page of the site has a reason to name.
 USER_FOLDER = re.compile(re.escape(b"/Users/"))
+
+# A path in someone's home folder, on a Mac or on Linux, where the path starts rather than inside a web address or
+# another path (example.com/home/news/), with the folder's name.
+HOME_FOLDER = re.compile(rb"(?<![\w.-])/(?:Users|home)/([\w.-]+)/")
+
+# The one home folder the sources may name, as their test data does.
+EXAMPLE_USER = b"someone"
+
+# What a machine makes for itself, which a repository never holds: by a folder or file name anywhere in the path, or
+# by the file's ending.
+MACHINE_NAMES = {"__pycache__", ".DS_Store", "xcuserdata"}
+MACHINE_ENDINGS = (".pyc", ".xcuserstate")
 
 PROBLEM = "names this machine (a path or its name)"
 
@@ -192,6 +217,42 @@ def push_problems(checkout: Path, revisions: Sequence[str], machine: Machine) ->
     return found
 
 
+def tracked_files(checkout: Path) -> Iterator[tuple[str, bytes]]:
+    """Each file git tracks in `checkout`, by its path from there, with its bytes as the checkout holds them: a link's
+    are the path it leads to, as git keeps it. A file deleted from the checkout, or a submodule's folder, has none.
+    Stops the program if git can't list them."""
+    listed = subprocess.run(["git", "-C", str(checkout), "ls-files", "-z"], capture_output=True)
+    if listed.returncode != 0:
+        sys.exit(f"guard.py: git couldn't list the files {checkout} tracks: {os.fsdecode(listed.stderr).strip()}")
+    for name in filter(None, listed.stdout.split(b"\0")):
+        path = os.fsdecode(name)
+        file = checkout / path
+        if file.is_symlink():
+            yield path, os.fsencode(os.readlink(file))
+        elif file.is_file():
+            yield path, file.read_bytes()
+
+
+def file_problems(path: str, data: bytes) -> list[str]:
+    """What keeps the file at `path`, from the checkout, holding `data`, out of a public repository: being a file a
+    machine makes for itself, naming a home folder, or, in text, an email address outside the example domains."""
+    parts = path.split("/")
+    if any(part in MACHINE_NAMES for part in parts) or parts[-1].endswith(MACHINE_ENDINGS):
+        return [f"{path}: is a file a machine makes for itself; git should ignore it"]
+    found = []
+    if any(match.group(1) != EXAMPLE_USER for match in HOME_FOLDER.finditer(data)):
+        found.append(f"{path}: names a home folder")
+    text = text_of(data)
+    if text is not None and addresses(text):
+        found.append(f"{path}: has an email address outside the example domains")
+    return found
+
+
+def tree_problems(checkout: Path) -> list[str]:
+    """What keeps each file git tracks in `checkout` out of a public repository, on whatever machine this runs."""
+    return [problem for path, data in tracked_files(checkout) for problem in file_problems(path, data)]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     checks = parser.add_subparsers(dest="check", required=True)
@@ -202,16 +263,20 @@ def main() -> None:
     push = checks.add_parser("push", help="check every object a push would publish")
     push.add_argument("--checkout", type=Path, required=True, help="the repository's root folder")
     push.add_argument("revisions", nargs=argparse.REMAINDER, help="after --, what git rev-list takes")
+    tree = checks.add_parser("tree", help="check every file the repository tracks, on any machine")
+    tree.add_argument("--checkout", type=Path, required=True, help="the repository's root folder")
     arguments = parser.parse_args()
-    machine = Machine.this(arguments.checkout)
-    if arguments.check == "site":
-        found = site_problems(arguments.site, machine, arguments.package)
+    if arguments.check == "tree":
+        found = tree_problems(arguments.checkout)
+        verdict = "the repository tracks what it mustn't publish; take it out"
+    elif arguments.check == "site":
+        found = site_problems(arguments.site, Machine.this(arguments.checkout), arguments.package)
         verdict = "the site isn't safe to publish"
     else:
         revisions = arguments.revisions[1:] if arguments.revisions[:1] == ["--"] else arguments.revisions
         if not revisions:
             push.error("give the revisions to check after --, as git rev-list takes them")
-        found = push_problems(arguments.checkout, revisions, machine)
+        found = push_problems(arguments.checkout, revisions, Machine.this(arguments.checkout))
         verdict = "what the push would publish names this machine; take it out before pushing"
     if found:
         print(f"guard.py: {verdict}:", *found, sep="\n  ", file=sys.stderr)

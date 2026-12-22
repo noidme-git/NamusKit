@@ -1,25 +1,31 @@
-"""Tests of guard.py, the check that what NamusKit publishes names neither the machine it was made on nor, on the
-website, anyone's email address, and of the pre-push hook that runs it. Run by build-site.sh before it builds
-anything: python3 -I -B -m unittest discover -s Tools/publish-guard -p 'test_*.py'."""
+"""Tests of guard.py, the check that what NamusKit publishes names neither the machine it was made on nor anyone's home
+folder or email address, and of the pre-push hook that runs it. Run by build-site.sh before it builds anything, and by
+CI: python3 -I -B -m unittest discover -s Tools/publish-guard -p 'test_*.py'."""
 
 from __future__ import annotations
 
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 import guard
 
-HOOKS = Path(__file__).resolve().parent / "hooks"
+HERE = Path(__file__).resolve().parent
+HOOKS = HERE / "hooks"
 
-# What a compiled Python file keeps of its source: the path it was compiled from, between bytes that aren't text.
-COMPILED = b"\xe3\0\0\0/home/builder/work/catalogs.py\0"
+# What the tree check fails on, built at run time, so that this file, which the check reads as it reads every file
+# the repository tracks, passes it: a person's home folder, an address at a domain that isn't kept for examples, and
+# what a compiled Python file keeps of its source, the path it was compiled from, between bytes that aren't text.
+HOME = "/home/" + "builder"
+ADDRESS = "someone" + "@company.io"
+COMPILED = b"\xe3\0\0\0" + f"{HOME}/work/catalogs.py".encode() + b"\0"
 
 
 def machine(checkout: str = "/work/NamusKit", names: tuple[str, ...] = ()) -> guard.Machine:
-    return guard.Machine(home="/home/builder", checkout=Path(checkout), names=names)
+    return guard.Machine(home=HOME, checkout=Path(checkout), names=names)
 
 
 class SiteTests(unittest.TestCase):
@@ -52,7 +58,7 @@ class SiteTests(unittest.TestCase):
         self.assertEqual(len(self.problems(machine("/work/wt-site"))), 1)
 
     def test_paths_of_the_machine_fail(self):
-        self.write("a.html", "built in /home/builder/x")
+        self.write("a.html", f"built in {HOME}/x")
         self.write("b.html", "built in /work/NamusKit/Sources")
         self.write("c.html", "built in /Users/someone")
         self.assertEqual(len(self.problems(machine())), 3)
@@ -75,8 +81,8 @@ class SiteTests(unittest.TestCase):
         self.assertEqual(self.problems(machine()), [])
 
     def test_any_other_address_fails(self):
-        self.write("index.html", "write to someone@company.io")
-        self.assertEqual(self.problems(machine()), ["index.html: has an email address, someone@company.io"])
+        self.write("index.html", f"write to {ADDRESS}")
+        self.assertEqual(self.problems(machine()), [f"index.html: has an email address, {ADDRESS}"])
 
     def test_a_binary_file_that_names_the_machine_fails(self):
         (self.site / "catalogs.cpython-315.pyc").write_bytes(COMPILED)
@@ -85,7 +91,7 @@ class SiteTests(unittest.TestCase):
 
     def test_binary_files_are_not_read_for_addresses(self):
         # Compressed bytes take an address's shape by chance, as a name or path of the machine doesn't.
-        (self.site / "image.png").write_bytes(b"\x89PNG\0someone@company.io")
+        (self.site / "image.png").write_bytes(b"\x89PNG\0" + ADDRESS.encode())
         self.assertEqual(self.problems(machine()), [])
 
 
@@ -161,14 +167,13 @@ class PushTests(unittest.TestCase):
         self.assertEqual(self.problems("HEAD"), [f"{cache} ({file[:12]}): names this machine (a path or its name)"])
 
     def test_a_commit_whose_message_names_the_machine_fails(self):
-        commit = self.repository.commit("Checked in /home/builder/work", {"README.md": b"A kit.\n"})
+        commit = self.repository.commit(f"Checked in {HOME}/work", {"README.md": b"A kit.\n"})
         self.assertEqual(self.problems("HEAD"), [f"commit {commit[:12]}: names this machine (a path or its name)"])
 
     def test_placeholder_paths_and_addresses_in_text_pass(self):
         # The sources hold these as test data, in text that review reads in every diff.
-        self.repository.commit(
-            "Add a test", {"Tests/LogTests.swift": b'let path = "/Users/someone/Diary.txt" // someone@company.io\n'}
-        )
+        source = b'let path = "/Users/someone/Diary.txt" // ' + ADDRESS.encode() + b"\n"
+        self.repository.commit("Add a test", {"Tests/LogTests.swift": source})
         self.assertEqual(self.problems("HEAD"), [])
 
     def test_revisions_git_cannot_read_stop_the_check(self):
@@ -211,6 +216,97 @@ class HookTests(unittest.TestCase):
         self.local.commit("Add a readme", {"README.md": b"A kit.\n"})
         pushed = self.push()
         self.assertEqual(pushed.returncode, 0, pushed.stderr)
+
+
+class TreeTests(unittest.TestCase):
+    """Every file the repository tracks is read, text or binary, for a home folder and, in text, for an email address,
+    and no file a machine makes for itself may be tracked. Nothing in it depends on the machine it runs on."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        (root / "home").mkdir()
+        self.repository = Repository(root / "repository", git_environment(root / "home"))
+
+    def problems(self, files: dict[str, bytes]) -> list[str]:
+        self.repository.commit("Add files", files)
+        return guard.tree_problems(self.repository.folder)
+
+    def test_a_home_folder_fails_in_a_text_or_binary_file(self):
+        mac, linux = "/Users/" + "ada", "/home/" + "ada"
+        found = self.problems({
+            "docs/Building.md": f"Built in {mac}/NamusKit, or file://{mac}/NamusKit.\n".encode(),
+            "Tools/cache.bin": b"\xe3\0" + f"{linux}/work/catalogs.py".encode() + b"\0",
+        })
+        self.assertEqual(found, ["Tools/cache.bin: names a home folder", "docs/Building.md: names a home folder"])
+
+    def test_the_example_home_folder_and_paths_that_only_look_like_one_pass(self):
+        found = self.problems({
+            # The home folder the sources' test data names.
+            "Tests/LogTests.swift": b'let path = "/Users/someone/Diary.txt"\n',
+            # A web address's path, a placeholder the docs write, and a folder named alone.
+            "docs/Paths.md": b"https://example.com/home/news/ and /Users/<name>/ in the /home/ folder\n",
+        })
+        self.assertEqual(found, [])
+
+    def test_an_address_outside_the_example_domains_fails_in_a_text_file(self):
+        found = self.problems({
+            "CONTRIBUTING.md": f"Write to {ADDRESS}.\n".encode(),
+            "README.md": b"Write to ada@example.com, x@y.invalid or z@w.test, beside icon@2x.png.\n",
+        })
+        self.assertEqual(found, ["CONTRIBUTING.md: has an email address outside the example domains"])
+
+    def test_binary_files_are_not_read_for_addresses(self):
+        # Compressed bytes take an address's shape by chance, as a home folder's path doesn't.
+        self.assertEqual(self.problems({"image.png": b"\x89PNG\0" + ADDRESS.encode()}), [])
+
+    def test_a_machines_own_files_fail_wherever_they_sit(self):
+        found = self.problems({
+            "Kit.xcodeproj/xcuserdata/ada.xcuserdatad/xcschemes/xcschememanagement.plist": b"<plist/>\n",
+            "Kit.xcworkspace/UserInterfaceState.xcuserstate": b"bplist00",
+            "Sources/.DS_Store": b"\0\0\0\1Bud1",
+            "Tools/__pycache__/notes.txt": b"A cache.\n",
+            "cache.pyc": COMPILED,
+        })
+        made = "is a file a machine makes for itself; git should ignore it"
+        self.assertEqual(found, [
+            f"Kit.xcodeproj/xcuserdata/ada.xcuserdatad/xcschemes/xcschememanagement.plist: {made}",
+            f"Kit.xcworkspace/UserInterfaceState.xcuserstate: {made}",
+            f"Sources/.DS_Store: {made}",
+            f"Tools/__pycache__/notes.txt: {made}",
+            f"cache.pyc: {made}",
+        ])
+
+    def test_files_the_repository_does_not_track_are_not_read(self):
+        self.repository.commit("Add a readme", {"README.md": b"A kit.\n"})
+        (self.repository.folder / "notes.txt").write_text(f"Built in {HOME}/work by {ADDRESS}\n", encoding="utf-8")
+        (self.repository.folder / "cache.pyc").write_bytes(COMPILED)
+        self.assertEqual(guard.tree_problems(self.repository.folder), [])
+
+    def test_the_command_names_each_file_but_never_the_folder_or_address(self):
+        # CI's log is public, so it says what a file holds without repeating it.
+        def check() -> subprocess.CompletedProcess[str]:
+            return subprocess.run(
+                [sys.executable, "-I", "-B", str(HERE / "guard.py"), "tree", "--checkout", str(self.repository.folder)],
+                env=self.repository.environment, capture_output=True, text=True,
+            )
+
+        self.repository.commit("Add a readme", {"README.md": b"A kit.\n"})
+        passed = check()
+        self.assertEqual((passed.returncode, passed.stdout, passed.stderr), (0, "", ""))
+        self.repository.commit("Add notes", {"docs/Notes.md": f"Built in {HOME}/work by {ADDRESS}\n".encode()})
+        failed = check()
+        self.assertEqual(failed.returncode, 1)
+        self.assertIn("docs/Notes.md: names a home folder", failed.stderr)
+        self.assertIn("docs/Notes.md: has an email address outside the example domains", failed.stderr)
+        self.assertNotIn(HOME, failed.stderr)
+        self.assertNotIn(ADDRESS, failed.stderr)
+
+    def test_the_guards_own_files_pass_it(self):
+        # Their test data is built at run time, so CI's check of the whole tree passes on them too.
+        for file in [HERE / "guard.py", HERE / "test_guard.py"]:
+            self.assertEqual(guard.file_problems(file.name, file.read_bytes()), [], file.name)
 
 
 if __name__ == "__main__":
