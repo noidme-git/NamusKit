@@ -9,9 +9,10 @@ import SwiftUI
 /// beside it in the theme's body type and wraps over as many lines as it needs; at accessibility text sizes the mark
 /// sits above the label instead, as the system's own toggles stack. The label's words meet the row's top and bottom,
 /// so it keeps room above and below them for the marks Devanagari, Tamil and Telugu draw past a line's box, as
-/// ``TextMarkRoom`` keeps. A tap anywhere on the row turns it over, over at least ``HitArea/minimumSize``; each change
-/// plays the theme's selection haptic and moves in its quick motion, or fades where motion is reduced. Disabled, as
-/// `.disabled(true)` makes it, the mark and the label take the kit's disabled colour.
+/// ``TextMarkRoom`` keeps; stacked, they meet its sides too, so there the mark and the label start that room in from
+/// the row's edges, still lined up. A tap anywhere on the row turns it over, over at least ``HitArea/minimumSize``;
+/// each change plays the theme's selection haptic and moves in its quick motion, or fades where motion is reduced.
+/// Disabled, as `.disabled(true)` makes it, the mark and the label take the kit's disabled colour.
 ///
 /// ```swift
 /// @State private var sharesLocation = false
@@ -35,7 +36,7 @@ import SwiftUI
 ///
 /// - Made of: a ``SelectionMark`` of the checkbox kind beside the toggle's label, with ``TextMarkRoom`` above and
 ///   below it, in a button over the whole row.
-/// - Used by: ``SignInTemplate``'s consent,
+/// - Used by: ``SignInTemplate``'s consent, ``StoredBalanceRow``,
 ///   ``BundlePicker``'s rows, and an app's consent rows, one purpose each, agreeing to terms, and "select
 ///   all" over a list.
 public struct SelectionMarkToggleStyle: ToggleStyle {
@@ -68,6 +69,7 @@ struct SelectionMarkToggle: View {
 
     var body: some View {
         let isOn = configuration.isOn
+        let isEnabled = isEnabled
         let layout = theme.sideBySideLayout(
             alignment: .firstTextBaseline,
             spacing: theme.spacing.small,
@@ -85,10 +87,17 @@ struct SelectionMarkToggle: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .textMarkRoom(.vertical)
             }
+            // Stacked, the label's words meet the row's sides: the mark moves in with them, so the two line up.
+            .textMarkRoom(theme.stacksContent ? .horizontal : [])
             .contentShape(Rectangle())
         }
         .buttonStyle(MarkButtonStyle())
-        .viewAccessibility(SelectionMarkToggleLook.accessibility(isOn: isOn))
+        .viewAccessibility(SelectionMarkToggleLook.accessibility(isOn: isOn)) { (_: SelectionMarkToggleLook.Action) in
+            // A disabled toggle never turns over, however it's asked.
+            if isEnabled {
+                ToggleEvents(log: log, category: Self.category).toggle(configuration.$isOn)
+            }
+        }
         .haptic(.selection, trigger: isOn)
         .onChange(of: isOn) { _, isOn in
             ToggleEvents(log: log, category: Self.category).changed(isOn: isOn)
@@ -106,9 +115,19 @@ enum SelectionMarkToggleLook {
 
     /// What VoiceOver hears of the toggle: its own label, which Voice Control and Full Keyboard Access know it by too,
     /// as a toggle, selected while it's on. Its row, the button's label, takes taps over the minimum area as every
-    /// kit button's label does (``ButtonChromeLook/labelAccessibility``).
+    /// kit button's label does (``ButtonChromeLook/labelAccessibility``). Activating it, as VoiceOver's double tap,
+    /// Voice Control's "Tap" and Full Keyboard Access do, runs ``Action/toggle``, a tap's own, so it's written alike
+    /// and does nothing while the toggle is disabled.
     static func accessibility(isOn: Bool) -> ViewAccessibility {
-        .toggle(isOn: isOn)
+        var accessibility = ViewAccessibility.toggle(isOn: isOn)
+        accessibility.activation = ViewAccessibility.ActionValue(Action.toggle)
+        return accessibility
+    }
+
+    /// What activating a checkbox toggle asks for.
+    enum Action: Hashable, Sendable {
+        /// Turn it over, as a tap does.
+        case toggle
     }
 }
 

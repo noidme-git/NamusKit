@@ -25,8 +25,8 @@ struct CollectionCardTests {
 
     @Test("It says how many items it holds, and whether it's shared or private, by words and by its symbol")
     func words() {
-        #expect(String(localized: Look.countWords(12)) == "12 items")
-        #expect(String(localized: Look.countWords(1)) == "1 item")
+        #expect(String(localized: KitWords.items(12)) == "12 items")
+        #expect(String(localized: KitWords.items(1)) == "1 item")
         #expect(String(localized: Look.sharingWords(isShared: true)) == "Shared")
         #expect(String(localized: Look.sharingWords(isShared: false)) == "Private")
         #expect(Look.sharingSymbol(isShared: true) != Look.sharingSymbol(isShared: false))

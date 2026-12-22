@@ -20,20 +20,12 @@ struct WatermarkTests {
         #expect((points.map(\.y).min() ?? 0) <= -reach + tile.height + spacing)
     }
 
-    /// The test compared the palettes, never `WatermarkLook`: swapping its ink and edge still passed.
-    @Test("The mark is faint, at an angle, a light ink with a dark edge from the theme's palettes",
-          arguments: Theme.Family.allCases)
+    /// Its ink and edge are the kit's ink over pictures, checked in ``MediaInkLookTests``; how faint it is, in
+    /// `tokens(density:)`.
+    @Test("The mark runs at an angle, and VoiceOver skips it")
     @MainActor
-    func look(family: Theme.Family) {
+    func look() {
         #expect(WatermarkLayout.angle.degrees != 0)
-        for contrast in [ColorSchemeContrast.standard, .increased] {
-            let settings = AccessibilityPreferences(contrast: contrast)
-            let look = WatermarkLook(ResolvedTheme(theme: family.theme, settings: settings))
-            let dark = family.theme.palette(for: Appearance(colorScheme: .dark, contrast: contrast))
-            let light = family.theme.palette(for: Appearance(colorScheme: .light, contrast: contrast))
-            #expect(look.ink == dark.primaryText && look.edge == light.primaryText)
-            #expect(look.ink.relativeLuminance > look.edge.relativeLuminance, "the ink is lighter than its edge")
-        }
         #expect(WatermarkLayout.accessibility == .hidden)
     }
 
@@ -47,7 +39,8 @@ struct WatermarkTests {
             var theme = Theme.solid
             theme.density = density
             theme.components.watermark = tokens
-            return WatermarkMetrics(ComponentTokensTests.resolved(theme).components.watermark)
+            let resolved = ComponentTokensTests.resolved(theme)
+            return WatermarkMetrics(resolved.components.watermark, ink: MediaInkLook(resolved))
         }
         let standard = metrics(WatermarkTokens())
         #expect(standard.opacity == 0.22 && standard.edgeBlur == 1)
@@ -59,14 +52,19 @@ struct WatermarkTests {
         (1.6, 1), (-0.5, 0), (Double.nan, 1)
     ] as [(Double, Double)])
     func opacityFloor(token: Double, opacity: Double) {
-        #expect(WatermarkMetrics(WatermarkTokens(opacity: token)).opacity == opacity)
+        #expect(Self.metrics(WatermarkTokens(opacity: token)).opacity == opacity)
     }
 
     @Test("A blur never goes below 0, as the kit keeps every length", arguments: [
         (-2, 0), (CGFloat.nan, 0), (3, 3)
     ] as [(CGFloat, CGFloat)])
     func edgeBlurFloor(token: CGFloat, edgeBlur: CGFloat) {
-        #expect(WatermarkMetrics(WatermarkTokens(edgeBlur: token)).edgeBlur == edgeBlur)
+        #expect(Self.metrics(WatermarkTokens(edgeBlur: token)).edgeBlur == edgeBlur)
+    }
+
+    /// The metrics of a mark with `tokens`, in the solid theme's ink.
+    private static func metrics(_ tokens: WatermarkTokens) -> WatermarkMetrics {
+        WatermarkMetrics(tokens, ink: MediaInkLook(ComponentTokensTests.resolved(.solid)))
     }
 
     /// A part of an app's tokens reach the mark where it's drawn, through the environment: its ink is theirs.

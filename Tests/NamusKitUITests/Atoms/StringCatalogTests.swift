@@ -90,7 +90,7 @@ struct StringCatalogTests {
         "Details", "Send report", "Add details to send your report.", "Thanks for letting us know.",
         "Couldn't send your report. Try again.",
         // A product's card.
-        "Unsave", "Saved", "Add to cart", "In cart", "%lld colours",
+        "Unsave", "Saved", "Add to cart", "In cart", "%lld colours", "In cart, %lld", "Removed from cart",
         // A cart's row.
         "Save for later", "Move to cart", "Price dropped from %@", "Price went up from %@", "Changes the options",
         // A product's variants.

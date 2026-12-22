@@ -5,7 +5,8 @@ import Foundation
 extension WebsiteGallery {
     /// What can stop the samples' levels being read.
     enum LevelsError: Error, Equatable {
-        /// No samples' view was found for the group, at `<Group>Samples.swift` in the kit's `Pages` folder.
+        /// No samples' view was found for the group, at `<Group>Samples.swift` in the kit's `Pages` folder, with
+        /// its `<Group>Samples+*.swift` extensions.
         case noSamplesView(group: String)
         /// The group's samples' view has no case for the sample, on a line of its own, `case .name:`.
         case noCase(sample: String)
@@ -13,7 +14,8 @@ extension WebsiteGallery {
 
     /// The level each sample sits at, read from the kit's sources, where a component's folder decides its level: a
     /// sample sits at the highest level among the kit's components its case of the samples' view names, directly or
-    /// through the helpers in the same file it calls, and at ``Level/atoms`` where it names none. A component is named
+    /// through the helpers it calls, in the view's file or its extensions (see ``KitSources/samplesViews(in:)``), and
+    /// at ``Level/atoms`` where it names none. A component is named
     /// by the words a case writes to show it: a public type by its name; a public method a folder adds to another
     /// type, such as `presence(_:)` on ``Avatar`` among the organisms, as "Avatar.presence", by both words; a modifier
     /// a folder adds to every view, such as `concealed(_:label:)`, by its name; and a style's shorthand, such as
@@ -49,10 +51,11 @@ extension WebsiteGallery {
                 }
             }
             var names: [String: Set<String>] = [:]
+            let pages = sources.appending(path: "Pages", directoryHint: .isDirectory)
+            let views = KitSources.samplesViews(in: try KitSources.files(withExtension: "swift", in: pages))
             for group in Set(ComponentSample.allCases.map(WebsiteGallery.group(of:))) {
                 let name = "\(group.prefix(1).uppercased())\(group.dropFirst())Samples.swift"
-                let file = sources.appending(path: "Pages/\(name)")
-                guard let text = try? String(contentsOf: file, encoding: .utf8) else {
+                guard let text = views["Pages/\(name)"] else {
                     throw LevelsError.noSamplesView(group: group)
                 }
                 for (sample, words) in Self.caseNames(in: text) {

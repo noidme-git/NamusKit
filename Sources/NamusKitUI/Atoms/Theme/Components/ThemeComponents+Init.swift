@@ -129,6 +129,8 @@ extension Theme.Components {
     ///   - thumbnailStrip: How a strip of photos and videos under a heading sizes and spaces its pictures.
     ///   - collectionCard: How a collection's card spaces its words and its covers.
     ///   - completionList: How far a list of completions by a field reaches past it before its rows scroll.
+    ///   - shelf: How a shelf fits its cards into its width.
+    ///   - railSplit: How a rail of choices shares its split with the pane beside it.
     ///   - scanOverlay: How large a scan overlay's aim frame is.
     ///   - celebrationOverlay: How a celebration overlay's sparkle grows.
     ///   - watermark: How watermarks look.
@@ -261,6 +263,8 @@ extension Theme.Components {
         thumbnailStrip: ThumbnailStripTokens = ThumbnailStripTokens(),
         collectionCard: CollectionCardTokens = CollectionCardTokens(),
         completionList: CompletionListTokens = CompletionListTokens(),
+        shelf: ShelfTokens = ShelfTokens(),
+        railSplit: RailSplitTokens = RailSplitTokens(),
         scanOverlay: ScanOverlayTokens = ScanOverlayTokens(),
         celebrationOverlay: CelebrationOverlayTokens = CelebrationOverlayTokens(),
         watermark: WatermarkTokens = WatermarkTokens(),
@@ -393,6 +397,8 @@ extension Theme.Components {
         self.thumbnailStrip = thumbnailStrip
         self.collectionCard = collectionCard
         self.completionList = completionList
+        self.shelf = shelf
+        self.railSplit = railSplit
         self.scanOverlay = scanOverlay
         self.celebrationOverlay = celebrationOverlay
         self.watermark = watermark

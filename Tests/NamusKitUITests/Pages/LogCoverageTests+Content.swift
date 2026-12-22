@@ -31,8 +31,8 @@ extension LogCoverageTests {
         _ = DisclosureRowLook.toggle(isExpanded.binding, motion: .standard, events: events)
         _ = DisclosureRowLook.toggle(isExpanded.binding, motion: .standard, events: events)
         return [
-            Written(.info, "toggled isExpanded=true"),
-            Written(.info, "toggled isExpanded=false")
+            Written(.info, "expanded"),
+            Written(.info, "collapsed")
         ]
     }
 

@@ -154,6 +154,8 @@ extension Theme.Components {
         Registered("thumbnailStrip", \.thumbnailStrip) { $0.overridden(by: $1) },
         Registered("collectionCard", \.collectionCard) { $0.overridden(by: $1) },
         Registered("completionList", \.completionList) { $0.overridden(by: $1) },
+        Registered("shelf", \.shelf) { $0.overridden(by: $1) },
+        Registered("railSplit", \.railSplit) { $0.overridden(by: $1) },
         Registered("scanOverlay", \.scanOverlay) { $0.overridden(by: $1) },
         Registered("celebrationOverlay", \.celebrationOverlay) { $0.overridden(by: $1) },
         Registered("watermark", \.watermark) { $0.overridden(by: $1) },

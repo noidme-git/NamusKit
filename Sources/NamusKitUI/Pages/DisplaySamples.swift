@@ -3,7 +3,8 @@ import SwiftUI
 /// The samples of the components that show something: the price label, the rating indicator, the loaded image, the
 /// failed empty state, the action bar, the allowance meter, a message's receipt rows, a product's card, a cart's rows,
 /// an order's lines to choose the returns from, a review's row, a list of offers, a question's row with its top
-/// answer, the tiles of categories and the cards of saved collections.
+/// answer, the tiles of categories, the cards of saved collections, shelves of products, a shop's aisles beside what
+/// each holds, and one product's offers from several providers.
 enum DisplaySample: String, CaseIterable {
     case priceLabel
     case priceLabelDiscounted
@@ -35,6 +36,8 @@ enum DisplaySample: String, CaseIterable {
     case productCardCompact
     case productCardSoldOut
     case productCardLoading
+    case productCardAccessory
+    case productCardInCart
     case promotionTile
     case promotionTileApplied
     case promotionTileUnavailable
@@ -53,6 +56,12 @@ enum DisplaySample: String, CaseIterable {
     case questionAnswerRow
     case categoryTile
     case collectionCard
+    case shelf
+    case shelfLoading
+    case shelfFailed
+    case railSplit
+    case listingRow
+    case listingRowOutOfStock
 }
 
 /// One of the display samples, drawn with the theme above it.
@@ -72,7 +81,7 @@ struct DisplaySampleView: View {
     ]
     /// What the person saves on the order: its discount line.
     static let savings = Price(amount: 200, currencyCode: "INR")
-    /// A sponsored shirt on sale, rated, with few left, in six colours.
+    /// A sponsored shirt on sale, rated, with few left, in six colours, delivered free, with two notes on its offers.
     static let product = ProductSummary(
         id: "sample-shirt",
         title: Text(verbatim: "Cotton shirt"),
@@ -80,6 +89,11 @@ struct DisplaySampleView: View {
         image: ImageReference(id: "sample-photo", accessibilityLabel: Text(verbatim: "Blue cotton shirt")),
         price: price,
         originalPrice: original,
+        notes: [
+            Highlight(Text(verbatim: "10% off with select bank cards"), systemImage: "creditcard"),
+            Highlight(Text(verbatim: "Trade in an old shirt"), systemImage: "arrow.2.squarepath")
+        ],
+        delivery: DeliveryEstimate(isDeliverable: true, title: Text(verbatim: "Free delivery")),
         rating: rating,
         highlights: [Highlight(Text(verbatim: "Bestseller"), systemImage: "flame", tone: .warning)],
         stock: .limited(remaining: 3),
@@ -272,6 +286,10 @@ struct DisplaySampleView: View {
             ProductCard(Self.product) {}
                 .skeleton(true)
                 .frame(width: Self.cardWidth)
+        case .productCardAccessory, .productCardInCart:
+            productCardSample(sample)
+                .frame(width: Self.cardWidth)
+                .imageLoader(loader)
         case .promotionTile:
             PromotionTile(
                 Text(verbatim: "Card offers"),
@@ -384,6 +402,10 @@ struct DisplaySampleView: View {
                 CollectionCard(String("Kitchen"), count: 1, covers: []) {}
             }
             .frame(width: Self.sectionWidth)
+        case .shelf, .shelfLoading, .shelfFailed:
+            shelfSample(sample)
+        case .railSplit, .listingRow, .listingRowOutOfStock:
+            railOrOfferSample(sample)
         }
     }
 }

@@ -20,7 +20,7 @@ extension DeliveryCheckTests {
                 .frame(width: 360)
                 .log(log.log)
         )
-        let check = DeliveryCheckLook.checkAccessibility(isChecking: false)
+        let check = CheckedFieldLook.actionAccessibility(isChecking: false)
         let checked = DeliveryCheckLook.deliverToAccessibility(Self.code)
         try drawn.activate { $0 == check }
         await Self.settle(drawn) { drawn.applied.contains(checked) }
@@ -57,7 +57,7 @@ extension DeliveryCheckTests {
         #expect(drawn.applied.contains(DeliveryCheckLook.deliverToAccessibility(Self.code)), "the code it answers")
         #expect(drawn.applied.contains(PriceFormat.amountAccessibility(fee)))
         page.postalCode = "110001"
-        let check = DeliveryCheckLook.checkAccessibility(isChecking: false)
+        let check = CheckedFieldLook.actionAccessibility(isChecking: false)
         await Self.settle(drawn) { drawn.applied.contains(check) }
         #expect(drawn.applied.contains(check), "the field is back")
         #expect(!drawn.applied.contains(DeliveryCheckLook.deliverToAccessibility("110001")))
@@ -65,37 +65,52 @@ extension DeliveryCheckTests {
         #expect(heard.words.isEmpty)
     }
 
-    /// A refused code played nothing, though the haptic doc asks a control to mark what an action did.
-    @Test("Each code the app's rule refuses counts, which plays the warning haptic; a check clears the error")
-    func refusals() {
-        var progress = DeliveryCheckProgress()
-        progress.begin(.nothing)
-        #expect(progress == DeliveryCheckProgress())
-        progress.begin(.invalid)
-        progress.begin(.invalid)
-        #expect(progress.refusals == 2)
-        #expect(progress.isInvalid)
-        progress.begin(.checking(Self.code))
-        #expect(progress.checking == Self.code)
-        #expect(!progress.isInvalid)
-        #expect(progress.refusals == 2)
+    /// The check flow moved onto the checked field: its rule's words and its failure words must stay its own.
+    @Test("Drawn, a code the app's rule refuses says why with no check; a check that throws says so in its own words")
+    func refusedAndFailed() async throws {
+        let heard = HeardAnnouncements()
+        let log = ComponentLog()
+        let page = DeliveryPage(postalCode: "56", answer: Self.deliverable)
+        let drawn = DrawnAccessibility(
+            DeliveryPageView(page: page, isValid: Self.sixDigits)
+                .environment(\.announcer, Announcer { heard.announce($0) })
+                .environment(\.locale, Locale(identifier: "en"))
+                .frame(width: 360)
+                .log(log.log)
+        )
+        let check = CheckedFieldLook.actionAccessibility(isChecking: false)
+        let invalid = ViewAccessibility.reading(.given(Text(DeliveryCheckLook.invalidWords)))
+        try drawn.activate { $0 == check }
+        await Self.settle(drawn) { drawn.applied.contains(invalid) }
+        #expect(drawn.applied.contains(invalid), "the rule's words, under the field")
+        #expect(page.checked.isEmpty, "no check for a code the rule refuses")
+        page.postalCode = Self.code
+        page.fails = true
+        await Self.settle(drawn) { !drawn.applied.contains(invalid) }
+        let failed = ViewAccessibility.reading(.kit(DeliveryCheckLook.failedWords))
+        try drawn.activate { $0 == check }
+        await Self.settle(drawn) { drawn.applied.contains(failed) }
+        #expect(drawn.applied.contains(failed), "its own words for a check that threw")
+        #expect(page.checked == [Self.code])
+        #expect(heard.words == ["Enter a valid postal code", "In progress", "Couldn't check delivery. Try again."])
+        let field = log.sink.entries.filter { $0.category == CheckedFieldEvents.category }.map(Written.init)
+        #expect(field.map(\.level) == [.info, .warning, .info, .error], "\(field)")
+        #expect(log.sink.entries.allSatisfy { !$0.message.contains(Self.code) })
     }
 
-    @Test("A check that finishes answers its code and counts; one that throws says so; one cancelled changes nothing")
+    @Test("A check that finishes answers its code and counts; one that stops, thrown or cancelled, only stops")
     func ends() {
         var progress = DeliveryCheckProgress()
-        progress.begin(.checking(Self.code))
-        let checking = progress
-        progress.end(.cancelled, of: Self.code)
-        #expect(progress == checking)
-        progress.end(.failed, of: Self.code)
-        #expect(progress.didFail)
+        progress.began(Self.code)
+        #expect(progress.checking == Self.code)
+        progress.stopped()
         #expect(progress.checking == nil)
         #expect(progress.finishedChecks == 0)
+        #expect(progress.answered == nil)
         progress.change()
-        progress.begin(.checking(Self.code))
-        progress.end(.finished, of: Self.code)
-        #expect(!progress.didFail)
+        progress.began(Self.code)
+        progress.finished(Self.code)
+        #expect(progress.checking == nil)
         #expect(!progress.isEditing)
         #expect(progress.finishedChecks == 1)
         #expect(progress.answered == Self.code)
@@ -111,10 +126,10 @@ extension DeliveryCheckTests {
         #expect(progress.showsEstimate(code: Self.code))
         #expect(progress.showsEntry(hasEstimate: true, code: "110001"))
         #expect(!progress.showsEstimate(code: "110001"))
-        progress.begin(.checking("110001"))
+        progress.began("110001")
         progress.estimateShown(for: "110001")
         #expect(progress.answered == Self.code, "an estimate shown while a check runs answers it as it ends")
-        progress.end(.finished, of: "110001")
+        progress.finished("110001")
         #expect(!progress.showsEntry(hasEstimate: true, code: "110001"))
         #expect(progress.showsEstimate(code: "110001"))
     }
@@ -138,6 +153,8 @@ private final class DeliveryPage {
     var postalCode: String
     /// The app's estimate for the code; nil before one.
     var estimate: DeliveryEstimate?
+    /// Whether its check throws, as a network failing would.
+    var fails = false
     /// The codes checked, in order.
     private(set) var checked: [String] = []
     /// What each check answers.
@@ -150,9 +167,12 @@ private final class DeliveryPage {
         self.answer = answer
     }
 
-    /// Checks `code`, as an app's model does: the estimate becomes the answer.
-    func check(_ code: String) {
+    /// Checks `code`, as an app's model does: the estimate becomes the answer, unless the check fails.
+    func check(_ code: String) throws {
         checked.append(code)
+        if fails {
+            throw DeliveryCheckTests.Offline()
+        }
         estimate = answer
     }
 }
@@ -160,13 +180,15 @@ private final class DeliveryPage {
 /// The page drawn: its delivery check, over the page's code and estimate.
 private struct DeliveryPageView: View {
     let page: DeliveryPage
+    var isValid: (String) -> Bool = { _ in true }
 
     var body: some View {
         DeliveryCheck(
             postalCode: Binding(get: { page.postalCode }, set: { page.postalCode = $0 }),
-            estimate: page.estimate
+            estimate: page.estimate,
+            isValid: isValid
         ) { code in
-            page.check(code)
+            try page.check(code)
         }
     }
 }

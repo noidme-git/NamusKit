@@ -80,8 +80,8 @@ struct FindBarTests {
 
     @Test("How many matches there are is written at debug in bands, as it appears and as the band changes")
     func bands() {
-        let bands = [-3, 0, 1, 2, 9, 10, 400, nil].map { Look.MatchBand($0) }
-        #expect(bands == [.none, .none, .one, .few, .few, .many, .many, .searching])
+        let bands = [-3, 0, 1, 2, 9, 10, 400, nil].map { Look.MatchBand($0).description }
+        #expect(bands == ["none", "none", "one", "few", "few", "many", "many", "searching"])
         let log = ComponentLog()
         let stage = Stage(Self.bar(total: 12).log(log.log))
         stage.show(Self.bar(current: 2, total: 14).log(log.log))

@@ -3,10 +3,12 @@ import SwiftUI
 /// The answer to "can it be delivered here, and when?", as the app worked it out for a postal code.
 ///
 /// The kit does no geocoding and knows no delivery areas: the app checks the code and passes back this estimate, and
-/// the views show it. The arrival, cut-off, fee and payment on delivery describe a deliverable order; the notes are
-/// shown either way, such as why it can't be delivered. The title is the app's own lead words for its promise, since
+/// the views show it. The arrival, cut-off, fee and payment on delivery describe a deliverable order; the notes say
+/// more either way, such as why it can't be delivered. The title is the app's own lead words for its promise, since
 /// what it promises and what it calls it are the app's to say. ``DeliveryCheck`` shows the arrival, the fee, payment
-/// on delivery and the notes, and leaves out the title and the cut-off.
+/// on delivery and the notes, deliverable or not, and leaves out the title and the cut-off. ``DeliveryPromiseLine``
+/// shows the title, the arrival, the fee and the cut-off of an order it can deliver, and the title and the notes of
+/// one it can't: a deliverable order's notes aren't part of its promise, so the line leaves them out.
 ///
 /// The kit shows the dates as the app gives them, and never moves a cut-off or makes one up; its logs never write
 /// either date.

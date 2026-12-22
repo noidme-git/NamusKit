@@ -7,7 +7,7 @@ import SwiftUI
 /// placement has no default: a sponsored product is always labelled.
 ///
 /// The notes and the delivery belong after the price, in the order the app gives the notes, wherever a view shows
-/// them; ``ProductCard`` leaves both out.
+/// them: ``ProductCard`` shows the delivery in its compact form and as many notes as its style keeps room for.
 ///
 /// ```swift
 /// ProductSummary(
@@ -34,7 +34,8 @@ public struct ProductSummary: Sendable, Equatable, Identifiable {
     public var price: Price?
     /// What it cost before, or its list price or MRP, shown struck through; nil for none.
     public var originalPrice: Price?
-    /// Short lines about the offer, in the app's words and order, such as a bank offer or how many bought it lately.
+    /// Short lines about the offer, in the app's words and order, such as a bank offer or how many bought it over a
+    /// period the app states.
     public var notes: [Highlight]
     /// When and for how much it can be delivered, as the app worked it out; nil for none.
     public var delivery: DeliveryEstimate?
@@ -48,6 +49,8 @@ public struct ProductSummary: Sendable, Equatable, Identifiable {
     public var isSponsored: Bool
     /// The colours or patterns it comes in, in order.
     public var swatches: [SwatchFill]
+    /// The most of it one order may hold; the stock left lowers it where that's fewer. A card's stepper stops there.
+    public var maximumQuantity: Int
 
     /// Creates a product summary.
     ///
@@ -66,6 +69,7 @@ public struct ProductSummary: Sendable, Equatable, Identifiable {
     ///   - isSponsored: Whether someone paid for it to be shown. It has no default, so no paid placement goes
     ///     unlabelled by accident.
     ///   - swatches: The colours or patterns it comes in; none by default.
+    ///   - maximumQuantity: The most of it one order may hold; 10 by default.
     public init(
         id: String,
         title: Text,
@@ -79,7 +83,8 @@ public struct ProductSummary: Sendable, Equatable, Identifiable {
         highlights: [Highlight] = [],
         stock: StockStatus = .inStock,
         isSponsored: Bool,
-        swatches: [SwatchFill] = []
+        swatches: [SwatchFill] = [],
+        maximumQuantity: Int = 10
     ) {
         self.id = id
         self.title = title
@@ -94,6 +99,7 @@ public struct ProductSummary: Sendable, Equatable, Identifiable {
         self.stock = stock
         self.isSponsored = isSponsored
         self.swatches = swatches
+        self.maximumQuantity = maximumQuantity
     }
 
     /// The discount to show, from ``originalPrice`` to ``price``: rounded down to a whole percent, and nil under 1% or

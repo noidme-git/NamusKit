@@ -1,7 +1,8 @@
 import NamusKitCore
 import SwiftUI
 
-/// One line naming where things go, which opens the app's place picker: "Deliver to Asha, Bengaluru 560001".
+/// The place an app works with, such as where an order is sent, on a line a person taps to choose another: "Deliver
+/// to Asha, Bengaluru 560001".
 ///
 /// ```swift
 /// LocationLine("Deliver to \(address.name), \(address.city) \(address.postalCode)") { showPicker() }
@@ -66,7 +67,7 @@ public struct LocationLine: View {
     /// - Parameters:
     ///   - title: The app's words for the place, or for asking for one.
     ///   - status: What the line knows of the place; set by default.
-    ///   - action: What a tap does: opens the app's place picker.
+    ///   - action: What a tap does, such as showing the app's own way to choose a place.
     public init(_ title: Text, status: Status = .set, action: @escaping () -> Void) {
         self.title = title
         self.status = status

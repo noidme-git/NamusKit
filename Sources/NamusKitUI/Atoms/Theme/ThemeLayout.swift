@@ -77,8 +77,8 @@ extension Theme {
         /// whatever the system says, and at it and above it, regular unless the system says compact.
         public var regularMinimumWidth: CGFloat
         /// The share of a screen's height, from 0 to 1, that a panel under the screen's main view takes, such as a
-        /// place picker's places under its map: as a sheet at its medium height, so the view above stays in sight. A
-        /// share outside 0 to 1 is drawn as the nearer end.
+        /// place picker's places under its map, or a stream's chat over its player: as a sheet at its medium height,
+        /// so the view above stays in sight. A share outside 0 to 1 is drawn as the nearer end.
         public var panelShare: CGFloat
         /// The share a panel takes instead at accessibility text sizes, where ``ResolvedTheme/stacksContent``: larger
         /// than ``panelShare``, so the panel's rows, grown with the text, still show more than one at a time.
@@ -141,6 +141,15 @@ extension Theme {
         ///   - sizeClass: The system's horizontal size class where the screen is drawn; nil where it gives none.
         public func widthClass(forWidth width: CGFloat, sizeClass: UserInterfaceSizeClass?) -> WidthClass {
             sizeClass == .compact || !(width >= regularMinimumWidth) ? .compact : .regular
+        }
+
+        /// The width class of the screen around content `width` points wide that sits between the screen's margins,
+        /// as a template's content does: the class of a screen that wide with the regular margin at each side, so the
+        /// content lays out at the class the template around it chose. A screen narrower than ``regularMinimumWidth``
+        /// by less than the two margins' difference, with the compact margins, can't be told from a regular one by
+        /// its content's width; it's taken as regular.
+        func widthClass(forContentWidth width: CGFloat, sizeClass: UserInterfaceSizeClass?) -> WidthClass {
+            widthClass(forWidth: width + 2 * TokenSafety.length(regular.margin), sizeClass: sizeClass)
         }
 
         /// The share of a screen's height a panel under its main view takes where the theme stacks content, at

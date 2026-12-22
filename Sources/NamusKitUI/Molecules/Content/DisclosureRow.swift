@@ -1,11 +1,12 @@
 import NamusKitCore
 import SwiftUI
 
-/// A row that opens to show its content and closes to hide it again: a question and its answer, a section of a menu.
+/// A row that opens to show its content and closes to hide it again, such as a common question over its reply, or a
+/// group of choices kept under one heading.
 ///
 /// ```swift
-/// DisclosureRow("How do I return an item?") {
-///     Text("Start a return from your orders, within 7 days of delivery.")
+/// DisclosureRow("Can I cancel after paying?") {
+///     Text("Yes, until it ships: open the order and choose Cancel.")
 /// }
 /// DisclosureRow(Text(section.title), isExpanded: $showsSection) { SectionItems(section) }
 /// ```
@@ -93,8 +94,10 @@ public struct DisclosureRow<Content: View>: View {
 /// The chevron points along the line, toward the trailing side, while the group is closed, and down while it's open;
 /// it swaps as the theme moves symbols, and the content fades in and out with the theme's standard motion, so neither
 /// slides for people who turned motion down. The label wraps to as many lines as it needs, and the row is never
-/// shorter than the theme's minimum row height. Disabled, the row dims to the theme's disabled opacity and doesn't
-/// open or close. Right to left, the chevron points the other way.
+/// shorter than the theme's minimum row height. The content's views stack one under another with no space between
+/// them, so they read as one block; for space between them, give the group one stack of your own with the spacing you
+/// want. Disabled, the row dims to the theme's disabled opacity and doesn't open or close. Right to left, the chevron
+/// points the other way.
 ///
 /// VoiceOver reads the label as a button, then "Expanded" or "Collapsed"; when a person opens it, VoiceOver moves into
 /// the content, a group read in its own order. Voice Control answers to the label. Hardware keyboards and Full
@@ -106,20 +109,41 @@ public struct DisclosureRow<Content: View>: View {
 ///
 /// - Made of: the label in the headline role and an ``Icon`` chevron, in a button with no chrome of its own, inside
 ///   room for script marks; the content; and a ``Separator``.
-/// - Used by: ``DisclosureRow``, and an app's disclosure groups.
+/// - Used by: ``DisclosureRow``; the collapsible sections of ``DetailTemplate``, ``FormTemplate``, ``InfoTemplate``,
+///   ``SearchTemplate`` and ``SettingsTemplate``; and an app's disclosure groups.
 public struct DisclosureRowStyle: DisclosureGroupStyle {
+    /// The room at each side of the label and the chevron, in points.
+    private let labelInset: CGFloat
+    /// Whether a separator runs under the row.
+    private let showsSeparator: Bool
+
     /// Creates the style.
-    public init() {}
+    public init() {
+        self.init(labelInset: 0, showsSeparator: true)
+    }
+
+    /// The style as a template's collapsible section header takes it: the label and the chevron `labelInset` points
+    /// in from each side, at the inner margin of the card the section's rows sit on, and a separator under the row
+    /// only where `showsSeparator`, since the template's other sections have none.
+    init(labelInset: CGFloat, showsSeparator: Bool) {
+        self.labelInset = labelInset
+        self.showsSeparator = showsSeparator
+    }
 
     /// The group, drawn as a row.
     public func makeBody(configuration: Configuration) -> some View {
-        DisclosureRowChrome(configuration: configuration)
+        DisclosureRowChrome(configuration: configuration, labelInset: labelInset, showsSeparator: showsSeparator)
     }
 }
 
-/// A disclosure group as a row: the button that opens and closes it, its content while it's open, and the separator.
+/// A disclosure group as a row: the button that opens and closes it, its content while it's open, and the separator
+/// where it has one.
 private struct DisclosureRowChrome: View {
+    typealias RowAction = DisclosureRowLook.RowAction
+
     let configuration: DisclosureGroupStyleConfiguration
+    let labelInset: CGFloat
+    let showsSeparator: Bool
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
@@ -130,13 +154,7 @@ private struct DisclosureRowChrome: View {
     var body: some View {
         let isExpanded = configuration.isExpanded
         VStack(alignment: .leading, spacing: 0) {
-            Button {
-                movesReadingToContent = DisclosureRowLook.toggle(
-                    configuration.$isExpanded,
-                    motion: theme.motion,
-                    events: DisclosureRowEvents(log: log)
-                )
-            } label: {
+            Button(action: toggle) {
                 HStack(spacing: theme.spacing.xSmall) {
                     configuration.label
                         .textLook(DisclosureRowLook.title)
@@ -149,29 +167,47 @@ private struct DisclosureRowChrome: View {
                     )
                     .motionSymbolSwap()
                 }
+                .padding(.horizontal, labelInset)
                 .frame(minHeight: theme.density.minimumRowHeight)
                 .opacity(isEnabled ? 1 : theme.opacities.disabled)
                 .contentShape(.rect)
             }
             .buttonStyle(MarkButtonStyle(focusShape: .roundedRectangle(radius: theme.corners.small)))
-            .viewAccessibility(DisclosureRowLook.accessibility(isExpanded: isExpanded))
-            if isExpanded {
-                configuration.content
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.bottom, theme.spacing.small)
-                    .viewAccessibility(DisclosureRowLook.contentAccessibility)
-                    .accessibilityFocused($isReadingContent)
-                    .onAppear {
-                        // The person opened it: VoiceOver follows them into what it shows.
-                        if movesReadingToContent {
-                            movesReadingToContent = false
-                            isReadingContent = true
-                        }
-                    }
-                    .motionTransition(.opacity)
+            .viewAccessibility(DisclosureRowLook.accessibility(isExpanded: isExpanded)) { (_: RowAction) in
+                toggle()
             }
-            Separator()
+            if isExpanded {
+                // One stack around the content, as the content is one view for each view the app gave: the space
+                // under it, its group, VoiceOver's focus and its fade apply to the whole of it, once.
+                VStack(alignment: .leading, spacing: 0) {
+                    configuration.content
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, theme.spacing.small)
+                .viewAccessibility(DisclosureRowLook.contentAccessibility)
+                .accessibilityFocused($isReadingContent)
+                .onAppear {
+                    // The person opened it: VoiceOver follows them into what it shows.
+                    if movesReadingToContent {
+                        movesReadingToContent = false
+                        isReadingContent = true
+                    }
+                }
+                .motionTransition(.opacity)
+            }
+            if showsSeparator {
+                Separator()
+            }
         }
+    }
+
+    /// A tap, or activating the row as VoiceOver does: opens or closes it, and writes which.
+    private func toggle() {
+        movesReadingToContent = DisclosureRowLook.toggle(
+            configuration.$isExpanded,
+            motion: theme.motion,
+            events: DisclosureRowEvents(log: log)
+        )
     }
 }
 
@@ -208,12 +244,20 @@ enum DisclosureRowLook {
     }
 
     /// What VoiceOver hears of the row's button: its title, as drawn, then whether it's open; and taps over the
-    /// minimum area.
+    /// minimum area. Activating it, as VoiceOver, Voice Control and Full Keyboard Access do, runs the row's own tap,
+    /// ``RowAction/toggle``, so it's written alike.
     static func accessibility(isExpanded: Bool) -> ViewAccessibility {
         ViewAccessibility(
             value: .kit(isExpanded ? expandedWords : collapsedWords),
+            activation: ViewAccessibility.ActionValue(RowAction.toggle),
             minimumHitSide: HitArea.minimumSize
         )
+    }
+
+    /// What activating the row asks for.
+    enum RowAction: Hashable, Sendable {
+        /// Open it where it's closed and close it where it's open, as a tap does.
+        case toggle
     }
 
     /// The content while it shows: one group, which VoiceOver moves into when a person opens the row, its parts read
@@ -224,7 +268,11 @@ enum DisclosureRowLook {
     /// `motion`. True where it opened, so VoiceOver moves into the content.
     static func toggle(_ isExpanded: Binding<Bool>, motion: Theme.MotionStyle, events: DisclosureRowEvents) -> Bool {
         let opens = !isExpanded.wrappedValue
-        events.toggled(isExpanded: opens)
+        if opens {
+            events.expanded()
+        } else {
+            events.collapsed()
+        }
         withAnimation(motion.animation(.standard)) {
             isExpanded.wrappedValue = opens
         }
@@ -245,17 +293,22 @@ struct DisclosureRowEvents {
         self.log = log.component(Self.category)
     }
 
-    /// A person opened the row, where `isExpanded`, or closed it.
-    func toggled(isExpanded: Bool) {
-        log.info("toggled isExpanded=\(isExpanded)")
+    /// A person opened the row, so its content shows.
+    func expanded() {
+        log.info("expanded")
+    }
+
+    /// A person closed the row, so its content is hidden again.
+    func collapsed() {
+        log.info("collapsed")
     }
 }
 
 #Preview("Disclosure row") {
     ThemesPreview {
         VStack(alignment: .leading, spacing: 0) {
-            DisclosureRow(String("How do I return an item?"), isExpanded: .constant(true)) {
-                Text(verbatim: "Start a return from your orders, within 7 days of delivery.")
+            DisclosureRow(String("Can I cancel after paying?"), isExpanded: .constant(true)) {
+                Text(verbatim: "Yes, until it ships: open the order and choose Cancel.")
             }
             DisclosureRow(String("When will my refund arrive?")) {
                 Text(verbatim: "Within 5 working days of the item reaching us.")

@@ -8,8 +8,8 @@ import Testing
 /// in its style reads alike, and that it dims while disabled.
 @MainActor
 struct DisclosureRowTests {
-    static let question = "How do I return an item?"
-    static let answer = "Start a return from your orders."
+    static let question = "Can I cancel after paying?"
+    static let answer = "Yes, until it ships."
 
     /// A row titled `title` over an answer, open where `isExpanded`.
     static func row(_ title: Text = Text(verbatim: question), isExpanded: Bool = false) -> some View {
@@ -35,10 +35,27 @@ struct DisclosureRowTests {
         #expect(!DisclosureRowLook.toggle(isExpanded.binding, motion: .standard, events: events), "it closed")
         #expect(!isExpanded.value)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "toggled isExpanded=true"),
-            LogCoverageTests.Written(.info, "toggled isExpanded=false")
+            LogCoverageTests.Written(.info, "expanded"),
+            LogCoverageTests.Written(.info, "collapsed")
         ])
         #expect(log.sink.entries.allSatisfy { $0.category == "ui.disclosure-row" })
+    }
+
+    /// A tap was proven only through the look's seam, so VoiceOver's activation could have skipped the log or the
+    /// app's binding with every test green.
+    @Test("Activating the drawn row, as VoiceOver does, opens it through the app's binding and writes it")
+    func drawnActivation() throws {
+        let log = ComponentLog()
+        let isExpanded = HeldValue(false)
+        let drawn = DrawnAccessibility(
+            DisclosureRow(Text(verbatim: Self.question), isExpanded: isExpanded.binding) {
+                Text(verbatim: Self.answer)
+            }
+            .log(log.log)
+        )
+        try drawn.activate { $0 == DisclosureRowLook.accessibility(isExpanded: false) }
+        #expect(isExpanded.value)
+        #expect(log.written == [LogCoverageTests.Written(.info, "expanded")])
     }
 
     @Test("Drawing it writes nothing, and nothing it writes holds its title or content")
@@ -70,6 +87,28 @@ struct DisclosureRowTests {
         // Open, the content is a group VoiceOver moves into.
         #expect(applied.contains(DisclosureRowLook.contentAccessibility) == isExpanded)
         #expect(DisclosureRowLook.contentAccessibility.element == .container)
+    }
+
+    /// Before, each view in the content took the row's space under it and its own group, so two views made two groups
+    /// and a gap after each.
+    @Test("Several views in the content are one group, stacked with nothing between them and the row's space once")
+    func severalViews() throws {
+        func height(views: Int) throws -> Int {
+            let row = Self.row(isExpanded: true) {
+                ForEach(0..<views, id: \.self) { _ in
+                    Color.clear.frame(height: 20)
+                }
+            }
+            return try ComponentDirection.draw(row.frame(width: 300), in: .solid, direction: .leftToRight).height
+        }
+        // 20 points a view, at two pixels a point.
+        #expect(try height(views: 2) - height(views: 1) == 40)
+        #expect(try height(views: 3) - height(views: 2) == 40)
+        let applied = AppliedAccessibilityReading.values(in: Self.row(isExpanded: true) {
+            Text(verbatim: Self.answer)
+            Text(verbatim: Self.question)
+        })
+        #expect(applied.filter { $0 == DisclosureRowLook.contentAccessibility }.count == 1)
     }
 
     @Test("Its value words are the kit's, keyed by their use")
@@ -145,7 +184,7 @@ struct DisclosureRowTests {
     @Test("The title wraps to as many lines as it needs, never cut")
     func wraps() throws {
         func height(repeating count: Int) throws -> Int {
-            let title = Text(verbatim: String(repeating: "How do I return an item I bought? ", count: count))
+            let title = Text(verbatim: String(repeating: "Can I cancel an order after paying for it? ", count: count))
             let row = Self.row(title).frame(width: 240)
             return try ComponentDirection.draw(row, in: .glass, direction: .leftToRight).height
         }

@@ -79,7 +79,7 @@ extension CollectionCardTests {
 
     @Test("A count under none says none")
     func negativeCount() {
-        #expect(String(localized: CollectionCardLook.countWords(-1)) == "0 items")
+        #expect(String(localized: KitWords.items(-1)) == "0 items")
     }
 
     /// The covers were known by their places, so a thing saved first gave every cover another picture: all four went

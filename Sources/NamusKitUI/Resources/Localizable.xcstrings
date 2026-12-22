@@ -1285,7 +1285,7 @@
       }
     },
     "%lld items" : {
-      "comment" : "Under the name of a collection of saved things, such as a wishlist or a shortlist: how many things it holds. The one form is for a single item.",
+      "comment" : "How many things something holds, such as 12 items: under the name of a collection of saved things, such as a wishlist or a shortlist; and VoiceOver's value for a titled row of cards that scrolls sideways, such as recommendations. The one form is for a single item.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -5118,7 +5118,7 @@
       }
     },
     "Couldn't load" : {
-      "comment" : "VoiceOver's reading of an image that failed to load, after the image's label.",
+      "comment" : "What VoiceOver says of something that failed to load: after the label of an image that failed, and announced when the next rows or cards of a list fail to load.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6708,6 +6708,83 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "కార్ట్‌లో ఉంది"
+          }
+        }
+      }
+    },
+    "In cart, %lld" : {
+      "comment" : "VoiceOver's value on a product's card while the person's shopping cart holds some of the product, with how many, such as In cart, 2. The card shows the number between a minus and a plus button.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "In cart, %lld"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "In cart, %lld"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "कार्ट में, %lld"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "कार्ट में, %lld"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "கார்ட்டில், %lld"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "கார்ட்டில், %lld"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "కార్ట్‌లో, %lld"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "కార్ట్‌లో, %lld"
+                }
+              }
+            }
           }
         }
       }
@@ -9940,6 +10017,35 @@
         }
       }
     },
+    "Removed from cart" : {
+      "comment" : "VoiceOver's announcement on a product's card once the person's Remove action took the product out of their shopping cart.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removed from cart"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कार्ट से हटाया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கார்ட்டிலிருந்து அகற்றப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కార్ట్ నుండి తీసివేయబడింది"
+          }
+        }
+      }
+    },
     "Renewing" : {
       "comment" : "Shown in place of the countdown under an allowance such as likes once its time has run out, while the app renews it.",
       "localizations" : {
@@ -10463,7 +10569,7 @@
       }
     },
     "See all" : {
-      "comment" : "The button beside the heading of a row of photos and videos, such as a conversation's \"Media, links and docs\" or a profile's photos, that opens all of them on a screen of their own.",
+      "comment" : "The button beside the heading of a row that shows some of its items, which opens all of them on a screen of their own: a row of photos and videos, such as a conversation's \"Media, links and docs\" or a profile's photos, or a row of cards that scrolls sideways, such as recommendations or deals.",
       "localizations" : {
         "en" : {
           "stringUnit" : {

@@ -3,8 +3,8 @@ import SwiftUI
 
 /// What a product card offers, what VoiceOver hears of it, what its actions do, and its words.
 ///
-/// Pure value code but ``open(_:events:onOpen:)``, ``perform(_:from:with:events:)`` and ``saved(_:events:)``, which
-/// write what a person does to the log.
+/// Pure value code but ``open(_:events:onOpen:)``, ``perform(_:from:with:events:)``, ``run(menuItem:in:events:)`` and
+/// ``saved(_:events:)``, which write what a person does to the log.
 enum ProductCardLook {
     /// The control size of the plus button that puts the product in the cart, which its room on the card follows.
     static let addButtonSize = ControlSize.small
@@ -17,10 +17,25 @@ enum ProductCardLook {
         case unsave
         /// Put it in the cart.
         case add
+        /// Put one more of it in the cart: the stepper's plus.
+        case increaseQuantity
+        /// Take one of it out of the cart: the stepper's minus.
+        case decreaseQuantity
+        /// Take it out of the cart: the stepper's minus at one, a trash can.
+        case removeFromCart
         /// Ask why a sponsored product shows.
         case explain
         /// Load the photo again once it failed: VoiceOver's "Try Again", as on every control a photo is drawn in.
         case retry
+    }
+
+    /// What the card's menu and VoiceOver's actions run: one of the card's own actions, or one of the app's menu items,
+    /// by its identifier.
+    enum Choice: Hashable, Sendable {
+        /// One of the card's own actions.
+        case own(Action)
+        /// The app's menu item with this identifier.
+        case menuItem(MenuAction.ID)
     }
 
     /// How a person chose an action: the card's own toggle or button, its menu, or VoiceOver's actions.
@@ -41,9 +56,9 @@ enum ProductCardLook {
         let more: Int
     }
 
-    /// What the card offers, in order: saving or unsaving where the app gives `isSaved`, adding where it `canAdd`, and
-    /// why it shows where it `explains`.
-    static func offers(isSaved: Bool?, canAdd: Bool, explains: Bool) -> [Action] {
+    /// What the card offers, in order: saving or unsaving where the app gives `isSaved`, adding where it `canAdd`, the
+    /// cart's steps while the `cart` holds some, and why it shows where it `explains`.
+    static func offers(isSaved: Bool?, canAdd: Bool, explains: Bool, cart: CartQuantity? = nil) -> [Action] {
         var offers: [Action] = []
         if let isSaved {
             offers.append(isSaved ? .unsave : .save)
@@ -51,6 +66,7 @@ enum ProductCardLook {
         if canAdd {
             offers.append(.add)
         }
+        offers += cart?.steps ?? []
         if explains {
             offers.append(.explain)
         }
@@ -74,13 +90,21 @@ enum ProductCardLook {
     }
 
     /// What VoiceOver hears of the card besides its words, which its button reads, its photo's among them: "Saved" as
-    /// its value while the product `isSaved`, and the `offers` as actions by name, then "Try Again" once the photo, as
-    /// `photo` reads it, failed to load.
-    static func accessibility(offers: [Action], isSaved: Bool?, photo: LoadedImageReading? = nil) -> ViewAccessibility {
+    /// its value while the product `isSaved`, then "In cart" and how many while the cart holds some, `quantity`; the
+    /// `offers` as actions by name, then "Try Again" once the photo, as `photo` reads it, failed to load, then the
+    /// app's `menuItems` by their titles.
+    static func accessibility(
+        offers: [Action],
+        isSaved: Bool?,
+        quantity: Int? = nil,
+        photo: LoadedImageReading? = nil,
+        menuItems: [MenuAction] = []
+    ) -> ViewAccessibility {
         ViewAccessibility(
-            value: isSaved == true ? .kit(saved) : nil,
-            actions: offers.map { ViewAccessibility.NamedAction(.kit(name(of: $0)), runs: $0) }
-                + (photo?.actions(retry: Action.retry) ?? [])
+            value: value(isSaved: isSaved, quantity: quantity),
+            actions: offers.map { ViewAccessibility.NamedAction(.kit(name(of: $0)), runs: Choice.own($0)) }
+                + (photo?.actions(retry: Choice.own(.retry)) ?? [])
+                + menuItems.map { ViewAccessibility.NamedAction(.given($0.title), runs: Choice.menuItem($0.id)) }
         )
     }
 
@@ -90,6 +114,9 @@ enum ProductCardLook {
         case .save: save
         case .unsave: unsave
         case .add: addToCart
+        case .increaseQuantity: QuantityStepperLook.increaseWords
+        case .decreaseQuantity: QuantityStepperLook.decreaseWords
+        case .removeFromCart: KitWords.removeLine
         case .explain: KitWords.whyThisAd
         case .retry: KitWords.tryAgain
         }
@@ -101,6 +128,9 @@ enum ProductCardLook {
         case .save: "heart"
         case .unsave: "heart.slash"
         case .add: addSymbol
+        case .increaseQuantity: "plus"
+        case .decreaseQuantity: "minus"
+        case .removeFromCart: "trash"
         case .explain: SponsoredMarkLook.explainSymbol
         case .retry: "arrow.clockwise"
         }
@@ -125,17 +155,27 @@ enum ProductCardLook {
         var isSaved: Binding<Bool>?
         /// What adding the product to the cart does.
         var onAdd: (() -> Void)?
+        /// How many of the product the cart holds, which the cart's steps set.
+        var cartQuantity: Binding<Int>?
+        /// Where the product stands in the cart, which decides the steps that run.
+        var cart: CartQuantity?
         /// What asking why a sponsored product shows does.
         var onExplain: (() -> Void)?
         /// What loading the photo again does: the card's own, which the photo writes.
         var onRetry: (() -> Void)?
+        /// Where a step VoiceOver asked for is announced: the environment's; nil announces nothing.
+        var announcer: Announcer?
+        /// The language the announcement is in: the environment's.
+        var locale = Locale.current
     }
 
-    /// Runs `action`, chosen from `source`, with the app's `handlers`: saves or unsaves through its binding, or runs
-    /// its add or explain action, written to `events` first, or loads the photo again; nothing for an action the app
-    /// didn't give. Returns the theme's haptic that marks what it did: success as the product goes into the cart; none
-    /// for the rest, as the heart plays its own and a button plays none, nor for an action that didn't run.
+    /// Runs `action`, chosen from `source`, with the app's `handlers`: saves or unsaves through its binding, runs its
+    /// add or explain action, or steps the cart's quantity, announcing a step VoiceOver asked for, written to `events`
+    /// first, or loads the photo again; nothing for an action the app didn't give. Returns the theme's haptic that
+    /// marks what it did: success as the product goes into the cart; none for the rest, as the heart and the stepper
+    /// play their own and a button plays none, nor for an action that didn't run.
     @discardableResult
+    @MainActor
     static func perform(
         _ action: Action,
         from source: Source,
@@ -154,6 +194,8 @@ enum ProductCardLook {
             events.quickAdded(source: source)
             onAdd()
             return .success
+        case .increaseQuantity, .decreaseQuantity, .removeFromCart:
+            return step(action, from: source, with: handlers, events: events)
         case .explain:
             guard let onExplain = handlers.onExplain else { return nil }
             events.explainTapped(source: source)
@@ -163,6 +205,15 @@ enum ProductCardLook {
             handlers.onRetry?()
             return nil
         }
+    }
+
+    /// Runs the app's item with the identifier `id`, written to `events` first by its place in `menuItems`; nothing
+    /// where the menu no longer holds it, so a menu whose items changed never runs one in place of another.
+    @MainActor
+    static func run(menuItem id: MenuAction.ID, in menuItems: [MenuAction], events: ProductCardEvents) {
+        guard let index = menuItems.firstIndex(where: { $0.id == id }) else { return }
+        events.menuItemChosen(index: index)
+        menuItems[index].perform()
     }
 
     /// `isSaved`, as the save toggle on the card changes it: each change a person makes is written to `events` before
@@ -249,8 +300,9 @@ enum ProductCardLook {
 }
 
 /// What a product card writes to the log, under "ui.product-card": that it appeared, with the product's identifier
-/// redacted, a person opening it, saving or unsaving it, adding it to the cart, and asking why it shows, with how they
-/// chose to. Never the product's name, its price or its identifier as it is.
+/// redacted, a person opening it, saving or unsaving it, adding it to the cart, changing how many the cart holds, and
+/// asking why it shows, with how they chose to, and choosing one of the app's menu items, by its place in the menu.
+/// Never the product's name, its price, its identifier as it is, a quantity or an item's words.
 struct ProductCardEvents {
     private let log: Log
 
@@ -282,62 +334,18 @@ struct ProductCardEvents {
         log.info("quickAdded source=\(public: source.rawValue)")
     }
 
+    /// A person changed how many of the product the cart holds, one more (`isUp`) or fewer, or none, from `source`.
+    func quantityChanged(isUp: Bool, source: ProductCardLook.Source) {
+        log.info("quantityChanged direction=\(public: isUp ? "up" : "down") source=\(public: source.rawValue)")
+    }
+
     /// A person asked why the sponsored product shows, from `source`.
     func explainTapped(source: ProductCardLook.Source) {
         log.info("explainTapped source=\(public: source.rawValue)")
     }
-}
 
-/// A product card's lengths and choices where it's drawn: its tokens over the theme's, and the room its plus button
-/// takes at the card's text size.
-struct ProductCardMetrics: Hashable {
-    /// The space between the card's lines of words.
-    let spacing: CGFloat
-    /// The padding around the card's words.
-    let padding: CGFloat
-    /// The photo's width over its height, in the grid and compact styles.
-    let imageAspectRatio: CGFloat
-    /// The side of a list card's square photo.
-    let listImageSide: CGFloat
-    /// How many of the product's colours show before the rest are counted.
-    let maximumSwatches: Int
-    /// The tone of the save toggle's symbol while the product is saved.
-    let saveTone: Tone
-    /// The side of the room the plus button takes after the price: the button's own width, as ``IconButton`` works it
-    /// out at this text size, and never less than the taps it takes, ``HitArea/minimumSize``.
-    let addRoom: CGFloat
-
-    /// The metrics of a card with `tokens` in `theme`, while text is drawn at `textScale` times its default size.
-    init(_ tokens: ProductCardTokens, in theme: ResolvedTheme, textScale: CGFloat) {
-        spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.xSmall)
-        padding = TokenSafety.spacing(tokens.padding, in: theme, standard: theme.spacing.small)
-        let ratio = tokens.imageAspectRatio ?? 1
-        imageAspectRatio = ratio.isFinite && ratio > 0 ? ratio : 1
-        listImageSide = TokenSafety.spacing(
-            tokens.listImageSide,
-            in: theme,
-            standard: theme.sizes.ringDiameter(.extraLarge)
-        )
-        maximumSwatches = max(tokens.maximumSwatches ?? 4, 0)
-        saveTone = tokens.saveTone ?? .accent
-        let addButton = IconButtonMetrics(
-            theme.components.iconButton,
-            size: ProductCardLook.addButtonSize,
-            in: theme,
-            textScale: textScale
-        )
-        addRoom = max(addButton.diameter, HitArea.minimumSize)
-    }
-
-    /// The room a list card keeps after its words for what sits at its trailing edge: the plus button's where it
-    /// `canAdd`, else the heart's taps where it `showsSave`, else none.
-    func trailingRoom(showsSave: Bool, canAdd: Bool) -> CGFloat {
-        if canAdd {
-            addRoom
-        } else if showsSave {
-            HitArea.minimumSize
-        } else {
-            0
-        }
+    /// A person chose the app's menu item at `index` in the card's menu, or among VoiceOver's actions.
+    func menuItemChosen(index: Int) {
+        log.info("menuItemChosen index=\(index)")
     }
 }

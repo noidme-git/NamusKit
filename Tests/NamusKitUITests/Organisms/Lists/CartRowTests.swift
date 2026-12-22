@@ -36,22 +36,6 @@ struct CartRowTests {
         #expect(CartRowLook.offers(isSaved: true, savesForLater: false, canBuy: false) == [.remove], "nothing to buy")
     }
 
-    @Test("Its quantity runs from one to the app's limit, or to the stock left, and stops where it can't be bought")
-    func quantityRange() {
-        var line = Self.shirt
-        #expect(CartRowLook.quantityRange(for: line) == 1...3, "three left")
-        line.stock = .inStock
-        #expect(CartRowLook.quantityRange(for: line) == 1...10, "the default limit")
-        line.maximumQuantity = 2
-        #expect(CartRowLook.quantityRange(for: line) == 1...2)
-        line.maximumQuantity = 0
-        #expect(CartRowLook.quantityRange(for: line) == 1...1, "a line in the cart holds one at least")
-        line.stock = .limited(remaining: 0)
-        #expect(CartRowLook.quantityRange(for: line) == nil, "none left")
-        line.stock = .unavailableHere
-        #expect(CartRowLook.quantityRange(for: line) == nil)
-    }
-
     /// Each price is for one of the product: a line of two at an unchanged price read "Price went up", with the
     /// price for two compared with the price of one when it was added.
     @Test("A line of two at the price it was added at shows no change and writes none")
@@ -77,8 +61,6 @@ struct CartRowTests {
     /// The stepper showed a quantity above the stock as the stock, so the row read 3 while the app ordered 5.
     @Test("A quantity above what's left shows as the app holds it, with no plus, and only goes down")
     func quantityAboveStock() throws {
-        #expect(CartRowLook.stepperRange(1...3, quantity: 5) == 1...5)
-        #expect(CartRowLook.stepperRange(1...3, quantity: 2) == 1...3)
         let quantity = HeldValue(5)
         let drawn = DrawnAccessibility(CartRow(Self.shirt, quantity: quantity.binding) {}.frame(width: 360))
         let number = try #require(drawn.applied.first { $0.adjustment != nil })

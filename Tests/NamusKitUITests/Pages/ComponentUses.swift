@@ -27,7 +27,8 @@ struct ComponentUses {
             styles["\(shorthand.modifier).\(shorthand.shorthand)"] = shorthand.style
         }
         let types = components.union(blocks.filter { $0.kind == .type && !$0.isPublic }.map(\.owner))
-        let modifiers = Set(blocks.filter { $0.kind == .modifier }.map(\.owner))
+        let modifiers = Dictionary(grouping: blocks.filter { $0.kind == .modifier }, by: \.owner)
+            .mapValues { Set($0.map(\.extendedType)) }
         var edges: [String: Set<String>] = [:]
         for block in blocks {
             edges[block.owner, default: []].formUnion(block.uses(types: types, modifiers: modifiers, styles: styles))
@@ -75,12 +76,21 @@ struct SourceBlock {
     let isPublic: Bool
     /// Its code, with strings emptied and comments left out.
     let code: String
+    /// The type a modifier's extension extends: `View` for one every view takes, else the type whose method it is.
+    var extendedType = "View"
 
-    /// The types among `types` and the modifiers among `modifiers` its code uses, and the styles it names by their
-    /// shorthands in `styles`, keyed "modifier.shorthand".
-    func uses(types: Set<String>, modifiers: Set<String>, styles: [String: String]) -> Set<String> {
+    /// The types among `types` and the modifiers among `modifiers`, each with the types its extensions extend, its
+    /// code uses, and the styles it names by their shorthands in `styles`, keyed "modifier.shorthand". A modifier
+    /// another type's extension declares is that type's method, so code that never names the type calls another
+    /// method of the same name, as an avatar's `photo(_:)` isn't a suggestion row's.
+    func uses(types: Set<String>, modifiers: [String: Set<String>], styles: [String: String]) -> Set<String> {
         var uses: Set<String> = []
         let generics = Self.genericParameters(in: code)
+        let words = Set(code.matches(of: /[A-Za-z_]\w*/).map { String($0.output) })
+        func calls(_ modifier: String) -> Bool {
+            guard let extended = modifiers[modifier] else { return false }
+            return extended.contains("View") || !extended.isDisjoint(with: words)
+        }
         for match in code.matches(of: /[A-Za-z_]\w*/) {
             let word = String(match.output)
             guard word.first?.isUppercase == true, types.contains(word), !generics.contains(word),
@@ -92,7 +102,7 @@ struct SourceBlock {
             let name = String(match.output.1)
             let before = code[..<match.range.lowerBound]
             let receiver = Self.receiver(of: before)
-            if modifiers.contains(name), receiver?.first?.isUppercase != true, !Self.isImplicitMember(before) {
+            if calls(name), receiver?.first?.isUppercase != true, !Self.isImplicitMember(before) {
                 uses.insert(name)
             }
         }
@@ -100,7 +110,7 @@ struct SourceBlock {
             // Inside a modifier, another is called on the view it modifies without a dot.
             for match in code.matches(of: /(?:^|[\s({,])([a-z]\w*)\(/) where match.output.1 != owner {
                 let name = String(match.output.1)
-                if modifiers.contains(name) {
+                if calls(name) {
                     uses.insert(name)
                 }
             }
@@ -259,7 +269,13 @@ struct SourceBlock {
                 return SourceBlock(kind: .member, owner: type, isPublic: false, code: code)
             }
             let isPublic = match.output.1 != nil
-            return SourceBlock(kind: .modifier, owner: String(match.output.2), isPublic: isPublic, code: code)
+            return SourceBlock(
+                kind: .modifier,
+                owner: String(match.output.2),
+                isPublic: isPublic,
+                code: code,
+                extendedType: type
+            )
         }
     }
 }

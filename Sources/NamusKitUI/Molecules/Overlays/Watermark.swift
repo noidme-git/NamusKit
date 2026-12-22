@@ -20,7 +20,7 @@ extension View {
     /// mark text people need to read. It's faint text, not a material behind content, so Reduce Transparency leaves it
     /// as it is, and nothing in it moves. It only draws, and writes nothing to the log: the text is never logged.
     ///
-    /// - Made of: rows of the text in the theme's caption type, in the watermark's ink and edge, at its tokens'
+    /// - Made of: rows of the text in the theme's caption type, in the ink the kit draws over pictures, at its tokens'
     ///   opacity and blur, on a `Canvas` over the view.
     /// - Used by: an app's photos and documents shown to one person.
     ///
@@ -46,8 +46,8 @@ private struct WatermarkModifier: ViewModifier {
     @Environment(\.resolvedTheme) private var theme
 
     func body(content: Content) -> some View {
-        let look = WatermarkLook(theme)
-        let metrics = WatermarkMetrics(theme.components.watermark)
+        let look = MediaInkLook(theme)
+        let metrics = WatermarkMetrics(theme.components.watermark, ink: look)
         let mark = text?
             .font(WatermarkLayout.text.font(in: theme.typography))
             .foregroundStyle(Color(look.ink))
@@ -73,48 +73,26 @@ private struct WatermarkModifier: ViewModifier {
     }
 }
 
-/// A watermark's colours: a light ink with a dark edge, so it shows on light and dark photos alike. From any palettes:
-/// the view draws the `SRGBColor`s, and the tests check them.
-struct WatermarkLook<Value> {
-    /// The ink: the dark appearance's text, light on any photo.
-    let ink: Value
-    /// The edge around it: the light appearance's text, dark on any photo.
-    let edge: Value
-
-    /// The colours from the `light` and `dark` appearances' palettes.
-    init(light: Palette<Value>, dark: Palette<Value>) {
-        ink = dark.primaryText
-        edge = light.primaryText
-    }
-}
-
-extension WatermarkLook where Value == SRGBColor {
-    /// The colours from `theme`'s palettes, at the contrast it's drawn with.
-    init(_ theme: ResolvedTheme) {
-        self.init(light: theme.palette(for: .light), dark: theme.palette(for: .dark))
-    }
-}
-
 /// How faint a watermark is and how far its edge blurs where it's drawn: its tokens over the kit's own, kept safe.
 struct WatermarkMetrics: Hashable {
     /// How opaque the mark is where its tokens give no opacity: faint enough to see the photo through.
     static let standardOpacity = 0.22
-    /// How far the dark edge blurs where its tokens give no blur, in points.
-    static let standardEdgeBlur: CGFloat = 1
 
     /// How opaque the mark is, from 0 to 1.
     let opacity: Double
     /// How far the dark edge around the light ink blurs, in points, the same at every density and text size.
     let edgeBlur: CGFloat
 
-    /// The metrics of a watermark with `tokens`. Neither value depends on the theme's density.
-    init(_ tokens: WatermarkTokens) {
+    /// The metrics of a watermark with `tokens`, drawn in `ink`: where its tokens give no blur, the edge blurs as the
+    /// kit's ink over pictures does. Neither value depends on the theme's density.
+    init<Ink>(_ tokens: WatermarkTokens, ink: MediaInkLook<Ink>) {
         opacity = Double(TokenSafety.share(CGFloat(tokens.opacity ?? Self.standardOpacity)))
-        edgeBlur = TokenSafety.length(tokens.edgeBlur ?? Self.standardEdgeBlur)
+        edgeBlur = TokenSafety.length(tokens.edgeBlur ?? ink.edgeRadius)
     }
 }
 
-/// A watermark's type and angle, and where its copies go.
+/// A watermark's type and angle, and where its copies go. Its colours are the ink the kit draws over pictures,
+/// ``MediaInkLook``; its faintness and edge are ``WatermarkMetrics``'.
 enum WatermarkLayout {
     /// The mark's type: a label's weight at the caption size, in the ink the watermark gives it.
     static let text = TextLook(.label, textStyle: .caption, coloring: .inherited)
