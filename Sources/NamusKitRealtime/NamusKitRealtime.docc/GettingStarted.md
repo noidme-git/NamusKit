@@ -123,6 +123,10 @@ struct BearerConnector: WebSocketConnector {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         return try await base.connect(request)
     }
+
+    func networkRouteChanges() -> AsyncStream<Void> {
+        base.networkRouteChanges()
+    }
 }
 ```
 
@@ -139,7 +143,15 @@ let route = SwitchableRoute(direct: DirectRoute(), private: privateRoute) {
     await settings.hidesNetworkAddress
 }
 let connection = WebSocketConnection(request: request, connector: URLSessionWebSocketConnector(route: route))
+
+// After the person changes the setting:
+await route.apply()
 ```
+
+A socket takes its route as it opens. When the setting changes, the route's `apply()` signals the change through the
+connector's ``WebSocketConnector/networkRouteChanges()``, and the connection closes every socket on the old route at
+once, before it opens one on the new route, so nothing more goes out the old way. Messages not yet written wait for
+the new socket.
 
 ## Log what it does
 

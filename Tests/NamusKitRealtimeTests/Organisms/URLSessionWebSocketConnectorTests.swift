@@ -1,14 +1,22 @@
 import Foundation
 import NamusKitAPI
 @testable import NamusKitRealtime
+import Synchronization
 import Testing
 
 struct URLSessionWebSocketConnectorTests {
     /// A route that can't carry anything: a private route still starting.
-    private struct UnavailableRoute: NetworkRoute {
+    private struct UnavailableRoute: PrivateRoute {
         func session(for request: URLRequest) async throws(APIError) -> URLSession {
             throw .routeUnavailable
         }
+    }
+
+    /// A private switch the test turns on.
+    private final class Switch: Sendable {
+        private let value = Mutex(false)
+        var isOn: Bool { value.withLock { $0 } }
+        func turnOn() { value.withLock { $0 = true } }
     }
 
     @Test(arguments: [
@@ -39,6 +47,18 @@ struct URLSessionWebSocketConnectorTests {
         await #expect(throws: RealtimeError.routeUnavailable) {
             _ = try await connector.connect(request)
         }
+    }
+
+    @Test func theRoutesChangesReachTheConnection() async throws {
+        let setting = Switch()
+        let route = SwitchableRoute(direct: DirectRoute(), private: UnavailableRoute()) { setting.isOn }
+        let connector = URLSessionWebSocketConnector(route: route)
+        var changes = connector.networkRouteChanges().makeAsyncIterator()
+        _ = try await route.session(for: socketRequest)
+
+        setting.turnOn()
+        await route.apply()
+        #expect(await changes.next() != nil)
     }
 
     // MARK: Errors

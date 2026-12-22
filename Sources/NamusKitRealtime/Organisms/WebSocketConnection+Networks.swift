@@ -109,6 +109,39 @@ extension WebSocketConnection {
         }
     }
 
+    // MARK: - Following the network route
+
+    func startWatchingNetworkRoute() {
+        guard watchingRoute == nil else {
+            return
+        }
+        let changes = opening.connector.networkRouteChanges()
+        watchingRoute = Task { [weak self] in
+            for await _ in changes {
+                guard let self else {
+                    return
+                }
+                await self.networkRouteChanged()
+            }
+        }
+    }
+
+    /// Leaves the old network route at once. Every socket open or opening took it, so each closes before one opens on
+    /// the new route, and nothing more goes out the old way: no make-before-break, as when a private switch is turned
+    /// on, what went out directly must stop. A wait for the next attempt goes on, as that attempt asks for the new
+    /// route.
+    func networkRouteChanged() {
+        switch state {
+        case .open, .connecting:
+            note(.notice, "The network route changed: closing its sockets before opening one on the new route")
+            closeSockets()
+            failures = 0
+            beginAttempt()
+        case .waitingToRetry, .waitingForNetwork, .closed:
+            break
+        }
+    }
+
     // MARK: - Handing over
 
     /// Moves the traffic to the socket opened on the new network, and lets the old one drain.

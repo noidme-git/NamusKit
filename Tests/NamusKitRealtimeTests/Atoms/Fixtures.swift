@@ -236,4 +236,9 @@ final class StubbornConnector: WebSocketConnector {
         opened.withLock { $0.append(socket) }
         return socket
     }
+
+    /// Its sockets always take the same way.
+    func networkRouteChanges() -> AsyncStream<Void> {
+        AsyncStream { $0.finish() }
+    }
 }

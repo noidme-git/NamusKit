@@ -137,7 +137,15 @@ let route = SwitchableRoute(direct: DirectRoute(), private: privateRoute) {
     await settings.hidesNetworkAddress
 }
 let client = APIClient(baseURL: baseURL, route: route)
+
+// After the person changes the setting:
+await route.apply()
 ```
+
+Every request reads the setting as it's sent. A socket reads it once, as it opens, so call
+``SwitchableRoute/apply()`` after every change of the setting: when a socket may be open on the route the setting
+left, it signals a change on ``NetworkRoute/changes()``, and the sockets that follow the route close and open again
+on the other one.
 
 ## Pace writes
 

@@ -6,8 +6,9 @@ import Synchronization
 /// Opens sockets with `URLSessionWebSocketTask`, on a network route of the app's choosing.
 ///
 /// Each socket asks the route for a session as it opens, so a change of route, such as a private route becoming
-/// ready, applies to the next socket. The opening handshake is done once the server switches to WebSocket and answers
-/// a first ping.
+/// ready, applies to the next socket, and the route's changes reach the connection through ``networkRouteChanges()``,
+/// so a socket that took the old route closes. The opening handshake is done once the server switches to WebSocket
+/// and answers a first ping.
 ///
 /// A socket doesn't follow redirects: a server that answers the handshake with one fails it with
 /// ``RealtimeError/handshakeRejected(statusCode:retryAfter:)``, so credentials never go to another server.
@@ -65,6 +66,11 @@ public struct URLSessionWebSocketConnector: WebSocketConnector {
         )
         try await socket.open()
         return socket
+    }
+
+    /// The route's changes: a signal each time a socket it carries must leave the way it took.
+    public func networkRouteChanges() -> AsyncStream<Void> {
+        route.changes()
     }
 }
 

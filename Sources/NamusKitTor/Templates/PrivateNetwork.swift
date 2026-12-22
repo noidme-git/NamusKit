@@ -18,8 +18,10 @@ import NamusKitCore
 /// ```
 ///
 /// ``route`` is a `SwitchableRoute` over the direct route and a ``TorRoute``: it reads the switch for every request
-/// and, while the switch is on, never sends a request directly. Show ``client``'s ``TorClient/stateUpdates()`` to
-/// tell the person how Tor is doing.
+/// and, while the switch is on, never sends a request directly. A socket reads the switch once, as it opens, so
+/// ``apply()`` first has the route signal the change to the sockets that follow it, through the connector's
+/// `networkRouteChanges()`: a socket open on the route the switch left closes at once, before Tor starts or stops, and
+/// opens again on the new route. Show ``client``'s ``TorClient/stateUpdates()`` to tell the person how Tor is doing.
 ///
 /// It logs under "tor.network": the switch's changes, and Tor started or stopped for them. The Tor route logs under
 /// "tor.route" and the switchable route under "api.route".
@@ -27,8 +29,12 @@ public actor PrivateNetwork {
     /// The Tor client: watch its state to show how Tor is doing.
     public nonisolated let client: any TorClient
     /// The route requests and sockets take: through Tor while the switch is on, directly while it's off.
-    public nonisolated let route: any NetworkRoute
-    private let isPrivate: @Sendable () async -> Bool
+    public nonisolated var route: any NetworkRoute {
+        switchableRoute
+    }
+
+    /// The route, which reads the switch.
+    private nonisolated let switchableRoute: SwitchableRoute
     private let log: Log
     /// The switch as last applied; nil before the first time.
     private var appliedSwitch: Bool?
@@ -53,8 +59,7 @@ public actor PrivateNetwork {
         log: Log = .disabled
     ) {
         self.client = client
-        self.isPrivate = isPrivate
-        route = SwitchableRoute(
+        switchableRoute = SwitchableRoute(
             direct: direct,
             private: TorRoute(client: client, isolationKey: isolationKey, configure: configure, log: log),
             isPrivate: isPrivate,
@@ -65,8 +70,8 @@ public actor PrivateNetwork {
         self.log = log
     }
 
-    /// Reads the switch, and starts Tor while it's on or stops it while it's off. Call it once the app runs, and
-    /// after every change of the switch.
+    /// Reads the switch, has ``route`` signal the change to the sockets open on the route the switch left, and starts
+    /// Tor while it's on or stops it while it's off. Call it once the app runs, and after every change of the switch.
     ///
     /// Calls take effect in the order they're made, each reading the switch when its turn comes, so the client ends
     /// up as the switch was last read. While the switch is on, it also starts a client that has failed again.
@@ -94,9 +99,9 @@ public actor PrivateNetwork {
         await task.value
     }
 
-    /// Starts or stops Tor to match the switch as it is now.
+    /// Moves the sockets off the route the switch left, then starts or stops Tor to match the switch as it is now.
     private func applySwitch() async {
-        let isOn = await isPrivate()
+        let isOn = await switchableRoute.apply()
         if appliedSwitch != isOn {
             appliedSwitch = isOn
             log.notice("The private switch is \(public: isOn ? "on" : "off")")

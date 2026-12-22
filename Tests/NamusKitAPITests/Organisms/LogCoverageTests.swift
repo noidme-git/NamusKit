@@ -278,6 +278,39 @@ struct LogCoverageTests {
     }
 }
 
+// MARK: - Changes of route
+
+extension LogCoverageTests {
+    @Test func aSwitchableRouteLogsTheChangesItSignals() async throws {
+        let server = StubServer()
+        let isPrivate = Flag(false)
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let request = URLRequest(url: server.baseURL.appending(path: "people/alice"))
+        let route = SwitchableRoute(
+            direct: server.route(),
+            private: FakePrivateRoute(session),
+            isPrivate: { isPrivate.value },
+            log: log
+        )
+        _ = try await route.session(for: request)
+        isPrivate.set(true)
+        await route.apply()
+        _ = try await route.session(for: request)
+        isPrivate.set(false)
+        await route.apply()
+
+        let category = "api.route"
+        #expect(sink.entries.map(Written.init) == [
+            Written(.notice, category, "Requests take the direct route"),
+            Written(.notice, category, "The switch changed: sockets leave the direct route"),
+            Written(.notice, category, "Requests take the private route"),
+            Written(.notice, category, "The switch changed: sockets leave the private route")
+        ])
+        expectNothingPersonal(server)
+    }
+}
+
 // MARK: - Helpers
 
 extension LogCoverageTests {
