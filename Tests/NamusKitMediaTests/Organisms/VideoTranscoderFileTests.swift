@@ -99,6 +99,20 @@ struct VideoTranscoderFileTests {
         #expect(leftovers == ["notes.mp4", "out.mp4", "source.mp4"])
     }
 
+    @Test("A video whose frames stop partway through the file is unreadable, not an encoding failure")
+    func cutOffSourceIsUnreadable() async throws {
+        let directory = try TemporaryDirectory()
+        let source = directory.file("source.mp4")
+        try await Fixtures.writeCutOffVideo(to: source, width: 160, height: 120, frameCount: 300, keptFraction: 0.5)
+        #expect(try await VideoDetails(contentsOf: source).duration == .seconds(10), "its index is whole")
+
+        await #expect(throws: MediaError.unreadable) {
+            try await transcoder.transcode(source, to: directory.file("out.mp4")).output
+        }
+        let leftovers = try Self.leftovers(in: directory)
+        #expect(leftovers == ["source.mp4"])
+    }
+
     @Test("A video whose picture is past the decoding limits is refused before a frame is decoded")
     func refusesOversizedVideo() async throws {
         let directory = try TemporaryDirectory()

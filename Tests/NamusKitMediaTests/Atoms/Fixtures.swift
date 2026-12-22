@@ -205,6 +205,25 @@ enum Fixtures {
         ).write()
     }
 
+    /// An H.264 MP4 at `url` of `width` by `height` pixels, `frameCount` frames long, cut off after
+    /// `keptFraction` of its bytes: its index is written first, as for streaming, so it opens and describes every
+    /// frame, but the frames past the cut can't be read.
+    static func writeCutOffVideo(
+        to url: URL,
+        width: Int,
+        height: Int,
+        frameCount: Int,
+        keptFraction: Double
+    ) async throws {
+        try await SampleVideoWriter(
+            url: url, width: width, height: height, frameCount: frameCount, transform: .identity,
+            settings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height],
+            indexFirst: true
+        ).write()
+        let whole = try Data(contentsOf: url)
+        try whole.prefix(Int(Double(whole.count) * keptFraction)).write(to: url)
+    }
+
     /// An HDR MP4 at `url` of `width` by `height` pixels, as an iPhone films one: 10-bit HEVC in BT.2020 colour with
     /// the HLG transfer function.
     static func writeHDRVideo(to url: URL, width: Int, height: Int, frameCount: Int = 15) async throws {
@@ -278,9 +297,11 @@ private final class SampleVideoWriter: @unchecked Sendable {
         frameCount: Int,
         transform: CGAffineTransform,
         settings: [String: Any],
-        pixelFormat: OSType = kCVPixelFormatType_32BGRA
+        pixelFormat: OSType = kCVPixelFormatType_32BGRA,
+        indexFirst: Bool = false
     ) throws {
         writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+        writer.shouldOptimizeForNetworkUse = indexFirst
         input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
         input.expectsMediaDataInRealTime = false
         input.transform = transform

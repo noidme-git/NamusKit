@@ -155,7 +155,7 @@ final class TranscodeSession: @unchecked Sendable {
         precondition(tracks.allFinished, "the reader and writer are touched only once every track has finished")
         // Every track has finished on its own queue, so nothing else touches the reader or the writer from here.
         guard !Task.isCancelled, reader.status == .completed, writer.status == .writing else {
-            let failure: MediaError = Task.isCancelled ? .cancelled : Self.failure(of: writer)
+            let failure: MediaError = Task.isCancelled ? .cancelled : stoppingFailure
             reader.cancelReading()
             writer.cancelWriting()
             throw failure
@@ -235,6 +235,12 @@ final class TranscodeSession: @unchecked Sendable {
             }
         }
         return .waiting
+    }
+
+    /// What stopped the pumping short, read once every track has finished: ``MediaError/unreadable`` when the reader
+    /// failed, as when the source's frames stop partway through its file, and otherwise the writer's failure.
+    private var stoppingFailure: MediaError {
+        reader.status == .failed ? .unreadable : Self.failure(of: writer)
     }
 
     /// The error a failed `writer` stands for: ``MediaError/fileAccessFailed`` when its file couldn't be written, and
