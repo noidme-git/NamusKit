@@ -13,9 +13,7 @@ struct ShareCodePageTests {
     /// What a log must never hold: every link and token the states show, before and after a reset, the domain, and
     /// whose code it is.
     private static var hidden: [String] {
-        var reset = InviteCode(.linkReset)
-        reset.reset()
-        let codes = ShareCodeState.allCases.map(InviteCode.init) + [reset]
+        let codes = ShareCodeState.allCases.map(InviteCode.init)
         return codes.flatMap { [$0.link.absoluteString, $0.token] }
             + [InviteCode.host, ProfileDraft.Fields().name]
             + SampleChats.groups.map(\.name)
@@ -34,26 +32,57 @@ struct ShareCodePageTests {
         #expect(codes.map(\.owner) == [.person, .person, .group(SampleChats.group("g201"))])
     }
 
+    /// A token was a count run through a fixed sum, so one link gave away every other, a group's too.
+    @Test("Each state's token stands for the server's: 128 bits or more, written in a link's letters and digits")
+    func tokens() {
+        let tokens = ShareCodeState.allCases.map { InviteCode($0).token }
+        #expect(tokens.allSatisfy { $0.count >= Self.tokenLength && $0.allSatisfy(Self.isLinkCharacter) })
+        #expect(Set(tokens).count == tokens.count)
+    }
+
+    /// The letters a 128-bit token takes in base 64 for links, the fewest that hold it.
+    private static let tokenLength = 22
+
+    /// Whether `character` is one base 64 for links writes: a letter, a digit, a hyphen or an underscore.
+    private static func isLinkCharacter(_ character: Character) -> Bool {
+        character.isASCII && (character.isLetter || character.isNumber || character == "-" || character == "_")
+    }
+
     @Test("A reset makes a new link, never one used before, and the state after a reset is the code reset once")
     func reset() {
         var code = InviteCode(.yourCode)
         var links = [code.link]
         for _ in 1...5 {
-            code.reset()
+            code.reset(to: InviteCode.issueToken())
             #expect(!links.contains(code.link))
             links.append(code.link)
         }
         #expect(code.wasReset)
         var once = InviteCode(.yourCode)
-        once.reset()
+        once.reset(to: InviteCode(.linkReset).token)
         #expect(once == InviteCode(.linkReset))
+    }
+
+    @Test("A reset puts the token the server issued in the link")
+    func resetTakesIssuedToken() {
+        var code = InviteCode(.yourCode)
+        code.reset(to: "Qw7Er2Ty9Ui4Op1As6Df3g")
+        #expect(code.token == "Qw7Er2Ty9Ui4Op1As6Df3g")
+        #expect(code.link.lastPathComponent == code.token)
+    }
+
+    @Test("The sample's stand-in for the server issues 128 random bits at each reset, in a link's letters and digits")
+    func issuedTokens() {
+        let tokens = (1...20).map { _ in InviteCode.issueToken() }
+        #expect(tokens.allSatisfy { $0.count == Self.tokenLength && $0.allSatisfy(Self.isLinkCharacter) })
+        #expect(Set(tokens).count == tokens.count)
     }
 
     @Test("A group's link is reset only by its admins, so the person's reset leaves the group's link as it was")
     func groupReset() {
         var code = InviteCode(.groupInvite)
         let link = code.link
-        code.reset()
+        code.reset(to: InviteCode.issueToken())
         #expect(code.link == link)
         #expect(!code.wasReset)
     }
