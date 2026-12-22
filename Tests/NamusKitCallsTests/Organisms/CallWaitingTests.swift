@@ -177,6 +177,24 @@ struct CallWaitingTests {
         #expect(harness.state(of: first.id) == .connected)
     }
 
+    @Test(
+        "Resuming a held call leaves a call ringing here ringing",
+        arguments: [CallCenter.CallWaiting.holdActiveCall, .endActiveCall]
+    )
+    func resumeLeavesRingingCall(_ callWaiting: CallCenter.CallWaiting) async throws {
+        let harness = Harness(policy: Self.policy(callWaiting))
+        let first = try await harness.connectedOutgoingCall()
+        try harness.center.setHeld(true, for: first.id)
+        let ringing = try await harness.ring()
+
+        try harness.center.setHeld(false, for: first.id)
+        await harness.center.waitUntilIdle()
+
+        #expect(harness.state(of: first.id) == .connected)
+        #expect(harness.state(of: ringing.id) == .incomingRinging)
+        #expect(!harness.system.records.contains(.requestedEnd(ringing.id)))
+    }
+
     // MARK: End the active call
 
     @Test("With end, answering the second call hangs up the first")

@@ -160,9 +160,10 @@ extension CallCenter {
         }
     }
 
-    /// Puts every other call on hold, or ends it, as the policy's call waiting says, so `id` is the active call.
+    /// Puts every other call on hold, or ends it, as the policy's call waiting says, so `id` is the active call. A
+    /// call ringing here isn't in the way: it rings on until the person answers or declines it.
     func makeWay(for id: UUID) {
-        let others = records.values.map(\.call).filter { $0.id != id }
+        let others = records.values.map(\.call).filter { $0.id != id && $0.state != .incomingRinging }
         for other in others {
             switch policy.callWaiting {
             case .holdActiveCall:
