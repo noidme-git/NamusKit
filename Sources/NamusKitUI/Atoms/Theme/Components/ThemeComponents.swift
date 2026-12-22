@@ -309,12 +309,6 @@ extension Theme {
     }
 }
 
-extension EnvironmentValues {
-    /// The component overrides of the part of the app a view is drawn in, nearest last; the theme's own come under
-    /// them (``ResolvedTheme/components``).
-    @Entry var componentOverrides = Theme.Components()
-}
-
 extension View {
     /// Changes how one kind of component looks in this view and everything below it, over the theme's own look and
     /// any overrides above.

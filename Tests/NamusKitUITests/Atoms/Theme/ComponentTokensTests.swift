@@ -202,6 +202,15 @@ struct ComponentTokensTests {
         #expect(chip == ChipTokens(spacing: 6, shape: .roundedRectangle, selectedTone: .success))
     }
 
+    @Test("A theme installed below a part of the app's overrides takes them over its own components")
+    func themeBelowOverrides() {
+        var environment = EnvironmentValues()
+        #expect(environment.resolvedTheme.components == Theme.glass.components)
+        environment.componentOverrides = Theme.Components(chip: ChipTokens(spacing: 12))
+        environment.theme = Theme(components: Theme.Components(chip: ChipTokens(shape: .roundedRectangle)))
+        #expect(environment.resolvedTheme.components.chip == ChipTokens(spacing: 12, shape: .roundedRectangle))
+    }
+
     @Test("A theme's components are part of it: two themes that differ only there are different")
     func partOfTheTheme() {
         let changed = Theme(components: Theme.Components(chip: ChipTokens(selectedTone: .warning)))
