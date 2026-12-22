@@ -31,7 +31,7 @@ extension View {
     ///   - question: The form's question, which names its reasons, such as "Why are you reporting this?".
     ///   - reasons: The reasons the form offers, each saying whether it needs details written as well.
     ///   - report: How the app sends a report: the chosen reason's identifier and the details, trimmed. Throw where it
-    ///     fails, and the form says so.
+    ///     fails, and the form says so, or `CancellationError` where the app stopped it itself, which isn't a failure.
     ///
     /// - Made of: a system sheet holding a navigation stack with a ``ReportForm`` and a Close button, on the sheet
     ///   surface, and an alert.
@@ -80,7 +80,8 @@ extension View {
     ///   - question: The form's question, which names its reasons, such as "Why are you reporting this review?".
     ///   - reasons: The reasons the form offers, each saying whether it needs details written as well.
     ///   - report: How the app sends a report: the item, the chosen reason's identifier and the details, trimmed.
-    ///     Throw where it fails, and the form says so.
+    ///     Throw where it fails, and the form says so, or `CancellationError` where the app stopped it itself, which
+    ///     isn't a failure.
     ///
     /// - Made of: a system sheet holding a navigation stack with a ``ReportForm`` and a Close button, on the sheet
     ///   surface, and an alert.

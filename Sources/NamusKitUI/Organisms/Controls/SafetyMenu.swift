@@ -65,9 +65,11 @@ public struct SafetyMenu<More: View>: View {
     ///   - reportQuestion: The report form's title, such as "Why are you reporting Asha?".
     ///   - blockMessage: What blocking does, in the app's words, under the block dialog's question; none by default.
     ///   - report: How the app sends a report: the chosen reason's identifier and the details, trimmed. Throw to say
-    ///     it failed, and the form keeps what the person chose and wrote.
-    ///   - block: How the app blocks the person; throw to say it failed. Nil leaves Block out, such as once they're
-    ///     blocked, when the app offers its own way to unblock them. Nil by default.
+    ///     it failed, and the form keeps what the person chose and wrote, or `CancellationError` where the app
+    ///     stopped it itself, which isn't a failure.
+    ///   - block: How the app blocks the person; throw to say it failed, or `CancellationError` where the app stopped
+    ///     it itself, which isn't a failure. Nil leaves Block out, such as once they're blocked, when the app offers
+    ///     its own way to unblock them. Nil by default.
     ///   - more: The app's own actions, as buttons, shown above the kit's.
     public init(
         name: String,
@@ -174,8 +176,10 @@ extension SafetyMenu where More == EmptyView {
     ///   - reasons: The reasons the report form offers, each saying whether it needs details written as well.
     ///   - reportQuestion: The report form's title, such as "Why are you reporting Asha?".
     ///   - blockMessage: What blocking does, in the app's words, under the block dialog's question; none by default.
-    ///   - report: How the app sends a report; throw to say it failed.
-    ///   - block: How the app blocks the person; throw to say it failed. Nil leaves Block out. Nil by default.
+    ///   - report: How the app sends a report; throw to say it failed, or `CancellationError` where the app stopped
+    ///     it itself, which isn't a failure.
+    ///   - block: How the app blocks the person; throw to say it failed, or `CancellationError` where the app stopped
+    ///     it itself, which isn't a failure. Nil leaves Block out. Nil by default.
     public init(
         name: String,
         reasons: [ReportForm.Reason],

@@ -76,7 +76,8 @@ public struct ReportForm: View {
     ///   - titleKey: What the person is asked, such as "Why are you reporting this profile?".
     ///   - reasons: The reasons they may choose from, in order, each saying whether it needs details written as well.
     ///   - submit: How the app sends the report: the chosen reason's identifier and the details, without the spaces
-    ///     around them. Throw where it fails, and the form says so.
+    ///     around them. Throw where it fails, and the form says so, or `CancellationError` where the app stopped it
+    ///     itself, which isn't a failure.
     public init(
         _ titleKey: LocalizedStringKey,
         reasons: [Reason],
