@@ -111,7 +111,11 @@ extension LogCoverageTests {
         }
 
         #expect(bobNode.heldMessageCount == Node.maximumHeldMessages)
-        expectEntry(.warning, "Dropped the oldest held message: more than \(Node.maximumHeldMessages) were held")
+        expectEntry(
+            .warning,
+            "Dropped the oldest held message from \(token(bobLink)), which held the most: more than "
+                + "\(Node.maximumHeldMessages) were held"
+        )
         expectNothingPersonal(revealing: [bobNode])
     }
 

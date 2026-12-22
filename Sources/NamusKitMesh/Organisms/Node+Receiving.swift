@@ -238,36 +238,36 @@ extension Node {
     }
 
     /// Keeps a message whose sender hasn't announced itself yet, as when the message overtook the announce, for a
-    /// peer timeout: long enough for the sender's next announce to come by any route. A copy already held isn't kept
-    /// twice; one that differs is, so a forged copy can't push out the real one by coming first.
+    /// peer timeout: long enough for the sender's next announce to come by any route. The room is shared by the link
+    /// each came over (see ``HeldMessages``).
     mutating func hold(_ packet: Packet, payload: Data, from link: Mesh.LinkID, at now: Moment) {
-        guard !held.contains(where: { $0.packet.key == packet.key && $0.packet.body == packet.body }) else {
-            log.debug("Dropped a copy of a message held already")
-            return
-        }
-        held.append(HeldMessage(
+        let message = HeldMessages.Message(
             packet: packet,
             payload: payload,
             ingress: link,
             expiry: now.elapsed + policy.peerTimeout
-        ))
-        log.debug("Holding a message until its sender announces itself: \(held.count) held")
-        if held.count > Self.maximumHeldMessages {
-            held.removeFirst()
-            log.warning("Dropped the oldest held message: more than \(Self.maximumHeldMessages) were held")
+        )
+        switch held.hold(message) {
+        case .copy:
+            log.debug("Dropped a copy of a message held already")
+        case .held:
+            log.debug("Holding a message until its sender announces itself: \(held.count) held")
+        case .heldInPlaceOfOldest(let fullest):
+            log.debug("Holding a message until its sender announces itself: \(held.count) held")
+            log.warning("""
+                Dropped the oldest held message from \(redacted: fullest), which held the most: more than \
+                \(held.capacity) were held
+                """)
         }
     }
 
     /// Checks the messages held for `sender` against its announce: takes those whose signature checks, and drops the
     /// rest.
     mutating func releaseHeldMessages(from sender: PeerID, at now: Moment) {
-        guard held.contains(where: { $0.packet.sender == sender }),
-              let fingerprint = peerTable.fingerprint(holding: sender, at: now.elapsed),
+        guard let fingerprint = peerTable.fingerprint(holding: sender, at: now.elapsed),
               let record = peerTable.record(for: fingerprint)
         else { return }
-        let released = held.filter { $0.packet.sender == sender }
-        held.removeAll { $0.packet.sender == sender }
-        for message in released where !seen.contains(message.packet.key, at: now.elapsed) {
+        for message in held.take(from: sender) where !seen.contains(message.packet.key, at: now.elapsed) {
             guard message.packet.isSigned(by: record.identity.verifyingKey) else {
                 reject(
                     "Dropped a held message whose signature doesn't match \(redacted: fingerprint.rawRepresentation)",

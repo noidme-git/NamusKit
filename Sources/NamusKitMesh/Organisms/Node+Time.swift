@@ -11,7 +11,7 @@ extension Node {
         if let relay = relays.values.map(\.due).min() {
             deadlines.append(relay)
         }
-        if let message = held.map(\.expiry).min() {
+        if let message = held.nextExpiry {
             deadlines.append(message)
         }
         let bound = boundPeers
@@ -43,10 +43,9 @@ extension Node {
         if expiredFragments > 0 {
             log.debug("Dropped \(expiredFragments) message(s) whose fragments stopped coming")
         }
-        let heldCount = held.count
-        held.removeAll { $0.expiry <= time }
-        if held.count < heldCount {
-            log.debug("Dropped \(heldCount - held.count) message(s) whose sender never announced itself")
+        let expiredMessages = held.removeExpired(at: time)
+        if expiredMessages > 0 {
+            log.debug("Dropped \(expiredMessages) message(s) whose sender never announced itself")
         }
         retiredPeerIDs = retiredPeerIDs.filter { $0.value > time }
         let bound = boundPeers
