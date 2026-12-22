@@ -5,8 +5,9 @@ Change how one kind of component looks, for the whole app or one part of it, wit
 ## Overview
 
 A ``Theme`` decides the look of every component, and most changes belong there: a brand's colours, its corners, its
-density. Sometimes one kind of component needs its own look, such as squarer chips in a filter bar, or larger icon
-buttons in a toolbar. For that, each component with tokens has a tokens type, whose values are all optional:
+density. Sometimes one kind of component needs its own look, such as tighter chips in an app's product filters, or
+larger icon buttons in its editor's toolbar. For that, each component with tokens has a tokens type, whose values are
+all optional:
 
 | Component | Tokens | What they change |
 |---|---|---|
@@ -163,11 +164,17 @@ let theme = Theme(brand: brand, components: components)
 
 ### For one part of the app
 
-Apply `componentTokens(_:_:)` to the part that differs:
+Apply `componentTokens(_:_:)` to the part that differs. Here it's two of the app's own views, `ProductFilters` and
+`EditorToolbar`, and the app names the product filters' chip tokens once, so its tests check the values they're drawn
+with:
 
 ```swift
-FilterBar()
-    .componentTokens(\.chip, ChipTokens(padding: Theme.ControlPadding(vertical: 4, horizontal: 10)))
+extension ChipTokens {
+    static let productFilters = ChipTokens(padding: Theme.ControlPadding(vertical: 4, horizontal: 10))
+}
+
+ProductFilters()
+    .componentTokens(\.chip, .productFilters)
 
 EditorToolbar()
     .componentTokens(\.iconButton, IconButtonTokens(diameters: [.regular: 40]))
@@ -182,8 +189,8 @@ A component's look comes from three layers, value by value, each over the one be
 2. The theme's ``Theme/Components``.
 3. The overrides of the part of the app it's drawn in, the nearest last.
 
-So a filter bar's padding override keeps the theme's chip shape, and a screen that overrides the selected tone inside
-it keeps the filter bar's padding.
+So the product filters' padding override keeps the theme's chip shape, and a screen that overrides the selected tone
+inside them keeps their padding.
 
 ### What no override changes
 
@@ -204,10 +211,9 @@ contrast rules still hold. Check a theme with overrides in your tests, as you wo
     #expect(theme.verify().isEmpty)
 }
 
-@Test func filterBarReads() {
-    // The same tokens FilterBar passes to componentTokens(\.chip, _:).
-    let filterBar = Theme.Components(chip: FilterBar.chipTokens)
-    #expect(theme.verify(overrides: filterBar).isEmpty)
+@Test func productFiltersRead() {
+    // The same tokens ProductFilters passes to componentTokens(\.chip, _:).
+    #expect(theme.verify(overrides: Theme.Components(chip: .productFilters)).isEmpty)
 }
 ```
 

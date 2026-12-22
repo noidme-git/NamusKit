@@ -78,9 +78,8 @@ The shell writes under "ui.page": the page, its state, the theme's family and th
 and look it switches to, and the page going. It never writes a page's words, and never the accessibility settings it
 forces on, which can say something about a person's health. Their templates and components write what happens on pages,
 under their own categories. A page writes under "ui.page" only what a person does that no component writes for it, as an
-app writes its own actions: clearing every filter from the empty grid's button, with how many applied, and choosing one
-of the requests' segments, by its place. The console is given the log at the root, outside the theme, as an app gives
-its log, so it holds every entry a page writes.
+app writes its own actions; the "ui.page" row in <doc:Logging> lists each entry. The console is given the log at the
+root, outside the theme, as an app gives its log, so it holds every entry a page writes.
 
 ### The shop's pages
 

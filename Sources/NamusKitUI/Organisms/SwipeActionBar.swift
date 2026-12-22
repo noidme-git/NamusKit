@@ -54,7 +54,7 @@ public struct SwipeActionBar: View {
         case pass
         /// Bring back the card passed or liked last.
         case undo
-        /// Like the card with more weight, such as a super like.
+        /// Like the card with more weight than a plain like.
         case highlight
         /// Like the card.
         case like
@@ -306,7 +306,7 @@ enum SwipeActionBarLook {
         LocalizedStringResource(
             "Highlight",
             bundle: #bundle,
-            comment: "The name of a button under a profile card: likes it with more weight, such as a super like."
+            comment: "The name of a button under a profile card: likes it with more weight than a plain like."
         )
     }
 

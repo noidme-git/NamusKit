@@ -45,9 +45,9 @@ struct QuotaMeterTests {
 
     @Test("VoiceOver reads one element: the app's noun with what's left; the renewal by \"Renews in\"")
     func spokenWords() {
-        let meter = QuotaMeterLook.accessibility(.limited(remaining: 3, total: 5), noun: Text(verbatim: "Super Likes"))
+        let meter = QuotaMeterLook.accessibility(.limited(remaining: 3, total: 5), noun: Text(verbatim: "Highlights"))
         #expect(meter.element == .ignoringParts)
-        #expect(meter.spokenGivenLabel == "Super Likes")
+        #expect(meter.spokenGivenLabel == "Highlights")
         #expect(meter.englishValue == "3 of 5 left")
         #expect(QuotaMeterLook.renewalAccessibility.englishLabel == "Renews in")
     }
@@ -68,7 +68,7 @@ struct QuotaMeterTests {
     func logs() {
         let log = ComponentLog()
         func meter(_ quota: Quota) -> some View {
-            QuotaMeter(quota, noun: Text(verbatim: "Super Likes")).log(log.log)
+            QuotaMeter(quota, noun: Text(verbatim: "Highlights")).log(log.log)
         }
         let stage = Stage(meter(.limited(remaining: 3, total: 5)))
         stage.show(meter(.limited(remaining: 1, total: 5)))
@@ -79,7 +79,7 @@ struct QuotaMeterTests {
             LogCoverageTests.Written(.debug, "shown band=none"),
             LogCoverageTests.Written(.warning, "exhaustedShown")
         ])
-        #expect(log.sink.entries.allSatisfy { !$0.message.contains("Likes") && !$0.message.contains("5") })
+        #expect(log.sink.entries.allSatisfy { !$0.message.contains("Highlights") && !$0.message.contains("5") })
     }
 
     @Test(
@@ -121,7 +121,7 @@ struct QuotaMeterTests {
     )
     func draws(family: Theme.Family, direction: LayoutDirection) throws {
         try ComponentDirection.expectDraws(
-            QuotaMeter(.limited(remaining: 3, total: 5), noun: Text(verbatim: "Super Likes")),
+            QuotaMeter(.limited(remaining: 3, total: 5), noun: Text(verbatim: "Highlights")),
             width: 260,
             height: 60,
             family: family,

@@ -384,7 +384,7 @@ extension AccessibilityCoverageTests {
         case .quotaMeter:
             .element(QuotaMeterLook.accessibility(
                 .limited(remaining: 3, total: 5),
-                noun: Text(verbatim: "Super Likes")
+                noun: Text(verbatim: "Highlights")
             ))
         case .quotaMeterExhausted:
             .element(QuotaMeterLook.accessibility(

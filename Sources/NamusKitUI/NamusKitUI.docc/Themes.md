@@ -92,13 +92,14 @@ let theme = Theme(brand: brand, surfaces: surfaces, borders: borders, elevation:
 A designer's own palettes go through
 ``Theme/init(typography:surfaces:corners:borders:elevation:density:sizes:layout:opacities:motion:haptics:components:palette:)``.
 Check every theme you make in your tests with ``Theme/verify(overrides:)``, which measures the palette, every surface
-role and the theme's component tokens in every appearance, and keeps glass off the content layer. Pass a part of the
-app's `componentTokens(_:_:)` values as its `overrides` to check the theme as it's drawn there:
+role and the theme's component tokens in every appearance, and keeps glass off the content layer:
 
 ```swift
 #expect(theme.verify().isEmpty)
-#expect(theme.verify(overrides: Theme.Components(chip: FilterBar.chipTokens)).isEmpty)
 ```
+
+A part of the app that overrides a component's tokens with `componentTokens(_:_:)` is checked the same way, with those
+tokens as its `overrides`, as <doc:CustomisingOneComponent> shows.
 
 ### Lay out screens by width
 
