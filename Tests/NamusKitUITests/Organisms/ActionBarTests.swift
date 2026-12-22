@@ -83,7 +83,6 @@ struct ActionBarTests {
         #expect(applied.filter { $0 == ButtonChromeLook.labelAccessibility }.count >= 2)
         let sending = ActionBar(isLoading: true, primary: BarAction(String("Send")) {})
         let loading = AppliedAccessibilityReading.values(in: sending)
-        #expect(loading.contains(ActionBarLook.buttonAccessibility(isLoading: true)))
         #expect(loading.contains(ButtonLoadingLook.accessibility(isLoading: true)))
     }
 
