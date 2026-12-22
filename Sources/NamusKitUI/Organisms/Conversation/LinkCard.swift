@@ -203,7 +203,7 @@ enum LinkCardLook {
     static let detailLineLimit = 3
 
     /// Where a host too long for the card is cut: at its start, so its end, which names the site, always shows, as
-    /// "…attacker.example" rather than "accounts.example-bank.com…".
+    /// "…attacker.example" rather than "accounts.bank.example…".
     static let hostTruncation = Text.TruncationMode.head
 
     /// "Remove preview": the compact card's button that takes the preview away.
