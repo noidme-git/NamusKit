@@ -49,7 +49,9 @@ public final class APIClient: Sendable {
     ///   - timeout: How long one attempt may take, unless an endpoint has its own; `nil` leaves only the session's
     ///     own timeouts. The time starts once the attempt has taken its write from the budget, at once for an
     ///     endpoint that isn't a write, and runs to the end of the answer: it covers the route, the middleware, and
-    ///     every request the middleware sends, including a request's wait for the budget when it's sent again.
+    ///     every request the middleware sends, including a request's wait for the budget when it's sent again. The
+    ///     request fails once it passes, even when the route or a closure the app gave the middleware ignores its
+    ///     cancellation.
     ///   - writeBudget: Paces the endpoints that are writes (see ``Endpoint/isWrite``); `nil` sends them as they come.
     ///   - clock: The clock that times retries and timeouts.
     ///   - log: Where the client logs what happens to requests, under the category `api`: methods, statuses,
@@ -191,6 +193,10 @@ public final class APIClient: Sendable {
     /// request the middleware sends after the first, such as one sent again with a renewed credential, takes a write
     /// of its own, and a write whose request never left the device is given back. Each answer's body is read up to
     /// `limit` bytes, when there's one.
+    ///
+    /// Core's `Deadline` holds the work to `timeout`, so the caller stops waiting once it passes, or once its task is
+    /// cancelled, even when the route or an app's closure in the middleware ignores its cancellation. The work then
+    /// ends on its own, and gives back the attempt's write as it ends, if no request reached the session.
     private func exchange(
         _ request: URLRequest,
         budget: WriteBudget?,
@@ -202,34 +208,38 @@ public final class APIClient: Sendable {
         try await Self.takeWrite(from: budget, priority: priority)
         let redirectGuard = redirectGuard
         let transfers = TransferCount()
-        @Sendable func sendOnRoute() async throws(APIError) -> (Data, HTTPURLResponse) {
-            let session = try await route.session(for: request)
-            let transfer: Send = { (request: URLRequest) async throws(APIError) -> (Data, HTTPURLResponse) in
-                if transfers.increment() > 1 {
-                    try await Self.takeWrite(from: budget, priority: priority)
-                }
-                do throws(APIError) {
-                    return try await Self.transfer(request, on: session, guardedBy: redirectGuard, readingAtMost: limit)
-                } catch {
-                    if error.requestWasNeverSent {
-                        await budget?.refund()
+        let route = route
+        let middleware = middleware
+        let sendOnRoute = { @Sendable () async throws(APIError) -> (Data, HTTPURLResponse) in
+            do throws(APIError) {
+                let session = try await route.session(for: request)
+                let transfer: Send = { (request: URLRequest) async throws(APIError) -> (Data, HTTPURLResponse) in
+                    if transfers.increment() > 1 {
+                        try await Self.takeWrite(from: budget, priority: priority)
                     }
-                    throw error
+                    do throws(APIError) {
+                        return try await Self.transfer(
+                            request,
+                            on: session,
+                            guardedBy: redirectGuard,
+                            readingAtMost: limit
+                        )
+                    } catch {
+                        if error.requestWasNeverSent {
+                            await budget?.refund()
+                        }
+                        throw error
+                    }
                 }
+                return try await Self.chain(middleware, endingWith: transfer)(request)
+            } catch {
+                if transfers.value == 0 {
+                    await budget?.refund()
+                }
+                throw error
             }
-            return try await Self.chain(middleware, endingWith: transfer)(request)
         }
-        do throws(APIError) {
-            guard let timeout else {
-                return try await sendOnRoute()
-            }
-            return try await Self.withDeadline(timeout, on: stopwatch, operation: sendOnRoute)
-        } catch {
-            if transfers.value == 0 {
-                await budget?.refund()
-            }
-            throw error
-        }
+        return try await Deadline.run(within: timeout, on: stopwatch, orThrow: APIError.init(ending:), sendOnRoute)
     }
 
     /// Takes a write from `budget`, if there is one, waiting as long as it takes.
@@ -252,36 +262,6 @@ public final class APIClient: Sendable {
                 try await step.intercept(request, next: next)
             }
         }
-    }
-
-    /// The result of `operation`, unless `timeout` passes first: the operation is then cancelled, and the call fails
-    /// with ``APIError/timedOut``.
-    private static func withDeadline<Value: Sendable>(
-        _ timeout: Duration,
-        on stopwatch: Stopwatch,
-        operation: @escaping @Sendable () async throws(APIError) -> Value
-    ) async throws(APIError) -> Value {
-        let result = await withTaskGroup(of: Result<Value, APIError>.self) { group in
-            group.addTask {
-                do throws(APIError) {
-                    return .success(try await operation())
-                } catch {
-                    return .failure(error)
-                }
-            }
-            group.addTask {
-                do {
-                    try await stopwatch.sleep(for: timeout)
-                    return .failure(.timedOut)
-                } catch {
-                    return .failure(.cancelled)
-                }
-            }
-            let first = await group.next() ?? .failure(.cancelled)
-            group.cancelAll()
-            return first
-        }
-        return try result.get()
     }
 
     /// The endpoint's response, read from a 2xx answer.

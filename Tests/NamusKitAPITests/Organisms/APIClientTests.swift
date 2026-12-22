@@ -274,6 +274,36 @@ struct APIClientTimingTests {
         #expect(error?.kind == .timedOut)
     }
 
+    @Test func aCredentialThatIgnoresCancellationCantHoldTheRequestPastItsTimeout() async throws {
+        let clock = ManualClock()
+        let server = StubServer(otherwise: .status(200))
+        let asked = Recorder<Void>()
+        let gate = Gate()
+        let authorization = AuthorizationMiddleware(credential: {
+            asked.append(())
+            // A detached wait doesn't hear the request's cancellation, as an app's credential store might not.
+            try? await Task.detached { try await gate.wait() }.value
+            return "Bearer token"
+        })
+        let client = makeClient(
+            server,
+            retryPolicy: .never,
+            timeout: .seconds(5),
+            middleware: [authorization],
+            clock: clock
+        )
+        let sending = Task { try await client.send(Endpoint<Void>(path: "ping")) }
+        await asked.waitForCount(1)
+        await clock.waitForSleepers(1)
+        clock.advance(by: .seconds(5))
+        // The credential is still held, so the send can only have ended at its deadline.
+        let error = await #expect(throws: APIError.self) {
+            try await sending.value
+        }
+        #expect(error?.kind == .timedOut)
+        gate.open()
+    }
+
     @Test func aRequestWaitingForARenewalTimesOutOnTime() async throws {
         let clock = ManualClock()
         let server = StubServer([.status(401)], otherwise: .status(200))

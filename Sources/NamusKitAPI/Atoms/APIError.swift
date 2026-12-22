@@ -105,6 +105,14 @@ public enum APIError: Error, LoggableError, CustomStringConvertible, CustomDebug
 }
 
 extension APIError {
+    /// The error for a wait a `Deadline` stopped: its time limit passed, or the waiting task was cancelled.
+    init(ending: Deadline.Ending) {
+        switch ending {
+        case .timedOut: self = .timedOut
+        case .cancelled: self = .cancelled
+        }
+    }
+
     /// The error for a failed transfer: a timeout, a cancellation, or a failed connection.
     init(transferError error: any Error) {
         switch error {
