@@ -220,9 +220,12 @@ enum DataTableLook {
     }
 
     /// What VoiceOver hears of the columns after the first, which scroll sideways: nothing, as their rows read them,
-    /// where no column can be removed; where columns can be, each part on its own, so their remove buttons are reached.
+    /// where no column can be removed. Where columns can be, a group of their remove buttons, the parts it holds that
+    /// aren't skipped, read before the rows beside it, as their titles' row is drawn over them and as a stacked table
+    /// starts with the columns' heads; drawn in order, the rows' names, drawn first, would put the buttons after every
+    /// row.
     static func columnsAccessibility(removesColumns: Bool) -> ViewAccessibility {
-        removesColumns ? ViewAccessibility() : .hidden
+        removesColumns ? ViewAccessibility(element: .container, sortPriority: 1) : .hidden
     }
 
     /// What VoiceOver hears of each cell and title in the columns that scroll sideways: nothing where they're read

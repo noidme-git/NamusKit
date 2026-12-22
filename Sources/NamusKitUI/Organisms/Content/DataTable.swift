@@ -56,7 +56,8 @@ import SwiftUI
 /// twice, and an empty cell isn't read. A row people can tap is a button, one stop for the keyboard with the theme's
 /// focus ring round its name, taking taps over at least ``HitArea/minimumSize``; Voice Control answers to its name. A
 /// press anywhere on the row dims all of it. A column's remove button is a button of its own, named "Remove" and the
-/// column's title, which VoiceOver, Voice Control and the keyboard reach in the titles' row as in the stacked heads.
+/// column's title, which Voice Control and the keyboard reach, and VoiceOver reads before the rows, as the titles' row
+/// and the stacked heads come before them.
 /// It writes to the log under "ui.data-table": at debug, how many rows and columns it shows as it appears and as that
 /// changes; at info, each row tapped, each unit chosen and each column removed, by index. Never a title or a cell.
 ///

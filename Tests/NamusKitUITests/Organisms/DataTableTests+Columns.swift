@@ -41,7 +41,12 @@ extension DataTableTests {
         let pictured = try height(Self.picturedColumns)
         let larger = try height(Self.picturedColumns, side: 120)
         #expect(pictured > plain, "the picture sits over the title")
-        #expect(larger > pictured, "a larger side makes a taller row")
+        // Every column has a picture, so every title grows alike and nothing else in the table does: the drawing grows
+        // by the side's growth, at the two pixels a point that ComponentDirection draws at.
+        let theme = ResolvedTheme(theme: .solid, settings: .standard)
+        let grown = DataTableTokens(imageSide: 120).imageSide(in: theme) - DataTableTokens().imageSide(in: theme)
+        #expect(grown > 0)
+        #expect(larger - pictured == Int(grown) * 2, "\(larger) - \(pictured), for \(grown) points")
     }
 
     @Test("Columns after the first can be removed only where the app says what removing does")
@@ -86,12 +91,39 @@ extension DataTableTests {
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("Waist") }, "never a title")
     }
 
-    @Test("Where columns can be removed, the sideways columns are read part by part, so their buttons are reached")
+    @Test("Where columns can be removed, the sideways columns are a group VoiceOver reads before the rows")
     func removableColumnsAreReached() {
         #expect(DataTableLook.columnsAccessibility(removesColumns: false).isHidden, "read through the rows, as before")
         #expect(DataTableLook.partsAccessibility(removesColumns: false) == ViewAccessibility())
-        #expect(!DataTableLook.columnsAccessibility(removesColumns: true).isHidden)
+        let columns = DataTableLook.columnsAccessibility(removesColumns: true)
+        #expect(!columns.isHidden)
+        #expect(columns.element == .container, "its remove buttons stay buttons of their own")
+        let row = DataTableLook.rowAccessibility(
+            Self.rows[0],
+            columns: Self.columns,
+            highlightedColumn: nil,
+            isHighlighted: false,
+            isTappable: false
+        )
+        #expect(columns.sortPriority > row.sortPriority, "the titles' row first, as stacked heads come before the rows")
         #expect(DataTableLook.partsAccessibility(removesColumns: true).isHidden, "each cell and title is still skipped")
+    }
+
+    /// What the drawing applies is a flat list, a value under a hidden view included, so the group is found by its own
+    /// value: drawn hidden, as a table whose columns can't be removed draws them, it isn't there.
+    @Test("Drawn, a removable table's sideways columns are that group, read before every row, never hidden as a whole")
+    func removableColumnsDrawn() {
+        func applied(removable: Bool) -> [ViewAccessibility] {
+            let table = DataTable(columns: Self.columns, rows: Self.rows, onColumnRemove: removable ? { _ in } : nil)
+            return AppliedAccessibilityReading.values(in: table.frame(width: 320))
+        }
+        let group = DataTableLook.columnsAccessibility(removesColumns: true)
+        let removable = applied(removable: true)
+        #expect(removable.contains(group), "the remove buttons sit in a group VoiceOver enters")
+        let rows = removable.filter { $0.element == .ignoringParts }
+        #expect(rows.count == Self.rows.count)
+        #expect(rows.allSatisfy { $0.sortPriority < group.sortPriority }, "the remove buttons before the rows")
+        #expect(!applied(removable: false).contains(group), "without removal the columns are read through the rows")
     }
 
     @Test("Stacked, the table starts with its columns' heads only where they have a picture or can be removed")
