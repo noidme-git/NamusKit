@@ -81,11 +81,26 @@ struct LocationShareUpdateCodingTests {
         #"{"version": 1, "sequence": 1, "date": 0, "endDate": 0, "kind": "location", "location": {"#
             + #""latitude": 91, "longitude": 0, "accuracy": 5, "date": 0}}"#,
         #"{"version": 1, "sequence": 1, "date": 0, "endDate": 0, "kind": "location", "location": {"#
-            + #""latitude": 1, "longitude": 0, "accuracy": -5, "date": 0}}"#
+            + #""latitude": 1, "longitude": 0, "accuracy": -5, "date": 0}}"#,
+        // Wider than the Earth: past half its circumference, and the largest finite number.
+        #"{"version": 1, "sequence": 1, "date": 0, "endDate": 0, "kind": "location", "location": {"#
+            + #""latitude": 1, "longitude": 0, "accuracy": 20016000, "date": 0}}"#,
+        #"{"version": 1, "sequence": 1, "date": 0, "endDate": 0, "kind": "location", "location": {"#
+            + #""latitude": 1, "longitude": 0, "accuracy": 1.7976931348623157e308, "date": 0}}"#
     ])
     func rejected(json: String) {
         #expect(throws: DecodingError.self) {
             try JSONDecoder().decode(LocationShare.Update.self, from: Data(json.utf8))
+        }
+    }
+
+    @Test("A location whose accuracy covers the whole Earth decodes; a wider one doesn't, as a location or an update")
+    func accuracyAtMostTheEarth() throws {
+        let widest = #"{"coordinate": {"latitude": 1, "longitude": 0}, "accuracy": 20015000, "date": 0}"#
+        let wider = #"{"coordinate": {"latitude": 1, "longitude": 0}, "accuracy": 1e308, "date": 0}"#
+        #expect(try JSONDecoder().decode(Location.self, from: Data(widest.utf8)).accuracy == .kilometers(20_015))
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(Location.self, from: Data(wider.utf8))
         }
     }
 }

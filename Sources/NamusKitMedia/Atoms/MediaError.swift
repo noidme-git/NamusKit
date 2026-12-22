@@ -30,7 +30,8 @@ public enum MediaError: Error, Sendable, Hashable, LoggableError, CustomStringCo
     /// The chunk's bytes aren't the ones the manifest lists for it: another length or another SHA-256. On the sending
     /// side the file changed after its manifest was made; on the receiving side the chunk was damaged or forged.
     case chunkMismatch(index: Int)
-    /// The whole file's SHA-256 isn't the one the manifest lists.
+    /// The whole file isn't the one expected: a ``ChunkManifest`` lists another SHA-256 than its ``ChunkAssembler``
+    /// was given, or the file put together doesn't have the SHA-256 its manifest lists.
     case contentMismatch
     /// Chunks are still missing, so the file can't be finished yet.
     case incomplete

@@ -36,7 +36,8 @@ public struct MediaDescriptor: Sendable, Hashable {
     public let kind: MediaKind
     /// The size of the bytes that are sent, sealed or not, in bytes.
     public let byteCount: Int
-    /// The SHA-256 of the bytes that are sent: what the receiver checks them against.
+    /// The SHA-256 of the bytes that are sent: what the receiver checks them against, and what it gives a
+    /// ``ChunkAssembler`` when they come in chunks.
     public let contentHash: ContentHash
     /// The MIME type of the media once opened, such as "image/jpeg", or nil when the kind says enough.
     public let mimeType: String?
@@ -128,7 +129,8 @@ public struct MediaDescriptor: Sendable, Hashable {
     ///   a value outside the limits.
     public init(rawRepresentation: some DataProtocol) throws(MediaError) {
         let fields = try RecordLayout.decode(rawRepresentation, knownTags: 1..<UInt64(Tag.allCases.count + 1))
-        // A LEB128 varint like every other integer here, so kinds can grow past a byte without a new format.
+        // A LEB128 varint like every other integer here, but every kind fits in a byte (MediaKind's rule): a larger
+        // one isn't a kind this or any version reads.
         guard let kind = UInt8(exactly: try fields.requiredInt(Tag.kind.rawValue)) else { throw .malformedData }
 
         var mimeType: String?

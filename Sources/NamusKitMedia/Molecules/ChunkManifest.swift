@@ -8,8 +8,13 @@ import NamusKitWire
 /// arrives and the whole file at the end, so a damaged or forged chunk is refused on its own and sent again, and a
 /// transfer can resume from where it stopped.
 ///
+/// The manifest travels with the chunks, so it proves nothing on its own: whoever passes them on could send a
+/// manifest and chunks of another file. Send the whole file's hash over a channel the receiver trusts, as a
+/// ``MediaDescriptor``'s ``MediaDescriptor/contentHash``, and the ``ChunkAssembler`` refuses a manifest that lists
+/// another.
+///
 /// Make one with ``FileChunker/manifest(of:)``, send its ``rawRepresentation`` ahead of the chunks, and give it to a
-/// ``ChunkAssembler`` on the other side.
+/// ``ChunkAssembler`` on the other side with the hash the receiver trusts.
 public struct ChunkManifest: Sendable, Hashable {
     /// The largest chunk size accepted: 16 MiB.
     public static let maximumChunkSize = 16 << 20

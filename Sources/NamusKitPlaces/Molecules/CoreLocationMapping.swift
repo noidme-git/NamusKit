@@ -4,14 +4,6 @@ import Foundation
 // How Core Location's values map to the kit's: the authorization, a location, a monitor's event and record, and the
 // flags the system sets on its updates and events.
 
-/// The permission as Core Location reports it.
-struct SystemAuthorization: Sendable, Equatable {
-    /// Whether, and when, the app may have the location.
-    var status: CLAuthorizationStatus
-    /// Whether Precise Location is on for the app.
-    var accuracy: CLAccuracyAuthorization
-}
-
 extension LocationAuthorization {
     /// The permission Core Location's `authorization` stands for.
     init(_ authorization: SystemAuthorization, servicesEnabled: Bool) {
@@ -30,7 +22,8 @@ extension LocationAuthorization {
 
 extension Location {
     /// A location from Core Location's, or nil for one that isn't valid: a negative accuracy, which is how Core
-    /// Location marks an invalid location, one that isn't finite, or a coordinate out of range.
+    /// Location marks an invalid location, one that isn't finite or is wider than the Earth, or a coordinate out of
+    /// range.
     init?(systemLocation location: CLLocation) {
         guard Location.isAccuracy(.meters(location.horizontalAccuracy)),
               let coordinate = Coordinate(

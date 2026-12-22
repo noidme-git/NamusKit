@@ -19,6 +19,8 @@ final class TranscodeSession: @unchecked Sendable {
     private let queues: [DispatchQueue]
     private let duration: Double
     private let reporter: ProgressReporter
+    /// Runs on a track's own queue after each sample the writer takes, with the track's index.
+    private let afterEachSample: @Sendable (_ track: Int) -> Void
     /// Whether the source has sound that can't be written again, so the video is written silent.
     let dropsSound: Bool
 
@@ -26,7 +28,8 @@ final class TranscodeSession: @unchecked Sendable {
         tracks: VideoTracks,
         settings: VideoSettings,
         destination: URL,
-        reporter: ProgressReporter
+        reporter: ProgressReporter,
+        afterEachSample: @escaping @Sendable (_ track: Int) -> Void
     ) throws(MediaError) {
         let reader: AVAssetReader
         let writer: AVAssetWriter
@@ -55,6 +58,7 @@ final class TranscodeSession: @unchecked Sendable {
         self.pairs = pairs
         self.duration = duration
         self.reporter = reporter
+        self.afterEachSample = afterEachSample
         queues = pairs.indices.map { DispatchQueue(label: "media.transcode.track\($0)") }
     }
 
@@ -155,7 +159,7 @@ final class TranscodeSession: @unchecked Sendable {
         precondition(tracks.allFinished, "the reader and writer are touched only once every track has finished")
         // Every track has finished on its own queue, so nothing else touches the reader or the writer from here.
         guard !Task.isCancelled, reader.status == .completed, writer.status == .writing else {
-            let failure: MediaError = Task.isCancelled ? .cancelled : Self.failure(of: writer)
+            let failure: MediaError = Task.isCancelled ? .cancelled : stoppingFailure
             reader.cancelReading()
             writer.cancelWriting()
             throw failure
@@ -233,8 +237,15 @@ final class TranscodeSession: @unchecked Sendable {
             if index == 0, duration > 0 {
                 reporter.report(CMSampleBufferGetPresentationTimeStamp(sample).seconds / duration)
             }
+            afterEachSample(index)
         }
         return .waiting
+    }
+
+    /// What stopped the pumping short, read once every track has finished: ``MediaError/unreadable`` when the reader
+    /// failed, as when the source's frames stop partway through its file, and otherwise the writer's failure.
+    private var stoppingFailure: MediaError {
+        reader.status == .failed ? .unreadable : Self.failure(of: writer)
     }
 
     /// The error a failed `writer` stands for: ``MediaError/fileAccessFailed`` when its file couldn't be written, and

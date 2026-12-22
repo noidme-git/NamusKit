@@ -45,7 +45,7 @@ public final class SystemLocationSource: LocationSource {
     }
 
     private struct State {
-        var observer: AuthorizationObserver?
+        var observer: (any PermissionManager)?
         var latestAuthorization: LocationAuthorization?
         var hasAskedForAlways = false
         var authorizationWatchers: [UInt64: AsyncStream<LocationAuthorization>.Continuation] = [:]
@@ -58,6 +58,7 @@ public final class SystemLocationSource: LocationSource {
         }
     }
 
+    private let system: any LocationSystem
     private let activity: Activity
     private let updatesInBackground: Bool
     private let log: Log
@@ -77,7 +78,24 @@ public final class SystemLocationSource: LocationSource {
     ///     location indicator showing, on iPhone and iPad. The app needs the location background mode.
     ///   - log: Where the source notes what the system does, under the "places.system" category: permission changes,
     ///     updates starting and stopping, regions watched by redacted identifier, and failures. Never where anyone is.
-    public init(
+    public convenience init(
+        monitorName: String = "places",
+        activity: Activity = .general,
+        updatesInBackground: Bool = false,
+        log: Log = .disabled
+    ) {
+        self.init(
+            system: CoreLocationSystem(),
+            monitorName: monitorName,
+            activity: activity,
+            updatesInBackground: updatesInBackground,
+            log: log
+        )
+    }
+
+    /// A source over `system`, as ``init(monitorName:activity:updatesInBackground:log:)`` makes over Core Location.
+    init(
+        system: any LocationSystem,
         monitorName: String = "places",
         activity: Activity = .general,
         updatesInBackground: Bool = false,
@@ -85,10 +103,11 @@ public final class SystemLocationSource: LocationSource {
     ) {
         var log = log
         log.category = "places.system"
+        self.system = system
         self.activity = activity
         self.updatesInBackground = updatesInBackground
         self.log = log
-        monitors = MonitorHolder(name: monitorName, log: log)
+        monitors = MonitorHolder(system: system, name: monitorName, log: log)
         monitors.onUpdate = { [weak self] update in
             self?.broadcast(update)
         }
@@ -101,7 +120,7 @@ public final class SystemLocationSource: LocationSource {
         get async {
             let observer = await observer()
             let authorization = await observer.authorization
-            return LocationAuthorization(authorization, servicesEnabled: CLLocationManager.locationServicesEnabled())
+            return LocationAuthorization(authorization, servicesEnabled: system.servicesEnabled)
         }
     }
 
@@ -163,6 +182,7 @@ public final class SystemLocationSource: LocationSource {
     public func locationUpdates() -> AsyncStream<LocationUpdate> {
         let (stream, continuation) = AsyncStream.makeStream(of: LocationUpdate.self)
         let authorizations = authorizationUpdates()
+        let system = system
         let activity = activity
         let updatesInBackground = updatesInBackground
         let log = log
@@ -179,7 +199,11 @@ public final class SystemLocationSource: LocationSource {
                     }
                 }
                 group.addTask {
-                    await Self.follow(activity, inBackground: updatesInBackground, into: continuation, log: log)
+                    log.info("""
+                        Following the location: \(public: activity.rawValue), in the background: \(updatesInBackground)
+                        """)
+                    let updates = system.liveUpdates(activity.configuration, inBackground: updatesInBackground)
+                    await Self.follow(updates, into: continuation, log: log)
                 }
                 _ = await group.next()
                 group.cancelAll()
@@ -197,11 +221,7 @@ public final class SystemLocationSource: LocationSource {
     /// Has the source's Core Location monitor watch `region` under `identifier`.
     public func startMonitoring(_ region: Region, identifier: String) async {
         let monitor = await monitors.monitor()
-        let center = CLLocationCoordinate2D(latitude: region.center.latitude, longitude: region.center.longitude)
-        await monitor.add(
-            CLMonitor.CircularGeographicCondition(center: center, radius: region.radius.meters),
-            identifier: identifier
-        )
+        await monitor.add(region, identifier: identifier)
         log.info("The system is watching \(redacted: identifier)")
     }
 
@@ -219,9 +239,8 @@ public final class SystemLocationSource: LocationSource {
         get async {
             let monitor = await monitors.monitor()
             var regions: [String: MonitoredRegion] = [:]
-            for identifier in await monitor.identifiers {
-                guard let record = await monitor.record(for: identifier) else { continue }
-                guard let region = MonitoredRegion(record) else {
+            for (identifier, region) in await monitor.regions.sorted(by: { $0.key < $1.key }) {
+                guard let region else {
                     log.warning("Left out \(redacted: identifier): the system doesn't watch it as a circle")
                     continue
                 }
@@ -247,16 +266,17 @@ public final class SystemLocationSource: LocationSource {
 
     // MARK: Inside
 
-    /// The observer of the permission, made on the main actor the first time it's needed.
-    private func observer() async -> AuthorizationObserver {
+    /// The manager of the permission, made on the main actor the first time it's needed.
+    private func observer() async -> any PermissionManager {
         if let observer = state.withLock({ $0.observer }) {
             return observer
         }
+        let system = system
         return await MainActor.run {
             if let observer = state.withLock({ $0.observer }) {
                 return observer
             }
-            let observer = AuthorizationObserver { [weak self] authorization in
+            let observer = system.makePermissionManager { [weak self] authorization in
                 self?.authorizationChanged(authorization)
             }
             state.withLock { $0.observer = observer }
@@ -268,10 +288,7 @@ public final class SystemLocationSource: LocationSource {
     private func authorizationChanged(_ authorization: SystemAuthorization) {
         authorizationQueue.async { [weak self] in
             guard let self else { return }
-            let authorization = LocationAuthorization(
-                authorization,
-                servicesEnabled: CLLocationManager.locationServicesEnabled()
-            )
+            let authorization = LocationAuthorization(authorization, servicesEnabled: system.servicesEnabled)
             let (watchers, isChange) = state.withLock { state in
                 guard state.latestAuthorization != authorization else {
                     return ([AsyncStream<LocationAuthorization>.Continuation](), false)
@@ -299,31 +316,22 @@ public final class SystemLocationSource: LocationSource {
 
 // Following the location: the system's live updates, and what it says about them.
 extension SystemLocationSource {
-    /// Yields the system's live updates into `continuation` until they end or the task is cancelled.
+    /// Yields the system's live `updates` into `continuation` until they end or the task is cancelled: each location,
+    /// and once while none comes for a reason the system gives, ``LocationUpdate/unavailable``.
     private static func follow(
-        _ activity: Activity,
-        inBackground: Bool,
+        _ updates: AsyncThrowingStream<LiveUpdate, any Error>,
         into continuation: AsyncStream<LocationUpdate>.Continuation,
         log: Log
     ) async {
-        #if os(iOS)
-        let session = CLServiceSession(authorization: .whenInUse)
-        let backgroundSession = inBackground ? CLBackgroundActivitySession() : nil
-        defer {
-            session.invalidate()
-            backgroundSession?.invalidate()
-        }
-        #endif
-        log.info("Following the location: \(public: activity.rawValue), in the background: \(inBackground)")
         var isUnavailable = false
         var diagnostics: SystemDiagnostics = []
         var count = 0
         do {
-            for try await update in CLLocationUpdate.liveUpdates(activity.configuration) {
-                let latest = SystemDiagnostics(update)
+            for try await update in updates {
+                let latest = update.diagnostics
                 Self.note(latest, after: diagnostics, in: log)
                 diagnostics = latest
-                if let location = update.location.flatMap(Location.init(systemLocation:)) {
+                if let location = update.location {
                     continuation.yield(.location(location))
                     count += 1
                     isUnavailable = false

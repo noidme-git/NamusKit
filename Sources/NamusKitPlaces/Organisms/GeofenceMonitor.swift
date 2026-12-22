@@ -73,9 +73,10 @@ public actor GeofenceMonitor {
     ///   - store: Where the monitor keeps the side of each geofence it knows, across launches. It holds geofence
     ///     identifiers, which can name places: use a store on the device, never one that syncs.
     ///   - key: The key the sides are kept under; one of its own for each monitor.
-    ///   - debounce: How long the device must stay on a new side for it to count; 30 seconds by default.
+    ///   - debounce: How long the device must stay on a new side for it to count; 30 seconds by default. A negative
+    ///     one counts as zero.
     ///   - limit: The most geofences watched at once; 20 by default. Lower it when other parts of the app watch
-    ///     regions too.
+    ///     regions too. A negative one counts as zero.
     ///   - clock: The clock the debounce runs on.
     ///   - log: Where the monitor notes what it does, under the "places.geofences" category: geofences watched, taken
     ///     back and no longer watched, crossings and those dropped, by redacted identifier. Never where anyone or any
@@ -93,7 +94,7 @@ public actor GeofenceMonitor {
         log.category = "places.geofences"
         self.source = source
         self.debounce = max(debounce, .zero)
-        self.limit = limit
+        self.limit = max(limit, 0)
         stopwatch = Stopwatch(clock)
         self.log = log
         storedSides = StoredSides(store: store, key: key, log: log)

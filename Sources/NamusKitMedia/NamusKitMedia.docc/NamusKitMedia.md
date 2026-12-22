@@ -21,8 +21,8 @@ decoded or kept.
 - **Descriptions.** A ``MediaDescriptor`` carries a ``MediaKind``, size, shape, length, ``ContentHash``, a reference
   to the key that opens sealed media, and a placeholder or waveform, in a compact binary form newer writers can extend.
 - **Chunks.** ``FileChunker`` makes a file's ``ChunkManifest`` and reads its chunks; ``ChunkAssembler`` writes them
-  back in any order, up to a size the app sets, checks each chunk's SHA-256 and the whole file's, and resumes after a
-  restart.
+  back in any order, up to a size the app sets, checks each chunk's SHA-256 and the whole file's against the hash the
+  app trusts, and resumes after a restart.
 
 Long work, such as a transcode or hashing a large file, is a ``MediaOperation``: its progress is an `AsyncStream`, and
 cancelling it leaves no partial file behind. Every error is a ``MediaError``, which writes nothing personal in a log.
@@ -72,9 +72,10 @@ for index in manifest.chunkIndices(resumingAt: receiverOffset) {
     try await transport.send(chunker.chunk(index, of: outgoingURL, manifest: manifest))
 }
 
-// On the receiving side:
+// On the receiving side, with the hash from the descriptor in the end-to-end encrypted message:
 let assembler = try await ChunkAssembler(
     manifest: manifest,
+    expecting: descriptor.contentHash,
     file: partialURL,
     maximumByteCount: 500 << 20,
     log: log

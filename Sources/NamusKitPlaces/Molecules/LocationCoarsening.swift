@@ -36,13 +36,14 @@ extension Location {
     }
 
     /// The smallest of `step`, twice `step`, four times `step` and so on that is at least `measured`: a coarse
-    /// accuracy that takes only a few values, whatever the device measured.
+    /// accuracy that takes only a few values, whatever the device measured. It stops at ``maximumAccuracy``, which
+    /// covers the whole Earth.
     static func accuracy(covering measured: Distance, inStepsOf step: Distance) -> Distance {
         var meters = step.meters
         while meters < measured.meters {
             meters *= 2
         }
-        return .meters(meters)
+        return .meters(min(meters, maximumAccuracy.meters))
     }
 }
 
