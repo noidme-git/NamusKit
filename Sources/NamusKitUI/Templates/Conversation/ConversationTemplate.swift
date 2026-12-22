@@ -236,8 +236,9 @@ private struct ConversationTimeline<ItemID: Hashable & Sendable, Item: View, Foo
         .defaultScrollAnchor(.bottom, for: .alignment)
         .scrollDismissesKeyboard(.interactively)
         .onScrollGeometryChange(for: Bool.self) { geometry in
+            // The bounds, inside the insets: the visible rect reaches under the composer.
             ConversationTemplateLook.isAtNewest(
-                visibleBottom: geometry.visibleRect.maxY,
+                shownBottom: geometry.bounds.maxY,
                 contentHeight: geometry.contentSize.height,
                 tolerance: theme.spacing.large
             )

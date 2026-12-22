@@ -26,13 +26,13 @@ struct ConversationTemplateTests {
         #expect(ConversationTemplateLook.destination(of: .newest, in: [Int](), unread: nil) == nil)
     }
 
-    @Test("People are at the newest while the timeline's foot is in view, give or take the tolerance")
+    @Test("People are at the newest while the timeline's foot shows above the composer, give or take the tolerance")
     func atNewest() {
-        #expect(ConversationTemplateLook.isAtNewest(visibleBottom: 1_000, contentHeight: 1_000, tolerance: 24))
-        #expect(ConversationTemplateLook.isAtNewest(visibleBottom: 980, contentHeight: 1_000, tolerance: 24))
-        #expect(!ConversationTemplateLook.isAtNewest(visibleBottom: 900, contentHeight: 1_000, tolerance: 24))
+        #expect(ConversationTemplateLook.isAtNewest(shownBottom: 1_000, contentHeight: 1_000, tolerance: 24))
+        #expect(ConversationTemplateLook.isAtNewest(shownBottom: 980, contentHeight: 1_000, tolerance: 24))
+        #expect(!ConversationTemplateLook.isAtNewest(shownBottom: 900, contentHeight: 1_000, tolerance: 24))
         // A timeline shorter than the screen is all in view.
-        #expect(ConversationTemplateLook.isAtNewest(visibleBottom: 844, contentHeight: 300, tolerance: 24))
+        #expect(ConversationTemplateLook.isAtNewest(shownBottom: 610, contentHeight: 300, tolerance: 24))
     }
 
     @Test("The timeline opens at the first unread where it holds it, else at its foot; each jump lands as it should")
