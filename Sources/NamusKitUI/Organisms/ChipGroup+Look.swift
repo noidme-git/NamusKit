@@ -10,9 +10,10 @@ enum ChipGroupLook {
     /// What VoiceOver hears of a chip besides its title, as a toggle: the app's words for its option's `mark`, then
     /// "Unavailable" where its option can't be had now, as a swatch picker's colour that can't be had reads, as its
     /// value, unless the group's `unavailableWords` say why after the title, as a slot picker's "Full" does, which
-    /// VoiceOver reads there, once; nothing more otherwise. A chip that shows its option's count reads it after the
-    /// title, "Navy, 12", so Voice Control answers to `countedTitle`, the title alone, as people say it. One value
-    /// either way, so a chip keeps its identity, and VoiceOver's focus, as its option comes and goes.
+    /// VoiceOver reads there, once; nothing more otherwise. A chip that shows more than its option's title, its count
+    /// or its own price, reads it after the title, "Navy, 12", so Voice Control answers to `countedTitle`, the title
+    /// alone, as people say it. One value either way, so a chip keeps its identity, and VoiceOver's focus, as its
+    /// option comes and goes.
     static func chipAccessibility(
         isUnavailable: Bool,
         unavailableWords: LocalizedStringResource? = nil,

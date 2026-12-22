@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What the samples of choosing a window of time and a plan to pay by show: the slot picker's delivery windows and the
-/// installment plan picker's plans.
+/// What the samples of choosing a window of time, a plan to pay by and a version with a price of its own show: the slot
+/// picker's delivery windows, the installment plan picker's plans and a phone's storage.
 extension InputSampleView {
     /// The width of the pickers that take a screen's width.
     static let sectionWidth: CGFloat = 360
@@ -63,5 +63,29 @@ extension InputSampleView {
                 ineligibleReason: Text(verbatim: "Orders over ₹10,000")
             )
         ]
+    }()
+
+    /// A phone's storage: 128 GB at the phone's price, 256 GB dearer and on sale, and 512 GB dearer and out of stock.
+    static let storage: VariantDimension = {
+        let rupees = { (amount: Decimal) in Price(amount: amount, currencyCode: "INR") }
+        return VariantDimension(
+            id: "storage",
+            title: Text(verbatim: "Storage"),
+            options: [
+                VariantDimension.Option(id: "128", name: Text(verbatim: "128 GB")),
+                VariantDimension.Option(
+                    id: "256",
+                    name: Text(verbatim: "256 GB"),
+                    price: rupees(79_900),
+                    originalPrice: rupees(88_900)
+                ),
+                VariantDimension.Option(
+                    id: "512",
+                    name: Text(verbatim: "512 GB"),
+                    stock: .outOfStock,
+                    price: rupees(99_900)
+                )
+            ]
+        )
     }()
 }

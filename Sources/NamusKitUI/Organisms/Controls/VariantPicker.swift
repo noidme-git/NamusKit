@@ -4,8 +4,11 @@ import SwiftUI
 /// The ways a product varies, such as its colour, its size or its storage, each with its options to choose one of.
 ///
 /// Each ``VariantDimension`` shows in the app's order under its title: as a ``SwatchPicker`` where every option has a
-/// colour or pattern, else as a ``ChipGroup`` of the options' names. An option that can't be had, a colour or a size
-/// alike, is struck through and can still be chosen, so the app can say when it's back. Under each, the chosen
+/// colour or pattern, else as a ``ChipGroup`` of the options' names. An option whose price differs from the product's,
+/// such as a larger storage, shows its own price under its name, as a chip, or as a tile in the swatch picker's tile
+/// style, with a discount badge where it's on sale; one at the product's price shows none. An option that can't be
+/// had, a colour or a size alike, is struck through, its own price with it on a chip, and can still be chosen, so the
+/// app can say when it's back. Under each, the chosen
 /// option's stock shows where few are left or it can't be had, "Only 2 left", and "Size chart" where the dimension
 /// offers one and the app opens it, for that dimension. Asked to show what's missing, such as after a tap on "Add to
 /// cart", each required dimension with nothing chosen is marked "Choose one".
@@ -16,11 +19,13 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// - States: chosen; unavailable; few left; required but missing.
+/// - States: chosen; unavailable; few left; required but missing; an option at the product's price, at its own, or on
+///   sale.
 /// - Interactions: a tap chooses an option; "Size chart" opens the app's chart.
 ///
 /// VoiceOver reads each dimension as its picker does: a container named by its title, with a button for each swatch or
-/// a toggle for each chip, by its name, selected while it's chosen and unavailable where it can't be had. The stock and
+/// a toggle for each chip, by its name, then its own price and discount where it shows them, "256 GB, 79,900 Indian
+/// rupees, 10 percent off", selected while it's chosen and unavailable where it can't be had. The stock and
 /// "Choose one" follow in words, and VoiceOver announces "Choose the missing options" as dimensions are newly marked,
 /// never again for one still marked. The options wrap from the leading edge, so they mirror in right-to-left languages.
 /// The space between its dimensions comes from ``VariantPickerTokens``; each picker's look from its own tokens.
@@ -32,8 +37,9 @@ import SwiftUI
 /// Don't use it for a choice that isn't between a product's variants, such as filters: that's a ``ChipGroup`` or a
 /// ``FilterBar``.
 ///
-/// - Made of: a ``SwatchPicker`` or a ``ChipGroup`` for each dimension, a ``StockStatusText``, "Choose one" in the
-///   ``CaptionLabelStyle`` with an ``Icon``, and "Size chart" in the ``TextButtonStyle``.
+/// - Made of: a ``SwatchPicker`` or a ``ChipGroup`` for each dimension, each option's price in an ``OptionPriceLine``,
+///   a ``StockStatusText``, "Choose one" in the ``CaptionLabelStyle`` with an ``Icon``, and "Size chart" in the
+///   ``TextButtonStyle``.
 /// - Used by: an app's product pages and quick-add sheets.
 public struct VariantPicker: View {
     private let dimensions: [VariantDimension]
@@ -163,7 +169,8 @@ private struct VariantDimensionSection: View {
                 selection: .single(choice),
                 layout: .wrapping,
                 accessory: EmptyView(),
-                unavailable: VariantPickerLook.unavailable(in: dimension)
+                unavailable: VariantPickerLook.unavailable(in: dimension),
+                prices: VariantPickerLook.prices(of: dimension)
             )
         }
     }

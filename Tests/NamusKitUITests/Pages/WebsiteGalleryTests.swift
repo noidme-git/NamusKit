@@ -365,7 +365,8 @@ extension WebsiteGalleryTests {
         "display.cartRowDetailed",
         "display.cartRowSummary",
         "display.cartRowExtras",
-        "form.formFieldMenu", "form.formFieldMenuChosen"
+        "form.formFieldMenu", "form.formFieldMenuChosen",
+        "input.variantPickerPrices"
     ]
 }
 #endif

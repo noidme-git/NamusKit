@@ -307,6 +307,16 @@ extension AccessibilityCoverageTests {
                     isUpdating: false
                 )
             )
+        case .variantPickerPrices:
+            // The chosen storage's chip, then its own price and discount under its name, read as one.
+            .element(
+                OptionPriceLook.accessibility(
+                    OptionPrice(
+                        price: Price(amount: 79_900, currencyCode: "INR"),
+                        originalPrice: Price(amount: 88_900, currencyCode: "INR")
+                    )
+                )
+            )
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

@@ -35,6 +35,14 @@ enum VariantPickerLook {
         Set(dimension.options.filter { !$0.stock.isAvailable }.map(\.id))
     }
 
+    /// The own prices of `dimension`'s options, by identifier, each with the price it sold at where it's on sale: only
+    /// those whose price differs from the product's, which the app gives; one at the product's price shows none.
+    static func prices(of dimension: VariantDimension) -> [String: OptionPrice] {
+        dimension.options.reduce(into: [:]) { prices, option in
+            prices[option.id] = option.price.map { OptionPrice(price: $0, originalPrice: option.originalPrice) }
+        }
+    }
+
     /// The positions of the required `dimensions` with none of their options chosen in `selection`, in order.
     static func missing(in dimensions: [VariantDimension], selection: [String: String]) -> [Int] {
         dimensions.indices.filter { index in
