@@ -43,6 +43,7 @@ enum LogCoverage {
         "InMemoryLogSink": "A sink, which must not log: its entries would come back to it.",
         "SystemLogSink": "A sink, which must not log: its entries would come back to it.",
         "CoreError": "A value: the error the stores throw, and log as they throw it.",
+        "PersonID": "A value: the code that logs a person writes their ID with `redacted:`, never as its text.",
         "Registry": "A value built at start-up: the code that reads its entries logs what it does with them.",
         "Stopwatch": "A value that reads and waits on a clock: the code that measures or waits with it logs why.",
         "Deadline": "Scheduling that hands every decision back, as an error or a late end: its caller logs it.",
