@@ -28,16 +28,6 @@ enum FormTemplateLook {
         case started(Task<Void, Never>)
     }
 
-    /// How the app's save ended.
-    private enum SaveEnding {
-        /// It worked.
-        case saved
-        /// It threw.
-        case failed
-        /// The app cancelled it.
-        case cancelled
-    }
-
     /// What Cancel does.
     enum Leaving: Hashable, Sendable {
         /// It asks first: Discard Changes or Keep Editing.
@@ -66,11 +56,11 @@ enum FormTemplateLook {
     /// - With fields in error, it writes the tap and the refusal, with how many, and doesn't save: `state` counts the
     ///   refusal and shows the summary.
     /// - Otherwise it writes the tap, clears a failure shown, and runs the app's `save` in a task of its own, which it
-    ///   returns: started at once, and never cancelled by the form, so a form that goes while it runs, pushed under
-    ///   another screen or dismissed, doesn't cut the save short; nor does anything else, so the app's save must end.
-    ///   `state` says it's saving until it ends. A save that worked is written and hides the summary until people try
-    ///   again; one that threw is written with the error's type and case, and `state` shows the failure; one the app
-    ///   cancelled writes nothing.
+    ///   returns: started at once, and never cancelled by the form (``AwaitedWork/start(_:)``), so a form that goes
+    ///   while it runs, pushed under another screen or dismissed, doesn't cut the save short; nor does anything else,
+    ///   so the app's save must end. `state` says it's saving until it ends. A save that worked is written and hides
+    ///   the summary until people try again; one that threw is written with the error's type and case, and `state`
+    ///   shows the failure; one the app cancelled writes nothing (``AwaitedWork/ending(of:failed:)``).
     @MainActor
     @discardableResult
     static func save(
@@ -88,34 +78,21 @@ enum FormTemplateLook {
         }
         state.wrappedValue.hasFailed = false
         state.wrappedValue.isSaving = true
-        return .started(Task.immediate { @MainActor in
-            let ending = await run(save, events: events)
+        return .started(AwaitedWork.start {
+            let ending = await AwaitedWork.ending(of: save) { error in
+                events.saveFailed(error)
+            }
             state.wrappedValue.isSaving = false
             switch ending {
-            case .saved: state.wrappedValue.tries.clear()
-            case .failed: state.wrappedValue.hasFailed = true
-            case .cancelled: break
+            case .went:
+                events.saved()
+                state.wrappedValue.tries.clear()
+            case .failed:
+                state.wrappedValue.hasFailed = true
+            case .cancelled:
+                break
             }
         })
-    }
-
-    /// Runs the app's `save` and writes how it ended to `events`: saved, or failed with the error's type and case. A
-    /// save the app cancelled writes nothing.
-    @MainActor
-    private static func run(
-        _ save: @MainActor () async throws -> Void,
-        events: FormTemplateEvents
-    ) async -> SaveEnding {
-        do {
-            try await save()
-            events.saved()
-            return .saved
-        } catch is CancellationError {
-            return .cancelled
-        } catch {
-            events.saveFailed(error)
-            return .failed
-        }
     }
 
     /// What Cancel does with unsaved changes or none.
