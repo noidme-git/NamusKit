@@ -195,7 +195,7 @@ struct HomeFeed: Equatable {
     }
 }
 
-/// Where the home leads: a product's page, a landing, an aisle's products, the search, the sign-in or the history.
+/// Where the home leads: a product's page, a landing, an aisle's own landing, the search, the sign-in or the history.
 enum HomeDestination: Hashable {
     case product(String)
     case landing(LandingState)
@@ -209,7 +209,7 @@ enum HomeDestination: Hashable {
         switch self {
         case .product(let id): ProductDetailPage(state: .variants, product: SampleShop.product(id))
         case .landing(let state): LandingPage(state: state)
-        case .aisle: ProductGridPage(state: .results)
+        case .aisle(let id): LandingPage(aisle: SampleShop.aisle(id))
         case .search: ProductSearchPage(state: .idle)
         case .signIn: SignInPage(state: .phone)
         case .history: HistoryPage(state: .items)
@@ -225,10 +225,11 @@ enum HomeDestination: Hashable {
 /// people scroll down the products and come back as they scroll up, the search staying. Its modules are a
 /// ``Carousel`` hero of the shop's offers, which moves on by itself, with Pause, each page opening its landing; for a
 /// person not signed in, a ``Banner`` that asks them to sign in, in place of the ``Shelf``s of what they viewed and
-/// bought before; a shelf of ``CategoryTile``s for the aisles; and a shelf of ``PromotionTile``s. Under a
-/// ``SectionHeader`` come the ``ProductCard``s, a page at a time, then a line once every one has shown; in a quick
-/// shop, a card in the cart shows its stepper. The location line opens a ``LocationPicker`` of the person's addresses
-/// in a ``SheetTemplate``, or, signed out, the sign-in. The page writes nothing of its own: its parts write theirs.
+/// bought before; a shelf of ``CategoryTile``s for the aisles, each opening its own landing; and a shelf of
+/// ``PromotionTile``s. Under a ``SectionHeader`` come the ``ProductCard``s, a page at a time, then a line once every
+/// one has shown; in a quick shop, a card in the cart shows its stepper. The location line opens a ``LocationPicker``
+/// of the person's addresses in a ``SheetTemplate``, or, signed out, the sign-in. The page writes nothing of its own:
+/// its parts write theirs.
 struct HomePage: View {
     @State private var feed: HomeFeed
     @State private var hero = 0

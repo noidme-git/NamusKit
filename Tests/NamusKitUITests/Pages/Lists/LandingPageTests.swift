@@ -4,9 +4,9 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// A landing: a category's aisles, or a sale over the whole shop counting down to its real start and end, warning only
-/// before its end, read with its words; its tabs, a page of cards at a time, its best-rated shelf, an empty category,
-/// what it writes, and its drawing in both directions.
+/// A landing: an aisle's products, a category's aisles, or a sale over the whole shop counting down to its real start
+/// and end, warning only before its end, read with its words; its tabs, a page of cards at a time, its best-rated
+/// shelf, an empty category, what it writes, and its drawing in both directions.
 @MainActor
 struct LandingPageTests {
     typealias Written = LogCoverageTests.Written
@@ -82,6 +82,15 @@ struct LandingPageTests {
         #expect(live.contains("Sale ends in"))
         #expect(!live.contains("Sale starts in"))
         #expect(leads(.saleEnded).allSatisfy { !$0.hasPrefix("Sale") }, "an ended sale's countdown reads its own words")
+    }
+
+    @Test("An aisle's landing holds that aisle's products alone, under its name, with no tabs to choose between")
+    func aisleLanding() {
+        let landing = Landing(aisle: SampleShop.aisle("footwear"))
+        #expect(landing.title == "Footwear")
+        #expect(landing.picks.map(\.id) == ["p13", "p14"])
+        #expect(landing.tabs.isEmpty)
+        #expect(landing.sale == nil)
     }
 
     @Test("Each sale state stands at its phase as the page opens; a category has no sale")

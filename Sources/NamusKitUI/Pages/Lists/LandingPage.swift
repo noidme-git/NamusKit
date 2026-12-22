@@ -119,14 +119,22 @@ struct Landing: Equatable {
         tab = nil
     }
 
+    /// The landing of one of the shop's aisles, as its tile on the home opens it: its products alone, under its name.
+    init(aisle: SampleShop.Aisle) {
+        title = aisle.name
+        aisles = [aisle]
+        sale = nil
+        tab = nil
+    }
+
     /// Its art, at the top, named by what it's for.
     var art: ImageReference {
         ImageReference(id: "landing-\(title)", accessibilityLabel: Text(verbatim: title))
     }
 
-    /// Its tabs: All, then each of its aisles; none where it has no aisles.
+    /// Its tabs: All, then each of its aisles; none where it has one aisle or none, as there's nothing to choose.
     var tabs: [SampleShop.Aisle?] {
-        aisles.isEmpty ? [] : [nil] + aisles
+        aisles.count < 2 ? [] : [nil] + aisles
     }
 
     /// Every product of its aisles, in the order the shop ranks them.
@@ -177,14 +185,15 @@ struct Landing: Equatable {
     }
 }
 
-/// A landing a person comes to from the home: a category's aisles, or a sale over the whole shop, under its art.
+/// A landing a person comes to from the home: an aisle's products, a category's aisles, or a sale over the whole shop,
+/// under its art.
 ///
 /// It fills the grid template with the landing's art and, for a sale, a ``Countdown`` to its real start, then to its
 /// real end, then the words that it ended, moving on as each moment passes; a ``Shelf`` of its best-rated products as
-/// compact ``ProductCard``s; a ``TabStrip`` of its aisles in the template's top bar, All first, which shows one aisle's
-/// products in the grid; how many there are; and the cards, a page at a time. A category with nothing in it shows an
-/// ``EmptyState``. A card opens the product's page. The page writes nothing of its own: the tab strip writes each tab
-/// chosen, by its place, and the countdown its phase.
+/// compact ``ProductCard``s; where it has several aisles, a ``TabStrip`` of them in the template's top bar, All first,
+/// which shows one aisle's products in the grid; how many there are; and the cards, a page at a time. A category with
+/// nothing in it shows an ``EmptyState``. A card opens the product's page. The page writes nothing of its own: the tab
+/// strip writes each tab chosen, by its place, and the countdown its phase.
 struct LandingPage: View {
     @State private var landing: Landing
     @State private var opened: String?
@@ -193,6 +202,11 @@ struct LandingPage: View {
     /// The state sets the page up once, as it opens; the shell draws a state it switches to afresh, with `.id(state)`.
     init(state: LandingState, now: Date = .now) {
         _landing = State(initialValue: Landing(state, now: now))
+    }
+
+    /// The landing of `aisle`, as its tile on the home opens it.
+    init(aisle: SampleShop.Aisle) {
+        _landing = State(initialValue: Landing(aisle: aisle))
     }
 
     var body: some View {

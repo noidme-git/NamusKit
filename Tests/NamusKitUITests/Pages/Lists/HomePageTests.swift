@@ -4,9 +4,9 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// The shop's home: the modules it shows signed in and out, where things go, its tabs, its endless grid, a quick
-/// shop's cart on its cards, its loading, offline and failed pages, its hero pausing, what it writes, and its drawing
-/// in both directions.
+/// The shop's home: the modules it shows signed in and out, where things go, its tabs, an aisle's tile opening its
+/// landing, its endless grid, a quick shop's cart on its cards, its loading, offline and failed pages, its hero
+/// pausing, what it writes, and its drawing in both directions.
 @MainActor
 struct HomePageTests {
     typealias Written = LogCoverageTests.Written
@@ -49,6 +49,15 @@ struct HomePageTests {
         #expect(feed.picks.count == 24)
         feed.tab = SampleShop.aisle("home")
         #expect(feed.picks.map(\.id) == ["p07", "p08", "p09", "p10", "p11", "p12", "p20", "p21"])
+    }
+
+    @Test("An aisle's tile opens that aisle's own landing, with its products alone, never every product")
+    func aisleDestination() throws {
+        let landings = PageChecks.stored(Landing.self, in: HomeDestination.aisle("footwear").page)
+        #expect(landings.count == 1)
+        let landing = try #require(landings.first)
+        #expect(landing.title == "Footwear")
+        #expect(landing.picks.map(\.id) == ["p13", "p14"])
     }
 
     @Test("The grid shows twelve cards, then twelve more as its end comes into view, until every product shows")
