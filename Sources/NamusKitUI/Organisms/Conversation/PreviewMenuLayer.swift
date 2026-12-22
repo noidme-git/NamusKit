@@ -139,7 +139,7 @@ struct PreviewMenuLayer<Preview: View>: View {
         part
             .opacity(showsMenu ? 1 : 0)
             .allowsHitTesting(showsMenu)
-            .accessibilityHidden(!showsMenu)
+            .viewAccessibility(PreviewMenuLook.partAccessibility(isShown: showsMenu))
     }
 
     /// The quick reactions, a reaction chosen or "+" closing the menu.

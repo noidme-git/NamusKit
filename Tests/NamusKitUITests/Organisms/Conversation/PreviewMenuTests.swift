@@ -220,5 +220,7 @@ struct PreviewMenuTests {
         #expect(actions.allSatisfy { values.contains(MenuActionButton.accessibility($0)) })
         #expect(PreviewMenuLook.backdropAccessibility.label.words?.spokenEnglish == "Close")
         #expect(PreviewMenuLook.backdropAccessibility.sortPriority == -1, "read after the menu's choices")
+        #expect(PreviewMenuLook.partAccessibility(isShown: false) == .hidden, "unseen as the view lifts, and unread")
+        #expect(PreviewMenuLook.partAccessibility(isShown: true) == ViewAccessibility(isHidden: false))
     }
 }

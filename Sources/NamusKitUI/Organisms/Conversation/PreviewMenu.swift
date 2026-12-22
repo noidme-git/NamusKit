@@ -61,7 +61,9 @@ extension View {
     ///     .onLongPressGesture { isHeld = true }
     ///     .previewMenu(
     ///         isPresented: $isHeld,
-    ///         actions: [MenuAction(id: "reply", "Reply", systemImage: "arrowshape.turn.up.left") { reply(message) }],
+    ///         actions: [
+    ///             MenuAction(id: "reply", "Reply", systemImage: "arrowshape.turn.up.backward") { reply(message) }
+    ///         ],
     ///         reactions: [.emoji("👍"), .emoji("❤️"), .emoji("😂"), .emoji("😮"), .emoji("😢"), .emoji("🙏")],
     ///         reaction: $mine
     ///     ) {

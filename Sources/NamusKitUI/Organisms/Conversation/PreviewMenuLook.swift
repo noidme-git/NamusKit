@@ -173,6 +173,12 @@ enum PreviewMenuLook {
         sortPriority: -1
     )
 
+    /// What VoiceOver hears of the reactions and of the actions: themselves once the menu shows; nothing while they're
+    /// laid out unseen, as the view lifts.
+    static func partAccessibility(isShown: Bool) -> ViewAccessibility {
+        ViewAccessibility(isHidden: !isShown)
+    }
+
     /// What VoiceOver hears of the preview: nothing, as the item it copies stays under the menu and VoiceOver reads the
     /// menu's choices.
     static let previewAccessibility = ViewAccessibility.hidden
