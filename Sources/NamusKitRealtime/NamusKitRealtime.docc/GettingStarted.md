@@ -175,7 +175,13 @@ let connection = WebSocketConnection(
 A ``ScriptedServer`` takes every socket the connection opens, and the test plays the server. A
 ``ScriptedNetworkMonitor`` reports the networks the test sets. Every wait goes through the connection's clock, any
 `Clock` whose `Duration` is `Swift.Duration`, so give it one that moves only when the test moves it, such as
-NamusKitCoreTesting's `ManualClock`, whose `advance(by:)` wakes the waits it passes:
+NamusKitCoreTesting's `ManualClock`, whose `advance(by:)` wakes the waits it passes.
+
+The connection takes what the server, the network and the clock do in tasks of its own, so wait for it before each
+step. Move the clock only once the wait the move should end has started, which the clock's `waitForSleepers(count:)`
+tells: a wait that starts after a move is timed from the new time. Give the suite a time limit, such as
+`.timeLimit(.minutes(1))`, so a wait that never ends fails the test instead of holding up the run. This test moves the
+device to a new network:
 
 ```swift
 let clock = ManualClock() // from NamusKitCoreTesting
@@ -191,9 +197,17 @@ await connection.start()
 
 let first = try await server.nextSocket()
 first.accept()
+for await state in connection.stateUpdates() where state == .open {
+    break
+}
 first.deliver(.text("welcome"))
 
+// A new network moves the sockets opened before it: let the connection watch the network, and some time pass.
+#expect(await eventually { network.watcherCount == 1 }) // from NamusKitCoreTesting
+clock.advance(by: .seconds(5))
 network.setPath(NetworkPath(interface: .cellular))
+// The new network must hold for a second; the heartbeat waits too, for its next ping.
+await clock.waitForSleepers(count: 2)
 clock.advance(by: .seconds(1))
 let second = try await server.nextSocket()
 second.accept()
