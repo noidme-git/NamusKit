@@ -199,13 +199,25 @@ struct CheckoutPageTests {
             applied.contains(ChoiceGroupLook.accessibility(title: Text(verbatim: title)))
         }
         let sections = applied.count { $0 == SectionHeaderLook.titleAccessibility }
+        let fields = ["UPI ID", "Security code"].filter { label in
+            let input = FormFieldLook.inputAccessibility(label: Text(verbatim: label), isRequired: false, error: nil)
+            return applied.contains(input)
+        }
+        let balanceRow = SelectionMarkToggleLook.accessibility(isOn: CheckoutOrder(state).usesBalance)
         switch state {
         case .address:
             #expect(choices == ["Deliver to"])
             #expect(sections == 0)
+            #expect(fields.isEmpty)
         case .payment, .payOnDeliveryUnavailable, .balanceApplied, .offerApplied, .cardChosen:
             #expect(choices == ["Pay with"])
             #expect(sections == 1, "the offers, under their heading")
+            #expect(applied.contains(balanceRow), "the gift card's balance, as a toggle on or off")
+            switch state {
+            case .cardChosen: #expect(fields == ["Security code"], "the card chosen, with room for its code")
+            case .payOnDeliveryUnavailable: #expect(fields.isEmpty, "no way to pay chosen, so nothing open")
+            default: #expect(fields == ["UPI ID"], "UPI chosen, its ID's field open")
+            }
         case .review:
             #expect(choices.isEmpty)
             #expect(sections == 3, "Deliver to, Payment and Items, each a heading")
