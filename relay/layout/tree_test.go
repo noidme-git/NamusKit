@@ -78,17 +78,6 @@ func (t tree) position(at token.Pos) string {
 	return p.Filename + ":" + strconv.Itoa(p.Line)
 }
 
-// imports lists a file's import paths.
-func imports(f goFile) []string {
-	var paths []string
-	for _, spec := range f.syntax.Imports {
-		if importPath, err := strconv.Unquote(spec.Path.Value); err == nil {
-			paths = append(paths, importPath)
-		}
-	}
-	return paths
-}
-
 // readTree parses every Go file under root, folder by folder, as the go command finds packages: it skips testdata
 // and vendor folders and those whose names start with "." or "_". It reads every file whatever its build
 // constraints, so a file built only for another system is checked too.

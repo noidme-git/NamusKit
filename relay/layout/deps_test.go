@@ -2,7 +2,10 @@ package layout
 
 import (
 	"fmt"
+	"path"
+	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -10,6 +13,18 @@ import (
 // The dependency rules. The module is written for one Go version and uses the standard library only, so go.mod
 // declares the module, its Go version and nothing else but a require line for a module the allowlist names; go.work,
 // at the repository's root, uses ./relay alone, so go test ./relay/... runs from there and SwiftPM never reads relay/.
+// A package imports only the standard library, the module's own packages, and a module the allowlist gives it; and
+// test support (fakes, a manual clock, fixtures) is imported only by tests and by other test support.
+
+// The rules an import or the allowlist can break, as their problems name them.
+const (
+	ruleOutside       = "an import from outside the standard library and the module"
+	ruleTestSupport   = "test support outside a test"
+	ruleIncomplete    = "an allowlist entry without its module, importer or decision"
+	ruleTwoImporters  = "a module the allowlist gives more than one package"
+	ruleGoneImporter  = "an allowlist entry for a package the tree doesn't have"
+	allowlistLocation = "allowlist"
+)
 
 // allowedModule is a module from outside the standard library the module may use: the one package that may import
 // it, as a folder under relay/ with slashes, and the owner's decision behind it.
@@ -124,6 +139,70 @@ func workspaceProblems(goWork string) []problem {
 	return problems
 }
 
+// isStandard reports whether an import path names a standard library package: its first element has no dot. "C",
+// which calls C through cgo, is not one.
+func isStandard(importPath string) bool {
+	first, _, _ := strings.Cut(importPath, "/")
+	return importPath != "C" && !strings.Contains(first, ".")
+}
+
+// isTestSupport reports whether a package, by its import path or folder, is test support: fakes, a manual clock or
+// fixtures that only tests use. A new test-support package joins this list.
+func isTestSupport(importPath string) bool {
+	return slices.Contains([]string{"testkit", "nostrtest", "policytest", "contracttest", "followtest"},
+		path.Base(importPath))
+}
+
+// inModule reports whether an import path is a module's own package, or one of the module's packages.
+func inModule(importPath, module string) bool {
+	return importPath == module || strings.HasPrefix(importPath, module+"/")
+}
+
+// allowlistProblems checks that every allowlist entry is whole, gives its module to one package, and names a
+// package the tree has.
+func allowlistProblems(read tree, allowed []allowedModule) []problem {
+	var problems []problem
+	for index, entry := range allowed {
+		switch {
+		case entry.module == "" || entry.importer == "" || entry.decision == "":
+			problems = append(problems, problem{allowlistLocation, ruleIncomplete, entry.module})
+		case slices.ContainsFunc(allowed[:index], func(a allowedModule) bool { return a.module == entry.module }):
+			problems = append(problems, problem{allowlistLocation, ruleTwoImporters, entry.module})
+		case !slices.ContainsFunc(read.packages, func(p goPackage) bool { return p.dir == entry.importer }):
+			problems = append(problems, problem{allowlistLocation, ruleGoneImporter, entry.importer})
+		}
+	}
+	return problems
+}
+
+// dependencyProblems checks every import in the tree, and the allowlist, against the dependency rules.
+func dependencyProblems(read tree, module string, allowed []allowedModule) []problem {
+	problems := allowlistProblems(read, allowed)
+	for _, p := range read.packages {
+		for _, f := range p.files {
+			for _, spec := range f.syntax.Imports {
+				importPath, err := strconv.Unquote(spec.Path.Value)
+				if err != nil {
+					continue
+				}
+				at := read.position(spec.Pos())
+				switch {
+				case isStandard(importPath):
+				case inModule(importPath, module):
+					if isTestSupport(importPath) && !f.test && !isTestSupport(p.dir) {
+						problems = append(problems, problem{at, ruleTestSupport, importPath})
+					}
+				case !slices.ContainsFunc(allowed, func(a allowedModule) bool {
+					return inModule(importPath, a.module) && a.importer == p.dir
+				}):
+					problems = append(problems, problem{at, ruleOutside, importPath})
+				}
+			}
+		}
+	}
+	return problems
+}
+
 func TestModuleRules(t *testing.T) {
 	const header = "module " + modulePath + "\n\ngo " + goVersion + "\n"
 	allowed := []allowedModule{{module: "example.com/allowed", importer: "atom", decision: "a decision"}}
@@ -194,6 +273,82 @@ func TestModuleFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range workspaceProblems(goWork) {
+		t.Error(p)
+	}
+}
+
+func TestDependencyRules(t *testing.T) {
+	const decision = "a decision"
+	tests := []struct {
+		name    string
+		fixture string
+		allowed []allowedModule
+		want    []problem
+	}{
+		{"clean", "clean", nil, nil},
+		{"none allowed", "outside", nil, []problem{
+			{"atom/atom.go:5", ruleOutside, "example.com/fixtures/lookalike"},
+			{"atom/atom.go:6", ruleOutside, "example.com/other/thing"},
+			{"atom/atom.go:7", ruleOutside, "golang.org/x/text/unicode/norm"},
+			{"atom/atom_test.go:3", ruleOutside, "example.com/other/thing"},
+			{"cgo/cgo.go:4", ruleOutside, "C"},
+			{"molecule/molecule.go:4", ruleOutside, "example.com/other/thing"},
+		}},
+		{"one allowed, to its tests too", "outside", []allowedModule{{"example.com/other", "atom", decision}}, []problem{
+			{"atom/atom.go:5", ruleOutside, "example.com/fixtures/lookalike"},
+			{"atom/atom.go:7", ruleOutside, "golang.org/x/text/unicode/norm"},
+			{"cgo/cgo.go:4", ruleOutside, "C"},
+			{"molecule/molecule.go:4", ruleOutside, "example.com/other/thing"},
+		}},
+		{"each allowed to one package", "outside", []allowedModule{
+			{"golang.org/x/text", "atom", decision}, {"example.com/other", "molecule", decision},
+		}, []problem{
+			{"atom/atom.go:5", ruleOutside, "example.com/fixtures/lookalike"},
+			{"atom/atom.go:6", ruleOutside, "example.com/other/thing"},
+			{"atom/atom_test.go:3", ruleOutside, "example.com/other/thing"},
+			{"cgo/cgo.go:4", ruleOutside, "C"},
+		}},
+		{"an entry without its decision", "clean", []allowedModule{{"example.com/other", "atom", ""}}, []problem{
+			{allowlistLocation, ruleIncomplete, "example.com/other"},
+		}},
+		{"a module given to two packages", "clean", []allowedModule{
+			{"example.com/other", "atom", decision}, {"example.com/other", "molecule", decision},
+		}, []problem{
+			{allowlistLocation, ruleTwoImporters, "example.com/other"},
+		}},
+		{"an entry for a package the tree doesn't have", "clean", []allowedModule{
+			{"example.com/other", "gone", decision},
+		}, []problem{
+			{allowlistLocation, ruleGoneImporter, "gone"},
+		}},
+		{"test support outside a test", "testsupport", nil, []problem{
+			{"atom/atom.go:5", ruleTestSupport, "example.com/fixture/contract/contracttest"},
+			{"atom/atom.go:6", ruleTestSupport, "example.com/fixture/follow/followtest"},
+			{"atom/atom.go:7", ruleTestSupport, "example.com/fixture/nostr/nostrtest"},
+			{"atom/atom.go:8", ruleTestSupport, "example.com/fixture/policy/policytest"},
+			{"atom/atom.go:9", ruleTestSupport, "example.com/fixture/testkit"},
+		}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			read, err := readTree(filepath.Join("testdata", "deps", test.fixture))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := sortedProblems(dependencyProblems(read, fixtureModule, test.allowed))
+			if want := sortedProblems(test.want); !slices.Equal(got, want) {
+				t.Errorf("got %v\nwant %v", got, want)
+			}
+		})
+	}
+}
+
+func TestDependencies(t *testing.T) {
+	read, err := readTree(moduleRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range dependencyProblems(read, modulePath, allowedModules()) {
 		t.Error(p)
 	}
 }
