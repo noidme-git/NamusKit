@@ -1,11 +1,14 @@
 import Foundation
+import NamusKitIdentity
 import NamusKitSync
 import NamusKitWire
 
 /// What one device sends another about a conversation: a message, a change to one, or receipts.
 ///
-/// It travels sealed to its recipient with NamusKitIdentity, so its sender is proven by the sealing, not written in
-/// it. Its bytes are a NamusKitWire envelope, version 1, whose payload is TLV records with LEB128 tags and lengths:
+/// It travels sealed to its recipient with NamusKitIdentity, with the associated data `messaging-event-v1`, so its
+/// sender is proven by the sealing, not written in it, and an event never opens as another kind of sealed data, nor
+/// another kind as an event. Its bytes are a NamusKitWire envelope, version 1, whose payload is TLV records with LEB128
+/// tags and lengths:
 ///
 /// | Tag | Field | Value |
 /// |---|---|---|
@@ -60,6 +63,35 @@ struct Event: Sendable, Equatable {
     var isAcknowledged: Bool {
         if case .receipt = content { return false }
         return true
+    }
+}
+
+// MARK: Sealing
+
+extension Event {
+    /// The associated data every event is sealed with: this kind of sealed data's own label.
+    static let associatedData = Data("messaging-event-v1".utf8)
+
+    /// The event sealed from `sender` to `recipient`, as a transport carries it.
+    ///
+    /// - Throws: ``MessagingError/tooLarge`` when its bytes would be more than a reader takes, and NamusKitIdentity's
+    ///   `IdentityError` if CryptoKit can't sign or seal, which isn't expected.
+    func sealed(from sender: Identity, to recipient: PublicIdentity) throws -> Data {
+        try sender.seal(encoded(), to: recipient, authenticating: Self.associatedData)
+    }
+
+    /// Opens data sealed to `identity` and reads the event in it.
+    ///
+    /// - Returns: The event, the identity that sealed it, and the size of the event's bytes.
+    /// - Throws: NamusKitIdentity's `IdentityError` when the data doesn't open, as when it was sealed to someone else
+    ///   or isn't an event; ``MessagingError/unsupportedVersion`` or ``MessagingError/malformedPayload`` when what it
+    ///   holds can't be read.
+    static func open(
+        _ sealedData: Data,
+        by identity: Identity
+    ) throws -> (event: Event, sender: PublicIdentity, byteCount: Int) {
+        let (bytes, sender) = try identity.open(sealedData, authenticating: associatedData)
+        return (try Event(decoding: bytes), sender, bytes.count)
     }
 }
 

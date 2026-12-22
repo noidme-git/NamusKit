@@ -112,11 +112,11 @@ extension LogCoverageTests {
         await alice.messenger.stop()
 
         // A receipt the messenger sends, and the outbox's updates for it, which the test hands over itself.
-        _ = try await alice.messenger.receive(sender.seal(Event.message("zebra").encoded(), to: alice.publicIdentity))
+        _ = try await alice.messenger.receive(Event.message("zebra").sealed(from: sender, to: alice.publicIdentity))
         var items = alice.sent.makeAsyncIterator()
         let receipt = try await items.expectNext()
         await alice.messenger.apply(Outbox.Update(id: receipt.id, destination: receipt.destination, state: .accepted))
-        _ = try await alice.messenger.receive(sender.seal(Event.message("zebra").encoded(), to: alice.publicIdentity))
+        _ = try await alice.messenger.receive(Event.message("zebra").sealed(from: sender, to: alice.publicIdentity))
         let failing = try await items.expectNext()
         let failure = Outbox.Update(id: failing.id, destination: failing.destination, state: .failed(.expired))
         await alice.messenger.apply(failure)
@@ -148,7 +148,7 @@ extension LogCoverageTests {
         let bob = try await loggedPerson()
         let alice = Identity()
         func sealed(_ event: Event) throws -> Data {
-            try alice.seal(event.encoded(), to: bob.publicIdentity)
+            try event.sealed(from: alice, to: bob.publicIdentity)
         }
         let first = Event.message("zebra hi")
         let later = Message.ID()
@@ -199,9 +199,9 @@ extension LogCoverageTests {
         // Carol edits Alice's message before it arrives: it's held, then turned down once the message shows who wrote
         // it, without costing the message itself.
         let foreignEdit = Event.change(.edit(later, text: "zebra edited"), group: team)
-        _ = try await bob.messenger.receive(carol.seal(foreignEdit.encoded(), to: bob.publicIdentity))
+        _ = try await bob.messenger.receive(foreignEdit.sealed(from: carol, to: bob.publicIdentity))
         let message = Event.message("zebra later", id: later.rawValue, group: team)
-        let arrival = try await bob.messenger.receive(alice.seal(message.encoded(), to: bob.publicIdentity))
+        let arrival = try await bob.messenger.receive(message.sealed(from: alice, to: bob.publicIdentity))
 
         guard case .message(let stored) = arrival else {
             Issue.record("Not a new message: \(arrival)")
@@ -225,9 +225,9 @@ extension LogCoverageTests {
             sender == refused.publicIdentity ? .refuse : .holdAsRequest
         }
         let fromStranger = Event.message("zebra hello")
-        _ = try await bob.messenger.receive(stranger.seal(fromStranger.encoded(), to: bob.publicIdentity))
+        _ = try await bob.messenger.receive(fromStranger.sealed(from: stranger, to: bob.publicIdentity))
         let fromRefused = Event.message("zebra spam")
-        _ = try await bob.messenger.receive(refused.seal(fromRefused.encoded(), to: bob.publicIdentity))
+        _ = try await bob.messenger.receive(fromRefused.sealed(from: refused, to: bob.publicIdentity))
         let request = Conversation.ID.direct(stranger.fingerprint)
         try await bob.messenger.acceptRequest(request)
         try await bob.messenger.acceptRequest(request)
@@ -253,7 +253,7 @@ extension LogCoverageTests {
         let alice = Identity()
         let team = "zebra-team"
         let held = Event.message("zebra to all", group: team)
-        _ = try await bob.messenger.receive(alice.seal(held.encoded(), to: bob.publicIdentity))
+        _ = try await bob.messenger.receive(held.sealed(from: alice, to: bob.publicIdentity))
         try await bob.store.save(Conversation(group: team, participants: [alice.publicIdentity]))
         let taken = "Taking in 1 events held for group \(token(team))"
         await sink.waitForEntry { $0.message == taken }
@@ -261,7 +261,7 @@ extension LogCoverageTests {
         // unanswered, so nothing else piles up meanwhile.
         for _ in 0...1_000 {
             let waiting = Event.message("zebra", group: "zebra-waiting")
-            _ = try await bob.messenger.receive(alice.seal(waiting.encoded(), to: bob.publicIdentity))
+            _ = try await bob.messenger.receive(waiting.sealed(from: alice, to: bob.publicIdentity))
         }
 
         let category = "messaging"

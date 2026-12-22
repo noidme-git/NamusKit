@@ -251,13 +251,11 @@ extension Messenger {
         priority: Outbox.Priority,
         expirationDate: Date? = nil
     ) throws -> [Outbox.Item] {
-        guard !recipients.isEmpty else { return [] }
-        let bytes = try event.encoded()
-        return try recipients.map { recipient in
+        try recipients.map { recipient in
             Outbox.Item(
                 id: event.id,
                 destination: recipient.destination,
-                payload: try identity.seal(bytes, to: recipient),
+                payload: try event.sealed(from: identity, to: recipient),
                 priority: priority,
                 expirationDate: expirationDate
             )

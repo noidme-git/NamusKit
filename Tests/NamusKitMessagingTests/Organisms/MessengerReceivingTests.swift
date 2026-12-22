@@ -16,7 +16,7 @@ struct MessengerReceivingTests {
     }
 
     private func sealed(_ event: Event, from sender: Identity? = nil, to bob: Person) throws -> Data {
-        try (sender ?? alice).seal(event.encoded(), to: bob.publicIdentity)
+        try event.sealed(from: sender ?? alice, to: bob.publicIdentity)
     }
 
     /// The next receipt Bob sends, opened by `recipient`.
@@ -25,8 +25,7 @@ struct MessengerReceivingTests {
         openedBy recipient: Identity? = nil
     ) async throws -> Event.Content {
         let item = try await sent.expectNext()
-        let (bytes, _) = try (recipient ?? alice).open(item.payload)
-        return try Event(decoding: bytes).content
+        return try Event.open(item.payload, by: recipient ?? alice).event.content
     }
 
     // MARK: Messages
@@ -112,13 +111,34 @@ struct MessengerReceivingTests {
 
     @Test func dataThatDoesNotOpenIsRefused() async throws {
         let bob = try await makeBob()
-        let forSomeoneElse = try alice.seal(Event.message("Hi").encoded(), to: Identity().publicIdentity)
+        let forSomeoneElse = try Event.message("Hi").sealed(from: alice, to: Identity().publicIdentity)
 
         await #expect(throws: IdentityError.self) { try await bob.messenger.receive(Data([1, 2, 3])) }
         await #expect(throws: IdentityError.self) { try await bob.messenger.receive(forSomeoneElse) }
-        let garbage = try alice.seal(Data([1, 9, 9]), to: bob.publicIdentity)
+        let garbage = try alice.seal(Data([1, 9, 9]), to: bob.publicIdentity, authenticating: Event.associatedData)
         await #expect(throws: MessagingError.malformedPayload) { try await bob.messenger.receive(garbage) }
         #expect(try await bob.store.loadSummaries().isEmpty)
+    }
+
+    @Test func anEventSealedWithoutMessagingsLabelIsTurnedDown() async throws {
+        let bob = try await makeBob()
+        // As another protocol might seal its own data to the same identity, with no label of its own.
+        let unlabelled = try alice.seal(Event.message("Hi").encoded(), to: bob.publicIdentity)
+
+        await #expect(throws: IdentityError.authenticationFailed) { try await bob.messenger.receive(unlabelled) }
+        #expect(try await bob.store.loadSummaries().isEmpty)
+    }
+
+    @Test func whatAMessengerSendsIsSealedWithMessagingsLabel() async throws {
+        let bob = try await makeBob()
+        var sent = bob.sent.makeAsyncIterator()
+        try await bob.messenger.receive(sealed(.message("Hi"), to: bob))
+
+        let receipt = try await sent.expectNext()
+
+        #expect(throws: IdentityError.authenticationFailed) { try alice.open(receipt.payload) }
+        let opened = try alice.open(receipt.payload, authenticating: Data("messaging-event-v1".utf8))
+        #expect(opened.sender == bob.publicIdentity)
     }
 
     @Test func somethingFromANewerVersionIsSkippedAndAcknowledged() async throws {

@@ -25,7 +25,7 @@ struct MessengerSafetyTests {
     }
 
     private func sealed(_ event: Event, from sender: Identity? = nil, to bob: Person) throws -> Data {
-        try (sender ?? alice).seal(event.encoded(), to: bob.publicIdentity)
+        try event.sealed(from: sender ?? alice, to: bob.publicIdentity)
     }
 
     /// The next receipt Bob sends, opened by `recipient`.
@@ -34,8 +34,7 @@ struct MessengerSafetyTests {
         openedBy recipient: Identity? = nil
     ) async throws -> Event.Content {
         let item = try await sent.expectNext()
-        let (bytes, _) = try (recipient ?? alice).open(item.payload)
-        return try Event(decoding: bytes).content
+        return try Event.open(item.payload, by: recipient ?? alice).event.content
     }
 
     // MARK: Message IDs

@@ -29,12 +29,11 @@ extension Messenger {
     ///   so the sender stops sending it.
     @discardableResult
     public func receive(_ sealedData: Data) async throws -> Arrival {
-        let bytes: Data
-        let sender: PublicIdentity
         let event: Event
+        let sender: PublicIdentity
+        let byteCount: Int
         do {
-            (bytes, sender) = try identity.open(sealedData)
-            event = try Event(decoding: bytes)
+            (event, sender, byteCount) = try Event.open(sealedData, by: identity)
         } catch {
             // Anyone can send data here: what doesn't open or read is turned down.
             log.warning("Turned down \(sealedData.count) bytes that arrived: \(error)")
@@ -46,7 +45,7 @@ extension Messenger {
             return .refused
         }
         let arrival = try await log.recordingFailure(to: "take in", event.id) {
-            try await handle(event, from: sender, byteCount: bytes.count, decision: decision)
+            try await handle(event, from: sender, byteCount: byteCount, decision: decision)
         }
         log.debug("""
             Received \(public: event.content.logName) \(redacted: event.id) from \(redacted: sender.fingerprint): \

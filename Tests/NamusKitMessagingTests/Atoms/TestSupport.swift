@@ -129,7 +129,7 @@ struct Person {
 
     /// Data `self` sealed to `recipient` that holds `event`, as a transport would deliver it.
     func seal(_ event: Event, to recipient: Person) throws -> Data {
-        try identity.seal(event.encoded(), to: recipient.publicIdentity)
+        try event.sealed(from: identity, to: recipient.publicIdentity)
     }
 }
 
@@ -186,8 +186,8 @@ extension Event {
 
 /// Opens an outbox item `recipient` was sent, and decodes the event it holds.
 func open(_ item: Outbox.Item, by recipient: Person) throws -> (event: Event, sender: PublicIdentity) {
-    let (bytes, sender) = try recipient.identity.open(item.payload)
-    return (try Event(decoding: bytes), sender)
+    let opened = try Event.open(item.payload, by: recipient.identity)
+    return (opened.event, opened.sender)
 }
 
 /// A message for the store tests.
