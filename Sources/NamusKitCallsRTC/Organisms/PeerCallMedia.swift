@@ -153,7 +153,8 @@ public actor PeerCallMedia: CallMediaEngine {
     /// The loop takes each signal only as it asks for the next, so a loop that stops, such as when the app's connection
     /// to its server drops, loses no more than the signal it took last: the rest wait for the next loop, except a
     /// stopped call's. Each call of this method makes a new stream and ends the one before, so a stopped loop is
-    /// replaced by calling it again. A stream ends too when the task iterating it is cancelled.
+    /// replaced by calling it again. A stream ends too when the task iterating it is cancelled. A loop that waits
+    /// holds the media, so cancel its task to release the media.
     public func signals() -> AsyncStream<Signal> {
         lastReaderID &+= 1
         let id = lastReaderID
