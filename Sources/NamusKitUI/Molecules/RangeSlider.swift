@@ -195,10 +195,8 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
     @Environment(\.layoutDirection) private var layoutDirection
     @TextScale(relativeTo: .body) private var textScale
     @EnvironmentLog private var log
-    @State private var drag: SliderDrag?
-    /// Whether a drag is in progress: it turns false whenever a drag ends, also where the system cancelled it and
-    /// `onEnded` never runs.
-    @GestureState private var isDragging = false
+    /// The drags in progress: one for each thumb a finger is on.
+    @State private var drags = SliderDrags()
 
     /// The slider.
     public var body: some View {
@@ -225,7 +223,7 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
                     ForEach(selection.thumbs, id: \.self) { thumb in
                         RangeSliderThumbView(
                             thumb: thumb,
-                            isDragging: drag?.thumb == thumb,
+                            isDragging: drags.moves(thumb),
                             draggingScale: metrics.draggingScale,
                             accessibility: RangeSliderLook.thumbAccessibility(
                                 thumb,
@@ -233,10 +231,14 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
                                 value: values.value(of: thumb),
                                 format: spokenFormat
                             ),
-                            move: { direction, source in step(thumb, direction, source: source) }
+                            move: { direction, source in step(thumb, direction, source: source) },
+                            drag: { translation in
+                                let share = SliderScale.shareMoved(by: translation, along: travel, in: layoutDirection)
+                                dragged(thumb, by: share)
+                            },
+                            endDrag: { isCancelled in endDrag(of: thumb, isCancelled: isCancelled) }
                         )
                         .padding(.leading, scale.share(of: values.value(of: thumb)) * travel)
-                        .gesture(dragGesture(for: thumb, travel: travel))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -244,38 +246,26 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
             .frame(height: side)
         }
         .haptic(.selection, trigger: values) { _, _ in playsHaptic }
-        .onChange(of: isDragging) { _, isDragging in
-            // A drag the system cancelled ends without `onEnded`: it ends here, so the next one doesn't start from it.
-            guard !isDragging else { return }
-            endDrag(isCancelled: true)
+    }
+
+    /// The finger that went down on `grabbed` has moved `share` along the track: its drag moves its thumb with it,
+    /// `grabbed`, or, where a range's thumbs touched as it began, the one its direction picked, settled on a stop.
+    private func dragged(_ grabbed: RangeSliderThumb, by share: Double) {
+        var next = drags
+        guard let drag = next.drag(grabbed: grabbed, movedBy: share, selection: selection, scale: scale) else { return }
+        if next != drags {
+            drags = next
         }
+        selection.set(drag.thumb, to: scale.value(atShare: drag.startShare + share), in: scale)
     }
 
-    /// The drag that went down on `thumb` and moves a thumb with the finger, by the share of `travel` it's dragged:
-    /// `thumb`, or, where a range's thumbs touch, the one the drag's direction picks. Settled on a step as it goes, and
-    /// written to the log once it ends, or once the system cancels it.
-    private func dragGesture(for thumb: RangeSliderThumb, travel: CGFloat) -> some Gesture {
-        // In global space, so the drag's direction is the screen's, which the scale flips for right-to-left layouts.
-        DragGesture(minimumDistance: 0, coordinateSpace: .global)
-            .updating($isDragging) { _, isDragging, _ in isDragging = true }
-            .onChanged { gesture in
-                let moved = SliderScale.shareMoved(by: gesture.translation.width, along: travel, in: layoutDirection)
-                guard let current = selection.drag(drag, grabbed: thumb, movedBy: moved, in: scale) else { return }
-                if current != drag {
-                    drag = current
-                }
-                selection.set(current.thumb, to: scale.value(atShare: current.startShare + moved), in: scale)
-            }
-            .onEnded { _ in
-                guard drag?.grabbed == thumb else { return }
-                endDrag(isCancelled: false)
-            }
-    }
-
-    /// Ends the drag in progress, if there is one, and forgets it, so the next drag starts from where its thumb is.
-    private func endDrag(isCancelled: Bool) {
-        guard let ended = drag else { return }
-        drag = nil
+    /// Ends the drag of the finger that went down on `grabbed`, if it has one, which a person let go of or, where
+    /// `isCancelled`, the system took over: writes where its thumb settled, and forgets it, so that finger's next drag
+    /// starts from where the thumb is. Another finger's drag goes on.
+    private func endDrag(of grabbed: RangeSliderThumb, isCancelled: Bool) {
+        var next = drags
+        guard let ended = next.end(grabbed: grabbed) else { return }
+        drags = next
         let moved = selection.end(ended, isCancelled: isCancelled, in: scale, events: RangeSliderEvents(log: log))
         part?.onSettle(selection.values(in: scale).value(of: ended.thumb))
         if moved {
