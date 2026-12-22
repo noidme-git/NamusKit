@@ -249,8 +249,16 @@ extension Conversation.Subject {
     }
 }
 
+extension Message.Offer.ID {
+    /// An offer's ID a test writes out, which must be a valid one.
+    init(_ text: String) {
+        self.init(rawValue: text)!
+    }
+}
+
 extension Message.Part {
-    /// A part a test sends: an offer, in `version` of its format, holding `payload`.
+    /// A part of an app's own kind a test sends, which the kit carries without reading: an offer of the app's, in
+    /// `version` of its format, holding `payload`.
     static func offer(version: Int = 1, _ payload: UInt8...) -> Message.Part {
         Message.Part(kind: Message.Part.Kind(rawValue: "com.example.offer")!, version: version, payload: Data(payload))!
     }
