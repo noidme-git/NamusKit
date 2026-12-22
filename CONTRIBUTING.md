@@ -15,6 +15,17 @@ Tests use Swift Testing, with injected clocks and in-memory stores: no network, 
 sits at the same level as the code it drives, under `Tests/<Kit>Tests/`. Add a test that fails before your change and
 passes after it.
 
+The Namus language's compiler front end is a package of its own, in `Tools/namus`, which no app links. Its tests are
+the main check of the 1.0 draft's conformance vectors and examples in [docs/namus/1.0](docs/namus/1.0/README.md); the
+root package's tests check only that the lowered projects there are valid 0.1 projects. Run them after changing the
+language, its kits or those documents:
+
+```sh
+swift test --package-path Tools/namus
+```
+
+The language and its kits, NamusKitLanguage, NamusKitRenderer and NamusKitRendererTesting, are a draft, on hold.
+
 ## Before a release: the release gate
 
 Before a release is tagged, run the release gate. It isn't part of the everyday `swift test`:
