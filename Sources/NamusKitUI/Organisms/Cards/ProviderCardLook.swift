@@ -30,9 +30,8 @@ enum ProviderCardLook {
     /// the card no longer holds.
     @MainActor
     static func run(_ action: Action, actions: [MenuAction], events: ProviderCardEvents) {
-        guard case .app(let id) = action, let index = actions.firstIndex(where: { $0.id == id }) else { return }
-        events.actionTapped(index: index)
-        actions[index].perform()
+        guard case .app(let id) = action else { return }
+        actions.run(id) { events.actionTapped(index: $0) }
     }
 }
 
