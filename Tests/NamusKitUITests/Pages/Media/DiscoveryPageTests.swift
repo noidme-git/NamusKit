@@ -54,7 +54,7 @@ struct DiscoveryPageTests {
         #expect(DiscoveryDeck(.deck, now: now).directions == [.left: .pass, .right: .like, .up: .highlight])
         let spent = DiscoveryDeck(.noHighlights, now: now)
         #expect(spent.directions == [.left: .pass, .right: .like])
-        let highlight = spent.actions(canUndo: false).first { $0.kind == .highlight }
+        let highlight = spent.actions(canUndo: false, at: now).first { $0.kind == .highlight }
         #expect(highlight?.isEnabled == false)
         #expect(highlight?.quota == spent.highlights)
     }
@@ -62,22 +62,65 @@ struct DiscoveryPageTests {
     @Test("The bar offers undo only after a swipe, and a boost only while none runs, with the share of it left")
     func bar() {
         let deck = DiscoveryDeck(.deck, now: now)
-        #expect(deck.actions(canUndo: false).map(\.kind) == [.pass, .undo, .highlight, .like, .boost])
-        #expect(deck.actions(canUndo: false).first { $0.kind == .undo }?.isEnabled == false)
-        #expect(deck.actions(canUndo: true).first { $0.kind == .undo }?.isEnabled == true)
-        #expect(deck.actions(canUndo: false).first { $0.kind == .boost }?.isEnabled == true)
+        #expect(deck.actions(canUndo: false, at: now).map(\.kind) == [.pass, .undo, .highlight, .like, .boost])
+        #expect(deck.actions(canUndo: false, at: now).first { $0.kind == .undo }?.isEnabled == false)
+        #expect(deck.actions(canUndo: true, at: now).first { $0.kind == .undo }?.isEnabled == true)
+        #expect(deck.actions(canUndo: false, at: now).first { $0.kind == .boost }?.isEnabled == true)
 
         let boosted = DiscoveryDeck(.boosted, now: now)
-        let boost = boosted.actions(canUndo: false).first { $0.kind == .boost }
+        let boost = boosted.actions(canUndo: false, at: now).first { $0.kind == .boost }
         #expect(boost?.isEnabled == false)
         #expect(boost?.effectProgress == 0.6)
 
         var boosting = deck
-        boosting.boost()
-        #expect(boosting.boostProgress == 1)
+        boosting.boost(at: now)
+        #expect(boosting.boostProgress(at: now) == 1)
         #expect(boosting.boosts.isExhausted)
-        boosting.boost()
-        #expect(boosting.boostProgress == 1, "a boost that runs isn't started again")
+        boosting.boost(at: now)
+        #expect(boosting.boostProgress(at: now) == 1, "a boost that runs isn't started again")
+    }
+
+    /// A boost was timed from the moment the page opened: started later, its ring stayed full, and it never ended.
+    @Test("A boost runs for half an hour from the moment it's started, its share left draining, then ends")
+    func boostRuns() {
+        var deck = DiscoveryDeck(.deck, now: now)
+        let started = now.addingTimeInterval(20 * 60)
+        deck.boost(at: started)
+        #expect(deck.boostProgress(at: started) == 1)
+        #expect(deck.boostProgress(at: started.addingTimeInterval(15 * 60)) == 0.5)
+        let ends = started.addingTimeInterval(DiscoveryDeck.boostLength)
+        #expect(deck.isBoosting(at: ends.addingTimeInterval(-1)))
+        #expect(!deck.isBoosting(at: ends))
+        #expect(deck.boostProgress(at: ends) == nil)
+        let boost = deck.actions(canUndo: false, at: ends).first { $0.kind == .boost }
+        #expect(boost?.effectProgress == nil, "an ended boost draws no ring")
+        #expect(boost?.isEnabled == false, "the week's one boost is spent")
+    }
+
+    @Test("The bar is drawn again each minute counted back from a running boost's end and at its end, else only once")
+    func barSchedule() {
+        let idle = DiscoveryDeck(.deck, now: now)
+        #expect(Array(idle.schedule.entries(from: now, mode: .normal)) == [now])
+        var deck = idle
+        deck.boost(at: now)
+        let entries = Array(deck.schedule.entries(from: now, mode: .normal))
+        #expect(entries.count == 31, "as it shows, each of the 29 whole minutes between, and the end")
+        #expect(Array(entries.prefix(2)) == [now, now.addingTimeInterval(60)])
+        #expect(entries.last == now.addingTimeInterval(DiscoveryDeck.boostLength))
+    }
+
+    /// The boost was timed from the moment the page opened, so a boost whose time had run out still drew its ring, full
+    /// or as the page opened, and its button stayed off for good.
+    @Test("The page draws a boost's ring at the moment it's drawn, so a boost that has run its time shows none")
+    func boostDrawnAtTheMoment() {
+        // Opened 20 minutes ago, with the boost 18 minutes from its end: it has ended since.
+        let opened = Date.now.addingTimeInterval(-20 * 60)
+        let boosts = DiscoveryDeck(.boosted, now: opened).boosts
+        let applied = AppliedAccessibilityReading.values(
+            in: DiscoveryPage(state: .boosted, now: opened).frame(width: PageChecks.width, height: PageChecks.height)
+        )
+        #expect(applied.contains(SwipeActionBarLook.buttonAccessibility(quota: boosts, effectProgress: nil)))
+        #expect(!applied.contains(SwipeActionBarLook.buttonAccessibility(quota: boosts, effectProgress: 0.6)))
     }
 
     @Test("Once every profile is swiped the deck is empty, and undoing the last brings it back")
