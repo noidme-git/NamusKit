@@ -221,6 +221,22 @@ struct MessengerSendingTests {
         #expect(await alice.outbox.state(of: message.id.rawValue, to: cat.destination) == nil)
     }
 
+    @Test func wordOfAnEarlierSaveThatComesLateLeavesSomeoneAddedSinceTheirCopy() async throws {
+        // Not following the store: the test hands the messenger the change itself, as a stream that fell behind does.
+        let alice = try await Person.make(followsOutbox: false)
+        let ana = Identity().publicIdentity
+        let cat = Identity().publicIdentity
+        let before = Conversation(group: "team", participants: [ana])
+        try await alice.store.save(before)
+        try await alice.store.save(Conversation(group: "team", participants: [ana, cat]))
+        let message = try await alice.messenger.send(Message.Body(text: "Welcome"), in: before.id)
+
+        await alice.messenger.apply(.conversationSaved(before))
+
+        #expect(await alice.outbox.state(of: message.id.rawValue, to: cat.destination) == .queued)
+        #expect(try await alice.store.loadMessage(message.id)?.deliveryStates[cat.fingerprint] == .queued)
+    }
+
     @Test func aFailureForSomeoneTakenOutWhileTheMessengerWasStoppedClearsAtStart() async throws {
         let alice = try await Person.make(followsOutbox: false)
         let ana = Identity().publicIdentity

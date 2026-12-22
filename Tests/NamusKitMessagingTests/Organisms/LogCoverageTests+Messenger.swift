@@ -269,6 +269,10 @@ extension LogCoverageTests {
             Holding \(token(held.id)) from \(token(alice.fingerprint)) until group \(token(team)) lists them
             """)
         expectEntry(.debug, category, taken)
+        expectEntry(.debug, category, """
+            Checked the 0 messages of \(token(Conversation.ID.group(team))) that haven't reached everyone for those \
+            taken out
+            """)
         expectEntry(.warning, category, "Forgot the 1 oldest events held, to keep within the limits on what's held")
         expectNothingPersonal()
     }

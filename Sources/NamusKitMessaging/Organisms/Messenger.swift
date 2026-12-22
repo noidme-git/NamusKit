@@ -159,11 +159,7 @@ public actor Messenger {
             Task { [weak self] in
                 for await change in changes {
                     guard let self else { return }
-                    // Only a group's participants change: someone may have been taken out, or added.
-                    if case .conversationSaved(let conversation) = change, let group = conversation.group {
-                        await self.forgetTakenOut(of: conversation)
-                        await self.releaseHeldEvents(for: group)
-                    }
+                    await self.apply(change)
                 }
             }
         ]
