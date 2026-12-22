@@ -2,7 +2,7 @@ import NamusKitCore
 import SwiftUI
 
 /// A field whose value the app checks before it's used, such as a payment ID, a postal code or a referral code: the
-/// field, the app's button beside it, and the app's answer under it.
+/// label above it, the field, the app's button beside it, and the app's answer under them.
 ///
 /// People type a value and tap the button, or press Return. Where the app's `validate` refuses the value, its reason
 /// shows at once, with no check. Otherwise the app's `check` runs with the value, less spaces at either end: the button
@@ -25,12 +25,14 @@ import SwiftUI
 ///   check; failed; edited after an answer, which is typed again.
 /// - Interactions: type; the button or Return; edit.
 ///
-/// VoiceOver reads the field as a text field, by its label, then the button by the app's title, with "In progress" as
-/// its value while the app checks, then the answer under them. An answer is told once: a refusal or failure in words
-/// the kit can read back, a string literal, a string or a localized string resource, is announced; VoiceOver moves to
-/// the app's line and to a refusal given as a `Text` or a `LocalizedStringKey` value. At accessibility text sizes the
-/// button goes under the field. Every part starts at the leading edge, so it mirrors in right-to-left languages. The
-/// answer's line wraps.
+/// The label sits above the field, as a ``FormField``'s does, in the ``FormFieldTokens``' label role; the field shows
+/// the app's `prompt` while it's empty, or nothing. VoiceOver reads the field as a text field, by its label, then the
+/// button by the app's title, with "In progress" as its value while the app checks, then the answer under them; the
+/// label above is drawn only, so VoiceOver never reads it twice. An answer is told once: a refusal or failure in
+/// words the kit can read back, a string literal, a string or a localized string resource, is announced; VoiceOver
+/// moves to the app's line and to a refusal given as a `Text` or a `LocalizedStringKey` value. At accessibility text
+/// sizes the button goes under the field. Every part starts at the leading edge, so it mirrors in right-to-left
+/// languages. The label and the answer's line wrap.
 ///
 /// It writes to the log under "ui.checked-field": at info a submit and a value the app accepts; at warning a value it
 /// refuses, with the message's ``ValidationMessage/Reason`` and whether its rule or its check refused it; at error a
@@ -40,9 +42,9 @@ import SwiftUI
 /// Don't use it for a value that needs no check: that's a ``FormField``. Don't use it for an offer's code, which
 /// shows the code applied with Remove: that's a ``CouponField``.
 ///
-/// - Made of: a text field drawn by `fieldSurface(isFocused:isInvalid:)`, a button in ``SecondaryButtonStyle``, a
-///   spinner while it checks, the answer in ``CaptionLabelStyle`` with an ``Icon``, and the theme's warning haptic for
-///   a refusal.
+/// - Made of: a text field drawn by `fieldSurface(isFocused:isInvalid:)` in a ``LabelledInput``, a button in
+///   ``SecondaryButtonStyle``, a spinner while it checks, the answer in ``CaptionLabelStyle`` with an ``Icon``, and
+///   the theme's warning haptic for a refusal.
 /// - Used by: ``DeliveryCheck``'s field,
 ///   ``LocationPicker``'s postal code, and an app's payment, sign-up and checkout forms.
 public struct CheckedField: View {
@@ -57,6 +59,7 @@ public struct CheckedField: View {
 
     private let label: Text
     private let text: Binding<String>
+    private let prompt: Text?
     private let actionTitle: Text
     private let validate: (String) -> ValidationMessage?
     private let failureWords: LocalizedStringResource
@@ -67,11 +70,19 @@ public struct CheckedField: View {
     public init(
         _ labelKey: LocalizedStringKey,
         text: Binding<String>,
+        prompt: Text? = nil,
         actionTitle: Text,
         validate: @escaping (String) -> ValidationMessage? = { _ in nil },
         check: @escaping @MainActor (String) async throws -> Outcome
     ) {
-        self.init(Text(labelKey), text: text, actionTitle: actionTitle, validate: validate, check: check)
+        self.init(
+            Text(labelKey),
+            text: text,
+            prompt: prompt,
+            actionTitle: actionTitle,
+            validate: validate,
+            check: check
+        )
     }
 
     /// Creates a checked field labelled by a localized string resource, such as one from a package's own bundle.
@@ -79,11 +90,19 @@ public struct CheckedField: View {
     public init(
         _ labelResource: LocalizedStringResource,
         text: Binding<String>,
+        prompt: Text? = nil,
         actionTitle: Text,
         validate: @escaping (String) -> ValidationMessage? = { _ in nil },
         check: @escaping @MainActor (String) async throws -> Outcome
     ) {
-        self.init(Text(labelResource), text: text, actionTitle: actionTitle, validate: validate, check: check)
+        self.init(
+            Text(labelResource),
+            text: text,
+            prompt: prompt,
+            actionTitle: actionTitle,
+            validate: validate,
+            check: check
+        )
     }
 
     /// Creates a checked field labelled by a string shown as it is.
@@ -91,18 +110,20 @@ public struct CheckedField: View {
     public init<Label: StringProtocol>(
         _ label: Label,
         text: Binding<String>,
+        prompt: Text? = nil,
         actionTitle: Text,
         validate: @escaping (String) -> ValidationMessage? = { _ in nil },
         check: @escaping @MainActor (String) async throws -> Outcome
     ) {
-        self.init(Text(label), text: text, actionTitle: actionTitle, validate: validate, check: check)
+        self.init(Text(label), text: text, prompt: prompt, actionTitle: actionTitle, validate: validate, check: check)
     }
 
     /// Creates a checked field labelled by a `Text` you have formatted or styled.
     ///
     /// - Parameters:
-    ///   - label: What the field asks for, shown as its prompt and read by VoiceOver and Voice Control.
+    ///   - label: What the field asks for, shown above it and read by VoiceOver and Voice Control.
     ///   - text: The value typed; the app may set it, such as from a saved one.
+    ///   - prompt: What the empty field shows, such as an example of the value; nothing by default.
     ///   - actionTitle: The app's word for its check, such as "Verify" or "Check".
     ///   - validate: The app's rule for a value, less spaces at either end, before any check: the message for one it
     ///     refuses, or nil for one it takes. Every value by default.
@@ -111,6 +132,7 @@ public struct CheckedField: View {
     public init(
         _ label: Text,
         text: Binding<String>,
+        prompt: Text? = nil,
         actionTitle: Text,
         validate: @escaping (String) -> ValidationMessage? = { _ in nil },
         check: @escaping @MainActor (String) async throws -> Outcome
@@ -118,6 +140,7 @@ public struct CheckedField: View {
         self.init(
             label,
             text: text,
+            prompt: prompt,
             actionTitle: actionTitle,
             validate: validate,
             failureWords: KitWords.couldNotDoThat,
@@ -131,6 +154,7 @@ public struct CheckedField: View {
     init(
         _ label: Text,
         text: Binding<String>,
+        prompt: Text?,
         actionTitle: Text,
         validate: @escaping (String) -> ValidationMessage?,
         failureWords: LocalizedStringResource,
@@ -139,6 +163,7 @@ public struct CheckedField: View {
     ) {
         self.label = label
         self.text = text
+        self.prompt = prompt
         self.actionTitle = actionTitle
         self.validate = validate
         self.failureWords = failureWords
@@ -159,19 +184,8 @@ public struct CheckedField: View {
     /// The field.
     public var body: some View {
         let events = CheckedFieldEvents(log: log)
-        let gap = spacing ?? theme.spacing.small
-        let line = theme.sideBySideLayout(spacing: gap, stackedSpacing: gap)
-        let shown = progress.answer(for: text.wrappedValue)
-        VStack(alignment: .leading, spacing: gap) {
-            line {
-                field(isInvalid: CheckedFieldLook.isInvalid(shown), events: events)
-                    .frame(maxWidth: .infinity)
-                button(events: events)
-            }
-            if let shown, let answer = CheckedFieldLook.line(for: shown, failureWords: failureWords) {
-                CheckedFieldLineView(line: answer)
-                    .accessibilityFocused($isReadingAnswer)
-            }
+        LabelledInput(label, help: nil, error: nil, isRequired: false, naming: nil, count: 0, limit: nil) {
+            entry(events: events)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .haptic(.warning, trigger: progress.refusals)
@@ -191,9 +205,27 @@ public struct CheckedField: View {
         }
     }
 
-    /// The text field, labelled and prompted by the app's label, which waits while the app checks.
+    /// The field and its button, with the answer under them.
+    private func entry(events: CheckedFieldEvents) -> some View {
+        let gap = spacing ?? theme.spacing.small
+        let line = theme.sideBySideLayout(spacing: gap, stackedSpacing: gap)
+        let shown = progress.answer(for: text.wrappedValue)
+        return VStack(alignment: .leading, spacing: gap) {
+            line {
+                field(isInvalid: CheckedFieldLook.isInvalid(shown), events: events)
+                    .frame(maxWidth: .infinity)
+                button(events: events)
+            }
+            if let shown, let answer = CheckedFieldLook.line(for: shown, failureWords: failureWords) {
+                CheckedFieldLineView(line: answer)
+                    .accessibilityFocused($isReadingAnswer)
+            }
+        }
+    }
+
+    /// The text field, labelled by the app's label and prompted by its prompt, which waits while the app checks.
     private func field(isInvalid: Bool, events: CheckedFieldEvents) -> some View {
-        TextField(text: text, prompt: label) {
+        TextField(text: text, prompt: FormFieldLook.prompt(prompt)) {
             label
         }
         .focused($isFocused)

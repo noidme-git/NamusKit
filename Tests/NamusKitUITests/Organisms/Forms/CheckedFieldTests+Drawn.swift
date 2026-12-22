@@ -73,7 +73,9 @@ extension CheckedFieldTests {
             theme: Theme.Family.solid.theme
         )
         try drawn.activate { $0 == CheckedFieldLook.actionAccessibility(isChecking: false) }
-        await Self.settle(drawn) { model.checked.count == 1 }
+        let answer = ViewAccessibility.reading(.given(probe))
+        await Self.settle(drawn) { drawn.applied.contains(answer) }
+        #expect(model.checked.count == 1)
         let image = try #require(drawn.draw())
         let pixels = try #require(Pixels(image))
         let placement = try PartPlacement.of(
@@ -91,6 +93,41 @@ extension CheckedFieldTests {
         let middle = Double(pixels.width) / 2
         let isLeading = direction == .leftToRight ? Double(line) < middle : Double(line) > middle
         #expect(isLeading, "the line starts at the leading edge, \(direction)")
+    }
+
+    @Test(
+        "Its label shows above the field and its button, drawn only, as VoiceOver reads the field by it",
+        arguments: ComponentDirection.directions
+    )
+    func labelAbove(direction: LayoutDirection) throws {
+        let drawn = DrawnAccessibility(
+            CheckedField(
+                ComponentDirection.probe(ComponentDirection.red),
+                text: .constant(""),
+                prompt: Text(verbatim: "name@bank"),
+                actionTitle: ComponentDirection.probe(ComponentDirection.blue)
+            ) { _ in .accepted() }
+                .frame(width: 360)
+                .padding(8)
+                .environment(\.colorScheme, .light)
+                .environment(\.layoutDirection, direction)
+                .environment(\._accessibilityReduceTransparency, true),
+            theme: Theme.Family.solid.theme
+        )
+        let image = try #require(drawn.draw())
+        let pixels = try #require(Pixels(image))
+        let placement = try PartPlacement.of(
+            ComponentDirection.blue,
+            against: ComponentDirection.red,
+            in: pixels,
+            direction: direction,
+            tolerance: PartPlacement.textTolerance
+        )
+        guard case .below = placement else {
+            Issue.record("the button is \(placement) the label, \(direction)")
+            return
+        }
+        #expect(drawn.applied.contains(.hidden), "the label above is drawn only: the field is read by it")
     }
 
     @Test(

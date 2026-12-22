@@ -152,7 +152,7 @@ public struct LocationPicker: View {
     ///
     /// - Parameters:
     ///   - title: The section's heading, such as "Or enter a PIN code".
-    ///   - label: The field's name, shown as its prompt and read by VoiceOver, such as "PIN code".
+    ///   - label: The field's name, shown above it and read by VoiceOver, such as "PIN code".
     ///   - text: The code typed.
     ///   - actionTitle: The app's word for its check, such as "Check".
     ///   - validate: The app's rule for a code, less spaces at either end, before any check: the message for one it

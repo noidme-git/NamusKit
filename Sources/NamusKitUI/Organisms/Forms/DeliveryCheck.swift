@@ -3,14 +3,15 @@ import SwiftUI
 
 /// A postal code field that checks whether, when and for how much a product can be delivered there.
 ///
-/// People type a code and tap Check, or press Return. Where the app's `isValid` refuses the code, the field takes
-/// danger's edge, says "Enter a valid postal code" and plays the theme's warning haptic. Otherwise the app's `check`
-/// runs: the button gives way to a spinner, the field waits, and VoiceOver announces "In progress"; a check still
-/// running when the view goes away is cancelled. The app then passes its ``Answer``: the code it checked, and its
-/// ``DeliveryEstimate`` for it. Where it delivers, the arrival, the fee, "Free" for none, and whether payment on
-/// delivery is taken show as facts; where it doesn't, "Not available here"; the app's notes follow either way.
-/// VoiceOver announces "Delivery available" or "Delivery not available here" as each check ends, even the same as the
-/// last. Where `check` throws, as when the network fails, the field says "Couldn't check delivery. Try again."
+/// People type a code under the field's label and tap Check, or press Return. Where the app's `isValid` refuses the
+/// code, the field takes danger's edge, says "Enter a valid postal code" and plays the theme's warning haptic.
+/// Otherwise the app's `check` runs: the button gives way to a spinner, the field waits, and VoiceOver announces "In
+/// progress"; a check still running when the view goes away is cancelled. The app then passes its ``Answer``: the code
+/// it checked, and its ``DeliveryEstimate`` for it. Where it delivers, the arrival, the fee, "Free" for none, and
+/// whether payment on delivery is taken show as facts; where it doesn't, "Not available here"; the app's notes follow
+/// either way. VoiceOver announces "Delivery available" or "Delivery not available here" as each check ends, even the
+/// same as the last. Where `check` throws, as when the network fails, the field says "Couldn't check delivery. Try
+/// again."
 ///
 /// An answer shows only while its code, trimmed, is the code shown: as "Deliver to 560001" with Change, which brings
 /// the field back, and the estimate under it. Where the app sets another code, the field and Check come back. Where it
@@ -111,6 +112,7 @@ public struct DeliveryCheck: View {
         CheckedField(
             label ?? Text(DeliveryCheckLook.postalCodeWords),
             text: postalCode,
+            prompt: nil,
             actionTitle: Text(DeliveryCheckLook.checkWords),
             validate: { code in
                 isValid(code) ? nil : ValidationMessage(DeliveryCheckLook.invalidWords, reason: .format)
