@@ -54,11 +54,12 @@ extension AccessibilityPreferences {
 ///     @State private var isExpanded = false
 ///
 ///     var body: some View {
-///         VStack(alignment: .leading, spacing: theme.spacing.small) { ... }
-///             .padding(theme.spacing.large)
-///             .onTapGesture {
-///                 withAnimation(theme.motion.animation(.standard)) { isExpanded.toggle() }
-///             }
+///         Button {
+///             withAnimation(theme.motion.animation(.standard)) { isExpanded.toggle() }
+///         } label: {
+///             VStack(alignment: .leading, spacing: theme.spacing.small) { ... }
+///                 .padding(theme.spacing.large)
+///         }
 ///     }
 /// }
 /// ```
