@@ -7,9 +7,11 @@ NamusKitCalls' calls over NamusKitRTC's peer sessions: the wiring every app that
 NamusKitCalls keeps a call's state and talks to CallKit; NamusKitRTC runs a call's peer connection. Neither knows the
 other: this kit connects them, so an app that only wants the WebRTC helpers never links the calling glue.
 
-- ``PeerCallMedia`` is the center's `CallMediaEngine`: one `PeerSession` a call, made as a call rings here or starts,
-  with its offer or answer, mute, hold, video and audio. What the sessions signal comes out of
-  ``PeerCallMedia/signals``, each call's in the order the other side must take it.
+- ``PeerCallMedia`` is the center's `CallMediaEngine`: one `PeerSession` a call, made as the center prepares a call
+  that rings here or starts one, and closed as the center stops it, answered or not; with its offer or answer, mute,
+  hold, video and audio. What the sessions signal comes out of
+  ``PeerCallMedia/signals()``, each call's in the order the other side must take it, and what happens to their
+  connections and data channels out of ``PeerCallMedia/events()``.
 - ``CallConnectionReporter`` tells the `CallCenter` when each call's media connects and drops.
 
 It logs under "calls-rtc.media" and "calls-rtc.reporter", with call identifiers redacted; each call's session writes
@@ -26,24 +28,29 @@ import NamusKitRTC
 
 let policy = ICEPolicy(servers: [ICEServer(urls: ["stun:stun.example.com:3478"])!])
 let audio = CallAudio(session: SystemCallAudioSession(), activation: .bySystem, log: log)
-let media = PeerCallMedia(engine: FrameworkEngine(), policy: policy, audio: audio, log: log)
+let media = PeerCallMedia(engine: FrameworkEngine(), policy: policy, audio: audio, trust: { call in
+    await contacts.contains(call.handle) ? .contact : .stranger
+}, log: log)
 let center = CallCenter(system: CallKitSystem(configuration: configuration), media: media, log: log)
 
 Task { await audio.run() }
 Task { await CallConnectionReporter(media: media, center: center, log: log).run() }
-Task {
-    for await signal in media.signals {
-        try await signalling.send(signal)
-    }
+```
+
+Carry the signals while the app's signalling is connected, and read them again with a new loop as it reconnects:
+
+```swift
+for await signal in await media.signals() {
+    try await signalling.send(signal)
 }
 ```
 
-As signalling brings an offer from a contact, ring the call and hand the offer over; the center answers it:
+As signalling brings an offer, report the call first, even one a VoIP push rang already: the center has the call's
+media ready before it returns, so the offer can go to it then. The center answers the call as the person does:
 
 ```swift
-await media.ring(callID, from: .contact, hasVideo: false)
-try await media.receive(offer, for: callID)
 _ = try await center.reportIncomingCall(IncomingCall(id: callID, handle: handle))
+try await media.receive(offer, for: callID)
 ```
 
 ## Topics

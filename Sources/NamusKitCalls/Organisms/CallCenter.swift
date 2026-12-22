@@ -74,7 +74,17 @@ public final class CallCenter {
         var call: Call
         var machine = CallStateMachine()
         var timeout: Timeout?
-        var isMediaStarted = false
+        var media = MediaStage.none
+    }
+
+    /// How far the media engine has a call.
+    enum MediaStage {
+        /// The engine hasn't heard of the call.
+        case none
+        /// The call rings here, and its media is ready for what comes before it's answered.
+        case prepared
+        /// The call's media started.
+        case started
     }
 
     /// A time limit armed for a call's state.

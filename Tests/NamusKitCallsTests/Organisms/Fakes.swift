@@ -125,6 +125,7 @@ final class FakeCallSystem: CallSystem {
 /// A media engine that records what it's asked, in order.
 final class FakeMediaEngine: CallMediaEngine {
     enum Command: Equatable {
+        case prepare(UUID)
         case start(UUID, isMuted: Bool)
         case stop(UUID, CallState)
         case setMuted(UUID, Bool)
@@ -138,6 +139,8 @@ final class FakeMediaEngine: CallMediaEngine {
     private struct State {
         var commands: [Command] = []
         var failsStart = false
+        var holdsPrepares = false
+        var heldPrepares: [CheckedContinuation<Void, Never>] = []
     }
 
     private let state = Mutex(State())
@@ -146,10 +149,39 @@ final class FakeMediaEngine: CallMediaEngine {
         state.withLock { $0.commands }
     }
 
+    /// Whether ``prepare(_:)`` waits for ``finishPrepares()`` before it's done, as media that gathers takes a while.
+    var holdsPrepares: Bool {
+        get { state.withLock { $0.holdsPrepares } }
+        set { state.withLock { $0.holdsPrepares = newValue } }
+    }
+
+    /// Whether a prepare waits for ``finishPrepares()``.
+    var isPreparing: Bool {
+        state.withLock { !$0.heldPrepares.isEmpty }
+    }
+
+    /// Lets the prepares that wait finish.
+    func finishPrepares() {
+        let held = state.withLock { state in
+            defer { state.heldPrepares = [] }
+            return state.heldPrepares
+        }
+        held.forEach { $0.resume() }
+    }
+
     /// Whether ``start(_:)`` throws.
     var failsStart: Bool {
         get { state.withLock { $0.failsStart } }
         set { state.withLock { $0.failsStart = newValue } }
+    }
+
+    func prepare(_ call: Call) async {
+        if holdsPrepares {
+            await withCheckedContinuation { continuation in
+                state.withLock { $0.heldPrepares.append(continuation) }
+            }
+        }
+        record(.prepare(call.id))
     }
 
     func start(_ call: Call) async throws {

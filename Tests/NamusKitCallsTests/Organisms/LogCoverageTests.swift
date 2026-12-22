@@ -115,6 +115,7 @@ extension LogCoverageTests {
         let category = "calls"
         expectEntry(.info, category, "Call \(call) came in, video false")
         expectEntry(.debug, category, "Call \(call): idle to incomingRinging on received")
+        expectEntry(.debug, category, "Preparing the media of call \(call)")
         expectEntry(.debug, category, "Call \(call) came in again: it's here already, as it is")
         expectEntry(.info, category, "Answered call \(call)")
         expectEntry(.debug, category, "Call \(call) is connecting: answered ignored")

@@ -6,23 +6,26 @@ import NamusKitRTC
 /// A call's media over WebRTC, as NamusKitCalls' `CallCenter` drives it: one `PeerSession` a call, and the call's
 /// audio.
 ///
-/// Give it to the center as its media engine. The center starts a call's media as the other side starts ringing, or as
-/// a call that came in is answered, and the media makes the offer or the answer. The app's signalling carries what
-/// comes out of ``signals`` to the other side, in order, and hands what comes from there to the media's
-/// `receive(_:for:)` methods. A ``CallConnectionReporter`` tells the center when each call's media connects and drops.
+/// Give it to the center as its media engine. The center owns each call's media from first to last: it prepares the
+/// session of a call that rings here as the call comes in, starts a call's media as the other side starts ringing or as
+/// a call that came in is answered, and stops it as the call ends, answered or not, so no session outlives a call the
+/// center holds. The media makes the offer or the answer. The app's signalling carries what comes out of ``signals()``
+/// to the other side, in order, and hands what comes from there to the media's `receive(_:for:)` methods. A
+/// ``CallConnectionReporter`` tells the center when each call's media connects and drops.
 ///
 /// ```swift
 /// let audio = CallAudio(session: SystemCallAudioSession(), activation: .bySystem, log: log)
-/// let media = PeerCallMedia(engine: engine, policy: policy, audio: audio, log: log)
+/// let media = PeerCallMedia(engine: engine, policy: policy, audio: audio, trust: { call in
+///     await contacts.contains(call.handle) ? .contact : .stranger
+/// }, log: log)
 /// let center = CallCenter(system: CallKitSystem(configuration: configuration), media: media, log: log)
-/// // An offer comes in with the app's signalling, from a contact:
-/// await media.ring(callID, from: .contact, hasVideo: false)
-/// try await media.receive(offer, for: callID)
+/// // An offer comes in with the app's signalling: the center has the media ready before it returns.
 /// _ = try await center.reportIncomingCall(IncomingCall(id: callID, handle: handle))
+/// try await media.receive(offer, for: callID)
 /// ```
 ///
-/// It reads each session's signals and events itself: read ``signals`` and ``connectionChanges`` instead. It logs
-/// under "calls-rtc.media", with call identifiers redacted; each call's session writes under "rtc.session".
+/// It reads each session's signals and events itself: read ``signals()`` and ``events()`` instead. It logs under
+/// "calls-rtc.media", with call identifiers redacted; each call's session writes under "rtc.session".
 public actor PeerCallMedia: CallMediaEngine {
     /// Something for the app's signalling to carry to the other side of a call.
     public enum Signal: Sendable, Hashable {
@@ -39,42 +42,49 @@ public actor PeerCallMedia: CallMediaEngine {
         }
     }
 
-    /// A call's media connected, dropped or closed.
-    public struct ConnectionChange: Sendable, Hashable {
-        /// The call whose media changed.
-        public let callID: UUID
-        /// Where its connection stands now.
-        public let state: ConnectionState
+    /// Something that happened to a call's media, as its session reports it.
+    public enum Event: Sendable, Hashable {
+        /// The call's connection changed: it connected, dropped, or closed as the call's media stopped.
+        case connectionStateChanged(ConnectionState, callID: UUID)
+        /// ICE selected a pair to carry the call's media: the first, or a new one as the connection moves.
+        case pairSelected(CandidatePair, callID: UUID)
+        /// One of the call's data channels opened or closed.
+        case dataChannelChanged(label: String, isOpen: Bool, callID: UUID)
+        /// A message came on one of the call's data channels.
+        case dataReceived(Data, label: String, callID: UUID)
 
-        /// Creates a change.
-        public init(callID: UUID, state: ConnectionState) {
-            self.callID = callID
-            self.state = state
+        /// The call it happened to.
+        public var callID: UUID {
+            switch self {
+            case .connectionStateChanged(_, let callID), .pairSelected(_, let callID),
+                 .dataChannelChanged(_, _, let callID), .dataReceived(_, _, let callID):
+                callID
+            }
         }
     }
 
-    /// What the app's signalling carries to the other side, each call's in the order it must arrive. One consumer
-    /// reads it.
-    public nonisolated let signals: AsyncStream<Signal>
-    /// How each call's connection changes, in order. One consumer reads it, such as a ``CallConnectionReporter``.
-    public nonisolated let connectionChanges: AsyncStream<ConnectionChange>
-
-    private let engine: any PeerConnectionEngine
-    private let policy: ICEPolicy
-    private let preferences: CodecPreferences
-    private let recovery: RecoveryPolicy
+    let engine: any PeerConnectionEngine
+    let policy: ICEPolicy
+    let preferences: CodecPreferences
+    let recovery: RecoveryPolicy
     private let audio: CallAudio?
+    private let trust: @Sendable (Call) async -> PeerTrust
     /// The clock every call's session reads and waits on: they only compare their own readings.
-    private let stopwatch: Stopwatch
+    let stopwatch: Stopwatch
     /// The log the sessions are given, which they write under their own category.
-    private let sessionLog: Log
-    private let log: Log
-    private let signalContinuation: AsyncStream<Signal>.Continuation
-    private let changeContinuation: AsyncStream<ConnectionChange>.Continuation
-    private var sessions: [UUID: PeerSession] = [:]
-    private var videoCalls: Set<UUID> = []
-    private var startedCalls: Set<UUID> = []
-    private var forwarding: [UUID: [Task<Void, Never>]] = [:]
+    let sessionLog: Log
+    let log: Log
+    var sessions: [UUID: PeerSession] = [:]
+    var videoCalls: Set<UUID> = []
+    var startedCalls: Set<UUID> = []
+    var forwarding: [UUID: [Task<Void, Never>]] = [:]
+    /// The stream the app's signalling loop reads, and its number.
+    var signalReader: (id: UInt64, continuation: AsyncStream<Signal>.Continuation)?
+    /// Signals that came while no loop read them, oldest first, for the next.
+    var unreadSignals: [Signal] = []
+    /// The open streams of ``events()``, by number; read by tests.
+    var eventReaders: [UInt64: AsyncStream<Event>.Continuation] = [:]
+    var lastReaderID: UInt64 = 0
 
     /// Creates a call's media.
     ///
@@ -84,6 +94,9 @@ public actor PeerCallMedia: CallMediaEngine {
     ///   - preferences: The codec tier and the decoder's extensions every call starts with.
     ///   - recovery: How each call's connection recovers.
     ///   - audio: The calls' audio session, or nil when the app runs it itself.
+    ///   - trust: Who a call that rings here is from, as the app knows its people: a contact's call may gather and
+    ///     connect while it rings, if the policy lets it; a stranger's learns nothing of this device before it's
+    ///     answered. Every call is a stranger's by default. Keep it quick: the call's other media waits for it.
     ///   - clock: The clock that times gathering and recovery.
     ///   - log: Where it writes, under "calls-rtc.media"; each call's session writes under "rtc.session".
     public init(
@@ -92,6 +105,7 @@ public actor PeerCallMedia: CallMediaEngine {
         preferences: CodecPreferences = CodecPreferences(),
         recovery: RecoveryPolicy = .standard,
         audio: CallAudio? = nil,
+        trust: @escaping @Sendable (Call) async -> PeerTrust = { _ in .stranger },
         clock: some Clock<Duration> = ContinuousClock(),
         log: Log = .disabled
     ) {
@@ -100,45 +114,81 @@ public actor PeerCallMedia: CallMediaEngine {
         self.preferences = preferences
         self.recovery = recovery
         self.audio = audio
+        self.trust = trust
         stopwatch = Stopwatch(clock)
         sessionLog = log
         var log = log
         log.category = "calls-rtc.media"
         self.log = log
-        (signals, signalContinuation) = AsyncStream.makeStream()
-        (connectionChanges, changeContinuation) = AsyncStream.makeStream()
     }
 
     deinit {
         for task in forwarding.values.joined() {
             task.cancel()
         }
-        signalContinuation.finish()
-        changeContinuation.finish()
+        signalReader?.continuation.finish()
+        for continuation in eventReaders.values {
+            continuation.finish()
+        }
     }
 
-    /// The session of a live call, to open a data channel, read its quality or move its tier; nil once the call's media
-    /// stopped. Change its video with ``setVideo(_:for:)``, and its hold and mute through the center.
+    // MARK: Streams
+
+    /// What the app's signalling carries to the other side, each call's in the order it must arrive: a stream for the
+    /// one loop that sends them.
+    ///
+    /// Each call of this method makes a new stream and finishes the one before, so a loop that stopped, such as when
+    /// the app's connection to its server drops, is replaced by calling it again. Signals that come while no loop reads
+    /// them wait for the next one, except a stopped call's.
+    public func signals() -> AsyncStream<Signal> {
+        let (stream, continuation) = AsyncStream.makeStream(of: Signal.self)
+        lastReaderID &+= 1
+        let id = lastReaderID
+        signalReader?.continuation.finish()
+        signalReader = (id, continuation)
+        continuation.onTermination = { [weak self] _ in
+            Task { await self?.signalReaderEnded(id) }
+        }
+        let unread = unreadSignals
+        unreadSignals = []
+        log.debug("A signalling loop reads the signals, \(unread.count) waiting")
+        for signal in unread {
+            send(signal)
+        }
+        return stream
+    }
+
+    /// A stream of what happens to every call's media from now on: connections, the pairs ICE selects, and data
+    /// channels opening, closing and bringing messages. A ``CallConnectionReporter`` reads one.
+    ///
+    /// Each call of this method makes a stream of its own; a stream ends when the task iterating it is cancelled, or
+    /// when the media is released.
+    public func events() -> AsyncStream<Event> {
+        let (stream, continuation) = AsyncStream.makeStream(of: Event.self)
+        lastReaderID &+= 1
+        let id = lastReaderID
+        eventReaders[id] = continuation
+        continuation.onTermination = { [weak self] _ in
+            Task { await self?.eventReaderEnded(id) }
+        }
+        log.debug("Started a stream of media events: \(eventReaders.count) open")
+        return stream
+    }
+
+    // MARK: Calls
+
+    /// The session of a live call, to open a data channel and send on it, read its quality or move its tier; nil once
+    /// the call's media stopped. What its data channels bring comes out of ``events()``. Change its video with
+    /// ``setVideo(_:for:)``, and its hold and mute through the center.
     public func session(for callID: UUID) -> PeerSession? {
         sessions[callID]
     }
 
-    /// A call from `peer` rings here: its session is made, and gathers now if the policy lets this call gather while it
-    /// rings. Ringing again does nothing.
-    public func ring(_ callID: UUID, from peer: PeerTrust, hasVideo: Bool) async {
-        guard sessions[callID] == nil else {
-            log.debug("Call \(redacted: callID) rings already")
-            return
-        }
-        log.info("Call \(redacted: callID) rings from a \(public: peer.logName)")
-        let session = makeSession(callID, role: .callee(peer), hasVideo: hasVideo)
-        await session.prepareWhileRinging()
-    }
-
     /// Takes an offer or answer for a call from the other side; the answer it calls for, if any, comes out of
-    /// ``signals``.
+    /// ``signals()``.
     ///
-    /// - Throws: `RTCError.sessionNotFound` when the call has no session: ring it first. The session's errors.
+    /// - Throws: `RTCError.sessionNotFound` when the call has no session: one that came in gets its session as the
+    ///   center reports it. The session's errors.
     public func receive(_ description: SessionDescription, for callID: UUID) async throws(RTCError) {
         let session = try live(callID)
         do {
@@ -156,7 +206,7 @@ public actor PeerCallMedia: CallMediaEngine {
         try await live(callID).receive(candidate)
     }
 
-    /// Gets a call's lost connection going again; the offer that takes, if any, comes out of ``signals``
+    /// Gets a call's lost connection going again; the offer that takes, if any, comes out of ``signals()``
     /// (`PeerSession.recover()`).
     ///
     /// - Throws: `RTCError.sessionNotFound` when the call has no session. The session's errors.
@@ -191,8 +241,29 @@ public actor PeerCallMedia: CallMediaEngine {
 
     // MARK: CallMediaEngine
 
+    /// A call rings here: its session is made, as a contact's or a stranger's as `trust` says, and gathers now if the
+    /// policy lets the call gather while it rings. Preparing it again does nothing.
+    public func prepare(_ call: Call) async {
+        guard call.direction == .incoming else {
+            log.debug("Call \(redacted: call.id) doesn't ring here: nothing to prepare")
+            return
+        }
+        guard sessions[call.id] == nil else {
+            log.debug("Call \(redacted: call.id) rings already")
+            return
+        }
+        let peer = await trust(call)
+        guard sessions[call.id] == nil else {
+            log.debug("Call \(redacted: call.id) rings already")
+            return
+        }
+        log.info("Call \(redacted: call.id) rings from a \(public: peer.logName)")
+        let session = makeSession(call.id, role: .callee(peer), hasVideo: call.hasVideo)
+        await session.prepareWhileRinging()
+    }
+
     /// Starts a call's media: the caller's offer as the other side starts ringing, or the answer as a call that came in
-    /// is answered. A call that came in without ringing here first is taken as a stranger's.
+    /// is answered. A call that came in without being prepared first is taken as a stranger's.
     public func start(_ call: Call) async throws(RTCError) {
         let session: PeerSession
         switch call.direction {
@@ -204,7 +275,7 @@ public actor PeerCallMedia: CallMediaEngine {
             if let existing = sessions[call.id] {
                 session = existing
             } else {
-                log.notice("Call \(redacted: call.id) didn't ring here first: it's taken as a stranger's")
+                log.notice("Call \(redacted: call.id) wasn't prepared as it rang: it's taken as a stranger's")
                 session = makeSession(call.id, role: .callee(.stranger), hasVideo: call.hasVideo)
             }
         }
@@ -223,8 +294,10 @@ public actor PeerCallMedia: CallMediaEngine {
         }
     }
 
-    /// Stops a call's media and closes its session.
+    /// Stops a call's media, started or only prepared, and closes its session; its signals that no loop read yet are
+    /// dropped.
     public func stop(_ call: Call) async {
+        unreadSignals.removeAll { $0.callID == call.id }
         guard let session = sessions.removeValue(forKey: call.id) else {
             log.debug("Call \(redacted: call.id) has no media to stop")
             return
@@ -236,7 +309,7 @@ public actor PeerCallMedia: CallMediaEngine {
         for task in forwarding.removeValue(forKey: call.id) ?? [] {
             task.cancel()
         }
-        changeContinuation.yield(ConnectionChange(callID: call.id, state: .closed))
+        publish(.connectionStateChanged(.closed, callID: call.id))
     }
 
     /// Mutes or unmutes this device's microphone in a call.
@@ -270,68 +343,5 @@ public actor PeerCallMedia: CallMediaEngine {
         log.info("Call audio stops")
         await engine.setAudioEnabled(false)
         await audio?.stop()
-    }
-
-    // MARK: Sessions
-
-    private func live(_ callID: UUID) throws(RTCError) -> PeerSession {
-        guard let session = sessions[callID] else {
-            log.warning("Call \(redacted: callID) has no session")
-            throw .sessionNotFound
-        }
-        return session
-    }
-
-    private func makeSession(_ callID: UUID, role: PeerSession.Role, hasVideo: Bool) -> PeerSession {
-        let session = PeerSession(
-            engine: engine,
-            role: role,
-            policy: policy,
-            preferences: preferences,
-            recovery: recovery,
-            tracks: hasVideo ? [.audio, .video] : [.audio],
-            id: callID,
-            stopwatch: stopwatch,
-            log: sessionLog
-        )
-        sessions[callID] = session
-        if hasVideo {
-            videoCalls.insert(callID)
-        }
-        let signals = Task { [weak self] in
-            for await signal in session.signals {
-                guard let media = self else { return }
-                await media.forward(signal, for: callID)
-            }
-        }
-        let events = Task { [weak self] in
-            for await event in session.events {
-                guard let media = self else { return }
-                await media.forward(event, for: callID)
-            }
-        }
-        forwarding[callID] = [signals, events]
-        return session
-    }
-
-    private func forward(_ signal: PeerSession.Signal, for callID: UUID) {
-        switch signal {
-        case .description(let description):
-            log.debug("Call \(redacted: callID) sends its \(public: description.kind.logName)")
-            signalContinuation.yield(.description(description, callID: callID))
-        case .candidate(let candidate):
-            log.debug("Call \(redacted: callID) sends a candidate")
-            signalContinuation.yield(.candidate(candidate, callID: callID))
-        }
-    }
-
-    private func forward(_ event: PeerSession.Event, for callID: UUID) {
-        switch event {
-        case .connectionStateChanged(let state):
-            guard state != .closed || sessions[callID] != nil else { return }
-            changeContinuation.yield(ConnectionChange(callID: callID, state: state))
-        case .pairSelected, .dataChannelChanged, .dataReceived:
-            break
-        }
     }
 }

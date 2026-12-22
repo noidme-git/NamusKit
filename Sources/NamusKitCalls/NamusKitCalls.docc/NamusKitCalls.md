@@ -11,8 +11,9 @@ to connecting, connected, reconnecting, on hold, and ended with a ``CallEndReaso
 - **The system's call screen.** A ``CallSystem`` shows the calls where the person expects them: ``CallKitSystem``
   rings on the lock screen and keeps the system's recent calls on iOS, and ``InAppCallSystem`` leaves calls to the
   app's own screens where there's no CallKit. What the person does there, such as answering, comes back to the center.
-- **The app's media.** The center starts and stops a ``CallMediaEngine`` the app implements, such as a WebRTC peer
-  connection, in the order things happened, and tells it when the system's audio session turns on and off.
+- **The app's media.** The center prepares, starts and stops a ``CallMediaEngine`` the app implements, such as a
+  WebRTC peer connection, in the order things happened, and tells it when the system's audio session turns on and
+  off. It owns each call's media from the moment the call comes in or starts until it ends, answered or not.
 - **Time.** Rings, connections and reconnections run out after the time its ``CallCenter/Policy`` gives them, on a
   clock the app injects.
 

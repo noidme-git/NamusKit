@@ -36,6 +36,7 @@ struct TimeoutTests {
 
         #expect(ended?.state == .ended(.unanswered))
         #expect(harness.system.records.last == .reportedEnded(call.id, .unanswered))
+        #expect(harness.media.commands == [.prepare(call.id), .stop(call.id, .ended(.unanswered))])
     }
 
     @Test("The ring time hasn't run out a moment before its end")

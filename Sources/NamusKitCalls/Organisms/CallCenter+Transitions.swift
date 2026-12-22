@@ -60,9 +60,10 @@ extension CallCenter {
         state == .connected || (state == .held && event == .connected)
     }
 
-    /// Ends a call for `reason`, telling the system as `notice` says, and stops its media.
+    /// Ends a call for `reason`, telling the system as `notice` says, and stops its media: started, or prepared as it
+    /// rang here.
     func end(_ id: UUID, reason: CallEndReason, system notice: SystemNotice) {
-        let wasMediaStarted = records[id]?.isMediaStarted ?? false
+        let mediaStage = records[id]?.media ?? .none
         guard let call = try? transition(id, .ended(reason)), let date = call.endedDate else { return }
         log.info("Call \(redacted: id) ended: \(public: reason.logName)")
         let system = system
@@ -74,7 +75,7 @@ extension CallCenter {
         case .none:
             break
         }
-        if wasMediaStarted {
+        if mediaStage != .none {
             log.debug("Stopping the media of call \(redacted: id)")
             let media = media
             mediaCommands.enqueue { await media.stop(call) }
@@ -121,7 +122,7 @@ extension CallCenter {
         records[id] = record
         publish(record.call)
         log.debug("Call \(redacted: id) muted: \(isMuted)")
-        if record.isMediaStarted {
+        if record.media == .started {
             let media = media
             let call = record.call
             mediaCommands.enqueue { await media.setMuted(isMuted, for: call) }
@@ -183,11 +184,13 @@ extension CallCenter {
         }
     }
 
-    /// Keeps a call that came in, ringing.
+    /// Keeps a call that came in, ringing, and has the media engine get its media ready.
     func admit(_ incoming: IncomingCall) -> Call {
         records[incoming.id] = Record(call: Call(incoming, state: .idle))
         // A call that isn't live is admitted idle, which always takes `received`.
-        return (try? transition(incoming.id, .received)) ?? Call(incoming, state: .incomingRinging)
+        let ringing = (try? transition(incoming.id, .received)) ?? Call(incoming, state: .incomingRinging)
+        prepareMedia(ringing)
+        return ringing
     }
 
     /// Turns away a call that came in during another, as busy: it's remembered, so a later copy of it is turned
@@ -273,9 +276,19 @@ extension CallCenter {
 
     // MARK: Media
 
+    /// Has the media engine get a call ringing here ready for what comes before it's answered.
+    func prepareMedia(_ call: Call) {
+        guard var record = records[call.id], record.media == .none else { return }
+        record.media = .prepared
+        records[call.id] = record
+        log.debug("Preparing the media of call \(redacted: call.id)")
+        let media = media
+        mediaCommands.enqueue { await media.prepare(call) }
+    }
+
     func startMedia(_ id: UUID) {
-        guard var record = records[id], !record.isMediaStarted else { return }
-        record.isMediaStarted = true
+        guard var record = records[id], record.media != .started else { return }
+        record.media = .started
         records[id] = record
         log.debug("Starting the media of call \(redacted: id)")
         let media = media
@@ -295,7 +308,7 @@ extension CallCenter {
     }
 
     func setMediaHeld(_ isOnHold: Bool, _ call: Call) {
-        guard records[call.id]?.isMediaStarted == true else { return }
+        guard records[call.id]?.media == .started else { return }
         log.debug("The media of call \(redacted: call.id) held: \(isOnHold)")
         let media = media
         mediaCommands.enqueue { await media.setHeld(isOnHold, for: call) }
