@@ -1,14 +1,10 @@
 import NamusKitCore
 import SwiftUI
 
-/// Reasons a bar's actions can't be taken, under its row: each as ``SwiftUI/View/disabledReason(_:)`` writes one,
-/// from the bar's leading edge, in the order VoiceOver reads the actions. VoiceOver hears each as its action's hint, so
-/// the words drawn here are skipped. Clipped to the height it's given, so the bar can give the leading actions' none
-/// while they're in their menu, where each is its item's subtitle.
+/// Reasons a bar's actions can't be taken, under its row: the kit's list of reasons, clipped to the height it's given,
+/// so the bar can give the leading actions' none while they're in their menu, where each is its item's subtitle.
 struct ActionBarReasonList: View {
     private let reasons: [ActionBarReason]
-
-    @Environment(\.resolvedTheme) private var theme
 
     /// The list of `reasons`.
     init(_ reasons: [ActionBarReason]) {
@@ -16,34 +12,26 @@ struct ActionBarReasonList: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DisabledReasonLook.spacing(in: theme)) {
-            ForEach(reasons) { reason in
-                DisabledReasonText(reason.words)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .frame(minHeight: 0, alignment: .top)
-        .clipped()
+        DisabledReasonList(reasons)
+            .frame(minHeight: 0, alignment: .top)
+            .clipped()
     }
 }
 
-/// Why one of a bar's actions can't be taken, and the action's place in the bar, which identifies it.
-struct ActionBarReason: Identifiable {
-    /// Where an action sits in a bar: its identity, as a value with no identity of its own.
-    enum Place: Hashable {
-        /// The leading action at this place among them, from 0.
-        case leading(Int)
-        /// The secondary action.
-        case secondary
-        /// The primary action.
-        case primary
-    }
+/// Why one of a bar's actions can't be taken, known by the action's place in the bar.
+typealias ActionBarReason = DisabledReason<ActionBarPlace>
 
-    /// The action's place.
-    let id: Place
-    /// The app's words.
-    let words: Text
+/// Where an action sits in a bar: its identity, as a value with no identity of its own.
+enum ActionBarPlace: Hashable {
+    /// The leading action at this place among them, from 0.
+    case leading(Int)
+    /// The secondary action.
+    case secondary
+    /// The primary action.
+    case primary
+}
 
+extension DisabledReason where ID == ActionBarPlace {
     /// The reasons of the leading actions, in their order.
     static func leading(_ actions: [BarAction]) -> [ActionBarReason] {
         actions.enumerated().compactMap { place, action in
@@ -54,7 +42,7 @@ struct ActionBarReason: Identifiable {
     /// The reasons of `secondary` and `primary`, in the order VoiceOver reads them; the app's own primary view, nil
     /// here, says its own.
     static func buttons(secondary: BarAction?, primary: BarAction?) -> [ActionBarReason] {
-        [(Place.secondary, secondary), (Place.primary, primary)].compactMap { place, action in
+        [(ActionBarPlace.secondary, secondary), (ActionBarPlace.primary, primary)].compactMap { place, action in
             action?.disabledReason.map { ActionBarReason(id: place, words: $0) }
         }
     }

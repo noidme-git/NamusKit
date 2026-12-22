@@ -84,6 +84,39 @@ struct DisabledReasonText: View {
     }
 }
 
+/// Why each of several controls can't be used now, as one list under the row that holds them, such as a bar's actions
+/// or a search field's buttons: each reason as ``SwiftUI/View/disabledReason(_:)`` writes one, from the leading edge,
+/// in the order VoiceOver reads the controls. VoiceOver hears each as its control's hint, so the words drawn here are
+/// skipped. The one owner of how such reasons stack; what holds the list says when they're written.
+struct DisabledReasonList<ID: Hashable>: View {
+    private let reasons: [DisabledReason<ID>]
+
+    @Environment(\.resolvedTheme) private var theme
+
+    /// The list of `reasons`, in the order their controls are read.
+    init(_ reasons: [DisabledReason<ID>]) {
+        self.reasons = reasons
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DisabledReasonLook.spacing(in: theme)) {
+            ForEach(reasons) { reason in
+                DisabledReasonText(reason.words)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+}
+
+/// Why one of several controls can't be used now, and what tells that control apart from the others, such as its
+/// place in a bar or its symbol.
+struct DisabledReason<ID: Hashable>: Identifiable {
+    /// The control's identity among the others.
+    let id: ID
+    /// The app's words.
+    let words: Text
+}
+
 /// How a reason a control can't be used is laid out and heard: pure value code, which writes nothing to the log.
 enum DisabledReasonLook {
     /// The space between a control, or the row of a bar's controls, and the reason under it.

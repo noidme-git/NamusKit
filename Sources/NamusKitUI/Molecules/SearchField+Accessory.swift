@@ -140,47 +140,34 @@ struct SearchFieldAccessories: View {
 }
 
 /// A search field's column: its line, the field or the button form, then under it the accessories that move there at
-/// the accessibility text sizes, then why any shown accessory is dimmed.
+/// the accessibility text sizes, then why any shown accessory is dimmed, each reason written as it shows, as a disabled
+/// reason's is: as the field appears with it, and as its accessory turns dimmed.
 struct SearchFieldColumn<Line: View>: View {
     let accessories: [SearchField.Accessory]
     @ViewBuilder let line: Line
 
     @Environment(\.resolvedTheme) private var theme
+    @EnvironmentLog private var log
 
     var body: some View {
+        let reasons = SearchFieldLook.reasons(accessories)
         VStack(alignment: .leading, spacing: DisabledReasonLook.spacing(in: theme)) {
             VStack(alignment: .leading, spacing: theme.spacing.small) {
                 line
                 SearchFieldAccessories(accessories: accessories, placement: .under)
             }
-            SearchFieldAccessoryReasons(accessories: accessories)
+            if !reasons.isEmpty {
+                DisabledReasonList(reasons)
+            }
         }
-    }
-}
-
-/// Why a search field's dimmed accessories can't be run, under the field: each reason as
-/// ``SwiftUI/View/disabledReason(_:)`` writes one, from the leading edge, in the order VoiceOver reads the accessories.
-/// VoiceOver hears each as its accessory's hint, so the words drawn here are skipped. Each reason, as it shows, is
-/// written as a disabled reason's is.
-private struct SearchFieldAccessoryReasons: View {
-    let accessories: [SearchField.Accessory]
-
-    @Environment(\.resolvedTheme) private var theme
-    @EnvironmentLog private var log
-
-    var body: some View {
-        let dimmed = SearchFieldLook.shownAccessories(accessories).filter { $0.disabledReason != nil }
-        if !dimmed.isEmpty {
-            VStack(alignment: .leading, spacing: DisabledReasonLook.spacing(in: theme)) {
-                ForEach(dimmed, id: \.id) { accessory in
-                    if let reason = accessory.disabledReason {
-                        DisabledReasonText(reason)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .onAppear {
-                                DisabledReasonEvents(log: log).shown()
-                            }
-                    }
-                }
+        .onAppear {
+            for _ in reasons {
+                DisabledReasonEvents(log: log).shown()
+            }
+        }
+        .onChange(of: reasons.map(\.id)) { old, new in
+            for id in new where !old.contains(id) {
+                DisabledReasonEvents(log: log).shown()
             }
         }
     }
@@ -193,6 +180,14 @@ extension SearchFieldLook {
     /// The accessories a field shows of `accessories`: the first two.
     static func shownAccessories(_ accessories: [SearchField.Accessory]) -> [SearchField.Accessory] {
         Array(accessories.prefix(accessoryLimit))
+    }
+
+    /// Why each dimmed accessory a field shows of `accessories` can't be run, known by its symbol, in the order
+    /// VoiceOver reads them.
+    static func reasons(_ accessories: [SearchField.Accessory]) -> [DisabledReason<String>] {
+        shownAccessories(accessories).compactMap { accessory in
+            accessory.disabledReason.map { DisabledReason(id: accessory.id, words: $0) }
+        }
     }
 
     /// What a pointer's tooltip shows of an accessory named `title`: its name, then why the app can't run it, where it
