@@ -10,10 +10,11 @@ import SwiftUI
 /// arrival, the fee, "Free" for none, and whether payment on delivery is taken show as facts; where it doesn't, "Not
 /// available here"; the app's notes follow either way. VoiceOver announces "Delivery available" or "Delivery not
 /// available here" as each check ends, even the same as the last; an estimate the app passes with no check, such as one
-/// it kept for a saved address, shows without an announcement. Where `check` throws, as when the network fails, the
-/// field says "Couldn't check delivery. Try again." With an estimate shown, the code it answers shows as "Deliver to
-/// 560001" with Change, which brings the field back; where the app sets another code, the field and Check come back in
-/// place of the estimate, which answers the old one.
+/// it kept for a saved address, shows without an announcement and answers the code it comes with, so the app may set
+/// both at once. Where `check` throws, as when the network fails, the field says "Couldn't check delivery. Try again."
+/// With an estimate shown, the code it answers shows as "Deliver to 560001" with Change, which brings the field back;
+/// where the app sets another code and leaves the estimate as it was, the field and Check come back in place of the
+/// estimate, which answers the old one.
 ///
 /// ```swift
 /// DeliveryCheck(postalCode: $postalCode, estimate: delivery.estimate, isValid: { $0.count == 6 }, check: { code in
@@ -100,9 +101,9 @@ public struct DeliveryCheck: View {
             guard let estimate else { return }
             DeliveryCheckLook.tell(estimate, events: events, locale: locale, announcer: announcer)
         }
-        .onChange(of: estimate != nil, initial: true) { _, hasEstimate in
-            // An estimate the app shows with no check answers the code it shows with.
-            if hasEstimate {
+        .onChange(of: estimate, initial: true) { _, estimate in
+            // An estimate the app shows, or changes to, with no check answers the code it comes with.
+            if estimate != nil {
                 progress.estimateShown(for: code)
             }
         }

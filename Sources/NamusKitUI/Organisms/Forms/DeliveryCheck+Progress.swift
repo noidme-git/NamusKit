@@ -12,8 +12,8 @@ struct DeliveryCheckProgress: Equatable {
     private(set) var isEditing = false
     /// How many checks have ended without throwing: each one's outcome is told, even the same as the last.
     private(set) var finishedChecks = 0
-    /// The code the app's estimate answers: the code of the last check that ended, or the code shown when an estimate
-    /// first showed without a check; nil before either.
+    /// The code the app's estimate answers: the code of the last check that ended, or the code shown as the app's
+    /// estimate last showed or changed without a check; nil before either.
     private(set) var answered: String?
 
     /// The field started the app's check of `code`: the field stays while it runs.
@@ -40,8 +40,8 @@ struct DeliveryCheckProgress: Equatable {
         isEditing = true
     }
 
-    /// The app's estimate showed while no check ran, as one the app keeps from before: it answers `code`, the code
-    /// shown with it. One that shows while a check runs answers that check's code, as it ends.
+    /// The app's estimate showed, or changed, while no check ran, as one the app kept for a saved address: it answers
+    /// `code`, the code shown with it. One that shows while a check runs answers that check's code, as it ends.
     mutating func estimateShown(for code: String) {
         guard checking == nil else { return }
         answered = code

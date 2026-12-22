@@ -65,6 +65,32 @@ extension DeliveryCheckTests {
         #expect(heard.words.isEmpty)
     }
 
+    /// The view took the code an estimate answers only as the first estimate showed, so an app that switched to a saved
+    /// address, its code and the estimate it kept for it in one update, had the new estimate hidden as the old code's.
+    @Test("Drawn, a code and an estimate the app passes together show together, unannounced, with no check")
+    func savedAddress() async {
+        let heard = HeardAnnouncements()
+        let fee = Price(amount: 40, currencyCode: "INR")
+        var paid = Self.deliverable
+        paid.fee = fee
+        let page = DeliveryPage(postalCode: Self.code, estimate: Self.deliverable, answer: Self.deliverable)
+        let drawn = DrawnAccessibility(
+            DeliveryPageView(page: page)
+                .environment(\.announcer, Announcer { heard.announce($0) })
+                .frame(width: 360)
+        )
+        #expect(drawn.applied.contains(DeliveryCheckLook.deliverToAccessibility(Self.code)), "the first address")
+        page.postalCode = "110001"
+        page.estimate = paid
+        let other = DeliveryCheckLook.deliverToAccessibility("110001")
+        await Self.settle(drawn) { drawn.applied.contains(other) }
+        #expect(drawn.applied.contains(other), "the code the estimate came with")
+        #expect(drawn.applied.contains(PriceFormat.amountAccessibility(fee)), "the estimate kept for it")
+        #expect(!drawn.applied.contains(CheckedFieldLook.actionAccessibility(isChecking: false)), "no field and Check")
+        #expect(page.checked.isEmpty)
+        #expect(heard.words.isEmpty)
+    }
+
     /// The check flow moved onto the checked field: its rule's words and its failure words must stay its own.
     @Test("Drawn, a code the app's rule refuses says why with no check; a check that throws says so in its own words")
     func refusedAndFailed() async throws {
