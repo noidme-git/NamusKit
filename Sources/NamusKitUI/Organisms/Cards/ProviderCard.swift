@@ -36,7 +36,7 @@ import SwiftUI
 ///
 /// It writes to the log under "ui.provider-card", at info, each of the app's actions a person chooses, by its place
 /// among them, from its button or VoiceOver alike. Never the name, the facts, an action's words or its identifier. Its
-/// face writes its own photo's loads, and its badge a tap to explain what was checked.
+/// face writes its own photo's loads.
 ///
 /// Don't use it for a person's profile: that's a ``ProfileCard``. Don't use it for a product: that's a
 /// ``ProductCard``.
