@@ -1,14 +1,37 @@
 import SwiftUI
 
-/// A conversation with one person or a group: its items by day, in runs from one author, under its notes, opened at
-/// the first unread item under the line that counts them; who's typing at its foot; the person or group in the
-/// navigation bar; a warning in a stranger's conversation; and the composer, which replies, edits, records a voice
-/// message, or says why the person can't write. Selecting items puts Delete, which asks first, in the composer's
-/// place. The bar's buttons start a video or a voice call, and the person or group in it opens their info. A photo or
-/// a video opens the conversation's photos and videos full screen, at the one tapped; a photo seen once opens alone.
-/// The composer's attach offers photos and videos, which open the screen to send them, as if the system's picker had
-/// handed two new ones over, and a location, which opens the place picker; what they send comes in as the person's
-/// newest.
+/// A conversation as it opens where nothing else keeps it, as the gallery and a call made small open it: the page keeps
+/// the conversation itself, and draws the ``ConversationScreen`` with it. The inbox and the search open the screen with
+/// the conversation they keep instead, so what's done in it is theirs.
+struct ConversationPage: View {
+    @State private var thread: ChatThread
+
+    /// The conversation in `state`, at `now`. The state sets the page up once, as it opens; the shell draws a state it
+    /// switches to afresh, with `.id(state)`.
+    init(state: ConversationState, now: Date = .now) {
+        _thread = State(initialValue: ChatThread(state, now: now))
+    }
+
+    /// The conversation `thread` as it stands, such as one holding a call made small. The value seeds the page once,
+    /// as it opens: from then on the page keeps the conversation, and a later `thread` is never read.
+    init(thread: ChatThread) {
+        _thread = State(initialValue: thread)
+    }
+
+    var body: some View {
+        ConversationScreen(thread: $thread)
+    }
+}
+
+/// A conversation with one person or a group, as every page that shows one draws it, with the conversation as whoever
+/// opened it keeps it: its items by day, in runs from one author, under its notes, opened at the first unread item
+/// under the line that counts them; who's typing at its foot; the person or group in the navigation bar; a warning in a
+/// stranger's conversation; and the composer, which replies, edits, records a voice message, or says why the person
+/// can't write. Selecting items puts Delete, which asks first, in the composer's place. The bar's buttons start a video
+/// or a voice call, and the person or group in it opens their info. A photo or a video opens the conversation's photos
+/// and videos full screen, at the one tapped; a photo seen once opens alone. The composer's attach offers photos and
+/// videos, which open the screen to send them, as if the system's picker had handed two new ones over, and a location,
+/// which opens the place picker; what they send comes in as the person's newest.
 ///
 /// A call started here is the conversation's own: its screen comes over the conversation, and made small, it's a bar
 /// over the conversation's items that goes back to it or ends it. While it's the conversation's, the conversation
@@ -18,11 +41,11 @@ import SwiftUI
 /// small and an ``EmptyState`` for none; the screen draws the items, the composer, the selection, the jump back to
 /// the newest and the full screen. The call's screen is a ``CallScreen``, the send screen a ``MediaSendPage`` and the
 /// picker a ``PlacePickerPage``.
-struct ConversationPage: View {
+struct ConversationScreen: View {
     /// How many photos and videos the sample's picker hands over each time.
     private static let pickCount = 2
 
-    @State private var thread: ChatThread
+    @Binding private var thread: ChatThread
     @State private var showsStrangerNote = true
     /// Whether the person opened the info of who the conversation is with.
     @State private var showsInfo = false
@@ -33,23 +56,10 @@ struct ConversationPage: View {
     /// How many photos and videos the person sent from the sample's picker, so each pick hands over new ones.
     @State private var pickedCount = 0
 
-    /// The conversation in `state`, at `now`. The state sets the page up once, as it opens; the shell draws a state it
-    /// switches to afresh, with `.id(state)`.
-    init(state: ConversationState, now: Date = .now) {
-        _thread = State(initialValue: ChatThread(state, now: now))
-    }
-
-    /// The conversation `chat`, as the inbox opens it. The chat seeds the page once, as it opens: from then on the page
-    /// keeps the conversation, and a later `chat` is never read; a parent that keeps changing it draws the page afresh
-    /// with `.id(chat.id)`.
-    init(chat: SampleChat) {
-        _thread = State(initialValue: ChatThread(chat))
-    }
-
-    /// The conversation `thread` as it stands, such as one holding a call made small. The value seeds the page once,
-    /// as it opens: from then on the page keeps the conversation, and a later `thread` is never read.
-    init(thread: ChatThread) {
-        _thread = State(initialValue: thread)
+    /// The conversation `thread`, kept by whoever opened it: everything done here changes it, so it's there as the
+    /// person left it when the conversation opens again.
+    init(thread: Binding<ChatThread>) {
+        _thread = thread
     }
 
     var body: some View {

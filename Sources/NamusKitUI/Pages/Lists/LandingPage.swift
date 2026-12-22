@@ -221,7 +221,7 @@ struct LandingPage: View {
                 }
             }
         } modules: {
-            LandingArt(art: landing.art)
+            ShopBannerArt(art: landing.art)
             if let sale = landing.sale {
                 SaleCountdown(sale: sale)
             }
@@ -251,19 +251,6 @@ struct LandingPage: View {
     private var nextPage: (@MainActor () async -> Void)? {
         guard landing.hasMore else { return nil }
         return { landing.loadMore() }
-    }
-}
-
-/// A landing's art across its top, in the theme's large corners, read by what it's for.
-private struct LandingArt: View {
-    let art: ImageReference
-
-    @Environment(\.resolvedTheme) private var theme
-
-    var body: some View {
-        LoadedImage(art)
-            .aspectRatio(SampleShop.bannerAspectRatio, contentMode: .fit)
-            .clipShape(.rect(cornerRadius: theme.corners.large))
     }
 }
 

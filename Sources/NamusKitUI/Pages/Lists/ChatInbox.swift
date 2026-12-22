@@ -17,10 +17,11 @@ enum InboxState: PageState {
     static let gallery = InboxState.chats
 }
 
-/// The person's conversations, as the inbox keeps them: each one read or not, pinned, muted or archived, until it's
-/// deleted; the filter chosen; the conversations ticked while editing; and what Delete asks about. A value the page
-/// keeps, its archive's list too; every action on a row, every open, every edit and every deletion goes through it,
-/// and the rows are worked out from it.
+/// The person's conversations, as the inbox keeps them: each one as its page last left it, read or not, pinned, muted
+/// or archived, until it's deleted; the filter chosen; the conversations ticked while editing; and what Delete asks
+/// about. A value the page keeps, its archive's list too; every action on a row, every open, every edit and every
+/// deletion goes through it, an opened conversation's page changes it through ``subscript(conversation:)``, and the
+/// rows are worked out from it.
 struct ChatInbox: Equatable {
     /// Which conversations a list of the inbox shows: those in it, all of them, those unread or marked so, or the
     /// groups; or those archived, out of it.
@@ -39,12 +40,12 @@ struct ChatInbox: Equatable {
         }
 
         /// Whether the filter shows `chat`: the archive those archived, the others those in the inbox they pick.
-        func includes(_ chat: SampleChat) -> Bool {
+        func includes(_ chat: ListedChat) -> Bool {
             switch self {
             case .archived: chat.isArchived
             case .all: !chat.isArchived
             case .unread: !chat.isArchived && (chat.unreadCount > 0 || chat.isMarkedUnread)
-            case .groups: !chat.isArchived && chat.subject.isGroup
+            case .groups: !chat.isArchived && chat.thread.subject.isGroup
             }
         }
     }
@@ -63,8 +64,8 @@ struct ChatInbox: Equatable {
         }
     }
 
-    /// Every conversation, those archived too.
-    private(set) var chats: [SampleChat]
+    /// Every conversation, those archived too, each as its page last left it.
+    private(set) var chats: [ListedChat]
     /// Which conversations the inbox's own list shows, by its chips.
     var filter = Filter.all
     /// Whether the person is ticking conversations.
@@ -77,7 +78,7 @@ struct ChatInbox: Equatable {
 
     /// The inbox in `state`, at `now`.
     init(_ state: InboxState, now: Date) {
-        chats = state == .empty ? [] : SampleChats.chats(at: now)
+        chats = state == .empty ? [] : SampleChats.chats(at: now).map(ListedChat.init)
         switch state {
         case .unread:
             filter = .unread
@@ -106,7 +107,7 @@ struct ChatInbox: Equatable {
     func threads(in filter: Filter) -> [ThreadSummary] {
         chats.filter(filter.includes)
             .sorted(by: Self.isListedBefore)
-            .map { Self.summary(of: $0) }
+            .map { $0.summary() }
     }
 
     /// How many conversations are archived, for the row that opens them.
@@ -146,11 +147,7 @@ struct ChatInbox: Equatable {
     /// first, and ``confirmDeletion(_:)`` deletes.
     mutating func perform(_ action: ThreadAction, on id: String) {
         switch action {
-        case .markRead:
-            update(id) { chat in
-                chat.firstUnread = nil
-                chat.isMarkedUnread = false
-            }
+        case .markRead: update(id) { $0.markRead() }
         case .markUnread: update(id) { $0.isMarkedUnread = true }
         case .pin: update(id) { $0.isPinned = true }
         case .unpin: update(id) { $0.isPinned = false }
@@ -165,12 +162,23 @@ struct ChatInbox: Equatable {
         }
     }
 
-    /// Opens the conversation `id`: hands it over as it was, at its first unread item with its draft, and reads it.
-    /// Refused while the person ticks conversations, so a tap meant to tick one never opens it or reads it.
-    mutating func open(_ id: String) -> SampleChat? {
-        guard canOpen, let chat = chats.first(where: { $0.id == id }) else { return nil }
-        perform(.markRead, on: id)
-        return chat
+    /// Opens the conversation `id` where the person stopped reading, under the line that counts what they hadn't, with
+    /// everything else as they left it, and reads it; false where it doesn't open. Refused while the person ticks
+    /// conversations, so a tap meant to tick one never opens it or reads it.
+    mutating func open(_ id: String) -> Bool {
+        guard canOpen, let index = chats.firstIndex(where: { $0.id == id }) else { return false }
+        chats[index].open()
+        return true
+    }
+
+    /// The conversation `id` as its page changes it, through a binding, so its row and its next opening show what was
+    /// done in it; nil where the inbox holds none by that identifier.
+    subscript(conversation id: String) -> ChatThread? {
+        get { chats.first { $0.id == id }?.thread }
+        set {
+            guard let newValue else { return }
+            update(id) { $0.thread = newValue }
+        }
     }
 
     /// Ticks the conversation `id`, or unticks it, while the person ticks conversations.
@@ -243,57 +251,14 @@ struct ChatInbox: Equatable {
         }
     }
 
-    private mutating func update(_ id: String, _ change: (inout SampleChat) -> Void) {
+    private mutating func update(_ id: String, _ change: (inout ListedChat) -> Void) {
         guard let index = chats.firstIndex(where: { $0.id == id }) else { return }
         change(&chats[index])
     }
 
     /// Whether `chat` lists before `other`: pinned first, then by its newest item.
-    private static func isListedBefore(_ chat: SampleChat, _ other: SampleChat) -> Bool {
+    private static func isListedBefore(_ chat: ListedChat, _ other: ListedChat) -> Bool {
         guard chat.isPinned == other.isPinned else { return chat.isPinned }
-        return (chat.messages.last?.date ?? .distantPast) > (other.messages.last?.date ?? .distantPast)
-    }
-
-    /// The row of `chat`: its name and picture, its last item, named in a group, its draft, its marks, and whether
-    /// someone in it is typing. Given `item`, as a search shows a message it found, the row shows that item in place
-    /// of the last, without the draft, the marks or the typing, which are the chat's and not the item's.
-    static func summary(of chat: SampleChat, showing item: SampleMessage? = nil) -> ThreadSummary {
-        var image: ImageReference?
-        var presence = Presence.hidden
-        var isGroup = false
-        switch chat.subject {
-        case .person(let contact):
-            image = contact.photo
-            presence = contact.presence
-        case .group:
-            isGroup = true
-        }
-        let isLive = item == nil
-        if isLive, chat.typing != nil {
-            presence = .composing(.text)
-        }
-        return ThreadSummary(
-            id: chat.id,
-            title: chat.subject.title,
-            image: image,
-            colorSeed: chat.id,
-            isGroup: isGroup,
-            lastItem: (item ?? chat.messages.last).map { message in
-                ThreadSummary.LastItem(
-                    kind: message.content.kind,
-                    excerpt: message.content.excerpt.map { Text(verbatim: $0) },
-                    author: isGroup ? message.author.map { Text(verbatim: SampleChats.contact($0).title) } : nil,
-                    date: message.date,
-                    status: message.status
-                )
-            },
-            draft: isLive ? chat.draft.map { Text(verbatim: $0) } : nil,
-            unreadCount: isLive ? chat.unreadCount : 0,
-            isMarkedUnread: isLive && chat.isMarkedUnread,
-            mentionsYou: isLive && chat.mentionsYou,
-            isMuted: isLive && chat.isMuted,
-            isPinned: isLive && chat.isPinned,
-            presence: presence
-        )
+        return chat.isNewer(than: other)
     }
 }

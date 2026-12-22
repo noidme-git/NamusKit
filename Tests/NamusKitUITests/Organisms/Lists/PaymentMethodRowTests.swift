@@ -17,7 +17,7 @@ struct PaymentMethodRowTests {
             badge: Text(verbatim: "Popular")
         )
         let applied = AppliedAccessibilityReading.values(in: row)
-        #expect(applied.contains(ListRow<EmptyView, EmptyView>.accessibility), "one element, as a list row is")
+        #expect(applied.contains(ListRow<EmptyView, Text, EmptyView>.accessibility), "one element, as a list row is")
         #expect(applied.contains(.hidden), "the logo says nothing the name doesn't")
         #expect(applied.contains(PaymentMethodRowLook.feeAccessibility(Self.fee)))
         let fee = try #require(AccessibilityWords(PaymentMethodRowLook.feeAccessibility(Self.fee)).label)
@@ -34,7 +34,7 @@ struct PaymentMethodRowTests {
         #expect(PaymentMethodRowLook.shownFee(nil) == nil)
         let applied = AppliedAccessibilityReading.values(in: PaymentMethodRow(String("UPI"), fee: zero))
         #expect(!applied.contains(PaymentMethodRowLook.feeAccessibility(zero)), "no \"0 Indian rupees fee\"")
-        #expect(applied.contains(ListRow<EmptyView, EmptyView>.accessibility), "the row itself still reads")
+        #expect(applied.contains(ListRow<EmptyView, Text, EmptyView>.accessibility), "the row itself still reads")
     }
 
     @Test("In a choice group, the row is the content of a button heard as selected while it's chosen")
@@ -47,7 +47,7 @@ struct PaymentMethodRowTests {
         }
         let applied = AppliedAccessibilityReading.values(in: group)
         #expect(applied.contains(ChoiceRowLook.accessibility(isSelected: true, index: 0, isTakingTaps: true)))
-        #expect(applied.contains(ListRow<EmptyView, EmptyView>.accessibility))
+        #expect(applied.contains(ListRow<EmptyView, Text, EmptyView>.accessibility))
     }
 
     @Test(

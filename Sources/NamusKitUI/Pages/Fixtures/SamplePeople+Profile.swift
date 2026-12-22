@@ -30,6 +30,23 @@ struct SampleHoroscope: Sendable, Equatable {
     let matchPoints: [Double]
 }
 
+/// One of a person's highlights, keyed by what it says, so it keeps its identity on their profile whichever of the
+/// others they have.
+struct SampleHighlight: Identifiable {
+    /// What a highlight says.
+    enum Kind: Hashable {
+        /// Who made the profile, where it isn't the person.
+        case createdBy
+        /// That they joined in the last week.
+        case newHere
+    }
+
+    /// What it says: its identity.
+    let id: Kind
+    /// The highlight, as a card and the profile's header show it.
+    let highlight: Highlight
+}
+
 /// What a whole profile shows besides the person's own words: the table of how two horoscopes match, the contact
 /// views a month allows, and the reasons a report offers.
 extension SamplePeople {

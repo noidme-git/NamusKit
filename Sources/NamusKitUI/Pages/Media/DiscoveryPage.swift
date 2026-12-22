@@ -51,8 +51,9 @@ enum DiscoveryEmptyAction: Hashable {
 }
 
 /// What a person does in a deck of profiles: the filters chosen, every swipe in order, today's highlights and the
-/// boosts left as the app counts them, and a boost while it runs. A value the page keeps; the deck tells it each swipe
-/// and undo, and the bar's boost goes through it.
+/// boosts left as the app counts them, and when the last boost ends. A value the page keeps; the deck tells it each
+/// swipe and undo, and the bar's boost goes through it. Whether a boost runs, and how much of it is left, are worked
+/// out for the moment asked about, which the page's ``schedule`` sets as it draws the bar.
 struct DiscoveryDeck: Equatable {
     /// How long a boost runs: half an hour.
     static let boostLength: TimeInterval = 30 * 60
@@ -68,13 +69,12 @@ struct DiscoveryDeck: Equatable {
     /// Whether the deck shows again to bring back the profile swiped last, as the empty state's undo asks, until the
     /// deck takes that swipe back.
     private(set) var isBringingBack = false
+    /// When the boost started last ends, or ended; nil before any.
     private var boostEnds: Date?
     private var loadPhase = ContentPhase.loaded
-    private let now: Date
 
-    /// The deck in `state`, at `now`.
+    /// The deck in `state`, at `now`: the moment its allowances renew from and a running boost ends from.
     init(_ state: DiscoveryState, now: Date) {
-        self.now = now
         let hour: TimeInterval = 3_600
         highlights = .limited(
             remaining: state == .noHighlights ? 0 : 2,
@@ -138,14 +138,27 @@ struct DiscoveryDeck: Equatable {
         return directions
     }
 
-    /// How much of a running boost is left, from one to none; nil while none runs.
-    var boostProgress: Double? {
-        boostEnds.map { min(max($0.timeIntervalSince(now) / Self.boostLength, 0), 1) }
+    /// Whether a boost runs at `date`: started, and short of its half hour.
+    func isBoosting(at date: Date) -> Bool {
+        boostEnds.map { date < $0 } ?? false
     }
 
-    /// The bar's buttons: undo once a swipe can be undone, highlight while one is left, and a boost while none runs
-    /// and one is left, with the allowances and the share of a boost left.
-    func actions(canUndo: Bool) -> [SwipeActionBar.Action] {
+    /// How much of the boost running at `date` is left, from one to none; nil while none runs.
+    func boostProgress(at date: Date) -> Double? {
+        guard let boostEnds, date < boostEnds else { return nil }
+        return min(boostEnds.timeIntervalSince(date) / Self.boostLength, 1)
+    }
+
+    /// When the page draws the bar again: as it shows, then each whole minute counted back from a running boost's end,
+    /// and at the end, so the boost's ring drains as it runs and goes as it ends. With no boost running, only as it
+    /// shows.
+    var schedule: CountdownSchedule {
+        CountdownSchedule(end: boostEnds ?? .distantPast, step: .minute)
+    }
+
+    /// The bar's buttons at `date`: undo once a swipe can be undone, highlight while one is left, and a boost while
+    /// none runs and one is left, with the allowances and the share of a boost left.
+    func actions(canUndo: Bool, at date: Date) -> [SwipeActionBar.Action] {
         [
             SwipeActionBar.Action(.pass),
             SwipeActionBar.Action(.undo, isEnabled: canUndo),
@@ -154,8 +167,8 @@ struct DiscoveryDeck: Equatable {
             SwipeActionBar.Action(
                 .boost,
                 quota: boosts,
-                effectProgress: boostProgress,
-                isEnabled: boostEnds == nil && !boosts.isExhausted
+                effectProgress: boostProgress(at: date),
+                isEnabled: !isBoosting(at: date) && !boosts.isExhausted
             )
         ]
     }
@@ -185,11 +198,12 @@ struct DiscoveryDeck: Equatable {
         isBringingBack = true
     }
 
-    /// Starts a boost, while none runs and one is left.
-    mutating func boost() {
-        guard boostEnds == nil, !boosts.isExhausted else { return }
+    /// Starts a boost at `date`, the moment the person asks for it, while none runs and one is left: it runs for
+    /// ``boostLength`` from then.
+    mutating func boost(at date: Date) {
+        guard !isBoosting(at: date), !boosts.isExhausted else { return }
         boosts = Self.adding(-1, to: boosts)
-        boostEnds = now.addingTimeInterval(Self.boostLength)
+        boostEnds = date.addingTimeInterval(Self.boostLength)
     }
 
     /// Loads the deck again, after a failure.
@@ -206,11 +220,13 @@ struct DiscoveryDeck: Equatable {
 
 /// A deck of profiles people swipe through one at a time: left to pass, right to like and up to highlight, with undo
 /// for the last swipe, filters at the top, and a bar of the same actions for people who don't swipe, with today's
-/// highlights and a boost as their real allowances.
+/// highlights and a boost as their real allowances. A boost runs for half an hour from the moment it's tapped, its
+/// ring draining as the time passes; once it ends, the ring goes.
 ///
 /// It fills the discovery template with a ``CardStack`` of ``ProfileCard``s, whose View Profile opens the person's
 /// page; a ``SwipeActionBar`` of pass, undo, highlight, like and boost, which ask the deck to swipe as a finger
-/// would; a ``ChipGroup`` of filters on one scrolling line; and ``EmptyState``s for everyone seen and for a failure.
+/// would, drawn at each moment of the deck's ``DiscoveryDeck/schedule``; a ``ChipGroup`` of filters on one scrolling
+/// line; and ``EmptyState``s for everyone seen and for a failure.
 /// Everyone seen offers Undo while the last swipe can be undone, so a mistaken last pass is undone as any other: the
 /// deck shows again and brings the profile back. The directions are physical, the same in right-to-left languages.
 /// Where motion is reduced, the deck's cards fade as its own motion says; the page adds none.
@@ -248,11 +264,13 @@ struct DiscoveryPage: View {
                 }
             }
         } actions: {
-            SwipeActionBar(actions: deck.actions(canUndo: stack.canUndo)) { kind in
-                if kind == .boost {
-                    deck.boost()
-                } else {
-                    stack.perform(kind)
+            TimelineView(deck.schedule) { context in
+                SwipeActionBar(actions: deck.actions(canUndo: stack.canUndo, at: context.date)) { kind in
+                    if kind == .boost {
+                        deck.boost(at: .now)
+                    } else {
+                        stack.perform(kind)
+                    }
                 }
             }
         } header: {

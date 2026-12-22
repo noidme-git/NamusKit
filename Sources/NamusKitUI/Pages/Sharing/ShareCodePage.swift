@@ -11,8 +11,8 @@ enum ShareCodeState: PageState {
 }
 
 /// A code people scan to reach the person using the app or to join one of their groups, as the page keeps it: whose
-/// it is, what it's called, and the link it holds, which a reset replaces with one never used before. Its links stand
-/// for the app's server's, on a domain kept for examples, so none leads anywhere.
+/// it is, what it's called, and the link it holds, which ends in a token the app's server issues, and a reset replaces
+/// with a new one. Its links stand for the app's server's, on a domain kept for examples, so none leads anywhere.
 struct InviteCode: Equatable {
     /// Whose code it is.
     enum Owner: Equatable {
@@ -27,25 +27,28 @@ struct InviteCode: Equatable {
 
     /// Whose code it is.
     let owner: Owner
-    /// How many times the link was reset: each reset makes the next link.
-    private var resets = 0
+    /// The link's last part, which names the code to the server: the token the server issued for it. A real token is
+    /// random and long, 128 bits or more, so nobody can guess one or work it out from another; it's never made from a
+    /// count, its owner or anything else a person could know. The sample's tokens stand for the server's: a fixed one
+    /// for each state, so the gallery draws the same code each time, and a new one from ``issueToken()`` at each reset.
+    private(set) var token: String
+    /// Whether the link was reset since the page opened, or before, as the state after a reset shows.
+    private(set) var wasReset = false
 
-    /// The code in `state`: the person's, reset once after a reset, or the first sample group's.
+    /// The code in `state`: the person's, the person's after a reset, or the first sample group's.
     init(_ state: ShareCodeState) {
         switch state {
         case .yourCode:
             owner = .person
+            token = "T4kQ9vLm2XcR7wZp1sNb8e"
         case .linkReset:
             owner = .person
-            resets = 1
+            token = "Hy6Jd3uF0aWq5gKt9rMo2v"
+            wasReset = true
         case .groupInvite:
             owner = .group(SampleChats.group("g201"))
+            token = "Bn1Ce7Ps4Vx8Lh2Gz5Yi0k"
         }
-    }
-
-    /// The link's last part, which names the code to the server: a different one for each owner and each reset.
-    var token: String {
-        Self.token(firstNumber + resets)
     }
 
     /// What the code is called, as the screen's title and the code's label: the person's own, or a group's.
@@ -75,15 +78,22 @@ struct InviteCode: Equatable {
         owner == .person
     }
 
-    /// Whether the link was reset since the page opened, or before, as the state after a reset shows.
-    var wasReset: Bool {
-        resets > 0
+    /// Replaces the link with one ending in `token`, a new one the server issued, where the person may reset it; the
+    /// old link and code stop working.
+    mutating func reset(to token: String) {
+        guard canReset else { return }
+        self.token = token
+        wasReset = true
     }
 
-    /// Replaces the link with one never used before, where the person may reset it; the old link and code stop working.
-    mutating func reset() {
-        guard canReset else { return }
-        resets += 1
+    /// A new token, standing in for the one the app's server issues at a reset: 128 random bits, in base 64 for links.
+    static func issueToken() -> String {
+        var generator = SystemRandomNumberGenerator()
+        let bytes = (0..<16).map { _ in UInt8.random(in: .min ... .max, using: &generator) }
+        return Data(bytes).base64EncodedString()
+            .replacing("+", with: "-")
+            .replacing("/", with: "_")
+            .replacing("=", with: "")
     }
 
     /// The link's path before the token: what the server does with it, for the owner.
@@ -92,23 +102,6 @@ struct InviteCode: Equatable {
         case .person: "add"
         case .group: "join"
         }
-    }
-
-    /// Where the owner's links are numbered from: the person's from zero, each group's from a block of its own, so no
-    /// two owners' links ever match.
-    private var firstNumber: Int {
-        switch owner {
-        case .person:
-            0
-        case .group(let group):
-            ((SampleChats.groups.firstIndex(of: group) ?? 0) + 1) << 32
-        }
-    }
-
-    /// A token made from `number`: a different one for every number, as multiplying by an odd number and adding is
-    /// one to one on 64 bits, written in letters and digits.
-    private static func token(_ number: Int) -> String {
-        String(UInt64(number) &* 2_654_435_761 &+ 3_141_592_653, radix: 36)
     }
 }
 
@@ -179,9 +172,9 @@ struct ShareCodePage: View {
     private static let resetMessage =
         "Your old link and code stop working. People who have them can't use them to reach you."
 
-    /// Makes a new link and code, and says the old ones no longer work.
+    /// Makes a new link and code, from a token the stand-in server issues, and says the old ones no longer work.
     private func resetLink() {
-        code.reset()
+        code.reset(to: InviteCode.issueToken())
         showsResetNotice = true
     }
 }

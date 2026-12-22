@@ -17,7 +17,7 @@ struct PageShellTests {
         #expect(PageNames.words(name) == words)
     }
 
-    @Test("Each page is listed once, in its folder, by its name in words")
+    @Test("Each page is listed once, by its name in words")
     func pages() {
         #expect(PageSample.allCases.map(\.title) == [
             "Product grid", "Product detail", "Cart", "Checkout", "Outcome",
@@ -29,16 +29,22 @@ struct PageShellTests {
             "History", "Returns", "Product search", "Landing", "Home",
             "Wishlist", "Updates", "Deals", "Store"
         ])
-        #expect(PageSample.allCases.map(\.folder) == [
-            .lists, .details, .lists, .flows, .flows, .details, .media, .lists, .forms, .lists,
-            .conversation, .lists, .calls, .lists, .details,
-            .forms, .flows, .flows, .lists, .security,
-            .sharing, .details, .lists, .lists, .flows,
-            .conversation, .conversation, .media, .media, .places,
-            .lists, .flows, .lists, .lists, .lists,
-            .lists, .lists, .lists, .frame
-        ])
         #expect(ProductGridState.results.title == "Results")
+    }
+
+    /// The folders were checked against a copy of `folder`'s own list, so a page filed in the wrong folder passed.
+    @Test("Each page is listed under the folder its source sits in", arguments: PageSample.allCases)
+    func folder(sample: PageSample) throws {
+        let pages = try KitSources.files(withExtension: "swift", in: KitSources.root.appending(path: "Pages"))
+        let page = "\(sample.rawValue.prefix(1).uppercased())\(sample.rawValue.dropFirst())Page"
+        let declaring = pages.filter { file in
+            file.text.matches(of: /^struct (\w+): View/.anchorsMatchLineEndings()).contains { $0.output.1 == page }
+        }
+        #expect(declaring.count == 1, "one file declares \(page)")
+        let file = try #require(declaring.first)
+        let folder = sample.folder.rawValue
+        let expected = "\(folder.prefix(1).uppercased())\(folder.dropFirst())"
+        #expect(file.path.split(separator: "/").dropLast().last.map(String.init) == expected)
     }
 
     @Test("By default the page is drawn in the glass family, light, left to right, with nothing forced on")

@@ -16,10 +16,15 @@ enum MatchListState: PageState {
 /// The person's matches as the page shows them at a moment: the new ones, which nobody has written to yet, each
 /// expiring as ``SampleMatch`` says unless someone writes; and the conversations, the newest first. The page draws the
 /// list at each moment of its ``schedule``, with ``at(_:)``. Opening a match marks it seen, and its conversation read.
+/// Each match's conversation is the list's: the page it opens changes it through ``subscript(chat:)``, so a new match
+/// written to becomes a conversation, and every conversation opens again as the person left it.
 struct MatchList: Equatable {
     /// The moment the list is looked at.
     var now: Date
-    private var matches: [SampleMatch]
+    /// Each match with its conversation, as its page last left it.
+    private var chats: [MatchChat]
+    /// The first item of each match's conversation the person hasn't read, by the match's identifier.
+    private var firstUnread: [String: String]
     private var loadPhase: ContentPhase
     private var seen: Set<String> = []
 
@@ -27,11 +32,15 @@ struct MatchList: Equatable {
     init(_ state: MatchListState, now: Date) {
         self.now = now
         let everyone = SamplePeople.matches(at: now)
-        matches = switch state {
+        let matches: [SampleMatch] = switch state {
         case .newMatches, .loading, .failed: everyone
         case .expiring: everyone + [SamplePeople.expiringMatch(at: now)]
         case .conversations: everyone.filter { !$0.messages.isEmpty }
         case .empty: []
+        }
+        chats = matches.map(MatchChat.init(match:))
+        firstUnread = matches.reduce(into: [:]) { unread, match in
+            unread[match.id] = match.firstUnread
         }
         loadPhase = switch state {
         case .loading: .loading
@@ -49,7 +58,7 @@ struct MatchList: Equatable {
 
     /// When the page draws the list again: as it shows, then as each new match expires, the moment it leaves.
     var schedule: MomentsSchedule {
-        MomentsSchedule(moments: matches.filter { $0.messages.isEmpty }.map(\.expiry))
+        MomentsSchedule(moments: chats.compactMap(\.expiry))
     }
 
     /// What the list shows: empty once loaded with no new match and no conversation.
@@ -59,17 +68,19 @@ struct MatchList: Equatable {
 
     /// The matches nobody has written to yet whose day hasn't run out, the soonest to expire first.
     var newMatches: [SampleMatch] {
-        matches
-            .filter { $0.messages.isEmpty && shows($0) }
+        chats
+            .filter { $0.isWaiting && shows($0) }
+            .map(\.match)
             .sorted { $0.expiry < $1.expiry }
     }
 
-    /// The conversations with matches, the one written to last first.
-    var conversations: [SampleChat] {
-        matches
-            .filter { !$0.messages.isEmpty }
-            .map(\.chat)
-            .sorted { ($0.messages.last?.date ?? .distantPast) > ($1.messages.last?.date ?? .distantPast) }
+    /// The conversations with matches, the one written to last first, each unread from where the person stopped
+    /// reading.
+    var conversations: [ListedChat] {
+        chats
+            .filter { !$0.isWaiting }
+            .map { ListedChat($0.thread, firstUnread: firstUnread[$0.match.id]) }
+            .sorted { $0.isNewer(than: $1) }
     }
 
     /// Whether the person hasn't opened `match` yet.
@@ -79,19 +90,28 @@ struct MatchList: Equatable {
 
     /// Marks the match `id` seen, as opening its profile does.
     mutating func see(_ id: String) {
-        guard matches.contains(where: { $0.id == id }) else { return }
+        guard chats.contains(where: { $0.match.id == id }) else { return }
         seen.insert(id)
     }
 
-    /// The match `id` as it stood, to open its conversation where the person stopped reading, empty for a new one;
-    /// marked seen, and its conversation read, as it opens. Nil where the list doesn't show it at ``now``: none by
-    /// that identifier, or a new match whose day has run out.
-    mutating func open(_ id: String) -> SampleMatch? {
-        guard let index = matches.firstIndex(where: { $0.id == id }), shows(matches[index]) else { return nil }
-        let match = matches[index]
+    /// Opens the conversation with the match `id` where the person stopped reading, empty for a new one, with
+    /// everything else as they left it: the match marked seen, and its conversation read. False where the list doesn't
+    /// show it at ``now``: none by that identifier, or a new match whose day has run out.
+    mutating func open(_ id: String) -> Bool {
+        guard let index = chats.firstIndex(where: { $0.match.id == id }), shows(chats[index]) else { return false }
         seen.insert(id)
-        matches[index].firstUnread = nil
-        return match
+        chats[index].thread.reopen(unreadFrom: firstUnread.removeValue(forKey: id))
+        return true
+    }
+
+    /// The conversation with the match `id` as its page changes it, through a binding, so its row and its next opening
+    /// show what was done in it; nil where the list holds no such match.
+    subscript(chat id: String) -> MatchChat? {
+        get { chats.first { $0.match.id == id } }
+        set {
+            guard let newValue, let index = chats.firstIndex(where: { $0.match.id == id }) else { return }
+            chats[index] = newValue
+        }
     }
 
     /// Loads the list again after a failure.
@@ -99,9 +119,9 @@ struct MatchList: Equatable {
         loadPhase = .loaded
     }
 
-    /// Whether the list shows `match` at ``now``: a conversation always, a new match until its day runs out.
-    private func shows(_ match: SampleMatch) -> Bool {
-        !match.messages.isEmpty || match.expiry > now
+    /// Whether the list shows `chat` at ``now``: a conversation always, a new match until its day runs out.
+    private func shows(_ chat: MatchChat) -> Bool {
+        chat.expiry.map { $0 > now } ?? true
     }
 }
 
@@ -113,10 +133,12 @@ struct MatchList: Equatable {
 /// It fills the list template, drawn at each moment of the list's ``MomentsSchedule``, with a ``SectionHeader`` and
 /// the matches' cards in the header: each an ``Avatar`` with a progress ``AvatarRing``, the name and a
 /// ``CountdownText``; ``ThreadRow``s for the conversations; and ``EmptyState``s for none and for a failure. The grid of
-/// new matches is a ``GridTemplate`` of ``ProfileTile``s.
+/// new matches is a ``GridTemplate`` of ``ProfileTile``s. A conversation opens as a ``MatchChatScreen`` over the
+/// list's own.
 struct MatchListPage: View {
     @State private var list: MatchList
-    @State private var opened: Opened<SampleMatch>?
+    /// The identifier of the match whose conversation is open over the list; nil while none is.
+    @State private var opened: String?
     @State private var showsAll = false
 
     /// The matches in `state`, made at `now`, the real moment by default, from which the page's timeline draws them
@@ -133,7 +155,7 @@ struct MatchListPage: View {
                 if !shown.conversations.isEmpty {
                     Section {
                         ForEach(shown.conversations) { chat in
-                            ThreadRow(ChatInbox.summary(of: chat)) {
+                            ThreadRow(chat.summary()) {
                                 open(chat.id, at: context.date)
                             }
                         }
@@ -171,8 +193,10 @@ struct MatchListPage: View {
             }
         }
         .navigationTitle(Text(verbatim: "Matches"))
-        .navigationDestination(item: $opened) { opened in
-            MatchChatPage(match: opened.value)
+        .navigationDestination(item: $opened) { id in
+            if let chat = Binding($list[chat: id]) {
+                MatchChatScreen(chat: chat)
+            }
         }
         .navigationDestination(isPresented: $showsAll) {
             NewMatchesGrid(list: $list)
@@ -182,7 +206,9 @@ struct MatchListPage: View {
     /// Opens the conversation with the match `id`, as the list stands at `date`, the moment drawn.
     private func open(_ id: String, at date: Date) {
         list.now = date
-        opened = list.open(id).map(Opened.init)
+        if list.open(id) {
+            opened = id
+        }
     }
 }
 

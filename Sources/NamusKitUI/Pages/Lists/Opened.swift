@@ -1,6 +1,5 @@
-/// Something a page opened on a page of its own, such as a conversation from the inbox or a search, or a match, as it
-/// was when the person opened it. It opens once for its identity, as a navigation destination needs, however the
-/// value changes while it's open.
+/// Something a page opened over itself, such as a saved list to share, as it was when the person opened it. It opens
+/// once for its identity, as a presentation needs, however the value changes while it's open.
 struct Opened<Value: Identifiable>: Identifiable, Hashable where Value.ID: Hashable {
     /// What was opened.
     let value: Value

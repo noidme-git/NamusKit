@@ -77,7 +77,8 @@ enum SampleChatSubject: Sendable, Equatable {
 }
 
 /// One of the made-up conversations: who it's with, its items oldest first, and how the person using the app keeps
-/// it. The inbox's rows, the conversation page and the info page all read it, so they agree.
+/// it. The inbox and the search start from it, each keeping the conversation from then on as a ``ListedChat``, and the
+/// info page reads it, so they agree.
 struct SampleChat: Sendable, Equatable, Identifiable {
     /// Who it's with.
     let subject: SampleChatSubject
@@ -104,23 +105,19 @@ struct SampleChat: Sendable, Equatable, Identifiable {
         subject.id
     }
 
-    /// The items the person using the app hasn't read: those from others from the first unread on.
-    var unreadCount: Int {
-        Self.unreadCount(of: messages, from: firstUnread)
+    /// How many of `messages` the person using the app hasn't read: those from others from `firstUnread` on. The one
+    /// count a list's row and the conversation's unread line both show.
+    static func unreadCount(of messages: [SampleMessage], from firstUnread: String?) -> Int {
+        unread(in: messages, from: firstUnread).filter { !$0.isMine }.count
     }
 
-    /// Whether an unread item answers one of the person's own, as a mention does.
-    var mentionsYou: Bool {
-        Self.unread(in: messages, from: firstUnread).contains { message in
+    /// Whether an item of `messages` the person using the app hasn't read, from `firstUnread` on, answers one of their
+    /// own, as a mention does.
+    static func mentionsYou(in messages: [SampleMessage], from firstUnread: String?) -> Bool {
+        unread(in: messages, from: firstUnread).contains { message in
             guard let quoted = message.replyTo else { return false }
             return messages.first { $0.id == quoted }?.isMine == true
         }
-    }
-
-    /// How many of `messages` the person using the app hasn't read: those from others from `firstUnread` on. The one
-    /// count the inbox's row and the conversation's unread line both show.
-    static func unreadCount(of messages: [SampleMessage], from firstUnread: String?) -> Int {
-        unread(in: messages, from: firstUnread).filter { !$0.isMine }.count
     }
 
     /// The items of `messages` from `firstUnread` on; none where it's nil or not among them.

@@ -196,7 +196,7 @@ struct AccessibilityCoverageTests {
         case .iconButtonBadgeOverflow:
             .control(name: cart(badge: 250).accessibility, target: ButtonChromeLook.labelAccessibility)
         case .listRow, .listRowPlain:
-            .element(ListRow<EmptyView, EmptyView>.accessibility)
+            .element(ListRow<EmptyView, Text, EmptyView>.accessibility)
         case .banner, .bannerPlain:
             .element(Banner<EmptyView>.accessibility)
         case .emptyState:

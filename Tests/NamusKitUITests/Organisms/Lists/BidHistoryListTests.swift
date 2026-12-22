@@ -67,7 +67,7 @@ struct BidHistoryListTests {
     @Test("Each bid is one row: who bid, then how much and when, read together as a list's row reads")
     func oneElementEach() {
         let combined = ViewAccessibility(element: .combined)
-        #expect(ListRow<EmptyView, EmptyView>.accessibility == combined)
+        #expect(ListRow<EmptyView, Text, EmptyView>.accessibility == combined)
         let values = AppliedAccessibilityReading.values(in: Self.list())
         #expect(values.count { $0 == combined } == 2 * Self.bids.count, "a row, and its amount within it, for each bid")
     }

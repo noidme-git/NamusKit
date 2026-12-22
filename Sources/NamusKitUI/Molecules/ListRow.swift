@@ -10,6 +10,7 @@ import SwiftUI
 ///     Badge(count: contact.unread)
 /// }
 /// ListRow("Version", trailing: { Text(appVersion) })
+/// ListRow(Text(person.name), subtitle: TimestampText(person.lastPosted))  // a time under the name that stays current
 /// ```
 ///
 /// The row is at least ``HitArea/minimumSize`` tall, taller at a comfortable density, with the theme's spacing, and
@@ -36,16 +37,84 @@ import SwiftUI
 /// one button in it: VoiceOver reads the row as one element, so give a row's other actions a context menu or swipe
 /// actions.
 ///
-/// - Made of: the title and subtitle in text roles, with the caller's leading and trailing content, such as an
-///   ``Avatar`` and a ``Badge``.
+/// - Made of: the title and subtitle in text roles, the subtitle a `Text` or the caller's view, such as a
+///   ``TimestampText``, with the caller's leading and trailing content, such as an ``Avatar`` and a ``Badge``.
 /// - Used by: ``BidHistoryList``, ``PaymentMethodRow``, ``PeoplePicker``, ``VerificationList``, and an app's lists and
 ///   settings.
-public struct ListRow<Leading: View, Trailing: View>: View {
+public struct ListRow<Leading: View, Subtitle: View, Trailing: View>: View {
     private let title: Text
-    private let subtitle: Text?
+    private let subtitle: Subtitle?
     private let leading: Leading
     private let trailing: Trailing
 
+    /// Creates a row with a view under its title where a `Text` won't do, such as a ``TimestampText``, which keeps a
+    /// time current.
+    ///
+    /// - Parameters:
+    ///   - title: What the row is. A `Text` that sets its own font or colour keeps it.
+    ///   - subtitle: A detail under the title, drawn in the secondary text role.
+    ///   - leading: An avatar or icon before the title. None by default.
+    ///   - trailing: A time, badge or value after the title. None by default.
+    public init(
+        _ title: Text,
+        subtitle: Subtitle,
+        @ViewBuilder leading: () -> Leading = { EmptyView() },
+        @ViewBuilder trailing: () -> Trailing = { EmptyView() }
+    ) {
+        self.init(title: title, subtitle: subtitle, leading: leading(), trailing: trailing())
+    }
+
+    /// The row every initialiser makes: `title`, `subtitle` under it where there's one, and the leading and trailing
+    /// content.
+    private init(title: Text, subtitle: Subtitle?, leading: Leading, trailing: Trailing) {
+        self.title = title
+        self.subtitle = subtitle
+        self.leading = leading
+        self.trailing = trailing
+    }
+
+    @Environment(\.resolvedTheme) private var theme
+
+    /// The row.
+    public var body: some View {
+        let spacing = theme.spacing
+        let layout = theme.sideBySideLayout(spacing: spacing.medium, stackedSpacing: spacing.xSmall)
+        HStack(spacing: spacing.medium) {
+            leading
+                .environment(\.avatarsNamedAround, true)
+                .viewAccessibility(Self.leadingAccessibility)
+            layout {
+                VStack(alignment: .leading, spacing: spacing.xxSmall) {
+                    title
+                        .textRole(.body)
+                    if let subtitle {
+                        subtitle
+                            .textRole(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                trailing
+            }
+        }
+        .textMarkRoom(.vertical)
+        .frame(minHeight: theme.density.minimumRowHeight)
+        .viewAccessibility(Self.accessibility)
+    }
+
+    /// What VoiceOver hears of a row: one element, its leading content where it says something the title doesn't,
+    /// then its title, subtitle and trailing content in turn.
+    nonisolated static var accessibility: ViewAccessibility {
+        ViewAccessibility(element: .combined)
+    }
+
+    /// What VoiceOver hears of the leading content: what it says, asked for after the row's words, which name the row,
+    /// by a lower sort priority within the row's one element.
+    nonisolated static var leadingAccessibility: ViewAccessibility {
+        ViewAccessibility(sortPriority: -1)
+    }
+}
+
+extension ListRow where Subtitle == Text {
     /// Creates a row titled by a localized string from the app's main bundle.
     public init(
         _ titleKey: LocalizedStringKey,
@@ -91,49 +160,6 @@ public struct ListRow<Leading: View, Trailing: View>: View {
         @ViewBuilder leading: () -> Leading = { EmptyView() },
         @ViewBuilder trailing: () -> Trailing = { EmptyView() }
     ) {
-        self.title = title
-        self.subtitle = subtitle
-        self.leading = leading()
-        self.trailing = trailing()
-    }
-
-    @Environment(\.resolvedTheme) private var theme
-
-    /// The row.
-    public var body: some View {
-        let spacing = theme.spacing
-        let layout = theme.sideBySideLayout(spacing: spacing.medium, stackedSpacing: spacing.xSmall)
-        HStack(spacing: spacing.medium) {
-            leading
-                .environment(\.avatarsNamedAround, true)
-                .viewAccessibility(Self.leadingAccessibility)
-            layout {
-                VStack(alignment: .leading, spacing: spacing.xxSmall) {
-                    title
-                        .textRole(.body)
-                    if let subtitle {
-                        subtitle
-                            .textRole(.secondary)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                trailing
-            }
-        }
-        .textMarkRoom(.vertical)
-        .frame(minHeight: theme.density.minimumRowHeight)
-        .viewAccessibility(Self.accessibility)
-    }
-
-    /// What VoiceOver hears of a row: one element, its leading content where it says something the title doesn't,
-    /// then its title, subtitle and trailing content in turn.
-    nonisolated static var accessibility: ViewAccessibility {
-        ViewAccessibility(element: .combined)
-    }
-
-    /// What VoiceOver hears of the leading content: what it says, asked for after the row's words, which name the row,
-    /// by a lower sort priority within the row's one element.
-    nonisolated static var leadingAccessibility: ViewAccessibility {
-        ViewAccessibility(sortPriority: -1)
+        self.init(title: title, subtitle: subtitle, leading: leading(), trailing: trailing())
     }
 }
