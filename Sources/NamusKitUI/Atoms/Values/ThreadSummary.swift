@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What a row in a list of conversations shows: who it's with, what was checked about them and their status, the last
-/// item, how many are unread, and whether the person is around.
+/// What a row in a list of conversations shows: who it's with, what was checked about them and their status, what
+/// it's about where it's about something, the last item, how many are unread, and whether the person is around.
 ///
 /// The app makes one for each conversation, and makes a new one when anything in it changes, presence and
 /// composing included: each row takes its own plain value, so one person typing redraws one row, not the list. With
@@ -56,6 +56,40 @@ public struct ThreadSummary: Sendable, Equatable, Identifiable {
         }
     }
 
+    /// What a conversation is about, where it's about something and not only with someone: a listing, a booking, an
+    /// order or a job, in the app's words. Its row shows the subject's photo with the other person's avatar on its
+    /// corner, and its title and price on a line under the name. The app keeps what the subject is and which
+    /// conversations are about it; the row only shows it. Give its photo no `accessibilityLabel` unless the photo says
+    /// more than the title, which VoiceOver reads already.
+    ///
+    /// ```swift
+    /// ThreadSummary.Subject(
+    ///     Text(verbatim: listing.title),
+    ///     image: ImageReference(id: listing.photoID),
+    ///     price: listing.pricing
+    /// )
+    /// ```
+    public struct Subject: Sendable, Equatable {
+        /// What the conversation is about, in the app's words.
+        public var title: Text
+        /// Its photo, loaded by the app's image loader; nil shows the person's avatar alone.
+        public var image: ImageReference?
+        /// What it costs, shown after the title, which is cut short first; nil for none.
+        public var price: Pricing?
+
+        /// Creates what a conversation is about.
+        ///
+        /// - Parameters:
+        ///   - title: What the conversation is about, in the app's words.
+        ///   - image: Its photo; none by default, which shows the person's avatar alone.
+        ///   - price: What it costs: one price, a range or a price per period; none by default.
+        public init(_ title: Text, image: ImageReference? = nil, price: Pricing? = nil) {
+            self.title = title
+            self.image = image
+            self.price = price
+        }
+    }
+
     /// The conversation's identifier. The kit's logs write it only redacted.
     public var id: String
     /// The conversation's name: the other person's, or the group's. A `String`, not a `Text`, since the kit makes
@@ -72,6 +106,8 @@ public struct ThreadSummary: Sendable, Equatable, Identifiable {
     public var verifications: [VerificationKind]
     /// One status the app shows after the name and its checks, such as "Top rated"; nil, the default, for none.
     public var highlight: Highlight?
+    /// What the conversation is about, where it's about something; nil, the default, for one only with someone.
+    public var subject: Subject?
     /// The last item in the conversation; nil while there's none.
     public var lastItem: LastItem?
     /// Words the person started writing and hasn't sent, shown in place of the last item; nil for none.
@@ -101,6 +137,7 @@ public struct ThreadSummary: Sendable, Equatable, Identifiable {
     ///   - verifications: What the app says was checked about the other person, each shown once after the name;
     ///     none by default.
     ///   - highlight: One status shown after the name and its checks, such as "Top rated"; none by default.
+    ///   - subject: What the conversation is about, such as a listing; none by default.
     ///   - lastItem: The last item in the conversation; none by default.
     ///   - draft: Words the person started writing; none by default.
     ///   - unreadCount: How many items the person hasn't read; none by default.
@@ -117,6 +154,7 @@ public struct ThreadSummary: Sendable, Equatable, Identifiable {
         isGroup: Bool = false,
         verifications: [VerificationKind] = [],
         highlight: Highlight? = nil,
+        subject: Subject? = nil,
         lastItem: LastItem? = nil,
         draft: Text? = nil,
         unreadCount: Int = 0,
@@ -133,6 +171,7 @@ public struct ThreadSummary: Sendable, Equatable, Identifiable {
         self.isGroup = isGroup
         self.verifications = verifications
         self.highlight = highlight
+        self.subject = subject
         self.lastItem = lastItem
         self.draft = draft
         self.unreadCount = unreadCount

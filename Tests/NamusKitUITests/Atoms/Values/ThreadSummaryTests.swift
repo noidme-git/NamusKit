@@ -54,6 +54,29 @@ struct ThreadSummaryTests {
         #expect(thread.presence == .hidden)
         #expect(thread.verifications.isEmpty, "the kit claims no check itself")
         #expect(thread.highlight == nil)
+        #expect(thread.subject == nil, "a conversation is with someone, and about nothing, unless the app says")
+    }
+
+    @Test("A subject keeps its title, photo and price; without them it has none, and it tells summaries apart")
+    func subject() throws {
+        let photo = ImageReference(id: "bike")
+        let rent = Pricing(amount: 15_000, currencyCode: "INR", period: .month)
+        let subject = ThreadSummary.Subject(Text(verbatim: "Road bike, 21 gears"), image: photo, price: rent)
+        #expect(subject.title == Text(verbatim: "Road bike, 21 gears"))
+        #expect(subject.image == photo)
+        #expect(subject.price == rent)
+        let bare = ThreadSummary.Subject(Text(verbatim: "Road bike"))
+        #expect(bare.image == nil && bare.price == nil)
+        let range = try #require(Pricing(
+            price: Price(amount: 800, currencyCode: "INR"),
+            highestPrice: Price(amount: 500, currencyCode: "INR")
+        ))
+        let ranged = ThreadSummary.Subject(Text(verbatim: "Repair"), price: range)
+        #expect(ranged.price?.price == Price(amount: 500, currencyCode: "INR"), "a range keeps its lowest first")
+        let about = ThreadSummary(id: "thread", title: "A", subject: subject)
+        #expect(about.subject == subject)
+        #expect(about != ThreadSummary(id: "thread", title: "A", subject: bare))
+        #expect(about != ThreadSummary(id: "thread", title: "A"))
     }
 
     @Test("What was checked about the other person and their status are the app's, kept as given")

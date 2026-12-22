@@ -2,13 +2,16 @@ import NamusKitCore
 import SwiftUI
 
 /// One conversation in a list of them, such as a chat, a match, a seller's thread or a request: the other person's or
-/// the group's picture, its name and when the last item came, and under them the last item, a draft, or what the
-/// other person is composing, with the conversation's marks.
+/// the group's picture, its name and when the last item came, what it's about where it's about something, and under
+/// them the last item, a draft, or what the other person is composing, with the conversation's marks.
 ///
 /// The row draws the app's ``ThreadSummary``. The picture loads through the app's image loader, as an avatar's
 /// `photo(_:)` does, with initials until it arrives, and a dot while the other person is online. After the name come
 /// the marks the app gives: what was checked about the other person, each kind once, and one status, such as "Top
-/// rated", whose words, then its symbol, give way on a narrow line before the name is cut short. The last item shows
+/// rated", whose words, then its symbol, give way on a narrow line before the name is cut short. A conversation about
+/// a subject, such as a listing, a booking or an order, shows the subject's photo in the picture's square, with the
+/// avatar smaller on its corner, cut out of it, and the subject's title and price on a line under the name, where the
+/// title is cut short before the price; the preview under it then takes one line. The last item shows
 /// its delivery mark where the person sent it, who wrote it where the app names them, and its words, or the symbol
 /// and word for what it is, such as "Photo"; a draft shows as "Draft: …", and "typing…" or "recording audio…" shows
 /// in place of either while the other person composes. A muted conversation shows a crossed-out bell and its count in
@@ -18,8 +21,9 @@ import SwiftUI
 /// A tap opens the conversation. The actions the app offers, ``ThreadAction``s, show where they apply to it as it is:
 /// in a list, reading and pinning behind the leading edge and archiving, muting and deleting behind the trailing one,
 /// a full swipe running the first of each, though never Delete; every one in its menu, which shows the app's `peek`
-/// of the conversation where it gives one; and among VoiceOver's actions. The row runs Delete as soon as it's
-/// chosen, so the app asks first or offers to undo it, in its `perform`.
+/// of the conversation where it gives one; and among VoiceOver's actions. The app's own `menuItems`, such as
+/// "Report", follow the row's actions in its menu and among VoiceOver's actions, never on a swipe. The row runs
+/// Delete as soon as it's chosen, so the app asks first or offers to undo it, in its `perform`.
 ///
 /// ```swift
 /// ThreadRow(thread, actions: Set(ThreadAction.allCases)) {
@@ -32,34 +36,42 @@ import SwiftUI
 /// ```
 ///
 /// - States: unread, with a count or marked; muted; pinned; a mention; composing; a draft; a group, its last item's
-///   author named; a last item the person sent, with its delivery mark; checks and a status after the name; empty.
-/// - Interactions: a tap opens it; a swipe in a list, the menu, or VoiceOver's actions run the app's actions.
+///   author named; a last item the person sent, with its delivery mark; checks and a status after the name; about a
+///   subject, with or without its photo and price; empty.
+/// - Interactions: a tap opens it; a swipe in a list, the menu, or VoiceOver's actions run the app's actions; the
+///   app's items in its menu and among VoiceOver's actions.
 ///
 /// VoiceOver reads the row as one button: how many are unread first, then the name and the marks after it, such as
-/// "Asha Rao, Phone verified, Top rated", whichever of them show, the time in words, the last item, with what kind it
-/// is and its delivery mark after its words, such as "You: Photo, At the beach, Read", its marks by name, "Muted",
-/// "Pinned", "Mentions you", and "Online" last, with its actions by name; Voice Control answers to the conversation's
-/// name. The row shows the theme's focus ring under a keyboard, takes taps across its whole width, at least the
-/// theme's row height tall, and every part starts at the leading edge, so it mirrors in right-to-left languages; at
-/// accessibility text sizes the marks after the name move under it, the time under them, and the conversation's
-/// marks under the last item. Its spacing and its picture's size come from ``ThreadRowTokens``.
+/// "Asha Rao, Phone verified, Top rated", whichever of them show, and the subject's title and price, the time in words,
+/// the last item, with what kind it is and its delivery mark after its words, such as "You: Photo, At the beach, Read",
+/// its marks by name, "Muted", "Pinned", "Mentions you", and "Online" last, with its actions by name, and "Try Again"
+/// where the subject's photo failed to load; Voice Control answers to the conversation's name. The row shows the
+/// theme's focus ring under a keyboard, takes taps across its whole width, at least the theme's row height tall, and
+/// every part starts at the leading edge, so it mirrors in right-to-left languages; at accessibility text sizes the
+/// marks after the name move under it, the time under them, and the conversation's marks under the last item. Its
+/// spacing and its picture's size come from ``ThreadRowTokens``.
 ///
 /// It writes to the log under "ui.thread-row", at info: a person opening it, with its identifier redacted, an action
-/// chosen by a swipe or by name, with its kind and which, and one chosen from the menu, with its kind. Never its
-/// name, its words, or who it's with. Its picture writes its own loads, under "ui.loaded-image".
+/// chosen by a swipe or by name, with its kind and which, one chosen from the menu, with its kind, and each of the
+/// app's menu items chosen, as `menuItemChosen` with its place in the menu, never its words. Never its
+/// name, its words, who it's with or what it's about. Its picture and its subject's photo write their own loads and
+/// retries, under "ui.loaded-image".
 ///
-/// While its list selects rows, give it `selectableRow(isSelecting:isSelected:)` and no actions, so a tap ticks it.
+/// While its list selects rows, give it `selectableRow(isSelecting:isSelected:)` and no actions and no menu items, so
+/// a tap ticks it.
 /// Don't use it for an entry in a list of what happened: that's a ``NotificationRow``; or for a call: that's a
 /// ``CallRow``.
 ///
 /// - Made of: an ``Avatar`` with its `photo(_:)` and `presence(_:)`; the name in a text role, ``VerificationBadge``s
 ///   and a highlight after the name, and a ``TimestampText``; a ``DeliveryMark``, an ``Icon`` for the kind of content
 ///   and a ``DurationText``; ``Icon``s for its marks, a ``Badge`` for the count and the mention, and an
-///   ``IndicatorDot``, with a ``TextMarkRoom``, as one button in the kit's mark style.
+///   ``IndicatorDot``, with a ``TextMarkRoom``, as one button in the kit's mark style; for a subject, a
+///   ``LoadedImage`` for its photo, with the avatar in a cut-out, its title in a text role and a ``PriceText``.
 /// - Used by: an app's lists of conversations, matches, sellers' threads and requests.
 public struct ThreadRow<Peek: View>: View {
     private let thread: ThreadSummary
     private let actions: Set<ThreadAction>
+    private let menuItems: [MenuAction]
     private let onOpen: () -> Void
     private let perform: (ThreadAction) -> Void
     private let peek: Peek
@@ -71,6 +83,8 @@ public struct ThreadRow<Peek: View>: View {
     ///   - thread: What the row shows.
     ///   - actions: What a person may do to the conversation from its row. Each shows where it applies to the
     ///     conversation as it is.
+    ///   - menuItems: The app's own items, such as "Report", shown in the menu after the row's actions, in order, and
+    ///     offered among VoiceOver's actions; none by default. Their identifiers are unique among them.
     ///   - onOpen: What a tap does: open the conversation.
     ///   - perform: What each action does, with the action the person chose. Delete runs as soon as it's chosen, so
     ///     the app asks first or offers to undo it.
@@ -78,12 +92,14 @@ public struct ThreadRow<Peek: View>: View {
     public init(
         _ thread: ThreadSummary,
         actions: Set<ThreadAction>,
+        menuItems: [MenuAction] = [],
         onOpen: @escaping () -> Void,
         perform: @escaping (ThreadAction) -> Void,
         @ViewBuilder peek: () -> Peek
     ) {
         self.thread = thread
         self.actions = actions
+        self.menuItems = menuItems
         self.onOpen = onOpen
         self.perform = perform
         self.peek = peek()
@@ -91,7 +107,12 @@ public struct ThreadRow<Peek: View>: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
+    @Environment(\.imageLoader) private var loader
     @EnvironmentLog private var log
+    /// Where the subject photo's load is, as the photo reports it.
+    @State private var subjectPhotoStage = LoadedImageStage.loading
+    /// The times VoiceOver's "Try Again" asked to load the subject's photo again.
+    @State private var retries = 0
 
     /// The row. Its menu is always attached, empty while no action applies, which shows no menu, so the row keeps its
     /// identity, and its picture its photo, as its actions come and go with its state.
@@ -99,16 +120,23 @@ public struct ThreadRow<Peek: View>: View {
         let metrics = ThreadRowMetrics(theme.components.threadRow, in: theme)
         let events = ThreadRowEvents(log: log)
         let placement = ThreadRowLook.placement(actions, for: thread)
+        let photo = thread.subject?.image.map {
+            LoadedImageReading(subjectPhotoStage, of: $0, hasLoader: loader != nil)
+        }
+        let accessibility = ThreadRowLook.accessibility(
+            title: thread.title,
+            actions: placement.menu,
+            photo: photo,
+            menuItems: menuItems
+        )
         let row = Button {
             ThreadRowLook.open(thread.id, events: events, onOpen: onOpen)
         } label: {
             content(metrics: metrics)
         }
         .buttonStyle(MarkButtonStyle(focusShape: theme.corners.control))
-        .viewAccessibility(
-            ThreadRowLook.accessibility(title: thread.title, actions: placement.menu)
-        ) { (action: ThreadAction) in
-            ThreadRowLook.perform(action, from: .action, events: events, perform: perform)
+        .viewAccessibility(accessibility) { (choice: ThreadRowLook.Choice) in
+            run(choice, events: events)
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             ForEach(placement.leading, id: \.self) { action in
@@ -133,10 +161,28 @@ public struct ThreadRow<Peek: View>: View {
         }
     }
 
-    /// The menu's buttons, one for each action shown, in order.
+    /// Runs what VoiceOver chose: one of the app's actions, or loading the subject's photo again.
+    private func run(_ choice: ThreadRowLook.Choice, events: ThreadRowEvents) {
+        switch choice {
+        case .own(let action):
+            ThreadRowLook.perform(action, from: .action, events: events, perform: perform)
+        case .retry:
+            LoadedImageLook.retry(attempt: $retries, events: LoadedImageEvents(log: log))
+        case .menuItem(let id):
+            ThreadRowLook.run(menuItem: id, in: menuItems, events: events)
+        }
+    }
+
+    /// The menu's buttons, one for each action shown, in order, then the app's items, in its order.
+    @ViewBuilder
     private func menu(_ actions: [ThreadAction], events: ThreadRowEvents) -> some View {
         ForEach(actions, id: \.self) { action in
             button(action, from: .menu, events: events)
+        }
+        ForEach(menuItems) { item in
+            MenuActionButton(item: item) {
+                ThreadRowLook.run(menuItem: item.id, in: menuItems, events: events)
+            }
         }
     }
 
@@ -157,14 +203,10 @@ public struct ThreadRow<Peek: View>: View {
         }
     }
 
-    /// The picture, then the name and the time over the last item and the marks.
+    /// The picture, then the name and the time over the subject, and the last item and the marks.
     private func content(metrics: ThreadRowMetrics) -> some View {
         HStack(spacing: metrics.spacing) {
-            Avatar(thread.title, colorSeed: thread.colorSeed, size: metrics.avatarSize)
-                .photo(thread.image)
-                .presence(thread.avatarPresence)
-                .environment(\.avatarsNamedAround, true)
-                .viewAccessibility(ThreadRowLook.leadingAccessibility)
+            ThreadRowPicture(thread: thread, size: metrics.avatarSize, photoStage: $subjectPhotoStage, retries: retries)
             VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
                 line(spacing: metrics.spacing) {
                     name
@@ -173,10 +215,13 @@ public struct ThreadRow<Peek: View>: View {
                         time(date)
                     }
                 }
+                if let subject = thread.subject {
+                    subjectLine(subject, spacing: metrics.spacing)
+                }
                 line(spacing: metrics.spacing) {
-                    preview
+                    ThreadRowPreview(thread: thread)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    marks
+                    ThreadRowMarks(thread: thread)
                 }
             }
             .textMarkRoom(.vertical)
@@ -195,8 +240,27 @@ public struct ThreadRow<Peek: View>: View {
                 .textRole(.headline)
                 .lineLimit(theme.labelLineLimit)
                 .layoutPriority(1)
+                .viewAccessibility(ThreadRowLook.titleAccessibility)
             NameMarks(thread.verifications, highlight: thread.highlight)
+                .viewAccessibility(ThreadRowLook.titleAccessibility)
         }
+    }
+
+    /// What the conversation is about: its title, cut short before its price, which stays whole; the price under it at
+    /// accessibility text sizes, where the title wraps.
+    private func subjectLine(_ subject: ThreadSummary.Subject, spacing: CGFloat) -> some View {
+        line(spacing: spacing) {
+            subject.title
+                .textRole(.tag)
+                .lineLimit(theme.labelLineLimit)
+            if let price = subject.price {
+                PriceText(price)
+                    .fixedSize()
+                    .layoutPriority(1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .viewAccessibility(ThreadRowLook.subjectAccessibility)
     }
 
     /// One line of the row's words: side by side, or stacked at accessibility text sizes, as every such line is.
@@ -221,81 +285,11 @@ public struct ThreadRow<Peek: View>: View {
                 .textRole(.caption)
         }
     }
-
-    /// The second line: what the other person is composing, the draft, or the last item.
-    @ViewBuilder
-    private var preview: some View {
-        let lines = theme.stacksContent ? nil : 2
-        switch ThreadRowLook.preview(of: thread) {
-        case .composing(let kind):
-            Text(ThreadRowLook.composingWords(kind))
-                .foregroundStyle(theme.palette[.accent].text)
-                .textRole(.secondary)
-                .lineLimit(lines)
-        case .draft(let draft):
-            ThreadRowLook.draft(draft)
-                .textRole(.secondary)
-                .lineLimit(lines)
-        case .item(let item):
-            HStack(alignment: .firstTextBaseline, spacing: theme.spacing.xxSmall) {
-                if let status = item.status {
-                    DeliveryMark(status)
-                }
-                if let symbol = item.kind.systemImage {
-                    Icon(systemImage: symbol, coloring: .inherited)
-                }
-                words(of: item)
-                    .lineLimit(lines)
-                if item.excerpt == nil, let length = item.kind.length {
-                    DurationText(length)
-                }
-            }
-            .textRole(.secondary)
-            .viewAccessibility(ThreadRowLook.itemAccessibility(item))
-        case .nothing:
-            EmptyView()
-        }
-    }
-
-    /// The last item's words, or the word for what it is, after its author where the app names them.
-    private func words(of item: ThreadSummary.LastItem) -> Text {
-        let words = item.excerpt ?? item.kind.shownWords
-        guard let author = item.author else { return words }
-        return ThreadRowLook.authored(author, words)
-    }
-
-    /// The conversation's marks: muted, pinned, a mention, and the count, or a dot where the person marked it unread.
-    private var marks: some View {
-        HStack(spacing: theme.spacing.xxSmall) {
-            if thread.isMuted {
-                Icon(systemImage: "bell.slash.fill")
-                    .viewAccessibility(ThreadRowLook.mutedAccessibility)
-            }
-            if thread.isPinned {
-                Icon(systemImage: "pin.fill")
-                    .viewAccessibility(ThreadRowLook.pinnedAccessibility)
-            }
-            if thread.mentionsYou {
-                Badge(systemImage: "at")
-                    .viewAccessibility(ThreadRowLook.mentionAccessibility)
-            }
-            if let unread = ThreadRowLook.unreadAccessibility(thread) {
-                Group {
-                    if thread.shownUnreadCount > 0 {
-                        Badge(count: thread.shownUnreadCount)
-                            .badgeProminence(thread.isMuted ? .decreased : .standard)
-                    } else {
-                        IndicatorDot()
-                    }
-                }
-                .viewAccessibility(unread)
-            }
-        }
-    }
 }
 
 extension ThreadRow where Peek == EmptyView {
-    /// Creates a conversation's row that only opens it, with no actions, such as in a list that selects rows.
+    /// Creates a conversation's row that only opens it, with no actions and no menu items, such as in a list that
+    /// selects rows.
     ///
     /// - Parameters:
     ///   - thread: What the row shows.
@@ -310,17 +304,21 @@ extension ThreadRow where Peek == EmptyView {
     ///   - thread: What the row shows.
     ///   - actions: What a person may do to the conversation from its row. Each shows where it applies to the
     ///     conversation as it is.
+    ///   - menuItems: The app's own items, such as "Report", shown in the menu after the row's actions, in order, and
+    ///     offered among VoiceOver's actions; none by default. Their identifiers are unique among them.
     ///   - onOpen: What a tap does: open the conversation.
     ///   - perform: What each action does, with the action the person chose. Delete runs as soon as it's chosen, so
     ///     the app asks first or offers to undo it.
     public init(
         _ thread: ThreadSummary,
         actions: Set<ThreadAction>,
+        menuItems: [MenuAction] = [],
         onOpen: @escaping () -> Void,
         perform: @escaping (ThreadAction) -> Void
     ) {
         self.thread = thread
         self.actions = actions
+        self.menuItems = menuItems
         self.onOpen = onOpen
         self.perform = perform
         peek = EmptyView()
@@ -352,7 +350,21 @@ extension ThreadRow where Peek == EmptyView {
             isMuted: true,
             isPinned: true
         ),
-        ThreadSummary(id: "3", title: "Ravi Kumar", draft: Text(verbatim: "Call me back"), isMarkedUnread: true)
+        ThreadSummary(id: "3", title: "Ravi Kumar", draft: Text(verbatim: "Call me back"), isMarkedUnread: true),
+        ThreadSummary(
+            id: "4",
+            title: "Meera Iyer",
+            verifications: [.phone],
+            highlight: Highlight(Text(verbatim: "Top rated"), systemImage: "star.fill"),
+            subject: .init(
+                Text(verbatim: "Road bike, 21 gears"),
+                image: ImageReference(id: "bike"),
+                price: Pricing(amount: 12_500, currencyCode: "INR")
+            ),
+            lastItem: .init(excerpt: Text(verbatim: "Is it still available?"), date: now.addingTimeInterval(-60)),
+            unreadCount: 1,
+            presence: .online
+        )
     ]
     return ThemesPreview {
         VStack(spacing: 0) {
