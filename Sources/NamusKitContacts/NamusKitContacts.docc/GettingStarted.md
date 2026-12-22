@@ -49,7 +49,8 @@ let url = links.encode(invite)
 let code = try QRCode(url).image(moduleSize: 10)
 ```
 
-The invite rides after the `#`, which browsers never send to a server.
+The invite rides after the `#`, which browsers never send to a server. Scripts on the page an `https` link opens
+can still read it, so a web page at the links' address must load no script from anyone else.
 
 ## Open an invite and ask
 
