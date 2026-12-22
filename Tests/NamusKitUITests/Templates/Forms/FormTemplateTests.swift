@@ -5,7 +5,7 @@ import Testing
 
 /// The form template: Return moving from field to field, a save refused while fields have problems and run once
 /// otherwise, in a task of its own, from start to end, its outcome written, leaving with unsaved changes asked first,
-/// and the summary's lines and words.
+/// and its words; the summary of what to fix is TemplateProblemsTests'.
 @MainActor
 struct FormTemplateTests {
     @Test("Return moves to the next field people type in, and from the last ends typing")
@@ -27,7 +27,7 @@ struct FormTemplateTests {
         let saves = HeldValue(0)
         let start = FormTemplateLook.save(state.binding, problemCount: 2, events: events, save: { saves.value += 1 })
         #expect(start == .refused)
-        #expect(state.value == FormSaveState(triedToSave: true, refusals: 1))
+        #expect(state.value == FormSaveState(tries: TemplateProblemTries(hasTried: true, refusals: 1)))
         #expect(saves.value == 0)
         #expect(sink.entries.map(LogCoverageTests.Written.init) == [
             LogCoverageTests.Written(.info, "saveTapped"),
@@ -42,7 +42,7 @@ struct FormTemplateTests {
         let state = HeldValue(FormSaveState())
         FormTemplateLook.save(state.binding, problemCount: 2, events: events, save: {})
         FormTemplateLook.save(state.binding, problemCount: 1, events: events, save: {})
-        #expect(state.value == FormSaveState(triedToSave: true, refusals: 2))
+        #expect(state.value == FormSaveState(tries: TemplateProblemTries(hasTried: true, refusals: 2)))
     }
 
     @Test("Save with no problems starts the app's save at once, saving until it ends; a tap meanwhile does nothing")
@@ -72,18 +72,18 @@ struct FormTemplateTests {
     func saveOutcome() async {
         let sink = InMemoryLogSink()
         let events = FormTemplateEvents(log: Log(category: "app", sink: sink, minimumLevel: .debug))
-        let state = HeldValue(FormSaveState(triedToSave: true, refusals: 1))
+        let state = HeldValue(FormSaveState(tries: TemplateProblemTries(hasTried: true, refusals: 1)))
         await Self.end(of: FormTemplateLook.save(state.binding, problemCount: 0, events: events, save: {}))
-        #expect(state.value == FormSaveState(refusals: 1))
-        state.value.triedToSave = true
+        #expect(state.value == FormSaveState(tries: TemplateProblemTries(refusals: 1)))
+        state.value.tries.hasTried = true
         await Self.end(of: FormTemplateLook.save(state.binding, problemCount: 0, events: events) {
             throw FormSaveFailure.offline
         })
-        #expect(state.value == FormSaveState(triedToSave: true, refusals: 1, hasFailed: true))
+        #expect(state.value == FormSaveState(tries: TemplateProblemTries(hasTried: true, refusals: 1), hasFailed: true))
         await Self.end(of: FormTemplateLook.save(state.binding, problemCount: 0, events: events) {
             throw CancellationError()
         })
-        #expect(state.value == FormSaveState(triedToSave: true, refusals: 1))
+        #expect(state.value == FormSaveState(tries: TemplateProblemTries(hasTried: true, refusals: 1)))
         #expect(sink.entries.map(LogCoverageTests.Written.init) == [
             LogCoverageTests.Written(.info, "saveTapped"),
             LogCoverageTests.Written(.info, "saved"),
@@ -179,30 +179,6 @@ struct FormTemplateTests {
         ])
     }
 
-    @Test("The summary of problems shows once people tried to save, while fields are still in error")
-    func summaryShows() {
-        #expect(!FormTemplateLook.showsSummary(triedToSave: false, problemCount: 2))
-        #expect(FormTemplateLook.showsSummary(triedToSave: true, problemCount: 2))
-        #expect(!FormTemplateLook.showsSummary(triedToSave: true, problemCount: 0))
-    }
-
-    @Test("The summary has a line for each field in error, with its first problem, in the app's order")
-    func summaryLines() {
-        func problem(_ field: FormHostField, _ reason: ValidationMessage.Reason) -> FormProblem<FormHostField> {
-            FormProblem(
-                field,
-                name: Text(verbatim: LogCoverageTests.appText),
-                ValidationMessage(LogCoverageTests.appText, reason: reason)
-            )
-        }
-        let problems = [problem(.phone, .missing), problem(.name, .tooShort), problem(.phone, .format)]
-        let lines = FormTemplateLook.summaryLines(problems)
-        #expect(lines.map(\.field) == [.phone, .name])
-        #expect(lines.map(\.message.reason) == [.missing, .tooShort])
-        // The heading counts the lines.
-        #expect(FormTemplateLook.fieldCount(of: problems) == lines.count)
-    }
-
     @Test("A form drawn under a log writes its phase; Save through the bar's proxy is refused while fields are wrong")
     func drawnSave() throws {
         let sink = InMemoryLogSink()
@@ -224,48 +200,12 @@ struct FormTemplateTests {
         #expect(!sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
     }
 
-    @Test("A line of the summary says the field's name, then what's wrong with it")
-    func lineNamesItsField() throws {
-        let problem = FormProblem(
-            FormHostField.email,
-            name: ComponentDirection.probe(ComponentDirection.red),
-            ValidationMessage(ComponentDirection.probe(ComponentDirection.blue, squares: 5))
-        )
-        let pixels = try ComponentDirection.draw(
-            FormTemplateLook.lineWords(problem),
-            in: .solid,
-            direction: .leftToRight
-        )
-        let name = try #require(pixels.centreColumn(of: ComponentDirection.red))
-        let message = try #require(pixels.centreColumn(of: ComponentDirection.blue))
-        #expect(name < message)
-    }
-
     @Test("The form's words are the kit's, keyed to the form")
     func words() {
         #expect(FormTemplateLook.discardWords.key == "form-template.discard")
         #expect(FormTemplateLook.keepEditingWords.key == "form-template.keep-editing")
         #expect(FormTemplateLook.discardQuestion.key == "form-template.discard-question")
         #expect(FormTemplateLook.saveFailedWords.key == "form-template.save-failed")
-        #expect(FormTemplateLook.problemsWords(2).key == "form-template.problems %lld")
-    }
-
-    @Test(
-        "The summary's heading counts the fields to fix, for one and for five, in each language",
-        .enabled(if: BuiltStrings.areChecked, "Only builds that compile String Catalogs ship translations"),
-        arguments: [
-            PluralWordsTests.Reading(language: "en", one: "1 field to fix", five: "5 fields to fix"),
-            PluralWordsTests.Reading(language: "hi", one: "ठीक करने के लिए 1 फ़ील्ड", five: "ठीक करने के लिए 5 फ़ील्ड"),
-            PluralWordsTests.Reading(language: "ta", one: "சரிசெய்ய 1 புலம்", five: "சரிசெய்ய 5 புலங்கள்"),
-            PluralWordsTests.Reading(
-                language: "te", one: "సరిచేయాల్సిన 1 ఫీల్డ్", five: "సరిచేయాల్సిన 5 ఫీల్డ్\u{200C}లు"
-            )
-        ]
-    )
-    func problemsHeading(reading: PluralWordsTests.Reading) throws {
-        let locale = try #require(BuiltStrings.languages[reading.language])
-        #expect(BuiltStrings.string(FormTemplateLook.problemsWords(1), in: locale) == reading.one)
-        #expect(BuiltStrings.string(FormTemplateLook.problemsWords(5), in: locale) == reading.five)
     }
 
     /// Waits for the app's save that `start` started to end; where Save didn't start one, records why.

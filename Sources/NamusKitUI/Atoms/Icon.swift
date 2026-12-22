@@ -57,7 +57,8 @@ import SwiftUI
 ///   ``ListingRow``'s highlight,
 ///   ``TimestampLine``, ``VariantPicker``, ``VerificationBadge``, ``VerificationList``, ``VoiceClipPlayer``,
 ///   ``ThresholdNote``'s and
-///   ``CompletenessCard``'s checkmarks, ``PlaceRow``'s checkmark, ``FormTemplate``'s summary of what to fix,
+///   ``CompletenessCard``'s checkmarks, ``PlaceRow``'s checkmark,
+///   ``FormTemplate``'s and ``StepFlowTemplate``'s summaries of what to fix,
 ///   ``PlacePickerTemplate``'s pin,
 ///   `fieldSurface(isFocused:isInvalid:)`, `concealed(_:label:)`,
 ///   `edgeSwipeAction(edge:systemImage:label:threshold:perform:)`, and an app's rows and marks.
