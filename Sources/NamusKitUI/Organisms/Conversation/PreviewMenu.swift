@@ -103,7 +103,7 @@ extension View {
         actions: [MenuAction],
         reactions: [ReactionSummary.Content],
         reaction: Binding<ReactionSummary.Content?>,
-        onMoreReactions: @escaping () -> Void
+        onMoreReactions: @escaping @MainActor () -> Void
     ) -> some View {
         modifier(
             PreviewMenuPresenter(
@@ -121,8 +121,8 @@ struct PreviewMenuReactions {
     let choices: [ReactionSummary.Content]
     /// The person's own reaction.
     let selection: Binding<ReactionSummary.Content?>
-    /// What "+" does.
-    let onMore: () -> Void
+    /// What "+" does, once the menu has gone.
+    let onMore: @MainActor () -> Void
 }
 
 /// Keeps where the view is on the screen, lays the menu over the screen while `isPresented`, and runs what the person
