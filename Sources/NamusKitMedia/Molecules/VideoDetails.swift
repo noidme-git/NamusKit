@@ -28,8 +28,9 @@ public struct VideoDetails: Sendable, Hashable {
     ///   - url: The video.
     ///   - log: Where to write what was read, or why it couldn't be, under "media.videos": its length, size and sound,
     ///     never the file's name or a frame.
-    /// - Throws: ``MediaError/unreadable`` when it isn't a video with a picture, and ``MediaError/fileAccessFailed``
-    ///   when the file can't be read.
+    /// - Throws: ``MediaError/unreadable`` when it isn't a video with a picture, or its header says it runs longer
+    ///   than any media can, ``MediaDescriptor/maximumDuration``, and ``MediaError/fileAccessFailed`` when the file
+    ///   can't be read.
     public init(contentsOf url: URL, log: Log = .disabled) async throws(MediaError) {
         var log = log
         log.category = "media.videos"
@@ -74,20 +75,31 @@ struct VideoTracks {
             let (naturalSize, transform, formats) = try await video.load(
                 .naturalSize, .preferredTransform, .formatDescriptions
             )
-            let time = try await asset.load(.duration)
-            guard naturalSize.width > 0, naturalSize.height > 0, time.isNumeric else { throw MediaError.unreadable }
+            guard naturalSize.width > 0, naturalSize.height > 0 else { throw MediaError.unreadable }
+            let duration = try await Self.duration(of: asset.load(.duration))
             self.asset = asset
             self.video = video
             self.audio = try await asset.loadTracks(withMediaType: .audio).first
             self.naturalSize = naturalSize
             self.transform = transform
             self.decodedSize = Self.decodedSize(of: naturalSize, formats: formats)
-            self.duration = .seconds(max(0, time.seconds))
+            self.duration = duration
         } catch let error as MediaError {
             throw error
         } catch {
             throw Task.isCancelled ? .cancelled : .unreadable
         }
+    }
+
+    /// How long a video runs, as its header says.
+    ///
+    /// - Throws: ``MediaError/unreadable`` when the header gives no length, or one longer than any media can run,
+    ///   ``MediaDescriptor/maximumDuration``: only a damaged or crafted file says that.
+    static func duration(of time: CMTime) throws(MediaError) -> Duration {
+        guard time.isNumeric, time.seconds <= MediaDescriptor.maximumDuration.timeInterval else {
+            throw .unreadable
+        }
+        return .seconds(max(0, time.seconds))
     }
 
     /// Checks the size the frames are decoded at against `limits` before any frame is decoded.
