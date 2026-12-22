@@ -219,6 +219,8 @@ struct DealsPage: View {
     @State private var deals: Deals
     @State private var opened: String?
 
+    @Environment(\.resolvedTheme) private var theme
+
     /// The deals in `state`, at `now`, the real moment by default, from which the deals' starts and ends are set. The
     /// state sets the page up once, as it opens; the shell draws a state it switches to afresh, with `.id(state)`.
     init(state: DealsState, now: Date = .now) {
@@ -258,7 +260,7 @@ struct DealsPage: View {
 
     /// `deal`'s card, with Notify Me under it while, at `date`, it's still to start.
     private func cell(_ deal: SampleDeal, at date: Date) -> some View {
-        VStack(alignment: .leading) {
+        VStack(alignment: .leading, spacing: theme.spacing.small) {
             card(deal)
             if deals.offersNotify(deal.id, at: date) {
                 Toggle(isOn: $deals[isNotified: deal.id]) {
