@@ -81,6 +81,7 @@ extension AccessibilityCoverageTests {
         TimestampLineLook.spokenWords(moment, status: status, flags: [], calendar: calendar, timeZone: utc)
     }
 
+    // swiftlint:disable function_body_length
     /// What VoiceOver gets from one of the media samples.
     static func mediaReading( // swiftlint:disable:this cyclomatic_complexity function_body_length
         of sample: MediaSample
@@ -122,6 +123,8 @@ extension AccessibilityCoverageTests {
         case .productGallery:
             // The pages are a group named Photos, as a carousel's; each small picture under them is its own button.
             .element(CarouselLook.accessibility(title: Text(KitWords.photos)))
+        case .turntable:
+            turntableReading
         case .mediaMosaic, .mediaMosaicThree:
             // A group named by the album, "6 photos and videos"; in it each tile's own button, then "2 more".
             .element(MediaMosaicLook.accessibility(MediaSampleView.album(sample == .mediaMosaic ? 6 : 3)))
@@ -157,6 +160,7 @@ extension AccessibilityCoverageTests {
             scanReading(of: sample)
         }
     }
+    // swiftlint:enable function_body_length
 
     /// What VoiceOver gets from a camera's controls: each part its own, in the order laid out, Close, the time recorded
     /// while a video records, Flash with its mode, the captures, then the shutter, read as a camera's, and Flip.
@@ -197,6 +201,15 @@ extension AccessibilityCoverageTests {
         return sample == .mediaThumbnailOpened
             ? .element(name)
             : .control(name: name, target: ButtonChromeLook.labelAccessibility)
+    }
+
+    /// A turntable: one image named by the app, In progress while its frames load, then adjustable by its angle.
+    static var turntableReading: Reading {
+        .element(TurntableLook.accessibility(
+            label: Text(verbatim: "360-degree view of the shoe"),
+            load: .loading(loaded: 0),
+            angle: "0°"
+        ))
     }
 
     /// What VoiceOver gets from one of the settings samples.

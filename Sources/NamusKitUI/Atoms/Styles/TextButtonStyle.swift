@@ -27,6 +27,7 @@ import SwiftUI
 ///   ``FormTemplate``'s summary of what to fix, ``InlineNotice``'s action, ``LocationCard``'s Stop sharing,
 ///   ``OptionSearchList``'s and ``PeoplePicker``'s Clear all, ``PhoneField``'s calling code,
 ///   ``PollCard``'s View votes, ``ReviewRow``'s Report, ``SectionHeader``, ``ShareCodeTemplate``'s reset,
+///   ``GeneratedAnswerCard``'s ratings in words,
 ///   ``SharedContactCard``'s actions,
 ///   ``Shelf``'s Try Again,
 ///   ``GridTemplate``'s and ``ListTemplate``'s Try Again for more, in the row ``ConversationTemplate`` shares,

@@ -55,7 +55,9 @@ import SwiftUI
 ///   ``RecordingBar``, ``RequestRow``'s Accept and Decline, ``SearchField``, ``SearchSuggestionRow``, ``SendButton``,
 ///   ``SponsoredMark``,
 ///   ``TipCardStyle``'s close button,
-///   ``TransferOverlay``, ``VoiceClipPlayer``, and an app's toolbars, cards and media.
+///   ``TransferOverlay``, ``VoiceClipPlayer``,
+///   ``GeneratedAnswerCard``'s ratings, ``VoiceSearchOverlay``'s Close and Stop,
+///   and an app's toolbars, cards and media.
 public struct IconButton: View {
     /// How an icon button is drawn: ``borderless``, as SwiftUI's borderless buttons are, or ``primary``,
     /// ``secondary`` or ``floating``, as the kit's button styles are; in the accent or in another tone.

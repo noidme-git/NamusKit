@@ -1,3 +1,4 @@
+// swiftlint:disable file_length - a parameter, its documentation and its assignment a component: it grows with the kit
 extension Theme.Components {
     /// Creates the overrides of each component; none by default, which keeps the theme's own look.
     ///
@@ -133,6 +134,10 @@ extension Theme.Components {
     ///   - railSplit: How a rail of choices shares its split with the pane beside it.
     ///   - scanOverlay: How large a scan overlay's aim frame is.
     ///   - celebrationOverlay: How a celebration overlay's sparkle grows.
+    ///   - watermark: How watermarks look.
+    ///   - stepMarker: How wide step markers are.
+    ///   - filledTrack: How thick the filled track is.
+    ///   - bundlePicker: How a bundle picker sizes its strip of photos and spaces them.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -263,7 +268,11 @@ extension Theme.Components {
         shelf: ShelfTokens = ShelfTokens(),
         railSplit: RailSplitTokens = RailSplitTokens(),
         scanOverlay: ScanOverlayTokens = ScanOverlayTokens(),
-        celebrationOverlay: CelebrationOverlayTokens = CelebrationOverlayTokens()
+        celebrationOverlay: CelebrationOverlayTokens = CelebrationOverlayTokens(),
+        watermark: WatermarkTokens = WatermarkTokens(),
+        stepMarker: StepMarkerTokens = StepMarkerTokens(),
+        filledTrack: FilledTrackTokens = FilledTrackTokens(),
+        bundlePicker: BundlePickerTokens = BundlePickerTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -395,5 +404,9 @@ extension Theme.Components {
         self.railSplit = railSplit
         self.scanOverlay = scanOverlay
         self.celebrationOverlay = celebrationOverlay
+        self.watermark = watermark
+        self.stepMarker = stepMarker
+        self.filledTrack = filledTrack
+        self.bundlePicker = bundlePicker
     }
 }

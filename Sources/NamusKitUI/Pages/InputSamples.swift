@@ -42,6 +42,7 @@ enum InputSample: String, CaseIterable {
     case facetSectionSearchable
     case filterSheet
     case preferenceForm
+    case bundlePicker
     case slotPicker
     case installmentPlanPicker
     case storedBalanceRow
@@ -218,6 +219,8 @@ struct InputSampleView: View {
                 .frame(width: Self.rowWidth, height: 520)
         case .preferenceForm:
             Self.preferenceForm
+        case .bundlePicker:
+            BundlePickerSample()
         case .slotPicker:
             SlotPicker(String("Delivery slot"), slots: Self.windows, selection: .constant("sat-noon"))
                 .environment(\.timeZone, Self.windowsTimeZone)
@@ -410,6 +413,37 @@ private struct VariantPickerSample: View {
 
     var body: some View {
         VariantPicker(InputSampleView.variants, selection: $selection) { _ in }
+    }
+}
+
+/// The bundle picker's sample: a kurta with three suggestions to add with it, none chosen yet and one sold out, its
+/// photos loaded by the gallery's loader and its total worked out as an app would.
+private struct BundlePickerSample: View {
+    @State private var chosen: Set<ProductSummary.ID> = []
+    @State private var loader = SampleImageLoader()
+
+    /// The kurta a person is looking at.
+    static let item = SampleShop.products[0].summary
+    /// A tote, a scarf, and socks that are sold out.
+    static let suggestions: [ProductSummary] = {
+        var socks = SampleShop.products[5]
+        socks.stock = .outOfStock
+        return [SampleShop.products[2].summary, SampleShop.products[3].summary, socks.summary]
+    }()
+
+    var body: some View {
+        let bundle = [Self.item] + Self.suggestions.filter { chosen.contains($0.id) && $0.stock.isAvailable }
+        let total = bundle.compactMap(\.price?.amount).reduce(0, +)
+        BundlePicker(
+            String("Frequently bought together"),
+            item: Self.item,
+            suggestions: Self.suggestions,
+            chosen: $chosen,
+            total: Text(verbatim: "Total " + total.formatted(.currency(code: SampleShop.currency))),
+            actionTitle: Text(verbatim: "Add \(bundle.count) to cart")
+        ) {}
+        .imageLoader(loader)
+        .frame(width: InputSampleView.sectionWidth)
     }
 }
 

@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The samples of the components people type or copy into: the search field, the suggestion rows under it, the code
-/// field, the copyable text, the coupon field, the passcode pad, and the bar that finds words in a conversation.
+/// field, the copyable text, the coupon field, the passcode pad, the bar that finds words in a conversation, and the
+/// overlay that listens for a search.
 enum EntrySample: String, CaseIterable {
     case searchField
     case searchFieldWithText
@@ -29,6 +30,7 @@ enum EntrySample: String, CaseIterable {
     case findBar
     case findBarNoResults
     case completionList
+    case voiceSearchOverlay
 }
 
 /// One of the entry samples, drawn with the theme above it.
@@ -148,12 +150,28 @@ struct EntrySampleView: View {
                 Spacer(minLength: 0)
             }
             .frame(width: Self.width, height: Self.completionHeight)
+        case .voiceSearchOverlay:
+            // Hearing: what the app recognised so far over the levels of the voice, with the app's Stop.
+            VoiceSearchOverlay(
+                phase: .hearing(transcript: Text(verbatim: Self.suggestion)),
+                levels: Self.voiceLevels,
+                language: Text(verbatim: "English (India)"),
+                stopTitle: Text(verbatim: "Stop listening"),
+                onStop: {},
+                onCancel: {},
+                onRetry: {},
+                denied: { EmptyView() }
+            )
+            .frame(width: Self.barWidth, height: Self.overlayHeight)
         }
     }
 
     /// The field and the room the list takes under it.
     private static let completionHeight: CGFloat = 260
     private static let peoplePrompt = "Search people"
+    /// The voice search overlay's levels, oldest first, and its height.
+    private static let voiceLevels = [0.2, 0.5, 0.9, 0.6, 0.3, 0.7, 0.4]
+    private static let overlayHeight: CGFloat = 420
 }
 
 /// A person a completion list can name, by name.

@@ -40,6 +40,7 @@ extension LogCoverageTests {
         case .mediaControls, .mediaControlsFailed: .writes(.mediaControls)
         case .zoomableImage: .writes(.zoomableImage)
         case .productGallery: .writes(.productGallery)
+        case .turntable: .writes(.turntable)
         case .mediaViewer, .mediaViewerViewOnce: .writes(.mediaViewer)
         case .mediaMosaic, .mediaMosaicThree: .writes(.mediaMosaic)
         case .mediaGrid, .mediaGridSelecting: .writes(.mediaGrid)

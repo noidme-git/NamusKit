@@ -4,7 +4,7 @@ import SwiftUI
 
 extension LogCoverageTests {
     /// What one of the entry samples writes, as ``duty(of:)`` asks.
-    static func entryDuty(of sample: EntrySample) -> Duty {
+    static func entryDuty(of sample: EntrySample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .searchField, .searchFieldWithText, .searchFieldSubmitting:
             .writes(.searchField)
@@ -26,6 +26,8 @@ extension LogCoverageTests {
             .writes(.findBar)
         case .completionList:
             .writes(.completionList)
+        case .voiceSearchOverlay:
+            .writes(.voiceSearchOverlay)
         }
     }
 
@@ -82,6 +84,42 @@ extension LogCoverageTests {
             Written(.info, "previousTapped"),
             Written(.info, "nextTapped source=button"),
             Written(.info, "nextTapped source=return")
+        ]
+    }
+
+    /// Draws a ``VoiceSearchOverlay`` hearing the app's text, which writes its phase, then shows it denied and taps
+    /// Stop, Close, Try Again and a language, through the seams its views call, and returns what it writes.
+    static func driveVoiceSearchOverlay(_ log: Log) -> [Written] {
+        let languages = [MenuAction(id: appText, Text(verbatim: appText)) {}]
+        _ = Stage(
+            VoiceSearchOverlay(
+                phase: .hearing(transcript: Text(verbatim: appText)),
+                levels: [0.5],
+                language: Text(verbatim: appText),
+                languages: languages,
+                stopTitle: Text(verbatim: appText),
+                onStop: {},
+                onCancel: {},
+                onRetry: {},
+                denied: { Text(verbatim: appText) }
+            )
+            .frame(width: 360, height: 480)
+            .log(log)
+        )
+        let events = VoiceSearchOverlayEvents(log: log)
+        VoiceSearchOverlayLook.shown(.denied, events: events)
+        VoiceSearchOverlayLook.stop(events: events) {}
+        VoiceSearchOverlayLook.cancel(events: events) {}
+        VoiceSearchOverlayLook.retry(events: events) {}
+        VoiceSearchOverlayLook.chooseLanguage(languages[0], in: languages, events: events)
+        return [
+            Written(.debug, "phase name=hearing"),
+            Written(.debug, "phase name=denied"),
+            Written(.warning, "denied"),
+            Written(.info, "stopped"),
+            Written(.info, "cancelled"),
+            Written(.info, "retried"),
+            Written(.info, "languageChosen index=0")
         ]
     }
 

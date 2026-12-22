@@ -22,7 +22,8 @@ import SwiftUI
 /// app's step bar or its own words.
 ///
 /// - Made of: the status's words in a text role and its tone's colour, with the day on a line under them.
-/// - Used by: ``CartRow``, ``DealCard``, ``DeliveryCheck``, ``ProductCard``, ``VariantPicker``, and an app's products.
+/// - Used by: ``CartRow``, ``DealCard``, ``DeliveryCheck``, ``ProductCard``, ``VariantPicker``,
+///   ``BundlePicker``'s rows, and an app's products.
 public struct StockStatusText: View {
     private let status: StockStatus
 

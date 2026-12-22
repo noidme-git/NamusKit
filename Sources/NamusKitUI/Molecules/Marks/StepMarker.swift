@@ -10,7 +10,8 @@ import SwiftUI
 /// So each status shows by its shape or its mark as well as its colour. Without a number, an upcoming marker is an
 /// empty ring and a current one has a dot in it, as a timeline's nodes do. Its shape is a circle where the theme's
 /// controls are capsules, and a square with the theme's small corners where they aren't; its ring is the theme's
-/// emphasized edge, as wide as ``StepConnector``'s line. It grows with Dynamic Type, up to twice its size.
+/// emphasized edge, as wide as ``StepConnector``'s line. It's 24 points wide at every density, or its tokens' width
+/// (``StepMarkerTokens``), and grows with Dynamic Type, up to twice its size.
 ///
 /// ```swift
 /// HStack {
@@ -50,7 +51,7 @@ public struct StepMarker: View {
 
     /// The marker.
     public var body: some View {
-        let diameter = StepMarkerMetrics.diameter(textScale: textScale)
+        let diameter = StepMarkerMetrics.diameter(theme.components.stepMarker, textScale: textScale)
         let look = StepMarkerLook(status: status, number: number, in: theme.palette)
         let shape = theme.corners.smallControl
         StepMarkerContent(mark: look.mark)
@@ -75,17 +76,19 @@ public struct StepMarker: View {
 
 /// A step marker's size.
 enum StepMarkerMetrics {
-    /// The diameter at the default text size: room for a two-digit number in the caption style. Like that text, it's
-    /// the same at every density.
+    /// The diameter at the default text size where its tokens give none: room for a two-digit number in the caption
+    /// style. Like that text, it's the same at every density.
     static let diameter: CGFloat = 24
     /// How far a marker grows with Dynamic Type: with the text, up to twice its size, as indicator dots do.
     static let growth = DynamicTypeGrowth.twice
     /// How far a number shrinks to fit the marker before it's cut: to half its size, room for three digits.
     static let minimumNumberScale: CGFloat = 0.5
 
-    /// The diameter while text is drawn at `textScale` times its default size, in whole points.
-    static func diameter(textScale: CGFloat) -> CGFloat {
-        growth.scaled(diameter, textScale: textScale)
+    /// The diameter of a marker with `tokens` while text is drawn at `textScale` times its default size, in whole
+    /// points: the tokens' diameter, or the standard one, never below 0, grown with the text. The density doesn't
+    /// change it.
+    static func diameter(_ tokens: StepMarkerTokens, textScale: CGFloat) -> CGFloat {
+        growth.scaled(TokenSafety.length(tokens.diameter ?? diameter), textScale: textScale)
     }
 }
 

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The samples of the components every kind of app shows: the footnote, the feature row, gated content, the sponsored
 /// mark, the banner's bar style, links that ask before they open, an entry in a list of what happened, the screen
-/// before a system permission, and a tip on the theme's card.
+/// before a system permission, a tip on the theme's card, and an answer the app's model wrote.
 enum CommonSample: String, CaseIterable {
     case footnote
     case footnoteLearnMore
@@ -21,6 +21,8 @@ enum CommonSample: String, CaseIterable {
     case permissionPromptDenied
     case tipCard
     case tipCardPlain
+    case generatedAnswerCard
+    case generatedAnswerCardGenerating
 }
 
 /// One of the common samples, drawn with the theme above it.
@@ -149,7 +151,33 @@ struct CommonSampleView: View {
                 close: {}
             )
             .frame(width: Self.width)
+        case .generatedAnswerCard:
+            // Done, rated Helpful, with what it cites under it.
+            GeneratedAnswerCard(
+                disclosure: Self.generatedDisclosure,
+                phase: .done(Text(verbatim: "Yes: turn on backups in Settings to bring your chats to a new phone.")),
+                feedback: Self.answerRatings,
+                chosenFeedback: "up",
+                citations: { Text(verbatim: "From the help centre").textRole(.footnote) }
+            )
+            .frame(width: Self.width)
+        case .generatedAnswerCardGenerating:
+            GeneratedAnswerCard(disclosure: Self.generatedDisclosure, phase: .generating)
+                .frame(width: Self.width)
         }
+    }
+
+    /// The app's disclosure over a generated answer.
+    private static var generatedDisclosure: Highlight {
+        Highlight(Text(verbatim: "AI-generated"), systemImage: "sparkles")
+    }
+
+    /// The app's two ratings of a generated answer.
+    private static var answerRatings: [MenuAction] {
+        [
+            MenuAction(id: "up", String("Helpful"), systemImage: "hand.thumbsup") {},
+            MenuAction(id: "down", String("Not helpful"), systemImage: "hand.thumbsdown") {}
+        ]
     }
 
     /// The screen before the camera's permission, with `status`.

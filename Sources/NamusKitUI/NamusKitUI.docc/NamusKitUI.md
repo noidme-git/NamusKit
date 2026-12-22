@@ -340,6 +340,10 @@ it's made of and what uses it.
 - ``RailSplitTokens``
 - ``ScanOverlayTokens``
 - ``CelebrationOverlayTokens``
+- ``WatermarkTokens``
+- ``StepMarkerTokens``
+- ``FilledTrackTokens``
+- ``BundlePickerTokens``
 
 ### Atoms: colour and contrast
 
@@ -643,6 +647,7 @@ it's made of and what uses it.
 - ``ZoomableImage``
 - ``SwiftUI/View/onZoomChange(_:)``
 - ``ProductGallery``
+- ``Turntable``
 - ``MediaViewer``
 - ``MediaViewerAction``
 - ``MediaMosaic``
@@ -688,6 +693,7 @@ it's made of and what uses it.
 - ``CartRow``
 - ``PromotionTile``
 - ``VariantPicker``
+- ``BundlePicker``
 - ``DeliveryCheck``
 - ``DeliveryPromiseLine``
 - ``ReviewRow``
@@ -718,6 +724,7 @@ it's made of and what uses it.
 - ``VerificationList``
 - ``MatchBreakdown``
 - ``AnswerCard``
+- ``GeneratedAnswerCard``
 - ``CelebrationOverlay``
 - ``PhotoSlotGrid``
 
@@ -727,6 +734,7 @@ it's made of and what uses it.
 - ``SwiftUI/View/completionList(isPresented:items:edge:onChoose:row:)``
 - ``RailSplit``
 - ``Shelf``
+- ``VoiceSearchOverlay``
 
 ### Templates: lists and grids
 

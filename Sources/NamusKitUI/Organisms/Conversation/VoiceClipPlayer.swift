@@ -121,9 +121,7 @@ public struct VoiceClipPlayer: View {
         let tokens = theme.components.voiceClipPlayer
         let spacing = tokens.spacing(in: theme)
         // At accessibility text sizes the parts stack, so the waveform, the time and the chip keep their room.
-        let layout = theme.stacksContent
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: spacing))
+        let layout = theme.sideBySideLayout(spacing: spacing, stackedSpacing: spacing)
         layout {
             HStack(spacing: spacing) {
                 if let speaker {
@@ -279,9 +277,7 @@ private struct VoiceClipDetails: View {
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        let layout = theme.stacksContent
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.xxSmall))
-            : AnyLayout(HStackLayout(spacing: theme.spacing.xSmall))
+        let layout = theme.sideBySideLayout(spacing: theme.spacing.xSmall, stackedSpacing: theme.spacing.xxSmall)
         layout {
             HStack(spacing: theme.spacing.xSmall) {
                 if showsMicrophone {

@@ -167,9 +167,12 @@ public struct InlineNotice: View {
         let tokens = theme.components.inlineNotice
         let padding = tokens.padding(in: theme)
         let shape = InlineNoticeLook.shape(style, in: theme)
-        let layout = theme.stacksContent
-            ? AnyLayout(VStackLayout(spacing: theme.spacing.xxSmall))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: theme.spacing.xSmall))
+        let layout = theme.sideBySideLayout(
+            alignment: .firstTextBaseline,
+            spacing: theme.spacing.xSmall,
+            stackedSpacing: theme.spacing.xxSmall,
+            stackedAlignment: .center
+        )
         layout {
             HStack(alignment: .firstTextBaseline, spacing: theme.spacing.xSmall) {
                 if let systemImage {

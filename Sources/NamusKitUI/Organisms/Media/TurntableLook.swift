@@ -1,0 +1,230 @@
+import NamusKitCore
+import SwiftUI
+
+/// Where a turntable is in loading its frames: how many have come, all of them, or a failure.
+enum TurntableLoad: Equatable {
+    /// Loading, with `loaded` of the frames come so far.
+    case loading(loaded: Int)
+    /// Every frame, in the app's order.
+    case ready([Image])
+    /// A frame failed to load, or there's no loader to load it with: the first frame shows alone.
+    case failed
+}
+
+/// How a turntable loads its frames, which frame a drag or a swipe turns it to, and what VoiceOver hears of it.
+///
+/// Pure value code but ``loadFrames(_:loader:clock:events:progress:)``, ``ended(from:at:events:)`` and
+/// ``adjusted(_:by:count:events:)``, which write to the log.
+enum TurntableLook {
+    /// The 360° symbol in a corner, which says the item turns.
+    static let symbol = "rotate.3d"
+
+    /// What the symbol stands on: the theme's surface over media, whose content colour reads on its own fill, so the
+    /// symbol shows over a photo of any colour, as every mark the kit draws over a picture.
+    static let symbolSurface = SurfaceRole.overlayOnMedia
+
+    /// Whether the symbol shows in `load`: while the frames load and once they turn; not after a failure, where the
+    /// first frame shows alone and nothing turns.
+    static func showsSymbol(in load: TurntableLoad) -> Bool {
+        load != .failed
+    }
+
+    /// How many frames a turntable has, as its log writes it, so the count itself is never written.
+    enum Band: String, Sendable {
+        case upToTwelve
+        case upToThirtySix
+        case upToSeventyTwo
+        case overSeventyTwo
+    }
+
+    /// The band `count` frames fall in.
+    static func band(of count: Int) -> Band {
+        switch count {
+        case ...12: .upToTwelve
+        case ...36: .upToThirtySix
+        case ...72: .upToSeventyTwo
+        default: .overSeventyTwo
+        }
+    }
+
+    /// The frame a drag that started on frame `start` shows after moving `translation` points across a turntable
+    /// `width` wide with `count` frames: a drag across the whole width turns it once round, to the left through the
+    /// frames in the app's order, to the right back through them, wrapping both ways. It turns as far as the finger
+    /// goes and stops where it stops: no momentum.
+    static func frame(from start: Int, translation: CGFloat, width: CGFloat, count: Int) -> Int {
+        guard width > 0, count > 0, translation.isFinite else { return start }
+        let frames = Int((-translation / width * CGFloat(count)).rounded())
+        return wrapped(start + frames, count: count)
+    }
+
+    /// How many frames a swipe in VoiceOver turns it: an eighth of a turn, and at least one frame.
+    static func step(count: Int) -> Int {
+        max(count / 8, 1)
+    }
+
+    /// The frame a swipe up, `increment`, or down, `decrement`, turns `index` to, among `count` frames.
+    static func stepped(_ index: Int, by direction: TurntableAction, count: Int) -> Int {
+        let step = step(count: count)
+        switch direction {
+        case .increment: return wrapped(index + step, count: count)
+        case .decrement: return wrapped(index - step, count: count)
+        }
+    }
+
+    /// The angle frame `index` of `count` shows, in whole degrees: its share of a whole turn.
+    static func degrees(of index: Int, count: Int) -> Int {
+        guard count > 0 else { return 0 }
+        return Int((Double(index) * 360 / Double(count)).rounded())
+    }
+
+    /// `degrees` as `locale` writes an angle, such as "90°".
+    static func angleWords(degrees: Int, locale: Locale) -> String {
+        Measurement(value: Double(degrees), unit: UnitAngle.degrees)
+            .formatted(.measurement(width: .narrow, usage: .asProvided).locale(locale))
+    }
+
+    /// Loads the frames `request` asks for through `loader`, one after another in the app's order, each sized for its
+    /// pixel size, through the one place the kit's images load, which writes each load as a loaded image does; tells
+    /// `progress` how many have come as each does. Once every frame is there, writes the band of their count to
+    /// `events` and returns them; at the first frame that fails, stops asking and returns the failure; cancelled, as
+    /// when the turntable goes, returns nil, still loading.
+    @MainActor
+    static func loadFrames(
+        _ request: TurntableRequest,
+        loader: any ImageLoader,
+        clock: ViewClock,
+        events: TurntableEvents,
+        progress: (Int) -> Void
+    ) async -> TurntableLoad? {
+        var images: [Image] = []
+        for frame in request.frames {
+            let phase = await LoadedImageLook.load(
+                frame,
+                loader: loader,
+                pixelSize: request.pixelSize,
+                stopwatch: clock.stopwatch(),
+                events: events.images
+            )
+            switch phase {
+            case .loaded(let image):
+                images.append(image)
+                progress(images.count)
+            case .failed:
+                return .failed
+            case .loading, .concealed, .empty:
+                return nil
+            }
+        }
+        guard !images.isEmpty else { return .failed }
+        events.loaded(band(of: images.count))
+        return .ready(images)
+    }
+
+    /// What a drag that started on frame `start` and ended on `index` writes to `events`: that it turned, once, where
+    /// it did.
+    static func ended(from start: Int, at index: Int, events: TurntableEvents) {
+        if index != start {
+            events.turned()
+        }
+    }
+
+    /// What a swipe in VoiceOver does: turns `index` a step `direction` among `count` frames, written to `events` as a
+    /// drag is.
+    static func adjusted(
+        _ index: Int,
+        by direction: TurntableAction,
+        count: Int,
+        events: TurntableEvents
+    ) -> Int {
+        let turned = stepped(index, by: direction, count: count)
+        ended(from: index, at: turned, events: events)
+        return turned
+    }
+
+    /// What VoiceOver hears of a turntable named `label` in `load`, at `angle`: one element named by the app; while
+    /// its frames load, "In progress"; once they're there, the angle, adjustable, a swipe up or down turning it a step;
+    /// after a failure, the first frame alone, with nothing to turn.
+    static func accessibility(label: Text, load: TurntableLoad, angle: String) -> ViewAccessibility {
+        switch load {
+        case .loading:
+            ViewAccessibility(
+                element: .ignoringParts,
+                label: .words(.given(label)),
+                value: InProgressAnnouncement.value
+            )
+        case .ready:
+            ViewAccessibility(
+                element: .ignoringParts,
+                label: .words(.given(label)),
+                value: .given(Text(verbatim: angle)),
+                traits: .isImage,
+                adjustment: ViewAccessibility.Adjustment(
+                    increment: TurntableAction.increment,
+                    decrement: TurntableAction.decrement
+                )
+            )
+        case .failed:
+            ViewAccessibility(element: .ignoringParts, label: .words(.given(label)), traits: .isImage)
+        }
+    }
+
+    /// Frame `index` wrapped into `0..<count`, from either side.
+    private static func wrapped(_ index: Int, count: Int) -> Int {
+        guard count > 0 else { return 0 }
+        return ((index % count) + count) % count
+    }
+}
+
+/// What a turntable asks its loader for: loaded again whenever the frames or the size they're drawn at change.
+struct TurntableRequest: Hashable {
+    /// The app's frames, in order.
+    let frames: [ImageReference]
+    /// The size each frame is drawn at, in whole pixels.
+    let pixelSize: CGSize
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.frames == rhs.frames && lhs.pixelSize == rhs.pixelSize
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(frames)
+        hasher.combine(pixelSize.width)
+        hasher.combine(pixelSize.height)
+    }
+}
+
+/// What a swipe in VoiceOver asks of a turntable: a step round.
+enum TurntableAction: Hashable, Sendable {
+    /// A swipe up: a step on through the frames.
+    case increment
+    /// A swipe down: a step back through them.
+    case decrement
+}
+
+/// What a turntable writes to the log, under "ui.turntable": its frames loaded, by the band of their count, and each
+/// time people turn it. Never the frames, nor the app's words. Each frame's load is written as a loaded image's is,
+/// under its category.
+struct TurntableEvents {
+    private let log: Log
+    /// What each frame's load writes, as a loaded image's does.
+    let images: LoadedImageEvents
+
+    /// The category its entries carry.
+    static let category = "ui.turntable"
+
+    /// Events written to `log`, under the turntable's category, and its frames' loads under a loaded image's.
+    init(log: Log) {
+        self.log = log.component(Self.category)
+        images = LoadedImageEvents(log: log)
+    }
+
+    /// Every frame loaded: their count falls in `band`.
+    func loaded(_ band: TurntableLook.Band) {
+        log.debug("loaded frames=\(public: band.rawValue)")
+    }
+
+    /// A person turned it, with a drag or a swipe in VoiceOver.
+    func turned() {
+        log.info("turned")
+    }
+}
