@@ -90,6 +90,33 @@ extension BubbleTests {
         #expect(arrived.applied.contains(where: Self.isOneElement))
     }
 
+    /// The swipe offered Reply by name on the bubble too, so a bubble read as a group, whose time offers Reply,
+    /// offered it on two parts: VoiceOver never reached the group's, or the time listed Reply twice.
+    @Test("A bubble that replies offers Reply once: on its time where it keeps controls apart, else on itself")
+    func replyOfferedOnce() async {
+        func offersReply(_ accessibility: ViewAccessibility) -> Bool {
+            AccessibilityWords(accessibility).actionNames.contains("Reply")
+        }
+        let poll = DrawnAccessibility(
+            Bubble(side: .trailing, date: Self.moment, onReply: {}, content: {
+                PollCard(PollCardTests.question, options: PollCardTests.voted, total: 4, onVote: PollCardTests.vote)
+            })
+            .frame(width: 360)
+        )
+        await PageChecks.settle(poll) { poll.applied.contains(Self.group) }
+        let time = BubbleLook.timeAccessibility(offersRetry: false, offersReply: true, holdsControls: true)
+        #expect(poll.applied.filter(offersReply) == [time])
+        let words = DrawnAccessibility(
+            Bubble(side: .trailing, date: Self.moment, onReply: {}, content: {
+                Text(verbatim: Self.words)
+            })
+            .frame(width: 360)
+        )
+        let replies = words.applied.filter(offersReply)
+        #expect(replies.count == 1)
+        #expect(replies.allSatisfy(Self.isOneElement), "on the bubble, read as one element")
+    }
+
     /// The card said it held controls whatever it offered, so the person's own card, which offers none, made its
     /// bubble a group: the card and the time were separate stops, and Try Again and Reply moved to the time.
     @Test("A shared contact keeps Message and Add apart in a bubble; the person's own card, with none, is one element")
@@ -120,18 +147,20 @@ extension BubbleTests {
         )
         await PageChecks.settle(drawn) { drawn.applied.contains(Self.group) }
         #expect(!drawn.applied.contains(Self.group))
-        #expect(drawn.applied.contains(BubbleLook.accessibility(offersRetry: true)))
-        #expect(!drawn.applied.contains { AccessibilityWords($0).actionNames == ["Try Again", "Reply"] })
+        #expect(drawn.applied.contains(BubbleLook.accessibility(offersRetry: true, offersReply: true)))
+        let time = BubbleLook.timeAccessibility(offersRetry: true, offersReply: true, holdsControls: true)
+        #expect(!drawn.applied.contains(time), "the time offers nothing of its own")
     }
 
     @Test("Content with controls makes the bubble a group whose time offers its actions; else one element offers them")
     func readingByContent() {
-        #expect(BubbleLook.accessibility(offersRetry: true, holdsControls: true) == Self.group)
+        #expect(BubbleLook.accessibility(offersRetry: true, offersReply: true, holdsControls: true) == Self.group)
         #expect(BubbleLook.accessibility(offersRetry: false, holdsControls: true) == Self.group)
-        let one = BubbleLook.accessibility(offersRetry: true, holdsControls: false)
+        let one = BubbleLook.accessibility(offersRetry: true, offersReply: true, holdsControls: false)
         #expect(one.element == .combined)
         #expect(one.sortPriority > 0, "read first in its row, before the Try Again button")
-        #expect(AccessibilityWords(one).actionNames == ["Try Again"])
+        #expect(AccessibilityWords(one).actionNames == ["Try Again", "Reply"])
+        #expect(AccessibilityWords(BubbleLook.accessibility(offersRetry: true)).actionNames == ["Try Again"])
         #expect(BubbleLook.timeAccessibility(offersRetry: true, offersReply: true, holdsControls: false) == .init())
         let time = BubbleLook.timeAccessibility(offersRetry: true, offersReply: true, holdsControls: true)
         #expect(time.element == .asDrawn, "the time reads as the timestamp line has it")
