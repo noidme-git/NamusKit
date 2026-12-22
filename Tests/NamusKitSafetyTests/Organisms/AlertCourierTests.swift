@@ -227,9 +227,10 @@ struct AlertCourierTests {
         // The SOS is with the sender for its second try: it's being sent, not waiting.
         #expect(courier.retryNow() == 0)
         #expect(reports.isEmpty)
+        // The try under way ends as any does.
         sender.release()
-        #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.sos] })
-        #expect(reports.map(\.status) == [.accepted(clock.date)])
+        #expect(await eventually { reports.map(\.status) == [.accepted(clock.date)] })
+        #expect(sender.kinds(deliveredTo: .sam) == [.sos])
     }
 
     @Test func aSenderThatFailsAtOnceWaitsASecondBetweenTriesEvenWithNoDelay() async {
