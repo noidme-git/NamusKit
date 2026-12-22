@@ -251,31 +251,6 @@ struct AutoplayTests {
         return player.value
     }
 
-    /// The task that hears the device's settings kept the copy of the view it started with, whose Reduce Motion was
-    /// that of the moment the video appeared: a change it heard later wrote that back, and the video played.
-    @Test("A device setting that changes while the video shows leaves Reduce Motion, turned on since, holding it")
-    func deviceChangeKeepsLaterSettings() async {
-        let player = HeldValue(false)
-        let device = ChangingDeviceSettings()
-        func video(_ forced: ForcedAccessibility) -> some View {
-            Text(verbatim: "Video")
-                .autoplaysWhenVisible(player.binding)
-                .environment(\.autoplayDeviceSettings, device.settings)
-                .environment(\.forcedAccessibility, forced)
-        }
-        let stage = Stage(video([]))
-        await settle()
-        #expect(player.value, "in view, with nothing against it, it may play")
-        stage.show(video(.reducesMotion))
-        #expect(!player.value, "Reduce Motion holds it")
-        device.change()
-        for _ in 0..<200 where !device.isChangeHeard {
-            await Task.yield()
-        }
-        #expect(device.isChangeHeard, "the change was heard")
-        #expect(!player.value, "Reduce Motion still holds it")
-    }
-
     @Test("It adds nothing VoiceOver reads")
     func readsNothing() {
         let video = Text(verbatim: "Video").autoplaysWhenVisible(.constant(false))
@@ -300,6 +275,35 @@ struct AutoplayTests {
         #expect(AutoplayDeviceSettings.system.allows() == !ProcessInfo.processInfo.isLowPowerModeEnabled)
     }
     #endif
+}
+
+/// A device change heard while a video shows, weighed against the view's settings as they are then.
+@MainActor
+struct AutoplayDeviceChangeTests {
+    /// The task that hears the device's settings kept the copy of the view it started with, whose Reduce Motion was
+    /// that of the moment the video appeared: a change it heard later wrote that back, and the video played.
+    @Test("A device setting that changes while the video shows leaves Reduce Motion, turned on since, holding it")
+    func deviceChangeKeepsLaterSettings() async {
+        let player = HeldValue(false)
+        let device = ChangingDeviceSettings()
+        func video(_ forced: ForcedAccessibility) -> some View {
+            Text(verbatim: "Video")
+                .autoplaysWhenVisible(player.binding)
+                .environment(\.autoplayDeviceSettings, device.settings)
+                .environment(\.forcedAccessibility, forced)
+        }
+        let stage = Stage(video([]))
+        await settle()
+        #expect(player.value, "in view, with nothing against it, it may play")
+        stage.show(video(.reducesMotion))
+        #expect(!player.value, "Reduce Motion holds it")
+        device.change()
+        for _ in 0..<200 where !device.isChangeHeard {
+            await Task.yield()
+        }
+        #expect(device.isChangeHeard, "the change was heard")
+        #expect(!player.value, "Reduce Motion still holds it")
+    }
 }
 
 /// The device's settings as a test changes them, as the system does when Low Power Mode ends: they always let a video
