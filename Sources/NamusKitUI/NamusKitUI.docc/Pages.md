@@ -17,7 +17,7 @@ The pages' folder holds the shell and the pages, the pages by the template they 
 | Folder | What's in it |
 |---|---|
 | `Pages/Shell` | The shell a page opens in, the gallery of every page, and the log console |
-| `Pages/Lists` | Pages that fill a list, grid or search template: products, the cart, requests, notifications, chats, calls, search, a product's reviews, matches, the products viewed, the shop's search, a category's or a sale's landing |
+| `Pages/Lists` | Pages that fill a list, grid or search template: products, the cart, requests, notifications, chats, calls, search, a product's reviews, matches, the products viewed, the shop's search, a category's or a sale's landing, the shop's home |
 | `Pages/Details` | Pages that fill the detail or info template: a product's page, a profile, a chat's info, an order |
 | `Pages/Flows` | Pages that fill a step flow, outcome, sign-in or onboarding: checkout, an order's outcome, signing in, the first run, deleting the account, returning an order's items |
 | `Pages/Media` | Pages that fill the discovery or media-send template, or are the media viewer: a deck of profiles, sending picked photos and videos, and a conversation's photos and videos full screen |
@@ -108,6 +108,10 @@ goes through checkout to the order's outcome. They hold to an honest shop:
 - The shop's search holds search by voice and by photo in its field; while the microphone isn't allowed, its button
   is dimmed and says why under the field. As people type, products whose names hold the words show with their photos,
   the matched part in bold and the aisle they're in, and opening one keeps the search among the recent ones.
+- The home keeps its search pinned while where things go and its aisles' tabs fold away as people scroll down the
+  products, and come back as they scroll up. Its hero of offers moves on by itself, with Pause; signed out, it asks
+  people to sign in in place of what it would make for them; and its products go on a page at a time until every
+  one has shown. In a quick shop, a card in the cart counts it with a stepper.
 - A landing gathers a category's aisles, or a sale over the whole shop, under its art: a tab for each aisle, All
   first, its best-rated products on a shelf, and its cards a page at a time. A sale counts down to its real start,
   then to its real end, then says it ended; neither moment ever moves.
