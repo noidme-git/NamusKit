@@ -1,8 +1,8 @@
 import NamusKitCore
 import SwiftUI
 
-/// The states history is shown in: the products viewed; one of them removed; nothing viewed yet; and history turned
-/// off, what it kept before still there.
+/// The states history is shown in: the products viewed; one of them removed, with the chance to put it back; nothing
+/// viewed yet; and history turned off, what it kept before still there.
 enum HistoryState: PageState {
     case items
     case removed
@@ -12,29 +12,37 @@ enum HistoryState: PageState {
     static let gallery = HistoryState.items
 }
 
-/// The products a person viewed, newest first, each once, and whether new ones are kept. A value the page keeps; every
-/// change a person makes goes through it.
+/// The products a person viewed, newest first, each once, whether new ones are kept, and the product removed last,
+/// while it can be put back. A value the page keeps; every change a person makes goes through it.
 struct BrowsingHistory: Equatable {
+    /// A product just removed, and where it was, kept so it can be put back while the page offers to undo.
+    struct Removal: Equatable, Identifiable {
+        /// The product's identifier.
+        let id: String
+        /// Its place in the history, from 0.
+        let index: Int
+    }
+
     /// The identifiers of the products viewed, newest first.
     private(set) var productIDs: [String]
     /// Whether products viewed are kept: on until a person turns it off. Off, nothing new is kept, and what was kept
     /// stays until it's removed or cleared.
     var isOn = true
+    /// The product removed last, while it can still be put back; nil once it's back, or the chance has passed.
+    private(set) var removal: Removal?
 
-    /// The history as `state` shows it: six products viewed, or five once one is removed, or none.
+    /// The history as `state` shows it: six products viewed, or five once one is removed, which can be put back, or
+    /// none.
     init(_ state: HistoryState) {
-        var viewed = ["p13", "p01", "p07", "p19", "p24", "p10"]
+        productIDs = state == .empty ? [] : ["p13", "p01", "p07", "p19", "p24", "p10"]
         switch state {
-        case .items:
+        case .items, .empty:
             break
         case .removed:
-            viewed.removeAll { $0 == "p01" }
-        case .empty:
-            viewed = []
+            remove("p01")
         case .turnedOff:
             isOn = false
         }
-        productIDs = viewed
     }
 
     /// The products viewed, newest first.
@@ -54,26 +62,45 @@ struct BrowsingHistory: Equatable {
         productIDs.insert(id, at: 0)
     }
 
-    /// Takes the product `id` out of the history.
+    /// Takes the product `id` out of the history, and keeps it, with its place, until ``undoRemove()`` puts it back or
+    /// ``keepRemoved()`` lets it go.
     mutating func remove(_ id: String) {
-        productIDs.removeAll { $0 == id }
+        guard let index = productIDs.firstIndex(of: id) else { return }
+        productIDs.remove(at: index)
+        removal = Removal(id: id, index: index)
     }
 
-    /// Takes every product out of the history; whether it's on stays as it is.
+    /// Puts the product removed last back where it was, once, even where it was viewed again since.
+    mutating func undoRemove() {
+        guard let removal else { return }
+        productIDs.removeAll { $0 == removal.id }
+        productIDs.insert(removal.id, at: min(removal.index, productIDs.count))
+        self.removal = nil
+    }
+
+    /// Lets the product removed last go, once the chance to put it back has passed.
+    mutating func keepRemoved() {
+        removal = nil
+    }
+
+    /// Takes every product out of the history, a product removed just before with them; whether it's on stays as it
+    /// is.
     mutating func clear() {
         productIDs = []
+        removal = nil
     }
 }
 
-/// A person's history: the products they viewed, newest first, each with Remove from History in its menu; Clear All,
-/// which asks first; and a switch that turns history off, which keeps what was kept and adds nothing new.
+/// A person's history: the products they viewed, newest first, each with Remove from History in its menu, which can
+/// be undone; Clear All, which asks first; and a switch that turns history off, which keeps what was kept and adds
+/// nothing new.
 ///
 /// It fills the grid template with ``ProductCard``s whose menus end in the page's Remove from History, a ``ListRow``
 /// with a switch in the template's top bar, so it's there with products or without, a ``SectionHeader`` that counts
-/// them and offers Clear All, and an ``EmptyState`` that says whether nothing was viewed or history is off. Opening a
-/// product moves it to the front. Clearing the history and turning it off or on are the page's own actions, which no
-/// component writes: it writes them under "ui.page", how many products it cleared and whether history is on, never
-/// which products.
+/// them and offers Clear All, and an ``EmptyState`` that says whether nothing was viewed or history is off. A product
+/// removed shows the kit's ``Toast``, whose Undo puts it back where it was. Opening a product moves it to the front.
+/// Clearing the history and turning it off or on are the page's own actions, which no component writes: it writes them
+/// under "ui.page", how many products it cleared and whether history is on, never which products.
 struct HistoryPage: View {
     @State private var history: BrowsingHistory
     @State private var opened: String?
@@ -100,12 +127,20 @@ struct HistoryPage: View {
         events.historyToggled(isOn: isOn)
     }
 
+    /// Remove from History, for the card of the product `id`: it takes the product out of `history`, which keeps it
+    /// for the toast's Undo.
+    static func removal(of id: String, from history: Binding<BrowsingHistory>) -> MenuAction {
+        MenuAction(id: "removeFromHistory", String("Remove from History"), systemImage: "minus.circle") {
+            history.wrappedValue.remove(id)
+        }
+    }
+
     var body: some View {
         GridTemplate(phase: history.phase) {
             ForEach(history.products) { product in
                 ProductCard(
                     product.summary,
-                    menuItems: [removal(of: product.id)],
+                    menuItems: [Self.removal(of: product.id, from: $history)],
                     onOpen: { open(product.id) }
                 )
             }
@@ -140,6 +175,11 @@ struct HistoryPage: View {
                 )
             }
         }
+        .toast(item: removal) { _ in
+            Toast(String("Removed from History"), actionTitle: String("Undo")) {
+                history.undoRemove()
+            }
+        }
         .navigationTitle(Text(verbatim: "History"))
         .navigationDestination(item: $opened) { id in
             ProductDetailPage(state: .variants, product: SampleShop.product(id))
@@ -163,10 +203,14 @@ struct HistoryPage: View {
         }
     }
 
-    /// Remove from History, for the card of the product `id`.
-    private func removal(of id: String) -> MenuAction {
-        MenuAction(id: "removeFromHistory", String("Remove from History"), systemImage: "minus.circle") {
-            history.remove(id)
+    /// The product removed last, for the toast that offers to put it back; the toast going lets it go.
+    private var removal: Binding<BrowsingHistory.Removal?> {
+        Binding {
+            history.removal
+        } set: { removal in
+            if removal == nil {
+                history.keepRemoved()
+            }
         }
     }
 

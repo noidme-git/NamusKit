@@ -30,6 +30,44 @@ struct HistoryPageTests {
         #expect(history.productIDs.count == 5, "a product the history doesn't hold changes nothing")
     }
 
+    @Test("Undo puts a product removed back in its place; one let go, or cleared with the rest, stays gone")
+    func undoRemove() {
+        var history = BrowsingHistory(.items)
+        history.remove("p07")
+        #expect(history.removal == BrowsingHistory.Removal(id: "p07", index: 2))
+        history.undoRemove()
+        #expect(history.productIDs == ["p13", "p01", "p07", "p19", "p24", "p10"], "back in its place")
+        #expect(history.removal == nil)
+        #expect(BrowsingHistory(.removed).removal?.id == "p01", "the removed state offers to put it back")
+        history.remove("p13")
+        history.keepRemoved()
+        history.undoRemove()
+        #expect(!history.productIDs.contains("p13"))
+        history.remove("p10")
+        history.clear()
+        history.undoRemove()
+        #expect(history.productIDs.isEmpty, "Clear All lets a removal go with the rest")
+    }
+
+    @Test("A product viewed again before Undo is put back once, in its old place")
+    func undoAfterViewingAgain() {
+        var history = BrowsingHistory(.items)
+        history.remove("p19")
+        history.viewed("p19")
+        history.undoRemove()
+        #expect(history.productIDs == ["p13", "p01", "p07", "p19", "p24", "p10"])
+    }
+
+    @Test("A card's Remove from History takes its product out of the page's history, offering to put it back")
+    func removalAction() {
+        let history = HeldValue(BrowsingHistory(.items))
+        let action = HistoryPage.removal(of: "p01", from: history.binding)
+        #expect(action.id == "removeFromHistory")
+        action.perform()
+        #expect(history.value.productIDs == ["p13", "p07", "p19", "p24", "p10"])
+        #expect(history.value.removal?.id == "p01")
+    }
+
     @Test("Clear All, once confirmed, writes how many it cleared, never which, and leaves the page empty")
     func clearAll() {
         let log = ComponentLog()

@@ -131,8 +131,9 @@ goes through checkout to the order's outcome. They hold to an honest shop:
   whose price dropped since it was saved shows the price it was saved at, with Move to Cart; the others' hearts take
   them out. A list is shared with friends chosen by name, those who see it already dimmed, and nothing written says
   which list or whom.
-- The history lists the products viewed, newest first, each once. Each can be removed from its card's menu, Clear
-  All asks first, and turning history off keeps nothing new; nothing written says which products were viewed.
+- The history lists the products viewed, newest first, each once. Each can be removed from its card's menu, and
+  Undo puts it back in its place; Clear All asks first, and turning history off keeps nothing new; nothing written
+  says which products were viewed.
 - A return asks which items go back and why, then when a courier collects them. An item sold as final sale shows
   why it can't be returned; a change of mind costs a pickup fee, which the reason's menu says before it's chosen and
   the refund shows as a line of its own once an item goes back; nothing is chosen for a person, and Continue before
