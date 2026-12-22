@@ -19,6 +19,12 @@ const modulePath = "github.com/noidme-git/NamusKit/relay"
 // The Go version the module is written for, as go.mod and go.work declare it.
 const goVersion = "1.26"
 
+// isGoVersion reports whether a go line names the module's Go version: as written, or as the go command writes it
+// when it changes go.mod (1.26.0). A patch version would refuse the earlier toolchains of the same release.
+func isGoVersion(version string) bool {
+	return version == goVersion || version == goVersion+".0"
+}
+
 // The module's root, relay/, seen from this package's folder, where go test runs its tests.
 const moduleRoot = ".."
 

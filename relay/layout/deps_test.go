@@ -95,7 +95,7 @@ func moduleProblems(goMod string, allowed []allowedModule) []problem {
 			}
 		case "go":
 			hasVersion = true
-			if version := firstArgument(d); version != goVersion {
+			if version := firstArgument(d); !isGoVersion(version) {
 				problems = append(problems, problem{at, "another Go version", version})
 			}
 		case "require":
@@ -124,7 +124,7 @@ func workspaceProblems(goWork string) []problem {
 		at := fmt.Sprintf("go.work:%d", d.line)
 		switch d.verb {
 		case "go":
-			if version := firstArgument(d); version != goVersion {
+			if version := firstArgument(d); !isGoVersion(version) {
 				problems = append(problems, problem{at, "another Go version", version})
 			}
 		case "use":
@@ -213,8 +213,11 @@ func TestModuleRules(t *testing.T) {
 	}{
 		{"clean", header, nil},
 		{"a comment", "// the module\n" + header, nil},
-		{"another Go version", "module " + modulePath + "\n\ngo 1.26.3\n",
+		{"Go 1.26 as the go command writes it", "module " + modulePath + "\n\ngo 1.26.0\n", nil},
+		{"a patch version", "module " + modulePath + "\n\ngo 1.26.3\n",
 			[]problem{{"go.mod:3", "another Go version", "1.26.3"}}},
+		{"another Go version", "module " + modulePath + "\n\ngo 1.27\n",
+			[]problem{{"go.mod:3", "another Go version", "1.27"}}},
 		{"another module path", "module example.com/other\n\ngo 1.26\n",
 			[]problem{{"go.mod:1", "another module path", "example.com/other"}}},
 		{"a require line", header + "\nrequire example.com/other v1.0.0\n",
@@ -245,6 +248,7 @@ func TestWorkspaceRules(t *testing.T) {
 	}{
 		{"clean", "go 1.26\n\nuse ./relay\n", nil},
 		{"a use block", "go 1.26\n\nuse (\n\t./relay\n)\n", nil},
+		{"Go 1.26 as the go command writes it", "go 1.26.0\n\nuse ./relay\n", nil},
 		{"another Go version", "go 1.25\n\nuse ./relay\n", []problem{{"go.work:1", "another Go version", "1.25"}}},
 		{"another module", "go 1.26\n\nuse ./relay\nuse ./other\n",
 			[]problem{{"go.work", "uses other than ./relay alone", "./relay ./other"}}},
