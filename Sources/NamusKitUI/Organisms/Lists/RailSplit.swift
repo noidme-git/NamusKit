@@ -246,20 +246,11 @@ private struct RailSplitEntries<ID: Hashable, Entries: View>: View {
             }
             .scrollIndicators(.hidden)
             .onAppear {
-                bringIntoView(chosen, with: reader)
+                reader.scrollAtOnce(to: chosen)
             }
             .onChange(of: chosen) { _, chosen in
-                bringIntoView(chosen, with: reader)
+                reader.scrollAtOnce(to: chosen)
             }
-        }
-    }
-
-    /// Scrolls to show the entry `id` whole, the least way, with no motion.
-    private func bringIntoView(_ id: ID, with reader: ScrollViewProxy) {
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) {
-            reader.scrollTo(id)
         }
     }
 }

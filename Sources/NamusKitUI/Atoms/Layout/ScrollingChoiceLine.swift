@@ -28,23 +28,15 @@ struct ScrollingChoiceLine<Content: View>: View {
             }
             .scrollIndicators(.hidden)
             .onAppear {
-                bringIntoView(ScrollingChoiceLineLook.choiceToShow(chosen: chosen, in: order), with: reader)
+                if let shown = ScrollingChoiceLineLook.choiceToShow(chosen: chosen, in: order) {
+                    reader.scrollAtOnce(to: shown)
+                }
             }
             .onChange(of: chosen) { previously, now in
-                let shown = ScrollingChoiceLineLook.choiceToShow(chosen: now, previously: previously, in: order)
-                bringIntoView(shown, with: reader)
+                if let shown = ScrollingChoiceLineLook.choiceToShow(chosen: now, previously: previously, in: order) {
+                    reader.scrollAtOnce(to: shown)
+                }
             }
-        }
-    }
-
-    /// Scrolls the line the least way that shows the choice `id` whole, at once, with no motion of its own. Nothing
-    /// for nil.
-    private func bringIntoView(_ id: String?, with reader: ScrollViewProxy) {
-        guard let id else { return }
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) {
-            reader.scrollTo(id)
         }
     }
 }
