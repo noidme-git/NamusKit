@@ -165,16 +165,16 @@ struct LiveStreamTemplateTests {
         #expect(!log.sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
     }
 
-    @Test("A product opened through the proxy is written at info, then opened by the app")
-    func productOpened() {
+    @Test("What's pinned, opened through the proxy, is written at info under the slot's name, then opened by the app")
+    func pinnedOpened() {
         let log = ComponentLog()
         let opened = HeldValue(false)
         let proxy = LiveStreamProxy(events: LiveStreamTemplateEvents(log: log.log))
-        proxy.openProduct {
+        proxy.openPinned {
             opened.value = true
         }
         #expect(opened.value)
-        #expect(log.written == [Written(.info, "productOpened")])
+        #expect(log.written == [Written(.info, "pinnedOpened")])
     }
 
     @Test("A reminder turned on or off through the proxy is written once a change, with its state, then kept")
