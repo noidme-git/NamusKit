@@ -151,9 +151,12 @@ struct BidHistoryListTests {
             direction: direction
         )
         let palette = Theme.Family.solid.theme.palette(for: .light)
-        /// The column nearest the leading edge that shows `colour`.
+        /// The column nearest the leading edge that shows `colour`, by the pixels `rows(showing:)` counts: at least
+        /// half covered, since a role's colour may be drawn short of fully opaque.
         func leadingEdge(of colour: SRGBColor) throws -> Int {
-            let columns = pixels.rows(showing: colour).flatMap { pixels.columns(in: $0, drawnIn: colour) }
+            let columns = pixels.rows(showing: colour).flatMap { row in
+                (0..<pixels.width).filter { pixels.shows(colour, column: $0, row: row) }
+            }
             let edge = direction == .leftToRight ? columns.min() : columns.max()
             return try #require(edge, "\(colour) draws")
         }
