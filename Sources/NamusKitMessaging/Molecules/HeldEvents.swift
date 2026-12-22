@@ -7,8 +7,9 @@ import NamusKitIdentity
 /// Anyone who can seal to this device can send such events, so what's kept is bounded twice. Changes to one message
 /// are merged: from each sender, only the latest edit, the latest reaction and one deletion are kept, since only the
 /// latest of each can count. And all that's kept is capped by count and by size; past either cap, the oldest goes.
-/// Nothing kept here has been answered, so whatever goes, or is lost with the memory it's kept in, comes again from
-/// its sender's outbox.
+/// Nothing kept here has been answered, so whatever goes, or is lost with the memory it's kept in, can come again
+/// from its sender's outbox: it does when it went over a link that doesn't keep what it accepts, or when that outbox
+/// sets a redelivery delay.
 struct HeldEvents {
     /// What a held event waits for.
     enum Wait: Hashable {

@@ -17,12 +17,12 @@ extension Messenger {
     /// change to a message removed from this device, or kept out of it, is answered and dropped, as the message never
     /// comes. A change that comes before its message is kept, and applied when the message comes; so is anything for
     /// a group the store doesn't hold, or doesn't list its sender in, until the group's conversation is saved. What's
-    /// kept waits unanswered, in memory, so its sender's outbox sends it again should this device forget it. A message
-    /// removed from this device, or older than its retention, stays out when a copy arrives again, as does one sent
-    /// more than 30 days before it arrives, which this device can't tell from a copy of one it removed: that one
-    /// isn't answered, so a sender whose clock is far behind sees it fail. Receipts count only from the participants
-    /// a message went to; while this device sends no read receipts and its ``ReceiptPolicy`` is reciprocal, a read
-    /// receipt counts as delivered.
+    /// kept waits unanswered, in memory: should this device forget it, it comes again only if its sender's outbox
+    /// sends it again (see ``Arrival/deferred``). A message removed from this device, or older than its retention,
+    /// stays out when a copy arrives again, as does one sent more than 30 days before it arrives, which this device
+    /// can't tell from a copy of one it removed: that one isn't answered, so a sender whose clock is far behind sees
+    /// it fail. Receipts count only from the participants a message went to; while this device sends no read receipts
+    /// and its ``ReceiptPolicy`` is reciprocal, a read receipt counts as delivered.
     ///
     /// - Parameter sealedData: What a transport delivered.
     /// - Returns: What arrived, and what it changed.
@@ -107,7 +107,8 @@ extension Messenger {
                 return .unknown
             }
         } catch is WaitingForGroup {
-            // Neither remembered nor answered: it's taken in when the group's conversation is saved, or sent again.
+            // Neither remembered nor answered: it's taken in when the group's conversation is saved, or when its
+            // sender's outbox sends it again.
             log.debug("""
                 Holding \(redacted: event.id) from \(redacted: sender.fingerprint) until group \
                 \(redacted: event.group ?? "") lists them
@@ -183,10 +184,10 @@ extension Messenger {
     // MARK: Changes
 
     /// Takes in an edit, a deletion or a reaction, and answers it once it applies. One for a message that hasn't
-    /// come yet is held unanswered, so its sender's outbox sends it again should this device forget it, as on a
-    /// relaunch or past the limits on what's held; it's answered when the message comes and it applies. One for a
-    /// message the store removed or keeps out never applies, as the message never comes: it's answered, so its
-    /// sender's outbox stops sending it, and dropped.
+    /// come yet is held unanswered, so that should this device forget it, as on a relaunch or past the limits on
+    /// what's held, its sender's outbox can send it again, when ``Arrival/deferred`` says; it's answered when the
+    /// message comes and it applies. One for a message the store removed or keeps out never applies, as the message
+    /// never comes: it's answered, so its sender's outbox stops sending it, and dropped.
     ///
     /// - Throws: ``MessagingError/notEditable`` for an edit or a deletion of a message the sender didn't write,
     ///   answered all the same, since it can never apply.
@@ -282,7 +283,7 @@ extension Messenger {
     /// Applies the changes that waited for their message, now that the message with `id` is here, oldest first, and
     /// answers each that applied or never can. One that can't apply, such as another sender's edit, is dropped with
     /// a line saying why, and mustn't cost the others theirs; one the store failed to keep stays unanswered, so its
-    /// sender sends it again.
+    /// sender's outbox can send it again.
     ///
     /// - Returns: The message as the last change that changed it left it, or nil when none did.
     private func applyHeldChanges(

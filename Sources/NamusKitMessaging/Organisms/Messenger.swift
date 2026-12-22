@@ -50,9 +50,11 @@ public actor Messenger {
         /// An edit, a deletion or a reaction changed this message.
         case change(Message)
         /// Kept until what it needs arrives: a change to a message that hasn't come yet, or something for a group the
-        /// store doesn't hold, or doesn't list its sender in, yet. It waits unanswered, and in memory alone, so the
-        /// sender's outbox sends it again should this device forget it, as on a relaunch; it's answered once it's
-        /// taken in. Save a group's conversation before its messages are due.
+        /// store doesn't hold, or doesn't list its sender in, yet. It waits unanswered, and in memory alone, and it's
+        /// answered once it's taken in. Should this device forget it, as on a relaunch, it comes again only if the
+        /// sender's outbox sends it again: when it went over a link that doesn't keep what it accepts, or when that
+        /// outbox's policy sets a redelivery delay (NamusKitSync's `Outbox.Policy.redeliveryDelay`). Save a group's
+        /// conversation before its messages are due.
         case deferred
         /// Receipts moved these messages on; empty when none of them changed what a message shows.
         case receipts([Message])
