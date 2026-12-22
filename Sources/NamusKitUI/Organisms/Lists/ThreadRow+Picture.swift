@@ -27,7 +27,7 @@ struct ThreadRowPicture: View {
                 LoadedImage(photo, failure: .placeholder, retries: retries)
                     .frame(width: picture.photoSide, height: picture.photoSide)
                     .hearsLoadedImage($photoStage)
-                avatar(size: .custom(diameter: picture.avatarDiameter))
+                avatar(size: picture.avatarSize)
                     .cutOut(on: theme.components.avatarPresence.cutOutSurface ?? .background, in: .circle)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             }
@@ -64,6 +64,13 @@ extension ThreadRowLook {
         let avatarRoom: CGFloat
         /// The avatar's diameter inside its ring.
         let avatarDiameter: CGFloat
+
+        /// The avatar's size on the photo's corner: its diameter, fixed, whose nearest named size picks what sits on
+        /// it, so its presence dot is the small one, 6 points, at the standard text sizes, and the regular one, 8, at
+        /// the largest.
+        var avatarSize: Avatar.Size {
+            .custom(diameter: avatarDiameter)
+        }
 
         /// The picture in a square `side` points across, with a ring `cutOut` points wide round the avatar.
         init(side: CGFloat, cutOut: CGFloat) {

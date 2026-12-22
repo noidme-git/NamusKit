@@ -77,6 +77,28 @@ extension ThreadRowTests {
         #expect(try drawn(.online) != drawn(.hidden), "the dot is drawn")
     }
 
+    /// The Mac's text doesn't grow with Dynamic Type, so the sizes are read where the picture takes them: the row's
+    /// avatar at a text scale, the corner avatar it draws in that square, and the dot that avatar picks.
+    @Test(
+        "The corner avatar's dot is the small one, 6 points, and the regular one, 8, at the largest text sizes",
+        arguments: Theme.Family.allCases
+    )
+    func cornerDotSize(family: Theme.Family) {
+        let theme = ResolvedTheme(theme: family.theme, settings: .standard)
+        let avatar = ThreadRowMetrics(theme.components.threadRow, in: theme).avatarSize
+        func dot(textScale: CGFloat) -> IndicatorDot.Size {
+            let picture = ThreadRowLook.SubjectPicture(
+                side: avatar.diameter(density: theme.density, textScale: textScale),
+                cutOut: CutOutLook.width(theme.borders, displayScale: 3)
+            )
+            return AvatarPresenceLook.dotSize(for: picture.avatarSize)
+        }
+        #expect(dot(textScale: 1) == .small)
+        #expect(IndicatorDot.Size.small.diameter == 6)
+        #expect(dot(textScale: 3) == .regular, "past the avatar's growth, at the largest sizes")
+        #expect(IndicatorDot.Size.regular.diameter == 8)
+    }
+
     @Test("Under a subject the preview takes one line, two otherwise, and as many as it needs at the largest sizes")
     func previewLines() {
         #expect(ThreadRowLook.previewLineLimit(hasSubject: true, stacksContent: false) == 1)
