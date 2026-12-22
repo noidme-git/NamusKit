@@ -87,4 +87,23 @@ struct NetworkRouteChangeTests {
         new.accept()
         await harness.connection.waitUntil(.open)
     }
+
+    @Test func aDrainingSocketClosesAtOnceWhileTheConnectionWaitsToRetry() async throws {
+        let harness = Harness(network: ScriptedNetworkMonitor(path: .homeWiFi))
+        let old = try await harness.openOnNetwork()
+        harness.network?.setPath(.cellular)
+        await harness.clock.waitForSleepers(count: 1)
+        harness.clock.advance(by: .seconds(1))
+        let handover = try await harness.server.nextSocket()
+        handover.accept()
+        await waitUntil { await harness.connection.drainingSocketCount == 1 }
+        handover.fail(with: .connectionFailed(.networkConnectionLost))
+        await harness.connection.waitUntil { $0.isWaitingToRetry }
+
+        harness.server.changeNetworkRoute()
+        await waitUntil { old.isClosed }
+        #expect(await harness.connection.drainingSocketCount == 0)
+        #expect(harness.connection.state.isWaitingToRetry)
+        #expect(harness.server.sockets.count == 2)
+    }
 }

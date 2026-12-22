@@ -184,6 +184,25 @@ extension LogCoverageTests {
         expectNothingPersonal(harness)
     }
 
+    @Test func aChangeOfNetworkRouteWhileWaitingIsLogged() async throws {
+        let harness = Harness(network: ScriptedNetworkMonitor(path: .homeWiFi))
+        let (old, new) = try await startHandover(harness)
+        new.accept()
+        await waitUntil { await harness.connection.drainingSocketCount == 1 }
+        new.fail(with: .connectionFailed(.networkConnectionLost))
+        await harness.connection.waitUntil { $0.isWaitingToRetry }
+        harness.server.changeNetworkRoute()
+        await waitUntil { old.isClosed }
+
+        expectEntry(
+            harness,
+            .notice,
+            "realtime",
+            "The network route changed while waiting: closing 1 socket(s) still draining"
+        )
+        expectNothingPersonal(harness)
+    }
+
     /// Opens a connection on home Wi-Fi, moves the device to cellular, and returns the old socket, still carrying
     /// the traffic, and the new one, which the connection is opening.
     func startHandover(_ harness: Harness) async throws -> (old: ScriptedSocket, new: ScriptedSocket) {

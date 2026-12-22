@@ -126,10 +126,10 @@ extension WebSocketConnection {
         }
     }
 
-    /// Leaves the old network route at once. Every socket open or opening took it, so each closes before one opens on
-    /// the new route, and nothing more goes out the old way: no make-before-break, as when a private switch is turned
-    /// on, what went out directly must stop. A wait for the next attempt goes on, as that attempt asks for the new
-    /// route.
+    /// Leaves the old network route at once. Every socket open, opening or still draining after a handover took it, so
+    /// each closes before one opens on the new route, and nothing more goes out the old way: no make-before-break, as
+    /// when a private switch is turned on, what went out directly must stop. A wait for the next attempt goes on, as
+    /// that attempt asks for the new route; only the sockets still draining are left to close then.
     func networkRouteChanged() {
         switch state {
         case .open, .connecting:
@@ -137,7 +137,10 @@ extension WebSocketConnection {
             closeSockets()
             failures = 0
             beginAttempt()
-        case .waitingToRetry, .waitingForNetwork, .closed:
+        case .waitingToRetry, .waitingForNetwork:
+            note(.notice, "The network route changed while waiting: closing \(draining.count) socket(s) still draining")
+            closeSockets()
+        case .closed:
             break
         }
     }
