@@ -139,6 +139,22 @@ struct NetworkRouteTests {
         #expect(await changes.next() == nil)
     }
 
+    /// A change the direct or the private route signals of its own reaches whoever follows the switchable route, once
+    /// a session took that route.
+    @Test(arguments: [false, true])
+    func aChangeOfTheRouteASessionTookIsPassedOn(isPrivate: Bool) async throws {
+        let changing = SignallingRoute()
+        let other = SignallingRoute()
+        let route = isPrivate
+            ? SwitchableRoute(direct: other, private: changing) { isPrivate }
+            : SwitchableRoute(direct: changing, private: other) { isPrivate }
+        var changes = route.changes().makeAsyncIterator()
+        _ = try await route.session(for: request)
+
+        changing.signalChange()
+        #expect(await changes.next() != nil)
+    }
+
     @Test func aSessionWhoseSwitchWasReadBeforeAnApplyReadsItAgain() async throws {
         let direct = URLSession(configuration: .ephemeral)
         let hidden = URLSession(configuration: .ephemeral)

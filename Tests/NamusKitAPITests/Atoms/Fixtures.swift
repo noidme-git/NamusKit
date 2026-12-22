@@ -313,6 +313,32 @@ struct FakePrivateRoute: PrivateRoute {
     }
 }
 
+/// A route that hands out one session and signals a change each time the test calls ``signalChange()``, as a route
+/// does when the traffic on it must move, such as one that changes its exit. It's private, so it can stand on either
+/// side of a switchable route.
+final class SignallingRoute: PrivateRoute {
+    private let givenSession = URLSession(configuration: .ephemeral)
+    private let watchers = Mutex<[AsyncStream<Void>.Continuation]>([])
+
+    func session(for request: URLRequest) -> URLSession {
+        givenSession
+    }
+
+    /// The changes signalled from now on.
+    func changes() -> AsyncStream<Void> {
+        let (stream, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        watchers.withLock { $0.append(continuation) }
+        return stream
+    }
+
+    /// Signals a change to every stream of changes.
+    func signalChange() {
+        for watcher in watchers.withLock({ $0 }) {
+            watcher.yield()
+        }
+    }
+}
+
 /// A middleware that logs its name when an attempt passes it, and adds the name to an `X-Seen-By` header.
 struct TaggingMiddleware: Middleware {
     let name: String
