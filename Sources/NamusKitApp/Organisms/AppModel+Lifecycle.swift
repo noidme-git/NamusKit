@@ -89,19 +89,20 @@ extension AppModel {
             log.warning("\(public: id) is unavailable: \(public: blocker) isn't running")
             return
         }
+        if let lateStop = lateStops.removeValue(forKey: id) {
+            log.debug("waiting for \(public: id) to stop after its late start before starting it again")
+            await lateStop.value
+        }
         statuses[id] = .starting
         log.debug("starting \(public: id)")
         capabilities.open(for: id)
         let context = startContext(for: module)
         let limit = timeouts.startTimeout(for: id)
         let began = stopwatch.elapsed
-        let outcome = await timeLimit.run(within: limit) {
-            try await module.start(with: context)
-        }
-        let duration = stopwatch.elapsed - began
         let failure: ModuleFailure
-        switch outcome {
-        case .finished:
+        do throws(StartFailure) {
+            try await runStart(of: module, with: context, within: limit)
+            let duration = stopwatch.elapsed - began
             let missing = module.capabilities.first { !capabilities.hasProvision(of: $0.name, by: id) }
             guard let missing else {
                 statuses[id] = .started(duration: duration)
@@ -115,18 +116,77 @@ extension AppModel {
             failure = ModuleFailure(module: id, reason: .capabilityNotProvided(missing.name))
             // It did start, so it's stopped, to undo what it began.
             await runStop(of: module)
-        case .threw(let error):
-            log.error("\(public: id) failed to start after \(duration): \(error)")
-            failure = ModuleFailure(module: id, reason: .threw, error: error)
-        case .timedOut:
-            log.error("\(public: id) didn't start within \(limit), and was cancelled")
-            failure = ModuleFailure(module: id, reason: .timedOut(after: limit))
-        case .cancelled:
-            log.warning("\(public: id)'s start was cancelled after \(duration)")
-            failure = ModuleFailure(module: id, reason: .cancelled)
+        } catch {
+            let duration = stopwatch.elapsed - began
+            switch error {
+            case .threw(let error):
+                log.error("\(public: id) failed to start after \(duration): \(error)")
+                failure = ModuleFailure(module: id, reason: .threw, error: error)
+            case .ended(.timedOut):
+                log.error("\(public: id) didn't start within \(limit), and was cancelled")
+                failure = ModuleFailure(module: id, reason: .timedOut(after: limit))
+            case .ended(.cancelled):
+                log.warning("\(public: id)'s start was cancelled after \(duration)")
+                failure = ModuleFailure(module: id, reason: .cancelled)
+            }
         }
         capabilities.close(for: id)
         statuses[id] = .failed(failure)
+    }
+
+    /// Runs `module`'s start within `limit`, cancelling it once the limit passes or start-up is cancelled, and taking
+    /// in its end if it comes after that.
+    private func runStart(
+        of module: any Module,
+        with context: StartContext,
+        within limit: Duration
+    ) async throws(StartFailure) {
+        let id = module.id
+        try await Deadline.run(
+            within: limit,
+            on: stopwatch,
+            orThrow: { .ended($0) },
+            onLateEnd: { [weak self] result, ending in
+                guard let model = self else { return }
+                Task { @MainActor in model.startEndedLate(id, result: result, after: ending) }
+            },
+            { () async throws(StartFailure) in
+                do {
+                    try await module.start(with: context)
+                } catch {
+                    throw .threw(error)
+                }
+            }
+        )
+    }
+
+    /// Takes in a start that ended after the model stopped waiting for it, at the module's time limit or as start-up
+    /// was cancelled. A module that started then is stopped, as the app doesn't count it running, unless a retry has
+    /// begun starting it again meanwhile; one whose start failed then has undone what it began, as a start must.
+    private func startEndedLate(_ id: ModuleID, result: Result<Void, StartFailure>, after ending: Deadline.Ending) {
+        guard case .success = result else {
+            log.debug("\(public: id)'s start ended late, failing: nothing to stop")
+            return
+        }
+        switch statuses[id] {
+        case .starting?, .started?:
+            log.warning("\(public: id) started late, while a retry starts it again: it's left to the retry")
+            return
+        default:
+            break
+        }
+        guard let module = modules[id] else { return }
+        switch ending {
+        case .timedOut:
+            log.warning("\(public: id) started after its time limit, and is stopped")
+        case .cancelled:
+            log.warning("\(public: id) started after its start was cancelled, and is stopped")
+        }
+        let previous = lateStops[id]
+        lateStops[id] = Task {
+            await previous?.value
+            await self.runStop(of: module)
+        }
     }
 
     /// Tells a module that has just started of an activity change it missed while it started, after the changes
@@ -207,6 +267,11 @@ extension AppModel {
 
     private func runShutdown() async {
         phase = .stopping
+        let lateStarts = lateStops.values
+        lateStops = [:]
+        for lateStop in lateStarts {
+            await lateStop.value
+        }
         let stopping = Array(started.reversed())
         log.info("shutdown began: \(stopping.count) modules to stop")
         let began = stopwatch.elapsed
@@ -231,17 +296,29 @@ extension AppModel {
     private func runStop(of module: any Module) async {
         let id = module.id
         let began = stopwatch.elapsed
-        let outcome = await timeLimit.run(within: timeouts.stop) {
-            await module.stop()
-        }
-        let duration = stopwatch.elapsed - began
-        switch outcome {
-        case .finished, .threw:
-            log.info("stopped \(public: id) in \(duration)")
-        case .timedOut:
-            log.warning("\(public: id) didn't stop within \(timeouts.stop), and was cancelled")
-        case .cancelled:
-            log.warning("\(public: id)'s stop was cancelled after \(duration)")
+        do throws(Deadline.Ending) {
+            try await Deadline.run(
+                within: timeouts.stop,
+                on: stopwatch,
+                orThrow: { $0 },
+                { () async throws(Deadline.Ending) in await module.stop() }
+            )
+            log.info("stopped \(public: id) in \(stopwatch.elapsed - began)")
+        } catch {
+            switch error {
+            case .timedOut:
+                log.warning("\(public: id) didn't stop within \(timeouts.stop), and was cancelled")
+            case .cancelled:
+                log.warning("\(public: id)'s stop was cancelled after \(stopwatch.elapsed - began)")
+            }
         }
     }
+}
+
+/// Why a module's start, held to its time limit, didn't end in time without failing.
+private enum StartFailure: Error {
+    /// The start threw this error in time.
+    case threw(any Error)
+    /// The model stopped waiting: the limit passed, or start-up was cancelled.
+    case ended(Deadline.Ending)
 }

@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import Observation
 import Synchronization
 import Testing
 @testable import NamusKitApp
@@ -168,4 +169,19 @@ extension Capability where Value == String {
 /// A log over `sink` that writes every level, dated by a fixed clock.
 func testLog(_ sink: InMemoryLogSink, redactor: Redactor? = nil) -> Log {
     Log(category: "test", sink: sink, minimumLevel: .debug, redactor: redactor, now: { .distantPast })
+}
+
+/// Returns once `condition` holds, reading it again each time what it read of an observable model changes: no turns
+/// counted, no sleeps. The model's change runs on, up to its next wait, before the condition is read again.
+@MainActor
+func until(_ condition: () -> Bool) async {
+    while !condition() {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            withObservationTracking {
+                _ = condition()
+            } onChange: {
+                continuation.resume()
+            }
+        }
+    }
 }

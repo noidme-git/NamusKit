@@ -65,15 +65,25 @@ extension AppModel {
             toldActivity[id] = activity
         }
         let told = HeardModules()
-        let outcome = await timeLimit.run(within: timeouts.sceneChange) {
-            await withTaskGroup(of: Void.self) { group in
-                for module in modules {
-                    group.addTask {
-                        await module.sceneActivityChanged(to: activity)
-                        told.insert(module.id)
+        var ending: Deadline.Ending?
+        do throws(Deadline.Ending) {
+            try await Deadline.run(
+                within: timeouts.sceneChange,
+                on: stopwatch,
+                orThrow: { $0 },
+                { () async throws(Deadline.Ending) in
+                    await withTaskGroup(of: Void.self) { group in
+                        for module in modules {
+                            group.addTask {
+                                await module.sceneActivityChanged(to: activity)
+                                told.insert(module.id)
+                            }
+                        }
                     }
                 }
-            }
+            )
+        } catch {
+            ending = error
         }
         let heard = told.modules
         for id in targets {
@@ -81,11 +91,11 @@ extension AppModel {
                 sceneLog.debug("told \(public: id) the app is \(public: activity)")
                 continue
             }
-            switch outcome {
-            case .finished, .threw, .timedOut:
-                sceneLog.warning("\(public: id) took longer than \(timeouts.sceneChange) over \(public: activity)")
-            case .cancelled:
+            switch ending {
+            case .cancelled?:
                 sceneLog.warning("telling \(public: id) the app is \(public: activity) was cancelled")
+            case .timedOut?, nil:
+                sceneLog.warning("\(public: id) took longer than \(timeouts.sceneChange) over \(public: activity)")
             }
         }
     }
