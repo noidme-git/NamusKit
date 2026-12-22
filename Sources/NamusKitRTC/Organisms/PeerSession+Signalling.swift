@@ -42,6 +42,9 @@ extension PeerSession {
     /// contact's call answered provisionally while it rang. A provisional answer still being made as the call is
     /// accepted is dropped, and only the final one goes. Nothing goes when no offer has come yet: it's answered as it
     /// comes. A caller has nothing to accept.
+    ///
+    /// - Throws: The engine's errors when the answer can't be made. The call then stays as it was, unaccepted, sending
+    ///   nothing and keeping a stranger's offer, so accepting can be tried again.
     public func accept() async throws(RTCError) {
         guard case .callee = role, !isClosed else {
             log.debug("Session \(redacted: id) has nothing to accept")
@@ -54,23 +57,21 @@ extension PeerSession {
         isAcceptPending = true
         defer { isAcceptPending = false }
         try await negotiating { () async throws(RTCError) in
-            isAccepted = true
-            log.info("Session \(redacted: id) was accepted")
-            var failure: RTCError?
+            // The call is accepted once its answer is out: one that fails leaves it as it was, to accept again.
             do throws(RTCError) {
                 if let offer = heldOffer {
-                    heldOffer = nil
                     try await answer(offer, as: .answer)
+                    heldOffer = nil
                 } else if let connection, remoteDescription?.kind == .offer {
                     try await makeAnswer(on: connection, as: .answer)
                 }
             } catch {
-                failure = error
+                log.warning("Session \(redacted: id) stays unaccepted: its answer failed")
+                throw error
             }
+            isAccepted = true
+            log.info("Session \(redacted: id) was accepted")
             await applySending()
-            if let failure {
-                throw failure
-            }
         }
     }
 

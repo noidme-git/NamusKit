@@ -15,13 +15,12 @@ import Observation
 ///   ``controls`` its buttons, by the ``CallControlPolicy``; ``waitingCall`` a second call ringing or on hold beside
 ///   it; and ``connectionQuality`` how the connection holds, settled by the ``ConnectionQualityPolicy``.
 /// - **The person's actions.** ``startCall(to:hasVideo:)``, ``answer(withCamera:)``, ``decline()``, ``end()``,
-///   ``setMuted(_:)``, ``setSpeakerOn(_:)``, ``selectAudioRoute(_:)``, ``setCameraOn(_:)``, ``flipCamera()``,
+///   ``setMuted(_:)``, ``setSpeakerOn(_:)``, ``selectAudioOutput(_:)``, ``setCameraOn(_:)``, ``flipCamera()``,
 ///   ``addParticipant(_:)``, ``swapCalls()``, ``minimize()``, ``restore()``, ``close()`` and ``callAgain()``. What
-///   the center does goes to it; the sound's route, the camera and adding people go to the app's
-///   ``CallMediaService``.
-/// - **What the app hears.** ``reportRinging(_:)``, ``reportAudioRoute(_:available:)``, ``reportCameraOn(_:for:)``,
-///   ``reportConnectionQuality(_:for:)`` and ``reportParticipant(_:for:in:)`` take what the app's signalling and
-///   media say.
+///   the center does goes to it; the sound's output, the camera and adding people to NamusKitCalls' `CallMediaService`.
+/// - **What the app hears.** ``reportRinging(_:)``, ``reportCameraOn(_:for:)``, ``reportConnectionQuality(_:for:)``
+///   and ``reportParticipant(_:for:in:)`` take what the app's signalling and media say. Where the sound plays, and
+///   where else it can go, the model hears from the `CallMediaService` itself.
 ///
 /// What the screen shows of a call comes from the center's stream of updates, never from what an action returns, so
 /// it always matches the center, whichever screen or device made a change. An action that fails leaves a ``failure``
@@ -37,7 +36,7 @@ import Observation
 /// @State private var model = CallScreenModel(
 ///     center: center,
 ///     directory: ContactParticipantDirectory(contacts: contacts) { CallHandle(handles.handle(for: $0.id)) },
-///     service: PeerConnectionService(connections: connections),
+///     service: media, // the app's CallMediaService, such as NamusKitCallsRTC's PeerCallMedia
 ///     log: log
 /// )
 ///
@@ -70,10 +69,10 @@ public final class CallScreenModel {
     public internal(set) var waitingCall: WaitingCall?
     /// How well ``call``'s connection holds; nil until the app reports on it.
     public internal(set) var connectionQuality: ConnectionQuality?
-    /// Where the call's sound goes, as the app last reported or the person last chose.
-    public internal(set) var audioRoute: AudioRoute = .receiver
-    /// The routes the call's sound can go to, as the app last reported: the earpiece and the speaker until it does.
-    public internal(set) var availableAudioRoutes: [AudioRoute] = [.receiver, .speaker]
+    /// Where the call's sound plays, as the app's media last reported or the person last chose.
+    public internal(set) var audioOutput: AudioOutput = .receiver
+    /// Where the call's sound can go, as the app's media last reported: the earpiece and the speaker until it does.
+    public internal(set) var availableAudioOutputs: [AudioOutput] = [.receiver, .speaker]
     /// Whether this device's camera is on in ``call``. The camera belongs to the call it was turned on in: it's off
     /// in any other, and goes off with its call's end.
     public var isCameraOn: Bool {
@@ -113,7 +112,7 @@ public final class CallScreenModel {
     /// The live call this device's camera is on in; nil while it's off.
     var cameraCallID: UUID?
     /// Where the sound went before it moved to the speaker, for taking it off the speaker; nil when unknown.
-    @ObservationIgnored var routeBeforeSpeaker: AudioRoute?
+    @ObservationIgnored var outputBeforeSpeaker: AudioOutput?
     /// The controls whose action waits on the app's media now, each in its call: a second tap on one in the same call
     /// is ignored until the first is done.
     @ObservationIgnored var controlsInFlight: Set<ControlAction> = []
@@ -145,6 +144,8 @@ public final class CallScreenModel {
     enum Job: Hashable, Sendable {
         /// Following the center's updates.
         case following
+        /// Following where the media service says the sound plays.
+        case audioOutputs
         /// Waiting until the shown call has connected long enough to be still connecting.
         case stillConnecting
         /// Waiting until a call's end has shown long enough.
@@ -183,8 +184,8 @@ public final class CallScreenModel {
     /// - Parameters:
     ///   - center: The app's calls.
     ///   - directory: How the app shows the people its calls are with.
-    ///   - service: What the app does for the screen's controls beyond the center: the sound's route, the camera,
-    ///     adding people.
+    ///   - service: What the app's media does for the screen's controls beyond the center: where the sound plays, the
+    ///     camera, adding people. The model follows where it says the sound plays from ``start()`` to ``stop()``.
     ///   - controlPolicy: Which controls show when; voice calls of two by default.
     ///   - presentationPolicy: How and when calls show; calls ringing in the app's own screen by default.
     ///   - qualityPolicy: How the connection's quality is read and settles; three readings to settle by default.
@@ -218,11 +219,10 @@ public final class CallScreenModel {
 
     // MARK: Following the calls
 
-    /// Starts following the center's calls: the screen shows those under way at once, and every change from then on.
-    /// Starting a model that follows them already does nothing.
+    /// Starts following the center's calls and where the sound plays: the screen shows the calls under way at once,
+    /// and every change from then on. Starting a model that follows them already does nothing.
     ///
-    /// What the model kept about calls that ended while it was stopped goes. It's `async` as every screen model's
-    /// `start()` is, though it doesn't wait for anything.
+    /// What the model kept about calls that ended while it was stopped goes.
     public func start() async {
         guard !isFollowing else {
             log.debug("Follows the calls already")
@@ -237,6 +237,7 @@ public final class CallScreenModel {
         }
         log.debug("Following the calls: \(liveCalls.count) under way")
         refresh()
+        await followAudioOutputs()
     }
 
     /// Stops following the center's calls, and closes any call's end that shows. What shows of a live call stays as it

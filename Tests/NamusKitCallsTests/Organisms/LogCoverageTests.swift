@@ -11,9 +11,8 @@ import Testing
 ///
 /// The tests call people "zebra" and check that no message shows that word or a run of hex digits as long as part of
 /// an identifier or a token. They drive ``CallCenter`` with the fake system and media engine, ``InAppCallSystem`` and
-/// ``VoIPPushReceiver``, so they sit with the organisms. ``CallKitSystem`` and ``PushKitSource`` talk to CallKit and
-/// PushKit, which run only on an iOS device: their lines are checked there, and here only that their sources set the
-/// category ``LogCoverage`` gives them.
+/// ``VoIPPushReceiver``, so they sit with the organisms. ``CallKitSystem``'s lines are checked over a fake system call
+/// service, and ``PushKitSource``'s over a fake push registry.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct LogCoverageTests {
@@ -115,6 +114,7 @@ extension LogCoverageTests {
         let category = "calls"
         expectEntry(.info, category, "Call \(call) came in, video false")
         expectEntry(.debug, category, "Call \(call): idle to incomingRinging on received")
+        expectEntry(.debug, category, "Preparing the media of call \(call)")
         expectEntry(.debug, category, "Call \(call) came in again: it's here already, as it is")
         expectEntry(.info, category, "Answered call \(call)")
         expectEntry(.debug, category, "Call \(call) is connecting: answered ignored")
@@ -346,6 +346,7 @@ enum LogCoverage {
     /// The public types that log, and the category each writes under.
     static let categories: [String: String] = [
         "CallCenter": "calls",
+        "CallHistoryStore": "calls.history",
         "CallKitSystem": "calls.callkit",
         "InAppCallSystem": "calls.in-app",
         "PushKitSource": "calls.pushkit",
@@ -367,6 +368,13 @@ enum LogCoverage {
         "VoIPPush": "A value: the receiver logs what a push asks for.",
         "CallSystem": "A protocol: the seam the center logs its reports and requests through.",
         "CallMediaEngine": "A protocol: the seam the center logs its media commands through.",
-        "VoIPPushSource": "A protocol: the seam the receiver logs pushes and tokens through."
+        "CallMediaService": "A protocol: the seam a call screen logs the person's media actions through.",
+        "AudioOutput": "A value: a call screen logs each output chosen or reported by its kind.",
+        "AudioOutputs": "A value: a call screen logs each report of where the sound plays.",
+        "CameraPosition": "A value: a call screen logs each switch of cameras.",
+        "VoIPPushSource": "A protocol: the seam the receiver logs pushes and tokens through.",
+        "CallRecord": "A value: the history logs each call it records, by redacted identifier.",
+        "CallHistoryError": "An error: the history logs each file it can't read, with the error's case.",
+        "CallHistoryFailure": "A value: the history logs the failure it keeps as it happens, at error."
     ]
 }

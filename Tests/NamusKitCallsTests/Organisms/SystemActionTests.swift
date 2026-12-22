@@ -118,7 +118,7 @@ struct SystemActionTests {
         try harness.center.answer(call.id)
         await harness.center.waitUntilIdle()
 
-        #expect(harness.media.commands == [.start(call.id, isMuted: true)])
+        #expect(harness.media.commands == [.prepare(call.id), .start(call.id, isMuted: true)])
     }
 
     @Test("The system's audio session turning on and off starts and stops call audio")
@@ -146,7 +146,10 @@ struct SystemActionTests {
         #expect(ended.allSatisfy { $0.state == .ended(.failed) })
         #expect(harness.center.calls.isEmpty)
         #expect(harness.system.records == recordsBefore)
-        #expect(harness.media.commands.last == .stop(first.id, .ended(.failed)))
+        // The answered call's media and the ringing call's prepared media both stop, in whatever order.
+        let stops = harness.media.commands.suffix(2)
+        #expect(stops.contains(.stop(first.id, .ended(.failed))))
+        #expect(stops.contains(.stop(second.id, .ended(.failed))))
     }
 
     @Test("Every change to a call comes through the updates, in order")

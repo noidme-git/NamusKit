@@ -11,10 +11,16 @@ to connecting, connected, reconnecting, on hold, and ended with a ``CallEndReaso
 - **The system's call screen.** A ``CallSystem`` shows the calls where the person expects them: ``CallKitSystem``
   rings on the lock screen and keeps the system's recent calls on iOS, and ``InAppCallSystem`` leaves calls to the
   app's own screens where there's no CallKit. What the person does there, such as answering, comes back to the center.
-- **The app's media.** The center starts and stops a ``CallMediaEngine`` the app implements, such as a WebRTC peer
-  connection, in the order things happened, and tells it when the system's audio session turns on and off.
+- **The app's media.** The center prepares, starts and stops a ``CallMediaEngine`` the app implements, such as a
+  WebRTC peer connection, in the order things happened, and tells it when the system's audio session turns on and
+  off. It owns each call's media from the moment the call comes in or starts until it ends, answered or not. What
+  the person does with the media beyond that, where the sound plays (``AudioOutput``), the camera and who else
+  joins, goes to the app's ``CallMediaService``, which a call screen calls.
 - **Time.** Rings, connections and reconnections run out after the time its ``CallCenter/Policy`` gives them, on a
   clock the app injects.
+
+A ``CallHistoryStore`` follows the center from launch and keeps every call that ends as a ``CallRecord``, in a file,
+so a call missed while no screen was open is in the history; a calls list only reads it.
 
 One call is active at a time. With ``CallCenter/CallWaiting``, a call that comes in during another rings, and answering
 it puts the other on hold or ends it; without it, the new call is turned away as busy.
@@ -25,8 +31,8 @@ can't read included. It hands the device's VoIP push token to a `PushRegistratio
 uploads it to the app's server when it changes.
 
 Give each part the app's NamusKitCore `Log` to see what happens to calls: the center writes under "calls", the
-system's call screen under "calls.callkit" or "calls.in-app", and VoIP pushes under "calls.voip-push" and
-"calls.pushkit". Calls appear only as redacted identifiers, never with a handle, a name or a push token.
+system's call screen under "calls.callkit" or "calls.in-app", VoIP pushes under "calls.voip-push" and
+"calls.pushkit", and the history under "calls.history". Calls appear only as redacted identifiers, never with a handle, a name or a push token.
 
 ## Getting started
 
@@ -94,6 +100,16 @@ for await call in center.updates() {
 }
 ```
 
+Keep the history from launch, in a file that can be read once the device has been unlocked since it started, as calls
+ring while it's locked, and add it to the app's data wipe:
+
+```swift
+let history = CallHistoryStore(center: center, files: protectedFiles, log: log)
+history.register(into: &registry)
+await history.start()
+// … and again when protected data becomes available, if the file couldn't be read before.
+```
+
 Take VoIP pushes, starting the receiver early at every launch:
 
 ```swift
@@ -148,9 +164,20 @@ follows it.
 - ``CallKitSystem``
 - ``InAppCallSystem``
 
+### History
+
+- ``CallHistoryStore``
+- ``CallRecord``
+- ``CallHistoryFailure``
+- ``CallHistoryError``
+
 ### Media
 
 - ``CallMediaEngine``
+- ``CallMediaService``
+- ``AudioOutput``
+- ``AudioOutputs``
+- ``CameraPosition``
 
 ### VoIP pushes
 

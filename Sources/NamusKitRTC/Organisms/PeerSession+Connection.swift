@@ -54,7 +54,11 @@ extension PeerSession {
             return .success(existing)
         }
         self.connection = connection
-        gathering = GatheringWait(iceServers: configuration.iceServers, isPooled: gathersAhead)
+        gathering = GatheringWait(
+            iceServers: configuration.iceServers,
+            isPooled: gathersAhead,
+            relaysOnly: configuration.transportPolicy == .relayOnly
+        )
         gatheringStartedAt = gathersAhead ? stopwatch.elapsed : nil
         eventTask = Task { [weak self] in
             for await event in connection.events {
@@ -109,11 +113,17 @@ extension PeerSession {
         on connection: any PeerConnection
     ) async throws(RTCError) -> SessionDescription {
         let tuned = tuner.tunedLocal(description)
+        // Candidates gathered while it's set wait for it, as it may carry them; if it can't be set, the description
+        // out there already is still the other side's, and trickling goes on after it.
+        let trickledAfter = sentCandidateKeys
         sentCandidateKeys = nil
         do {
             try await connection.setLocalDescription(tuned)
         } catch {
             log.error("Session \(redacted: id) couldn't set its \(public: description.kind.logName): \(error)")
+            if let trickledAfter {
+                sentCandidateKeys = trickleHeldCandidates(after: trickledAfter)
+            }
             throw error
         }
         let setAt = stopwatch.elapsed
@@ -175,19 +185,31 @@ extension PeerSession {
         guard !isClosed else { return }
         signalContinuation.yield(.description(description))
         let carried = SDPLines(description.sdp).candidateLines.compactMap { try? ICECandidate(line: $0.line) }
-        var sent = Set(carried.map(\.key))
+        sentCandidateKeys = trickleHeldCandidates(after: Set(carried.map(\.key)))
+        log.debug("Session \(redacted: id) sends \(carried.count) candidates in its description")
+    }
+
+    /// Signals the candidates held while a description was being prepared that the other side lacks, in the policy's
+    /// order, after what it has by key in `sent`.
+    ///
+    /// - Returns: The keys of the candidates the other side has now.
+    func trickleHeldCandidates(after sent: Set<String>) -> Set<String> {
+        var sent = sent
         let held = policy.ordered(heldCandidates)
         heldCandidates = []
         for candidate in held where sent.insert(candidate.key).inserted {
             signalContinuation.yield(.candidate(candidate))
         }
-        sentCandidateKeys = sent
-        log.debug("Session \(redacted: id) sends \(carried.count) candidates in its description")
+        return sent
     }
 
     func startGatheringAgain() {
         filter.startDescription()
-        gathering = GatheringWait(iceServers: policy.serversInUse, isPooled: false)
+        gathering = GatheringWait(
+            iceServers: policy.serversInUse,
+            isPooled: false,
+            relaysOnly: policy.transportPolicy == .relayOnly
+        )
         gatheringStartedAt = nil
         lastCandidateAt = nil
         heldCandidates = []

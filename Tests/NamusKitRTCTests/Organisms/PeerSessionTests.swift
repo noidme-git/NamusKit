@@ -68,6 +68,25 @@ struct PeerSessionTests {
         #expect(trickled == [Lines.serverReflexive, Lines.relay])
     }
 
+    @Test("A description that fails to set leaves trickling on: candidates gathered later still go")
+    func failedDescriptionKeepsTrickling() async throws {
+        let engine = InMemoryPeerConnectionEngine()
+        let caller = session(engine, role: .caller)
+        _ = try await caller.offer()
+        let connection = try #require(engine.connections.first)
+        engine.failNext(.setLocalDescription, with: .engineFailed(code: 3))
+        await #expect(throws: RTCError.engineFailed(code: 3)) { try await caller.makeOffer() }
+
+        let late = ICECandidate.sample(Lines.serverReflexive)
+        connection.emit(.candidateGathered(late))
+        try #require(await eventually {
+            let held = await caller.heldCandidates
+            let sent = await caller.sentCandidateKeys
+            return held.contains(late) || sent?.contains(late.key) == true
+        })
+        #expect(await caller.signalsUntilClosed().contains(.candidate(late)))
+    }
+
     @Test("Without bundling, the offer goes at once")
     func offerWithoutBundling() async throws {
         let clock = ImmediateClock()

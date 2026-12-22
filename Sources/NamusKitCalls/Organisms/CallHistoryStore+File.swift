@@ -4,10 +4,10 @@ import NamusKitCore
 // The history's file: reading it, reading it again after the locked device refused, writing it in order, and removing
 // it for the person or the app's data wipe. Every read and write goes through the CallHistoryFile actor, off the main
 // actor, and every write waits for the one before it.
-extension CallHistoryModel {
+extension CallHistoryStore {
     // MARK: Reading
 
-    /// Starts reading the file, in a task the model keeps so a later ``start()`` can wait for it.
+    /// Starts reading the file, in a task the store keeps so a later ``start()`` can wait for it.
     @discardableResult
     func beginLoad() -> Task<Void, Never> {
         phase = .loading
@@ -60,7 +60,6 @@ extension CallHistoryModel {
         } else {
             log.info("The history was cleared while it was read: what it held goes")
         }
-        rebuildEntries()
         if recordedMeanwhile > 0 {
             save()
         }
@@ -87,7 +86,7 @@ extension CallHistoryModel {
     /// Removes every call from the history, and its file, even one that couldn't be read. It's what the person's
     /// clearing of the calls list runs, and the app's data wipe, through ``register(into:)``.
     ///
-    /// The calls go from the entries at once; the file goes after any write before it. A call that ends meanwhile is
+    /// The calls go from ``records`` at once; the file goes after any write before it. A call that ends meanwhile is
     /// kept, and saved after the removal.
     ///
     /// - Throws: The file store's error, which also stays as the ``failure``; calling it again finishes the job, and
@@ -97,7 +96,6 @@ extension CallHistoryModel {
         records = []
         clearCount += 1
         log.info("Removing all \(count) calls from the history")
-        rebuildEntries()
         let previous = lastWrite
         let file = file
         let removal = Task {
@@ -125,10 +123,10 @@ extension CallHistoryModel {
         }
     }
 
-    /// Adds the model's wipe step to `registry`, so the app's data wipe removes the history and its file. The step's
-    /// ID is `calls-ui.history:` followed by the file's path, so two histories in one app add two steps.
+    /// Adds the store's wipe step to `registry`, so the app's data wipe removes the history and its file. The step's
+    /// ID is `calls.history:` followed by the file's path, so two histories in one app add two steps.
     public nonisolated func register(into registry: inout Registry) {
-        registry.add(DataWipe.Step("calls-ui.history:\(path)") { try await self.removeAll() })
+        registry.add(DataWipe.Step("calls.history:\(path)") { try await self.removeAll() })
     }
 
     // MARK: Writing

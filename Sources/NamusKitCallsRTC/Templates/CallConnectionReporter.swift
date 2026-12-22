@@ -2,8 +2,8 @@ import NamusKitCalls
 import NamusKitCore
 import NamusKitRTC
 
-/// Tells a `CallCenter` when each call's media connects and drops, from a ``PeerCallMedia``'s connection changes: the
-/// wiring between the two that every app needs.
+/// Tells a `CallCenter` when each call's media connects and drops, from a ``PeerCallMedia``'s events: the wiring
+/// between the two that every app needs.
 ///
 /// ```swift
 /// let reporter = CallConnectionReporter(media: media, center: center, log: log)
@@ -21,7 +21,7 @@ public struct CallConnectionReporter {
     /// Creates a reporter.
     ///
     /// - Parameters:
-    ///   - media: The media whose connection changes it reads. It reads them alone.
+    ///   - media: The media whose events it reads, in a stream of its own.
     ///   - center: The center it reports to.
     ///   - log: Where it writes, under "calls-rtc.reporter".
     public init(media: PeerCallMedia, center: CallCenter, log: Log = .disabled) {
@@ -32,22 +32,24 @@ public struct CallConnectionReporter {
         self.log = log
     }
 
-    /// Reports each change until the task is cancelled or the media is gone.
+    /// Reports each connection change until the task is cancelled or the media is gone. Each run reads a stream of its
+    /// own, so a reporter whose task was cancelled reports again once it runs again.
     public func run() async {
-        for await change in media.connectionChanges {
-            report(change)
+        for await event in await media.events() {
+            report(event)
         }
     }
 
-    /// Reports one change.
-    func report(_ change: PeerCallMedia.ConnectionChange) {
-        switch change.state {
+    /// Reports one event, if it's a change of a call's connection.
+    func report(_ event: PeerCallMedia.Event) {
+        guard case .connectionStateChanged(let state, let callID) = event else { return }
+        switch state {
         case .connected:
-            log.debug("Reporting call \(redacted: change.callID) connected")
-            center.reportConnected(change.callID)
+            log.debug("Reporting call \(redacted: callID) connected")
+            center.reportConnected(callID)
         case .disconnected, .failed:
-            log.debug("Reporting call \(redacted: change.callID) lost its connection")
-            center.reportConnectionLost(change.callID)
+            log.debug("Reporting call \(redacted: callID) lost its connection")
+            center.reportConnectionLost(callID)
         case .new, .connecting, .closed:
             break
         }

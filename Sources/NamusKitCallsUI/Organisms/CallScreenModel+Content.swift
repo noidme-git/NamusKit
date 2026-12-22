@@ -67,7 +67,7 @@ extension CallScreenModel {
             state: call.state,
             hasVideo: call.hasVideo,
             isMuted: call.isMuted,
-            audioRoute: audioRoute,
+            audioOutput: audioOutput,
             isCameraOn: cameraCallID == call.id,
             participantCount: 1 + (addedParticipants[call.id]?.count ?? 0),
             ending: CallEnding(call)

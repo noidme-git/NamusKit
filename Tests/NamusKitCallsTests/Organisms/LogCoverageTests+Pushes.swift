@@ -82,3 +82,37 @@ extension LogCoverageTests {
         }
     }
 }
+
+extension LogCoverageTests {
+    @Test("The PushKit source writes what it asks and hears, a payload that isn't JSON at warning, and no receiver at error")
+    func thePushKitSourceLogsWhatItAsksAndHears() async {
+        let registry = FakePushRegistry()
+        let source = PushKitSource(log: log) { _ in registry }
+        let receiver = VoIPPushReceiver(
+            center: makeCenter(),
+            source: source,
+            registration: PushRegistration(store: InMemoryKeyValueStore()) { _ in },
+            decodePush: decodePush
+        )
+        source.stop()
+        source.pushDidArrive(Data("{}".utf8)) {}
+        registry.pushToken = Data(repeating: 0xAB, count: 32)
+        receiver.start()
+        source.tokenDidChange(Data(repeating: 0xCD, count: 32))
+        source.pushDidArrive(nil) {}
+        receiver.stop()
+        source.tokenDidInvalidate()
+        await receiver.waitForTokenUpdates()
+
+        let pushKit = "calls.pushkit"
+        expectEntry(.debug, pushKit, "VoIP pushes never started: the stop does nothing")
+        expectEntry(.error, pushKit, "A VoIP push arrived with no receiver: no call reported")
+        expectEntry(.info, pushKit, "Asked PushKit for VoIP pushes, with a token already: true")
+        expectEntry(.debug, pushKit, "PushKit gave the VoIP push token")
+        expectEntry(.warning, pushKit, "A VoIP push's payload isn't JSON: handed on empty")
+        expectEntry(.info, pushKit, "Stopped asking PushKit for VoIP pushes, with a token to invalidate: true")
+        expectEntry(.notice, pushKit, "PushKit invalidated the VoIP push token")
+        expectEntry(.debug, pushKit, "Let the receiver go, as pushes were stopped")
+        expectNothingPersonal()
+    }
+}

@@ -33,6 +33,9 @@ public struct ICEPolicy: Sendable, Hashable {
     public var usesSTUN: Bool
     /// Whether TURN servers may relay the media. Off by default.
     public var usesTURN: Bool
+    /// Which candidates ICE may use: every kind by default, or relays only, which hides the device's address from the
+    /// other side. Relays only needs ``usesTURN`` and a TURN server, or no path is found.
+    public var transportPolicy: PeerConnectionConfiguration.TransportPolicy
     /// Whether a ringing call may gather candidates before it's accepted.
     public var gatheringWhileRinging: GatheringWhileRinging
     /// Whether an offer or answer waits a moment, a second or two at most, to carry the candidates gathered so far, so
@@ -48,6 +51,7 @@ public struct ICEPolicy: Sendable, Hashable {
     ///   - servers: The STUN and TURN servers; a connection asks all of those in use at once.
     ///   - usesSTUN: Whether STUN servers are asked; on by default.
     ///   - usesTURN: Whether TURN servers may relay the media; off by default.
+    ///   - transportPolicy: Which candidates ICE may use; every kind by default.
     ///   - gatheringWhileRinging: Whether a ringing call may gather before it's accepted; only a contact's by default.
     ///   - bundlesCandidates: Whether an offer or answer waits briefly to carry its candidates; on by default.
     ///   - maximumIPv6Networks: The most networks IPv6 candidates are gathered on; three by default.
@@ -55,6 +59,7 @@ public struct ICEPolicy: Sendable, Hashable {
         servers: [ICEServer] = [],
         usesSTUN: Bool = true,
         usesTURN: Bool = false,
+        transportPolicy: PeerConnectionConfiguration.TransportPolicy = .all,
         gatheringWhileRinging: GatheringWhileRinging = .contactsOnly,
         bundlesCandidates: Bool = true,
         maximumIPv6Networks: Int = 3
@@ -62,6 +67,7 @@ public struct ICEPolicy: Sendable, Hashable {
         self.servers = servers
         self.usesSTUN = usesSTUN
         self.usesTURN = usesTURN
+        self.transportPolicy = transportPolicy
         self.gatheringWhileRinging = gatheringWhileRinging
         self.bundlesCandidates = bundlesCandidates
         self.maximumIPv6Networks = maximumIPv6Networks
@@ -78,12 +84,13 @@ public struct ICEPolicy: Sendable, Hashable {
         return stun + turn
     }
 
-    /// The configuration of a connection under this policy.
+    /// The configuration of a connection under this policy: the policy's choices, and the kit's own for the rest.
     ///
     /// - Parameter gathersAhead: Whether it gathers before a description is set, as a call that rings here may.
     public func configuration(gathersAhead: Bool) -> PeerConnectionConfiguration {
         PeerConnectionConfiguration(
             iceServers: serversInUse,
+            transportPolicy: transportPolicy,
             candidatePoolSize: gathersAhead ? 1 : 0,
             maximumIPv6Networks: maximumIPv6Networks
         )

@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitCalls
 import NamusKitRTC
+import NamusKitTesting
 @testable import NamusKitCallsRTC
 
 /// Candidate lines on documentation addresses.
@@ -41,27 +42,37 @@ extension PeerCallMedia.Signal {
 }
 
 extension PeerCallMedia {
-    /// The next offer or answer the media signals, skipping candidates; nil once its signals finish.
+    /// The next offer or answer the media signals, skipping candidates, read by a new signalling loop; nil once its
+    /// signals finish.
     nonisolated func nextDescription() async -> SessionDescription? {
-        var signals = self.signals.makeAsyncIterator()
-        while let signal = await signals.next() {
+        for await signal in await signals() {
             if let description = signal.sessionDescription {
                 return description
             }
         }
         return nil
     }
+}
 
-    /// The next connection change for which `matches` holds; nil once the changes finish.
-    nonisolated func firstChange(where matches: (ConnectionChange) -> Bool) async -> ConnectionChange? {
-        var changes = connectionChanges.makeAsyncIterator()
-        while let change = await changes.next() {
-            if matches(change) {
-                return change
-            }
-        }
-        return nil
+/// The first of `events` for which `matches` holds; nil once they finish.
+func first(
+    in events: AsyncStream<PeerCallMedia.Event>,
+    where matches: (PeerCallMedia.Event) -> Bool
+) async -> PeerCallMedia.Event? {
+    for await event in events where matches(event) {
+        return event
     }
+    return nil
+}
+
+/// The media of a call, trusting every caller as `trust` says, on a clock that never waits.
+func makeMedia(
+    _ engine: InMemoryPeerConnectionEngine,
+    trust: PeerTrust = .contact,
+    audio: CallAudio? = nil,
+    clock: some Clock<Duration> = ImmediateClock()
+) -> PeerCallMedia {
+    PeerCallMedia(engine: engine, audio: audio, trust: { _ in trust }, clock: clock)
 }
 
 /// Waits, without sleeping, until `condition` holds: other tasks run between checks, up to a bound.

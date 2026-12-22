@@ -11,13 +11,17 @@ public final class InMemoryCallAudioSession: CallAudioSession {
         case setActive
         /// ``setSpeaker(_:)``.
         case setSpeaker
+        /// ``setPreferredInput(_:)``.
+        case setPreferredInput
     }
 
     private struct State {
         var configurations: [AudioSessionConfiguration] = []
         var activations: [Bool] = []
         var speakerChanges: [Bool] = []
+        var preferredInputs: [AudioPort?] = []
         var route: AudioRoute
+        var inputs: [AudioPort]
         var failures: [Operation: RTCError] = [:]
     }
 
@@ -25,9 +29,13 @@ public final class InMemoryCallAudioSession: CallAudioSession {
     private let stream: AsyncStream<AudioSessionEvent>
     private let continuation: AsyncStream<AudioSessionEvent>.Continuation
 
-    /// Creates a session whose sound plays at the receiver, or on `route`.
-    public init(route: AudioRoute = AudioRoute(outputs: [.receiver], inputs: [.builtInMicrophone])) {
-        state = Mutex(State(route: route))
+    /// Creates a session whose sound plays at the receiver, or on `route`, with only the device's own microphone to
+    /// carry it, or the devices `inputs` name.
+    public init(
+        route: AudioRoute = AudioRoute(outputs: [.receiver], inputs: [.builtInMicrophone]),
+        inputs: [AudioPort] = [.builtInMicrophone]
+    ) {
+        state = Mutex(State(route: route, inputs: inputs))
         (stream, continuation) = AsyncStream.makeStream()
     }
 
@@ -46,9 +54,19 @@ public final class InMemoryCallAudioSession: CallAudioSession {
         state.withLock { $0.speakerChanges }
     }
 
+    /// Each device preferred for the call, by kind, or nil for the system's choice, in order.
+    public var preferredInputs: [AudioPort?] {
+        state.withLock { $0.preferredInputs }
+    }
+
     /// Sets the route, without an event.
     public func setRoute(_ route: AudioRoute) {
         state.withLock { $0.route = route }
+    }
+
+    /// Sets the devices that can carry the call both ways, as when a headset is connected, without an event.
+    public func setInputs(_ inputs: [AudioPort]) {
+        state.withLock { $0.inputs = inputs }
     }
 
     /// Makes the next `operation` fail with `error`.
@@ -82,12 +100,33 @@ public final class InMemoryCallAudioSession: CallAudioSession {
         }
     }
 
-    /// Records the change, and moves the route's first output to the speaker or back to the receiver.
+    /// Records the change, and moves the route's output to the speaker, or back to the device the route's input is:
+    /// the receiver for the device's own microphone.
     public func setSpeaker(_ isOn: Bool) async throws(RTCError) {
         try state.withLock { state throws(RTCError) in
             if let error = state.failures.removeValue(forKey: .setSpeaker) { throw error }
             state.speakerChanges.append(isOn)
-            state.route.outputs = [isOn ? .speaker : .receiver]
+            state.route.outputs = [isOn ? .speaker : Self.output(of: state.route.inputs.first)]
+        }
+    }
+
+    /// The devices that can carry the call both ways now.
+    public func availableInputs() async -> [AudioPort] {
+        state.withLock { $0.inputs }
+    }
+
+    /// Records the choice, and has the device carry the call both ways, its output unless the speaker is on; nil
+    /// chooses the device's own microphone and receiver.
+    public func setPreferredInput(_ port: AudioPort?) async throws(RTCError) {
+        try state.withLock { state throws(RTCError) in
+            if let error = state.failures.removeValue(forKey: .setPreferredInput) { throw error }
+            guard port.map(state.inputs.contains) ?? true else { throw .audioPortUnavailable }
+            state.preferredInputs.append(port)
+            let input = port ?? .builtInMicrophone
+            state.route.inputs = [input]
+            if state.route.outputs.first != .speaker {
+                state.route.outputs = [Self.output(of: input)]
+            }
         }
     }
 
@@ -99,5 +138,13 @@ public final class InMemoryCallAudioSession: CallAudioSession {
     /// The events a test emits.
     public func events() async -> AsyncStream<AudioSessionEvent> {
         stream
+    }
+
+    /// Where the sound plays when `input` records it: the receiver for the device's own microphone, else the device.
+    private static func output(of input: AudioPort?) -> AudioPort {
+        switch input {
+        case nil, .builtInMicrophone?: .receiver
+        case let device?: device
+        }
     }
 }

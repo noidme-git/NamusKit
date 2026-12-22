@@ -112,4 +112,23 @@ extension PeerSessionTests {
         let offer = try await session(engine, role: .caller).offer()
         #expect(try await callee.answer(offer).kind == .answer)
     }
+
+    @Test("An accept whose answer fails sends nothing, keeps a stranger's offer, and can be tried again")
+    func acceptAgainAfterAFailedAnswer() async throws {
+        let engine = InMemoryPeerConnectionEngine()
+        let offer = try await session(engine, role: .caller).offer()
+        let callee = session(engine, role: .callee(.stranger))
+        try await callee.receive(offer)
+        engine.failNext(.makeAnswer, with: .engineFailed(code: 4))
+
+        await #expect(throws: RTCError.engineFailed(code: 4)) { try await callee.accept() }
+        try #require(await callee.isAccepted == false)
+        let connection = try #require(engine.connections.last)
+        #expect(connection.isSending(.audio) == false)
+
+        try await callee.accept()
+        #expect(await callee.isAccepted)
+        #expect(await callee.nextDescription()?.kind == .answer)
+        #expect(connection.isSending(.audio) == true)
+    }
 }

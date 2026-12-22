@@ -1,9 +1,8 @@
 import Foundation
-import NamusKitCalls
 import NamusKitContacts
 import NamusKitWire
 
-/// How a ``CallHistoryModel`` keeps its history in its file: a format version as a LEB128 varint, by NamusKitWire's
+/// How a ``CallHistoryStore`` keeps its history in its file: a format version as a LEB128 varint, by NamusKitWire's
 /// `EnvelopeFormat`, then a JSON document of every call's record.
 ///
 /// ```json

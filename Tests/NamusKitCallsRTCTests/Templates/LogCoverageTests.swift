@@ -42,12 +42,14 @@ struct LogCoverageTests {
         let media = PeerCallMedia(
             engine: engine,
             audio: CallAudio(session: audioSession, activation: .byApp, log: log),
+            trust: { _ in .contact },
             clock: ImmediateClock(),
             log: log
         )
         let ringing = UUID()
-        await media.ring(ringing, from: .contact, hasVideo: false)
-        await media.ring(ringing, from: .contact, hasVideo: false)
+        let ringingCall = Call(id: ringing, direction: .incoming, handle: CallHandle("zebra-handle"))
+        await media.prepare(ringingCall)
+        await media.prepare(ringingCall)
         let unrung = Call(id: UUID(), direction: .incoming, handle: CallHandle("zebra-handle"), displayName: "Zebra")
         try await media.start(unrung)
         let outgoing = Call(id: UUID(), direction: .outgoing, handle: CallHandle("zebra-handle"))
@@ -73,7 +75,7 @@ struct LogCoverageTests {
         let call = redactor.redact(ringing)
         expectEntry(.info, category, "Call \(call) rings from a contact")
         expectEntry(.debug, category, "Call \(call) rings already")
-        expectEntry(.notice, category, "didn't ring here first: it's taken as a stranger's")
+        expectEntry(.notice, category, "wasn't prepared as it rang: it's taken as a stranger's")
         expectEntry(.info, category, "Starting the media of outgoing call \(redactor.redact(outgoing.id))")
         expectEntry(.debug, category, "sends its offer")
         expectEntry(.info, category, "turns its video on")
@@ -96,12 +98,52 @@ struct LogCoverageTests {
         let center = CallCenter(system: InAppCallSystem(), media: media, clock: ManualClock())
         let call = try await center.startCall(to: CallHandle("zebra-handle"))
         let reporter = CallConnectionReporter(media: media, center: center, log: log)
-        reporter.report(PeerCallMedia.ConnectionChange(callID: call.id, state: .connected))
-        reporter.report(PeerCallMedia.ConnectionChange(callID: call.id, state: .failed))
+        reporter.report(.connectionStateChanged(.connected, callID: call.id))
+        reporter.report(.connectionStateChanged(.failed, callID: call.id))
 
         let token = redactor.redact(call.id)
         expectEntry(.debug, "calls-rtc.reporter", "Reporting call \(token) connected")
         expectEntry(.debug, "calls-rtc.reporter", "Reporting call \(token) lost its connection")
+        expectNothingPersonal()
+    }
+
+    @Test("The media's streams, and a call that doesn't ring here, log under calls-rtc.media")
+    func streamsLog() async throws {
+        let media = PeerCallMedia(engine: engine, clock: ImmediateClock(), log: log)
+        await media.prepare(Call(id: UUID(), direction: .outgoing, handle: CallHandle("zebra-handle")))
+        _ = await media.events()
+        _ = await media.signals()
+        let reader = Task { for await _ in await media.signals() {} }
+        reader.cancel()
+        await reader.value
+        try #require(await eventually { sink.entries.contains { $0.message.contains("The signalling loop stopped") } })
+
+        let category = "calls-rtc.media"
+        expectEntry(.debug, category, "doesn't ring here: nothing to prepare")
+        expectEntry(.debug, category, "Started a stream of media events: 1 open")
+        expectEntry(.debug, category, "A signalling loop reads the signals, 0 waiting")
+        expectEntry(.debug, category, "The signalling loop stopped: signals wait for the next")
+        expectNothingPersonal()
+    }
+
+    @Test("A dropped call's recovery logs under calls-rtc.media")
+    func recoveryLogs() async throws {
+        let clock = ManualClock()
+        let media = PeerCallMedia(engine: engine, policy: ICEPolicy(bundlesCandidates: false), clock: clock, log: log)
+        let outgoing = Call(id: UUID(), direction: .outgoing, handle: CallHandle("zebra-handle"))
+        try await media.start(outgoing)
+        let connection = try #require(engine.connections.first)
+        connection.emit(.connectionStateChanged(.connected))
+        connection.emit(.connectionStateChanged(.disconnected))
+        try #require(await eventually { connection.offers == [false, true] })
+        connection.emit(.connectionStateChanged(.connected))
+        try #require(await eventually { await media.recoveries.isEmpty })
+        await media.stop(outgoing)
+
+        let token = redactor.redact(outgoing.id)
+        expectEntry(.info, "calls-rtc.media", "Call \(token) lost its connection: it recovers")
+        expectEntry(.debug, "calls-rtc.media", "Call \(token) is back: it stops recovering")
+        expectEntry(.warning, "rtc.session", "recovers, attempt 1: restart ICE")
         expectNothingPersonal()
     }
 
@@ -117,7 +159,8 @@ struct LogCoverageTests {
         while let url = enumerator?.nextObject() as? URL {
             guard url.pathExtension == "swift" else { continue }
             let path = String(url.standardizedFileURL.path().dropFirst(base.count))
-            if Self.categories[path] == nil {
+            // A logging type's extensions write under its category.
+            if Self.categories[path] == nil, !path.hasPrefix("Organisms/PeerCallMedia+") {
                 unlisted.append(path)
             }
         }

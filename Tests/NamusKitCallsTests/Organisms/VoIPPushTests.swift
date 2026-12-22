@@ -100,6 +100,7 @@ struct VoIPPushTests {
         #expect(await collect(1, from: updates).first?.state == .ended(.remoteHungUp))
         #expect(harness.center.calls.isEmpty)
         #expect(completions.count == 2)
+        #expect(harness.media.commands == [.prepare(id), .stop(id, .ended(.remoteHungUp))])
     }
 
     @Test("A cancel push for a call that isn't here is reported as a call that ends at once")
@@ -181,6 +182,7 @@ struct VoIPPushTests {
             harness.system.records.suffix(3) == [.reportedIncoming(id), .reportCompleted(id), .reportedEnded(id, .busy)]
         )
         #expect(completions.count == 1)
+        #expect(!harness.media.commands.contains(.prepare(id)), "a call turned away never reaches the media")
     }
 
     @Test("A call a push brought while busy is turned away as busy again when its signal comes")

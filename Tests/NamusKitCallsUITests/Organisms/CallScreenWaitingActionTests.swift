@@ -63,13 +63,13 @@ struct CallScreenWaitingActionTests {
         let app = await Harness(service: service)
         let call = try await app.connectedCall()
         #expect(await app.waitUntilShown(call.id, .connected))
-        let first = Task { await app.model.selectAudioRoute(.speaker) }
+        let first = Task { await app.model.selectAudioOutput(.speaker) }
         await service.waitForRequests(1)
-        await app.model.selectAudioRoute(.speaker)
+        await app.model.selectAudioOutput(.speaker)
         service.finishAll()
         await first.value
-        #expect(service.requests == [.route(.speaker)])
-        #expect(app.model.audioRoute == .speaker)
+        #expect(service.requests == [.output(.speaker)])
+        #expect(app.model.audioOutput == .speaker)
     }
 
     @Test("A route that finishes moving after its call ended is dropped")
@@ -83,7 +83,7 @@ struct CallScreenWaitingActionTests {
         try app.center.end(call.id)
         service.finishAll()
         await moving.value
-        #expect(app.model.audioRoute == .receiver)
+        #expect(app.model.audioOutput == .receiver)
     }
 
     @Test("A route and a flip that fail as their call ends aren't failures")
@@ -102,7 +102,7 @@ struct CallScreenWaitingActionTests {
         await moving.value
         await flipping.value
         #expect(app.model.failure == nil)
-        #expect(app.model.audioRoute == .receiver)
+        #expect(app.model.audioOutput == .receiver)
         #expect(app.model.cameraPosition == .front)
     }
 

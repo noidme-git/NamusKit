@@ -6,16 +6,29 @@ import Testing
 @MainActor
 @Suite("The call screen: what the app hears", .timeLimit(.minutes(1)))
 struct CallScreenReportTests {
-    @Test("The sound's route the app reports shows, among the routes there, each once")
-    func audioRoute() async {
+    @Test("Where the media service says the sound plays shows, from the model's start until it stops")
+    func audioOutput() async {
         let app = await Harness()
-        #expect(app.model.audioRoute == .receiver)
-        #expect(app.model.availableAudioRoutes == [.receiver, .speaker])
-        app.model.reportAudioRoute(.bluetooth, available: [.receiver, .speaker, .receiver])
-        #expect(app.model.audioRoute == .bluetooth)
-        #expect(app.model.availableAudioRoutes == [.receiver, .speaker, .bluetooth])
-        app.model.reportAudioRoute(.headphones, available: [.headphones, .speaker])
-        #expect(app.model.availableAudioRoutes == [.headphones, .speaker])
+        #expect(app.model.audioOutput == .receiver)
+        #expect(app.model.availableAudioOutputs == [.receiver, .speaker])
+        #expect(await app.report(.bluetooth, available: [.receiver, .speaker]))
+        #expect(app.model.availableAudioOutputs == [.receiver, .speaker, .bluetooth])
+        #expect(await app.report(.headphones, available: [.headphones, .speaker]))
+
+        app.model.stop()
+        app.media.report(.car, available: [.car, .speaker])
+        await settle()
+        #expect(app.model.audioOutput == .headphones)
+        await app.model.start()
+        #expect(await app.report(.speaker, available: [.receiver, .speaker]))
+    }
+
+    @Test("A media service that says where the sound plays as the model starts is heard at once")
+    func audioOutputAtStart() async {
+        let app = await Harness(service: OutputOnlyService(), startsModel: false)
+        await app.model.start()
+        #expect(await eventually { app.model.availableAudioOutputs == [.receiver, .speaker] })
+        #expect(app.model.audioOutput == .receiver)
     }
 
     @Test("The camera the app turns on or off shows, and flipping follows it")

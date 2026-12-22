@@ -85,6 +85,26 @@ public final class SystemCallAudioSession: CallAudioSession, @unchecked Sendable
         log.debug("The session's output is \(public: Self.route(of: session.currentRoute).logName)")
     }
 
+    /// The devices that can carry the call's sound both ways now, by kind.
+    public func availableInputs() async -> [AudioPort] {
+        (session.availableInputs ?? []).map { Self.port($0.portType) }
+    }
+
+    /// Prefers the first connected device of kind `port` for the call's input, which takes its output with it, or
+    /// leaves the choice to the system for nil. A device that goes in the moment between the check and the session's
+    /// queue leaves the choice to the system too.
+    public func setPreferredInput(_ port: AudioPort?) async throws(RTCError) {
+        if let port, await !availableInputs().contains(port) {
+            log.warning("No \(public: port.logName) device is connected to carry the call")
+            throw .audioPortUnavailable
+        }
+        try await perform("prefer a device for the call") { session in
+            let device = port.flatMap { port in session.availableInputs?.first { Self.port($0.portType) == port } }
+            try session.setPreferredInput(device)
+        }
+        log.debug("The call's sound goes through the \(public: port?.logName ?? "device the system chooses")")
+    }
+
     /// The current route, by the kinds of its devices.
     public func currentRoute() async -> AudioRoute {
         Self.route(of: session.currentRoute)

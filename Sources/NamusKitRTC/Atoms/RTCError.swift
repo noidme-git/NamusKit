@@ -18,6 +18,8 @@ public enum RTCError: Error, Sendable, Hashable {
     case notAccepted
     /// The system's audio session refused, with its error code.
     case audioSessionFailed(code: Int)
+    /// No device of the kind asked for can carry the call's sound, as when headphones were unplugged a moment before.
+    case audioPortUnavailable
 }
 
 extension RTCError: LoggableError {
@@ -32,6 +34,7 @@ extension RTCError: LoggableError {
         case .sessionNotFound: "RTCError.sessionNotFound"
         case .notAccepted: "RTCError.notAccepted"
         case .audioSessionFailed(let code): "RTCError.audioSessionFailed \(code)"
+        case .audioPortUnavailable: "RTCError.audioPortUnavailable"
         }
     }
 }

@@ -226,18 +226,28 @@ struct SystemRulesTests {
         let gate = Gate()
         let queue = SerialQueue()
         let order = OrderRecorder()
-        queue.enqueue { await gate.wait() }
+        let (arrivals, arrival) = AsyncStream.makeStream(of: Void.self)
+        queue.enqueue {
+            arrival.yield()
+            await gate.wait()
+            await order.record("passed the gate")
+        }
         queue.enqueue { await order.begin(1) }
-        await Task.yield()
-        #expect(await order.events.isEmpty)
+        // The first job is at the gate: what the queue holds runs after the gate opens, in order.
+        for await _ in arrivals { break }
+        await order.record("opening")
         gate.open()
         await queue.waitUntilIdle()
-        #expect(await order.events == ["begin 1"])
+        #expect(await order.events == ["opening", "passed the gate", "begin 1"])
     }
 }
 
 private actor OrderRecorder {
     private(set) var events: [String] = []
+
+    func record(_ event: String) {
+        events.append(event)
+    }
 
     func begin(_ index: Int) {
         events.append("begin \(index)")

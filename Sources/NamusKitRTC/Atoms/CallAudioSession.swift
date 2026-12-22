@@ -1,4 +1,5 @@
-/// The system's audio session as a call uses it: its setup, activation, the speaker, its route and its events.
+/// The system's audio session as a call uses it: its setup, activation, the speaker, the devices that can carry the
+/// call, its route and its events.
 ///
 /// `SystemCallAudioSession` is AVAudioSession's, on iOS only; ``InMemoryCallAudioSession`` stands in for tests and the
 /// Mac. ``CallAudio`` drives one for a call.
@@ -9,6 +10,14 @@ public protocol CallAudioSession: Sendable {
     func setActive(_ isActive: Bool) async throws(RTCError)
     /// Sends the sound to the speaker, or back where the route has it: the receiver or a headset.
     func setSpeaker(_ isOn: Bool) async throws(RTCError)
+    /// The devices that can carry the call's sound both ways now, by kind: the device's own microphone, and each
+    /// headset, hands-free device, car or USB device connected.
+    func availableInputs() async -> [AudioPort]
+    /// Has the call's sound go both ways through the first of the ``availableInputs()`` of kind `port`, or through the
+    /// device the system chooses, for nil. The speaker, once asked for, stays until it's let go.
+    ///
+    /// - Throws: ``RTCError/audioPortUnavailable`` when no device of that kind is connected.
+    func setPreferredInput(_ port: AudioPort?) async throws(RTCError)
     /// Where the sound goes and comes from now.
     func currentRoute() async -> AudioRoute
     /// What happens to the session from now on: interruptions, route changes, media services reset. One consumer reads

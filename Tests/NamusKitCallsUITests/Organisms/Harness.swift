@@ -15,11 +15,12 @@ final class SilentMediaEngine: CallMediaEngine {
     func stopAudio() async {}
 }
 
-/// Media controls that record what they're asked, and fail what a test says.
+/// Media controls that record what they're asked, fail what a test says, and report where the sound plays as a test
+/// says.
 final class ScriptedMediaService: CallMediaService {
     /// Something the screen asked of the app's media.
     enum Request: Equatable {
-        case route(AudioRoute)
+        case output(AudioOutput)
         case camera(Bool, UUID)
         case selectCamera(CameraPosition)
         case addParticipant(CallHandle, UUID)
@@ -30,7 +31,8 @@ final class ScriptedMediaService: CallMediaService {
 
     private struct State {
         var requests: [Request] = []
-        var failsRoute = false
+        var outputReaders: [AsyncStream<AudioOutputs>.Continuation] = []
+        var failsOutput = false
         var failsCamera = false
         var failsSwitch = false
         var failsAdding = false
@@ -43,18 +45,32 @@ final class ScriptedMediaService: CallMediaService {
         state.withLock { $0.requests }
     }
 
+    /// Says the sound plays on `current` and can go to `available`, to every reader.
+    func report(_ current: AudioOutput, available: [AudioOutput]) {
+        let outputs = AudioOutputs(current: current, available: available)
+        for reader in state.withLock({ $0.outputReaders }) {
+            reader.yield(outputs)
+        }
+    }
+
+    func audioOutputs() async -> AsyncStream<AudioOutputs> {
+        let (stream, continuation) = AsyncStream.makeStream(of: AudioOutputs.self)
+        state.withLock { $0.outputReaders.append(continuation) }
+        return stream
+    }
+
     /// Makes the named requests fail from now on.
-    func fail(route: Bool = false, camera: Bool = false, selectCamera: Bool = false, adding: Bool = false) {
+    func fail(output: Bool = false, camera: Bool = false, selectCamera: Bool = false, adding: Bool = false) {
         state.withLock { state in
-            state.failsRoute = route
+            state.failsOutput = output
             state.failsCamera = camera
             state.failsSwitch = selectCamera
             state.failsAdding = adding
         }
     }
 
-    func selectAudioRoute(_ route: AudioRoute) async throws {
-        try record(.route(route)) { $0.failsRoute }
+    func selectAudioOutput(_ output: AudioOutput) async throws {
+        try record(.output(output)) { $0.failsOutput }
     }
 
     func setCameraOn(_ isOn: Bool, for call: Call) async throws {
@@ -80,9 +96,17 @@ final class ScriptedMediaService: CallMediaService {
     }
 }
 
-/// A media service with only the one requirement, for an app without video or group calls.
-struct RouteOnlyService: CallMediaService {
-    func selectAudioRoute(_ route: AudioRoute) async throws {}
+/// A media service with only its requirements, for an app without video or group calls: the sound always plays at the
+/// receiver, and can go to the speaker.
+struct OutputOnlyService: CallMediaService {
+    func audioOutputs() async -> AsyncStream<AudioOutputs> {
+        AsyncStream { continuation in
+            continuation.yield(AudioOutputs(current: .receiver, available: [.receiver, .speaker]))
+            continuation.finish()
+        }
+    }
+
+    func selectAudioOutput(_ output: AudioOutput) async throws {}
 }
 
 /// A media service whose every request waits until the test lets it finish, as a camera takes a while to start on a
@@ -143,8 +167,12 @@ final class SuspendingMediaService: CallMediaService {
         }
     }
 
-    func selectAudioRoute(_ route: AudioRoute) async throws {
-        try await hold(.route(route))
+    func audioOutputs() async -> AsyncStream<AudioOutputs> {
+        AsyncStream { $0.finish() }
+    }
+
+    func selectAudioOutput(_ output: AudioOutput) async throws {
+        try await hold(.output(output))
     }
 
     func setCameraOn(_ isOn: Bool, for call: Call) async throws {
@@ -244,6 +272,15 @@ struct Harness {
         center.reportAnswered(call.id)
         center.reportConnected(call.id)
         return call
+    }
+
+    /// The app's media says the sound plays on `current` and can go to `available`; returns once the model shows it.
+    func report(_ current: AudioOutput, available: [AudioOutput]) async -> Bool {
+        media.report(current, available: available)
+        let outputs = AudioOutputs(current: current, available: available)
+        return await eventually {
+            model.audioOutput == outputs.current && model.availableAudioOutputs == outputs.available
+        }
     }
 
     /// Waits until the model shows `id` in `state`.

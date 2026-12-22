@@ -1,12 +1,11 @@
 import Foundation
-import NamusKitCalls
 import NamusKitContacts
-import NamusKitUI
 
 /// One call in the history: who it was with, which way it went, and how and when it ended.
 ///
-/// A ``CallHistoryModel`` keeps a record of every call that ends, and shows runs of them as `CallSummary` entries;
-/// ``CallHistoryModel/records(in:)`` gives an entry's records back, for a screen with each call's details.
+/// A ``CallHistoryStore`` keeps a record of every call that ends, newest first; a calls list, such as
+/// NamusKitCallsUI's `CallHistoryModel`, shows runs of them, and gives an entry's records back for a screen with each
+/// call's details.
 public struct CallRecord: Sendable, Hashable, Identifiable {
     /// The call's identifier, as NamusKitCalls gave it. The kit's logs write it only redacted.
     public let id: UUID
@@ -15,8 +14,9 @@ public struct CallRecord: Sendable, Hashable, Identifiable {
     /// The name the caller gave an incoming call, cleaned as a contact's name is when it's recorded; nil for an
     /// outgoing call, or one without a name.
     ///
-    /// Nobody checked it: show it marked as the caller's own, beside the name the ``ParticipantDirectory`` gives, never
-    /// as the name itself (see ``ParticipantSummary/claimedName``). The kit's logs never write it.
+    /// Nobody checked it: show it marked as the caller's own, beside the name the app gives the person, never as the
+    /// name itself, so a stranger can't pass for a contact by calling themselves the same. The kit's logs never write
+    /// it.
     public var claimedName: String?
     /// Which way the call went.
     public var direction: Call.Direction
@@ -96,15 +96,5 @@ public struct CallRecord: Sendable, Hashable, Identifiable {
     public var duration: Duration? {
         guard let connectedDate else { return nil }
         return .seconds(max(endedDate.timeIntervalSince(connectedDate), 0))
-    }
-
-    /// How the call ended, as its screen said it.
-    public var ending: CallEnding {
-        CallEnding(reason: endReason, direction: direction, duration: duration)
-    }
-
-    /// How the call went for the person viewing, in a calls list's words.
-    public var outcome: CallSummary.Outcome {
-        ending.outcome
     }
 }

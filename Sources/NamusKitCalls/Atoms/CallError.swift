@@ -19,6 +19,8 @@ public enum CallError: Error, Sendable, Hashable {
     case filteredByBlockList
     /// The system's call service refused, with its error code.
     case systemRefused(code: Int)
+    /// The app's media doesn't do what was asked, such as turning on the camera in an app without video.
+    case unsupported
 }
 
 extension CallError: LoggableError {
@@ -35,6 +37,7 @@ extension CallError: LoggableError {
         case .busy: "CallError.busy"
         case .filteredByFocus: "CallError.filteredByFocus"
         case .filteredByBlockList: "CallError.filteredByBlockList"
+        case .unsupported: "CallError.unsupported"
         }
     }
 }

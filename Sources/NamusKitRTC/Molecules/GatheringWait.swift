@@ -7,7 +7,8 @@
 ///   IPv6 needs no address translation to see through;
 /// - with a TURN server, the first relay address;
 ///
-/// and never later than ``cap(for:)``. A connection that gathered ahead hands its candidates over in one burst as its
+/// and never later than ``cap(for:)``. A connection that may use relays only gathers no address of its own, so its
+/// first relay address is all it needs. A connection that gathered ahead hands its candidates over in one burst as its
 /// description is set, so it settles faster and never waits for a public address its pool didn't get in time.
 struct GatheringWait {
     /// What the servers add to the device's own addresses.
@@ -32,13 +33,16 @@ struct GatheringWait {
     let servers: Servers
     /// Whether the connection gathered ahead of the description.
     let isPooled: Bool
+    /// Whether the connection may use relay candidates only
+    /// (``PeerConnectionConfiguration/TransportPolicy/relayOnly``).
+    let relaysOnly: Bool
     private(set) var hosts = 0
     private(set) var ipv4Hosts = 0
     private(set) var publicAddresses = 0
     private(set) var relays = 0
 
-    /// A wait for a connection made with `iceServers`.
-    init(iceServers: [ICEServer], isPooled: Bool) {
+    /// A wait for a connection made with `iceServers`, that may use relay candidates only when `relaysOnly` is on.
+    init(iceServers: [ICEServer], isPooled: Bool, relaysOnly: Bool = false) {
         if iceServers.contains(where: { $0.kind == .turn }) {
             servers = .relay
         } else if iceServers.contains(where: { $0.kind == .stun }) {
@@ -47,6 +51,7 @@ struct GatheringWait {
             servers = .none
         }
         self.isPooled = isPooled
+        self.relaysOnly = relaysOnly
     }
 
     /// Counts a candidate the connection offers.
@@ -66,8 +71,14 @@ struct GatheringWait {
         }
     }
 
-    /// Whether the device's own addresses are in, with what the servers add.
+    /// Whether the first candidates are in: the device's own addresses, or a relay's when it may use relays only.
+    var hasFirstCandidates: Bool {
+        relaysOnly ? relays > 0 : hosts > 0
+    }
+
+    /// Whether the device's own addresses are in, with what the servers add; a relay address, relays only.
     var hasWhatTheCallNeeds: Bool {
+        guard !relaysOnly else { return relays > 0 }
         guard hosts > 0 else { return false }
         switch servers {
         case .none: return true
@@ -84,7 +95,7 @@ struct GatheringWait {
     ///   - sinceDescription: The time since the description was set.
     func wait(elapsed: Duration, quiet: Duration, sinceDescription: Duration) -> Duration {
         let settle = isPooled ? Self.pooledSettleTime : Self.settleTime
-        guard hosts > 0 || !isPooled else {
+        guard hasFirstCandidates || !isPooled else {
             return max(.zero, Self.burstCap - sinceDescription)
         }
         let untilCap = Self.cap(for: servers) - elapsed

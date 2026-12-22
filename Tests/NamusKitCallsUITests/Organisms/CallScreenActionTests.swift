@@ -198,15 +198,15 @@ struct CallScreenMediaActionTests {
         let call = try await app.connectedCall()
         #expect(await app.waitUntilShown(call.id, .connected))
         await app.model.setSpeakerOn(true)
-        #expect(app.model.audioRoute == .speaker)
+        #expect(app.model.audioOutput == .speaker)
         #expect(app.model.controls.first { $0.control == .speaker }?.isOn == true)
         await app.model.setSpeakerOn(false)
-        #expect(app.model.audioRoute == .receiver)
-        app.model.reportAudioRoute(.headphones, available: [.receiver, .speaker, .headphones, .bluetooth])
+        #expect(app.model.audioOutput == .receiver)
+        #expect(await app.report(.headphones, available: [.receiver, .speaker, .headphones, .bluetooth]))
         await app.model.setSpeakerOn(true)
         await app.model.setSpeakerOn(false)
-        #expect(app.model.audioRoute == .headphones)
-        #expect(app.media.requests == [.route(.speaker), .route(.receiver), .route(.speaker), .route(.headphones)])
+        #expect(app.model.audioOutput == .headphones)
+        #expect(app.media.requests == [.output(.speaker), .output(.receiver), .output(.speaker), .output(.headphones)])
     }
 
     @Test("Off the speaker, a route that went meanwhile gives way to a connected device, then the earpiece")
@@ -214,14 +214,14 @@ struct CallScreenMediaActionTests {
         let app = await Harness()
         let call = try await app.connectedCall()
         #expect(await app.waitUntilShown(call.id, .connected))
-        app.model.reportAudioRoute(.headphones, available: [.receiver, .speaker, .headphones])
+        #expect(await app.report(.headphones, available: [.receiver, .speaker, .headphones]))
         await app.model.setSpeakerOn(true)
-        app.model.reportAudioRoute(.speaker, available: [.receiver, .speaker, .bluetooth])
+        #expect(await app.report(.speaker, available: [.receiver, .speaker, .bluetooth]))
         await app.model.setSpeakerOn(false)
-        #expect(app.model.audioRoute == .bluetooth)
-        app.model.reportAudioRoute(.speaker, available: [.receiver, .speaker])
+        #expect(app.model.audioOutput == .bluetooth)
+        #expect(await app.report(.speaker, available: [.receiver, .speaker]))
         await app.model.setSpeakerOn(false)
-        #expect(app.model.audioRoute == .receiver)
+        #expect(app.model.audioOutput == .receiver)
     }
 
     @Test("Taking the sound off the speaker while it isn't on it does nothing")
@@ -229,9 +229,9 @@ struct CallScreenMediaActionTests {
         let app = await Harness()
         let call = try await app.connectedCall()
         #expect(await app.waitUntilShown(call.id, .connected))
-        app.model.reportAudioRoute(.headphones, available: [.receiver, .speaker, .headphones, .bluetooth])
+        #expect(await app.report(.headphones, available: [.receiver, .speaker, .headphones, .bluetooth]))
         await app.model.setSpeakerOn(false)
-        #expect(app.model.audioRoute == .headphones)
+        #expect(app.model.audioOutput == .headphones)
         #expect(app.media.requests.isEmpty)
         #expect(app.model.failure == nil)
     }
@@ -241,9 +241,9 @@ struct CallScreenMediaActionTests {
         let app = await Harness()
         let call = try await app.connectedCall()
         #expect(await app.waitUntilShown(call.id, .connected))
-        app.model.reportAudioRoute(.speaker, available: [.speaker])
+        #expect(await app.report(.speaker, available: [.speaker]))
         await app.model.setSpeakerOn(false)
-        #expect(app.model.audioRoute == .speaker)
+        #expect(app.model.audioOutput == .speaker)
         #expect(app.model.failure?.error as? CallScreenError == .notAllowed(.speaker))
     }
 
@@ -252,24 +252,24 @@ struct CallScreenMediaActionTests {
         let app = await Harness()
         let call = try await app.connectedCall()
         #expect(await app.waitUntilShown(call.id, .connected))
-        await app.model.selectAudioRoute(.car)
-        #expect(app.model.failure?.operation == .audioRoute)
-        #expect(app.model.failure?.error as? CallScreenError == .routeUnavailable(.car))
+        await app.model.selectAudioOutput(.car)
+        #expect(app.model.failure?.operation == .audioOutput)
+        #expect(app.model.failure?.error as? CallScreenError == .outputUnavailable(.car))
         #expect(app.media.requests.isEmpty)
-        app.media.fail(route: true)
-        await app.model.selectAudioRoute(.speaker)
-        #expect(app.model.audioRoute == .receiver)
+        app.media.fail(output: true)
+        await app.model.selectAudioOutput(.speaker)
+        #expect(app.model.audioOutput == .receiver)
         #expect(app.model.failure?.error is ScriptedMediaService.Failure)
-        await app.model.selectAudioRoute(.receiver)
-        #expect(app.media.requests == [.route(.speaker)])
+        await app.model.selectAudioOutput(.receiver)
+        #expect(app.media.requests == [.output(.speaker)])
     }
 
     @Test("The sound's route can't be chosen with no call")
     func routeWithoutCall() async {
         let app = await Harness()
-        await app.model.selectAudioRoute(.speaker)
+        await app.model.selectAudioOutput(.speaker)
         #expect(app.media.requests.isEmpty)
-        #expect(app.model.audioRoute == .receiver)
+        #expect(app.model.audioOutput == .receiver)
     }
 
     @Test("Turning the camera on in a voice call waits until it's through, then makes it a video call")
@@ -326,7 +326,7 @@ struct CallScreenMediaActionTests {
             == [.selectCamera(.back), .selectCamera(.front), .selectCamera(.back)])
     }
 
-    @Test("Media controls with only a route say the camera and adding people aren't allowed")
+    @Test("Media controls with only their requirements say the camera and adding people are unsupported")
     func defaultControls() async throws {
         let clock = ManualClock()
         let center = CallCenter(
@@ -338,7 +338,7 @@ struct CallScreenMediaActionTests {
         let model = CallScreenModel(
             center: center,
             directory: TestDirectory(),
-            service: RouteOnlyService(),
+            service: OutputOnlyService(),
             controlPolicy: CallControlPolicy(allowsVideo: true, maximumOtherParticipants: 2),
             clock: clock,
             now: { clock.date }
@@ -349,12 +349,12 @@ struct CallScreenMediaActionTests {
         center.reportConnected(call.id)
         #expect(await eventually { model.call?.state == .connected })
         await model.setCameraOn(true)
-        #expect(model.failure?.error as? CallScreenError == .notAllowed(.camera))
+        #expect(model.failure?.error as? CallError == .unsupported)
         #expect(model.isCameraOn == false)
         await model.addParticipant(ana)
-        #expect(model.failure?.error as? CallScreenError == .notAllowed(.addParticipant))
+        #expect(model.failure?.error as? CallError == .unsupported)
         #expect(model.participants.map(\.id) == [sam])
         await model.setSpeakerOn(true)
-        #expect(model.audioRoute == .speaker)
+        #expect(model.audioOutput == .speaker)
     }
 }

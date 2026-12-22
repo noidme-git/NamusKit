@@ -39,12 +39,25 @@ extension CallEndReason {
     }
 }
 
-extension Call.Direction {
-    /// The direction's name, for logs.
+extension AudioOutput {
+    /// The output's name, for logs: its kind, never a device's own name.
     var logName: String {
         switch self {
-        case .outgoing: "outgoing"
-        case .incoming: "incoming"
+        case .receiver: "receiver"
+        case .speaker: "speaker"
+        case .headphones: "headphones"
+        case .bluetooth: "bluetooth"
+        case .car: "car"
+        }
+    }
+}
+
+extension CameraPosition {
+    /// The position's name, for logs.
+    var logName: String {
+        switch self {
+        case .front: "front"
+        case .back: "back"
         }
     }
 }

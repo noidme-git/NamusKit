@@ -1,7 +1,7 @@
 import Foundation
-import NamusKitCalls
 import NamusKitTesting
 import Testing
+@testable import NamusKitCalls
 @testable import NamusKitCallsRTC
 @testable import NamusKitRTC
 
@@ -9,27 +9,24 @@ import Testing
 struct PeerCallMediaTests {
     let engine = InMemoryPeerConnectionEngine()
 
-    func media(audio: CallAudio? = nil, engine: InMemoryPeerConnectionEngine? = nil) -> PeerCallMedia {
-        PeerCallMedia(engine: engine ?? self.engine, audio: audio, clock: ImmediateClock())
-    }
-
     @Test("A call between two devices: offer, provisional answer while ringing, answer, connected both ways")
     func wholeCall() async throws {
         let callID = UUID()
-        let caller = media()
-        let callee = media()
+        let caller = makeMedia(engine)
+        let callee = makeMedia(engine)
 
         try await caller.start(call(callID, .outgoing))
         let offer = try #require(await caller.nextDescription())
         #expect(offer.kind == .offer)
 
-        await callee.ring(callID, from: .contact, hasVideo: false)
+        await callee.prepare(call(callID, .incoming))
         try await callee.receive(offer, for: callID)
         let provisional = try #require(await callee.nextDescription())
         #expect(provisional.kind == .provisionalAnswer)
+        let events = await caller.events()
         try await caller.receive(provisional, for: callID)
-        let connected = await caller.firstChange { $0.state == .connected }
-        #expect(connected == PeerCallMedia.ConnectionChange(callID: callID, state: .connected))
+        let connected = await first(in: events) { $0 == .connectionStateChanged(.connected, callID: callID) }
+        #expect(connected != nil)
 
         try await callee.start(call(callID, .incoming))
         let answer = try #require(await callee.nextDescription())
@@ -38,26 +35,43 @@ struct PeerCallMediaTests {
         #expect(await callee.session(for: callID)?.isAccepted == true)
     }
 
-    @Test("A call that didn't ring here first is a stranger's: its offer waits for the answer")
-    func unrungCallIsAStrangers() async throws {
+    @Test("A stranger's call that rings here holds its offer, and makes no connection, until it's answered")
+    func strangersOfferWaits() async throws {
         let callID = UUID()
-        let caller = media()
-        let callee = media()
+        let caller = makeMedia(engine)
+        let callee = makeMedia(engine, trust: .stranger)
         try await caller.start(call(callID, .outgoing))
         let offer = try #require(await caller.nextDescription())
 
-        await callee.ring(callID, from: .stranger, hasVideo: false)
+        await callee.prepare(call(callID, .incoming))
         try await callee.receive(offer, for: callID)
         #expect(engine.connections.count == 1)
         try await callee.start(call(callID, .incoming))
         #expect(await callee.nextDescription()?.kind == .answer)
     }
 
+    @Test("A call that wasn't prepared as it rang is a stranger's, answered finally as its offer comes")
+    func unpreparedCallIsAStrangers() async throws {
+        let callID = UUID()
+        let caller = makeMedia(engine)
+        let callee = makeMedia(engine, trust: .contact)
+        try await caller.start(call(callID, .outgoing))
+        let offer = try #require(await caller.nextDescription())
+
+        try await callee.start(call(callID, .incoming))
+        // The media takes every caller for a contact, but a call it never prepared is a stranger's.
+        #expect(await callee.session(for: callID)?.role == .callee(.stranger))
+        #expect(engine.connections.count == 1)
+        try await callee.receive(offer, for: callID)
+        #expect(await callee.nextDescription()?.kind == .answer)
+        #expect(engine.connections.count == 2)
+    }
+
     @Test("A call's first signal is its description, even when the engine's description lags its candidates")
     func descriptionIsSignalledFirst() async throws {
         let callID = UUID()
-        let media = media(engine: InMemoryPeerConnectionEngine(describesCandidates: false))
-        var signals = media.signals.makeAsyncIterator()
+        let media = makeMedia(InMemoryPeerConnectionEngine(describesCandidates: false))
+        var signals = await media.signals().makeAsyncIterator()
         try await media.start(call(callID, .outgoing))
         let first = await signals.next()
         #expect(first?.sessionDescription?.kind == .offer)
@@ -71,7 +85,7 @@ struct PeerCallMediaTests {
 
     @Test("Signals for a call with no session are turned away")
     func unknownCall() async {
-        let media = media()
+        let media = makeMedia(engine)
         await #expect(throws: RTCError.sessionNotFound) { try await media.receive(voiceOffer, for: UUID()) }
         let candidate = ICECandidate.sample(Lines.hostIPv6)
         await #expect(throws: RTCError.sessionNotFound) { try await media.receive(candidate, for: UUID()) }
@@ -82,7 +96,7 @@ struct PeerCallMediaTests {
     @Test("Muting, holding and stopping reach the call's connection; holding keeps a paused video paused")
     func controls() async throws {
         let callID = UUID()
-        let media = media()
+        let media = makeMedia(engine)
         let outgoing = call(callID, .outgoing, video: true, muted: true)
         try await media.start(outgoing)
         let connection = try #require(engine.connections.first)
@@ -105,11 +119,11 @@ struct PeerCallMediaTests {
         await media.setHeld(false, for: unmuted)
         #expect(connection.isSending(.video) == false)
 
+        let events = await media.events()
         await media.stop(unmuted)
         #expect(connection.isClosed)
         #expect(await media.session(for: callID) == nil)
-        let closed = await media.firstChange { $0.state == .closed }
-        #expect(closed?.callID == callID)
+        #expect(await first(in: events) { $0 == .connectionStateChanged(.closed, callID: callID) } != nil)
         await media.stop(unmuted)
     }
 
@@ -117,7 +131,7 @@ struct PeerCallMediaTests {
     func turnsVideoOn() async throws {
         let callID = UUID()
         let audio = CallAudio(session: InMemoryCallAudioSession(), activation: .byApp)
-        let media = media(audio: audio)
+        let media = makeMedia(engine, audio: audio)
         try await media.start(call(callID, .outgoing))
         #expect(await media.nextDescription()?.kind == .offer)
         let connection = try #require(engine.connections.first)
@@ -140,29 +154,33 @@ struct PeerCallMediaTests {
     @Test("A callee's video goes on without an offer: the caller makes the offers")
     func calleeVideoMakesNoOffer() async throws {
         let callID = UUID()
-        let media = media()
-        await media.ring(callID, from: .contact, hasVideo: false)
+        let media = makeMedia(engine)
+        await media.prepare(call(callID, .incoming))
         try await media.setVideo(true, for: callID)
         #expect(engine.connections.first?.tracks == [.audio, .video])
         #expect(engine.connections.first?.offers == [])
     }
 
-    @Test("Ringing twice keeps the first session")
-    func ringsOnce() async {
+    @Test("Preparing twice keeps the first session; an outgoing call has nothing to prepare")
+    func preparesOnce() async {
         let callID = UUID()
-        let media = media()
-        await media.ring(callID, from: .contact, hasVideo: false)
+        let media = makeMedia(engine)
+        await media.prepare(call(callID, .incoming))
         let first = await media.session(for: callID)
-        await media.ring(callID, from: .stranger, hasVideo: true)
+        await media.prepare(call(callID, .incoming, video: true))
         #expect(await media.session(for: callID) === first)
         #expect(engine.connections.count == 1)
+
+        let outgoing = UUID()
+        await media.prepare(call(outgoing, .outgoing))
+        #expect(await media.session(for: outgoing) == nil)
     }
 
     @Test("Call audio starts the session before the engine's audio, and stops it after")
     func audio() async throws {
         let session = InMemoryCallAudioSession()
         let audio = CallAudio(session: session, activation: .byApp)
-        let media = media(audio: audio)
+        let media = makeMedia(engine, audio: audio)
         await media.startAudio()
         #expect(engine.isAudioEnabled)
         #expect(session.activations == [true])
@@ -174,14 +192,14 @@ struct PeerCallMediaTests {
     @Test("A failed offer fails the call's start")
     func failedStart() async {
         engine.failNext(.makeOffer, with: .engineFailed(code: 2))
-        let media = media()
+        let media = makeMedia(engine)
         await #expect(throws: RTCError.engineFailed(code: 2)) { try await media.start(call(UUID(), .outgoing)) }
     }
 
     @Test("Recovering a call still checking sends a new offer")
     func recovers() async throws {
         let callID = UUID()
-        let media = media()
+        let media = makeMedia(engine)
         try await media.start(call(callID, .outgoing))
         _ = await media.nextDescription()
         try await media.recover(callID)

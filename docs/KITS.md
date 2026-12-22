@@ -45,7 +45,7 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 12 | NamusKitContacts | Domain | contacts, requests, invites by link or QR | 3 |
 | 13 | NamusKitGroups | Domain | group membership and group keys with epochs | 4 |
 | 14 | NamusKitMedia | Domain | photos, videos and voice notes: pick, compress, thumbnail, send, receive | 3 |
-| 15 | NamusKitCalls | Domain | call states, CallKit and PushKit glue, ringing | 4 |
+| 15 | NamusKitCalls | Domain | call states, CallKit and PushKit glue, ringing, call history | 4 |
 | 16 | NamusKitNotifications | Domain | local notifications, categories and actions, push registration | 2 |
 | 17 | NamusKitSearch | Domain | an on-device full-text index | 2 |
 | 18 | NamusKitPlaces | Domain | location sharing, geofences, geohash channels | 4 |
@@ -84,12 +84,14 @@ app is a source of tested behaviour, never of names or shapes: rename and reshap
 - **One word for one idea across all kits.** "store" holds data, "sink" receives log entries, "policy" decides,
   "budget" paces. "Route" alone is the place in an app a link leads to (NamusKitApp's `Route` and `RouteTable`); a
   path that traffic or sound takes is always qualified, as a "network route" (`NetworkRoute`) or an "audio route"
-  (`AudioRoute`). Use the same verbs everywhere: `load`/`save`/`remove`, `start`/`stop`, `seal`/`open`,
-  `encode`/`decode`. "Authentication" means proving data authentic, as when sealed data fails to open
-  (`authenticationFailed`); what a kit attaches to requests to prove who sends them is a "credential".
+  (`AudioRoute`); where a call's sound plays, as a person picks it, is an "audio output" (`AudioOutput`). Use the
+  same verbs everywhere: `load`/`save`/`remove`, `start`/`stop`, `seal`/`open`, `encode`/`decode`.
+  "Authentication" means proving data authentic, as when sealed data fails to open (`authenticationFailed`); what a
+  kit attaches to requests to prove who sends them is a "credential".
 - **A shared type name has one owner.** NamusKitIdentity owns `Signature`, `SigningKey` and `VerifyingKey` for
   Ed25519. A kit with another signature scheme nests its own (`Event.Signature`) or names the scheme
-  (`SchnorrSignature`), so an app that imports both kits never meets two types with one name.
+  (`SchnorrSignature`), so an app that imports both kits never meets two types with one name. NamusKitCore's
+  `PublicNameTests` checks this, and that no kit takes a name Swift Testing, SwiftUI or Foundation declares.
 - **Errors are typed per kit** (`APIError`, `WireError`) with cases that say what went wrong, not where.
 - **A screen kit's errors** are one per kit when its models fail in the same ways (`ContactsUIError`, shared by the
   contact list, profile and invite models), and one per model when they don't (`InboxError`, `ConversationError`).

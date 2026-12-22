@@ -47,20 +47,71 @@ struct CallAudioTests {
     }
 
     @Test("The speaker turns on and off, once each")
-    func speaker() async {
+    func speaker() async throws {
         let audio = CallAudio(session: session, activation: .bySystem)
-        await audio.setSpeaker(true)
-        await audio.setSpeaker(true)
-        await audio.setSpeaker(false)
+        try await audio.selectOutput(.speaker)
+        try await audio.selectOutput(.speaker)
+        try await audio.selectOutput(.receiver)
         #expect(session.speakerChanges == [true, false])
+        #expect(await session.currentRoute().outputs == [.receiver])
     }
 
-    @Test("A speaker the session refuses stays off")
+    @Test("A speaker the session refuses stays off, and says why")
     func refusedSpeaker() async {
         session.failNext(.setSpeaker, with: .audioSessionFailed(code: 561_017_449))
         let audio = CallAudio(session: session, activation: .bySystem)
-        await audio.setSpeaker(true)
+        await #expect(throws: RTCError.audioSessionFailed(code: 561_017_449)) {
+            try await audio.selectOutput(.speaker)
+        }
         #expect(await !audio.isSpeakerOn)
+    }
+
+    @Test("The sound can go to the receiver, the speaker, each device that carries the call, and where it plays now")
+    func availableOutputs() async {
+        session.setInputs([.builtInMicrophone, .bluetoothHandsFree, .wiredHeadset])
+        let audio = CallAudio(session: session, activation: .bySystem)
+        #expect(await audio.availableOutputs() == [.receiver, .speaker, .bluetoothHandsFree, .wiredHeadset])
+
+        session.setRoute(AudioRoute(outputs: [.bluetoothA2DP], inputs: [.builtInMicrophone]))
+        #expect(await audio.availableOutputs().last == .bluetoothA2DP)
+    }
+
+    @Test("A device chosen carries the call both ways, and takes the sound off the speaker")
+    func choosesADevice() async throws {
+        session.setInputs([.builtInMicrophone, .bluetoothHandsFree])
+        let audio = CallAudio(session: session, activation: .bySystem)
+        try await audio.selectOutput(.speaker)
+        try await audio.selectOutput(.bluetoothHandsFree)
+        #expect(session.preferredInputs == [.bluetoothHandsFree])
+        #expect(session.speakerChanges == [true, false])
+        let onTheHeadset = AudioRoute(outputs: [.bluetoothHandsFree], inputs: [.bluetoothHandsFree])
+        #expect(await session.currentRoute() == onTheHeadset)
+
+        try await audio.selectOutput(.receiver)
+        #expect(session.preferredInputs == [.bluetoothHandsFree, .builtInMicrophone])
+        #expect(await session.currentRoute().outputs == [.receiver])
+    }
+
+    @Test("A device that isn't connected can't be chosen")
+    func unavailableDevice() async {
+        let audio = CallAudio(session: session, activation: .bySystem)
+        await #expect(throws: RTCError.audioPortUnavailable) { try await audio.selectOutput(.car) }
+        #expect(session.preferredInputs.isEmpty)
+        #expect(session.speakerChanges.isEmpty)
+    }
+
+    @Test("Readers hear the route now, then each new one, whoever moved it")
+    func routes() async throws {
+        session.setInputs([.builtInMicrophone, .wiredHeadset])
+        let audio = CallAudio(session: session, activation: .bySystem)
+        var routes = await audio.routes().makeAsyncIterator()
+        #expect(await routes.next() == AudioRoute(outputs: [.receiver], inputs: [.builtInMicrophone]))
+
+        try await audio.selectOutput(.speaker)
+        #expect(await routes.next()?.outputs == [.speaker])
+        let unplugged = AudioRoute(outputs: [.receiver], inputs: [.builtInMicrophone])
+        await audio.handle(.routeChanged(.oldDeviceUnavailable, unplugged))
+        #expect(await routes.next() == unplugged)
     }
 
     @Test("After an interruption, the app's session comes back only when the system says to resume")
@@ -95,10 +146,10 @@ struct CallAudioTests {
     }
 
     @Test("After a media services reset, the session is set up and turned on again, the speaker kept")
-    func mediaServicesReset() async {
+    func mediaServicesReset() async throws {
         let audio = CallAudio(session: session, activation: .byApp)
         await audio.start(isVideo: false)
-        await audio.setSpeaker(true)
+        try await audio.selectOutput(.speaker)
         await audio.handle(.mediaServicesReset)
         #expect(session.configurations.count == 2)
         #expect(session.activations == [true, true])

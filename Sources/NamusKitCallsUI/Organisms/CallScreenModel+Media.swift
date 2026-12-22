@@ -2,7 +2,7 @@ import Foundation
 import NamusKitCalls
 import NamusKitCore
 
-// The microphone, the sound's route and the camera: what goes to the center, and what waits on the app's
+// The microphone, where the sound plays and the camera: what goes to the center, and what waits on the app's
 // CallMediaService. An action that waits keeps its result, or its failure, only while its call is live, and a
 // control's second tap in a call while its first is under way there is ignored.
 extension CallScreenModel {
@@ -29,46 +29,46 @@ extension CallScreenModel {
     /// nothing.
     public func setSpeakerOn(_ isOn: Bool) async {
         guard !isOn else {
-            await selectAudioRoute(.speaker)
+            await selectAudioOutput(.speaker)
             return
         }
-        guard audioRoute == .speaker else {
-            log.debug("The sound isn't on the speaker: it stays on the \(public: audioRoute.logName)")
+        guard audioOutput == .speaker else {
+            log.debug("The sound isn't on the speaker: it stays on the \(public: audioOutput.logName)")
             return
         }
-        guard let route = routeOffSpeaker else {
+        guard let output = outputOffSpeaker else {
             log.warning("The sound has nowhere to go but the speaker")
-            refuse(.audioRoute, .notAllowed(.speaker))
+            refuse(.audioOutput, .notAllowed(.speaker))
             return
         }
-        log.debug("Off the speaker, the sound goes to the \(public: route.logName)")
-        await selectAudioRoute(route)
+        log.debug("Off the speaker, the sound goes to the \(public: output.logName)")
+        await selectAudioOutput(output)
     }
 
-    /// Sends the call's sound to `route`, one of the ``availableAudioRoutes``. Choosing the route in use does nothing,
+    /// Sends the call's sound to `output`, one of the ``availableAudioOutputs``. Choosing the one in use does nothing,
     /// and so does choosing one while the sound is still moving.
-    public func selectAudioRoute(_ route: AudioRoute) async {
-        guard let shown = allowedShownCall(for: .speaker, operation: .audioRoute) else { return }
-        guard availableAudioRoutes.contains(route) else {
-            refuse(.audioRoute, .routeUnavailable(route))
+    public func selectAudioOutput(_ output: AudioOutput) async {
+        guard let shown = allowedShownCall(for: .speaker, operation: .audioOutput) else { return }
+        guard availableAudioOutputs.contains(output) else {
+            refuse(.audioOutput, .outputUnavailable(output))
             return
         }
-        guard route != audioRoute else {
-            log.debug("The sound goes to the \(public: route.logName) already")
+        guard output != audioOutput else {
+            log.debug("The sound goes to the \(public: output.logName) already")
             return
         }
         guard begin(.speaker, in: shown.id) else { return }
         defer { finish(.speaker, in: shown.id) }
-        log.info("Moving the sound of call \(redacted: shown.id) to the \(public: route.logName)")
+        log.info("Moving the sound of call \(redacted: shown.id) to the \(public: output.logName)")
         do {
-            try await service.selectAudioRoute(route)
+            try await service.selectAudioOutput(output)
         } catch {
             guard isLive(shown.id, after: "moving the sound") else { return }
-            fail(.audioRoute, error, call: shown.id)
+            fail(.audioOutput, error, call: shown.id)
             return
         }
         guard isLive(shown.id, after: "moving the sound") else { return }
-        moveAudio(to: route)
+        moveAudio(to: output)
         refresh()
     }
 
@@ -118,22 +118,23 @@ extension CallScreenModel {
         var callID: UUID
     }
 
-    /// The route the sound goes to off the speaker: where it went before, if that's still there; else a device the
-    /// person connected, else the earpiece.
-    var routeOffSpeaker: AudioRoute? {
-        if let routeBeforeSpeaker, routeBeforeSpeaker != .speaker, availableAudioRoutes.contains(routeBeforeSpeaker) {
-            return routeBeforeSpeaker
+    /// Where the sound goes off the speaker: where it went before, if that's still there; else a device the person
+    /// connected, else the earpiece.
+    var outputOffSpeaker: AudioOutput? {
+        if let outputBeforeSpeaker, outputBeforeSpeaker != .speaker,
+           availableAudioOutputs.contains(outputBeforeSpeaker) {
+            return outputBeforeSpeaker
         }
-        let preferred: [AudioRoute] = [.bluetooth, .car, .headphones, .receiver]
-        return preferred.first(where: availableAudioRoutes.contains)
+        let preferred: [AudioOutput] = [.bluetooth, .car, .headphones, .receiver]
+        return preferred.first(where: availableAudioOutputs.contains)
     }
 
-    /// Notes that the sound goes to `route`, and where it went before, if it moves onto the speaker.
-    func moveAudio(to route: AudioRoute) {
-        if route == .speaker, audioRoute != .speaker {
-            routeBeforeSpeaker = audioRoute
+    /// Notes that the sound goes to `output`, and where it went before, if it moves onto the speaker.
+    func moveAudio(to output: AudioOutput) {
+        if output == .speaker, audioOutput != .speaker {
+            outputBeforeSpeaker = audioOutput
         }
-        audioRoute = route
+        audioOutput = output
     }
 
     /// Turns the camera on or off in `call` through the app's media, and returns whether it did, for a call that's

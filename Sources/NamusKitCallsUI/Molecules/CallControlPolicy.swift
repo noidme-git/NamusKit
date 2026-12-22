@@ -12,8 +12,8 @@ import NamusKitCalls
 /// - **Ended:** close, then call again, when the end screen stays for the person to read why; nothing when it closes
 ///   by itself.
 ///
-/// The defaults are voice calls of two. Video and calls of more are opt-in, here and in the app's
-/// ``CallMediaService``, which implements the camera and adding people for them:
+/// The defaults are voice calls of two. Video and calls of more are opt-in, here and in the app's NamusKitCalls
+/// `CallMediaService`, which implements the camera and adding people for them:
 ///
 /// ```swift
 /// // Video, and group calls of five: the person and up to four others.
@@ -21,7 +21,7 @@ import NamusKitCalls
 /// ```
 public struct CallControlPolicy: Sendable, Hashable {
     /// Whether calls may have video: the camera controls show, and a voice call can turn its camera on. The app's
-    /// ``CallMediaService`` implements the camera for it.
+    /// `CallMediaService` implements the camera for it.
     public var allowsVideo: Bool
     /// The most people a call may hold besides the person on this device, those asked to join included. One, for
     /// calls of two, never offers adding someone.
@@ -30,7 +30,7 @@ public struct CallControlPolicy: Sendable, Hashable {
     /// Creates a policy.
     ///
     /// - Parameters:
-    ///   - allowsVideo: Whether calls may have video; false by default, as the ``CallMediaService``'s camera methods
+    ///   - allowsVideo: Whether calls may have video; false by default, as the `CallMediaService`'s camera methods
     ///     refuse until the app implements them.
     ///   - maximumOtherParticipants: The most people a call may hold besides the person; one by default, for calls of
     ///     two. At least one.
@@ -49,7 +49,7 @@ public struct CallControlPolicy: Sendable, Hashable {
         /// Whether the microphone is muted.
         var isMuted = false
         /// Where the sound goes.
-        var audioRoute: AudioRoute = .receiver
+        var audioOutput: AudioOutput = .receiver
         /// Whether the camera is on.
         var isCameraOn = false
         /// How many people the call holds besides the person, those asked to join included.
@@ -104,7 +104,7 @@ public struct CallControlPolicy: Sendable, Hashable {
     private func isOn(_ control: CallControl, in context: Context) -> Bool {
         switch control {
         case .mute: context.isMuted
-        case .speaker: context.audioRoute == .speaker
+        case .speaker: context.audioOutput == .speaker
         case .camera: context.isCameraOn
         default: false
         }

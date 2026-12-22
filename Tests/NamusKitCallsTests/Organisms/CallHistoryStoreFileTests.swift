@@ -1,14 +1,12 @@
 import Foundation
-import NamusKitCalls
 import NamusKitCore
 import NamusKitTesting
-import NamusKitUI
 import Testing
-@testable import NamusKitCallsUI
+@testable import NamusKitCalls
 
 @MainActor
-@Suite("The calls list's file: reading again, wiping and writing in order", .timeLimit(.minutes(1)))
-struct CallHistoryFileTests {
+@Suite("The call history's file: reading again, wiping and writing in order", .timeLimit(.minutes(1)))
+struct CallHistoryStoreFileTests {
     @Test("A call that ends after a read the locked device refused reads the file again, and saves both")
     func readsAgainAfterLock() async throws {
         let app = HistoryHarness()
@@ -22,7 +20,7 @@ struct CallHistoryFileTests {
         #expect(await eventually { app.history.phase == .ready })
         #expect(app.files.callCount(of: .load) == 2)
         #expect(app.history.failure == nil)
-        #expect(app.history.entries.map(\.id) == [missed.id.uuidString, earlier.id.uuidString])
+        #expect(app.history.records.map(\.id) == [missed.id, earlier.id])
         await app.waitForSaves()
         #expect(try app.saved()?.map(\.id) == [missed.id, earlier.id])
     }
@@ -41,7 +39,7 @@ struct CallHistoryFileTests {
         await starting.value
         try await clearing.value
         #expect(app.history.phase == .ready)
-        #expect(app.history.entries.isEmpty)
+        #expect(app.history.records.isEmpty)
         await app.waitForSaves()
         #expect(try app.base.load(HistoryHarness.path) == nil)
     }
@@ -57,7 +55,7 @@ struct CallHistoryFileTests {
         app.held.release()
         await second.value
         #expect(app.history.phase == .ready)
-        #expect(app.history.entries.count == 1)
+        #expect(app.history.records.count == 1)
         await first.value
         #expect(app.files.callCount(of: .load) == 1)
     }
@@ -71,7 +69,7 @@ struct CallHistoryFileTests {
         await app.held.waitUntilHeld()
         app.clock.advance(by: .seconds(5))
         let second = try await app.miss(from: lee)
-        #expect(await eventually { app.history.entries.count == 2 })
+        #expect(await eventually { app.history.records.count == 2 })
         app.held.release()
         await app.waitForSaves()
         #expect(app.files.callCount(of: .save) == 2)
@@ -83,15 +81,15 @@ struct CallHistoryFileTests {
         let app = HistoryHarness()
         try app.seed([makeRecord(.unanswered, handle: lee, startAt: -600)])
         await app.history.start()
-        #expect(app.history.entries.count == 1)
+        #expect(app.history.records.count == 1)
         var registry = Registry()
         app.history.register(into: &registry)
         let steps = registry.entries(of: DataWipe.Step.self)
-        #expect(steps.map(\.id) == ["calls-ui.history:\(HistoryHarness.path)"])
+        #expect(steps.map(\.id) == ["calls.history:\(HistoryHarness.path)"])
         let wipe = DataWipe(steps: steps, journal: InMemoryKeyValueStore(), clock: app.clock)
         let report = await wipe.run()
         #expect(report.isComplete)
-        #expect(app.history.entries.isEmpty)
+        #expect(app.history.records.isEmpty)
         #expect(try app.base.load(HistoryHarness.path) == nil)
     }
 
@@ -105,7 +103,7 @@ struct CallHistoryFileTests {
         #expect(app.history.failure?.operation == .remove)
         #expect(app.history.phase == .failed)
         try await app.miss()
-        #expect(await eventually { app.history.entries.count == 1 })
+        #expect(await eventually { app.history.records.count == 1 })
         await app.waitForSaves()
         #expect(app.files.callCount(of: .save) == 0)
         app.files.stopFailing()
@@ -133,7 +131,7 @@ struct CallHistoryFileTests {
         await app.history.start()
         app.files.fail([.save], with: CoreError.outOfSpace)
         try await app.miss()
-        #expect(await eventually { app.history.entries.count == 1 })
+        #expect(await eventually { app.history.records.count == 1 })
         await app.waitForSaves()
         #expect(app.history.failure?.operation == .save)
         app.files.stopFailing()
@@ -141,14 +139,14 @@ struct CallHistoryFileTests {
         #expect(app.history.failure?.operation == .save)
     }
 
-    @Test("Removing an entry from a file that can't be written fails as a removal")
-    func removeEntryFails() async throws {
+    @Test("Removing calls from a file that can't be written fails as a removal")
+    func removeFails() async throws {
         let app = HistoryHarness()
-        try app.seed([makeRecord(.unanswered, handle: lee, startAt: -600)])
+        let record = makeRecord(.unanswered, handle: lee, startAt: -600)
+        try app.seed([record])
         await app.history.start()
         app.files.fail([.save], with: CoreError.outOfSpace)
-        let entry = try #require(app.history.entries.first)
-        app.history.remove(entry.id)
+        app.history.remove([record.id])
         await app.waitForSaves()
         #expect(app.history.failure?.operation == .remove)
         #expect(app.history.failure?.error as? CoreError == .outOfSpace)
@@ -164,7 +162,7 @@ struct CallHistoryFileTests {
         try app.base.save(changed, to: HistoryHarness.path)
         await app.history.start()
         #expect(app.history.phase == .ready)
-        #expect(app.history.entries.map(\.id) == [kept.id.uuidString])
+        #expect(app.history.records == [kept])
     }
 
     @Test("A history started again forgets when calls that ended meanwhile began")

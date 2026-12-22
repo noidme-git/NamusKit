@@ -45,6 +45,20 @@ struct GatheringWaitTests {
         #expect(ipv4.hasWhatTheCallNeeds)
     }
 
+    @Test("Relay-only, where no own address comes, the first relay address is what the call needs, pooled or not")
+    func relayOnlyWaitsForARelay() {
+        var wait = GatheringWait(iceServers: [turn], isPooled: false, relaysOnly: true)
+        #expect(!wait.hasWhatTheCallNeeds)
+        wait.add(.sample(Lines.relay))
+        #expect(wait.hasWhatTheCallNeeds)
+        #expect(wait.wait(elapsed: .milliseconds(400), quiet: .milliseconds(100), sinceDescription: .milliseconds(400))
+            == .zero)
+
+        var pooled = GatheringWait(iceServers: [turn], isPooled: true, relaysOnly: true)
+        pooled.add(.sample(Lines.relay))
+        #expect(pooled.wait(elapsed: .milliseconds(400), quiet: .milliseconds(20), sinceDescription: .zero) == .zero)
+    }
+
     @Test("With TURN, it waits for a relay address, up to two seconds")
     func relayWaits() {
         var wait = GatheringWait(iceServers: [stun, turn], isPooled: false)

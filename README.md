@@ -143,9 +143,9 @@ Kits ready on `main`:
   each call through its states (ringing, connecting, connected, reconnecting, on hold, ended with a reason), ends rings
   and connections that run out of time on an injected clock, and holds, ends or turns away a second call by the app's
   call waiting rule; the system's call screen through CallKit, or the app's own screens where there's none; a media
-  engine seam the app implements, started and stopped in order with the system's audio session; and VoIP pushes
-  through PushKit, each reported as a call at once, with the push token handed to the Notifications kit's push
-  registration.
+  engine seam the app implements, started and stopped in order with the system's audio session; a history of every
+  call that ends, kept from launch in a file the app's data wipe removes; and VoIP pushes through PushKit, each
+  reported as a call at once, with the push token handed to the Notifications kit's push registration.
 - **NamusKitMessaging** (Domain): conversations and their messages: one conversation per person (keyed by their
   fingerprint) or per group, whatever transport carried them; an SQLite history on the device with pages by date,
   unread counts, retention and streams of changes; edits, deletions and reactions; a messenger that seals each
@@ -200,9 +200,9 @@ Kits ready on `main`:
 - **NamusKitCallsUI** (Screens): the models behind a call screen and a calls list, drawing nothing themselves: it
   follows the Calls kit's call center and turns each call into NamusKitUI's values (what the screen says under the
   name, who's on the call from the contacts, which controls it offers, how the connection holds, and whether the full
-  screen, a bar or a floating tile shows), carries out what the person asks through the center and through a media
-  service the app provides for the sound's route, the camera and adding people, and keeps a history of ended calls in
-  a file the app's data wipe removes. Video calls and adding people stay off until the app allows them, timing runs on
+  screen, a bar or a floating tile shows), carries out what the person asks through the center and through the Calls
+  kit's media service for where the sound plays, the camera and adding people, and shows the Calls kit's history of
+  ended calls as a calls list. Video calls and adding people stay off until the app allows them, timing runs on
   an injected clock, video rendering stays in the app, and the log carries people and calls only redacted.
 - **NamusKitContactsUI** (Screens): the models behind the people screens, drawing nothing themselves: a contact list
   in sections with the requests waiting either way, the blocked and search; a contact's profile with their safety
