@@ -1,0 +1,85 @@
+import Foundation
+import NamusKitCore
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+/// A person's saved lists: the lists, one private and one shared, a price drop shown as a saved cart line, a product
+/// taken out of a list, a list shared with people, nothing saved, what it writes, and its drawing in both directions.
+@MainActor
+struct WishlistPageTests {
+    typealias Written = LogCoverageTests.Written
+
+    /// The words no entry may carry: the shop's, the lists' names, and the names of the people they're shared with.
+    private static var privateWords: [String] {
+        PageChecks.shopWords + Wishlists(.lists).lists.map(\.name) + Wishlists.friends.map(\.name)
+    }
+
+    @Test("The lists show as they were made, the newest first; with none, the page says nothing is saved")
+    func lists() {
+        let lists = Wishlists(.lists)
+        #expect(lists.lists.map(\.name) == ["Wishlist", "Gift ideas", "Home refresh"])
+        #expect(lists.lists.map(\.isShared) == [false, true, false])
+        #expect(lists.phase == .loaded)
+        #expect(Wishlists(.empty).lists.isEmpty)
+        #expect(Wishlists(.empty).phase == .empty)
+    }
+
+    @Test("The private and shared states each open one list: the private one nobody else sees, the shared one two")
+    func openedLists() throws {
+        let opened = try #require(Wishlists(.privateList).opened)
+        #expect(opened.name == "Wishlist")
+        #expect(opened.sharedWith.isEmpty)
+        let shared = try #require(Wishlists(.sharedList).opened)
+        #expect(shared.name == "Gift ideas")
+        #expect(shared.sharedWith == ["asha", "ravi"])
+        #expect(Wishlists(.lists).opened == nil)
+    }
+
+    @Test("A product whose price dropped since it was saved shows as a saved line with the price it was saved at")
+    func priceDrops() throws {
+        let list = try #require(Wishlists(.privateList).opened)
+        #expect(list.productIDs == ["p13", "p05", "p01", "p24", "p17", "p03"])
+        #expect(list.priceDrop(of: "p13")?.previousPrice == 3_199)
+        #expect(list.priceDrop(of: "p05")?.previousPrice == 2_499)
+        #expect(list.priceDrop(of: "p01") == nil, "a product saved at its price now shows as a card")
+    }
+
+    @Test("Taking a product out of a list, by its card's heart or its line's Remove, leaves the rest in order")
+    func remove() throws {
+        var wishlists = Wishlists(.privateList)
+        wishlists.remove("p05", from: "wishlist")
+        let list = try #require(wishlists.opened)
+        #expect(list.productIDs == ["p13", "p01", "p24", "p17", "p03"])
+        #expect(list.priceDrop(of: "p05") == nil)
+    }
+
+    @Test("Sharing a list marks it shared and writes how many people, never whom; sharing with no one does nothing")
+    func share() throws {
+        let log = ComponentLog()
+        var wishlists = Wishlists(.privateList)
+        WishlistPage.share(&wishlists, list: "wishlist", with: [], events: PageEvents(log: log.log))
+        #expect(try #require(wishlists.opened).sharedWith.isEmpty)
+        WishlistPage.share(&wishlists, list: "wishlist", with: ["kiran", "nisha"], events: PageEvents(log: log.log))
+        #expect(try #require(wishlists.opened).sharedWith == ["kiran", "nisha"])
+        #expect(log.written == [Written(.info, "listShared count=2")])
+        PageChecks.expectNothingPrivate(in: log.sink.entries, hiding: Self.privateWords + ["kiran", "nisha"])
+    }
+
+    @Test(
+        "Each state is drawn in the grid template, and nothing written carries the shop's or the people's words",
+        arguments: WishlistState.allCases
+    )
+    func states(state: WishlistState) {
+        let entries = PageChecks.entries(of: NavigationStack { WishlistPage(state: state) })
+        let written = PageChecks.written(entries, in: GridTemplateEvents.category)
+        let phase = state == .empty ? "empty" : "loaded"
+        #expect(written.first == Written(.notice, "appeared phase=\(phase)"))
+        PageChecks.expectNothingPrivate(in: entries, hiding: Self.privateWords)
+    }
+
+    @Test("Each state draws inside a phone's screen, in both directions", arguments: WishlistState.allCases)
+    func draws(state: WishlistState) throws {
+        try PageChecks.expectDraws(WishlistPage(state: state))
+    }
+}

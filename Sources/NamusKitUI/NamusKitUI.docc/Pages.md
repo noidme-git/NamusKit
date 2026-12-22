@@ -17,7 +17,7 @@ The pages' folder holds the shell and the pages, the pages by the template they 
 | Folder | What's in it |
 |---|---|
 | `Pages/Shell` | The shell a page opens in, the gallery of every page, and the log console |
-| `Pages/Lists` | Pages that fill a list, grid or search template: products, the cart, requests, notifications, chats, calls, search, a product's reviews, matches, the products viewed, the shop's search, a category's or a sale's landing, the shop's home |
+| `Pages/Lists` | Pages that fill a list, grid or search template: products, the cart, requests, notifications, chats, calls, search, a product's reviews, matches, the products viewed, the shop's search, a category's or a sale's landing, the shop's home, saved lists |
 | `Pages/Details` | Pages that fill the detail or info template: a product's page, a profile, a chat's info, an order |
 | `Pages/Flows` | Pages that fill a step flow, outcome, sign-in or onboarding: checkout, an order's outcome, signing in, the first run, deleting the account, returning an order's items |
 | `Pages/Media` | Pages that fill the discovery or media-send template, or are the media viewer: a deck of profiles, sending picked photos and videos, and a conversation's photos and videos full screen |
@@ -115,6 +115,10 @@ goes through checkout to the order's outcome. They hold to an honest shop:
 - A landing gathers a category's aisles, or a sale over the whole shop, under its art: a tab for each aisle, All
   first, its best-rated products on a shelf, and its cards a page at a time. A sale counts down to its real start,
   then to its real end, then says it ended; neither moment ever moves.
+- Saved lists each show their covers, how many products they hold and whether they're shared. In a list, a product
+  whose price dropped since it was saved shows the price it was saved at, with Move to Cart; the others' hearts take
+  them out. A list is shared with friends chosen by name, those who see it already dimmed, and nothing written says
+  which list or whom.
 - The history lists the products viewed, newest first, each once. Each can be removed from its card's menu, Clear
   All asks first, and turning history off keeps nothing new; nothing written says which products were viewed.
 - A return asks which items go back and why, then when a courier collects them. An item sold as final sale shows

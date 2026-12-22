@@ -61,6 +61,11 @@ struct PageEvents {
     func historyToggled(isOn: Bool) {
         log.notice("historyToggled on=\(isOn)")
     }
+
+    /// A person shared a saved list with `count` people; never which list, or whom.
+    func listShared(count: Int) {
+        log.info("listShared count=\(count)")
+    }
 }
 
 /// Writes a page's events to the log from the environment: as the page appears, as the shell switches its state or
