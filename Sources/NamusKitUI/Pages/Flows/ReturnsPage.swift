@@ -61,6 +61,20 @@ struct ReturnRequest: Equatable {
     private(set) var isRequested = false
     /// The delivered order's lines: the cart's three, as they were bought.
     let lines = CartContents(.lines).items
+    /// The step people last tried to go on from before its choices were made; nil until they do.
+    private var refusedStep: Int?
+
+    /// What a step still needs before people can go on from it.
+    enum Missing: Equatable {
+        /// An item that can be returned.
+        case items
+        /// Why the items are going back.
+        case reason
+        /// Both an item that can be returned and why.
+        case itemsAndReason
+        /// A pickup slot that isn't full.
+        case slot
+    }
 
     /// The return as `state` shows it.
     init(_ state: ReturnsState) {
@@ -154,6 +168,32 @@ struct ReturnRequest: Equatable {
         !returning.isEmpty && reasonID != nil
     }
 
+    /// What the step says is missing: once people try to go on from it before its choices are made, what they still
+    /// have to choose, until they choose it; nil otherwise.
+    var missing: Missing? {
+        guard refusedStep == step else { return nil }
+        switch step {
+        case 0:
+            switch (returning.isEmpty, reasonID == nil) {
+            case (true, true): return .itemsAndReason
+            case (true, false): return .items
+            case (false, true): return .reason
+            case (false, false): return nil
+            }
+        case 1:
+            return slot == nil ? .slot : nil
+        default:
+            return nil
+        }
+    }
+
+    /// Takes in a try to go on from the step: where its choices aren't made yet, the step says what's missing.
+    mutating func tryToContinue() {
+        if !canContinue {
+            refusedStep = step
+        }
+    }
+
     /// Goes back to the step with the identifier `id`, where it's one already done; a step to come stays out of reach.
     mutating func goBack(to id: String) {
         guard let index = Self.stepIDs.firstIndex(of: id), index < step else { return }
@@ -182,12 +222,13 @@ struct ReturnRequest: Equatable {
 /// It fills the step flow template with a ``StepProgress`` whose steps done can be gone back to; a ``ChoiceGroup`` of
 /// the order's lines, several to choose, each a ``CartRow`` of the order, one sold as final sale unavailable with its
 /// reason, and a ``FormField`` that chooses the reason from a menu, its help saying a change of mind costs the pickup
-/// fee before anyone chooses it; a ``SlotPicker`` of the courier's slots, a full one struck through; a review whose
-/// parts each have a ``SectionHeader``; a ``PriceBreakdown`` of the refund with the fee as a line of its own from the
-/// first step; and an ``ActionBar``. Requesting the return shows the outcome template in the flow's place, so it can't
-/// be requested twice, with the refund and the pickup as ``FactRow``s; where the flow was opened from an order's page,
-/// Back to Order goes back to it. Nothing is chosen for a person, and the page writes nothing of its own: its parts
-/// write their choices.
+/// fee before anyone chooses it; a ``SlotPicker`` of the courier's slots, a full one struck through; under either
+/// step, once people try to go on before its choices are made, a ``Banner`` that says what to choose, which VoiceOver
+/// hears; a review whose parts each have a ``SectionHeader``; a ``PriceBreakdown`` of the refund with the fee as a
+/// line of its own from the first step, once an item goes back; and an ``ActionBar``. Requesting the return shows the
+/// outcome template in the flow's place, so it can't be requested twice, with the refund and the pickup as
+/// ``FactRow``s; where the flow was opened from an order's page, Back to Order goes back to it. Nothing is chosen for a
+/// person, and the page writes nothing of its own: its parts write their choices.
 struct ReturnsPage: View {
     @State private var request: ReturnRequest
     private let onRequested: ((Date) -> Void)?
@@ -230,11 +271,18 @@ struct ReturnsPage: View {
                         }
                     })
                 } else {
-                    ActionBar(primary: BarAction(String("Continue")) { flow.next() })
+                    ActionBar(primary: BarAction(String("Continue")) { goOn(flow) })
                 }
             }
             .navigationTitle(Text(verbatim: "Return Items"))
         }
+    }
+
+    /// Goes on to the next step, or, where the step's choices aren't made, stays, says what's missing, and has the
+    /// template write the try and play its warning.
+    private func goOn(_ flow: StepFlowProxy) {
+        request.tryToContinue()
+        flow.next()
     }
 }
 

@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The return's first step: the order's lines, several to choose, one sold as final sale unavailable with its reason,
-/// and why they're going back, chosen from a menu whose help says what a change of mind costs.
+/// and why they're going back, chosen from a menu whose help says what a change of mind costs; under them, once people
+/// try to go on without both, a warning that says which is missing.
 struct ReturnItemsStep: View {
     @Binding var request: ReturnRequest
 
@@ -27,6 +28,7 @@ struct ReturnItemsStep: View {
                 help: Text(verbatim: "A change of mind costs \(fee) for the pickup; the other reasons cost nothing."),
                 isRequired: true
             )
+            ReturnMissingNote(missing: request.missing)
         }
     }
 
@@ -35,12 +37,41 @@ struct ReturnItemsStep: View {
     }
 }
 
-/// The return's second step: the courier's slots to collect the items in, a full one struck through.
+/// The return's second step: the courier's slots to collect the items in, a full one struck through; under them, once
+/// people try to go on without one chosen, a warning that says to choose one.
 struct ReturnPickupStep: View {
     @Binding var request: ReturnRequest
 
+    @Environment(\.resolvedTheme) private var theme
+
     var body: some View {
-        SlotPicker(String("Pickup slot"), slots: ReturnRequest.slots, selection: $request.slotID)
+        VStack(alignment: .leading, spacing: theme.spacing.large) {
+            SlotPicker(String("Pickup slot"), slots: ReturnRequest.slots, selection: $request.slotID)
+            ReturnMissingNote(missing: request.missing)
+        }
+    }
+}
+
+/// Under a step, once people try to go on from it before its choices are made, a warning that says what to choose,
+/// which VoiceOver hears as it shows; nothing otherwise.
+struct ReturnMissingNote: View {
+    let missing: ReturnRequest.Missing?
+
+    var body: some View {
+        if let missing {
+            Banner(words(missing), systemImage: "exclamationmark.circle", tone: .warning)
+                .bannerAnnounces(.whenFirstShown)
+        }
+    }
+
+    /// What the warning says for `missing`.
+    private func words(_ missing: ReturnRequest.Missing) -> String {
+        switch missing {
+        case .items: "Choose at least one item to continue"
+        case .reason: "Choose a reason to continue"
+        case .itemsAndReason: "Choose at least one item and a reason to continue"
+        case .slot: "Choose a pickup slot to continue"
+        }
     }
 }
 

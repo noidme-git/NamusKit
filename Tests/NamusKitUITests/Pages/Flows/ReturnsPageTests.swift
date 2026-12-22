@@ -64,6 +64,64 @@ struct ReturnsPageTests {
         #expect(request.refund == 0, "and unchoosing every item takes it off again")
     }
 
+    @Test("Going on before the items, a reason or a slot are chosen says what's missing, until it's chosen")
+    func missingChoices() throws {
+        var request = ReturnRequest(.items)
+        #expect(request.missing == nil, "nothing is said before people try to go on")
+        request.tryToContinue()
+        #expect(request.missing == .itemsAndReason)
+        request.chosen = ["p03"]
+        #expect(request.missing == .reason)
+        request.chosen = ["p08"]
+        request.reasonID = "damaged"
+        #expect(request.missing == .items, "an item sold as final sale doesn't count")
+        request.chosen = ["p03"]
+        #expect(request.missing == nil)
+        var pickup = ReturnRequest(.pickup)
+        pickup.tryToContinue()
+        #expect(pickup.missing == .slot)
+        pickup.goBack(to: "items")
+        #expect(pickup.missing == nil, "the items step has nothing missing")
+        pickup.step = 1
+        #expect(pickup.missing == .slot, "back on the step, it still says so")
+        let full = try #require(ReturnRequest.slots.first { $0.availability == .full })
+        pickup.slotID = full.id
+        #expect(pickup.missing == .slot, "a full slot can't be booked")
+        pickup.slotID = "tue-morning"
+        #expect(pickup.missing == nil)
+        var ready = ReturnRequest(.pickup)
+        ready.slotID = "tue-morning"
+        ready.tryToContinue()
+        #expect(ready.missing == nil, "a step with its choices made has nothing to say")
+    }
+
+    @Test(
+        "Continue before the step's choices are made stays, and the step says what's missing, which VoiceOver hears",
+        arguments: [
+            (ReturnsState.items, "Choose at least one item and a reason to continue"),
+            (.pickup, "Choose a pickup slot to continue")
+        ]
+    )
+    func refusedContinueIsHeard(state: ReturnsState, words: String) async throws {
+        let heard = HeardAnnouncements()
+        let log = ComponentLog()
+        let drawn = DrawnAccessibility(
+            ReturnsPage(state: state)
+                .frame(width: PageChecks.width, height: PageChecks.wholeHeight)
+                .environment(\.announcer, Announcer { heard.announce($0) })
+                .log(log.log)
+        )
+        #expect(heard.words.isEmpty, "nothing is said before people try to go on")
+        try drawn.activate { $0 == ActionBarLook.buttonAccessibility(isLoading: false) }
+        await PageChecks.settle(drawn) { !heard.words.isEmpty }
+        #expect(heard.words == [words])
+        let step = state == .items ? 1 : 2
+        #expect(log.written.contains(Written(.warning, "stepBlocked step=\(step)")), "the template stays on the step")
+        #expect(PageChecks.written(log.sink.entries, in: BannerEvents.category).contains(
+            Written(.debug, "announced spoken=true")
+        ), "the warning, shown on the step")
+    }
+
     @Test("A pickup slot that's full can't be chosen, and the pickup step goes on once an open one is")
     func pickup() throws {
         var request = ReturnRequest(.pickup)

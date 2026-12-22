@@ -135,7 +135,8 @@ goes through checkout to the order's outcome. They hold to an honest shop:
   All asks first, and turning history off keeps nothing new; nothing written says which products were viewed.
 - A return asks which items go back and why, then when a courier collects them. An item sold as final sale shows
   why it can't be returned; a change of mind costs a pickup fee, which the reason's menu says before it's chosen and
-  the refund shows as a line of its own from the first step; nothing is chosen for a person; and once requested, the
+  the refund shows as a line of its own once an item goes back; nothing is chosen for a person, and Continue before
+  a step's choices are made says on the step what's missing, which VoiceOver hears; and once requested, the
   return shows its outcome in the flow's place, so it can't be requested twice. Opened from an order's page, it books
   the order's pickup in the slot chosen, and Back to Order goes back to it.
 - A product's reviews open from its page, the most helpful first: each star level shows its share of the ratings and
