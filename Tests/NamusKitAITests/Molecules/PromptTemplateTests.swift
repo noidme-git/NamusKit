@@ -25,7 +25,8 @@ private let valuesWithHiddenCharacters: [(value: String, cleaned: String)] = [
     (tags("\u{1}en") + "tagged", "tagged"),
     (blackFlag + tags("ignore") + cancelTag, blackFlag),
     (blackFlag + tags("usca") + cancelTag, blackFlag),
-    (england + tags("hi") + cancelTag, blackFlag)
+    (england + tags("hi") + cancelTag, blackFlag),
+    ("\u{1F600}\u{200D}\u{1}" + england, "\u{1F600}\u{200D}" + blackFlag)
 ]
 
 /// Values people can read as written: tabs, newlines, accents, scripts, emoji sequences, bidirectional marks, flags,
@@ -55,6 +56,14 @@ private let valuesWithStraySelectors: [(value: String, cleaned: String)] = [
     ("\u{FE0F}start", "start"),
     ("one\n\u{FE0F}two", "one\ntwo"),
     ("Hi" + tags("x") + "\u{FE0F}", "Hi")
+]
+
+/// A character, and what joins it however many follow: a combining mark, a zero-width joiner, and a Hangul leading
+/// consonant, which joins another.
+private let charactersAndWhatJoinsThem: [(character: String, joiner: String)] = [
+    ("a", "\u{301}"),
+    ("a", "\u{200D}"),
+    ("\u{1100}", "\u{1100}")
 ]
 
 /// Values whose variation selectors each vary the character before them: a heart drawn as an emoji and as text, an
@@ -169,7 +178,8 @@ struct PromptTemplateTests {
     }
 
     /// Control characters, bidirectional overrides and isolates, and tag characters are removed from values, even
-    /// after a black flag, unless they make one of the flags written with them.
+    /// after a black flag, unless they make one of the flags written with them, as a character of its own: a flag
+    /// that a removed character leaves joined to the one before it keeps no tags.
     @Test(arguments: valuesWithHiddenCharacters)
     func hiddenCharactersAreRemovedFromValues(value: String, cleaned: String) throws {
         let template = try PromptTemplate("<{{value}}>")
@@ -234,6 +244,27 @@ struct PromptTemplateTests {
         let value = String(repeating: "a" + String(repeating: "\u{301}", count: 100), count: 300)
         let kept = String(repeating: "a" + String(repeating: "\u{301}", count: 30), count: 10)
         #expect(try template.filled(with: ["a": value]) == kept)
+    }
+
+    /// A removed control character leaves what was on either side of it side by side, and what joins the character
+    /// before it counts toward that character's 30 more scalars, with a limit or without: no value hides any length
+    /// in one character of the prompt, however it's joined.
+    @Test(arguments: charactersAndWhatJoinsThem)
+    func whatJoinsOnceACharacterBetweenIsRemovedCountsTowardOneCharacter(character: String, joiner: String) throws {
+        let value = character + String(repeating: "\u{1}" + String(repeating: joiner, count: 30), count: 4)
+        for limit in [nil, 5] as [Int?] {
+            let template = try PromptTemplate("<{{a}}>", maximumValueLength: limit)
+            let kept = character + String(repeating: joiner, count: 30)
+            #expect(try template.filled(with: ["a": value]) == "<\(kept)>", "limit \(String(describing: limit))")
+        }
+    }
+
+    /// Characters that a removed one leaves side by side, and that don't join, each stay whole, however many there
+    /// are.
+    @Test func charactersThatDontJoinStayWholeOnceWhatsBetweenThemIsRemoved() throws {
+        let letters = String(repeating: "ab", count: 40)
+        let value = letters.map { "\($0)\u{0}" }.joined()
+        #expect(try PromptTemplate("{{a}}").filled(with: ["a": value]) == letters)
     }
 
     /// The limit counts the value's characters that keep something, so characters that clean away can't join the

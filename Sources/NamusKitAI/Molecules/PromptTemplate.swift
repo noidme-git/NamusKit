@@ -25,7 +25,7 @@
 ///   - control characters other than tabs;
 ///   - bidirectional embeddings, overrides and isolates (U+202A to U+202E, U+2066 to U+2069);
 ///   - Unicode tag characters (U+E0000 to U+E007F), which are invisible but readable to a model, except in the flags
-///     written with them: England's, Scotland's and Wales's;
+///     written with them, England's, Scotland's and Wales's, each a character of its own;
 ///   - variation selectors that vary nothing, which can spell out hidden text after any character. One selector stays
 ///     right after a character that stays, as in an emoji's presentation or a keycap; a second in a row never does,
 ///     and one from the supplement (U+E0100 to U+E01EF) stays only after a CJK ideograph, the only characters it
@@ -34,7 +34,10 @@
 ///   non-joiners join emoji and shape scripts such as Persian and Hindi, and left-to-right and right-to-left marks
 ///   order mixed scripts.
 /// - A character keeps its first scalar and at most 30 more, such as combining marks: the most in a row that Unicode's
-///   Stream-Safe Text Format allows. No writing needs more, and a longer run would hide any length in one character.
+///   Stream-Safe Text Format allows. That holds of a value's characters as they read once it's cleaned, where removing
+///   a character joins the ones on either side of it too, as marks after a control character join the character
+///   before it; marks at a value's start join the prompt's character before it. No writing needs more, and a longer
+///   run would hide any length in one character.
 /// - With a maximum value length, a value is cut after that many of its characters, never inside one, counting only
 ///   those that keep something once cleaned. So a value takes at most 31 scalars for each character of the limit, and
 ///   the rest of a longer value isn't read.
@@ -174,66 +177,64 @@ extension PromptTemplate {
         return name.allSatisfy { $0 == "_" || isLetter($0) || ("0"..."9").contains($0) }
     }
 
-    /// The most scalars a character of a value keeps: its first, and 30 more, the most combining marks in a row that
-    /// Unicode's Stream-Safe Text Format allows.
-    private static let longestCharacter = 31
+    /// The first scalar of a flag written with tag characters.
+    private static let blackFlag: Unicode.Scalar = "\u{1F3F4}"
 
     /// `value` with every line break as a newline, without the characters known to hide text or change its order, and
-    /// each character no longer than `longestCharacter`; with a `limit`, cut after that many of its characters that
-    /// keep something, where reading stops.
+    /// each of its characters, as they read once it's cleaned, no longer than `CleanedValue.longestCharacter`; with a
+    /// `limit`, cut after that many of its characters that keep something, where reading stops.
     static func cleaned(_ value: String, cutAfter limit: Int? = nil) -> String {
-        var cleaned = String.UnicodeScalarView()
+        var cleaned = CleanedValue()
         var keptCharacters = 0
         for character in value {
             if let limit, keptCharacters == limit {
                 break
             }
-            if character.isNewline {
-                cleaned.append("\n")
-                keptCharacters += 1
-            } else if isTaggedFlag(character) {
-                cleaned.append(contentsOf: character.unicodeScalars)
-                keptCharacters += 1
-            } else if appendKeptScalars(of: character, to: &cleaned) {
+            if append(character, to: &cleaned) {
                 keptCharacters += 1
             }
         }
-        return String(cleaned)
+        return String(cleaned.text)
     }
 
-    /// Appends to `cleaned` the scalars of `character` that stay in a value, up to `longestCharacter` of them: those
-    /// `isKept(_:)` keeps, and each variation selector that varies the scalar just before it. Returns whether it kept
-    /// any.
+    /// Appends to `cleaned` what stays of `character`, and returns whether anything did: a newline for a line break,
+    /// a flag written with tag characters whole while it's a character of its own, and otherwise the scalars
+    /// `isKept(_:)` keeps and each variation selector that varies the scalar just before it. Once the character they
+    /// join holds `CleanedValue.longestCharacter` scalars, the rest of `character` is dropped.
     ///
     /// A character holds its base and every selector after it, so a run of selectors, which can spell out hidden text,
     /// is one character. A selector at the start of a value or after a line break is a character of its own, with
     /// nothing to vary.
-    private static func appendKeptScalars(
-        of character: Character,
-        to cleaned: inout String.UnicodeScalarView
-    ) -> Bool {
-        var kept = 0
+    private static func append(_ character: Character, to cleaned: inout CleanedValue) -> Bool {
+        if character.isNewline {
+            return cleaned.append("\n", beginsCharacter: true)
+        }
+        // Joined to the character before it, a flag is no flag, and its tags would only be hidden text.
+        let isFlag = isTaggedFlag(character) && cleaned.startsCharacter(with: blackFlag, beginsCharacter: true)
+        var keptAny = false
         // The scalar a selector would vary: the one just before it, if that one stays and isn't a selector itself.
         var base: Unicode.Scalar?
-        for scalar in character.unicodeScalars {
-            if kept == longestCharacter {
+        for (offset, scalar) in character.unicodeScalars.enumerated() {
+            let stays: Bool
+            if isFlag {
+                stays = true
+            } else if scalar.properties.isVariationSelector {
+                stays = base.map { canVary($0, with: scalar) } ?? false
+                base = nil
+            } else {
+                stays = isKept(scalar)
+                base = stays ? scalar : nil
+            }
+            guard stays else {
+                cleaned.skip()
+                continue
+            }
+            guard cleaned.append(scalar, beginsCharacter: offset == 0) else {
                 break
             }
-            if scalar.properties.isVariationSelector {
-                if let base, canVary(base, with: scalar) {
-                    cleaned.append(scalar)
-                    kept += 1
-                }
-                base = nil
-            } else if isKept(scalar) {
-                cleaned.append(scalar)
-                kept += 1
-                base = scalar
-            } else {
-                base = nil
-            }
+            keptAny = true
         }
-        return kept > 0
+        return keptAny
     }
 
     /// Whether `selector` can vary `base`. A selector from the supplement (U+E0100 to U+E01EF) varies only CJK
@@ -246,8 +247,7 @@ extension PromptTemplate {
     }
 
     /// Whether `scalar` stays in a value: anything but a control character other than a tab, a bidirectional
-    /// embedding, override or isolate, or a tag character. Variation selectors are left to
-    /// `appendKeptScalars(of:to:)`.
+    /// embedding, override or isolate, or a tag character. Variation selectors are left to `append(_:to:)`.
     private static func isKept(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.value {
         case 0x09:
@@ -276,5 +276,72 @@ extension PromptTemplate {
         }
         let code = String(String.UnicodeScalarView(tags.compactMap { Unicode.Scalar($0.value - 0xE0000) }))
         return taggedFlagSubdivisions.contains(code)
+    }
+}
+
+/// A value as cleaning keeps it, a scalar at a time, whose characters, as the kept text reads them, hold at most
+/// `longestCharacter` scalars each, also where removing a scalar joins two characters of the value.
+///
+/// While nothing is removed, the value's own characters show where the kept text's begin. Once a scalar is removed or
+/// dropped, what's left on either side of it may join, so Unicode's rules decide, as `String` applies them, until a
+/// character of the value starts one of the text's again.
+private struct CleanedValue {
+    /// The most scalars a character keeps: its first, and 30 more, the most combining marks in a row that Unicode's
+    /// Stream-Safe Text Format allows.
+    static let longestCharacter = 31
+
+    /// The scalars kept.
+    private(set) var text = String.UnicodeScalarView()
+    /// The scalars of the text's last character.
+    private var lastCharacter: [Unicode.Scalar] = []
+    /// Whether the text reads, from its last character's start, as the value does from the start of one of its
+    /// characters, so the value's characters show where the text's begin.
+    private var readsAsTheValue = true
+    /// Whether the value's scalar just before the next one was removed or dropped.
+    private var followsRemoved = false
+
+    /// Notes that the value's next scalar is removed.
+    mutating func skip() {
+        followsRemoved = true
+    }
+
+    /// Whether `scalar` would start a character of the text, rather than join its last one.
+    ///
+    /// - Parameters:
+    ///   - scalar: A scalar of the value that stays.
+    ///   - beginsCharacter: Whether it's the first scalar of one of the value's characters.
+    func startsCharacter(with scalar: Unicode.Scalar, beginsCharacter: Bool) -> Bool {
+        if lastCharacter.isEmpty {
+            return true
+        }
+        if readsAsTheValue, !followsRemoved {
+            return beginsCharacter
+        }
+        var joined = String.UnicodeScalarView(lastCharacter)
+        joined.append(scalar)
+        return String(joined).count > 1
+    }
+
+    /// Appends `scalar`, unless it would join a character that holds `longestCharacter` scalars already: then it's
+    /// dropped.
+    ///
+    /// - Parameters:
+    ///   - scalar: A scalar of the value that stays.
+    ///   - beginsCharacter: Whether it's the first scalar of one of the value's characters.
+    /// - Returns: Whether it was appended.
+    mutating func append(_ scalar: Unicode.Scalar, beginsCharacter: Bool) -> Bool {
+        if startsCharacter(with: scalar, beginsCharacter: beginsCharacter) {
+            lastCharacter.removeAll(keepingCapacity: true)
+            readsAsTheValue = beginsCharacter
+        } else if lastCharacter.count == Self.longestCharacter {
+            followsRemoved = true
+            return false
+        } else if followsRemoved {
+            readsAsTheValue = false
+        }
+        lastCharacter.append(scalar)
+        text.append(scalar)
+        followsRemoved = false
+        return true
     }
 }
