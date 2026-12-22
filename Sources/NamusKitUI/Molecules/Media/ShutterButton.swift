@@ -175,7 +175,7 @@ private struct ShutterFace: View {
     @TextScale(relativeTo: .body) private var textScale
 
     var body: some View {
-        let side = tokens.diameter(in: theme, textScale: textScale)
+        let side = ShutterButtonLook.diameter(tokens, in: theme, textScale: textScale)
         let tone = tokens.resolvedRecordingTone
         let mark = ShutterButtonLook.markSide(diameter: side, isRecording: isRecording)
         SurfaceShape.roundedRectangle(radius: isRecording ? theme.corners.small : mark / 2)
@@ -202,6 +202,12 @@ enum ShutterButtonLook {
     static let idleMarkShare: CGFloat = 0.78
     /// The mark's width as a share of the button's while it records: a square well inside the ring.
     static let recordingMarkShare: CGFloat = 0.4
+
+    /// The button's width with `tokens` in `theme`, while text is drawn at `textScale` times its default size: a
+    /// ring's of the tokens' control size, never under the smallest side a control takes taps over.
+    static func diameter(_ tokens: ShutterButtonTokens, in theme: ResolvedTheme, textScale: CGFloat) -> CGFloat {
+        max(RingMetrics.side(tokens.resolvedControlSize, sizes: theme.sizes, textScale: textScale), HitArea.minimumSize)
+    }
 
     /// The mark's width on a button `diameter` wide.
     static func markSide(diameter: CGFloat, isRecording: Bool) -> CGFloat {

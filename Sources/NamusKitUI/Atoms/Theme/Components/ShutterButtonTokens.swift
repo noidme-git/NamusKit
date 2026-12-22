@@ -50,12 +50,6 @@ public struct ShutterButtonTokens: Sendable, Hashable {
         controlSize ?? .extraLarge
     }
 
-    /// The button's width in `theme`, while text is drawn at `textScale` times its default size: a ring's of its
-    /// control size, never under the smallest side a control takes taps over.
-    func diameter(in theme: ResolvedTheme, textScale: CGFloat) -> CGFloat {
-        max(RingMetrics.side(resolvedControlSize, sizes: theme.sizes, textScale: textScale), HitArea.minimumSize)
-    }
-
     /// The shortest hold, in seconds, whatever the tokens say: a tenth of a second, so a tap still takes a photo.
     static let shortestHold: TimeInterval = 0.1
 

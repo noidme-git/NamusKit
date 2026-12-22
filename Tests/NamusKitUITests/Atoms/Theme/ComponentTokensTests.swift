@@ -255,4 +255,17 @@ struct ComponentTokensTests {
         #expect(merged.names(differingFrom: theme) == ["badge"])
         #expect(Theme.Components(badge: BadgeTokens(minimumSide: 24)).overriddenNames == ["badge"])
     }
+
+    /// A shutter button's tokens worked out its width from the ring renderer's metrics: a tokens type, beneath the
+    /// atoms, used one.
+    @Test("No tokens type works out its component's layout: none reaches for a component's or an atom's own maths")
+    func tokensUseNoComponent() throws {
+        let folder = KitSources.root.appending(path: "Atoms/Theme/Components")
+        let maths = /\b[A-Z][A-Za-z]*(?:Metrics|Look)\./
+        for file in try KitSources.files(withExtension: "swift", in: folder) {
+            for line in KitSources.code(of: file.text).split(separator: "\n") where line.contains(maths) {
+                Issue.record("\(file.path): \(line.trimmingCharacters(in: .whitespaces))")
+            }
+        }
+    }
 }
