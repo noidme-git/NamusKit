@@ -31,7 +31,8 @@ import SwiftUI
 ///
 /// - Made of: the kit's sheet chrome: the title in the headline role, a ``TextButtonStyle`` Close, a `ScrollView` of
 ///   the content, the app's bar, the system's detents and the sheet surface.
-/// - Used by: an app's sheets of choices, details and results, over a screen.
+/// - Used by: the sheet slots of ``CameraTemplate`` and ``PagedFeedTemplate``, and an app's sheets of choices, details
+///   and results, over a screen.
 public struct SheetTemplate<Content: View, Bar: View>: View {
     private let title: Text
     private let detents: [SheetDetent]
