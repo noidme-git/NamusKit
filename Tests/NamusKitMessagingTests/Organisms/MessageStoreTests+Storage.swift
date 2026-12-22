@@ -18,6 +18,8 @@ extension MessageStoreTests {
             inReplyTo: Message.ID("reply\u{0}to")
         )
 
+        // It arrives as it's sent, so the store files it by the dates it holds already.
+        now.advance(by: 1)
         try await store.add(message)
 
         #expect(try await store.loadMessage(message.key) == message)
@@ -29,8 +31,8 @@ extension MessageStoreTests {
         let first = storedMessage("First", id: "same\u{0}1", in: chat.id, author: ana.fingerprint)
         let second = storedMessage("Second", id: "same\u{0}2", in: chat.id, author: ana.fingerprint)
 
-        #expect(try await store.add(first))
-        #expect(try await store.add(second))
+        #expect(try await store.add(first) != nil)
+        #expect(try await store.add(second) != nil)
         #expect(try await store.loadMessage(first.key)?.body.text == "First")
         #expect(try await store.loadMessage(second.key)?.body.text == "Second")
     }

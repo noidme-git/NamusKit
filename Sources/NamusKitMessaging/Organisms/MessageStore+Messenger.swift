@@ -98,18 +98,18 @@ extension MessageStore {
         return (conversation, true)
     }
 
-    /// The outgoing messages that haven't reached every participant, oldest first: in one conversation or all, and
-    /// sent before a date or at any time.
+    /// The outgoing messages that haven't reached every participant, in history order: in one conversation or all,
+    /// and sent from here before a date or at any time.
     func loadUndeliveredMessages(
         in conversationID: Conversation.ID? = nil,
-        sentBefore date: Date? = nil
+        receivedBefore date: Date? = nil
     ) throws -> [Message] {
         try database.query(
             """
             SELECT \(Rows.messageColumns) FROM messages
             WHERE is_outgoing = 1 AND overall_state < ?1 AND (?2 IS NULL OR conversation_id = ?2)
-                AND (?3 IS NULL OR sent_ms < ?3)
-            ORDER BY sent_ms, seq
+                AND (?3 IS NULL OR received_ms < ?3)
+            ORDER BY history_ms, seq
             """,
             [
                 .integer(Int64(DeliveryState.delivered.storageCode)),
@@ -133,7 +133,7 @@ extension MessageStore {
         let rows = try database.query(
             """
             SELECT id, is_read AND NOT is_deleted FROM messages WHERE conversation_id = ? AND is_outgoing = 0
-            ORDER BY sent_ms, seq
+            ORDER BY history_ms, seq
             """,
             [.text(conversationID.description)]
         ) { (id: Message.ID(rawValue: $0.text(0) ?? ""), isRead: $0.integer(1) != 0) }

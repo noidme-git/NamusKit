@@ -12,11 +12,15 @@ one conversation with them. A group's members aren't kept with its conversation:
 
 A ``Message`` holds its author, its sent date, a ``Message/Body`` of text and ``Message/Attachment``s by reference, the
 message it replies to, whether it was edited or deleted, its ``Reaction``s, and, for a message sent from here, each
-recipient's `DeliveryState` from NamusKitSync.
+recipient's `DeliveryState` from NamusKitSync. It holds two dates of this device's too: its
+``Message/historyDate``, which places it in its conversation's history, and its ``Message/receivedDate``, which
+retention goes by. The store sets both as it adds the message: its history date is its sent date, but never earlier
+than the conversation's latest message, so a reply from someone whose clock runs behind still comes after the message
+it answers, and shows the time they sent it.
 
 A ``MessageStore`` keeps conversations and messages in an SQLite database, through the system's SQLite, on a queue
 of its own and under the file protection you choose: pages of history by date, unread counts, marking read up to a
-message, retention by date, and streams of changes for screens and for a search index. A message is kept by its
+message, retention by arrival, and streams of changes for screens and for a search index. A message is kept by its
 ``Message/Key``: its conversation, its author and its ID, so someone reusing another author's ID never replaces their
 message, and whatever acts on one message, here or through the messenger, takes its key and reaches only that one.
 
@@ -32,10 +36,11 @@ A ``Messenger`` sends and receives:
   NamusKitWire, drops copies, and answers with a delivery receipt once it's taken in: what waits for a message or a
   group that hasn't come yet waits unanswered, in memory. Should this device forget it, as on a relaunch, it comes
   again only if its sender's outbox sends it again: when it went over a link that doesn't keep what it accepts, or
-  when that outbox sets a redelivery delay, as Getting started does. A message removed from the device, or older
-  than its retention, stays out when a copy arrives again, and so does one sent more than 30 days before it arrives:
-  the store remembers removals that long, so it can't tell such a message from one it removed. That one isn't
-  answered, so a sender whose clock is far behind sees it fail.
+  when that outbox sets a redelivery delay, as Getting started does. A message removed from the device, by its
+  person or by retention, stays out when a copy arrives again, and so does one sent more than 30 days before it
+  arrives: the store remembers removals that long, so it can't tell such a message from one it removed. That one isn't
+  answered, so a sender whose clock is far behind sees it fail. Retention goes by arrival: a message that comes late,
+  after a conversation was cleared, is taken in.
 - **Receipts.** Delivery and read receipts count only from the recipients a message went to, and someone taken out
   of a group stops counting for the messages that haven't reached everyone. Repeated, late and out-of-order receipts
   and outbox updates are merged, so a delivered or read message never goes back. A ``ReceiptPolicy`` says whether
@@ -115,7 +120,7 @@ try await messenger.acceptRequest(requestChat.id)
 Remove messages through the messenger, so those sent from here that haven't reached everyone leave the outbox too:
 
 ```swift
-try await messenger.removeMessages(sentBefore: .now.addingTimeInterval(-30 * 86_400))
+try await messenger.removeMessages(before: .now.addingTimeInterval(-30 * 86_400))
 ```
 
 Show the list of conversations, and keep a search index up to date:

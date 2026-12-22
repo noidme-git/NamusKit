@@ -5,30 +5,32 @@ import NamusKitSync
 extension MessageStore {
     // MARK: Retention
 
-    /// Removes every message sent before `date`, in one conversation or in all of them, as for a setting that keeps
-    /// messages for some days.
+    /// Removes every message this device took in before `date`, in one conversation or in all of them, as for a
+    /// setting that keeps messages for some days, or to clear a conversation.
     ///
-    /// The cutoff stays: a message sent before it that arrives later, as a copy a server serves again, isn't added.
-    /// The outbox is left alone, so messages sent from here that haven't reached everyone still go;
-    /// ``Messenger/removeMessages(sentBefore:in:)`` takes those out too.
+    /// It goes by each message's ``Message/receivedDate``, so a message that arrives late, as from someone who was
+    /// offline, is kept as long as one that came on time. The store remembers each message it removes, so a copy that
+    /// arrives again stays out, and the cutoff: a message that arrives before it, which happens only when `date` is
+    /// later than now, isn't added. The outbox is left alone, so messages sent from here that haven't reached
+    /// everyone still go; ``Messenger/removeMessages(before:in:)`` takes those out too.
     ///
     /// ```swift
     /// let cutoff = Calendar.current.date(byAdding: .day, value: -30, to: .now)!
-    /// try await store.removeMessages(sentBefore: cutoff)
+    /// try await store.removeMessages(before: cutoff)
     /// ```
     ///
     /// - Parameters:
-    ///   - date: Messages sent before it are removed.
+    ///   - date: Messages taken in before it are removed.
     ///   - conversationID: The conversation, or nil, the default, for every conversation.
     /// - Returns: How many messages were removed.
     @discardableResult
-    public func removeMessages(sentBefore date: Date, in conversationID: Conversation.ID? = nil) throws -> Int {
-        let removed = try log.recordingFailure(to: "remove messages by retention") {
-            try removeRows(sentBefore: date, in: conversationID)
+    public func removeMessages(before date: Date, in conversationID: Conversation.ID? = nil) throws -> Int {
+        let (removed, count) = try log.recordingFailure(to: "remove messages by retention") {
+            try removeRows(before: date, in: conversationID)
         }
         var byConversation: [Conversation.ID: [Message.Key]] = [:]
         var order: [Conversation.ID] = []
-        for key in removed.compactMap({ $0 }) {
+        for key in removed {
             if byConversation[key.conversationID] == nil {
                 order.append(key.conversationID)
             }
@@ -36,33 +38,32 @@ extension MessageStore {
         }
         publish(order.map { .messagesRemoved(byConversation[$0] ?? [], from: $0) })
         if let conversationID {
-            log.info("Removed \(removed.count) messages of \(redacted: conversationID) by retention")
+            log.info("Removed \(count) messages of \(redacted: conversationID) by retention")
         } else {
-            log.info("Removed \(removed.count) messages of \(order.count) conversations by retention")
+            log.info("Removed \(count) messages of \(order.count) conversations by retention")
         }
-        return removed.count
+        return count
     }
 
-    /// Deletes the messages sent before `date` and keeps the cutoff, in one transaction.
+    /// Deletes the messages taken in before `date`, remembering each, and keeps the cutoff, in one transaction.
     ///
-    /// - Returns: Each removed message's key, in history order; nil for one whose row doesn't read as one.
-    private func removeRows(sentBefore date: Date, in conversationID: Conversation.ID?) throws -> [Message.Key?] {
+    /// - Returns: The removed messages' keys, in history order, and how many were removed, those whose rows don't read
+    ///   as one too.
+    private func removeRows(
+        before date: Date,
+        in conversationID: Conversation.ID?
+    ) throws -> (keys: [Message.Key], count: Int) {
         let cutoff = date.millisecondsSince1970
-        let filter = conversationID.map { SQLiteValue.text($0.description) } ?? .null
+        var condition = "received_ms < ?"
+        var values: [SQLiteValue] = [.integer(cutoff)]
+        if let conversationID {
+            condition += " AND conversation_id = ?"
+            values.append(.text(conversationID.description))
+        }
         return try database.transaction {
-            let rows = try database.query(
-                """
-                SELECT \(Rows.keyColumns) FROM messages
-                WHERE sent_ms < ? AND (?2 IS NULL OR conversation_id = ?2)
-                ORDER BY sent_ms, seq
-                """,
-                [.integer(cutoff), filter],
-                Rows.key
-            )
-            try database.run(
-                "DELETE FROM messages WHERE sent_ms < ? AND (?2 IS NULL OR conversation_id = ?2)",
-                [.integer(cutoff), filter]
-            )
+            let keys = try remember(removalsWhere: condition, values)
+            try database.run("DELETE FROM messages WHERE \(condition)", values)
+            let count = database.changeCount
             try database.run(
                 """
                 INSERT INTO retention (scope, kept_since_ms) VALUES (?, ?)
@@ -70,7 +71,7 @@ extension MessageStore {
                 """,
                 [.text(conversationID?.description ?? ""), .integer(cutoff)]
             )
-            return rows
+            return (keys, count)
         }
     }
 

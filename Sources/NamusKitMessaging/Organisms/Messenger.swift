@@ -61,8 +61,9 @@ public actor Messenger {
         case deferred
         /// Receipts moved these messages on; empty when none of them changed what a message shows.
         case receipts([Message])
-        /// A copy of something received already, or of a message removed from this device since; or a message sent
-        /// too long ago to tell from such a copy, which isn't answered, so its sender sees it fail.
+        /// A copy of something received already, or of a message removed from this device since. Or a message kept
+        /// out unanswered, so its sender sees it fail: one sent too long ago to tell from such a copy, or one that
+        /// arrives before a retention cutoff an app set later than now.
         case duplicate
         /// A change that's no newer than what the message shows already, or to a message removed from this device or
         /// kept out of it, which never comes.
@@ -302,21 +303,26 @@ public actor Messenger {
         log.info("Removed message \(redacted: key.id) from this device, and \(heldCount) changes held for it")
     }
 
-    /// Removes every message sent before `date`, in one conversation or in all of them, as for a setting that keeps
-    /// messages for some days; messages sent from here that haven't reached everyone leave the outbox too.
+    /// Removes every message this device took in before `date`, in one conversation or in all of them, as for a
+    /// setting that keeps messages for some days, or to clear a conversation; messages sent from here that haven't
+    /// reached everyone leave the outbox too.
+    ///
+    /// It goes by when each message arrived, or was sent from here, its ``Message/receivedDate``: one that arrives
+    /// late is kept as long as one that came on time, and one that arrives after `date` is taken in and answered. A
+    /// copy of a message removed here stays out when it comes again.
     ///
     /// - Parameters:
-    ///   - date: Messages sent before it are removed, and those that arrive later are dropped.
+    ///   - date: Messages taken in before it are removed.
     ///   - conversationID: The conversation, or nil, the default, for every conversation.
     /// - Returns: How many messages were removed.
     @discardableResult
-    public func removeMessages(sentBefore date: Date, in conversationID: Conversation.ID? = nil) async throws -> Int {
+    public func removeMessages(before date: Date, in conversationID: Conversation.ID? = nil) async throws -> Int {
         let (count, undeliveredCount) = try await log.recordingFailure(to: "remove messages by retention") {
-            let undelivered = try await store.loadUndeliveredMessages(in: conversationID, sentBefore: date)
+            let undelivered = try await store.loadUndeliveredMessages(in: conversationID, receivedBefore: date)
             for message in undelivered {
                 await cancelUndelivered(message)
             }
-            let count = try await store.removeMessages(sentBefore: date, in: conversationID)
+            let count = try await store.removeMessages(before: date, in: conversationID)
             return (count, undelivered.count)
         }
         log.info("Removed \(count) messages by retention, taking \(undeliveredCount) out of the outbox")

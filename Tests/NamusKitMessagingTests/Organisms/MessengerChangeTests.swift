@@ -239,7 +239,7 @@ struct MessengerChangeTests {
         now.advance(by: 100)
         let recent = try await alice.messenger.send(Message.Body(text: "Recent"), in: chat.id)
 
-        #expect(try await alice.messenger.removeMessages(sentBefore: at(50)) == 1)
+        #expect(try await alice.messenger.removeMessages(before: at(50)) == 1)
 
         #expect(await alice.outbox.state(of: old.id.rawValue, to: ana.destination) == nil)
         #expect(await alice.outbox.state(of: recent.id.rawValue, to: ana.destination) == .queued)

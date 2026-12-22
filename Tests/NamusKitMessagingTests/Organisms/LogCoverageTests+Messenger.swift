@@ -65,7 +65,7 @@ extension LogCoverageTests {
         let sent = try await alice.messenger.send(Message.Body(text: "zebra hello"), in: chat.id)
         try await alice.messenger.removeMessage(sent.key)
         try await alice.messenger.removeMessage(sent.key)
-        try await alice.messenger.removeMessages(sentBefore: at(10))
+        try await alice.messenger.removeMessages(before: at(10))
         try await alice.messenger.removeConversation(chat.id)
 
         let category = "messaging"
@@ -89,7 +89,7 @@ extension LogCoverageTests {
 
         await #expect(throws: MessagingError.self) { try await alice.messenger.removeMessage(sent.key) }
         await #expect(throws: MessagingError.self) {
-            try await alice.messenger.removeMessages(sentBefore: at(10), in: chat.id)
+            try await alice.messenger.removeMessages(before: at(10), in: chat.id)
         }
         await #expect(throws: MessagingError.self) { try await alice.messenger.removeConversation(chat.id) }
         await #expect(throws: MessagingError.self) { try await alice.messenger.acceptRequest(request.id) }
@@ -196,11 +196,20 @@ extension LogCoverageTests {
         let alice = Identity()
         let tooOld = Event.message("zebra", date: startDate.addingTimeInterval(-MessageStore.removalMemory - 1))
         _ = try await bob.messenger.receive(tooOld.sealed(from: alice, to: bob.publicIdentity))
-        try await bob.store.removeMessages(sentBefore: startDate)
-        let pastRetention = Event.message("zebra", date: startDate.addingTimeInterval(-1))
-        _ = try await bob.messenger.receive(pastRetention.sealed(from: alice, to: bob.publicIdentity))
-        let edit = Event.change(.edit(Message.ID(pastRetention.id), text: "zebra"), date: pastRetention.date)
+        // A message removed here, which a copy brings again, and its author's edit of it.
+        let chat = Conversation(with: alice.publicIdentity)
+        try await bob.store.save(chat)
+        let removed = storedMessage("zebra", in: chat.id, author: alice.fingerprint)
+        try await bob.store.add(removed)
+        try await bob.store.removeMessage(removed.key)
+        let copy = Event.message("zebra", id: removed.id.rawValue, date: startDate)
+        _ = try await bob.messenger.receive(copy.sealed(from: alice, to: bob.publicIdentity))
+        let edit = Event.change(.edit(removed.id, text: "zebra"), date: startDate)
         _ = try await bob.messenger.receive(edit.sealed(from: alice, to: bob.publicIdentity))
+        // A retention cutoff an app set later than now keeps out what arrives before it.
+        try await bob.store.removeMessages(before: startDate.addingTimeInterval(60))
+        let early = Event.message("zebra", date: startDate)
+        _ = try await bob.messenger.receive(early.sealed(from: alice, to: bob.publicIdentity))
 
         let category = "messaging"
         let person = token(alice.fingerprint)
@@ -208,9 +217,12 @@ extension LogCoverageTests {
             Turned down \(token(tooOld.id)) from \(person), unanswered: sent too long ago to tell from a copy of a \
             message removed here
             """)
-        expectEntry(.debug, category, "Message \(token(pastRetention.id)) was removed here or is past retention")
+        expectEntry(.debug, category, "Message \(token(removed.id)) was removed here or is past retention")
         expectEntry(.debug, category, """
-            The edit of \(token(pastRetention.id)) from \(person) is for a message kept out here: answered, and dropped
+            The edit of \(token(removed.id)) from \(person) is for a message kept out here: answered, and dropped
+            """)
+        expectEntry(.info, category, """
+            Turned down \(token(early.id)): arrived before its conversation's retention cutoff
             """)
         expectNothingPersonal()
     }

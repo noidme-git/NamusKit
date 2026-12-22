@@ -41,21 +41,70 @@ extension MessengerSafetyTests {
         #expect(try await bob.store.loadMessages(in: .direct(alice.fingerprint), limit: 10).isEmpty)
     }
 
-    @Test func aMessageOlderThanTheRetentionCutoffStaysOut() async throws {
+    @Test func replayOfRetentionRemovedStaysOutAnswered() async throws {
         let bob = try await makeBob()
+        var sent = bob.sent.makeAsyncIterator()
         let old = Event.message("Last month", date: at(10))
         try await bob.messenger.receive(sealed(old, to: bob))
-        try await bob.messenger.removeMessages(sentBefore: at(500))
+        _ = try await nextReceipt(&sent)
+        now.advance(by: 60)
+        try await bob.messenger.removeMessages(before: now.now)
+        // A messenger that doesn't remember the event, as after a relaunch: the store alone keeps it out.
         let fresh = Messenger(identity: bob.identity, store: bob.store, outbox: bob.outbox, now: now.closure)
 
         #expect(try await fresh.receive(sealed(old, to: bob)) == .duplicate)
-        let new = try await fresh.receive(sealed(.message("Today", date: at(600)), to: bob))
+        #expect(try await bob.store.loadMessages(in: .direct(alice.fingerprint), limit: 10).isEmpty)
+        // Answered, so Alice's outbox stops sending it.
+        #expect(try await nextReceipt(&sent) == .receipt(.delivered, ids: [old.id]))
+    }
+
+    @Test func retentionByArrival() async throws {
+        let bob = try await makeBob()
+        let tenDaysAgo = now.now.addingTimeInterval(-10 * 86_400)
+        let late = Event.message("Sent ten days ago", date: tenDaysAgo)
+        try await bob.messenger.receive(sealed(late, to: bob))
+
+        let removed = try await bob.messenger.removeMessages(before: now.now.addingTimeInterval(-7 * 86_400))
+
+        #expect(removed == 0)
         let history = try await bob.store.loadMessages(in: .direct(alice.fingerprint), limit: 10)
-        #expect(history.map(\.body.text) == ["Today"])
-        guard case .message = new else {
-            Issue.record("Expected a message")
+        #expect(history.map(\.body.text) == ["Sent ten days ago"])
+        #expect(history.first?.sentDate == tenDaysAgo)
+    }
+
+    @Test func clearedChatTakesLaterReplyAndAnswersIt() async throws {
+        let bob = try await makeBob()
+        var sent = bob.sent.makeAsyncIterator()
+        try await bob.messenger.receive(sealed(.message("Lunch?", date: at(900)), to: bob))
+        _ = try await nextReceipt(&sent)
+        let chat = Conversation.ID.direct(alice.fingerprint)
+        now.advance(by: 60)
+        #expect(try await bob.messenger.removeMessages(before: now.now, in: chat) == 1)
+        now.advance(by: 60)
+        // Sent before the chat was cleared, it arrives after: over a slow link, or from a clock behind Bob's.
+        let reply = Event.message("Yes, at one", date: at(950))
+
+        let arrival = try await bob.messenger.receive(sealed(reply, to: bob))
+
+        guard case .message(let message) = arrival else {
+            Issue.record("Expected the reply, got \(arrival)")
             return
         }
+        #expect(message.body.text == "Yes, at one")
+        #expect(try await bob.store.loadMessages(in: chat, limit: 10).map(\.body.text) == ["Yes, at one"])
+        #expect(try await nextReceipt(&sent) == .receipt(.delivered, ids: [reply.id]))
+    }
+
+    @Test func arrivalBeforeFutureCutoffUnanswered() async throws {
+        // An outbox that never sends, so every receipt the messenger makes stays among its receipt items.
+        let bob = try await Person.make(now: now)
+        try await bob.messenger.removeMessages(before: now.now.addingTimeInterval(3_600))
+
+        let early = try await bob.messenger.receive(sealed(.message("Too soon", date: now.now), to: bob))
+
+        #expect(early == .duplicate)
+        #expect(await bob.messenger.receiptItems.isEmpty)
+        #expect(try await bob.store.loadConversation(.direct(alice.fingerprint)) == nil)
     }
 
     @Test func removalsAreForgottenOnceCopiesCanNoLongerArrive() async throws {

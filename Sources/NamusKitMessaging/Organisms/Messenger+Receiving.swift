@@ -11,20 +11,22 @@ extension Messenger {
     /// as a request when the policy holds them as one, or in the group it names, which the ``GroupMembership`` must
     /// admit them to; nothing for a group is kept or answered when this device isn't a member, or when the messenger
     /// takes part in no group. Its sent date is the sender's, unless their clock ran ahead of this device's, when it's
-    /// the time it arrived. Everything but a receipt is answered with a delivery receipt once it's taken in, copies
-    /// that arrive twice included, since the sender may still be waiting for one; nothing in a request is answered
-    /// until it's accepted.
+    /// the time it arrived; the store files it after the messages before it all the same (see
+    /// ``Message/historyDate``). Everything but a receipt is answered with a delivery receipt once it's taken in,
+    /// copies that arrive twice included, since the sender may still be waiting for one; nothing in a request is
+    /// answered until it's accepted.
     ///
     /// Only a message's author can edit or delete it, and of two changes to one message, the later one counts. A
     /// change to a message removed from this device, or kept out of it, is answered and dropped, as the message never
     /// comes. A change that comes before its message is kept, and applied when the message comes; so is anything for
     /// a group the membership doesn't hold, or doesn't admit its sender to, until it does. What's kept waits
     /// unanswered, in memory: should this device forget it, it comes again only if its sender's outbox sends it
-    /// again (see ``Arrival/deferred``). A message removed from this device, or older than its retention,
-    /// stays out when a copy arrives again, as does one sent more than 30 days before it arrives, which this device
-    /// can't tell from a copy of one it removed: that one isn't answered, so a sender whose clock is far behind sees
-    /// it fail. Receipts count only from the recipients a message went to; while this device sends no read receipts
-    /// and its ``ReceiptPolicy`` is reciprocal, a read receipt counts as delivered.
+    /// again (see ``Arrival/deferred``). A message removed from this device, by its person or by retention, stays out
+    /// when a copy arrives again. Retention goes by arrival, so a message that comes late is taken in. Two stay out
+    /// unanswered, so their senders see them fail: one sent more than 30 days before it arrives, which this device
+    /// can't tell from a copy of one it removed, and one that arrives before a retention cutoff an app set later than
+    /// now. Receipts count only from the recipients a message went to; while this device sends no read receipts and
+    /// its ``ReceiptPolicy`` is reciprocal, a read receipt counts as delivered.
     ///
     /// - Parameter sealedData: What a transport delivered.
     /// - Returns: What arrived, and what it changed.
@@ -137,7 +139,8 @@ extension Messenger {
 
     /// Takes in a message, and answers it once it's in the store, or known as a copy of one this device received or
     /// removed. One sent before the store's memory of removals begins stays out unanswered: it may be a copy of one
-    /// removed and forgotten, or come from a sender whose clock is far behind, who then sees it fail.
+    /// removed and forgotten, or come from a sender whose clock is far behind, who then sees it fail. So does one that
+    /// arrives before a retention cutoff, which retention would remove at once.
     private func receiveMessage(
         _ event: Event,
         body: Message.Body,
@@ -163,6 +166,9 @@ extension Messenger {
                 tell from a copy of a message removed here
                 """)
             return .duplicate
+        case .pastRetention:
+            log.info("Turned down \(redacted: id): arrived before its conversation's retention cutoff")
+            return .duplicate
         case nil:
             break
         }
@@ -177,7 +183,7 @@ extension Messenger {
             inReplyTo: inReplyTo,
             isRead: false
         )
-        guard try await store.add(message) else {
+        guard let filed = try await store.add(message) else {
             await answer(event, from: sender, decision: decision)
             return .duplicate
         }
@@ -187,7 +193,7 @@ extension Messenger {
             log.debug("Applied the \(held.count) changes held for \(redacted: id)")
         }
         await answer(event, from: sender, decision: decision)
-        return .message(changed ?? message)
+        return .message(changed ?? filed)
     }
 
     // MARK: Changes
@@ -221,7 +227,8 @@ extension Messenger {
                 by: isAuthors ? sender.fingerprint : nil,
                 sentNoLaterThan: isAuthors ? event.date : nil
             )
-            if exclusion != nil {
+            // A retention cutoff keeps out what arrives now, not the message, which may arrive once it has passed.
+            if let exclusion, exclusion != .pastRetention {
                 log.debug("""
                     The \(public: event.content.logName) of \(redacted: target) from \(redacted: sender.fingerprint) \
                     is for a message kept out here: answered, and dropped
@@ -331,47 +338,7 @@ extension Messenger {
         }
     }
 
-    // MARK: Conversations
-
-    /// The conversation an event from `sender` belongs in: the one with them, or the group it names, which must hold
-    /// this device and admit them.
-    ///
-    /// - Throws: ``WaitingForGroup`` when the membership doesn't hold the group, or doesn't admit the sender to it;
-    ///   ``TurnedDown`` when this device isn't a member, or the messenger takes part in no group.
-    private func admittedConversationID(
-        for event: Event,
-        from sender: PublicIdentity
-    ) async throws -> Conversation.ID {
-        guard let group = event.group else { return .direct(sender.fingerprint) }
-        guard let groups else { throw TurnedDown(reason: "this messenger takes part in no group") }
-        guard let members = try await groups.members(of: group) else { throw WaitingForGroup() }
-        guard members.contains(where: { $0.fingerprint == identity.fingerprint }) else {
-            throw TurnedDown(reason: "not a member here")
-        }
-        guard try await groups.admitsMessage(from: sender.fingerprint, in: group) else { throw WaitingForGroup() }
-        return .group(group)
-    }
-
-    /// Adds the conversation with `conversationID` to the store when it isn't there yet: the one with `sender`, as a
-    /// request when `decision` holds them as one, or the group's.
-    private func addConversation(
-        _ conversationID: Conversation.ID,
-        with sender: PublicIdentity,
-        decision: SenderDecision
-    ) async throws {
-        switch conversationID {
-        case .direct:
-            let conversation = Conversation(with: sender, isRequest: decision == .holdAsRequest)
-            let (_, isNew) = try await store.loadOrAdd(conversation)
-            if isNew {
-                log.info("""
-                    \(redacted: sender.fingerprint) started a conversation, as a request \(conversation.isRequest)
-                    """)
-            }
-        case .group(let group):
-            try await addGroupConversation(group)
-        }
-    }
+    // MARK: Held events
 
     /// Keeps `event`, unanswered, until `wait` is met, warning when the oldest events kept are forgotten to make room.
     private func hold(
@@ -386,13 +353,4 @@ extension Messenger {
             log.warning("Forgot the \(forgotten) oldest events held, to keep within the limits on what's held")
         }
     }
-}
-
-/// An event names a group the membership doesn't hold, or doesn't admit its sender to: it waits for the group.
-private struct WaitingForGroup: Error {}
-
-/// An event names a group this device has no part in: it's turned down, unanswered.
-private struct TurnedDown: Error {
-    /// Why, for the log.
-    let reason: String
 }

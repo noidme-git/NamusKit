@@ -15,12 +15,12 @@ extension MessageStoreTests {
         let anasInTheTeam = storedMessage("Ana's in the team", id: "x", in: team.id, author: ana.fingerprint, sentAt: 2)
         let anothers = storedMessage("Another's in the team", id: "x", in: team.id, author: other, sentAt: 3)
         for message in [anas, anasInTheTeam, anothers] {
-            #expect(try await store.add(message))
+            #expect(try await store.add(message) != nil)
         }
 
-        #expect(try await store.loadMessage(anas.key) == anas)
-        #expect(try await store.loadMessage(anasInTheTeam.key) == anasInTheTeam)
-        #expect(try await store.loadMessage(anothers.key) == anothers)
+        #expect(try await store.loadMessage(anas.key)?.body.text == "Ana's")
+        #expect(try await store.loadMessage(anasInTheTeam.key)?.body.text == "Ana's in the team")
+        #expect(try await store.loadMessage(anothers.key)?.body.text == "Another's in the team")
         // A key that names no message finds none, though others use its ID.
         #expect(try await store.loadMessage(Message.ID("x").key(in: chat.id, by: other)) == nil)
     }
@@ -67,6 +67,6 @@ extension MessageStoreTests {
 
         #expect(try await updates.expectNext() == .messagesRemoved([theirs.key], from: chat.id))
         #expect(try await store.loadMessage(theirs.key) == nil)
-        #expect(try await store.loadMessage(mine.key) == mine)
+        #expect(try await store.loadMessage(mine.key)?.body.text == "Mine")
     }
 }

@@ -43,11 +43,14 @@ extension LogCoverageTests {
         _ = try await store.loadMessages([message.id], in: id)
         _ = try await store.loadMessages(in: id, limit: 10)
         _ = try await store.loadMessages(in: id, after: message.key, limit: 10)
-        _ = try await store.loadMessages(in: id, sentSince: startDate, limit: 10)
-        _ = try await store.loadMessages(in: id, sentSince: startDate, limit: 0)
+        _ = try await store.loadMessages(in: id, since: startDate, limit: 10)
+        _ = try await store.loadMessages(in: id, since: startDate, limit: 0)
         _ = try await store.unreadCount(in: id)
         _ = try await store.unreadCount()
         try await store.markRead(through: message.key)
+        // From a sender whose clock is behind: filed after the message before it.
+        let late = storedMessage("zebra late", in: id, author: person.fingerprint, sentAt: -5)
+        try await store.add(late)
 
         let category = "messaging.store"
         let chatToken = token(id)
@@ -70,6 +73,9 @@ extension LogCoverageTests {
         expectEntry(.debug, category, "1 unread in \(chatToken)")
         expectEntry(.debug, category, "1 unread in every conversation, muted ones too true")
         expectEntry(.debug, category, "Marked 1 messages of \(chatToken) read, through \(messageToken)")
+        expectEntry(.debug, category, """
+            Filed \(token(late.id)) after its conversation's latest, 5s behind its sender's time
+            """)
         expectNothingPersonal()
     }
 
@@ -102,8 +108,8 @@ extension LogCoverageTests {
         try await store.removeMessage(message.key)
         try await store.add(message)
         try await store.add(storedMessage("zebra two", in: id, author: person.fingerprint))
-        try await store.removeMessages(sentBefore: at(10), in: id)
-        try await store.removeMessages(sentBefore: at(10))
+        try await store.removeMessages(before: at(10), in: id)
+        try await store.removeMessages(before: at(10))
         try await store.removeConversation(id)
         try await store.removeConversation(id)
         try await store.removeAll()

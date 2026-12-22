@@ -135,19 +135,23 @@ struct MessengerSafetyTests {
         #expect(await bob.messenger.receiptItems.count == 3)
     }
 
-    @Test func anEditOlderThanTheRetentionCutoffIsAnsweredWhileAReactionWaits() async throws {
+    @Test func aChangeToAMessageRetentionRemovedIsAnsweredWhileOneToAMessageNotYetHereWaits() async throws {
         let bob = try await Person.make(now: now)
-        try await bob.messenger.removeMessages(sentBefore: at(500))
+        let message = Event.message("Old news", date: at(100))
+        try await bob.messenger.receive(sealed(message, to: bob))
+        now.advance(by: 60)
+        try await bob.messenger.removeMessages(before: now.now)
 
-        // Its author edits a message after sending it, so a message edited before the cutoff was sent before it too.
-        let edit = Event.change(.edit(Message.ID(), text: "Edited"), date: at(100))
+        // Retention removed the message, so it never comes again: the edit is answered and dropped.
+        let edit = Event.change(.edit(Message.ID(message.id), text: "Edited"), date: at(200))
         #expect(try await bob.messenger.receive(sealed(edit, to: bob)) == .unchanged)
-        // Anyone reacts, by their own clock: a reaction's date says nothing of when its message was sent.
+        // A message sent as long ago may still arrive, late, and be kept: a reaction to it waits.
         let reaction = Event.change(.reaction(Message.ID(), emoji: "👍"), date: at(100))
         #expect(try await bob.messenger.receive(sealed(reaction, to: bob)) == .deferred)
 
         #expect(await bob.messenger.heldEvents.count == 1)
-        #expect(await bob.messenger.receiptItems.count == 1)
+        // The message's receipt, and the edit's.
+        #expect(await bob.messenger.receiptItems.count == 2)
     }
 
     @Test func aHeldChangeIsAnsweredOnceItsMessageComes() async throws {

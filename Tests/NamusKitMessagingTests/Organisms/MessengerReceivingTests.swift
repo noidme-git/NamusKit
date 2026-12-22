@@ -8,14 +8,14 @@ import Testing
 /// his receipts through a transport the test reads.
 @Suite(.timeLimit(.minutes(1)))
 struct MessengerReceivingTests {
-    private let alice = Identity()
-    private let now = TestNow(at(1_000))
+    let alice = Identity()
+    let now = TestNow(at(1_000))
 
-    private func makeBob(receiptPolicy: ReceiptPolicy = ReceiptPolicy()) async throws -> Person {
+    func makeBob(receiptPolicy: ReceiptPolicy = ReceiptPolicy()) async throws -> Person {
         try await Person.make(isSending: true, receiptPolicy: receiptPolicy, now: now)
     }
 
-    private func sealed(_ event: Event, from sender: Identity? = nil, to bob: Person) throws -> Data {
+    func sealed(_ event: Event, from sender: Identity? = nil, to bob: Person) throws -> Data {
         try event.sealed(from: sender ?? alice, to: bob.publicIdentity)
     }
 

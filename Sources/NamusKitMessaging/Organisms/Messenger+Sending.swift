@@ -45,11 +45,12 @@ extension Messenger {
             if case .group(let group) = conversationID {
                 try await addGroupConversation(group)
             }
-            try await store.add(message)
+            // As filed: a clock set back since the conversation's latest message doesn't file it before that one.
+            let stored = try await store.add(message) ?? message
             for item in items {
                 await outbox.add(item)
             }
-            return (message, recipients.count)
+            return (stored, recipients.count)
         }
         log.info("""
             Sent \(redacted: message.id) in \(redacted: conversationID) to \(recipientCount) participants, with \
@@ -315,15 +316,6 @@ extension Messenger {
             }
             var seen: Set<Fingerprint> = [identity.fingerprint]
             return members.filter { seen.insert($0.fingerprint).inserted }
-        }
-    }
-
-    /// Adds the conversation of `group` to the store when it isn't there yet: the membership holds the group, so its
-    /// first message, sent or received, starts it.
-    func addGroupConversation(_ group: String) async throws {
-        let (_, isNew) = try await store.loadOrAdd(Conversation(group: group))
-        if isNew {
-            log.info("Started the conversation of group \(redacted: group)")
         }
     }
 

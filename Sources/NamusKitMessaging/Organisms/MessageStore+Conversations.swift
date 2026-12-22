@@ -75,8 +75,9 @@ extension MessageStore {
         return value
     }
 
-    /// Every conversation as a list shows it, the most recently active first: by the sent date of each one's latest
-    /// message, then those without messages, the most recently added first.
+    /// Every conversation as a list shows it, the most recently active first: by the history date of each one's
+    /// latest message, and of two filed at the same moment, the one added later first; then those without messages,
+    /// the most recently added first.
     ///
     /// - Parameter includingArchived: Whether to list archived conversations too; true by default.
     public func loadSummaries(includingArchived: Bool = true) throws -> [ConversationSummary] {
@@ -107,10 +108,11 @@ extension MessageStore {
                 \(messageColumns)
             FROM conversations c
             LEFT JOIN messages m ON m.seq = (
-                SELECT l.seq FROM messages l WHERE l.conversation_id = c.id ORDER BY l.sent_ms DESC, l.seq DESC LIMIT 1
+                SELECT l.seq FROM messages l WHERE l.conversation_id = c.id
+                ORDER BY l.history_ms DESC, l.seq DESC LIMIT 1
             )
             WHERE ? OR c.is_archived = 0
-            ORDER BY m.seq IS NULL, m.sent_ms DESC, c.rowid DESC
+            ORDER BY m.seq IS NULL, m.history_ms DESC, m.seq DESC, c.rowid DESC
             """,
             [.integer(includingArchived ? 1 : 0)]
         ) { cursor in

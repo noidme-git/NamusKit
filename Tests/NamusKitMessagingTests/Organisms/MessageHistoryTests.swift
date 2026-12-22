@@ -22,9 +22,11 @@ struct MessageHistoryTests {
 
     // MARK: Paging
 
-    /// A chat holding messages "0" to "9", one a second, with "4" and "5" sent at the same moment.
+    /// A chat holding messages "0" to "9", one a second, with "4" and "5" sent at the same moment, which arrived
+    /// together after the last was sent.
     private func storeWithHistory() async throws -> (MessageStore, Conversation.ID) {
         let (store, chat) = try await storeWithChat()
+        now.advance(by: 10)
         for index in 0..<10 {
             let second = index == 5 ? 4.0 : Double(index)
             let text = "\(index)"
@@ -63,11 +65,11 @@ struct MessageHistoryTests {
         #expect(try await store.loadMessages(in: id, after: key("9"), limit: 2).isEmpty)
     }
 
-    @Test func aPageFromADateStartsAtTheFirstMessageSentThen() async throws {
+    @Test func aPageFromADateStartsAtTheFirstMessageFiledThen() async throws {
         let (store, id) = try await storeWithHistory()
 
-        #expect(try await store.loadMessages(in: id, sentSince: at(4), limit: 3).map(\.body.text) == ["4", "5", "6"])
-        #expect(try await store.loadMessages(in: id, sentSince: .distantPast, limit: 2).map(\.body.text) == ["0", "1"])
+        #expect(try await store.loadMessages(in: id, since: at(4), limit: 3).map(\.body.text) == ["4", "5", "6"])
+        #expect(try await store.loadMessages(in: id, since: .distantPast, limit: 2).map(\.body.text) == ["0", "1"])
     }
 
     @Test func aPageAroundAMessageOfAnotherConversationOrAnotherAuthorIsRefused() async throws {
@@ -154,16 +156,17 @@ struct MessageHistoryTests {
 
     // MARK: Retention
 
-    @Test func messagesSentBeforeADateAreRemovedAndReportedPerConversation() async throws {
+    @Test func messagesTakenInBeforeADateAreRemovedAndReportedPerConversation() async throws {
         let (store, chat) = try await storeWithChat()
         let other = Conversation(with: ben)
         try await store.save(other)
         try await store.add(storedMessage("old", id: "old", in: chat.id, author: ana.fingerprint, sentAt: 0))
+        try await store.add(storedMessage("old2", id: "old2", in: other.id, author: ben.fingerprint, sentAt: 0))
+        now.advance(by: 100)
         try await store.add(storedMessage("new", id: "new", in: chat.id, author: ana.fingerprint, sentAt: 100))
-        try await store.add(storedMessage("old2", id: "old2", in: other.id, author: ben.fingerprint, sentAt: 1))
         var updates = await store.updates().makeAsyncIterator()
 
-        let removed = try await store.removeMessages(sentBefore: at(50))
+        let removed = try await store.removeMessages(before: at(50))
 
         #expect(removed == 2)
         let changes = [try await updates.expectNext(), try await updates.expectNext()]
@@ -181,9 +184,9 @@ struct MessageHistoryTests {
         try await store.add(storedMessage("a", in: chat.id, author: ana.fingerprint, sentAt: 0))
         try await store.add(storedMessage("b", in: other.id, author: ben.fingerprint, sentAt: 0))
 
-        #expect(try await store.removeMessages(sentBefore: at(1), in: other.id) == 1)
+        #expect(try await store.removeMessages(before: at(1), in: other.id) == 1)
         #expect(try await store.loadMessages(in: chat.id, limit: 10).count == 1)
-        #expect(try await store.removeMessages(sentBefore: at(-10)) == 0)
+        #expect(try await store.removeMessages(before: at(-10)) == 0)
     }
 
     @Test func removingEverythingEmptiesTheStoreAndSaysSo() async throws {

@@ -35,7 +35,7 @@ extension MessageStore {
     /// else that mirrors the store.
     ///
     /// An index that starts late reads what's there first: each conversation from
-    /// ``loadSummaries(includingArchived:)``, page by page with ``loadMessages(in:sentSince:limit:)``. A stream ends
+    /// ``loadSummaries(includingArchived:)``, page by page with ``loadMessages(in:since:limit:)``. A stream ends
     /// when the task iterating it is cancelled, or when the store is released.
     public func updates() -> AsyncStream<Change> {
         let stream = subscribe(to: nil)

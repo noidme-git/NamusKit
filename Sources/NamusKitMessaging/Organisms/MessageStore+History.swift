@@ -40,7 +40,7 @@ extension MessageStore {
             return try database.query(
                 """
                 SELECT \(Rows.messageColumns) FROM messages WHERE conversation_id = ?
-                ORDER BY sent_ms DESC, seq DESC LIMIT ?
+                ORDER BY history_ms DESC, seq DESC LIMIT ?
                 """,
                 [.text(conversationID.description), .integer(Int64(limit))],
                 Rows.message
@@ -50,12 +50,12 @@ extension MessageStore {
         return try database.query(
             """
             SELECT \(Rows.messageColumns) FROM messages WHERE conversation_id = ?
-                AND (sent_ms < ? OR (sent_ms = ? AND seq < ?))
-            ORDER BY sent_ms DESC, seq DESC LIMIT ?
+                AND (history_ms < ? OR (history_ms = ? AND seq < ?))
+            ORDER BY history_ms DESC, seq DESC LIMIT ?
             """,
             [
-                .text(conversationID.description), .integer(position.sentMilliseconds),
-                .integer(position.sentMilliseconds), .integer(position.sequence), .integer(Int64(limit))
+                .text(conversationID.description), .integer(position.historyMilliseconds),
+                .integer(position.historyMilliseconds), .integer(position.sequence), .integer(Int64(limit))
             ],
             Rows.message
         ).reversed()
@@ -90,25 +90,25 @@ extension MessageStore {
         return try database.query(
             """
             SELECT \(Rows.messageColumns) FROM messages WHERE conversation_id = ?
-                AND (sent_ms > ? OR (sent_ms = ? AND seq > ?))
-            ORDER BY sent_ms, seq LIMIT ?
+                AND (history_ms > ? OR (history_ms = ? AND seq > ?))
+            ORDER BY history_ms, seq LIMIT ?
             """,
             [
-                .text(conversationID.description), .integer(position.sentMilliseconds),
-                .integer(position.sentMilliseconds), .integer(position.sequence), .integer(Int64(limit))
+                .text(conversationID.description), .integer(position.historyMilliseconds),
+                .integer(position.historyMilliseconds), .integer(position.sequence), .integer(Int64(limit))
             ],
             Rows.message
         )
     }
 
-    /// A page of a conversation's history, oldest first, from the first message sent at or after `date`: to jump to
+    /// A page of a conversation's history, oldest first, from the first message filed at or after `date`: to jump to
     /// a day, or, from the distant past, to read a whole conversation page by page.
     ///
     /// - Parameters:
     ///   - conversationID: The conversation.
-    ///   - date: The earliest sent date to return.
+    ///   - date: The earliest ``Message/historyDate`` to return.
     ///   - limit: The most messages to return.
-    public func loadMessages(in conversationID: Conversation.ID, sentSince date: Date, limit: Int) throws -> [Message] {
+    public func loadMessages(in conversationID: Conversation.ID, since date: Date, limit: Int) throws -> [Message] {
         guard limit > 0 else {
             log.debug("Asked for a page of no messages of \(redacted: conversationID)")
             return []
@@ -116,8 +116,8 @@ extension MessageStore {
         let page = try log.recordingFailure(to: "load a page of", conversationID) {
             try database.query(
                 """
-                SELECT \(Rows.messageColumns) FROM messages WHERE conversation_id = ? AND sent_ms >= ?
-                ORDER BY sent_ms, seq LIMIT ?
+                SELECT \(Rows.messageColumns) FROM messages WHERE conversation_id = ? AND history_ms >= ?
+                ORDER BY history_ms, seq LIMIT ?
                 """,
                 [.text(conversationID.description), .integer(date.millisecondsSince1970), .integer(Int64(limit))],
                 Rows.message

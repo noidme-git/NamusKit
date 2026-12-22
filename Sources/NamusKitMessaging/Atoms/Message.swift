@@ -78,10 +78,19 @@ public struct Message: Sendable, Hashable, Identifiable {
     /// Whether the message was written here or came from someone else.
     public var direction: Direction
 
-    /// When the author sent it, by their clock, or when it arrived if their clock ran ahead of this device's.
-    ///
-    /// History is ordered by it.
+    /// When the author sent it, by their clock, or when it arrived if their clock ran ahead of this device's: the time
+    /// to show with it.
     public var sentDate: Date
+
+    /// Where it sits in its conversation's history, which is ordered by it: its sent date, but never earlier than the
+    /// latest message its conversation held when it was added, so a message from a sender whose clock runs behind
+    /// comes after those before it.
+    public var historyDate: Date
+
+    /// When this device took it in: when it arrived, or, for a message from here, when it was sent.
+    ///
+    /// Retention goes by it, so a message that arrives late is kept as long as one that arrived on time.
+    public var receivedDate: Date
 
     /// What the message says now, after any edit. Empty once it's deleted.
     public var body: Body
@@ -122,6 +131,10 @@ public struct Message: Sendable, Hashable, Identifiable {
     ///   - author: The fingerprint of whoever wrote it.
     ///   - direction: Whether it was written here or came from someone else.
     ///   - sentDate: When it was sent.
+    ///   - historyDate: Where it sits in its conversation's history; its sent date by default.
+    ///     ``MessageStore/add(_:)`` sets it as it adds the message.
+    ///   - receivedDate: When this device took it in; its sent date by default. ``MessageStore/add(_:)`` sets it as it
+    ///     adds the message.
     ///   - body: What it says.
     ///   - inReplyTo: The message it replies to; none by default.
     ///   - editDate: When it was last edited; nil by default.
@@ -136,6 +149,8 @@ public struct Message: Sendable, Hashable, Identifiable {
         author: Fingerprint,
         direction: Direction,
         sentDate: Date,
+        historyDate: Date? = nil,
+        receivedDate: Date? = nil,
         body: Body,
         inReplyTo: ID? = nil,
         editDate: Date? = nil,
@@ -149,6 +164,8 @@ public struct Message: Sendable, Hashable, Identifiable {
         self.author = author
         self.direction = direction
         self.sentDate = sentDate
+        self.historyDate = historyDate ?? sentDate
+        self.receivedDate = receivedDate ?? sentDate
         self.body = body
         self.inReplyTo = inReplyTo
         self.editDate = editDate

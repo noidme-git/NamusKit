@@ -69,15 +69,15 @@ extension MessageStore {
         let position = try position(of: message, in: conversationID)
         let unreadCondition = """
             conversation_id = ? AND is_outgoing = 0 AND is_read = 0
-                AND (sent_ms < ? OR (sent_ms = ? AND seq <= ?))
+                AND (history_ms < ? OR (history_ms = ? AND seq <= ?))
             """
         let values: [SQLiteValue] = [
-            .text(conversationID.description), .integer(position.sentMilliseconds),
-            .integer(position.sentMilliseconds), .integer(position.sequence)
+            .text(conversationID.description), .integer(position.historyMilliseconds),
+            .integer(position.historyMilliseconds), .integer(position.sequence)
         ]
         return try database.transaction {
             let unread = try database.query(
-                "SELECT \(Rows.messageColumns) FROM messages WHERE \(unreadCondition) ORDER BY sent_ms, seq",
+                "SELECT \(Rows.messageColumns) FROM messages WHERE \(unreadCondition) ORDER BY history_ms, seq",
                 values,
                 Rows.message
             )

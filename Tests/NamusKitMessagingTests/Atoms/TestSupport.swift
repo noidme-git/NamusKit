@@ -206,6 +206,13 @@ extension MessageStore {
     func rememberedRemovalCount() throws -> Int64? {
         try database.integer("SELECT count(*) FROM removed_messages")
     }
+
+    /// What the row of the conversation with `id` holds in its `participants` column.
+    func storedParticipants(of id: Conversation.ID) throws -> Data? {
+        try database.query("SELECT participants FROM conversations WHERE id = ?1", [.text(id.description)]) {
+            $0.blob(0)
+        }.first ?? nil
+    }
 }
 
 extension Messenger {

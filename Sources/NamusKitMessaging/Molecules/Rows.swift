@@ -7,7 +7,7 @@ import SQLite3
 /// The store's tables, and how they're made and moved to later versions.
 enum Schema {
     /// The version this kit writes, kept in the database's `user_version`.
-    static let version: Int64 = 1
+    static let version: Int64 = 2
 
     /// What SQLite's failure means to the store: ``CoreError/outOfSpace`` for a full disk, and
     /// ``MessagingError/storageFailed(code:)`` for the rest.
@@ -15,30 +15,32 @@ enum Schema {
         failure.primaryCode == SQLITE_FULL ? CoreError.outOfSpace : MessagingError.storageFailed(code: failure.code)
     }
 
-    /// Sets the database up: its settings, then its tables, made or checked.
+    /// Sets the database up: its settings, then its tables, made, moved on to this version a step at a time, or
+    /// checked.
     ///
-    /// - Returns: Whether the tables were made: false for a database that had them already.
+    /// - Returns: The version the database had: 0 for a new one, whose tables this made.
     /// - Throws: ``MessagingError/unsupportedVersion`` for a database a newer version of the kit wrote.
     @discardableResult
-    static func prepare(_ database: SQLiteDatabase<any Error>, isFile: Bool) throws -> Bool {
+    static func prepare(_ database: SQLiteDatabase<any Error>, isFile: Bool) throws -> Int64 {
         if isFile {
             try database.execute("PRAGMA journal_mode = WAL")
         }
         try database.execute("PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON")
         let current = try database.integer("PRAGMA user_version") ?? 0
         guard current <= version else { throw MessagingError.unsupportedVersion }
-        guard current < version else { return false }
+        guard current < version else { return current }
         try database.transaction {
-            try database.execute(tables + "PRAGMA user_version = \(version);")
+            let changes = current == 0 ? [tables] : Array(steps[Int(current - 1)...])
+            try database.execute(changes.joined() + "PRAGMA user_version = \(version);")
         }
-        return true
+        return current
     }
 
     /// The tables and indexes of the current version.
     ///
     /// A message is unique by its conversation, its author and its ID. `removed_messages` remembers messages removed
     /// lately, and `retention` the cutoff of each retention setting ("" for every conversation), so copies that
-    /// arrive again stay out.
+    /// arrive again stay out. A group's conversation keeps no members: its `participants` are empty.
     private static let tables = """
         CREATE TABLE conversations (
             id TEXT PRIMARY KEY NOT NULL,
@@ -55,6 +57,8 @@ enum Schema {
             author BLOB NOT NULL,
             is_outgoing INTEGER NOT NULL,
             sent_ms INTEGER NOT NULL,
+            history_ms INTEGER NOT NULL,
+            received_ms INTEGER NOT NULL,
             text TEXT NOT NULL,
             attachments BLOB NOT NULL,
             reply_to TEXT,
@@ -67,8 +71,8 @@ enum Schema {
             UNIQUE (conversation_id, author, id)
         );
         CREATE INDEX messages_by_id ON messages (id);
-        CREATE INDEX messages_by_date ON messages (conversation_id, sent_ms, seq);
-        CREATE INDEX messages_by_sent_date ON messages (sent_ms);
+        CREATE INDEX messages_by_history ON messages (conversation_id, history_ms, seq);
+        CREATE INDEX messages_by_arrival ON messages (received_ms);
         CREATE INDEX messages_unread ON messages (conversation_id)
             WHERE is_outgoing = 0 AND is_read = 0 AND is_deleted = 0;
         CREATE INDEX messages_undelivered ON messages (overall_state) WHERE is_outgoing = 1;
@@ -85,6 +89,23 @@ enum Schema {
             kept_since_ms INTEGER NOT NULL
         ) WITHOUT ROWID;
         """
+
+    /// The steps that move a database a version on, in order: the first moves version 1 to 2. Each moves the data
+    /// along, so ``tables`` and the last step always agree.
+    private static let steps = [
+        // Version 2: a message is filed by its history date and kept by its arrival, which for a message stored before
+        // both were known are its sent date. A group's members come from the messenger's membership.
+        """
+        ALTER TABLE messages ADD COLUMN history_ms INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE messages ADD COLUMN received_ms INTEGER NOT NULL DEFAULT 0;
+        UPDATE messages SET history_ms = sent_ms, received_ms = sent_ms;
+        DROP INDEX messages_by_date;
+        DROP INDEX messages_by_sent_date;
+        CREATE INDEX messages_by_history ON messages (conversation_id, history_ms, seq);
+        CREATE INDEX messages_by_arrival ON messages (received_ms);
+        UPDATE conversations SET participants = x'' WHERE id LIKE 'group:%';
+        """
+    ]
 }
 
 /// How conversations and messages map to rows.
@@ -131,9 +152,9 @@ enum Rows {
 
     static let messageColumns = """
         id, conversation_id, author, is_outgoing, sent_ms, text, attachments, reply_to, edit_ms, is_deleted, is_read, \
-        reactions, delivery, overall_state
+        reactions, delivery, overall_state, history_ms, received_ms
         """
-    static let messageColumnCount = 14
+    static let messageColumnCount = 16
     static let messagePlaceholders = Array(repeating: "?", count: messageColumnCount).joined(separator: ", ")
     /// What an upsert changes: everything but the ID, so the row keeps its place.
     static let messageUpdates = messageColumns
@@ -180,7 +201,9 @@ enum Rows {
                 $0.key < $1.key
             }.map { Reaction(author: $0.key, emoji: "", date: $0.value).encoded })),
             .blob(RecordList.encode(delivery)),
-            message.deliveryState.map { .integer(Int64($0.storageCode)) } ?? .null
+            message.deliveryState.map { .integer(Int64($0.storageCode)) } ?? .null,
+            .integer(message.historyDate.millisecondsSince1970),
+            .integer(message.receivedDate.millisecondsSince1970)
         ]
     }
 
@@ -217,6 +240,8 @@ enum Rows {
                 author: author,
                 direction: cursor.integer(3) != 0 ? .outgoing : .incoming,
                 sentDate: Date(millisecondsSince1970: cursor.integer(4)),
+                historyDate: Date(millisecondsSince1970: cursor.integer(14)),
+                receivedDate: Date(millisecondsSince1970: cursor.integer(15)),
                 body: Message.Body(
                     text: cursor.text(5) ?? "",
                     attachments: try RecordList.decode(attachmentBytes).map { data throws(MessagingError) in

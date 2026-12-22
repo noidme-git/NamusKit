@@ -183,13 +183,6 @@ struct MessengerGroupTests {
 }
 
 extension MessageStore {
-    /// What the row of the conversation with `id` holds in its `participants` column.
-    fileprivate func storedParticipants(of id: Conversation.ID) throws -> Data? {
-        try database.query("SELECT participants FROM conversations WHERE id = ?1", [.text(id.description)]) {
-            $0.blob(0)
-        }.first ?? nil
-    }
-
     /// Writes `data` into the `participants` column of the row of the conversation with `id`, as an earlier version
     /// of this kit did for a group's members.
     fileprivate func setStoredParticipants(_ data: Data, of id: Conversation.ID) throws {

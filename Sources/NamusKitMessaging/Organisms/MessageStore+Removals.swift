@@ -8,14 +8,17 @@ extension MessageStore {
 
     /// Why the store keeps out a message it doesn't hold.
     enum Exclusion: Sendable, Hashable {
-        /// The store removed the message, or drops it by retention, as its person asked.
+        /// The store removed the message, as its person asked or by retention.
         case removed
         /// It was sent before the store's memory of removals begins, so the store can't tell it from a copy of one it
         /// removed and forgot.
         case tooOld
+        /// It arrives before a retention cutoff, which happens only when an app set one later than now: retention
+        /// would remove it at once.
+        case pastRetention
     }
 
-    /// What keeps out the message `author` sent with `id` in `conversationID`, or nil when nothing does.
+    /// What keeps out the message `author` sent with `id` in `conversationID`, arriving now, or nil when nothing does.
     ///
     /// The store remembers a removal for ``removalMemory`` after it, and a message is removed after it was sent, so it
     /// can tell only for a message sent since then: one sent earlier may have been removed and forgotten, such as a
@@ -26,7 +29,7 @@ extension MessageStore {
     ///   - author: Who wrote it, or nil when only its ID is known, as for the message a reaction names: then the
     ///     removal of any author's message with the ID counts.
     ///   - sentDate: When it was sent, or a date it can't have been sent after, as its author's change to it shows;
-    ///     nil when not even that is known: then only a removal the store remembers counts.
+    ///     nil when not even that is known: then whether it was sent too long ago doesn't count.
     func exclusion(
         of id: Message.ID,
         in conversationID: Conversation.ID,
@@ -45,14 +48,15 @@ extension MessageStore {
             ]
         )
         guard removed == nil else { return .removed }
-        guard let sentDate else { return nil }
-        guard sentDate >= now().addingTimeInterval(-Self.removalMemory) else { return .tooOld }
+        if let sentDate, sentDate < now().addingTimeInterval(-Self.removalMemory) {
+            return .tooOld
+        }
         let keptSince = try database.integer(
-            "SELECT max(kept_since_ms) FROM retention WHERE scope IN ('', ?)",
+            "SELECT kept_since_ms FROM retention WHERE scope IN ('', ?) ORDER BY kept_since_ms DESC LIMIT 1",
             [.text(conversationID.description)]
         )
-        guard let keptSince, sentDate.millisecondsSince1970 < keptSince else { return nil }
-        return .removed
+        guard let keptSince, now().millisecondsSince1970 < keptSince else { return nil }
+        return .pastRetention
     }
 
     /// Removes `message`, and remembers that it did.
@@ -77,7 +81,7 @@ extension MessageStore {
     /// - Returns: The messages' keys, in history order.
     func remember(removalsWhere condition: String, _ values: [SQLiteValue]) throws -> [Message.Key] {
         let removed = try database.query(
-            "SELECT \(Rows.keyColumns) FROM messages WHERE \(condition) ORDER BY sent_ms, seq",
+            "SELECT \(Rows.keyColumns) FROM messages WHERE \(condition) ORDER BY history_ms, seq",
             values,
             Rows.key
         )
