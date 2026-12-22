@@ -220,6 +220,18 @@ extension AccessibilityCoverageTests {
                 name: SuggestionChipsLook.chipAccessibility(Text(verbatim: InputSampleView.replies[0])),
                 target: ButtonChromeLook.labelAccessibility
             )
+        case .tabStrip, .tabStripUnderline:
+            // Each tab a kit button, read by its title, its count and its place; the second is chosen.
+            .control(
+                name: TabStripLook.tabAccessibility(
+                    title: Text(verbatim: InputSampleView.tabs[1]),
+                    count: InputSampleView.newCounts[InputSampleView.tabs[1]],
+                    index: 1,
+                    of: InputSampleView.tabs.count,
+                    isChosen: true
+                ),
+                target: ButtonChromeLook.labelAccessibility
+            )
         case .holdToConfirmButton:
             .element(HoldToConfirmLook.accessibility(title: Text(verbatim: "Delete account"), isEnabled: true))
         case .choiceGroup, .choiceGroupMultiple:
@@ -232,6 +244,13 @@ extension AccessibilityCoverageTests {
             .element(SwatchPickerLook.accessibility(InputSampleView.colours[0], isSelected: true, index: 0))
         case .swatchPickerOverflow:
             .element(SwatchPickerLook.overflowAccessibility(1))
+        case .swatchPickerTiles:
+            .element(SwatchPickerLook.accessibility(
+                InputSampleView.colours[0],
+                isSelected: true,
+                index: 0,
+                readsPrice: true
+            ))
         case .filterBar:
             .element(FilterBarLook.filtersAccessibility(applied: 2))
         case .optionSearchList:
@@ -304,10 +323,16 @@ extension AccessibilityCoverageTests {
             .element(PriceLabel.accessibility(isAvailable: true))
         case .priceLabelUnavailable:
             .element(PriceLabel.accessibility(isAvailable: false))
+        case .priceLabelRange:
+            .element(PriceFormat.rangeAccessibility(from: DisplaySampleView.price, to: DisplaySampleView.highest))
+        case .priceLabelDeal:
+            .element(PriceLabel.accessibility(isAvailable: true))
         case .ratingIndicator, .ratingIndicatorCompact:
             .element(RatingIndicatorLook.accessibility(DisplaySampleView.rating))
         case .ratingIndicatorEmpty:
             .element(RatingIndicatorLook.accessibility(RatingSummary(average: 0, count: 0)))
+        case .ratingIndicatorPill:
+            .element(RatingIndicatorLook.pillAccessibility(DisplaySampleView.rating))
         case .loadedImage:
             .element(SkeletonAccessibility(isLoading: true).loading ?? .hidden)
         case .loadedImageConcealed:

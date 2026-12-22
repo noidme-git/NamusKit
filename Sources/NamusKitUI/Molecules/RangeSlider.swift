@@ -318,11 +318,7 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
             }
             Group {
                 if isRange {
-                    Text(
-                        "\(Text(values.lower, format: format)) – \(Text(values.upper, format: format))",
-                        bundle: #bundle,
-                        comment: "A range slider's values over its track: lower, a dash, upper: ₹1,000 – ₹5,000."
-                    )
+                    KitWords.range(Text(values.lower, format: format), Text(values.upper, format: format))
                 } else {
                     Text(values.upper, format: format)
                 }

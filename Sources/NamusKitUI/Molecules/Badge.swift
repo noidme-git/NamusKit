@@ -9,27 +9,40 @@ import SwiftUI
 /// `badgeProminence` is decreased (for example, a muted conversation). Its words stay on one line, and wrap at the
 /// accessibility text sizes rather than being cut short.
 ///
+/// The badge has no animation of its own. When the app changes its count inside an animation, as `withAnimation`
+/// does, its digits roll to the new count, up or down as it moves, and it grows for a moment, timed by that
+/// animation; a count the app sets without animation changes in place. Where Reduce Motion is on, or the theme's
+/// motion is reduced, the count changes in place even inside the app's animation; `badgeTransition(.none)` keeps the
+/// badges of a part of an app still in the same way, and ``BadgeTokens`` set how much they grow. A count badge comes
+/// and goes with the change that shows or hides it: where that change is animated, it arrives grown and settles, or
+/// fades where motion is reduced.
+///
 /// ```swift
 /// Badge(count: unread)
 /// Badge("New", tone: .success)
 /// Badge(discount: product.price.discountFraction(from: product.mrp))
 /// Badge(count: unread).badgeProminence(.decreased)
 /// Badge("Mentioned", systemImage: "at")
+///
+/// withAnimation(theme.motion.animation(.quick)) { cart.add(item) }  // the cart's badge rolls and grows
 /// ```
 ///
 /// VoiceOver reads its count or words; a count above the maximum as "More than 99", a discount as "50 percent off",
-/// and a symbol by its name, skipping one without a name, whose row already says what it means. The badge only
-/// draws, and writes nothing to the log: the app writes the change that sets it.
+/// and a symbol by its name, skipping one without a name, whose row already says what it means. A count that changes
+/// is read anew where VoiceOver next reads it, and announced by nothing of the badge's own: the control or row that
+/// holds it reads the new count. The badge only draws, and writes nothing to the log: the app writes the change that
+/// sets it.
 ///
 /// Don't put a sentence in it: it holds a count, a word or two, or a symbol. Say more with a ``Banner`` or text
 /// beside it.
 ///
 /// - Made of: the count or words in the caption style, or an ``Icon``, on the tone's fill in the theme's
-///   small-control shape.
+///   small-control shape; a count changes through the theme's motion.
 /// - Used by: ``ListRow``'s trailing content, ``AvatarStack``'s count of the rest, ``SwipeActionBar``'s allowances,
 ///   ``ActionTile``'s count, ``AddressCard``, ``FilterBar``, ``JumpButton``, ``PaymentMethodRow``, ``PriceLabel``,
 ///   ``CategoryTile``'s word,
 ///   ``PhotoSlotGrid``'s main photo,
+///   ``IconButton``'s count,
 ///   ``PromotionList``'s Applied, Used and Expired,
 ///   ``InstallmentPlanPicker``'s No interest,
 ///   ``ProfileTile``'s New, ``ThreadRow``'s counts and mentions, ``VoiceClipPlayer``, and an app's counts, labels and
@@ -156,17 +169,15 @@ public struct Badge: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.badgeProminence) private var prominence
-    @TextScale(relativeTo: .caption) private var textScale
+    @Environment(\.badgeTransition) private var transition
 
     /// The badge.
     public var body: some View {
         switch content {
         case .count(.hidden), .discount(percent: nil):
             EmptyView()
-        case .count(.exact(let count)):
-            capsule(Text(count, format: .number))
-        case .count(.overflow(let maximum)):
-            capsule(Self.overflow(maximum))
+        case .count(let count):
+            counted(count)
         case .label(let label):
             capsule(label)
         case .discount(percent: let percent?):
@@ -233,8 +244,18 @@ public struct Badge: View {
         )
     }
 
+    /// What VoiceOver reads of a count badge showing `count`, at most `maximum`, as the value of the control it sits
+    /// on: the count as the reader's language writes it, "More than 99" above the maximum, and nothing for none.
+    nonisolated static func spokenCount(_ count: Int, maximum: Int = 99) -> ViewAccessibility.Words? {
+        switch BadgeCount(count: count, maximum: maximum) {
+        case .hidden: nil
+        case .exact(let count): .formatted(count, format: IntegerFormatStyle<Int>.number)
+        case .overflow(let maximum): spokenOverflow(maximum)
+        }
+    }
+
     /// "More than 99": the same for VoiceOver.
-    private static func spokenOverflow(_ maximum: Int) -> ViewAccessibility.Words {
+    private nonisolated static func spokenOverflow(_ maximum: Int) -> ViewAccessibility.Words {
         .kit(LocalizedStringResource(
             "More than \(maximum)",
             bundle: #bundle,
@@ -242,21 +263,32 @@ public struct Badge: View {
         ))
     }
 
+    /// A count badge: its count, or the maximum with a plus sign, in one view whichever it shows, so the digits roll
+    /// from one to the other. It moves only as the app's animated change moves it, as ``BadgeCountMotion`` says: its
+    /// digits roll and it grows on the way, or, where it keeps still, the app's animation is taken off its count. It
+    /// arrives grown where its arrival is animated.
+    private func counted(_ count: BadgeCount) -> some View {
+        let motion = BadgeCountMotion(tokens: theme.components.badge, motion: theme.motion, transition: transition)
+        let shown = Double(count.shown)
+        return capsule(Self.countText(count))
+            .motionNumberChange(shown, rolls: motion.moves)
+            .modifier(BadgeGrowEffect(count: shown, peak: motion.growScale))
+            .transaction(value: count) { motion.time(&$0) }
+            .motionTransition(.scale(motion.growScale).combined(with: .opacity))
+    }
+
+    /// What a count badge shows: the count, or the maximum with a plus sign.
+    private static func countText(_ count: BadgeCount) -> Text {
+        switch count {
+        case .overflow(let maximum): overflow(maximum)
+        case .exact(let number): Text(number, format: .number)
+        case .hidden: Text(verbatim: "")
+        }
+    }
+
     private func capsule(_ content: some View) -> some View {
-        let palette = theme.palette
-        let isMuted = prominence == .decreased
-        let minimumSide = BadgeMetrics.minimumSide(density: theme.density, textScale: textScale)
-        return content
-            .textLook(.markLabel)
-            .lineLimit(theme.labelLineLimit)
-            .foregroundStyle(isMuted ? palette.secondaryText : palette[tone].onFill)
-            .padding(.horizontal, theme.spacing.xSmall + theme.spacing.xxSmall)
-            .padding(
-                .vertical,
-                BadgeMetrics.verticalPadding(stacksContent: theme.stacksContent, spacing: theme.spacing)
-            )
-            .frame(minWidth: minimumSide, minHeight: minimumSide)
-            .background(isMuted ? palette.fill : palette[tone].fill, in: theme.corners.smallControl)
+        content
+            .badgeChrome(tone: tone, isMuted: prominence == .decreased)
             .viewAccessibility(accessibility)
     }
 }
@@ -282,6 +314,10 @@ enum BadgeMetrics {
     static func verticalPadding(stacksContent: Bool, spacing: Spacing) -> CGFloat {
         stacksContent ? spacing.xxSmall : 0
     }
+
+    /// How large a count badge grows for a moment as its count changes, unless its tokens say otherwise: a small grow.
+    /// ``BadgeCountMotion`` decides when it grows.
+    static let changeScale: CGFloat = 1.15
 }
 
 /// What a count badge shows.
@@ -292,6 +328,15 @@ enum BadgeCount: Hashable {
     case exact(Int)
     /// The largest count shown, with a plus sign.
     case overflow(maximum: Int)
+
+    /// The number it shows: the count, the maximum, or 0 for nothing.
+    var shown: Int {
+        switch self {
+        case .hidden: 0
+        case .exact(let count): count
+        case .overflow(let maximum): maximum
+        }
+    }
 
     /// What a badge shows for `count`, showing at most `maximum` (at least 1).
     init(count: Int, maximum: Int) {

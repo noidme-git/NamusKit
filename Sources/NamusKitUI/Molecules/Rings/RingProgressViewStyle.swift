@@ -40,8 +40,9 @@ import SwiftUI
 /// - Used by: ``HoldToConfirmButton``'s ring; ``Turntable`` while its frames load; ``ShutterButton``'s recording,
 ///   round the button; ``SwipeActionBar``'s
 ///   timed effects, round their buttons; ``ActionTile``'s progress, round its symbol; ``SearchField``,
-///   ``MediaControls``, ``MediaGrid`` while it loads more, ``TransferOverlay`` and ``VoiceClipPlayer``; how long is
-///   left of a hold, beside `holdAction(duration:progress:label:perform:)`; and an app's photo and file transfers.
+///   ``MediaControls``, ``MediaGrid`` while it loads more, ``PagedFeedTemplate``, through the playback button its
+///   pause shares, ``TransferOverlay`` and ``VoiceClipPlayer``; how long is left of a hold, beside
+///   `holdAction(duration:progress:label:perform:)`; and an app's photo and file transfers.
 public struct RingProgressViewStyle: ProgressViewStyle {
     private let tone: Tone
     /// The ring's width where the kit's control it rings gives it, so it fits that control at every text size; nil

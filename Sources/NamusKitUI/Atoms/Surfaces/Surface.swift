@@ -62,6 +62,7 @@ extension View {
     ///   ``ScanOverlay``,
     ///   ``SearchField``, ``SecurityCodeCard``, ``ShipmentTimeline``, ``ShutterButton``, ``SuggestionChips``,
     ///   ``SwatchPicker``, ``SwipeStamp``, ``ThemePicker``,
+    ///   ``TabStrip``,
     ///   ``ThumbnailStrip``,
     ///   ``TimestampLine``, ``TipCardStyle``, ``Toast``, ``TransferOverlay``, ``TypingIndicator``,
     ///   ``VerificationList``, ``VoiceClipPlayer``,
@@ -74,6 +75,8 @@ extension View {
     ///   ``PlacePickerTemplate``, ``SearchTemplate``, ``SettingsTemplate``, ``ShareCodeTemplate``, ``SignInTemplate``
     ///   and ``StepFlowTemplate``, for a screen's background, its pinned bar and the cards of grouped sections, and an
     ///   app's own cards, panels and bars.
+    ///   ``TabbedTemplate`` draws its background and its pinned bar on it too, and ``PagedFeedTemplate`` its
+    ///   background and its fixed pause and mute.
     ///
     /// - Parameters:
     ///   - role: What the surface is for.

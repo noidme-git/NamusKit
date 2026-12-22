@@ -11,8 +11,9 @@ import SwiftUI
 /// so it keeps room above and below them for the marks Devanagari, Tamil and Telugu draw past a line's box, as
 /// ``TextMarkRoom`` keeps; stacked, they meet its sides too, so there the mark and the label start that room in from
 /// the row's edges, still lined up. A tap anywhere on the row turns it over, over at least ``HitArea/minimumSize``;
-/// each change plays the theme's selection haptic and moves in its quick motion, or fades where motion is reduced.
-/// Disabled, as `.disabled(true)` makes it, the mark and the label take the kit's disabled colour.
+/// each tap plays the theme's selection haptic, and a change the app makes plays none. Each change moves in the
+/// theme's quick motion, or fades where motion is reduced. Disabled, as `.disabled(true)` makes it, the mark and the
+/// label take the kit's disabled colour.
 ///
 /// ```swift
 /// @State private var sharesLocation = false
@@ -22,6 +23,10 @@ import SwiftUI
 /// }
 /// .toggleStyle(.selectionMark)
 /// ```
+///
+/// Over several values, as `Toggle(sources:isOn:)` makes "Select all" over a list, it's mixed while some of them are
+/// on and some off: the mark shows a dash in its filled box, VoiceOver reads "Mixed" as its value, its log's change
+/// says so, and a tap turns them all on.
 ///
 /// VoiceOver reads it as one toggle, by its label, and as selected while it's on; Voice Control and Full Keyboard
 /// Access know it by its label too. The whole row is one control, as the system's consent toggles are, so a link
@@ -66,20 +71,24 @@ struct SelectionMarkToggle: View {
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @EnvironmentLog private var log
+    /// How many times a person turned it, which plays the haptic: a change the app makes, such as "Select all" turning
+    /// mixed as a person ticks one of its rows, plays none.
+    @State private var turns = 0
 
     var body: some View {
         let isOn = configuration.isOn
         let isEnabled = isEnabled
+        let selection = SelectionMarkToggleLook.selection(isOn: isOn, isMixed: configuration.isMixed)
         let layout = theme.sideBySideLayout(
             alignment: .firstTextBaseline,
             spacing: theme.spacing.small,
             stackedSpacing: theme.spacing.xSmall
         )
         Button {
-            ToggleEvents(log: log, category: Self.category).toggle(configuration.$isOn)
+            turnOver()
         } label: {
             layout {
-                SelectionMark(isSelected: isOn, style: .multiple)
+                SelectionMark(selection, style: .multiple)
                 configuration.label
                     .textLook(TextLook(.body, coloring: .inherited))
                     .foregroundStyle(SelectionMarkToggleLook.labelColor(isEnabled: isEnabled, in: theme.palette))
@@ -92,16 +101,26 @@ struct SelectionMarkToggle: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(MarkButtonStyle())
-        .viewAccessibility(SelectionMarkToggleLook.accessibility(isOn: isOn)) { (_: SelectionMarkToggleLook.Action) in
+        .viewAccessibility(
+            SelectionMarkToggleLook.accessibility(isOn: isOn, isMixed: configuration.isMixed)
+        ) { (_: SelectionMarkToggleLook.Action) in
             // A disabled toggle never turns over, however it's asked.
             if isEnabled {
-                ToggleEvents(log: log, category: Self.category).toggle(configuration.$isOn)
+                turnOver()
             }
         }
-        .haptic(.selection, trigger: isOn)
-        .onChange(of: isOn) { _, isOn in
-            ToggleEvents(log: log, category: Self.category).changed(isOn: isOn)
+        .haptic(.selection, trigger: turns)
+        .onChange(of: selection) { _, selection in
+            ToggleEvents(log: log, category: Self.category)
+                .changed(isOn: selection == .selected, isMixed: selection == .mixed)
         }
+    }
+
+    /// Turns the toggle over as a person asked, by a tap or an assistive technology's activation: the haptic plays and
+    /// the tap is written.
+    private func turnOver() {
+        turns += 1
+        ToggleEvents(log: log, category: Self.category).toggle(configuration.$isOn)
     }
 }
 
@@ -114,12 +133,13 @@ enum SelectionMarkToggleLook {
     }
 
     /// What VoiceOver hears of the toggle: its own label, which Voice Control and Full Keyboard Access know it by too,
-    /// as a toggle, selected while it's on. Its row, the button's label, takes taps over the minimum area as every
-    /// kit button's label does (``ButtonChromeLook/labelAccessibility``). Activating it, as VoiceOver's double tap,
-    /// Voice Control's "Tap" and Full Keyboard Access do, runs ``Action/toggle``, a tap's own, so it's written alike
-    /// and does nothing while the toggle is disabled.
-    static func accessibility(isOn: Bool) -> ViewAccessibility {
-        var accessibility = ViewAccessibility.toggle(isOn: isOn)
+    /// as a toggle, selected while it's on, and "Mixed" while it stands for several values some of which are on
+    /// (`isMixed`). Its row, the button's label, takes taps over the minimum area as every kit button's label does
+    /// (``ButtonChromeLook/labelAccessibility``). Activating it, as VoiceOver's double tap, Voice Control's "Tap" and
+    /// Full Keyboard Access do, runs ``Action/toggle``, a tap's own, so it's written alike and does nothing while the
+    /// toggle is disabled.
+    static func accessibility(isOn: Bool, isMixed: Bool = false) -> ViewAccessibility {
+        var accessibility = ViewAccessibility.toggle(isOn: isOn, isMixed: isMixed)
         accessibility.activation = ViewAccessibility.ActionValue(Action.toggle)
         return accessibility
     }
@@ -129,6 +149,12 @@ enum SelectionMarkToggleLook {
         /// Turn it over, as a tap does.
         case toggle
     }
+
+    /// The mark of a toggle whose value is `isOn`: mixed while it stands for several values some of which are on, as
+    /// SwiftUI's `isMixed` says, whose `isOn` is then false; else selected while it's on.
+    static func selection(isOn: Bool, isMixed: Bool) -> SelectionMark.Selection {
+        isMixed ? .mixed : SelectionMark.Selection(isSelected: isOn)
+    }
 }
 
 #Preview("Selection mark toggle") {
@@ -136,6 +162,7 @@ enum SelectionMarkToggleLook {
         VStack(alignment: .leading) {
             Toggle(isOn: .constant(false)) { Text(verbatim: "Share my location with my trusted contacts") }
             Toggle(isOn: .constant(true)) { Text(verbatim: "Select all") }
+            Toggle(sources: [Binding.constant(true), .constant(false)], isOn: \.self) { Text(verbatim: "Select all") }
             Toggle(isOn: .constant(false)) { Text(verbatim: "Email me offers") }
                 .disabled(true)
         }

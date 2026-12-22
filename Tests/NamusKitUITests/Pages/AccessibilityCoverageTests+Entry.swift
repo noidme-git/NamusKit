@@ -2,11 +2,34 @@ import SwiftUI
 @testable import NamusKitUI
 
 extension AccessibilityCoverageTests {
+    /// What VoiceOver gets from a sample of the search field's accessories, its button form or its prompts.
+    static func searchFieldFormReading(of sample: EntrySample) -> Reading {
+        switch sample {
+        case .searchFieldPrompts:
+            // The text field reads the first prompt; the prompts drawn over it are skipped.
+            .element(SearchFieldLook.fieldAccessibility)
+        case .searchFieldAccessoryUnavailable:
+            .element(SearchFieldLook.reasonAccessibility(EntrySampleView.microphoneReason))
+        case .searchFieldButton:
+            .control(
+                name: SearchFieldLook.buttonAccessibility(prompt: Text(verbatim: "Search brands")),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        default:
+            .control(
+                name: IconButton(Text(verbatim: "Search by voice"), systemImage: "mic") {}.accessibility,
+                target: ButtonChromeLook.labelAccessibility
+            )
+        }
+    }
+
     /// What VoiceOver gets from one of the entry samples.
     static func entryReading(of sample: EntrySample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .searchField, .searchFieldWithText, .searchFieldSubmitting:
             .element(SearchFieldLook.fieldAccessibility)
+        case .searchFieldAccessories, .searchFieldAccessoryUnavailable, .searchFieldButton, .searchFieldPrompts:
+            searchFieldFormReading(of: sample)
         case .searchSuggestionRow:
             suggestion("Red running shoes", kind: .suggestion)
         case .searchSuggestionRowRecent:

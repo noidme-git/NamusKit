@@ -213,12 +213,14 @@ extension LogCoverageTests {
             .writes(.pollOptionRow)
         case .suggestionChips:
             .writes(.suggestionChips)
+        case .tabStrip, .tabStripUnderline:
+            .writes(.tabStrip)
         case .holdToConfirmButton:
             .writes(.holdToConfirmButton)
         case .choiceGroup, .choiceGroupMultiple, .choiceGroupExpanded, .paymentMethodRow:
             // A payment method's row only draws; the group around it writes the choice.
             .writes(.choiceGroup)
-        case .swatchPicker, .swatchPickerOverflow:
+        case .swatchPicker, .swatchPickerOverflow, .swatchPickerTiles:
             .writes(.swatchPicker)
         case .filterBar:
             .writes(.filterBar)
@@ -242,9 +244,9 @@ extension LogCoverageTests {
     /// `DisplaySampleView`.
     static func displayDuty(of sample: DisplaySample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
-        case .priceLabel, .priceLabelDiscounted, .priceLabelUnavailable:
+        case .priceLabel, .priceLabelDiscounted, .priceLabelUnavailable, .priceLabelRange, .priceLabelDeal:
             .silent(.priceLabel)
-        case .ratingIndicator, .ratingIndicatorCompact, .ratingIndicatorEmpty:
+        case .ratingIndicator, .ratingIndicatorCompact, .ratingIndicatorEmpty, .ratingIndicatorPill:
             .silent(.ratingIndicator)
         case .loadedImage, .loadedImageConcealed:
             .writes(.loadedImage)

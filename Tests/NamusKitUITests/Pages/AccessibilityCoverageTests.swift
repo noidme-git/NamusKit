@@ -140,6 +140,11 @@ struct AccessibilityCoverageTests {
         IconButton(Text(verbatim: name), systemImage: "square.and.arrow.up") {}
     }
 
+    /// The gallery's cart button, with `badge` on it.
+    private static func cart(badge: Int) -> IconButton {
+        IconButton(Text(verbatim: "Cart"), systemImage: "cart", badge: badge) {}
+    }
+
     /// What VoiceOver gets from a countdown the gallery draws with `secondsLeft`.
     static func countdown(secondsLeft: TimeInterval) -> Reading {
         .element(CountdownSpeech.accessibility(
@@ -149,7 +154,7 @@ struct AccessibilityCoverageTests {
         ))
     }
 
-    // swiftlint:disable cyclomatic_complexity
+    // swiftlint:disable cyclomatic_complexity function_body_length
     /// What VoiceOver gets from one of the base components' samples.
     static func baseReading(of sample: BaseSample) -> Reading {
         switch sample {
@@ -167,6 +172,8 @@ struct AccessibilityCoverageTests {
             .element(Badge(Text(verbatim: "New")).accessibility)
         case .badgeDiscount:
             .element(Badge(discount: Decimal(string: "0.5")).accessibility)
+        case .badgeStill:
+            .element(Badge(count: 3).accessibility)
         case .chip, .chipWithTone, .chipWithCount:
             .element(ChipLook(isSelected: false).titleAccessibility)
         case .chipSelected, .chipWithTokens:
@@ -184,6 +191,10 @@ struct AccessibilityCoverageTests {
             .control(name: iconButton("Delete").accessibility, target: ButtonChromeLook.labelAccessibility)
         case .iconButtonFloatingDisabled:
             .control(name: iconButton("Close").accessibility, target: ButtonChromeLook.labelAccessibility)
+        case .iconButtonBadge:
+            .control(name: cart(badge: 3).accessibility, target: ButtonChromeLook.labelAccessibility)
+        case .iconButtonBadgeOverflow:
+            .control(name: cart(badge: 250).accessibility, target: ButtonChromeLook.labelAccessibility)
         case .listRow, .listRowPlain:
             .element(ListRow<EmptyView, EmptyView>.accessibility)
         case .banner, .bannerPlain:
@@ -199,6 +210,8 @@ struct AccessibilityCoverageTests {
             .addsNothing("A text style only sets the font of the words, which read themselves")
         case .motion:
             .addsNothing("Motion only moves what's drawn")
+        case .autoplaysWhenVisible:
+            .addsNothing("Autoplay only tells the app when its video may play; the app's player reads itself")
         case .haptic:
             .addsNothing("A haptic draws nothing")
         }
@@ -233,6 +246,8 @@ struct AccessibilityCoverageTests {
             countdown(secondsLeft: 30 * 60)
         case .countdownEnded:
             countdown(secondsLeft: -60)
+        case .countdownMinutes, .countdownDays:
+            styledCountdown(sample)
         case .timestampRelative:
             timestamp(.relative)
         case .timestampDate:
@@ -244,8 +259,8 @@ struct AccessibilityCoverageTests {
                 moment...moment.addingTimeInterval(2 * 24 * 60 * 60),
                 style: ArrivalText.style(namesDays: true, now: moment, calendar: calendar, timeZone: utc)
             ))
-        case .stockInStock, .stockLimited, .stockOutOfStock, .stockUnavailableHere:
-            .system("Its words are read as they show, and say the status its colour shows")
+        case .stockInStock, .stockLimited, .stockOutOfStock, .stockUnavailableHere, .stockComingSoon, .stockPreOrder:
+            stockReading(of: sample)
         case .matchHighlight:
             .element(MatchHighlight.accessibility(text: "Red running shoes"))
         }
@@ -282,5 +297,5 @@ struct AccessibilityCoverageTests {
             .system("A card button is read as the system reads a button: one element, by its content")
         }
     }
-    // swiftlint:enable cyclomatic_complexity
+    // swiftlint:enable cyclomatic_complexity function_body_length
 }

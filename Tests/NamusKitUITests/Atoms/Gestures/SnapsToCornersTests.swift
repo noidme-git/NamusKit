@@ -39,6 +39,26 @@ struct SnapsToCornersTests {
         #expect(Self.nearest(to: CGPoint(x: 40, y: 40), allowed: []) == nil)
     }
 
+    /// Where the drag heads is counted from the corner the view rests in, never from a frame measured during the drag,
+    /// which has moved with the finger already: counted twice, a short drag from one corner headed for the other.
+    @MainActor
+    @Test(
+        "A short drag toward the middle stays in its corner; a long one settles in the other",
+        arguments: LayoutDirection.allCases
+    )
+    func headingFromItsCorner(direction: LayoutDirection) {
+        // From the bottom right, or the bottom left where the right is leading: centre x 334, or 66. Toward the middle,
+        // 80 points ends at x 254, or 146, nearer its own corner; 200 points ends at x 134, or 266, nearer the other.
+        let towardMiddle: CGFloat = direction == .leftToRight ? -1 : 1
+        let layout = Self.layout(direction)
+        for (distance, expected) in [(80.0, ScreenCorner.bottomTrailing), (200.0, .bottomLeading)] {
+            let corner = HeldValue(ScreenCorner.bottomTrailing)
+            let drag = CGSize(width: towardMiddle * distance, height: 0)
+            CornerSnap.Rest.corner(corner.binding, allowed: .all).settle(in: layout, translation: drag, heading: drag)
+            #expect(corner.value == expected, "\(direction), \(distance) points toward the middle")
+        }
+    }
+
     /// Frames and drags are measured as the screen shows them in every layout direction (measured with a hosting
     /// view), so the left of the screen is the trailing side in right-to-left languages.
     @Test("In right-to-left languages the left of the screen is the trailing side")

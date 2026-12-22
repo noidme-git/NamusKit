@@ -249,9 +249,14 @@ struct ViewAccessibility: Equatable, Sendable {
     static let controlPart = ViewAccessibility(isHidden: true, minimumHitSide: HitArea.minimumSize)
 
     /// A `Button` drawn as a toggle by one of the kit's toggle styles: read by `label`, as a toggle, and as selected
-    /// while it's on. Its label takes taps as a ``control`` does.
-    static func toggle(isOn: Bool, label: Label = .own) -> ViewAccessibility {
-        ViewAccessibility(label: label, traits: isOn ? [.isToggle, .isSelected] : .isToggle)
+    /// while it's on; while it's mixed (`isMixed`), standing for several values some of which are on, as "Select all"
+    /// over a list, it's read with "Mixed" as its value, and not as selected. Its label takes taps as a ``control``
+    /// does.
+    static func toggle(isOn: Bool, isMixed: Bool = false, label: Label = .own) -> ViewAccessibility {
+        guard !isMixed else {
+            return ViewAccessibility(label: label, value: .kit(KitWords.mixed), traits: .isToggle)
+        }
+        return ViewAccessibility(label: label, traits: isOn ? [.isToggle, .isSelected] : .isToggle)
     }
 
     /// One element read only by `words`, its parts left out, with `traits`: a mark, a symbol or a formatted text that

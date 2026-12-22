@@ -11,7 +11,7 @@ extension AccessibilityCoverageTests {
              .searchTemplate, .searchTemplateIdle, .outcomeTemplate, .signInTemplate, .callTemplate,
              .discoveryTemplate, .conversationTemplate, .onboardingTemplate, .lockTemplate, .shareCodeTemplate,
              .mediaSendTemplate, .placePickerTemplate, .categoryBrowserTemplate, .cameraTemplate,
-             .liveStreamTemplate:
+             .liveStreamTemplate, .tabbedTemplate, .pagedFeedTemplate:
             .element(TemplateFrameLook.frame)
         case .liveProgressTemplate:
             // A Live Activity's view, not a screen: its steps read as their bar does.

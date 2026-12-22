@@ -19,6 +19,8 @@ enum ControlSample: String, CaseIterable {
     case symbolToggleDisabled
     case capacityGauge
     case ringGauge
+    case ringGaugeOutOf
+    case buttonLoading
     case codeCharacterBox
     case segmentedRing
     case segmentedRingDifferentiated
@@ -27,6 +29,7 @@ enum ControlSample: String, CaseIterable {
     case ringProgressDisabled
     case selectionMarkToggle
     case selectionMarkToggleDisabled
+    case selectionMarkToggleMixed
     case scoreGauge
     case disabledReason
 }
@@ -171,6 +174,18 @@ struct ControlSampleView: View {
                 .gaugeStyle(.ring(tone: .success))
                 .controlSize(.large)
             }
+        case .ringGaugeOutOf:
+            // An average rating out of 5: the ring shows the score, as VoiceOver reads it.
+            Gauge(value: 4.3, in: 0...5) {
+                Text(verbatim: "Average")
+            }
+            .gaugeStyle(.ring(tone: .success, reading: .outOf(5)))
+            .controlSize(.large)
+        case .buttonLoading:
+            // Waiting on the app: a spinner in the symbol's place, the words where they were.
+            Button { } label: { Label { Text(verbatim: "Use my location") } icon: { Image(systemName: "location") } }
+                .buttonStyle(.primary)
+                .buttonLoading(true)
         case .codeCharacterBox:
             HStack(spacing: theme.spacing.small) {
                 CodeCharacterBox(character: "4", alphabet: .digits)
@@ -229,6 +244,10 @@ struct ControlSampleView: View {
             Toggle(isOn: .constant(false)) { Text(verbatim: "Email me offers") }
                 .toggleStyle(.selectionMark)
                 .disabled(true)
+        case .selectionMarkToggleMixed:
+            // "Select all" over a list where only some are chosen.
+            Toggle(sources: [Binding.constant(true), .constant(false)], isOn: \.self) { Text(verbatim: "Select all") }
+                .toggleStyle(.selectionMark)
         case .scoreGauge:
             // A score is a ring gauge whose tone the app picks by its own bands: low, middling and high.
             HStack(spacing: theme.spacing.large) {

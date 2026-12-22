@@ -2,8 +2,9 @@ import SwiftUI
 
 /// One way a product varies, such as its colour, its size or its storage, with the options it comes in.
 ///
-/// The app passes in the options in its order, each with its stock, as it has it. The kit adds none and works out
-/// nothing but how to show them: as swatches where every option has one, else as chips with their names.
+/// The app passes in the options in its order, each with its stock, as it has it, and its own price where it costs
+/// something other than the product does, such as a larger storage. The kit adds none and works out nothing but how
+/// to show them: as swatches where every option has one, else as chips with their names.
 ///
 /// ```swift
 /// VariantDimension(
@@ -24,6 +25,11 @@ public struct VariantDimension: Sendable, Equatable, Identifiable {
         public var swatch: SwatchFill?
         /// Whether it can be had now, and how many are left where few are.
         public var stock: StockStatus
+        /// What it costs, where that differs from the product's price, as a larger size's may; nil where it costs
+        /// what the product costs.
+        public var price: Price?
+        /// The price it sold at before, where it's on sale; nil where it isn't. Give only a price it really sold at.
+        public var originalPrice: Price?
 
         /// Creates an option.
         ///
@@ -32,11 +38,29 @@ public struct VariantDimension: Sendable, Equatable, Identifiable {
         ///   - name: Its name, such as "Navy" or "M".
         ///   - swatch: Its colour or pattern; none by default.
         ///   - stock: Whether it can be had now; in stock by default.
-        public init(id: String, name: Text, swatch: SwatchFill? = nil, stock: StockStatus = .inStock) {
+        ///   - price: What it costs, where that differs from the product's price; none by default.
+        ///   - originalPrice: The price it sold at before, where it's on sale; none by default.
+        public init(
+            id: String,
+            name: Text,
+            swatch: SwatchFill? = nil,
+            stock: StockStatus = .inStock,
+            price: Price? = nil,
+            originalPrice: Price? = nil
+        ) {
             self.id = id
             self.name = name
             self.swatch = swatch
             self.stock = stock
+            self.price = price
+            self.originalPrice = originalPrice
+        }
+
+        /// The option's own discount to show, from ``originalPrice`` to ``price``: rounded down to a whole percent,
+        /// and nil under 1% or without both prices. See ``Price/discountFraction(from:)``.
+        public var discountFraction: Decimal? {
+            guard let price, let originalPrice else { return nil }
+            return price.discountFraction(from: originalPrice)
         }
     }
 

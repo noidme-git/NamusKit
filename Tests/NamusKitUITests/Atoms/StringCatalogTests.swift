@@ -4,13 +4,15 @@ import Testing
 
 /// The kit's own words: the String Catalog in Sources/NamusKitUI/Resources, read as source, and the strings a build
 /// compiled from it.
-struct StringCatalogTests {
+struct StringCatalogTests { // swiftlint:disable:this type_body_length - the kit's words, a list that grows with it
     /// The words the kit's views look up: English is the key, except for the words in ``keyedWords``.
     static let kitWords: Set<String> = Set(keyedWords.keys).union([
         "Close", "More than %lld", "%lld+",
         // Text, prices and counts.
         "%@ off", "%lld percent off", "Free", "%@/%@", "%@ per %@", "Original price %@", "%@ %@", "(%@)", "Time left",
         "Less than a minute", "In stock", "Only %lld left", "Out of stock", "Not available here",
+        // A stock still to come, with the day it ships.
+        "Coming soon", "Pre-order", "Ships %@",
         // A count of at least so many, shown and read.
         "%@+", "%@ or more",
         // Marks and placeholders.
@@ -171,12 +173,18 @@ struct StringCatalogTests {
         "Not available for this purchase",
         // A row of photos and videos under a heading.
         "See all",
+        // A checkbox over several values while some of them are on and some off.
+        "Mixed",
         // A camera's scan: how many things it found, which VoiceOver announces.
         "%lld found",
         // The count over the last picture shown of the photos and videos past it, in its short form.
         "+%@",
         // A card of a collection of saved things.
-        "%lld items", "Shared", "Private", "Share", "Share %@"
+        "%lld items", "Shared", "Private", "Share", "Share %@",
+        // A price label's range of prices, read before a size or colour is chosen.
+        "From %@ to %@",
+        // A ring gauge's score out of a number, such as an average rating out of 5.
+        "%@ out of %@"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
