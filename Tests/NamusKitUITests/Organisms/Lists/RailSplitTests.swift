@@ -96,6 +96,34 @@ struct RailSplitTests {
         #expect(RailSplitLook.paneFocus(for: phase, hasEmpty: hasEmpty, hasFailure: hasFailure) == focus)
     }
 
+    /// The move was spent as the chosen pane appeared, so where the app set its phase to loading from its own task
+    /// after the choice, as the documentation's `phase: aisle.phase` does, VoiceOver never moved to Loading or the
+    /// failure.
+    @Test("A choice whose pane the app starts loading after it shows moves VoiceOver to Loading, then to its failure")
+    func paneFocusAfterTheApp() {
+        var request = RailSplitPaneFocusRequest()
+        #expect(request.paneAppeared(in: .loading, hasEmpty: true, hasFailure: true) == nil, "no choice: no move")
+        request.chose()
+        #expect(request.paneAppeared(in: .loaded, hasEmpty: true, hasFailure: true) == nil, "the phase before it")
+        #expect(request.phaseChanged(to: .loading, hasEmpty: true, hasFailure: true) == .loading)
+        #expect(request.phaseChanged(to: .failed, hasEmpty: true, hasFailure: true) == .line, "where the load ends")
+        #expect(request.phaseChanged(to: .loading, hasEmpty: true, hasFailure: true) == nil, "its load ended")
+    }
+
+    @Test("A choice whose pane loads as it shows moves VoiceOver to Loading, and, where the load fails, to its line")
+    func paneFocusAsItShows() {
+        var request = RailSplitPaneFocusRequest()
+        request.chose()
+        #expect(request.paneAppeared(in: .loading, hasEmpty: true, hasFailure: true) == .loading)
+        #expect(request.phaseChanged(to: .failed, hasEmpty: true, hasFailure: true) == .line)
+        var loaded = RailSplitPaneFocusRequest()
+        loaded.chose()
+        #expect(loaded.paneAppeared(in: .loading, hasEmpty: true, hasFailure: true) == .loading)
+        #expect(loaded.phaseChanged(to: .loaded, hasEmpty: true, hasFailure: true) == nil, "the app's parts: it stays")
+        #expect(loaded.phaseChanged(to: .loading, hasEmpty: true, hasFailure: true) == nil, "a later load: no move")
+        #expect(loaded.paneAppeared(in: .loading, hasEmpty: true, hasFailure: true) == nil, "shown again: no move")
+    }
+
     @Test("Drawn with a failed pane, it writes so at warning, with the chosen one's place, once; loaded, nothing")
     func paneFailedWritten() {
         let log = ComponentLog()

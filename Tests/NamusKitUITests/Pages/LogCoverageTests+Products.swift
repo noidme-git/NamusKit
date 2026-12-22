@@ -133,19 +133,19 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Draws a ``DeliveryCheck`` for a code given as the app's text, without an estimate and with the app's, which
+    /// Draws a ``DeliveryCheck`` for a code given as the app's text, without an answer and with the app's, which
     /// shows untold, then tells the app's estimate as a check ends and taps Change, through the seams its check and its
     /// Change button call, and returns what it writes. Its field writes the check itself.
     static func driveDeliveryCheck(_ log: Log) -> [Written] {
         let estimate = DeliveryEstimate(isDeliverable: true, acceptsPaymentOnDelivery: true)
-        func check(_ estimate: DeliveryEstimate?) -> some View {
-            DeliveryCheck(postalCode: .constant(appText), estimate: estimate) { _ in }
+        func check(_ answer: DeliveryCheck.Answer?) -> some View {
+            DeliveryCheck(postalCode: .constant(appText), answer: answer) { _ in }
                 .environment(\.announcer, Announcer { _ in })
                 .frame(width: 360)
                 .log(log)
         }
         let stage = Stage(check(nil))
-        stage.show(check(estimate))
+        stage.show(check(DeliveryCheck.Answer(postalCode: appText, estimate: estimate)))
         let events = DeliveryCheckEvents(log: log)
         let quiet = Announcer { _ in }
         DeliveryCheckLook.tell(estimate, events: events, locale: Locale(identifier: "en"), announcer: quiet)

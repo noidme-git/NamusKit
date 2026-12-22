@@ -29,6 +29,12 @@ struct DeliveryCheckTests {
         code.count == 6 && code.allSatisfy(\.isNumber)
     }
 
+    /// A check of the tests' code, showing the app's answer for it: `estimate`.
+    static func check(answering estimate: DeliveryEstimate) -> DeliveryCheck {
+        let answer = DeliveryCheck.Answer(postalCode: code, estimate: estimate)
+        return DeliveryCheck(postalCode: .constant(code), answer: answer) { _ in }
+    }
+
     @Test("An outcome is written with whether it delivers and takes payment on delivery, and announced")
     func tell() {
         let log = ComponentLog()
@@ -66,13 +72,9 @@ struct DeliveryCheckTests {
         let fee = Price(amount: 40, currencyCode: "INR")
         var paid = Self.deliverable
         paid.fee = fee
-        let applied = AppliedAccessibilityReading.values(
-            in: DeliveryCheck(postalCode: .constant(Self.code), estimate: paid) { _ in }.frame(width: 360)
-        )
+        let applied = AppliedAccessibilityReading.values(in: Self.check(answering: paid).frame(width: 360))
         #expect(applied.contains(PriceFormat.amountAccessibility(fee)))
-        let free = AppliedAccessibilityReading.values(
-            in: DeliveryCheck(postalCode: .constant(Self.code), estimate: Self.deliverable) { _ in }.frame(width: 360)
-        )
+        let free = AppliedAccessibilityReading.values(in: Self.check(answering: Self.deliverable).frame(width: 360))
         #expect(!free.contains(PriceFormat.amountAccessibility(Price(amount: 0, currencyCode: "INR"))))
     }
 
@@ -111,7 +113,7 @@ struct DeliveryCheckTests {
             try ComponentDirection.expect(
                 ComponentDirection.red,
                 isLeading: true,
-                in: DeliveryCheck(postalCode: .constant(Self.code), estimate: estimate) { _ in }.frame(width: 360),
+                in: Self.check(answering: estimate).frame(width: 360),
                 family: family,
                 direction: direction
             )

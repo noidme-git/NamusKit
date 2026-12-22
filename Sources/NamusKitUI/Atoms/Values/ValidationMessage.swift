@@ -11,8 +11,11 @@ import SwiftUI
 /// ValidationMessage(Text("\(name) is taken"), reason: .unavailable)
 /// ```
 ///
-/// Words given as a string or a localized string resource are announced when the message appears; words given as a
-/// `LocalizedStringKey` or a `Text`, which the kit can't read back, have VoiceOver move to the message instead.
+/// Words the kit can read back are announced when the message appears, and again when its words or its reason change:
+/// a string, a localized string resource, and a string literal, which is a resource looked up in the app's main
+/// bundle. Words it can't read back, a `Text` or a `LocalizedStringKey` (passed as a value, or a literal that
+/// interpolates a `Text` or an `Image`), have VoiceOver move to the message instead, when it appears or its reason
+/// changes.
 public struct ValidationMessage: Sendable {
     /// The kind of problem, as the log writes it.
     public enum Reason: Sendable, Hashable, CaseIterable {
@@ -39,13 +42,15 @@ public struct ValidationMessage: Sendable {
     /// The kind of problem.
     public let reason: Reason
 
-    /// Creates a message from a localized string in the app's main bundle.
+    /// Creates a message from a localized string key in the app's main bundle, such as one passed on as a value; the
+    /// kit can't read its words back. A string literal makes a resource instead.
+    @_disfavoredOverload
     public init(_ key: LocalizedStringKey, reason: Reason = .other) {
         self.init(text: Text(key), spoken: nil, reason: reason)
     }
 
-    /// Creates a message from a localized string resource, such as one from a package's own bundle.
-    @_disfavoredOverload
+    /// Creates a message from a localized string resource, such as one from a package's own bundle, or from a string
+    /// literal, looked up in the app's main bundle.
     public init(_ resource: LocalizedStringResource, reason: Reason = .other) {
         self.init(text: Text(resource), spoken: .resource(resource), reason: reason)
     }

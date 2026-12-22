@@ -78,11 +78,87 @@ struct FormFieldTests {
 
     @Test("An error is announced as it appears or changes, never as the field shows up with it or as it goes")
     func announces() {
-        #expect(FormFieldLook.announces(from: nil, to: .format))
-        #expect(FormFieldLook.announces(from: .format, to: .missing))
-        #expect(!FormFieldLook.announces(from: .format, to: .format), "shown with it, or unchanged")
-        #expect(!FormFieldLook.announces(from: .format, to: nil))
+        let format = Self.told(ValidationMessage(String("Use letters and numbers"), reason: .format))
+        let missing = Self.told(ValidationMessage(String("Enter a user name"), reason: .missing))
+        let taken = Self.told(ValidationMessage(String("That name is taken"), reason: .format))
+        let remade = Self.told(ValidationMessage(String("Use letters and numbers"), reason: .format))
+        #expect(FormFieldLook.announces(from: nil, to: format))
+        #expect(FormFieldLook.announces(from: format, to: missing))
+        #expect(FormFieldLook.announces(from: format, to: taken), "new words for the same reason")
+        #expect(!FormFieldLook.announces(from: format, to: format), "shown with it, or unchanged")
+        #expect(!FormFieldLook.announces(from: format, to: remade), "the same message, made again")
+        #expect(!FormFieldLook.announces(from: format, to: nil))
         #expect(!FormFieldLook.announces(from: nil, to: nil))
+    }
+
+    /// What tells `message` from the last error.
+    static func told(_ message: ValidationMessage) -> FormFieldLook.Announced {
+        FormFieldLook.Announced(message)
+    }
+
+    /// SwiftUI compares two `Text`s of the same interpolated key alike one time and not the next, so an error told by
+    /// its `Text` would be heard again on an update, or not at all; the kit tells errors by the words it can read.
+    @Test("An error is told by its reason and the words the kit can read, alike each time it's made again")
+    func toldApart() {
+        let name = "asha", other = "ravi"
+        for _ in 0..<10 {
+            let string = Self.told(ValidationMessage(String("\(name) is taken")))
+            #expect(string == Self.told(ValidationMessage(String("\(name) is taken"))), "a string")
+            let resource = Self.told(ValidationMessage(LocalizedStringResource("\(name) is taken")))
+            #expect(resource == Self.told(ValidationMessage(LocalizedStringResource("\(name) is taken"))), "a resource")
+            let key = Self.told(ValidationMessage(LocalizedStringKey("\(name) is taken")))
+            #expect(key == Self.told(ValidationMessage(LocalizedStringKey("\(name) is taken"))), "a key")
+        }
+        let string = Self.told(ValidationMessage(String(name)))
+        #expect(string != Self.told(ValidationMessage(String(other))), "other words")
+        #expect(string != Self.told(ValidationMessage(String(name), reason: .unavailable)), "another reason")
+        let resource = Self.told(ValidationMessage(LocalizedStringResource("\(name) is taken")))
+        #expect(resource != Self.told(ValidationMessage(LocalizedStringResource("\(other) is taken"))), "other words")
+        let literal = Self.told(ValidationMessage("Choose a user name"))
+        #expect(literal != Self.told(ValidationMessage("Use letters and numbers only")), "a literal: by its words")
+        #expect(literal == Self.told(ValidationMessage("Choose a user name")), "the same literal, made again")
+        let unread = Self.told(ValidationMessage(Text("\(name) is taken")))
+        #expect(unread == Self.told(ValidationMessage(Text("\(other) is taken"))), "words it can't read: by the reason")
+        #expect(unread != Self.told(ValidationMessage(Text("\(name) is taken"), reason: .unavailable)))
+    }
+
+    /// A user name field with `error`, telling `heard` what it announces and writing to `log`.
+    static func userName(error: ValidationMessage?, heard: HeardAnnouncements, log: ComponentLog) -> some View {
+        FormField(Text(verbatim: "User name"), text: .constant("asha"), error: error)
+            .environment(\.announcer, Announcer { heard.announce($0) })
+            .environment(\.locale, Self.english)
+            .frame(width: 340)
+            .log(log.log)
+    }
+
+    /// The field read an error out only as its reason changed, so a new message with the last one's reason, as two of
+    /// an app's messages of the default reason are, was never heard.
+    @Test("Drawn, a new error with the last one's reason is read out; the same words made again are not")
+    func announcesNewWords() {
+        let heard = HeardAnnouncements()
+        let log = ComponentLog()
+        let stage = Stage(Self.userName(error: nil, heard: heard, log: log))
+        stage.show(Self.userName(error: ValidationMessage(String("Use letters and numbers")), heard: heard, log: log))
+        stage.show(Self.userName(error: ValidationMessage(String("That name is taken")), heard: heard, log: log))
+        #expect(heard.words == ["Use letters and numbers", "That name is taken"])
+        stage.show(Self.userName(error: ValidationMessage(String("That name is taken")), heard: heard, log: log))
+        #expect(heard.words == ["Use letters and numbers", "That name is taken"], "the same words, made again")
+        let own = log.sink.entries.filter { $0.category == FormFieldEvents.category }.map(LogCoverageTests.Written.init)
+        #expect(own == [LogCoverageTests.Written(.warning, "invalid reason=other")], "the reason, written once")
+    }
+
+    /// A message made from a string literal took the `LocalizedStringKey` init, whose words the kit can't read, so two
+    /// literal messages of the default reason were told apart by their reason alone: the second was never heard.
+    @Test("Drawn, a message made from a literal is read out by its words; the same literal made again is not")
+    func announcesLiteralWords() {
+        let heard = HeardAnnouncements()
+        let log = ComponentLog()
+        let stage = Stage(Self.userName(error: nil, heard: heard, log: log))
+        stage.show(Self.userName(error: ValidationMessage("Choose a user name"), heard: heard, log: log))
+        stage.show(Self.userName(error: ValidationMessage("Use letters and numbers only"), heard: heard, log: log))
+        #expect(heard.words == ["Choose a user name", "Use letters and numbers only"])
+        stage.show(Self.userName(error: ValidationMessage("Use letters and numbers only"), heard: heard, log: log))
+        #expect(heard.words == ["Choose a user name", "Use letters and numbers only"], "the same literal, made again")
     }
 
     @Test("An error the kit can read is spoken; one given as a Text moves VoiceOver to it instead")

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// An input a form organism draws that isn't typed in, such as a picker, a rating or a group of photos, laid out as a
 /// ``FormField`` is: its label above it, with a mark where it must be filled in, then the input, then its error, which
-/// VoiceOver hears as it appears, as a form field's is.
+/// VoiceOver hears as it appears or changes, as a form field's is.
 ///
 /// The label above is drawn only: what VoiceOver hears of the input is this view's one job, as a form field's is. The
 /// input is named by the label, `byInput`, as a picker, a rating or an amount is: the label, with "required" after it
@@ -47,8 +47,8 @@ struct LabelledInput<Input: View>: View {
                 isReadingError: $isReadingError
             )
         }
-        .onChange(of: error?.reason) { previous, reason in
-            guard let error, FormFieldLook.announces(from: previous, to: reason) else { return }
+        .onChange(of: error.map(FormFieldLook.Announced.init)) { previous, announced in
+            guard let error, FormFieldLook.announces(from: previous, to: announced) else { return }
             FormFieldLook.announce(error, locale: locale, announcer: announcer) {
                 isReadingError = true
             }

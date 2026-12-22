@@ -27,9 +27,10 @@ import SwiftUI
 ///
 /// VoiceOver reads the field as a text field, by its label, then the button by the app's title, with "In progress" as
 /// its value while the app checks, then the answer under them. An answer is told once: a refusal or failure in words
-/// the kit can read back, a string or a localized string resource, is announced; VoiceOver moves to the app's line and
-/// to a refusal given as a `LocalizedStringKey` or a `Text`. At accessibility text sizes the button goes under the
-/// field. Every part starts at the leading edge, so it mirrors in right-to-left languages. The answer's line wraps.
+/// the kit can read back, a string literal, a string or a localized string resource, is announced; VoiceOver moves to
+/// the app's line and to a refusal given as a `Text` or a `LocalizedStringKey` value. At accessibility text sizes the
+/// button goes under the field. Every part starts at the leading edge, so it mirrors in right-to-left languages. The
+/// answer's line wraps.
 ///
 /// It writes to the log under "ui.checked-field": at info a submit and a value the app accepts; at warning a value it
 /// refuses, with the message's ``ValidationMessage/Reason`` and whether its rule or its check refused it; at error a

@@ -37,37 +37,62 @@ struct ListingRowTests {
         .frame(width: 360)
     }
 
-    @Test("VoiceOver reads one button that opens the provider, offering the app's add while it can add")
+    @Test("VoiceOver reads one button that opens the provider, then the add button by the app's words")
     func reading() {
         let provider = Text(verbatim: "Sold by Corner Shop")
-        func reading(canAdd: Bool, isAdding: Bool) -> ViewAccessibility {
-            ListingRowLook.accessibility(
-                provider: provider,
-                addTitle: Self.addWords,
-                canAdd: canAdd,
-                isAdding: isAdding
-            )
-        }
-        let ready = reading(canAdd: true, isAdding: false)
-        #expect(ready.activation == ViewAccessibility.ActionValue(ListingRowLook.Action.openProvider))
-        #expect(ready.actions.map(\.name.spokenEnglish) == ["Add to cart"])
-        #expect(ready.value == nil)
-        let adding = reading(canAdd: false, isAdding: true)
-        #expect(adding.actions.isEmpty)
+        let offer = ListingRowLook.offerAccessibility(provider: provider)
+        #expect(offer.activation == ViewAccessibility.ActionValue(ListingRowLook.Action.openProvider))
+        #expect(offer.actions.isEmpty, "the add is a button of its own")
+        #expect(offer.value == nil)
+        let add = ListingRowLook.addAccessibility(addTitle: Self.addWords, isAdding: false)
+        #expect(add.label.words?.spokenEnglish == "Add to cart")
+        #expect(add.inputLabels.map(\.spokenEnglish) == ["Add to cart"])
+        #expect(add.activation == ViewAccessibility.ActionValue(ListingRowLook.Action.add))
+        #expect(add.value == nil)
+        let adding = ListingRowLook.addAccessibility(addTitle: Self.addWords, isAdding: true)
         #expect(adding.value?.spokenEnglish == "In progress")
-        let gone = reading(canAdd: false, isAdding: false)
-        #expect(gone.actions.isEmpty)
-        #expect(gone.value == nil)
-        #expect(AppliedAccessibilityReading.values(in: Self.row(provider: provider)).contains(ready))
-        #expect(AppliedAccessibilityReading.values(in: Self.row(provider: provider, isAdding: true)).contains(adding))
+        let ready = AppliedAccessibilityReading.values(in: Self.row(provider: provider))
+        #expect(ready.contains(offer))
+        #expect(ready.contains(add))
+        let busy = AppliedAccessibilityReading.values(in: Self.row(provider: provider, isAdding: true))
+        #expect(busy.contains(offer))
+        #expect(busy.contains(adding))
         let outOfStock = AppliedAccessibilityReading.values(in: Self.row(provider: provider, isAvailable: false))
-        #expect(outOfStock.contains(gone))
+        #expect(outOfStock.contains(offer))
+        #expect(!outOfStock.contains { $0.activation == add.activation }, "no add button")
     }
 
     @Test("Voice Control knows the offer by the provider's words, not its whole reading")
     func voiceControlName() {
         let applied = AppliedAccessibilityReading.values(in: Self.row(provider: Text(verbatim: "Sold by Corner Shop")))
         #expect(applied.contains { $0.inputLabels.map(\.spokenEnglish) == ["Sold by Corner Shop"] })
+    }
+
+    /// The add button was hidden from VoiceOver, its add offered only as an action on the offer, so Voice Control's
+    /// "Tap Add to cart", Full Keyboard Access and VoiceOver found no button by the words it shows.
+    @Test("Drawn, the add button is a button of its own, by the app's words, which Voice Control answers to; it adds")
+    func addButton() throws {
+        let log = ComponentLog()
+        let added = HeldValue(0)
+        let drawn = DrawnAccessibility(Self.row(onAdd: { added.value += 1 }).log(log.log))
+        try drawn.activate(named: "Add to cart")
+        #expect(added.value == 1)
+        #expect(drawn.applied.contains { $0.inputLabels.map(\.spokenEnglish) == ["Add to cart"] })
+        let own = log.sink.entries.filter { $0.category == ListingRowEvents.category }
+        #expect(own.map(Written.init) == [Written(.info, "addTapped index=2")])
+        #expect(throws: DrawnAccessibility.Missing.self, "no second add on the offer") {
+            try drawn.performAction(named: "Add to cart")
+        }
+    }
+
+    @Test("Drawn, while the app adds the offer its add button reads \"In progress\", and adds nothing more")
+    func addButtonWhileAdding() throws {
+        let added = HeldValue(0)
+        let drawn = DrawnAccessibility(Self.row(isAdding: true, onAdd: { added.value += 1 }))
+        let add = try #require(drawn.applied.first { $0.label.words?.spokenEnglish == "Add to cart" })
+        #expect(add.value?.spokenEnglish == "In progress")
+        try drawn.activate(named: "Add to cart")
+        #expect(added.value == 0)
     }
 
     @Test("It adds only while it's in stock and the app isn't adding it already")
@@ -77,7 +102,7 @@ struct ListingRowTests {
         #expect(!ListingRowLook.canAdd(isAvailable: true, isAdding: true))
     }
 
-    @Test("VoiceOver's double tap opens the provider and its action adds, each written at info by the row's index")
+    @Test("Activating the offer opens the provider and the add button adds, each written at info by the row's index")
     func drawnActions() throws {
         let log = ComponentLog()
         let opened = HeldValue(0)
@@ -85,8 +110,8 @@ struct ListingRowTests {
         let drawn = DrawnAccessibility(
             Self.row(onAdd: { added.value += 1 }, onOpenProvider: { opened.value += 1 }).log(log.log)
         )
-        try drawn.activate()
-        try drawn.performAction(named: "Add to cart")
+        try drawn.activate { $0.inputLabels.map(\.spokenEnglish) == ["Sold by Corner Shop"] }
+        try drawn.activate(named: "Add to cart")
         #expect(opened.value == 1)
         #expect(added.value == 1)
         let own = log.sink.entries.filter { $0.category == ListingRowEvents.category }
@@ -99,12 +124,10 @@ struct ListingRowTests {
         }
     }
 
-    @Test("Out of stock or adding, it offers no add, and an add asked for then runs nothing and writes nothing")
+    @Test("Out of stock it has no add button, and an add asked for while it can't add runs nothing and writes nothing")
     func noAdd() throws {
-        for row in [Self.row(isAvailable: false), Self.row(isAdding: true)] {
-            #expect(throws: DrawnAccessibility.Missing.self) {
-                try DrawnAccessibility(row).performAction(named: "Add to cart")
-            }
+        #expect(throws: DrawnAccessibility.Missing.self) {
+            try DrawnAccessibility(Self.row(isAvailable: false)).activate(named: "Add to cart")
         }
         let log = ComponentLog()
         let ran = HeldValue<[ListingRowLook.Action]>([])

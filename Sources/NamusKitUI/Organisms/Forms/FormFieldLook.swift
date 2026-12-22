@@ -123,10 +123,28 @@ enum FormFieldLook {
         isRevealed.wrappedValue.toggle()
     }
 
-    /// Whether an error with `reason` is announced, coming after `previous`: as it appears or changes, never as the
-    /// field appears with it.
-    static func announces(from previous: ValidationMessage.Reason?, to reason: ValidationMessage.Reason?) -> Bool {
-        reason != nil && previous != reason
+    /// What tells an error from the last one for its announcement: its reason, and its words where the kit can read
+    /// them, a string's or a resource's, as a string literal's are. A `LocalizedStringKey` or a `Text` can't be read
+    /// back, and SwiftUI doesn't tell two of them with the same interpolated words alike each time, so such an error is
+    /// told by its reason.
+    struct Announced: Equatable {
+        /// The words, where the kit can read them.
+        let words: SpokenTitle?
+        /// The kind of problem.
+        let reason: ValidationMessage.Reason
+
+        /// What tells `error` apart.
+        init(_ error: ValidationMessage) {
+            words = error.spoken
+            reason = error.reason
+        }
+    }
+
+    /// Whether an error told by `announced` is announced, coming after `previous`: as it appears, and as it changes,
+    /// in its reason or in words the kit can read; never as the field appears with it, nor as the same error is made
+    /// again on an update.
+    static func announces(from previous: Announced?, to announced: Announced?) -> Bool {
+        announced != nil && previous != announced
     }
 
     /// Announces `error`: speaks its words in `locale` through `announcer` where the kit can read them, or else runs
