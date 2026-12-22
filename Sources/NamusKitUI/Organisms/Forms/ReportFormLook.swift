@@ -34,6 +34,8 @@ enum ReportFormLook {
         case detailsMissing
         /// The app's send failed.
         case failed
+        /// The app cancelled its own send (``AwaitedWork/wasCancelled(_:)``): no failure, and nothing is said of it.
+        case cancelled
     }
 
     /// Whether details must be written before the form sends: the chosen reason, the one of `reasons` with the
@@ -62,7 +64,8 @@ enum ReportFormLook {
     }
 
     /// What sending does, once the details are there: sends the reason and the details through `submit`, and writes
-    /// how it went: sent, or failed. Never writes the reason or the details.
+    /// how it went: sent, or failed; a send the app cancelled writes nothing (``AwaitedWork/ending(of:failed:)``).
+    /// Never writes the reason or the details.
     @MainActor
     static func submit(
         reasonID: String,
@@ -71,23 +74,29 @@ enum ReportFormLook {
         submit: @MainActor (String, String) async throws -> Void
     ) async -> Outcome {
         events.submitting()
-        do {
-            try await submit(reasonID, details)
+        let ending = await AwaitedWork.ending(of: { try await submit(reasonID, details) }) { error in
+            events.submitFailed(error)
+        }
+        switch ending {
+        case .went:
             events.submitted()
             return .sent
-        } catch {
-            events.submitFailed(error)
+        case .failed:
             return .failed
+        case .cancelled:
+            return .cancelled
         }
     }
 
     /// Where the form goes once a send came out as `outcome`, from `phase`, where it was when the person tapped send:
-    /// sent, with the thanks announced; failed, with the failure announced, to send again; or, with details missing,
-    /// where it was, its details field saying so, which the field reads, so nothing is announced.
+    /// sent, with the thanks announced; failed, with the failure announced, to send again; cancelled by the app, back
+    /// to being filled in, announcing nothing; or, with details missing, where it was, its details field saying so,
+    /// which the field reads, so nothing is announced.
     static func step(after outcome: Outcome, from phase: ReportFormPhase) -> ReportFormStep {
         switch outcome {
         case .sent: ReportFormStep(phase: .sent, isDetailsMissing: false, announcement: sentWords)
         case .failed: ReportFormStep(phase: .failed, isDetailsMissing: false, announcement: failedWords)
+        case .cancelled: ReportFormStep(phase: .editing, isDetailsMissing: false, announcement: nil)
         case .detailsMissing: ReportFormStep(phase: phase, isDetailsMissing: true, announcement: nil)
         }
     }
@@ -163,7 +172,8 @@ enum ReportFormLook {
 }
 
 /// What a report form writes to the log, under "ui.report-form": that it showed, with how many reasons; the send
-/// tapped, sending, sent, details missing and a failure by its kind. Never the reason chosen or the details.
+/// tapped, sending, sent, details missing and a failure by its kind; and, from the kit's report sheet, how the sheet
+/// closed and how far the report got. Never the reason chosen or the details.
 struct ReportFormEvents {
     private let log: Log
 
@@ -203,5 +213,10 @@ struct ReportFormEvents {
     /// The app's send failed with `error`, written by its kind only.
     func submitFailed(_ error: any Error) {
         log.error("submitFailed error=\(error)")
+    }
+
+    /// The kit's report sheet closed, by `source`, with the report as far as `report`.
+    func closed(source: SheetCloseSource, report: ReportSheetState.Report) {
+        log.info("closed source=\(name: source) report=\(name: report)")
     }
 }

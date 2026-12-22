@@ -95,12 +95,31 @@ struct ReportFormTests {
         #expect(!ReportFormLook.canSend(reasonID: "spam", phase: .sending), "once at a time")
     }
 
+    /// A send the app cancelled, as when it gave up on its own request, was written at error and said "Couldn't send
+    /// your report".
+    @Test("A send the app cancelled goes back to the form, announcing nothing and writing no failure")
+    func cancelled() async {
+        let log = ComponentLog()
+        let outcome = await ReportFormLook.submit(
+            reasonID: "spam",
+            details: "",
+            events: ReportFormEvents(log: log.log)
+        ) { _, _ in
+            throw CancellationError()
+        }
+        #expect(outcome == .cancelled)
+        #expect(log.written == [Written(.debug, "submitting")])
+        let step = ReportFormLook.step(after: .cancelled, from: .sending)
+        #expect(step == ReportFormStep(phase: .editing, isDetailsMissing: false, announcement: nil))
+        #expect(ReportFormLook.canSend(reasonID: "spam", phase: step.phase), "it can send again")
+    }
+
     @Test("What happened is announced in the kit's words, in the app's language; a stop shows under the details")
     func announcements() {
         let heard = HeardAnnouncements()
         let announcer = Announcer { heard.announce($0) }
         let locale = Locale(identifier: "en_IN")
-        for outcome in [ReportFormLook.Outcome.sent, .failed, .detailsMissing] {
+        for outcome in [ReportFormLook.Outcome.sent, .failed, .cancelled, .detailsMissing] {
             ReportFormLook.announce(ReportFormLook.step(after: outcome, from: .editing), in: locale, through: announcer)
         }
         #expect(heard.words == ["Thanks for letting us know.", "Couldn't send your report. Try again."])

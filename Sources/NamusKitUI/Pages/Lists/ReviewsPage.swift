@@ -238,10 +238,13 @@ struct ReviewsPage: View {
             }
         }
         .navigationTitle(Text(verbatim: "Reviews"))
-        .sheet(item: $reporting) { report in
-            ReviewReportSheet { _ in
-                list.report(report.id)
-            }
+        .reportSheet(
+            item: $reporting,
+            title: ReviewReport.title,
+            question: ReviewReport.question,
+            reasons: ReviewReport.reasons
+        ) { review, _, _ in
+            list.report(review.id)
         }
         .sheet(isPresented: $isWriting) {
             Self.writing
@@ -264,10 +267,24 @@ struct ReviewsPage: View {
 }
 
 /// A review being reported, by its identifier: what a page's report sheet is for, on the reviews page and on a
-/// product's.
+/// product's, with the sheet's words.
 struct ReviewReport: Identifiable {
     /// The review's identifier.
     let id: String
+
+    /// The report sheet's title.
+    static let title = Text(verbatim: "Report review")
+
+    /// The report form's question.
+    static let question = Text(verbatim: "Why are you reporting this review?")
+
+    /// Why a review can be reported, in the page's words.
+    static let reasons = [
+        ReportForm.Reason(id: "offTopic", title: Text(verbatim: "It isn't about this product")),
+        ReportForm.Reason(id: "offensive", title: Text(verbatim: "It's rude or offensive")),
+        ReportForm.Reason(id: "spam", title: Text(verbatim: "It's an ad or spam")),
+        ReportForm.Reason(id: "personal", title: Text(verbatim: "It shares someone's personal details"))
+    ]
 }
 
 /// The bar above the reviews: the star level filtered to, to remove it, the topics they mention, to filter to one, and
@@ -304,43 +321,6 @@ private struct ReviewFilters: View {
 
     private var topics: some View {
         ChipGroup(String("Mentions"), options: list.topicOptions, selection: $list.topic, layout: .scrolling)
-    }
-}
-
-/// The form a review's Report opens: why it's being reported, sent as the kit's report form sends it, then thanks, in
-/// a sheet the person closes.
-struct ReviewReportSheet: View {
-    /// Why a review can be reported, in the shop's words.
-    static let reasons = [
-        ReportForm.Reason(id: "offTopic", title: Text(verbatim: "It isn't about this product")),
-        ReportForm.Reason(id: "offensive", title: Text(verbatim: "It's rude or offensive")),
-        ReportForm.Reason(id: "spam", title: Text(verbatim: "It's an ad or spam")),
-        ReportForm.Reason(id: "personal", title: Text(verbatim: "It shares someone's personal details"))
-    ]
-
-    private let submit: @MainActor (String) -> Void
-
-    @Environment(\.dismiss) private var dismiss
-
-    /// A report whose sending runs `submit` with the reason chosen.
-    init(submit: @escaping @MainActor (String) -> Void) {
-        self.submit = submit
-    }
-
-    var body: some View {
-        NavigationStack {
-            ReportForm(Text(verbatim: "Why are you reporting this review?"), reasons: Self.reasons) { reasonID, _ in
-                submit(reasonID)
-            }
-            .navigationTitle(Text(verbatim: "Report review"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(String("Close")) {
-                        dismiss()
-                    }
-                }
-            }
-        }
     }
 }
 

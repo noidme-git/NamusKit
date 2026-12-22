@@ -8,7 +8,9 @@ import SwiftUI
 /// before it sends, and where the chosen reason asks for details (``Reason/requiresDetails``), they must be written
 /// too: sending without them is stopped with an error under the field, which choosing another reason clears. While it sends, the form can't be changed and its button shows a spinner and waits;
 /// once sent, the form gives way to the kit's thanks, and VoiceOver announces it; if sending fails, it says so under
-/// the details and keeps what the person chose and wrote, to send again.
+/// the details and keeps what the person chose and wrote, to send again. The app's send runs to its end even where the
+/// form goes first, and a send the app cancels, by throwing `CancellationError`, isn't a failure: the form goes back
+/// to being filled in and says nothing of it.
 ///
 /// ```swift
 /// ReportForm("Why are you reporting this profile?", reasons: [
@@ -31,15 +33,15 @@ import SwiftUI
 /// ``ActionBarTokens``.
 ///
 /// It writes to the log under "ui.report-form": at notice how many reasons it shows; at info the send tapped and sent;
-/// at debug sending; at warning details missing; at error a failed send, by the error's kind. Never the reason chosen
-/// or the details. Its reasons write each choice under "ui.choice-group", its field its own under "ui.form-field", and
+/// at debug sending; at warning details missing; at error a failed send, by the error's kind; a send the app cancelled
+/// writes nothing. Never the reason chosen or the details. Its reasons write each choice under "ui.choice-group", its field its own under "ui.form-field", and
 /// its bar its own under "ui.action-bar".
 ///
 /// Don't use it to block or mute: those are actions of their own, with their own confirmation.
 ///
 /// - Made of: a ``ChoiceGroup`` of the reasons, a ``FormField`` for the details, words in text roles, and an
 ///   ``ActionBar`` with its one action; an ``IconTile`` with the thanks once sent.
-/// - Used by: ``SafetyMenu``'s report sheet, and an app's report sheets, for a person, a listing or a message.
+/// - Used by: `reportSheet(item:title:question:reasons:report:)`, and an app's own report screens.
 public struct ReportForm: View {
     /// One reason a person may report something for, such as "Fake profile" or "Spam".
     public struct Reason: Sendable, Equatable, Identifiable {
@@ -133,6 +135,8 @@ public struct ReportForm: View {
     /// Where the form is: being filled in, sending, sent or failed. While it sends, the bar's button waits.
     @State private var phase: ReportFormPhase
     @State private var isDetailsMissing = false
+    /// The app's send under way, or ended and not yet told; nil while none is.
+    @State private var sending: Task<ReportFormLook.Outcome, Never>?
 
     /// The form, or the thanks once it's sent.
     public var body: some View {
@@ -154,6 +158,9 @@ public struct ReportForm: View {
         }
         .onAppear {
             ReportFormEvents(log: log).shown(reasonCount: reasons.count)
+        }
+        .onOutcome(of: $sending) { outcome in
+            show(ReportFormLook.step(after: outcome, from: .sending))
         }
     }
 
@@ -201,8 +208,9 @@ public struct ReportForm: View {
         }
     }
 
-    /// Sends the report through the app, and shows and announces how it went; with details missing, says so without
-    /// starting to send.
+    /// Sends the report through the app, to its end whatever becomes of the form (``AwaitedWork/start(_:)``), and,
+    /// while the form is there, shows and announces how it went; with details missing, says so without starting to
+    /// send.
     private func send() {
         guard let reasonID, ReportFormLook.canSend(reasonID: reasonID, phase: phase) else { return }
         let events = ReportFormEvents(log: log)
@@ -216,14 +224,9 @@ public struct ReportForm: View {
             return
         }
         phase = .sending
-        Task { @MainActor in
-            let outcome = await ReportFormLook.submit(
-                reasonID: reasonID,
-                details: toSend,
-                events: events,
-                submit: submit
-            )
-            show(ReportFormLook.step(after: outcome, from: .sending))
+        let submit = submit
+        sending = AwaitedWork.start {
+            await ReportFormLook.submit(reasonID: reasonID, details: toSend, events: events, submit: submit)
         }
     }
 

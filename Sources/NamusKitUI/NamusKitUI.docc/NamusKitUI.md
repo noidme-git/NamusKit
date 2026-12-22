@@ -563,6 +563,8 @@ it's made of and what uses it.
 - ``PermissionPrompt``
 - ``ReportForm``
 - ``ReportForm/Reason``
+- ``SwiftUI/View/reportSheet(isPresented:title:question:reasons:report:)``
+- ``SwiftUI/View/reportSheet(item:title:question:reasons:report:)``
 - ``AddressForm``
 - ``PostalAddress/Part``
 - ``AddressFormField``

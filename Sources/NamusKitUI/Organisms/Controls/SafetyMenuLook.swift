@@ -40,7 +40,8 @@ enum SafetyMenuLook {
     }
 
     /// Sends a report through the app's `report`: written as completed where it went, and as failed by the error's
-    /// kind where it didn't, which then fails the form too, so it keeps what the person chose and wrote.
+    /// kind where it didn't, which then fails the form too, so it keeps what the person chose and wrote; a report the
+    /// app cancelled writes nothing (``AwaitedWork/wasCancelled(_:)``), and is passed on to the sheet as it came.
     @MainActor
     static func submit(
         reasonID: String,
@@ -52,28 +53,9 @@ enum SafetyMenuLook {
             try await report(reasonID, details)
             events.completed(.report)
         } catch {
-            events.failed(.report, error: error)
-            throw error
-        }
-    }
-
-    /// Sends the report from the menu's sheet as ``submit(reasonID:details:events:report:)`` does, with `state` marking
-    /// it sending while it runs, so the sheet stays open, then sent, or not sent where it failed. A failure fails the
-    /// form too, which says so while it shows; once the sheet has gone, the menu's alert says it instead.
-    @MainActor
-    static func send(
-        reasonID: String,
-        details: String,
-        state: Binding<SafetyMenuState>,
-        events: SafetyMenuEvents,
-        report: @MainActor (String, String) async throws -> Void
-    ) async throws {
-        state.wrappedValue.startSending()
-        do {
-            try await submit(reasonID: reasonID, details: details, events: events, report: report)
-            state.wrappedValue.endSending(went: true)
-        } catch {
-            state.wrappedValue.endSending(went: false)
+            if !AwaitedWork.wasCancelled(error) {
+                events.failed(.report, error: error)
+            }
             throw error
         }
     }
@@ -92,15 +74,6 @@ enum SafetyMenuLook {
             events.completed(.block)
         }
         return ending
-    }
-
-    /// The report's sheet closed with the report as `state` has it: written as cancelled where nothing went or is on
-    /// its way, such as a form left before sending, or after a send that failed; never once sent, nor while it sends,
-    /// whose outcome is written as it comes.
-    static func reportDismissed(_ state: SafetyMenuState, events: SafetyMenuEvents) {
-        if state.report == .notSent {
-            events.cancelled(.report)
-        }
     }
 
     /// What VoiceOver hears of the menu's button: "More options".
@@ -171,52 +144,15 @@ enum SafetyMenuLook {
     }
 }
 
-/// Where a safety menu's actions stand: its report's sheet and how far the report got, a block the app is running, and
-/// a failure the menu's alert says. One value, so the menu's items, its sheet, its alert and its log agree.
+/// Where a safety menu's actions stand: whether its report's sheet shows, a block the app is running, and a failed
+/// block the menu's alert says. One value, so the menu's items, its alert and its log agree.
 struct SafetyMenuState: Hashable {
-    /// How far the report in the sheet got.
-    enum Report: Hashable, Sendable {
-        /// Nothing went yet, or the last send failed.
-        case notSent
-        /// The app is sending it.
-        case sending
-        /// The app has it.
-        case sent
-    }
-
     /// Whether the report's sheet shows.
     var isReporting = false
-    /// Whether the menu's alert says an action failed.
+    /// Whether the menu's alert says a block failed.
     var hasFailed = false
-    /// How far the report got.
-    private(set) var report = Report.notSent
     /// Whether the app is blocking the person.
     private(set) var isBlocking = false
-
-    /// Whether the person may close the report's sheet: not while the report sends, so its outcome is seen.
-    var canCloseReport: Bool {
-        report != .sending
-    }
-
-    /// Opens the report's sheet, with nothing sent yet.
-    mutating func openReport() {
-        report = .notSent
-        isReporting = true
-    }
-
-    /// The report started sending.
-    mutating func startSending() {
-        report = .sending
-    }
-
-    /// The report's send ended, and whether it `went`. A failure once the sheet has gone shows the menu's alert: the
-    /// form that would say it no longer shows.
-    mutating func endSending(went: Bool) {
-        report = went ? .sent : .notSent
-        if !went && !isReporting {
-            hasFailed = true
-        }
-    }
 
     /// Starts blocking, and whether it may: not while a block runs already.
     mutating func startBlocking() -> Bool {
@@ -234,9 +170,8 @@ struct SafetyMenuState: Hashable {
     }
 }
 
-/// What a safety menu writes to the log, under "ui.safety-menu": actions chosen, a block confirmed, a block or a
-/// report cancelled, each completed or failed, by the action's name. Never the person's name, the reason or the
-/// details.
+/// What a safety menu writes to the log, under "ui.safety-menu": actions chosen, a block confirmed or cancelled, each
+/// action completed or failed, by the action's name. Never the person's name, the reason or the details.
 struct SafetyMenuEvents {
     private let log: Log
 
@@ -258,7 +193,7 @@ struct SafetyMenuEvents {
         log.info("confirmed action=\(name: action)")
     }
 
-    /// A person left `action` before it was done: a block not confirmed, or a report form closed before sending.
+    /// A person left `action` before it was done: a block not confirmed.
     func cancelled(_ action: SafetyMenuLook.Action) {
         log.info("cancelled action=\(name: action)")
     }
