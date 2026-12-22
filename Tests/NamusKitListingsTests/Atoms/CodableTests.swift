@@ -29,7 +29,7 @@ struct CodableTests {
             Samples.frameSize: .number(56),
             .sample("colour"): .text("Racing green"),
             .sample("deposit"): .money(50, currencyCode: "EUR"),
-            .sample("gears"): .choice(["shimano-105", "eleven-speed"]),
+            .sample("gears"): .choice(["ten-speed", "eleven-speed"]),
             .sample("has-lights"): .flag(true),
             .sample("free-from"): .date(DateComponents(year: 2027, month: 2, day: 1))
         ]
@@ -69,8 +69,8 @@ struct CodableTests {
                 title: "Gears",
                 kind: .choice(.init(
                     options: .listed([
-                        .init(id: "shimano-105", title: "Shimano 105", searchTerms: ["105"], group: .init(
-                            title: "Shimano",
+                        .init(id: "ten-speed", title: "Ten speed", searchTerms: ["10"], group: .init(
+                            title: "Speeds",
                             indexTitle: "S"
                         )),
                         .init(id: "eleven-speed", title: "Eleven speed", condition: .not(.isOn(.sample("has-lights"))))
@@ -200,7 +200,7 @@ struct CodableTests {
                     categoryID: Samples.bicycles,
                     constraints: [
                         Samples.frameSize: .between(.init(lower: 52, upper: 56)),
-                        .sample("gears"): .anyOf(["shimano-105"]),
+                        .sample("gears"): .anyOf(["ten-speed"]),
                         .sample("has-lights"): .isOn
                     ],
                     price: .init(upper: 600),
