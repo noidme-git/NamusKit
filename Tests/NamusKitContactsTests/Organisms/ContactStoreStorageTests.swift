@@ -163,11 +163,11 @@ struct ContactStoreStorageTests {
         let message = try await bob.store.makeRequest(to: ada.publicIdentity)
         _ = try await ada.store.receive(message.data)
         try await ada.store.declineRequest(from: bob.id)
-        #expect(try StoredContacts.decode(try #require(ada.files["contacts"])).handled.count == 1)
+        #expect(try StoredContacts.decode(try #require(ada.files["contacts"])).handledRequests.count == 1)
 
         clock.advance(by: 3_600)
         try await ada.store.block(Identity().fingerprint) // Any change saves the pruned state.
-        #expect(try StoredContacts.decode(try #require(ada.files["contacts"])).handled.isEmpty)
+        #expect(try StoredContacts.decode(try #require(ada.files["contacts"])).handledRequests.isEmpty)
         #expect(try await ada.store.receive(message.data).ignoredReason == .expired)
     }
 }

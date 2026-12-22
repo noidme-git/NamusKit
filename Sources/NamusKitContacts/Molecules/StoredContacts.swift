@@ -58,8 +58,14 @@ enum StoredContacts {
                 .sorted { ($0.dateAdded, $0.id) < ($1.dateAdded, $1.id) }
                 .map { StoredContact($0, profileDate: state.profileDates[$0.id]) }
             requests = state.requests.map(StoredRequest.init)
-            handled = state.handled
-                .map { StoredMessage(key: $0.key, forgetDate: $0.value) }
+            let handledRequests = state.handledRequests.map { person, request in
+                StoredMessage(
+                    key: ContactStoreState.MessageKey(person: person, kind: .request, requestID: request.requestID),
+                    forgetDate: request.forgetDate
+                )
+            }
+            let handledAcceptances = state.handledAcceptances.map { StoredMessage(key: $0.key, forgetDate: $0.value) }
+            handled = (handledRequests + handledAcceptances)
                 .sorted { ($0.forgetDate, $0.requestID.uuidString) < ($1.forgetDate, $1.requestID.uuidString) }
             sent = state.sent
                 .map { StoredSentRequest(key: $0.key, request: $0.value) }
@@ -80,7 +86,15 @@ enum StoredContacts {
             state.requests = requests.compactMap(\.request).filter { requestIDs.insert($0.id).inserted }
             for record in handled {
                 guard let key = record.key else { continue }
-                state.handled[key] = record.forgetDate
+                switch key.kind {
+                case .request:
+                    // The newest of each person's, should a file hold more than one.
+                    let newest = state.handledRequests[key.person]
+                    if let newest, newest.forgetDate > record.forgetDate { continue }
+                    state.handledRequests[key.person] = .init(requestID: key.requestID, forgetDate: record.forgetDate)
+                case .acceptance:
+                    state.handledAcceptances[key] = record.forgetDate
+                }
             }
             for record in sent {
                 guard let person = try? Fingerprint(rawRepresentation: record.recipient) else { continue }

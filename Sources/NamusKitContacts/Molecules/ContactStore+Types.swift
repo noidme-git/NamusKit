@@ -89,8 +89,8 @@ extension ContactStore {
 
     /// Why a received message changed nothing that waits for your answer.
     public enum IgnoreReason: Sendable, Hashable {
-        /// It's a copy of a message already handled, a request older than the one its sender has waiting, a copy a
-        /// contact sent before their newest message, an acceptance from someone who's a contact already, or an
+        /// It's a copy of a message already handled, a request dated before the newest one handled from its sender, a
+        /// copy a contact sent before their newest message, an acceptance from someone who's a contact already, or an
         /// acceptance of a request that was answered before.
         case duplicate
 
