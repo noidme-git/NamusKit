@@ -5,11 +5,11 @@ import Testing
 
 /// A subject's photo inside the row's one button: a failed load shows its placeholder, and the row offers Try Again
 /// among its actions, as every control with a photo in it does; the avatar's own photo never decides it.
+///
+/// Each test waits only for a bounded number of yields, as the other rows' photo tests do, so it needs no time limit
+/// of its own: one of a minute was spent waiting for the main actor alone in a full run of the kit's tests.
 extension ThreadRowTests {
-    @Test(
-        "A subject photo that fails shows its placeholder, and the row offers Try Again, which loads it again",
-        .timeLimit(.minutes(1))
-    )
+    @Test("A subject photo that fails shows its placeholder, and the row offers Try Again, which loads it again")
     func subjectTryAgain() async throws {
         let log = ComponentLog()
         let loader = FakeImageLoader(.failure)
@@ -40,10 +40,7 @@ extension ThreadRowTests {
         #expect(opened == 0)
     }
 
-    @Test(
-        "Only the subject photo's own load decides Try Again, never the avatar's photo on its corner",
-        .timeLimit(.minutes(1))
-    )
+    @Test("Only the subject photo's own load decides Try Again, never the avatar's photo on its corner")
     func avatarFailsAlone() async throws {
         let face = ImageReference(id: "face-1")
         var thread = Self.about(.init(Text(verbatim: "Road bike"), image: Self.bike))
