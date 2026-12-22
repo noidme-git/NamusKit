@@ -170,6 +170,28 @@ extension CartRowTests {
         try ComponentDirection.expectDraws(lines, width: 400, height: 460, family: family, direction: direction)
     }
 
+    /// At the largest text size an order's line puts its words under the photo, against the row's leading edge, where
+    /// the first letter of the kit's "Quantity" in Hindi drew a point and a half past the row: only an order's row's
+    /// test met it, as a known issue of its own.
+    @Test(
+        "A line of an order with how many, in each script and its digits, shows inside a narrow phone at every size",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func orderedQuantityScripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        let price = Price(amount: 499, currencyCode: "INR")
+        let titled = CartLine(id: "s", title: Text(verbatim: sample.title), price: price)
+        let bare = CartLine(id: "e", title: Text(verbatim: "Cotton shirt"), price: nil)
+        for (line, name) in [(titled, "titled, priced"), (bare, "English title, no price")] {
+            try ComponentScripts.expectInside(
+                CartRow(line, quantity: 3),
+                textSize: textSize,
+                locale: sample.nativeDigits,
+                width: ComponentScripts.narrowWidth,
+                name
+            )
+        }
+    }
+
     @Test("Lines of an order fit a narrow phone at the largest text size", arguments: ScriptRenderingTests.textSizes)
     func orderedLargest(textSize: DynamicTypeSize) throws {
         let lines = VStack(spacing: 8) {

@@ -254,22 +254,15 @@ struct OrderRowTests {
             OrderSummary.Line(Self.line("s", sample.title), quantity: 3),
             OrderSummary.Line(Self.line("t", "T"))
         ]
-        try withKnownIssue("""
-            CartRow's quantity line, in a line of an order, draws outside a narrow phone in Hindi at the largest text \
-            size: a CartRow alone does, with an English title and no price, so it's the kit's Quantity and its number
-            """) {
-            try ComponentScripts.expectInside(
-                OrderRow(
-                    OrderSummary(id: "o", status: Text(verbatim: sample.label), date: Self.placed, lines: lines),
-                    shownLines: 1
-                ) {},
-                textSize: textSize,
-                locale: sample.nativeDigits,
-                width: ComponentScripts.narrowWidth
-            )
-        } when: {
-            sample.language == "hi" && textSize == .accessibility5
-        }
+        try ComponentScripts.expectInside(
+            OrderRow(
+                OrderSummary(id: "o", status: Text(verbatim: sample.label), date: Self.placed, lines: lines),
+                shownLines: 1
+            ) {},
+            textSize: textSize,
+            locale: sample.nativeDigits,
+            width: ComponentScripts.narrowWidth
+        )
     }
 
     @Test(

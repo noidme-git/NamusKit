@@ -199,7 +199,8 @@ public struct CartRow: View {
     }
 
     /// A line of an order, its photo and its words alone, with room above and below for the marks some scripts draw
-    /// past their lines, as it has no card's padding; a line in the cart or saved, on its card.
+    /// past their lines, as it has no card's padding, and at their sides too where the words go under the photo, at
+    /// accessibility text sizes, and meet the row's edges; a line in the cart or saved, on its card.
     @ViewBuilder
     private func form(metrics: CartRowMetrics, events: CartRowEvents) -> some View {
         if case .ordered(let quantity) = placement {
@@ -212,6 +213,7 @@ public struct CartRow: View {
                     quantity: quantity,
                     addOns: CartRowLook.attached(line.addOns)
                 )
+                .textMarkRoom(theme.stacksContent ? .horizontal : [])
             }
             .textMarkRoom(.vertical)
             .frame(maxWidth: .infinity, alignment: .leading)
