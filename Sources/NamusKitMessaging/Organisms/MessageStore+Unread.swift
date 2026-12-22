@@ -40,19 +40,21 @@ extension MessageStore {
         return Int(count ?? 0)
     }
 
-    /// Marks every incoming message in a conversation as read, up to and including `message` in history order.
+    /// Marks every incoming message in a conversation as read, up to and including one in history order.
     ///
-    /// - Parameters:
-    ///   - conversationID: The conversation.
-    ///   - message: The last message read, such as the latest one on screen.
+    /// - Parameter message: The key of the last message read, such as the latest one on screen, in the conversation
+    ///   to mark.
     /// - Returns: The messages this marked read, oldest first: those that weren't already, for read receipts.
-    /// - Throws: ``MessagingError/messageNotFound`` when `message` isn't in the conversation.
+    /// - Throws: ``MessagingError/messageNotFound`` when the store holds no such message.
     @discardableResult
-    public func markRead(in conversationID: Conversation.ID, through message: Message.ID) throws -> [Message] {
+    public func markRead(through message: Message.Key) throws -> [Message] {
+        let conversationID = message.conversationID
         let marked = try log.recordingFailure(to: "mark as read the messages of", conversationID) {
-            try markRows(in: conversationID, through: message)
+            try markRows(through: message)
         }
-        log.debug("Marked \(marked.count) messages of \(redacted: conversationID) read, through \(redacted: message)")
+        log.debug("""
+            Marked \(marked.count) messages of \(redacted: conversationID) read, through \(redacted: message.id)
+            """)
         if !marked.isEmpty {
             publish([.messagesSaved(marked, in: conversationID)])
         }
@@ -62,7 +64,8 @@ extension MessageStore {
     /// Marks the incoming messages read through `message`, in one transaction.
     ///
     /// - Returns: The messages this marked read, oldest first.
-    private func markRows(in conversationID: Conversation.ID, through message: Message.ID) throws -> [Message] {
+    private func markRows(through message: Message.Key) throws -> [Message] {
+        let conversationID = message.conversationID
         let position = try position(of: message, in: conversationID)
         let unreadCondition = """
             conversation_id = ? AND is_outgoing = 0 AND is_read = 0

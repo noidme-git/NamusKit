@@ -7,17 +7,17 @@ extension MessageStore {
     /// ```swift
     /// var page = try await store.loadMessages(in: id, limit: 50)
     /// // Scrolled to the top:
-    /// page = try await store.loadMessages(in: id, before: page.first?.id, limit: 50) + page
+    /// page = try await store.loadMessages(in: id, before: page.first?.key, limit: 50) + page
     /// ```
     ///
     /// - Parameters:
     ///   - conversationID: The conversation.
-    ///   - message: The message the page ends just before, or nil, the default, for the latest messages.
+    ///   - message: The key of the message the page ends just before, or nil, the default, for the latest messages.
     ///   - limit: The most messages to return.
     /// - Throws: ``MessagingError/messageNotFound`` when `message` isn't in the conversation.
     public func loadMessages(
         in conversationID: Conversation.ID,
-        before message: Message.ID? = nil,
+        before message: Message.Key? = nil,
         limit: Int
     ) throws -> [Message] {
         let page = try log.recordingFailure(to: "load a page of", conversationID) {
@@ -32,7 +32,7 @@ extension MessageStore {
 
     private func queryMessages(
         in conversationID: Conversation.ID,
-        before message: Message.ID?,
+        before message: Message.Key?,
         limit: Int
     ) throws -> [Message] {
         guard limit > 0 else { return [] }
@@ -65,12 +65,12 @@ extension MessageStore {
     ///
     /// - Parameters:
     ///   - conversationID: The conversation.
-    ///   - message: The message the page starts just after.
+    ///   - message: The key of the message the page starts just after.
     ///   - limit: The most messages to return.
     /// - Throws: ``MessagingError/messageNotFound`` when `message` isn't in the conversation.
     public func loadMessages(
         in conversationID: Conversation.ID,
-        after message: Message.ID,
+        after message: Message.Key,
         limit: Int
     ) throws -> [Message] {
         let page = try log.recordingFailure(to: "load a page of", conversationID) {
@@ -82,7 +82,7 @@ extension MessageStore {
 
     private func queryMessages(
         in conversationID: Conversation.ID,
-        after message: Message.ID,
+        after message: Message.Key,
         limit: Int
     ) throws -> [Message] {
         guard limit > 0 else { return [] }

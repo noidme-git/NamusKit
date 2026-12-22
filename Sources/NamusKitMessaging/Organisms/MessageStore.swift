@@ -22,8 +22,9 @@ import NamusKitSync
 /// ```
 ///
 /// A message is kept by its conversation, its author and its ID, since its author picks the ID: someone else using
-/// the same ID never replaces it. Where a method takes only an ID and more than one message has it, which only a
-/// misbehaving sender causes, it means this device's own message, or else the one stored first.
+/// the same ID never replaces it. So a method names one message by its ``Message/Key``, which holds all three.
+/// Only ``loadMessages(_:in:)`` takes bare IDs, as a reply names the message it quotes: of messages with one ID in the
+/// conversation, which only a misbehaving sender causes, it gives this device's own, or else the one stored first.
 ///
 /// History is ordered by each message's ``Message/sentDate``, and messages sent at the same moment by the order they
 /// were added. Pages come oldest first. A ``Messenger`` adds what it sends and receives; an app can also save and
@@ -163,31 +164,34 @@ public actor MessageStore {
         publish([.messagesSaved([message], in: message.conversationID)])
     }
 
-    /// The message with `id`, or nil when the store holds none.
-    ///
-    /// When more than one author used `id`, it's this device's own message, or else the one stored first.
-    public func loadMessage(_ id: Message.ID) throws -> Message? {
-        let message = try log.recordingFailure(to: "load message", id) {
-            try loadMessage(id, in: nil, by: nil)
+    /// The message with `key`, or nil when the store holds none.
+    public func loadMessage(_ key: Message.Key) throws -> Message? {
+        let message = try log.recordingFailure(to: "load message", key.id) {
+            try loadMessage(key.id, in: key.conversationID, by: key.author)
         }
-        log.debug("Loaded message \(redacted: id): found \(message != nil)")
+        log.debug("Loaded message \(redacted: key.id): found \(message != nil)")
         return message
     }
 
-    /// The messages with these IDs that the store holds, in history order, as for the results of a search.
-    public func loadMessages(_ ids: some Sequence<Message.ID>) throws -> [Message] {
+    /// The messages with these IDs in one conversation, in history order, as for the messages its messages reply to:
+    /// never one in another conversation. Of messages with one ID from different authors, it's this device's own, or
+    /// else the one stored first.
+    public func loadMessages(_ ids: some Sequence<Message.ID>, in conversationID: Conversation.ID) throws -> [Message] {
         let wanted = Set(ids)
         var found: [(sequence: Int64, message: Message)] = []
-        try log.recordingFailure(to: "load messages") {
+        try log.recordingFailure(to: "load messages of", conversationID) {
             for id in wanted {
                 let rows = try database.query(
-                    "SELECT \(Rows.messageColumns), seq FROM messages WHERE id = ?",
-                    [.text(id.rawValue)]
+                    """
+                    SELECT \(Rows.messageColumns), seq FROM messages WHERE conversation_id = ? AND id = ?
+                    ORDER BY is_outgoing DESC, seq LIMIT 1
+                    """,
+                    [.text(conversationID.description), .text(id.rawValue)]
                 ) { (sequence: $0.integer(Int32(Rows.messageColumnCount)), message: try Rows.message($0)) }
                 found += rows
             }
         }
-        log.debug("Loaded \(found.count) messages for \(wanted.count) identifiers")
+        log.debug("Loaded \(found.count) messages of \(redacted: conversationID) for \(wanted.count) identifiers")
         return found.sorted { lhs, rhs in
             lhs.message.sentDate != rhs.message.sentDate
                 ? lhs.message.sentDate < rhs.message.sentDate
@@ -195,21 +199,20 @@ public actor MessageStore {
         }.map(\.message)
     }
 
-    /// Removes a message from this device, the one ``loadMessage(_:)`` returns. Does nothing when the store holds
-    /// none with `id`.
+    /// Removes the message with `key` from this device. Does nothing when the store holds none.
     ///
     /// The message stays out: a copy that arrives again isn't added back. The outbox is left alone, so a message sent
     /// from here that hasn't reached everyone still goes; ``Messenger/removeMessage(_:)`` takes it out too. To
     /// delete a message for everyone, use ``Messenger/delete(_:)``.
-    public func removeMessage(_ id: Message.ID) throws {
-        guard let message = try loadMessage(id) else {
-            log.debug("Held no message \(redacted: id): nothing removed")
+    public func removeMessage(_ key: Message.Key) throws {
+        guard let message = try loadMessage(key) else {
+            log.debug("Held no message \(redacted: key.id): nothing removed")
             return
         }
-        try log.recordingFailure(to: "remove message", id) {
+        try log.recordingFailure(to: "remove message", key.id) {
             try removeMessage(message)
         }
-        log.info("Removed message \(redacted: id) from \(redacted: message.conversationID)")
+        log.info("Removed message \(redacted: key.id) from \(redacted: key.conversationID)")
     }
 
     // MARK: Internals
@@ -230,18 +233,18 @@ public actor MessageStore {
         )
     }
 
-    /// Where `message` is in its conversation's history: this device's own message with its ID, or else the one
-    /// stored first.
+    /// Where the message with `key` is in its conversation's history.
+    ///
+    /// - Throws: ``MessagingError/messageNotFound`` when the store holds no such message, or it isn't in
+    ///   `conversationID`.
     func position(
-        of message: Message.ID,
+        of key: Message.Key,
         in conversationID: Conversation.ID
     ) throws -> (sentMilliseconds: Int64, sequence: Int64) {
+        guard key.conversationID == conversationID else { throw MessagingError.messageNotFound }
         let rows = try database.query(
-            """
-            SELECT sent_ms, seq FROM messages WHERE id = ? AND conversation_id = ?
-            ORDER BY is_outgoing DESC, seq LIMIT 1
-            """,
-            [.text(message.rawValue), .text(conversationID.description)]
+            "SELECT sent_ms, seq FROM messages WHERE conversation_id = ? AND author = ? AND id = ?",
+            [.text(conversationID.description), .blob(key.author.rawRepresentation), .text(key.id.rawValue)]
         ) { ($0.integer(0), $0.integer(1)) }
         guard let position = rows.first else { throw MessagingError.messageNotFound }
         return position

@@ -58,21 +58,22 @@ extension Messenger {
         return message
     }
 
-    /// Sends a message again to the recipients it failed to reach who are still in its conversation.
+    /// Sends the message with `key` again to the recipients it failed to reach who are still in its conversation.
     ///
     /// - Throws: ``MessagingError/messageNotFound`` when the store holds no such message,
     ///   ``MessagingError/notEditable`` when it isn't one this device sent, or it was deleted, and
     ///   ``MessagingError/notAMember`` when it's in a group this device left.
-    public func resend(_ id: Message.ID) async throws {
+    public func resend(_ key: Message.Key) async throws {
+        let id = key.id
         let failedCount = try await log.recordingFailure(to: "send again", id) {
-            let message = try await requireOwnMessage(id)
+            let message = try await requireOwnMessage(key)
             let failed = try await requireRecipients(in: message.conversationID).filter { recipient in
                 if case .failed = message.deliveryStates[recipient.fingerprint] { return true }
                 return false
             }
             guard !failed.isEmpty else { return 0 }
             let items = try sealedItems(for: Event(message: message), to: failed, priority: .high)
-            try await store.update(id, by: identity.fingerprint) { message in
+            try await store.update(key) { message in
                 for recipient in failed {
                     message.deliveryStates[recipient.fingerprint] = .queued
                 }
@@ -90,23 +91,24 @@ extension Messenger {
         }
     }
 
-    /// Changes the text of a message this device sent, here and for everyone.
+    /// Changes the text of the message with `key`, which this device sent, here and for everyone.
     ///
     /// - Returns: The message as stored.
     /// - Throws: ``MessagingError/emptyMessage`` for text with nothing to show, ``MessagingError/messageNotFound``
     ///   when the store holds no such message, ``MessagingError/notEditable`` when it isn't one this device sent, or
     ///   it was deleted, and ``MessagingError/notAMember`` when it's in a group this device left.
     @discardableResult
-    public func edit(_ id: Message.ID, text: String) async throws -> Message {
+    public func edit(_ key: Message.Key, text: String) async throws -> Message {
+        let id = key.id
         let edited = try await log.recordingFailure(to: "edit", id) {
             guard !text.allSatisfy(\.isWhitespace) else { throw MessagingError.emptyMessage }
-            let message = try await requireOwnMessage(id)
+            let message = try await requireOwnMessage(key)
             let recipients = try await requireRecipients(in: message.conversationID)
             let date = now()
             let event = Event(in: message.conversationID, date: date, content: .edit(id, text: text))
             let items = try sealedItems(for: event, to: recipients, priority: .normal)
             // Checked again as it's written: a deletion may have come while this waited.
-            let edited = try await updateOwnMessage(id) { message in
+            let edited = try await updateOwnMessage(key) { message in
                 message.body.text = text
                 message.editDate = date
             }
@@ -119,7 +121,8 @@ extension Messenger {
         return edited
     }
 
-    /// Deletes a message this device sent, for everyone: its body and reactions go, and it stays as a placeholder.
+    /// Deletes the message with `key`, which this device sent, for everyone: its body and reactions go, and it stays
+    /// as a placeholder.
     ///
     /// The deletion goes to everyone in the conversation now, since one the store shows as not yet reached may have
     /// the message already; one who never gets the message drops it. Copies of the message still waiting in the
@@ -131,13 +134,14 @@ extension Messenger {
     ///   ``MessagingError/notAMember`` when it's in a group this device left. To remove a message from this device
     ///   alone, use ``removeMessage(_:)``.
     @discardableResult
-    public func delete(_ id: Message.ID) async throws -> Message {
+    public func delete(_ key: Message.Key) async throws -> Message {
+        let id = key.id
         let deleted = try await log.recordingFailure(to: "delete for everyone", id) {
-            let message = try await requireOwnMessage(id)
+            let message = try await requireOwnMessage(key)
             let recipients = try await requireRecipients(in: message.conversationID)
             let event = Event(in: message.conversationID, date: now(), content: .deletion(id))
             let items = try sealedItems(for: event, to: recipients, priority: .normal)
-            let deleted = try await updateOwnMessage(id) { message in
+            let deleted = try await updateOwnMessage(key) { message in
                 message.markDeleted()
             }
             // By the message's own record of whom it went to: someone taken out since has a copy waiting too.
@@ -154,26 +158,27 @@ extension Messenger {
     /// Reacts to a message, replacing this device's reaction to it, or takes the reaction back.
     ///
     /// - Parameters:
-    ///   - id: The message.
+    ///   - key: The message's key.
     ///   - emoji: The reaction, 1 to 64 bytes of UTF-8, or nil to take it back.
     /// - Returns: The message as stored.
     /// - Throws: ``MessagingError/invalidReaction`` for an empty or overlong reaction,
     ///   ``MessagingError/messageNotFound`` when the store holds no such message, ``MessagingError/notEditable``
     ///   when it was deleted, and ``MessagingError/notAMember`` when it's in a group this device left.
     @discardableResult
-    public func react(to id: Message.ID, with emoji: String?) async throws -> Message {
+    public func react(to key: Message.Key, with emoji: String?) async throws -> Message {
+        let id = key.id
         let reacted = try await log.recordingFailure(to: "react to", id) {
             if let emoji, emoji.isEmpty || emoji.utf8.count > Event.maximumEmojiByteCount {
                 throw MessagingError.invalidReaction
             }
-            guard let message = try await store.loadMessage(id) else { throw MessagingError.messageNotFound }
+            guard let message = try await store.loadMessage(key) else { throw MessagingError.messageNotFound }
             guard !message.isDeleted else { throw MessagingError.notEditable }
             let recipients = try await requireRecipients(in: message.conversationID)
             let date = now()
             let event = Event(in: message.conversationID, date: date, content: .reaction(id, emoji: emoji))
             let items = try sealedItems(for: event, to: recipients, priority: .normal)
             let author = identity.fingerprint
-            let reacted = try await store.update(id, in: message.conversationID, by: message.author) { message in
+            let reacted = try await store.update(key) { message in
                 // Checked again as it's written: a deletion may have come while this waited.
                 guard !message.isDeleted else { throw MessagingError.notEditable }
                 return message.setReaction(emoji, by: author, at: date)
@@ -187,17 +192,19 @@ extension Messenger {
         return reacted
     }
 
-    /// Marks a conversation read up to and including a message, and, as the ``ReceiptPolicy`` allows, tells each
+    /// Marks a message's conversation read up to and including it, and, as the ``ReceiptPolicy`` allows, tells each
     /// author still in the conversation which of their messages were read.
     ///
     /// A request tells nobody: its read receipts go when the person accepts it, with ``acceptRequest(_:)``. Nor does
     /// a group this device left.
     ///
+    /// - Parameter message: The key of the last message read, such as the latest one on screen.
     /// - Returns: The messages this marked read, oldest first.
-    /// - Throws: ``MessagingError/messageNotFound`` when the message isn't in the conversation.
+    /// - Throws: ``MessagingError/messageNotFound`` when the store holds no such message.
     @discardableResult
-    public func markRead(in conversationID: Conversation.ID, through message: Message.ID) async throws -> [Message] {
-        let read = try await store.markRead(in: conversationID, through: message)
+    public func markRead(through message: Message.Key) async throws -> [Message] {
+        let conversationID = message.conversationID
+        let read = try await store.markRead(through: message)
         log.info("Marked \(read.count) messages of \(redacted: conversationID) read")
         guard !read.isEmpty else { return read }
         guard receiptPolicy.sendsReadReceipts else {
@@ -320,23 +327,23 @@ extension Messenger {
         }
     }
 
-    /// The message with `id`, which this device sent and didn't delete.
-    func requireOwnMessage(_ id: Message.ID) async throws -> Message {
-        guard let message = try await store.loadMessage(id) else { throw MessagingError.messageNotFound }
+    /// The message with `key`, which this device sent and didn't delete.
+    func requireOwnMessage(_ key: Message.Key) async throws -> Message {
+        guard let message = try await store.loadMessage(key) else { throw MessagingError.messageNotFound }
         guard message.isOwnAndNotDeleted(by: identity.fingerprint) else { throw MessagingError.notEditable }
         return message
     }
 
-    /// Changes the message with `id` this device sent with `change`, checking as it's written that it's still one
+    /// Changes the message with `key` this device sent with `change`, checking as it's written that it's still one
     /// this device sent and didn't delete.
     ///
     /// - Returns: The message as saved.
     private func updateOwnMessage(
-        _ id: Message.ID,
+        _ key: Message.Key,
         _ change: @escaping @Sendable (inout Message) -> Void
     ) async throws -> Message {
         let author = identity.fingerprint
-        let updated = try await store.update(id, by: author) { message in
+        let updated = try await store.update(key) { message in
             guard message.isOwnAndNotDeleted(by: author) else { throw MessagingError.notEditable }
             change(&message)
             return true

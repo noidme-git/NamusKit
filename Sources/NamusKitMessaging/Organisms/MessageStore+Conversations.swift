@@ -132,10 +132,10 @@ extension MessageStore {
     public func removeConversation(_ id: Conversation.ID) throws {
         let removed = try log.recordingFailure(to: "remove conversation", id) {
             try database.transaction {
-                let ids = try remember(removalsWhere: "conversation_id = ?", [.text(id.description)])
+                let keys = try remember(removalsWhere: "conversation_id = ?", [.text(id.description)])
                 try database.run("DELETE FROM messages WHERE conversation_id = ?", [.text(id.description)])
                 try database.run("DELETE FROM conversations WHERE id = ?", [.text(id.description)])
-                return (ids.map(\.id), database.changeCount > 0)
+                return (keys, database.changeCount > 0)
             }
         }
         if removed.1 {

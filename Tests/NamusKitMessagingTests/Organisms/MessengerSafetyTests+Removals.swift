@@ -6,6 +6,12 @@ import Testing
 // MARK: Removed messages
 
 extension MessengerSafetyTests {
+    /// The key of `event`, a message to Bob alone from `sender`, or from Alice.
+    private func key(of event: Event, from sender: Identity? = nil) -> Message.Key {
+        let author = (sender ?? alice).fingerprint
+        return Message.ID(event.id).key(in: .direct(author), by: author)
+    }
+
     @Test func aMessageThatArrivesAgainAfterItsConversationWasRemovedStaysOut() async throws {
         let bob = try await makeBob()
         var sent = bob.sent.makeAsyncIterator()
@@ -28,7 +34,7 @@ extension MessengerSafetyTests {
         let bob = try await makeBob()
         let event = Event.message("Delete me here", date: at(10))
         try await bob.messenger.receive(sealed(event, to: bob))
-        try await bob.messenger.removeMessage(Message.ID(event.id))
+        try await bob.messenger.removeMessage(key(of: event))
         let fresh = Messenger(identity: bob.identity, store: bob.store, outbox: bob.outbox, now: now.closure)
 
         #expect(try await fresh.receive(sealed(event, to: bob)) == .duplicate)
@@ -56,13 +62,13 @@ extension MessengerSafetyTests {
         let bob = try await makeBob()
         let event = Event.message("Gone", date: at(10))
         try await bob.messenger.receive(sealed(event, to: bob))
-        try await bob.messenger.removeMessage(Message.ID(event.id))
+        try await bob.messenger.removeMessage(key(of: event))
         now.advance(by: MessageStore.removalMemory + 1)
 
         // Another removal makes the store forget the old one.
         let other = Event.message("Also gone", date: now.now)
         try await bob.messenger.receive(sealed(other, to: bob))
-        try await bob.messenger.removeMessage(Message.ID(other.id))
+        try await bob.messenger.removeMessage(key(of: other))
 
         #expect(try await bob.store.rememberedRemovalCount() == 1)
     }
@@ -71,11 +77,11 @@ extension MessengerSafetyTests {
         let bob = try await makeBob()
         let event = Event.message("Delete me here", date: at(10))
         try await bob.messenger.receive(sealed(event, to: bob))
-        try await bob.messenger.removeMessage(Message.ID(event.id))
+        try await bob.messenger.removeMessage(key(of: event))
         now.advance(by: MessageStore.removalMemory + 1)
         let other = Event.message("Also gone", date: now.now)
         try await bob.messenger.receive(sealed(other, to: bob))
-        try await bob.messenger.removeMessage(Message.ID(other.id))
+        try await bob.messenger.removeMessage(key(of: other))
         let fresh = Messenger(identity: bob.identity, store: bob.store, outbox: bob.outbox, now: now.closure)
 
         // A stored copy of the sealed data, sent again: older than any removal the store remembers.
@@ -105,7 +111,7 @@ extension MessengerSafetyTests {
         // Another removal makes the store forget the old one.
         let other = Event.message("Also gone", date: now.now)
         try await bob.messenger.receive(sealed(other, from: mallory, to: bob))
-        try await bob.messenger.removeMessage(Message.ID(other.id))
+        try await bob.messenger.removeMessage(key(of: other, from: mallory))
         let fresh = Messenger(identity: bob.identity, store: bob.store, outbox: bob.outbox, now: now.closure)
 
         #expect(try await fresh.receive(sealed(event, to: bob)) == .duplicate)

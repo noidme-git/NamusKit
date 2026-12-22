@@ -46,7 +46,7 @@ struct MessageHistoryTests {
         var page = try await store.loadMessages(in: id, limit: 3)
         while !page.isEmpty {
             pages.append(page.map(\.body.text))
-            page = try await store.loadMessages(in: id, before: page.first?.id, limit: 3)
+            page = try await store.loadMessages(in: id, before: page.first?.key, limit: 3)
         }
 
         #expect(pages == [["7", "8", "9"], ["4", "5", "6"], ["1", "2", "3"], ["0"]])
@@ -54,11 +54,13 @@ struct MessageHistoryTests {
 
     @Test func pagesAfterAMessageReachTheEndWithoutSkippingTies() async throws {
         let (store, id) = try await storeWithHistory()
+        func key(_ text: String) -> Message.Key {
+            Message.ID(text).key(in: id, by: ana.fingerprint)
+        }
 
-        let afterThree = try await store.loadMessages(in: id, after: Message.ID("3"), limit: 3)
-        #expect(afterThree.map(\.body.text) == ["4", "5", "6"])
-        #expect(try await store.loadMessages(in: id, after: Message.ID("4"), limit: 2).map(\.body.text) == ["5", "6"])
-        #expect(try await store.loadMessages(in: id, after: Message.ID("9"), limit: 2).isEmpty)
+        #expect(try await store.loadMessages(in: id, after: key("3"), limit: 3).map(\.body.text) == ["4", "5", "6"])
+        #expect(try await store.loadMessages(in: id, after: key("4"), limit: 2).map(\.body.text) == ["5", "6"])
+        #expect(try await store.loadMessages(in: id, after: key("9"), limit: 2).isEmpty)
     }
 
     @Test func aPageFromADateStartsAtTheFirstMessageSentThen() async throws {
@@ -68,16 +70,21 @@ struct MessageHistoryTests {
         #expect(try await store.loadMessages(in: id, sentSince: .distantPast, limit: 2).map(\.body.text) == ["0", "1"])
     }
 
-    @Test func aPageAroundAMessageOfAnotherConversationIsRefused() async throws {
+    @Test func aPageAroundAMessageOfAnotherConversationOrAnotherAuthorIsRefused() async throws {
         let (store, id) = try await storeWithHistory()
         let other = Conversation(with: ben)
         try await store.save(other)
+        let three = Message.ID("3").key(in: id, by: ana.fingerprint)
+        let missing = Message.ID("missing").key(in: id, by: ana.fingerprint)
 
         await #expect(throws: MessagingError.messageNotFound) {
-            try await store.loadMessages(in: other.id, before: Message.ID("3"), limit: 3)
+            try await store.loadMessages(in: other.id, before: three, limit: 3)
         }
         await #expect(throws: MessagingError.messageNotFound) {
-            try await store.loadMessages(in: id, after: Message.ID("missing"), limit: 3)
+            try await store.loadMessages(in: id, before: Message.ID("3").key(in: id, by: ben.fingerprint), limit: 3)
+        }
+        await #expect(throws: MessagingError.messageNotFound) {
+            try await store.loadMessages(in: id, after: missing, limit: 3)
         }
     }
 
@@ -110,15 +117,15 @@ struct MessageHistoryTests {
     @Test func markingReadThroughAMessageMarksThoseUpToItOnce() async throws {
         let (store, id) = try await storeWithHistory()
 
-        let first = try await store.markRead(in: id, through: Message.ID("4"))
+        let first = try await store.markRead(through: Message.ID("4").key(in: id, by: ana.fingerprint))
         #expect(first.map(\.id.rawValue) == ["0", "1", "2", "3", "4"])
         #expect(first.allSatisfy { $0.isRead })
         #expect(try await store.unreadCount(in: id) == 5)
 
-        let second = try await store.markRead(in: id, through: Message.ID("5"))
+        let second = try await store.markRead(through: Message.ID("5").key(in: id, by: ana.fingerprint))
         #expect(second.map(\.id.rawValue) == ["5"])
 
-        let again = try await store.markRead(in: id, through: Message.ID("5"))
+        let again = try await store.markRead(through: Message.ID("5").key(in: id, by: ana.fingerprint))
         #expect(again.isEmpty)
     }
 
@@ -130,7 +137,7 @@ struct MessageHistoryTests {
         try await store.add(storedMessage("theirs", id: "theirs", in: chat.id, author: ana.fingerprint, sentAt: 2))
         try await store.add(storedMessage("elsewhere", in: other.id, author: ben.fingerprint, sentAt: 1))
 
-        let read = try await store.markRead(in: chat.id, through: Message.ID("theirs"))
+        let read = try await store.markRead(through: Message.ID("theirs").key(in: chat.id, by: ana.fingerprint))
 
         #expect(read.map(\.id.rawValue) == ["theirs"])
         #expect(try await store.unreadCount(in: other.id) == 1)
@@ -140,7 +147,7 @@ struct MessageHistoryTests {
         let (store, id) = try await storeWithHistory()
         var updates = await store.updates(in: id).makeAsyncIterator()
 
-        let read = try await store.markRead(in: id, through: Message.ID("1"))
+        let read = try await store.markRead(through: Message.ID("1").key(in: id, by: ana.fingerprint))
 
         #expect(try await updates.expectNext() == .messagesSaved(read, in: id))
     }
@@ -161,8 +168,8 @@ struct MessageHistoryTests {
         #expect(removed == 2)
         let changes = [try await updates.expectNext(), try await updates.expectNext()]
         #expect(Set(changes) == [
-            .messagesRemoved([Message.ID("old")], from: chat.id),
-            .messagesRemoved([Message.ID("old2")], from: other.id)
+            .messagesRemoved([Message.ID("old").key(in: chat.id, by: ana.fingerprint)], from: chat.id),
+            .messagesRemoved([Message.ID("old2").key(in: other.id, by: ben.fingerprint)], from: other.id)
         ])
         #expect(try await store.loadMessages(in: chat.id, limit: 10).map(\.id.rawValue) == ["new"])
     }

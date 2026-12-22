@@ -143,6 +143,18 @@ enum Rows {
         .map { "\($0) = excluded.\($0)" }
         .joined(separator: ", ")
 
+    /// The columns ``key(_:)`` reads, in its order.
+    static let keyColumns = "conversation_id, author, id"
+
+    /// The key of the message a row of ``keyColumns`` names, or nil for a row that doesn't read as one.
+    static func key(_ cursor: SQLiteRow) -> Message.Key? {
+        guard let conversationID = cursor.text(0).flatMap(Conversation.ID.init),
+              let author = cursor.blob(1).flatMap({ try? Fingerprint(rawRepresentation: $0) }),
+              let id = cursor.text(2).flatMap(Message.ID.init(rawValue:))
+        else { return nil }
+        return Message.Key(conversationID: conversationID, author: author, id: id)
+    }
+
     static func values(of message: Message) -> [SQLiteValue] {
         let delivery = message.deliveryStates
             .sorted { $0.key < $1.key }

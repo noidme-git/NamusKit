@@ -16,8 +16,8 @@ import NamusKitSync
 ///   so the app's transports look up where to carry it by that. The outbox's states drive each recipient's
 ///   ``Message/deliveryStates``.
 /// - **Coming in.** ``receive(_:)`` opens sealed data, which proves who sent it, asks the sender policy, decodes it,
-///   and drops copies that arrive twice. It answers what arrived with a delivery receipt, and
-///   ``markRead(in:through:)`` sends read receipts as the ``ReceiptPolicy`` allows.
+///   and drops copies that arrive twice. It answers what arrived with a delivery receipt, and ``markRead(through:)``
+///   sends read receipts as the ``ReceiptPolicy`` allows.
 /// - **Groups.** A group's members come from the ``GroupMembership``, the app's one owner of them, never from the
 ///   store. What a group's member sends is taken in while the group admits them: as a member, or for a short while
 ///   after they leave. Someone taken out stops counting for the messages that haven't reached everyone: their copies
@@ -286,21 +286,20 @@ public actor Messenger {
         log.info("Removed conversation \(redacted: id), taking \(undeliveredCount) messages out of the outbox")
     }
 
-    /// Removes a message from this device, the one ``MessageStore/loadMessage(_:)`` returns, and, for one sent from
-    /// here, takes it out of the outbox for those it hasn't reached. Others keep their copies; to delete a message
-    /// for everyone, use ``delete(_:)``.
-    public func removeMessage(_ id: Message.ID) async throws {
-        let heldCount = try await log.recordingFailure(to: "remove message", id) { () async throws -> Int? in
-            guard let message = try await store.loadMessage(id) else { return nil }
+    /// Removes the message with `key` from this device, and, for one sent from here, takes it out of the outbox for
+    /// those it hasn't reached. Others keep their copies; to delete a message for everyone, use ``delete(_:)``.
+    public func removeMessage(_ key: Message.Key) async throws {
+        let heldCount = try await log.recordingFailure(to: "remove message", key.id) { () async throws -> Int? in
+            guard let message = try await store.loadMessage(key) else { return nil }
             await cancelUndelivered(message)
             try await store.removeMessage(message)
-            return heldEvents.take(.message(message.conversationID, message.id)).count
+            return heldEvents.take(.message(key.conversationID, key.id)).count
         }
         guard let heldCount else {
-            log.debug("Held no message \(redacted: id): nothing removed")
+            log.debug("Held no message \(redacted: key.id): nothing removed")
             return
         }
-        log.info("Removed message \(redacted: id) from this device, and \(heldCount) changes held for it")
+        log.info("Removed message \(redacted: key.id) from this device, and \(heldCount) changes held for it")
     }
 
     /// Removes every message sent before `date`, in one conversation or in all of them, as for a setting that keeps

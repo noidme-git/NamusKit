@@ -21,15 +21,17 @@ extension LogCoverageTests {
         await #expect(throws: MessagingError.conversationNotFound) {
             try await alice.messenger.send(Message.Body(text: "zebra"), in: elsewhere)
         }
-        try await alice.messenger.edit(sent.id, text: "zebra edited")
-        try await alice.messenger.react(to: sent.id, with: "🦓")
-        try await alice.messenger.react(to: sent.id, with: nil)
-        await #expect(throws: MessagingError.invalidReaction) { try await alice.messenger.react(to: sent.id, with: "") }
-        try await alice.messenger.resend(sent.id)
+        try await alice.messenger.edit(sent.key, text: "zebra edited")
+        try await alice.messenger.react(to: sent.key, with: "🦓")
+        try await alice.messenger.react(to: sent.key, with: nil)
+        await #expect(throws: MessagingError.invalidReaction) {
+            try await alice.messenger.react(to: sent.key, with: "")
+        }
+        try await alice.messenger.resend(sent.key)
         await alice.messenger.apply(.failed(.refused), to: sent.id, for: bob.destination)
-        try await alice.messenger.resend(sent.id)
-        try await alice.messenger.delete(sent.id)
-        await #expect(throws: MessagingError.notEditable) { try await alice.messenger.edit(sent.id, text: "zebra") }
+        try await alice.messenger.resend(sent.key)
+        try await alice.messenger.delete(sent.key)
+        await #expect(throws: MessagingError.notEditable) { try await alice.messenger.edit(sent.key, text: "zebra") }
 
         let category = "messaging"
         let message = token(sent.id)
@@ -61,8 +63,8 @@ extension LogCoverageTests {
         let bob = Identity().publicIdentity
         let chat = try await alice.messenger.conversation(with: bob)
         let sent = try await alice.messenger.send(Message.Body(text: "zebra hello"), in: chat.id)
-        try await alice.messenger.removeMessage(sent.id)
-        try await alice.messenger.removeMessage(sent.id)
+        try await alice.messenger.removeMessage(sent.key)
+        try await alice.messenger.removeMessage(sent.key)
         try await alice.messenger.removeMessages(sentBefore: at(10))
         try await alice.messenger.removeConversation(chat.id)
 
@@ -85,7 +87,7 @@ extension LogCoverageTests {
         try await alice.store.save(request)
         try await alice.store.dropMessagesTable()
 
-        await #expect(throws: MessagingError.self) { try await alice.messenger.removeMessage(sent.id) }
+        await #expect(throws: MessagingError.self) { try await alice.messenger.removeMessage(sent.key) }
         await #expect(throws: MessagingError.self) {
             try await alice.messenger.removeMessages(sentBefore: at(10), in: chat.id)
         }
@@ -166,7 +168,7 @@ extension LogCoverageTests {
         _ = try await bob.messenger.receive(sealed(read))
         await bob.messenger.setReceiptPolicy(ReceiptPolicy(sendsReadReceipts: false))
         _ = try await bob.messenger.receive(sealed(.receipt(.read, for: [own.id])))
-        try await bob.messenger.markRead(in: .direct(alice.fingerprint), through: later)
+        try await bob.messenger.markRead(through: later.key(in: .direct(alice.fingerprint), by: alice.fingerprint))
 
         let category = "messaging"
         let person = token(alice.fingerprint)
@@ -311,8 +313,8 @@ extension LogCoverageTests {
         bob.groups.set([alice.publicIdentity], of: team)
         let left = Event.message("zebra after you left", group: team)
         _ = try await bob.messenger.receive(left.sealed(from: alice, to: bob.publicIdentity))
-        await #expect(throws: MessagingError.notAMember) { try await bob.messenger.resend(sent.id) }
-        try await bob.messenger.markRead(in: .group(team), through: unread.id)
+        await #expect(throws: MessagingError.notAMember) { try await bob.messenger.resend(sent.key) }
+        try await bob.messenger.markRead(through: unread.key)
         await bob.messenger.start()
         let noGroups = try await loggedPerson(takesPartInGroups: false)
         _ = try await noGroups.messenger.receive(left.sealed(from: alice, to: noGroups.publicIdentity))

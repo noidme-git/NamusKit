@@ -20,7 +20,7 @@ struct MessengerSafetyTests {
     }
 
     /// Makes Bob a member of a group with Alice and Mallory in it.
-    private func joinTeam(_ bob: Person) {
+    func joinTeam(_ bob: Person) {
         bob.join("team", with: [alice.publicIdentity, mallory.publicIdentity])
     }
 
@@ -109,7 +109,8 @@ struct MessengerSafetyTests {
         // Held in memory alone: answered now, it would be lost for good on a relaunch.
         #expect(await bob.messenger.receiptItems.isEmpty)
         try await bob.messenger.receive(sealed(.message("Original", id: id.rawValue, date: at(10)), to: bob))
-        #expect(try await bob.store.loadMessage(id)?.body.text == "Edited")
+        let key = id.key(in: .direct(alice.fingerprint), by: alice.fingerprint)
+        #expect(try await bob.store.loadMessage(key)?.body.text == "Edited")
         // The message's receipt, and the edit's.
         #expect(await bob.messenger.receiptItems.count == 2)
     }
@@ -121,7 +122,7 @@ struct MessengerSafetyTests {
         let id = Message.ID()
         let message = Event.message("Delete me here", id: id.rawValue, group: "team", date: at(10))
         try await bob.messenger.receive(sealed(message, to: bob))
-        try await bob.messenger.removeMessage(id)
+        try await bob.messenger.removeMessage(id.key(in: .group("team"), by: alice.fingerprint))
 
         // Alice edits her message, and Mallory reacts to it: neither can apply here, as the message never comes again.
         let edit = Event.change(.edit(id, text: "Edited"), group: "team", date: at(20))
@@ -194,9 +195,10 @@ struct MessengerSafetyTests {
         let late = try await bob.messenger.receive(sealed(.change(.reaction(id, emoji: "👍"), date: at(30)), to: bob))
 
         #expect(late == .unchanged)
-        #expect(try await bob.store.loadMessage(id)?.reactions.isEmpty == true)
+        let key = id.key(in: .direct(alice.fingerprint), by: alice.fingerprint)
+        #expect(try await bob.store.loadMessage(key)?.reactions.isEmpty == true)
         try await bob.messenger.receive(sealed(.change(.reaction(id, emoji: "❤️"), date: at(50)), to: bob))
-        #expect(try await bob.store.loadMessage(id)?.reactions.map(\.emoji) == ["❤️"])
+        #expect(try await bob.store.loadMessage(key)?.reactions.map(\.emoji) == ["❤️"])
     }
 
     @Test func aTakeBackHeldWithItsReactionWinsWhateverTheOrder() async throws {
@@ -207,7 +209,8 @@ struct MessengerSafetyTests {
 
         try await bob.messenger.receive(sealed(.message("Lunch?", id: id.rawValue, date: at(10)), to: bob))
 
-        #expect(try await bob.store.loadMessage(id)?.reactions.isEmpty == true)
+        let key = id.key(in: .direct(alice.fingerprint), by: alice.fingerprint)
+        #expect(try await bob.store.loadMessage(key)?.reactions.isEmpty == true)
     }
 
     // MARK: Sender policy
@@ -308,7 +311,7 @@ extension MessengerSafetyTests {
         try await bob.messenger.receive(sealed(first, to: bob))
         let chat = Conversation.ID.direct(alice.fingerprint)
 
-        let read = try await bob.messenger.markRead(in: chat, through: Message.ID(first.id))
+        let read = try await bob.messenger.markRead(through: Message.ID(first.id).key(in: chat, by: alice.fingerprint))
 
         #expect(read.map(\.id.rawValue) == [first.id])
         #expect(await bob.messenger.receiptItems.isEmpty)
@@ -325,7 +328,7 @@ extension MessengerSafetyTests {
         try await bob.messenger.receive(sealed(first, to: bob))
         try await bob.messenger.receive(sealed(second, to: bob))
         let chat = Conversation.ID.direct(alice.fingerprint)
-        try await bob.messenger.markRead(in: chat, through: Message.ID(first.id))
+        try await bob.messenger.markRead(through: Message.ID(first.id).key(in: chat, by: alice.fingerprint))
 
         try await bob.messenger.acceptRequest(chat)
 
@@ -340,7 +343,7 @@ extension MessengerSafetyTests {
         let first = Event.message("Hi, we met yesterday", date: at(10))
         try await bob.messenger.receive(sealed(first, to: bob))
         let chat = Conversation.ID.direct(alice.fingerprint)
-        try await bob.messenger.markRead(in: chat, through: Message.ID(first.id))
+        try await bob.messenger.markRead(through: Message.ID(first.id).key(in: chat, by: alice.fingerprint))
 
         try await bob.messenger.acceptRequest(chat)
 

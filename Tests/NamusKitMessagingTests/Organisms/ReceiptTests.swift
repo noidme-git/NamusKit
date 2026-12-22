@@ -37,17 +37,17 @@ struct ReceiptTests {
         )
     }
 
-    /// Waits until the store holds `id` in a state `isDone` accepts, and returns it.
+    /// Waits until the store holds the message with `key` in a state `isDone` accepts, and returns it.
     private func waitForMessage(
-        _ id: Message.ID,
+        _ key: Message.Key,
         in store: MessageStore,
         until isDone: (Message) -> Bool
     ) async throws -> Message {
         var updates = await store.updates().makeAsyncIterator()
-        if let message = try await store.loadMessage(id), isDone(message) { return message }
+        if let message = try await store.loadMessage(key), isDone(message) { return message }
         while true {
             if case .messagesSaved(let messages, _) = try await updates.expectNext(),
-               let message = messages.first(where: { $0.id == id }), isDone(message) {
+               let message = messages.first(where: { $0.key == key }), isDone(message) {
                 return message
             }
         }
@@ -60,7 +60,7 @@ struct ReceiptTests {
         let message = setup.message
         let item = setup.item
         var bobSent = setup.bobSent
-        _ = try await waitForMessage(message.id, in: alice.store) { $0.deliveryState == .accepted }
+        _ = try await waitForMessage(message.key, in: alice.store) { $0.deliveryState == .accepted }
 
         guard case .message(let received) = try await bob.messenger.receive(item.payload) else {
             Issue.record("Bob didn't receive the message")
@@ -77,10 +77,10 @@ struct ReceiptTests {
             deliveryStates: [bob.fingerprint: .delivered]
         )]))
 
-        try await bob.messenger.markRead(in: received.conversationID, through: received.id)
+        try await bob.messenger.markRead(through: received.key)
         try await alice.messenger.receive(try await bobSent.expectNext().payload)
 
-        #expect(try await alice.store.loadMessage(message.id)?.deliveryState == .read)
+        #expect(try await alice.store.loadMessage(message.key)?.deliveryState == .read)
         #expect(await alice.outbox.state(of: message.id.rawValue, to: bob.fingerprint.hexEncodedString()) == .read)
     }
 
@@ -96,7 +96,7 @@ struct ReceiptTests {
         let late = try await alice.messenger.receive(delivered)
 
         #expect(late == .receipts([]))
-        #expect(try await alice.store.loadMessage(message.id)?.deliveryState == .read)
+        #expect(try await alice.store.loadMessage(message.key)?.deliveryState == .read)
     }
 
     @Test func aRepeatedReceiptChangesNothing() async throws {
@@ -128,7 +128,7 @@ struct ReceiptTests {
         let received = try await alice.messenger.receive(receipt)
 
         #expect(received == .receipts([]))
-        #expect(try await alice.store.loadMessage(message.id)?.deliveryState != .read)
+        #expect(try await alice.store.loadMessage(message.key)?.deliveryState != .read)
     }
 
     @Test func aReceiptIsNotAnsweredWithAReceipt() async throws {
@@ -153,7 +153,7 @@ struct ReceiptTests {
 
         try await alice.messenger.receive(bob.seal(Event.receipt(.read, for: [message.id]), to: alice))
 
-        #expect(try await alice.store.loadMessage(message.id)?.deliveryState == .delivered)
+        #expect(try await alice.store.loadMessage(message.key)?.deliveryState == .delivered)
     }
 
     @Test func withReadReceiptsOffButNotReciprocalOthersReadsCount() async throws {
@@ -164,7 +164,7 @@ struct ReceiptTests {
 
         try await alice.messenger.receive(bob.seal(Event.receipt(.read, for: [message.id]), to: alice))
 
-        #expect(try await alice.store.loadMessage(message.id)?.deliveryState == .read)
+        #expect(try await alice.store.loadMessage(message.key)?.deliveryState == .read)
     }
 
     @Test func turningReadReceiptsOffStopsThemFromThenOn() async throws {
@@ -179,7 +179,7 @@ struct ReceiptTests {
         _ = try await bobSent.expectNext() // The delivery receipt.
 
         await bob.messenger.setReceiptPolicy(ReceiptPolicy(sendsReadReceipts: false))
-        try await bob.messenger.markRead(in: received.conversationID, through: received.id)
+        try await bob.messenger.markRead(through: received.key)
         let reply = try await bob.messenger.send(Message.Body(text: "Hi Alice"), in: received.conversationID)
 
         // Bob's next item is his reply: no read receipt went before it.
@@ -194,13 +194,13 @@ struct ReceiptTests {
         let message = try await alice.messenger.send(Message.Body(text: "Hi"), in: .group("team"))
 
         try await alice.messenger.receive(ana.seal(Event.receipt(.read, for: [message.id]), to: alice))
-        #expect(try await alice.store.loadMessage(message.id)?.deliveryState == .queued)
+        #expect(try await alice.store.loadMessage(message.key)?.deliveryState == .queued)
 
         try await alice.messenger.receive(ben.seal(Event.receipt(.delivered, for: [message.id]), to: alice))
-        #expect(try await alice.store.loadMessage(message.id)?.deliveryState == .delivered)
+        #expect(try await alice.store.loadMessage(message.key)?.deliveryState == .delivered)
 
         try await alice.messenger.receive(ben.seal(Event.receipt(.read, for: [message.id]), to: alice))
-        let stored = try await alice.store.loadMessage(message.id)
+        let stored = try await alice.store.loadMessage(message.key)
         #expect(stored?.deliveryState == .read)
         #expect(stored?.deliveryStates == [ana.fingerprint: .read, ben.fingerprint: .read])
     }
@@ -216,7 +216,7 @@ struct ReceiptTests {
         try await bob.messenger.receive(item.payload)
         try await alice.messenger.receive(try await bobSent.expectNext().payload)
 
-        try await alice.messenger.edit(message.id, text: "Hi Bob!")
+        try await alice.messenger.edit(message.key, text: "Hi Bob!")
         let edit = try await aliceSent.expectNext()
         guard case .change(let edited) = try await bob.messenger.receive(edit.payload) else {
             Issue.record("Bob didn't apply the edit")

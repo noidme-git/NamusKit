@@ -63,10 +63,10 @@ struct MessageStoreTests {
 
         try await store.removeConversation(chat.id)
 
-        #expect(try await updates.expectNext() == .messagesRemoved([first.id, second.id], from: chat.id))
+        #expect(try await updates.expectNext() == .messagesRemoved([first.key, second.key], from: chat.id))
         #expect(try await updates.expectNext() == .conversationRemoved(chat.id))
         #expect(try await store.loadConversation(chat.id) == nil)
-        #expect(try await store.loadMessage(first.id) == nil)
+        #expect(try await store.loadMessage(first.key) == nil)
     }
 
     // MARK: Messages
@@ -91,7 +91,7 @@ struct MessageStoreTests {
 
         try await store.add(message)
 
-        #expect(try await store.loadMessage(message.id) == message)
+        #expect(try await store.loadMessage(message.key) == message)
     }
 
     @Test func aCopyOfAMessageIsNotAddedTwice() async throws {
@@ -102,7 +102,7 @@ struct MessageStoreTests {
         var copy = message
         copy.body.text = "Changed"
         #expect(try await !store.add(copy))
-        #expect(try await store.loadMessage(message.id)?.body.text == "Hi")
+        #expect(try await store.loadMessage(message.key)?.body.text == "Hi")
     }
 
     @Test func aMessageSentBeforeTheStoreRemembersRemovalsIsNotAdded() async throws {
@@ -144,11 +144,11 @@ struct MessageStoreTests {
         try await store.add(message)
         var updates = await store.updates().makeAsyncIterator()
 
-        try await store.removeMessage(message.id)
-        try await store.removeMessage(message.id)
+        try await store.removeMessage(message.key)
+        try await store.removeMessage(message.key)
 
-        #expect(try await updates.expectNext() == .messagesRemoved([message.id], from: chat.id))
-        #expect(try await store.loadMessage(message.id) == nil)
+        #expect(try await updates.expectNext() == .messagesRemoved([message.key], from: chat.id))
+        #expect(try await store.loadMessage(message.key) == nil)
     }
 
     @Test func messagesByIDComeInHistoryOrderWithoutThoseMissing() async throws {
@@ -158,7 +158,7 @@ struct MessageStoreTests {
         }
 
         let ids = ["a", "missing", "b", "a"].map { Message.ID($0) }
-        let found = try await store.loadMessages(ids)
+        let found = try await store.loadMessages(ids, in: chat.id)
 
         #expect(found.map(\.id.rawValue) == ["b", "a"])
     }
@@ -245,8 +245,9 @@ struct MessageStoreTests {
         #expect(try await !store.add(theirs))
 
         #expect(try await store.loadMessages(in: chat.id, limit: 10).map(\.body.text) == ["Theirs", "Mine"])
-        // An ID alone means this device's own message.
-        #expect(try await store.loadMessage(Message.ID("x"))?.body.text == "Mine")
+        // In a conversation, an ID alone means this device's own message.
+        #expect(try await store.loadMessages([Message.ID("x")], in: chat.id).map(\.body.text) == ["Mine"])
+        #expect(try await store.loadMessage(theirs.key)?.body.text == "Theirs")
     }
 
     @Test func oneReceiptsMessagesAreSavedTogether() async throws {
@@ -280,7 +281,7 @@ struct MessageStoreTests {
         #expect(tookBack)
         try await store.add(message)
 
-        var loaded = try #require(try await store.loadMessage(message.id))
+        var loaded = try #require(try await store.loadMessage(message.key))
         #expect(loaded.reactions.isEmpty)
         let olderCounted = loaded.setReaction("👍", by: me, at: at(30))
         let newerCounted = loaded.setReaction("👍", by: me, at: at(50))

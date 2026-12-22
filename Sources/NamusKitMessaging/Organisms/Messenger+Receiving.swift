@@ -264,13 +264,15 @@ extension Messenger {
         let changed: Message?
         switch event.content {
         case .edit(let target, let text):
-            try await requireMessage(target, in: conversationID, by: author)
-            changed = try await store.update(target, in: conversationID, by: author) { message in
+            let key = Message.Key(conversationID: conversationID, author: author, id: target)
+            try await requireMessage(key)
+            changed = try await store.update(key) { message in
                 try message.applyEdit(text, by: author, at: date)
             }
         case .deletion(let target):
-            try await requireMessage(target, in: conversationID, by: author)
-            changed = try await store.update(target, in: conversationID, by: author) { message in
+            let key = Message.Key(conversationID: conversationID, author: author, id: target)
+            try await requireMessage(key)
+            changed = try await store.update(key) { message in
                 try message.applyDeletion(by: author)
             }
         case .reaction(let target, let emoji):
@@ -319,16 +321,12 @@ extension Messenger {
         return changed
     }
 
-    /// Throws ``MessagingError/notEditable`` unless `author` wrote a message with `id` in `conversationID`.
+    /// Throws ``MessagingError/notEditable`` unless the store holds the message with `key`: its author wrote it there.
     ///
     /// Whoever asked for the change logs the refusal; this notes only which check refused it.
-    private func requireMessage(
-        _ id: Message.ID,
-        in conversationID: Conversation.ID,
-        by author: Fingerprint
-    ) async throws {
-        guard try await store.loadMessage(id, in: conversationID, by: author) != nil else {
-            log.debug("\(redacted: author) didn't write \(redacted: id), so can't change it")
+    private func requireMessage(_ key: Message.Key) async throws {
+        guard try await store.loadMessage(key.id, in: key.conversationID, by: key.author) != nil else {
+            log.debug("\(redacted: key.author) didn't write \(redacted: key.id), so can't change it")
             throw MessagingError.notEditable
         }
     }

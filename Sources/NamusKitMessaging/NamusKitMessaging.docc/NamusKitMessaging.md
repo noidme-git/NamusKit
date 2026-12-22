@@ -17,7 +17,8 @@ recipient's `DeliveryState` from NamusKitSync.
 A ``MessageStore`` keeps conversations and messages in an SQLite database, through the system's SQLite, on a queue
 of its own and under the file protection you choose: pages of history by date, unread counts, marking read up to a
 message, retention by date, and streams of changes for screens and for a search index. A message is kept by its
-conversation, its author and its ID, so someone reusing another author's ID never replaces their message.
+``Message/Key``: its conversation, its author and its ID, so someone reusing another author's ID never replaces their
+message, and whatever acts on one message, here or through the messenger, takes its key and reaches only that one.
 
 A ``Messenger`` sends and receives:
 
@@ -105,7 +106,7 @@ case .message(let message): notify(about: message)
 default: break
 }
 
-try await messenger.markRead(in: chat.id, through: lastVisibleMessage.id)
+try await messenger.markRead(through: lastVisibleMessage.key)
 
 // Messages from someone new wait in a request until the person accepts it.
 try await messenger.acceptRequest(requestChat.id)
@@ -165,6 +166,7 @@ membership. An app that keeps its groups some other way conforms its own type to
 ### Messages
 
 - ``Message``
+- ``Message/Key``
 - ``Message/Attachment``
 - ``Reaction``
 

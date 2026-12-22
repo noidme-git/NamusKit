@@ -26,16 +26,13 @@ extension MessageStore {
         let removed = try log.recordingFailure(to: "remove messages by retention") {
             try removeRows(sentBefore: date, in: conversationID)
         }
-        var byConversation: [Conversation.ID: [Message.ID]] = [:]
+        var byConversation: [Conversation.ID: [Message.Key]] = [:]
         var order: [Conversation.ID] = []
-        for (id, conversation) in removed {
-            guard let messageID = Message.ID(rawValue: id), let conversationID = Conversation.ID(conversation) else {
-                continue
+        for key in removed.compactMap({ $0 }) {
+            if byConversation[key.conversationID] == nil {
+                order.append(key.conversationID)
             }
-            if byConversation[conversationID] == nil {
-                order.append(conversationID)
-            }
-            byConversation[conversationID, default: []].append(messageID)
+            byConversation[key.conversationID, default: []].append(key)
         }
         publish(order.map { .messagesRemoved(byConversation[$0] ?? [], from: $0) })
         if let conversationID {
@@ -48,18 +45,20 @@ extension MessageStore {
 
     /// Deletes the messages sent before `date` and keeps the cutoff, in one transaction.
     ///
-    /// - Returns: Each removed message's ID and conversation, as stored, in history order.
-    private func removeRows(sentBefore date: Date, in conversationID: Conversation.ID?) throws -> [(String, String)] {
+    /// - Returns: Each removed message's key, in history order; nil for one whose row doesn't read as one.
+    private func removeRows(sentBefore date: Date, in conversationID: Conversation.ID?) throws -> [Message.Key?] {
         let cutoff = date.millisecondsSince1970
         let filter = conversationID.map { SQLiteValue.text($0.description) } ?? .null
         return try database.transaction {
             let rows = try database.query(
                 """
-                SELECT id, conversation_id FROM messages WHERE sent_ms < ? AND (?2 IS NULL OR conversation_id = ?2)
+                SELECT \(Rows.keyColumns) FROM messages
+                WHERE sent_ms < ? AND (?2 IS NULL OR conversation_id = ?2)
                 ORDER BY sent_ms, seq
                 """,
-                [.integer(cutoff), filter]
-            ) { cursor in (cursor.text(0) ?? "", cursor.text(1) ?? "") }
+                [.integer(cutoff), filter],
+                Rows.key
+            )
             try database.run(
                 "DELETE FROM messages WHERE sent_ms < ? AND (?2 IS NULL OR conversation_id = ?2)",
                 [.integer(cutoff), filter]

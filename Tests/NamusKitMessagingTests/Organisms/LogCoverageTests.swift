@@ -39,15 +39,15 @@ extension LogCoverageTests {
         try await store.add(message)
         try await store.add(message)
         try await store.save(message)
-        _ = try await store.loadMessage(message.id)
-        _ = try await store.loadMessages([message.id])
+        _ = try await store.loadMessage(message.key)
+        _ = try await store.loadMessages([message.id], in: id)
         _ = try await store.loadMessages(in: id, limit: 10)
-        _ = try await store.loadMessages(in: id, after: message.id, limit: 10)
+        _ = try await store.loadMessages(in: id, after: message.key, limit: 10)
         _ = try await store.loadMessages(in: id, sentSince: startDate, limit: 10)
         _ = try await store.loadMessages(in: id, sentSince: startDate, limit: 0)
         _ = try await store.unreadCount(in: id)
         _ = try await store.unreadCount()
-        try await store.markRead(in: id, through: message.id)
+        try await store.markRead(through: message.key)
 
         let category = "messaging.store"
         let chatToken = token(id)
@@ -62,7 +62,7 @@ extension LogCoverageTests {
         expectEntry(.debug, category, "Message \(messageToken) is here already: the copy is dropped")
         expectEntry(.debug, category, "Saved message \(messageToken) in \(chatToken)")
         expectEntry(.debug, category, "Loaded message \(messageToken): found true")
-        expectEntry(.debug, category, "Loaded 1 messages for 1 identifiers")
+        expectEntry(.debug, category, "Loaded 1 messages of \(chatToken) for 1 identifiers")
         expectEntry(.debug, category, "Loaded 1 messages of \(chatToken), 10 at most, before one: false")
         expectEntry(.debug, category, "Loaded 0 messages of \(chatToken) after one, 10 at most")
         expectEntry(.debug, category, "Loaded 1 messages of \(chatToken) from a date, 10 at most")
@@ -98,8 +98,8 @@ extension LogCoverageTests {
         try await store.save(Conversation(with: person))
         let message = storedMessage("zebra one", in: id, author: person.fingerprint)
         try await store.add(message)
-        try await store.removeMessage(message.id)
-        try await store.removeMessage(message.id)
+        try await store.removeMessage(message.key)
+        try await store.removeMessage(message.key)
         try await store.add(message)
         try await store.add(storedMessage("zebra two", in: id, author: person.fingerprint))
         try await store.removeMessages(sentBefore: at(10), in: id)
@@ -155,7 +155,7 @@ extension LogCoverageTests {
         let invalid = Conversation(group: "")
         let elsewhere = Conversation.ID.group("zebra-elsewhere")
         let stray = storedMessage("zebra", in: elsewhere, author: person.fingerprint)
-        let unknown = Message.ID()
+        let unknown = Message.ID().key(in: chat.id, by: person.fingerprint)
 
         await #expect(throws: MessagingError.invalidConversation) { try await store.save(invalid) }
         await #expect(throws: MessagingError.conversationNotFound) { try await store.add(stray) }
@@ -167,7 +167,7 @@ extension LogCoverageTests {
             try await store.loadMessages(in: chat.id, before: unknown, limit: 10)
         }
         await #expect(throws: MessagingError.messageNotFound) {
-            try await store.markRead(in: chat.id, through: unknown)
+            try await store.markRead(through: unknown)
         }
         let nowhere = URL(filePath: "/zebra-nowhere-\(UUID().uuidString)/messages.sqlite")
         #expect(throws: MessagingError.self) { try MessageStore(location: .file(nowhere), log: log) }

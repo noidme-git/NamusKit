@@ -162,7 +162,7 @@ struct MessengerGroupTests {
         try await alice.store.add(fromBen)
         alice.join("team", with: [ana])
 
-        let read = try await alice.messenger.markRead(in: .group("team"), through: fromBen.id)
+        let read = try await alice.messenger.markRead(through: fromBen.key)
 
         #expect(read.map(\.id) == [fromAna.id, fromBen.id])
         #expect(await alice.messenger.receiptItems.map(\.destination) == [ana.destination])

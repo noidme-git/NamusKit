@@ -68,23 +68,19 @@ extension MessageStore {
             )
             try rememberRemoval(values)
         }
-        publish([.messagesRemoved([message.id], from: message.conversationID)])
+        publish([.messagesRemoved([message.key], from: message.conversationID)])
     }
 
     /// Remembers the removal of the messages that `condition` selects, before they're deleted, and forgets removals
     /// too old to matter. Run it inside the transaction that deletes them.
     ///
-    /// - Returns: The messages' IDs and conversations, in history order.
-    func remember(
-        removalsWhere condition: String,
-        _ values: [SQLiteValue]
-    ) throws -> [(id: Message.ID, conversationID: Conversation.ID)] {
+    /// - Returns: The messages' keys, in history order.
+    func remember(removalsWhere condition: String, _ values: [SQLiteValue]) throws -> [Message.Key] {
         let removed = try database.query(
-            "SELECT id, conversation_id FROM messages WHERE \(condition) ORDER BY sent_ms, seq",
-            values
-        ) { cursor in
-            (cursor.text(0).flatMap(Message.ID.init(rawValue:)), cursor.text(1).flatMap(Conversation.ID.init))
-        }
+            "SELECT \(Rows.keyColumns) FROM messages WHERE \(condition) ORDER BY sent_ms, seq",
+            values,
+            Rows.key
+        )
         try database.run(
             """
             INSERT OR REPLACE INTO removed_messages (conversation_id, author, id, removed_ms)
@@ -93,10 +89,7 @@ extension MessageStore {
             [.integer(now().millisecondsSince1970)] + values
         )
         try forgetOldRemovals()
-        return removed.compactMap { id, conversationID in
-            guard let id, let conversationID else { return nil }
-            return (id, conversationID)
-        }
+        return removed.compactMap { $0 }
     }
 
     /// Remembers the removal of the message with these conversation, author and ID values.

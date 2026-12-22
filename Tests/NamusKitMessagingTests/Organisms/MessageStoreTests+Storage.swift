@@ -20,8 +20,8 @@ extension MessageStoreTests {
 
         try await store.add(message)
 
-        #expect(try await store.loadMessage(message.id) == message)
-        #expect(try await store.loadMessage(Message.ID("before")) == nil)
+        #expect(try await store.loadMessage(message.key) == message)
+        #expect(try await store.loadMessage(Message.ID("before").key(in: chat.id, by: ana.fingerprint)) == nil)
     }
 
     @Test func idsThatDifferOnlyAfterANULCharacterAreTwoMessages() async throws {
@@ -31,8 +31,8 @@ extension MessageStoreTests {
 
         #expect(try await store.add(first))
         #expect(try await store.add(second))
-        #expect(try await store.loadMessage(first.id)?.body.text == "First")
-        #expect(try await store.loadMessage(second.id)?.body.text == "Second")
+        #expect(try await store.loadMessage(first.key)?.body.text == "First")
+        #expect(try await store.loadMessage(second.key)?.body.text == "Second")
     }
 
     @Test func aStoreInAFileKeepsItsHistoryWhenOpenedAgain() async throws {
@@ -50,7 +50,7 @@ extension MessageStoreTests {
 
         let reopened = try MessageStore(location: .file(url), now: now.closure)
 
-        #expect(try await reopened.loadMessage(message.id) == message)
+        #expect(try await reopened.loadMessage(message.key) == message)
         #expect(try await reopened.loadConversation(chat.id) == chat)
     }
 

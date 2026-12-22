@@ -12,8 +12,8 @@ extension MessageStore {
         /// Messages of one conversation were added, or changed: edited, deleted for everyone, reacted to, read, or
         /// moved on by a receipt. Each carries all it holds now; one deleted for everyone has an empty body.
         case messagesSaved([Message], in: Conversation.ID)
-        /// Messages of one conversation were removed from the store, as by retention or by the person.
-        case messagesRemoved([Message.ID], from: Conversation.ID)
+        /// Messages of one conversation were removed from the store, as by retention or by the person: their keys.
+        case messagesRemoved([Message.Key], from: Conversation.ID)
         /// Everything was removed, as by a data wipe.
         case allRemoved
 

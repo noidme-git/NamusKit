@@ -137,7 +137,7 @@ extension Messenger {
         let takenOut = Set(message.deliveryStates.keys.filter { !members.contains($0) })
         guard message.direction == .outgoing, !takenOut.isEmpty else { return (message, 0) }
         let cancelled = await cancelUndelivered(message, for: takenOut)
-        let updated = try await store.update(message.id, in: message.conversationID, by: message.author) { message in
+        let updated = try await store.update(message.key) { message in
             let before = message.deliveryStates.count
             message.deliveryStates = message.deliveryStates.filter { !takenOut.contains($0.key) }
             return message.deliveryStates.count != before

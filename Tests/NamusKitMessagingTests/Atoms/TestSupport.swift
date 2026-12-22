@@ -220,6 +220,11 @@ extension Message.ID {
     init(_ text: String) {
         self.init(rawValue: text)!
     }
+
+    /// The key of the message with this ID that `author` wrote in the conversation with `conversationID`.
+    func key(in conversationID: Conversation.ID, by author: Fingerprint) -> Message.Key {
+        Message.Key(conversationID: conversationID, author: author, id: self)
+    }
 }
 
 extension AsyncStream.Iterator {

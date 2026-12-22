@@ -18,7 +18,7 @@ struct MessengerSendingTests {
         #expect(message.direction == .outgoing)
         #expect(message.author == alice.fingerprint)
         #expect(message.deliveryStates == [ana.fingerprint: .queued, ben.fingerprint: .queued])
-        #expect(try await alice.store.loadMessage(message.id) == message)
+        #expect(try await alice.store.loadMessage(message.key) == message)
         for participant in [ana, ben] {
             #expect(await alice.outbox.state(of: message.id.rawValue, to: participant.destination) == .queued)
         }
@@ -94,7 +94,7 @@ struct MessengerSendingTests {
 
         for state in [DeliveryState.sending, .accepted, .delivered] {
             await alice.messenger.apply(Outbox.Update(id: message.id.rawValue, destination: destination, state: state))
-            #expect(try await alice.store.loadMessage(message.id)?.deliveryState == state)
+            #expect(try await alice.store.loadMessage(message.key)?.deliveryState == state)
         }
     }
 
@@ -109,7 +109,7 @@ struct MessengerSendingTests {
         await alice.messenger.apply(Outbox.Update(id: message.id.rawValue, destination: destination, state: .accepted))
         await alice.messenger.apply(Outbox.Update(id: message.id.rawValue, destination: destination, state: .delivered))
 
-        #expect(try await alice.store.loadMessage(message.id)?.deliveryState == .read)
+        #expect(try await alice.store.loadMessage(message.key)?.deliveryState == .read)
     }
 
     @Test func anUpdateForSomeoneTheMessageDidNotGoToChangesNothing() async throws {
@@ -121,7 +121,7 @@ struct MessengerSendingTests {
         await alice.messenger.apply(Outbox.Update(id: message.id.rawValue, destination: stranger, state: .read))
         await alice.messenger.apply(Outbox.Update(id: message.id.rawValue, destination: "not hex", state: .read))
 
-        #expect(try await alice.store.loadMessage(message.id)?.deliveryState == .queued)
+        #expect(try await alice.store.loadMessage(message.key)?.deliveryState == .queued)
     }
 
     @Test func aFailedMessageIsSentAgainToThoseItFailedToReach() async throws {
@@ -136,9 +136,9 @@ struct MessengerSendingTests {
         await alice.messenger.apply(.failed(.expired), to: message.id, for: anaDestination)
         await alice.messenger.apply(.delivered, to: message.id, for: benDestination)
 
-        try await alice.messenger.resend(message.id)
+        try await alice.messenger.resend(message.key)
 
-        let stored = try await alice.store.loadMessage(message.id)
+        let stored = try await alice.store.loadMessage(message.key)
         #expect(stored?.deliveryStates == [ana.fingerprint: .queued, ben.fingerprint: .delivered])
         #expect(await alice.outbox.state(of: message.id.rawValue, to: anaDestination) == .queued)
     }
@@ -150,11 +150,11 @@ struct MessengerSendingTests {
         let theirs = storedMessage("Theirs", in: chat.id, author: ana.fingerprint)
         try await alice.store.add(theirs)
 
-        await #expect(throws: MessagingError.notEditable) { try await alice.messenger.resend(theirs.id) }
-        await #expect(throws: MessagingError.notEditable) { try await alice.messenger.edit(theirs.id, text: "x") }
-        await #expect(throws: MessagingError.notEditable) { try await alice.messenger.delete(theirs.id) }
+        await #expect(throws: MessagingError.notEditable) { try await alice.messenger.resend(theirs.key) }
+        await #expect(throws: MessagingError.notEditable) { try await alice.messenger.edit(theirs.key, text: "x") }
+        await #expect(throws: MessagingError.notEditable) { try await alice.messenger.delete(theirs.key) }
         await #expect(throws: MessagingError.messageNotFound) {
-            try await alice.messenger.delete(Message.ID("missing"))
+            try await alice.messenger.delete(Message.ID("missing").key(in: chat.id, by: alice.fingerprint))
         }
     }
 
@@ -189,7 +189,7 @@ struct MessengerSendingTests {
         let message = try await alice.messenger.send(Message.Body(text: "Not for Cat any more"), in: .group("team"))
         alice.join("team", with: [ana])
 
-        try await alice.messenger.delete(message.id)
+        try await alice.messenger.delete(message.key)
 
         #expect(await alice.outbox.state(of: message.id.rawValue, to: cat.destination) == nil)
         #expect(await alice.outbox.state(of: message.id.rawValue, to: ana.destination) == nil)
@@ -227,7 +227,7 @@ struct MessengerSendingTests {
         await alice.messenger.groupChanged("team")
 
         #expect(await alice.outbox.state(of: message.id.rawValue, to: cat.destination) == .queued)
-        #expect(try await alice.store.loadMessage(message.id)?.deliveryStates[cat.fingerprint] == .queued)
+        #expect(try await alice.store.loadMessage(message.key)?.deliveryStates[cat.fingerprint] == .queued)
     }
 
     @Test func aFailureForSomeoneTakenOutWhileTheMessengerWasStoppedClearsAtStart() async throws {
@@ -243,7 +243,7 @@ struct MessengerSendingTests {
 
         await alice.messenger.start()
 
-        let stored = try await alice.store.loadMessage(message.id)
+        let stored = try await alice.store.loadMessage(message.key)
         #expect(stored?.deliveryStates == [ana.fingerprint: .delivered])
         #expect(stored?.deliveryState == .delivered)
     }

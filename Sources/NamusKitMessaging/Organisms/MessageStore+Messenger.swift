@@ -46,6 +46,14 @@ extension MessageStore {
         return message
     }
 
+    /// Changes the message with `key` with `change`, which says whether it changed anything, and saves it if so.
+    ///
+    /// - Returns: The message as saved, or nil when the store holds no such message or nothing changed.
+    @discardableResult
+    func update(_ key: Message.Key, _ change: @Sendable (inout Message) throws -> Bool) throws -> Message? {
+        try update(key.id, in: key.conversationID, by: key.author, change)
+    }
+
     /// Merges `state` into `participant`'s delivery state of the messages `author` sent with these IDs, in one
     /// transaction, as for one receipt.
     ///
