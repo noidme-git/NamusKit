@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitContacts
+import NamusKitCore
 
 /// How a contact list orders, groups and finds people, by its ``ContactListPolicy``.
 struct ContactOrdering: Sendable {
@@ -10,9 +11,6 @@ struct ContactOrdering: Sendable {
     private static let comparison: String.CompareOptions = [
         .caseInsensitive, .diacriticInsensitive, .widthInsensitive, .numeric
     ]
-
-    /// How a search matches a name: ignoring case, accents and width.
-    private static let matching: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
 
     let policy: ContactListPolicy
 
@@ -114,16 +112,19 @@ struct ContactOrdering: Sendable {
 
     // MARK: Search
 
-    /// The search `text` asks for: its words without the spaces around them; nil when there's nothing to search for.
-    static func query(from text: String) -> String? {
-        let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    /// What a search for `text` looks for: the text folded as NamusKitCore's `TextFolding` folds text for every kit,
+    /// in the policy's language, without the spaces around it; nil when there's nothing to search for.
+    func query(from text: String) -> String? {
+        let query = TextFolding.fold(text, locale: policy.locale).trimmingCharacters(in: .whitespacesAndNewlines)
         return query.isEmpty ? nil : query
     }
 
-    /// Whether `person` has a name holding `query`: the name shown, or the name they gave themselves.
+    /// Whether `person` has a name holding `query`, as ``query(from:)`` gives it: the name shown, or the name they
+    /// gave themselves, each folded as the query is. So "हिंदी" finds "हिन्दी", "2024" finds "२०२४", and a name typed
+    /// part-way through a joined letter, such as "हिन्" before the "द" that joins it, finds it too.
     func matches(_ person: PersonSummary, query: String) -> Bool {
         [person.name, person.profileName].contains { name in
-            name?.range(of: query, options: Self.matching, range: nil, locale: policy.locale) != nil
+            name.map { TextFolding.finds(query, in: TextFolding.fold($0, locale: policy.locale)) } ?? false
         }
     }
 }
