@@ -8,17 +8,31 @@ import Testing
 
 @Suite("Places' values as UI's")
 struct AdapterTests {
-    @Test("A location permission shows as a permission status, as onboarding maps it", arguments: [
+    @Test("A location permission shows as the one permission status every screen kit shows for it", arguments: [
         (LocationAuthorization.notDetermined, PermissionStatus.notDetermined),
         (LocationAuthorization(access: .denied), .denied),
         (LocationAuthorization(access: .servicesOff), .restricted),
         (LocationAuthorization(access: .restricted), .restricted),
         (LocationAuthorization(access: .granted(.whileInUse)), .authorized),
         (LocationAuthorization(access: .granted(.always)), .authorized),
-        (LocationAuthorization(access: .granted(.whileInUse), accuracy: .reduced), .limited)
+        (LocationAuthorization(access: .granted(.whileInUse), accuracy: .reduced), .limited),
+        (LocationAuthorization(access: .granted(.always), accuracy: .reduced), .limited)
     ])
     func permission(_ authorization: LocationAuthorization, _ status: PermissionStatus) {
         #expect(PermissionStatus(authorization) == status)
+    }
+
+    @Test("Every location permission's status allows use exactly when the permission allows updates")
+    func permissionAllowsUseWhenItUpdates() {
+        let accesses: [LocationAuthorization.Access] = [
+            .notDetermined, .denied, .restricted, .servicesOff, .granted(.whileInUse), .granted(.always)
+        ]
+        for access in accesses {
+            for accuracy in LocationAuthorization.Accuracy.allCases {
+                let authorization = LocationAuthorization(access: access, accuracy: accuracy)
+                #expect(PermissionStatus(authorization).allowsUse == authorization.allowsUpdates, "\(authorization)")
+            }
+        }
     }
 
     @Test("A place's summary has its words as they are, and a distance only where it's honest")

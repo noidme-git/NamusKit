@@ -25,8 +25,8 @@ step, and its actions say what they do, such as ``LiveLocationModel/startSharing
 
 The atoms turn NamusKitPlaces' values into what NamusKitUI shows: ``ApproximateDistance`` for `DistanceText`, a
 `PlaceSummary` from a ``Place``, and words for a precision, a share's phase and time left, and a channel's direction,
-from the kit's String Catalog. The models show permission as NamusKitUI's `PermissionStatus`, mapped as
-NamusKitOnboardingUI maps it.
+from the kit's String Catalog. The models show permission as NamusKitUI's `PermissionStatus`, mapped once here:
+NamusKitOnboardingUI's location source reads the same mapping.
 
 ### Private by default
 

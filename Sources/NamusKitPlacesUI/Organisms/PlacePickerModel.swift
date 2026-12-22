@@ -320,7 +320,7 @@ public final class PlacePickerModel {
         // A change that came as the picker stopped is the next start's to read.
         guard isStarted else { return }
         log.notice("Location permission changed to \(public: authorization.access.logName)")
-        let couldLocate = permission == .authorized || permission == .limited
+        let couldLocate = permission.allowsUse
         applyPermission(authorization)
         if authorization.allowsUpdates {
             // A locating under way asked for the permission itself, and carries on with it.

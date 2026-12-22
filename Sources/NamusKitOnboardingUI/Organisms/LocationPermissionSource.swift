@@ -1,4 +1,5 @@
 import NamusKitPlaces
+import NamusKitPlacesUI
 import NamusKitUI
 
 /// The location permission, read and asked for through NamusKitPlaces' `Locator`.

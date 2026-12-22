@@ -92,7 +92,7 @@ let package = Package(
         .target(name: "NamusKitCallsRTC", dependencies: ["NamusKitCore", "NamusKitCalls", "NamusKitRTC"]),
         // Wave 6: screen wiring
         .target(name: "NamusKitSettingsUI", dependencies: ["NamusKitCore", "NamusKitUI"], resources: [.process("Resources")]),
-        .target(name: "NamusKitOnboardingUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitNotifications", "NamusKitPlaces"]),
+        .target(name: "NamusKitOnboardingUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitNotifications", "NamusKitPlaces", "NamusKitPlacesUI"]),
         .target(name: "NamusKitPlacesUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitPlaces"], resources: [.process("Resources")]),
         // The Namus language: parser, validator, formulas (no SwiftUI)
         .target(name: "NamusKitLanguage", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity"]),

@@ -29,7 +29,7 @@ public enum PermissionStatus: Sendable, Hashable, CaseIterable {
     case restricted
 
     /// Whether the app may use it now, in full or in part.
-    var allowsUse: Bool {
+    public var allowsUse: Bool {
         switch self {
         case .authorized, .limited: true
         case .notDetermined, .denied, .restricted: false

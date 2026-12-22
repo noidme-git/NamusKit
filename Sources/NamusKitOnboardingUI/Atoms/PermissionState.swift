@@ -47,15 +47,9 @@ public struct PermissionState: Sendable, Hashable {
         }
     }
 
-    // Follow-up: this repeats NamusKitUI's `PermissionStatus.allowsUse`, which is internal there. Once the UI kit
-    // makes it public, read it from the status and delete this copy.
-
-    /// Whether the app may use the permission now, in full or in part.
+    /// Whether the app may use the permission now, in full or in part, as its status says.
     public var allowsUse: Bool {
-        switch status {
-        case .authorized, .limited: true
-        case .notDetermined, .denied, .restricted: false
-        }
+        status.allowsUse
     }
 
     /// The one thing a permission screen offers the person.

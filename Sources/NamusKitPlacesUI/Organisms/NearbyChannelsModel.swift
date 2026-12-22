@@ -184,7 +184,7 @@ public final class NearbyChannelsModel {
         guard radius != self.radius else { return }
         self.radius = radius
         log.notice("The radius changed to \(radius.meters) m")
-        guard isStarted, permission == .authorized || permission == .limited else { return }
+        guard isStarted, permission.allowsUse else { return }
         tasks.run(.refresh, Task { [weak self] in await self?.refresh() })
     }
 
@@ -239,7 +239,7 @@ public final class NearbyChannelsModel {
                     return
                 }
                 guard let self else { return }
-                guard self.permission == .authorized || self.permission == .limited else {
+                guard self.permission.allowsUse else {
                     self.log.debug("Skipped a refresh: the app may not have the location")
                     continue
                 }
@@ -267,7 +267,7 @@ public final class NearbyChannelsModel {
         // A change that came as the model stopped is the next start's to read.
         guard isStarted else { return }
         log.notice("Location permission changed to \(public: authorization.access.logName)")
-        let couldLocate = permission == .authorized || permission == .limited
+        let couldLocate = permission.allowsUse
         applyPermission(authorization)
         if authorization.allowsUpdates {
             guard !couldLocate || channels.isEmpty else { return }
