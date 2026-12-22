@@ -17,7 +17,8 @@ extension ListingOffer {
     ///   ``ListingsError/limitReached``.
     /// - The side whose round is the latest may withdraw.
     /// - A step on an offer past its expiration date is ``ListingsError/expired``, and any other step is
-    ///   ``ListingsError/notAllowed``.
+    ///   ``ListingsError/notAllowed``. A make for an offer already there is ``ListingsError/duplicate``, and an
+    ///   answer to an offer that isn't there is ``ListingsError/notFound``.
     ///
     /// Accepting doesn't close the listing: its owner closes it, and may name the buyer in its
     /// ``Listing/Closing/counterparty``.
