@@ -40,6 +40,7 @@ extension LogCoverageTests {
         case .mediaSend: .writes(.mediaSendTemplate)
         case .placePicker: .writes(.placePickerTemplate)
         case .history: .writes(.gridTemplate)
+        case .returns: .writes(.stepFlowTemplate)
         }
     }
 

@@ -35,6 +35,7 @@ enum PageSample: String, CaseIterable, Identifiable {
     case mediaSend
     case placePicker
     case history
+    case returns
 
     /// The folders pages sit in, by what they do, as the templates' are.
     enum Folder: String, CaseIterable {
@@ -93,6 +94,7 @@ enum PageSample: String, CaseIterable, Identifiable {
         case .mediaSend: .media
         case .placePicker: .places
         case .history: .lists
+        case .returns: .flows
         }
     }
 }
@@ -140,6 +142,7 @@ struct PageSampleView: View {
             case .mediaSend: MediaSendPage(state: .gallery)
             case .placePicker: PlacePickerPage(state: .gallery)
             case .history: HistoryPage(state: .gallery)
+            case .returns: ReturnsPage(state: .gallery)
             }
         }
         .frame(width: Self.width, height: Self.height)
@@ -184,6 +187,7 @@ struct PageSampleRoot: View {
         case .mediaSend: PagePreview(sample) { (state: MediaSendState) in MediaSendPage(state: state) }
         case .placePicker: PagePreview(sample) { (state: PlacePickerState) in PlacePickerPage(state: state) }
         case .history: PagePreview(sample) { (state: HistoryState) in HistoryPage(state: state) }
+        case .returns: PagePreview(sample) { (state: ReturnsState) in ReturnsPage(state: state) }
         }
     }
 }

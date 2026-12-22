@@ -19,7 +19,7 @@ The pages' folder holds the shell and the pages, the pages by the template they 
 | `Pages/Shell` | The shell a page opens in, the gallery of every page, and the log console |
 | `Pages/Lists` | Pages that fill a list, grid or search template: products, the cart, requests, notifications, chats, calls, search, a product's reviews, matches, the products viewed |
 | `Pages/Details` | Pages that fill the detail or info template: a product's page, a profile, a chat's info, an order |
-| `Pages/Flows` | Pages that fill a step flow, outcome, sign-in or onboarding: checkout, an order's outcome, signing in, the first run, deleting the account |
+| `Pages/Flows` | Pages that fill a step flow, outcome, sign-in or onboarding: checkout, an order's outcome, signing in, the first run, deleting the account, returning an order's items |
 | `Pages/Media` | Pages that fill the discovery or media-send template, or are the media viewer: a deck of profiles, sending picked photos and videos, and a conversation's photos and videos full screen |
 | `Pages/Forms` | Pages that fill the form or settings template: editing one's own profile, and the app's settings |
 | `Pages/Conversation` | Pages that fill the conversation template through one shared screen: a conversation with one person or a group, with a seller about one product, and with a match |
@@ -107,6 +107,10 @@ goes through checkout to the order's outcome. They hold to an honest shop:
   said; each asks first and says where the money goes.
 - The history lists the products viewed, newest first, each once. Each can be removed from its card's menu, Clear
   All asks first, and turning history off keeps nothing new; nothing written says which products were viewed.
+- A return asks which items go back and why, then when a courier collects them. An item sold as final sale shows
+  why it can't be returned; a change of mind costs a pickup fee, which the reason's menu says before it's chosen and
+  the refund shows as a line of its own from the first step; nothing is chosen for a person; and once requested, the
+  return shows its outcome in the flow's place, so it can't be requested twice.
 - A product's reviews open from its page, the most helpful first: each star level shows its share of the ratings and
   each topic how many reviews mention it, a star level chosen stays in the filters bar to remove on its own, filters
   that match nothing say so with a way back, and a review can be reported, giving a reason. Wherever the page asks
