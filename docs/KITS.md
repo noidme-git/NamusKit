@@ -1,12 +1,13 @@
 # The NamusKit map
 
-NamusKit is a family of 36 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
+NamusKit is a family of 37 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
 Every kit is one library product in one package, with one version for all of them.
 
 ## Layers
 
 Arrows point down only: a kit may import kits in its own layer or below, never above. NamusKitCore's `KitImportsTests`
-checks this on every test run, and that each target in Package.swift declares exactly the kits it imports.
+checks this on every test run, that each target in Package.swift declares exactly the kits it imports, and that every
+kit has one row in [The kits](#the-kits), in the layer this table gives it.
 
 | Layer | Kits |
 |---|---|
@@ -68,6 +69,7 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 34 | NamusKitLanguage | Identity | the Namus language: a JSON app description read strictly, validated, its safe formulas evaluated, versions migrated, the bundle's hash lock checked, and the registries kits fill (components, capabilities, data providers); no UI | 7 |
 | 35 | NamusKitRenderer | Scaffold | draws a validated Namus app with NamusKitUI's widgets: component adapters, the state store, the action runner, navigation, data sources, the app host view and the fallbacks, and the NamusKitApp module that loads it as the app starts | 7 |
 | 36 | NamusKitRendererTesting | Scaffold | for tests and tools, never an app: an outline of what the renderer draws for a screen, as text, for goldens, and the work drawing it takes, which its tests hold to a measured baseline | 7 |
+| 37 | NamusKitCoreTesting | Scaffold | test doubles for Core's seams, built with Core alone: clocks, stores that fail on demand, sample data and a wait until a condition holds; NamusKitTesting gives them too | 2 |
 
 ## Naming and API design
 

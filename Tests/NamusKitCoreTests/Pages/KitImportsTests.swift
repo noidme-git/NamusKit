@@ -4,7 +4,8 @@ import Testing
 /// The arrows between the package's targets, checked on every test run: a kit imports only kits in its own layer of
 /// docs/KITS.md or below, and only test targets and the kits made for tests import a kit made for tests; and each
 /// target in Package.swift declares the kits it imports, and imports the kits it declares, so none builds only because
-/// another kit brought its dependency along.
+/// another kit brought its dependency along. The map the layers come from holds every kit twice, in its Layers table
+/// and in its table of kits, which the documentation site lists the kits from, so the two are checked to agree.
 ///
 /// It reads the whole package, every kit, so it sits with the highest level.
 struct KitImportsTests {
@@ -58,6 +59,14 @@ struct KitImportsTests {
         #expect(problems == [])
     }
 
+    @Test("Every kit has one row in the map's table of kits, in the layer the Layers table gives it")
+    func everyKitHasItsRow() throws {
+        let kits = try PackageLayout.folders(in: PackageLayoutTests.root.appending(path: "Sources"))
+        #expect(kits.isEmpty == false)
+        let problems = KitImports.rowProblems(of: kits, inKitMap: try Self.kitMap())
+        #expect(problems == [])
+    }
+
     // MARK: The check
 
     @Test("The layers are read from the Layers table, the top row highest")
@@ -81,6 +90,32 @@ struct KitImportsTests {
             | 1 | NamusKitCore | Base |
             """
         #expect(KitImports.layers(inKitMap: map) == ["NamusKitChatUI": 1, "NamusKitPlacesUI": 1, "NamusKitCore": 0])
+    }
+
+    @Test("A kit with no row, two rows, or a row in another layer than the Layers table's is a problem")
+    func rowProblems() {
+        let map = """
+            ## Layers
+
+            | Layer | Kits |
+            |---|---|
+            | Screens | ChatUI |
+            | Base | Core, Wire |
+
+            ## The kits
+
+            | # | Kit (product) | Layer | What it gives an app | Wave |
+            |---|---|---|---|---|
+            | 1 | NamusKitCore | Base | logging | 1 |
+            | 2 | NamusKitChatUI | Base | wiring | 5 |
+            | 3 | NamusKitChatUI | Screens | wiring | 5 |
+            | 4 | NamusKitMesh | Network | a mesh, planned: the site lists it as coming | 3 |
+            """
+        #expect(KitImports.rowProblems(of: ["NamusKitCore", "NamusKitWire", "NamusKitChatUI"], inKitMap: map) == [
+            "NamusKitChatUI has 2 rows in The kits",
+            "NamusKitChatUI's row gives it Base, the Layers table Screens",
+            "NamusKitWire has no row in The kits"
+        ])
     }
 
     @Test("Imports of kits are found in every form, and commented-out ones aren't imports")
@@ -154,25 +189,70 @@ struct KitImportsTests {
 }
 
 /// Reads the arrows between targets: the layers docs/KITS.md sets, the kits a file imports, and the kits Package.swift
-/// says each target depends on.
+/// says each target depends on; and checks the map's two lists of kits agree.
 enum KitImports {
     /// Each kit's layer in the Layers table of docs/KITS.md `map`, as a rank: 0 for the bottom row, and higher above.
     static func layers(inKitMap map: String) -> [String: Int] {
-        let lines = map.split(separator: "\n", omittingEmptySubsequences: false)
-        let rows = lines.drop { $0 != "## Layers" }.dropFirst().prefix { !$0.hasPrefix("## ") }
-            .map { line in
-                line.split(separator: "|", omittingEmptySubsequences: false).map {
-                    $0.trimmingCharacters(in: .whitespaces)
-                }
-            }
-            .filter { $0.count == 4 && $0[1] != "Layer" && !$0[1].hasPrefix("-") }
+        let rows = layerRows(inKitMap: map)
         var layers: [String: Int] = [:]
         for (index, row) in rows.enumerated() {
-            for kit in row[2].split(separator: ",") {
-                layers["NamusKit" + kit.trimmingCharacters(in: .whitespaces)] = rows.count - 1 - index
+            for kit in row.kits {
+                layers[kit] = rows.count - 1 - index
             }
         }
         return layers
+    }
+
+    /// What's wrong with the rows docs/KITS.md `map` gives `kits` in its table of kits, the one the documentation site
+    /// lists the kits from: a kit with no row, or with more than one, and a row in another layer than the Layers
+    /// table's. A row for a kit the package doesn't hold yet is no problem: the site lists it as coming.
+    static func rowProblems(of kits: Set<String>, inKitMap map: String) -> [String] {
+        var layerOf: [String: String] = [:]
+        for row in layerRows(inKitMap: map) {
+            for kit in row.kits {
+                layerOf[kit] = row.layer
+            }
+        }
+        // Each row: the number, the kit, its layer, what it gives an app, and its wave.
+        let rows = table(under: "The kits", inKitMap: map).filter { $0.count >= 3 }
+        var problems: [String] = []
+        for kit in kits.sorted() {
+            let own = rows.filter { $0[1] == kit }
+            if own.isEmpty {
+                problems.append("\(kit) has no row in The kits")
+            } else if own.count > 1 {
+                problems.append("\(kit) has \(own.count) rows in The kits")
+            }
+            for row in own where row[2] != layerOf[kit] {
+                problems.append("\(kit)'s row gives it \(row[2]), the Layers table \(layerOf[kit] ?? "no layer")")
+            }
+        }
+        return problems
+    }
+
+    /// The rows of the Layers table of docs/KITS.md `map`, the top row first: each layer and its kits, by module name.
+    private static func layerRows(inKitMap map: String) -> [(layer: String, kits: [String])] {
+        table(under: "Layers", inKitMap: map).filter { $0.count == 2 }.map { row in
+            let kits = row[1].split(separator: ",").map { "NamusKit" + $0.trimmingCharacters(in: .whitespaces) }
+            return (layer: row[0], kits: kits)
+        }
+    }
+
+    /// The body rows of the first table under `## heading` in docs/KITS.md `map`, each as its cells, without the
+    /// header row and the rule below it.
+    private static func table(under heading: String, inKitMap map: String) -> [[String]] {
+        let section = map.split(separator: "\n", omittingEmptySubsequences: false)
+            .drop { $0 != "## \(heading)" }.dropFirst()
+            .prefix { !$0.hasPrefix("## ") }
+        return section.drop { !$0.hasPrefix("|") }.prefix { $0.hasPrefix("|") }.dropFirst(2).map { line in
+            var cells = line.trimmingCharacters(in: .whitespaces).dropFirst()
+            if cells.hasSuffix("|") {
+                cells = cells.dropLast()
+            }
+            return cells.split(separator: "|", omittingEmptySubsequences: false).map {
+                $0.trimmingCharacters(in: .whitespaces)
+            }
+        }
     }
 
     /// The kits imported in `source`, by module name: plain, `@testable` and `@_exported` imports, imports with an
