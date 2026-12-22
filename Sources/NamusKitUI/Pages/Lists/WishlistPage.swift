@@ -1,3 +1,4 @@
+import NamusKitCore
 import SwiftUI
 
 /// The states a person's saved lists are shown in: their lists; one opened that only they see; one opened that's
@@ -38,6 +39,14 @@ struct SavedList: Identifiable, Equatable {
     /// Its covers: the first products' photos.
     var covers: [ImageReference] {
         productIDs.prefix(4).map { ImageReference(id: $0) }
+    }
+
+    /// Who sees it, as its header says: only its owner, or the people it's shared with, by name, in the order the
+    /// friends are listed, joined as `locale`'s language joins a list.
+    func audience(in locale: Locale) -> String {
+        let names = Wishlists.friends.filter { sharedWith.contains($0.id) }.map(\.name)
+        guard !names.isEmpty else { return "Only you can see this list" }
+        return "Shared with \(names.formatted(.list(type: .and).locale(locale)))"
     }
 
     /// The product `id` as a line saved for later, with the price it was saved at, where its price dropped since it
@@ -224,6 +233,8 @@ private struct SavedListGrid: View {
 
     @State private var opened: String?
 
+    @Environment(\.locale) private var locale
+
     var body: some View {
         let list = wishlists.list(listID)
         GridTemplate(phase: list?.productIDs.isEmpty == false ? .loaded : .empty) {
@@ -240,7 +251,11 @@ private struct SavedListGrid: View {
                 }
             }
         } header: {
-            SectionHeader(Text(verbatim: audience(of: list)), actionTitle: Text(verbatim: "Share"), action: share)
+            SectionHeader(
+                Text(verbatim: list?.audience(in: locale) ?? ""),
+                actionTitle: Text(verbatim: "Share"),
+                action: share
+            )
         } empty: {
             EmptyState(
                 Text(verbatim: "This list is empty"),
@@ -252,12 +267,6 @@ private struct SavedListGrid: View {
         .navigationDestination(item: $opened) { id in
             ProductDetailPage(state: .variants, product: SampleShop.product(id))
         }
-    }
-
-    /// Who sees `list`: only its owner, or the people it's shared with, by name, as the reader's language lists them.
-    private func audience(of list: SavedList?) -> String {
-        let names = Wishlists.friends.filter { list?.sharedWith.contains($0.id) == true }.map(\.name)
-        return names.isEmpty ? "Only you can see this list" : "Shared with \(names.formatted(.list(type: .and)))"
     }
 
     /// The product `id`'s heart: on while it's in the list; turned off, it takes the product out.

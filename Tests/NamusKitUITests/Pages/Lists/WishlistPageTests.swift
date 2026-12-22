@@ -5,8 +5,8 @@ import Testing
 @testable import NamusKitUI
 
 /// A person's saved lists: the lists, one private and one shared, a price drop drawn as a saved cart line whose Move to
-/// Cart moves it to the cart, a product taken out of a list, a list shared with people, nothing saved, what it writes,
-/// and its drawing in both directions.
+/// Cart moves it to the cart, a product taken out of a list, who sees a list in the reader's language, a list shared
+/// with people, nothing saved, what it writes, and its drawing in both directions.
 @MainActor
 struct WishlistPageTests {
     typealias Written = LogCoverageTests.Written
@@ -81,6 +81,15 @@ struct WishlistPageTests {
         #expect(applied.count { $0 == CartRowLook.wordsAccessibility } == lines, "a cart line's words, one for each")
         let shown = log.sink.entries.filter { $0.category == CartRowEvents.category }
         #expect(shown.count { $0.message.hasPrefix("priceChangedShown") } == lines)
+    }
+
+    @Test("Who sees a shared list is said in the reader's language, its names joined as that language joins a list")
+    func audience() throws {
+        let shared = try #require(Wishlists(.sharedList).opened)
+        #expect(shared.audience(in: Locale(identifier: "en")) == "Shared with Asha Rao and Ravi Kumar")
+        #expect(shared.audience(in: Locale(identifier: "hi")) == "Shared with Asha Rao और Ravi Kumar")
+        let own = try #require(Wishlists(.privateList).opened)
+        #expect(own.audience(in: Locale(identifier: "hi")) == "Only you can see this list")
     }
 
     @Test("Sharing a list marks it shared and writes how many people, never whom; sharing with no one does nothing")
