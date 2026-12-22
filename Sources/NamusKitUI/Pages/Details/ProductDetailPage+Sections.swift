@@ -28,6 +28,12 @@ extension ProductDetailChoices {
         offersNotify || canAdd
     }
 
+    /// When the buy box draws its header again: as it shows, then as its live deal ends, where its price leaves the
+    /// deal's tone.
+    var schedule: MomentsSchedule {
+        MomentsSchedule(moments: dealEnd.map { [$0] } ?? [])
+    }
+
     /// Asks to be told when the product is for sale, or stops asking; or adds it to the cart.
     mutating func buy() {
         if offersNotify {
@@ -60,8 +66,9 @@ extension ProductDetailState {
     }
 }
 
-/// A product's buy box: its header, then the page's own buy button, which does what the bar's does. The bar is held
-/// back until the box has scrolled away, so the two never show at once, unless the bar always shows.
+/// A product's buy box: its header, drawn again as a live deal ends, then the page's own buy button, which does what
+/// the bar's does. The bar is held back until the box has scrolled away, so the two never show at once, unless the bar
+/// always shows.
 struct ProductBuyBox: View {
     let product: SampleProduct
     @Binding var choices: ProductDetailChoices
@@ -70,12 +77,15 @@ struct ProductBuyBox: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.medium) {
-            ProductDetailHeader(
-                product: product,
-                ratings: choices.ratings,
-                stock: choices.stock,
-                dealEnd: choices.dealEnd
-            )
+            TimelineView(choices.schedule) { context in
+                ProductDetailHeader(
+                    product: product,
+                    ratings: choices.ratings,
+                    stock: choices.stock,
+                    dealEnd: choices.dealEnd,
+                    now: context.date
+                )
+            }
             // Until the product loads there's nothing to add, so no button to add it with.
             if choices.showsProduct {
                 Button(choices.buyTitle) {
@@ -90,8 +100,8 @@ struct ProductBuyBox: View {
 }
 
 /// The top of a product's page: its name as a heading, its price against its MRP, inclusive of all taxes, in the
-/// deal's tone during a live deal, with a countdown to the deal's real end; that it's sold out or coming soon where it
-/// is; and its rating, the same summary the page's breakdown shows.
+/// deal's tone until a live deal ends, with a countdown to the deal's real end; that it's sold out or coming soon where
+/// it is; and its rating, the same summary the page's breakdown shows.
 struct ProductDetailHeader: View {
     let product: SampleProduct
     let ratings: RatingSummary
@@ -99,8 +109,15 @@ struct ProductDetailHeader: View {
     let stock: StockStatus
     /// When its live deal ends; nil without a deal.
     var dealEnd: Date?
+    /// The moment it's drawn at, which the price's tone is read at.
+    let now: Date
 
     @Environment(\.resolvedTheme) private var theme
+
+    /// The price's tone: the deal's until the deal ends; regular after it, and without one.
+    private var tone: PriceTone {
+        dealEnd.map { now < $0 } == true ? .deal : .regular
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.small) {
@@ -114,7 +131,7 @@ struct ProductDetailHeader: View {
                 caption: Text(verbatim: "Inclusive of all taxes"),
                 emphasis: .prominent
             )
-            .priceTone(dealEnd == nil ? .regular : .deal)
+            .priceTone(tone)
             if let dealEnd {
                 Countdown(until: dealEnd, endedText: Text(verbatim: "Deal ended"))
             }

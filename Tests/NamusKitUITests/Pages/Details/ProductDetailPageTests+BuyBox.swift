@@ -5,7 +5,8 @@ import Testing
 @testable import NamusKitUI
 
 /// A product's buy box and what follows it: Notify Me for a product sold out or coming soon, a live deal's countdown to
-/// its real end, the store that sells it, the shop's offers, the product's questions, and products like it.
+/// its real end and its tone until then, the bar held back behind the box and led by the store, the store that sells
+/// it, the shop's offers, the product's questions, and products like it.
 extension ProductDetailPageTests {
     /// A fixed moment the pages open at, so each end is the same in every run.
     static let opened = Date(timeIntervalSince1970: 1_766_400_000)
@@ -63,14 +64,57 @@ extension ProductDetailPageTests {
 
     @Test("The header shows the stock it's given and a deal's countdown only during a deal")
     func header() {
-        let product = SampleShop.featured
-        let soon = ProductDetailHeader(product: product, ratings: SampleShop.ratings, stock: .comingSoon(on: nil))
+        func header(stock: StockStatus, dealEnd: Date? = nil) -> ProductDetailHeader {
+            ProductDetailHeader(
+                product: SampleShop.featured,
+                ratings: SampleShop.ratings,
+                stock: stock,
+                dealEnd: dealEnd,
+                now: Self.opened
+            )
+        }
+        let soon = header(stock: .comingSoon(on: nil))
         #expect(PageChecks.stored(StockStatus.self, in: soon.body) == [.comingSoon(on: nil)])
-        let end = Self.opened.addingTimeInterval(3_600)
-        let deal = ProductDetailHeader(product: product, ratings: SampleShop.ratings, stock: .inStock, dealEnd: end)
+        let deal = header(stock: .inStock, dealEnd: Self.opened.addingTimeInterval(3_600))
         #expect(PageChecks.stored(Countdown.self, in: deal.body).count == 1)
-        let plain = ProductDetailHeader(product: product, ratings: SampleShop.ratings, stock: .inStock)
-        #expect(PageChecks.stored(Countdown.self, in: plain.body).isEmpty)
+        #expect(PageChecks.stored(Countdown.self, in: header(stock: .inStock).body).isEmpty)
+    }
+
+    /// Once the deal's countdown said it ended, the price kept the deal's tone.
+    @Test("A live deal's price is in the deal's tone until the deal ends; every other price in the regular tone",
+          arguments: ProductDetailState.allCases)
+    func priceTone(state: ProductDetailState) {
+        let choices = ProductDetailChoices(state, now: Self.opened)
+        func tones(at date: Date) -> [PriceTone] {
+            let header = ProductDetailHeader(
+                product: SampleShop.featured,
+                ratings: choices.ratings,
+                stock: choices.stock,
+                dealEnd: choices.dealEnd,
+                now: date
+            )
+            return PageChecks.stored(PriceTone.self, in: header.body)
+        }
+        #expect(tones(at: Self.opened) == [state == .deal ? .deal : .regular])
+        if let end = choices.dealEnd {
+            #expect(tones(at: end.addingTimeInterval(-1)) == [.deal])
+            #expect(tones(at: end) == [.regular], "the deal ended")
+            // The box draws its header again as the deal ends.
+            #expect(choices.schedule.entries(from: Self.opened, mode: .normal) == [Self.opened, end])
+        }
+        let box = ProductBuyBox(product: SampleShop.featured, choices: .constant(choices))
+        #expect(PageChecks.stored(MomentsSchedule.self, in: box.body) == [choices.schedule])
+    }
+
+    @Test("The buy box holds the bar back until it scrolls away, and the bar has Visit Store before the buy button",
+          arguments: [ProductDetailState.variants, .outOfStock, .deal])
+    func buyBoxAndBar(state: ProductDetailState) {
+        let choices = ProductDetailChoices(state, now: Self.opened)
+        let box = ProductBuyBox(product: SampleShop.featured, choices: .constant(choices))
+        #expect(PageChecks.stored(TemplateBarMarker.self, in: box.body).count == 1)
+        let page = ProductDetailPage(state: state, now: Self.opened)
+        let actions = PageChecks.stored(BarAction.self, in: page.body).map { WebsiteGallery.shownWords(in: $0.title) }
+        #expect(actions == [["Visit Store"], [choices.buyTitle]], "the store leads; the buy button is the bar's own")
     }
 
     @Test("Products like it come from its own aisle, never the product itself")

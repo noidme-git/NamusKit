@@ -60,7 +60,9 @@ struct ProductDetailPageTests {
     func price() {
         let product = SampleShop.featured
         #expect(product.mrp > product.price)
-        let header = ProductDetailHeader(product: product, ratings: product.ratingSummary, stock: product.stock)
+        let header = ProductDetailHeader(
+            product: product, ratings: product.ratingSummary, stock: product.stock, now: Self.opened
+        )
         let words = WebsiteGallery.shownWords(in: header.body)
         #expect(words.contains("MRP"), "the MRP's caption")
         #expect(words.contains("Inclusive of all taxes"), "the price's caption")
