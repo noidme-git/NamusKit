@@ -35,19 +35,22 @@ Tools/release-gate/run.sh                       # takes swift test's options, su
 SWIFT="xcrun swift" Tools/release-gate/run.sh   # with Xcode's toolchain
 ```
 
-It runs its own tests, then fails while any word in any kit's String Catalog (`Sources/<Kit>/Resources/*.xcstrings`)
-is missing from a language the package ships, or is in a state other than "translated", such as "needs_review". The
-package ships every language any catalogue has: one kit's words show on the same screens as another's, so a kit in
-fewer languages would read in English among words in the person's language.
-The everyday tests accept words awaiting review, so a kit can grow before a speaker has read its words; a release
-can't, since those words are what VoiceOver says. A native speaker reviews each language and marks each word
-"translated" in Xcode's String Catalog editor.
+It runs its own tests, then fails while any word in any kit's String Catalog (`Sources/<Kit>/Resources/*.xcstrings`) is
+missing from a language the package ships, or is in a state other than "translated", such as "needs_review". The package
+ships every language any catalogue has: one kit's words show on the same screens as another's, so a kit in fewer
+languages would read in English among words in the person's language. The everyday tests accept words awaiting review,
+so a kit can grow before a speaker has read its words; a release can't, since those words are what VoiceOver says. A
+native speaker reviews each language and marks each word "translated" in Xcode's String Catalog editor.
 
-Last, it runs the tests that read the compiled translations with `NAMUSKIT_RELEASE_GATE=1`: each language resolves
-from the built bundle, and each word that holds a count resolves to its form for one and for several in English,
-Hindi, Tamil and Telugu. The everyday suite skips those tests where the build compiled no String Catalogs; under the
-gate they fail there instead. The gate builds with SwiftPM's default build system, which compiles String Catalogs, so
-don't pass it `--build-system native`.
+Then it runs the whole suite with `NAMUSKIT_RELEASE_GATE=1`, on the Mac and then on an iOS simulator. The tests that
+read the compiled translations, which the everyday suite skips where the build compiled no String Catalogs, run under
+the gate and fail there instead: NamusKitUI's words resolve from the built bundle in each language, and the count words
+its components' tests read take their forms for one and for several in English, Hindi, Tamil and Telugu. NamusKitUI's
+everyday tests check, in its catalogue itself, that every count word has both forms in each language. On iOS, text grows
+with Dynamic Type, so the tests at the largest text size run there, and so does the code only iOS builds. The gate
+builds with SwiftPM's default build system, which compiles String Catalogs, so don't pass it `--build-system native`.
+The iOS run needs Xcode and an iPhone simulator: `IOS_DESTINATION` names one, as xcodebuild's `-destination`
+(`platform=iOS Simulator,id=<udid>`), and by default the gate takes the first iPhone simulator on the newest iOS.
 
 The full accessibility audit (`performAccessibilityAudit` over the component gallery) needs an app host and a UI test
 bundle, which a Swift package can't declare, so it isn't part of the gate; the package's tests prove the same

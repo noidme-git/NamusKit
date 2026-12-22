@@ -181,9 +181,10 @@ NamusKitUI's accessibility is proven by tests, not claimed in its documentation:
 - **Words, not only structure.** Every gallery sample is drawn, and what its views apply through `ViewAccessibility`
   is checked against what its component says: the structure (element, traits, tap area, actions) and the English
   words of its label, value, hint, actions and Voice Control names.
-- **Every language.** The kit's words ship in English, Hindi, Tamil and Telugu. A word that holds a count has a form
-  for one and a form for several in each, resolved from the built bundle for 1 and 5. The release gate
-  (`Tools/release-gate/run.sh`, see CONTRIBUTING.md) fails while a word awaits a speaker's review.
+- **Every language.** The kit's words ship in English, Hindi, Tamil and Telugu, as every kit's do. A word that holds a
+  count has a form for one and a form for several in each, and those its components' tests read are resolved from the
+  built bundle for 1 and 5. The release gate (`Tools/release-gate/run.sh`, see CONTRIBUTING.md) fails while a word is
+  missing from a language or awaits a speaker's review.
 - **Every script.** The components that hold words or numbers are drawn in Devanagari, Tamil and Telugu, and in those
   scripts' digits, at the default text size and AX5: what they draw stays in their frame, numbers are drawn in the
   script's digits, text in a fixed frame (an avatar's initials, a step marker's number) isn't cut short to an ellipsis,
@@ -195,9 +196,9 @@ NamusKitUI's accessibility is proven by tests, not claimed in its documentation:
   A badge's and a chip's words take one line at the default sizes, by design, so there they're proven whole at their own
   width, and at accessibility sizes wrapped in a narrow space. A brand font without those scripts falls back to the
   system's.
-- **The largest text size, on the Mac.** The suite runs with `swift test` on the Mac, where text doesn't grow with
+- **The largest text size.** The everyday suite runs with `swift test` on the Mac, where text doesn't grow with
   Dynamic Type: there AX5 proves the layouts it switches to (stacking, line limits, wrapping), not text grown to AX5's
-  size. That takes a run on iOS, which this package's tests don't do yet.
+  size. Text grown to AX5's size is drawn on iOS, where the release gate runs the suite on a simulator before a tag.
 - **What VoiceOver reads, as applied.** The tests read what each view applies, not what VoiceOver says: SwiftUI on the
   Mac builds no accessibility tree for a view drawn off screen, even in a window, so an element's combined label, and
   the order its parts are read in (a `ListRow`'s title before its leading content), are the intended ones until an app
