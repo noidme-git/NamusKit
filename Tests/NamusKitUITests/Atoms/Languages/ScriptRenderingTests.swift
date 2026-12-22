@@ -67,6 +67,36 @@ struct ScriptRenderingTests {
         } > ScriptDrawing.noticeableDifference)
     }
 
+    /// A check that compares two drawings made at different times counted a moment's difference as the view's own: in a
+    /// fresh process the search field draws its prompt lighter for a few milliseconds, so a title drawn then, and
+    /// hidden later, counted the prompt as drawn over by the title. Each script: the greys a view draws in turn, the
+    /// last one from then on; and how many drawings it takes to see two in a row alike.
+    @Test(
+        "A view is drawn until two drawings in a row match, and the settled drawing is what the checks read",
+        arguments: [([120], 2), ([200, 120], 3), ([210, 180, 150, 120], 5)] as [([UInt8], Int)]
+    )
+    func settles(greys: [UInt8], draws: Int) throws {
+        var script = ScriptedDrawing(greys)
+        let drawn = try ScriptDrawing.settled { try script.next() }
+        #expect(script.draws == draws)
+        #expect(ScriptedDrawing.grey(of: drawn) == greys.last)
+    }
+
+    @Test("A view that never draws alike twice in a row is drawn five times, and fails naming its last two drawings")
+    func neverSettles() throws {
+        var script = ScriptedDrawing([250, 200, 150, 100, 50, 0])
+        let failure = try #require(throws: ScriptDrawing.Unsettled.self) {
+            try ScriptDrawing.settled { try script.next() }
+        }
+        #expect(script.draws == 5)
+        #expect(ScriptedDrawing.grey(of: failure.previous) == 100)
+        #expect(ScriptedDrawing.grey(of: failure.last) == 50)
+        #expect(failure.description == """
+            drawn 5 times, no two drawings in a row alike: drawings 4 and 5 differ in 4 pixels, within columns 0-1 \
+            and rows 0-1
+            """)
+    }
+
     /// Draws the view `make` builds around `title` at its ideal width and checks nothing is drawn outside the view and
     /// the title, drawn there, falls only on the view's background; then, given a `width`, draws it that narrow and
     /// checks the same, and that it holds as much of the title, wrapped rather than cut short.
@@ -96,6 +126,44 @@ struct ScriptRenderingTests {
         let narrow = ScriptDrawing.titlePixels(shown: shownNarrow, hidden: try drawn(hidden, width: width))
         #expect(ScriptDrawing.keepsInk(narrow.count, of: ideal.count), "the title is cut short at \(width) points")
         #expect(narrow.overlapping <= ScriptDrawing.noticeableDifference, "the title draws over the view's other parts")
+    }
+}
+
+/// A drawing step for ``ScriptDrawing/settled(_:)``'s tests: it draws a script of greys in turn, each as a drawing
+/// two pixels square, and the last one again once the script runs out, as a view that settles late, or never, draws.
+struct ScriptedDrawing {
+    private let greys: [UInt8]
+    /// How many drawings it has made.
+    private(set) var draws = 0
+
+    init(_ greys: [UInt8]) {
+        self.greys = greys
+    }
+
+    /// The script's next drawing.
+    mutating func next() throws -> ScriptDrawing.Drawn {
+        let grey = CGFloat(greys[min(draws, greys.count - 1)]) / 255
+        draws += 1
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(CGContext(
+            data: nil,
+            width: 2,
+            height: 2,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: space,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(CGColor(srgbRed: grey, green: grey, blue: grey, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 2, height: 2))
+        let image = try #require(context.makeImage())
+        let pixels = try #require(Pixels(image))
+        return ScriptDrawing.Drawn(pixels: pixels, frame: PixelFrame(left: 0, top: 0, width: 2, height: 2))
+    }
+
+    /// The grey a scripted drawing is.
+    static func grey(of drawn: ScriptDrawing.Drawn) -> UInt8 {
+        drawn.pixels.colour(column: 0, row: 0).colour.red
     }
 }
 
