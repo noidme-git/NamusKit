@@ -31,13 +31,23 @@ enum LoadedImagePhase: Equatable {
     /// There's no loader to load it with.
     case empty
 
-    /// What shows: a lock for an image that may not be seen, with or without a loader; else an empty placeholder where
-    /// there's no loader to load it with; else `phase`.
-    static func shown(_ phase: LoadedImagePhase, hasReference: Bool, hasLoader: Bool) -> LoadedImagePhase {
-        switch LoadedImageStage(phase).shown(hasReference: hasReference, hasLoader: hasLoader) {
-        case .concealed: .concealed
-        case .empty: .empty
-        case .loading, .loaded, .failed: phase
+    /// What shows of `reference`, the image drawn now, with `phase` reached by the load of `request`: a lock for an
+    /// image that may not be seen, with or without a loader; else an empty placeholder where there's no loader to load
+    /// it with; else `phase` where its load asked for this image, and loading where it asked for another. So a view
+    /// that keeps its identity while its reference changes, such as a reused row, never shows the last image, its
+    /// failure or its lock for the next, in the update before the next one's load starts; a new size of the same
+    /// image keeps it showing.
+    static func shown(
+        _ phase: LoadedImagePhase,
+        reachedFor request: LoadedImageRequest?,
+        reference: ImageReference?,
+        hasLoader: Bool
+    ) -> LoadedImagePhase {
+        let current = request?.referenceID == reference?.id ? phase : .loading
+        switch LoadedImageStage(current).shown(hasReference: reference != nil, hasLoader: hasLoader) {
+        case .concealed: return .concealed
+        case .empty: return .empty
+        case .loading, .loaded, .failed: return current
         }
     }
 

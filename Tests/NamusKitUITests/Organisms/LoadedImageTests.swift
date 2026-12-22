@@ -177,10 +177,12 @@ struct LoadedImageTests {
 
     @Test("What shows: concealed without a reference, the placeholder without a loader, else the load's phase")
     func shown() {
-        #expect(LoadedImagePhase.shown(.failed, hasReference: false, hasLoader: true) == .concealed)
-        #expect(LoadedImagePhase.shown(.failed, hasReference: true, hasLoader: false) == .empty)
-        #expect(LoadedImagePhase.shown(.failed, hasReference: true, hasLoader: true) == .failed)
-        #expect(LoadedImagePhase.shown(.loading, hasReference: true, hasLoader: true) == .loading)
+        let image = Self.reference
+        let request = LoadedImageRequest(referenceID: image.id, previewID: nil, attempt: 0, pixelSize: Self.size)
+        #expect(LoadedImagePhase.shown(.failed, reachedFor: request, reference: nil, hasLoader: true) == .concealed)
+        #expect(LoadedImagePhase.shown(.failed, reachedFor: request, reference: image, hasLoader: false) == .empty)
+        #expect(LoadedImagePhase.shown(.failed, reachedFor: request, reference: image, hasLoader: true) == .failed)
+        #expect(LoadedImagePhase.shown(.loading, reachedFor: request, reference: image, hasLoader: true) == .loading)
     }
 
     @Test("A retry writes the tap at info and asks for a new load; a new size or attempt is a new request")

@@ -27,7 +27,8 @@ import SwiftUI
 /// control where its load is: the control reads the label and the state in its own element, offers "Try Again" as
 /// one of its actions, and keeps every tap. Its clipping and the preview's blur while it loads come from
 /// ``LoadedImageTokens``; a hidden image's preview is hidden as all hidden content is, by `concealed(_:label:)`. Once
-/// loaded, a new frame size keeps the image showing while a sharper one loads.
+/// loaded, a new frame size keeps the image showing while a sharper one loads; a new reference, as in a reused row,
+/// shows loading until its own image is there, never the last one.
 ///
 /// It writes to the log under "ui.loaded-image": at debug each load it starts, with the reference's identifier
 /// redacted, and how long a load took, in milliseconds, and a preview that didn't load; at warning a load that failed,
@@ -114,6 +115,7 @@ public struct LoadedImage: View {
     @State private var phase = LoadedImagePhase.loading
     @State private var loadedPreview: KeptImage?
     @State private var attempt = 0
+    /// The request whose load reached `phase`: what shows is its phase only while it asks for the image shown.
     @State private var lastRequest: LoadedImageRequest?
     /// The size the loaded picture is drawn at, as last laid out, where it measures it: what it tells the views around
     /// it.
@@ -123,6 +125,8 @@ public struct LoadedImage: View {
     public var body: some View {
         let tokens = theme.components.loadedImage
         let scale = displayScale * LoadedImageRequest.drawn(drawScale)
+        let hasLoader = loader != nil
+        let shown = LoadedImagePhase.shown(phase, reachedFor: lastRequest, reference: reference, hasLoader: hasLoader)
         GeometryReader { proxy in
             let size = proxy.size
             let request = LoadedImageRequest(
@@ -131,19 +135,19 @@ public struct LoadedImage: View {
                 attempt: attempt + retries,
                 pixelSize: LoadedImageRequest.pixelSize(size, scale: scale)
             )
-            content(size: size, tokens: tokens)
+            content(shown, size: size, tokens: tokens)
                 .frame(width: size.width, height: size.height)
                 .task(id: request) {
                     await load(request)
                 }
         }
         .clipShape(LoadedImageLook.clipShape(tokens, clip: clip, in: theme))
-        .preference(key: LoadedImageStageKey.self, value: LoadedImageStage(phase))
+        .preference(key: LoadedImageStageKey.self, value: LoadedImageStage(shown))
     }
 
+    /// What shows for the load at `shown`, in a frame of `size`.
     @ViewBuilder
-    private func content(size: CGSize, tokens: LoadedImageTokens) -> some View {
-        let shown = LoadedImagePhase.shown(phase, hasReference: reference != nil, hasLoader: loader != nil)
+    private func content(_ shown: LoadedImagePhase, size: CGSize, tokens: LoadedImageTokens) -> some View {
         // Only the preview of this image: one loaded for another, before this view's preview changed, never shows.
         let previewImage = KeptImage.kept(loadedPreview, for: preview)?.image
         switch shown {
