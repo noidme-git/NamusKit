@@ -3,7 +3,6 @@ import NamusKitContacts
 import NamusKitGroups
 import NamusKitIdentity
 import NamusKitMessaging
-import NamusKitSync
 import NamusKitUI
 import SwiftUI
 import Testing
@@ -12,35 +11,6 @@ import Testing
 /// The small adapters from Messaging, Contacts and Groups to what a row shows.
 struct AdapterTests {
     let chat = Conversation(with: Cast.ana)
-
-    // MARK: Delivery marks
-
-    @Test(arguments: [
-        (DeliveryState.queued, DeliveryStatus.pending),
-        (.sending, .pending),
-        (.accepted, .sent),
-        (.delivered, .delivered),
-        (.read, .read),
-        (.failed(.expired), .failed),
-        (.failed(.refused), .failed),
-        (.failed(.evicted), .failed)
-    ])
-    func anOwnMessageShowsTheMarksOfItsState(state: DeliveryState, status: DeliveryStatus) {
-        let message = Sample.outgoing("hi", in: chat.id, to: [Cast.ana], state: state, at: 0)
-        #expect(DeliveryStatus(of: message) == status)
-    }
-
-    @Test func aGroupMessageShowsItsLeastAdvancedState() {
-        var message = Sample.outgoing("hi", in: .group("g"), to: [Cast.ana, Cast.ben], state: .read, at: 0)
-        message.deliveryStates[Cast.ben.fingerprint] = .accepted
-        #expect(DeliveryStatus(of: message) == .sent)
-    }
-
-    @Test func othersMessagesDeletedOnesAndThoseToNoOneShowNoMarks() {
-        #expect(DeliveryStatus(of: Sample.incoming("hi", in: chat.id, from: Cast.ana, at: 0)) == nil)
-        #expect(DeliveryStatus(of: Sample.outgoing("", in: chat.id, to: [Cast.ana], at: 0, isDeleted: true)) == nil)
-        #expect(DeliveryStatus(of: Sample.outgoing("hi", in: .group("g"), to: [], at: 0)) == nil)
-    }
 
     // MARK: People
 

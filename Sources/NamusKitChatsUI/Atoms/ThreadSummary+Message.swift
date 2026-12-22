@@ -1,17 +1,19 @@
+import NamusKitChatUI
 import NamusKitMessaging
 import NamusKitUI
 import SwiftUI
 
 extension ThreadSummary.LastItem {
     /// A row's last item from a message: its preview's kind and words on one line, who wrote it where the row names
-    /// them, when it was sent, and, for the person's own message, how far it has got.
+    /// them, when it was sent, and, for the person's own message, how far it has got, with the marks the conversation
+    /// screens show (NamusKitChatUI's `DeliveryStatus(_:)`).
     init(_ message: Message, preview: MessagePreview, author: Text?) {
         self.init(
             kind: preview.kind,
             excerpt: preview.excerpt.flatMap(Excerpt.oneLine).map { Text(verbatim: $0) },
             author: author,
             date: message.sentDate,
-            status: DeliveryStatus(of: message)
+            status: DeliveryStatus(message)
         )
     }
 }

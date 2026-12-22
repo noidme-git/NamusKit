@@ -48,7 +48,11 @@ struct MessagePreviewTests {
         ("application/pdf", .document),
         ("text/plain", .document),
         ("", .document),
-        ("nonsense", .document)
+        ("nonsense", .document),
+        ("image /jpeg", .document),
+        ("image/ jpeg", .document),
+        ("image/ svg+xml", .document),
+        ("text /vcard", .document)
     ])
     func attachmentsGiveTheirKindByContentType(contentType: String, kind: ContentKind) {
         #expect(MessagePreview(message("", attachments: [file(contentType)])).kind == kind)
