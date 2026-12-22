@@ -16,7 +16,7 @@ struct TimeLimitTests {
             "OnDeviceModelTests", "ScriptedAvailabilityTests", "ScriptedOptionsTests", "ScriptedRepliesTests",
             "ScriptedStructuredContentTests", "ScriptedToolTests"
         ],
-        "NamusKitAPITests": ["NetworkRouteTests", "RedirectGuardTests", "SigningMiddlewareTests"],
+        "NamusKitAPITests": ["RedirectGuardTests", "SigningMiddlewareTests"],
         "NamusKitAppTests": ["AppRootBrandTests", "AppRootTests"],
         "NamusKitCallsTests": ["SystemRulesTests"],
         "NamusKitContactsTests": [
@@ -50,7 +50,7 @@ struct TimeLimitTests {
             "InMemoryMarketplaceTests", "InterruptedPurchaseTests", "ListeningTests", "OfferTests", "PlanChangeTests",
             "PurchasingTests", "RefundTests", "StorefrontTests", "SubscriptionStatusTests"
         ],
-        "NamusKitRealtimeTests": ["KeptSocket", "URLSessionWebSocketConnectorTests"],
+        "NamusKitRealtimeTests": ["KeptSocket"],
         "NamusKitRendererTests": ["RendererLimitsBoundsTests", "RunBudgetSpendTests"],
         "NamusKitSearchTests": [
             "SearchIndexFileChangeTests", "SearchIndexFileTests", "SearchIndexTests", "SearchIndexWritingTests"

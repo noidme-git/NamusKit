@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import NamusKitAPI
 
+@Suite(.timeLimit(.minutes(1)))
 struct NetworkRouteTests {
     let request = URLRequest(url: URL(string: "https://api.example.com/v1/items") ?? URL(filePath: "/"))
 
