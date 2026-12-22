@@ -49,6 +49,15 @@ struct ICEPolicyTests {
         #expect(policy.configuration(gathersAhead: false).candidatePoolSize == 0)
     }
 
+    @Test("A relay-only policy makes relay-only connections, which hide the device's address; the default uses all")
+    func relayOnly() {
+        let hidden = ICEPolicy(servers: [turn], usesTURN: true, transportPolicy: .relayOnly)
+        #expect(hidden.configuration(gathersAhead: false).transportPolicy == .relayOnly)
+        #expect(hidden.configuration(gathersAhead: true).transportPolicy == .relayOnly)
+        #expect(ICEPolicy().transportPolicy == .all)
+        #expect(ICEPolicy().configuration(gathersAhead: false).transportPolicy == .all)
+    }
+
     @Test("Candidates go own addresses first, IPv6 before IPv4, then STUN's, then relays; UDP before TCP")
     func ordersCandidates() {
         let candidates = [

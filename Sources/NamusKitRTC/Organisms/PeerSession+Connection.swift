@@ -54,7 +54,11 @@ extension PeerSession {
             return .success(existing)
         }
         self.connection = connection
-        gathering = GatheringWait(iceServers: configuration.iceServers, isPooled: gathersAhead)
+        gathering = GatheringWait(
+            iceServers: configuration.iceServers,
+            isPooled: gathersAhead,
+            relaysOnly: configuration.transportPolicy == .relayOnly
+        )
         gatheringStartedAt = gathersAhead ? stopwatch.elapsed : nil
         eventTask = Task { [weak self] in
             for await event in connection.events {
@@ -201,7 +205,11 @@ extension PeerSession {
 
     func startGatheringAgain() {
         filter.startDescription()
-        gathering = GatheringWait(iceServers: policy.serversInUse, isPooled: false)
+        gathering = GatheringWait(
+            iceServers: policy.serversInUse,
+            isPooled: false,
+            relaysOnly: policy.transportPolicy == .relayOnly
+        )
         gatheringStartedAt = nil
         lastCandidateAt = nil
         heldCandidates = []
