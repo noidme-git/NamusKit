@@ -75,8 +75,9 @@ public struct ThemePicker: View {
     ///   - families: The families people may choose from, in the order shown, each once, where it first comes; every
     ///     built-in family by default.
     ///   - brand: The app's brand, which each sample is drawn in; the system's colours by default.
-    ///   - surfaces: The surfaces each sample shows, top to bottom, each once, where it first comes, on the family's
-    ///     background: a card, an outgoing bubble and an incoming bubble by default, for an app with conversations.
+    ///   - surfaces: The surfaces each sample shows, top to bottom, at least one, each once, where it first comes, on
+    ///     the family's background: a card, an outgoing bubble and an incoming bubble by default, for an app with
+    ///     conversations, and where none is given, so no sample is an empty box.
     ///   - selection: The chosen family.
     ///   - appearance: Whether the app is light, dark or follows the system.
     public init(
@@ -186,10 +187,13 @@ enum ThemePickerLook {
     /// language needs translated.
     static let sampleText = "Aa"
 
+    /// The surfaces a sample shows unless the app chooses: a card, then an outgoing and an incoming bubble.
+    static let standardSurfaces: [SurfaceRole] = [.card, .outgoingBubble, .incomingBubble]
+
     /// The surfaces a sample shows, from the app's `surfaces`: each once, where it first comes, so no two share an
-    /// identity.
+    /// identity; the standard surfaces where the app gives none, so people never choose between empty boxes.
     static func sampled(_ surfaces: [SurfaceRole]) -> [SurfaceRole] {
-        surfaces.uniqued()
+        surfaces.isEmpty ? standardSurfaces : surfaces.uniqued()
     }
 
     /// What VoiceOver hears of the row of samples: a "Theme" group whose buttons keep their own names.

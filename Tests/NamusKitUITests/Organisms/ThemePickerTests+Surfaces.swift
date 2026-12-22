@@ -57,33 +57,34 @@ struct ThemePickerSurfacesTests {
         )
         let sample = ThemeSample(padding: Self.padding, surfaces: [.card, .outgoingBubble, .incomingBubble])
         let now = try ComponentDirection.draw(sample, in: family, direction: direction)
-        #expect(now.isSameDrawing(as: earlier), "\(family), \(direction)")
+        #expect(now.matches(earlier), "\(family), \(direction)")
     }
 
-    @Test("A picker given no surfaces draws its samples as one given a card and both bubbles")
+    @Test("Given no surfaces, or an empty list, a picker draws its samples as a card and both bubbles")
     func defaultIsTheStandardSurfaces() throws {
-        let unchosen = ThemePicker(
-            families: [.glass, .outlined],
-            selection: .constant(.glass),
-            appearance: .constant(.light)
-        )
-        .frame(width: 340)
-        let chosen = ThemePicker(
-            families: [.glass, .outlined],
-            surfaces: [.card, .outgoingBubble, .incomingBubble],
-            selection: .constant(.glass),
-            appearance: .constant(.light)
-        )
-        .frame(width: 340)
-        let one = try ComponentDirection.draw(unchosen, in: .solid, direction: .leftToRight)
-        let other = try ComponentDirection.draw(chosen, in: .solid, direction: .leftToRight)
-        #expect(one.isSameDrawing(as: other))
+        func drawn(_ surfaces: [SurfaceRole]?) throws -> Pixels {
+            let families: [Theme.Family] = [.glass, .outlined]
+            let picker = if let surfaces {
+                ThemePicker(
+                    families: families,
+                    surfaces: surfaces,
+                    selection: .constant(.glass),
+                    appearance: .constant(.light)
+                )
+            } else {
+                ThemePicker(families: families, selection: .constant(.glass), appearance: .constant(.light))
+            }
+            return try ComponentDirection.draw(picker.frame(width: 340), in: .solid, direction: .leftToRight)
+        }
+        let standard = try drawn([.card, .outgoingBubble, .incomingBubble])
+        #expect(try drawn(nil).matches(standard), "not given")
+        #expect(try drawn([]).matches(standard), "given none")
     }
 
-    @Test("A sample shows each surface the app chooses once, in the app's order")
+    @Test("A sample shows each surface the app chooses once, in the app's order, and the standard three for none")
     func chosenSurfacesOnce() {
         #expect(ThemePickerLook.sampled([.field, .card, .field, .chip]) == [.field, .card, .chip])
-        #expect(ThemePickerLook.sampled([]) == [])
+        #expect(ThemePickerLook.sampled([]) == [.card, .outgoingBubble, .incomingBubble])
     }
 
     /// A shop with no conversations shows a card, a field and a chip; each surface adds to the sample's height.
@@ -142,20 +143,5 @@ struct ThemePickerSurfacesTests {
         #expect(applied.contains(ThemePickerLook.familiesAccessibility))
         #expect(applied.contains(ThemePickerLook.choiceAccessibility(.glass, isSelected: false)))
         #expect(applied.contains(ThemePickerLook.choiceAccessibility(.solid, isSelected: true)))
-    }
-}
-
-extension Pixels {
-    /// Whether `other` is the same size and draws the same colour, as opaque, at every pixel.
-    func isSameDrawing(as other: Pixels) -> Bool {
-        guard width == other.width, height == other.height else { return false }
-        for row in 0..<height {
-            for column in 0..<width {
-                let one = colour(column: column, row: row)
-                let two = other.colour(column: column, row: row)
-                guard one.alpha == two.alpha, one.alpha == 0 || one.colour == two.colour else { return false }
-            }
-        }
-        return true
     }
 }
