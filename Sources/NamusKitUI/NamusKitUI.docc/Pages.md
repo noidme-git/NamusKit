@@ -119,7 +119,7 @@ goes through checkout to the order's outcome. They hold to an honest shop:
   one has shown. In a quick shop, a card in the cart counts it with a stepper.
 - A landing gathers a category's aisles, or a sale over the whole shop, under its art: a tab for each aisle, All
   first, its best-rated products on a shelf, and its cards a page at a time. A sale counts down to its real start,
-  then to its real end, then says it ended; neither moment ever moves.
+  then to its real end, then says it ended; neither moment ever moves, and only its end warns as it nears.
 - The deals show each deal's phase from its real start, end and stock: the time to its start, with Notify Me, the
   time to its end, how many are really left, sold out or ended. Deal of the Day holds the biggest discounts, and a
   second shelf what comes next, the soonest first; nothing counts down that can't be had.

@@ -35,9 +35,34 @@ struct SaleEvent: Equatable {
         date < start ? .upcoming : date < end ? .live : .ended
     }
 
-    /// What its countdown runs to at `date`: its start before it, then its end.
-    func countdownEnd(at date: Date) -> Date {
-        phase(at: date) == .upcoming ? start : end
+    /// What its countdown shows in one phase: the words before it, the moment it runs to, the words once that moment
+    /// passes, and how near that moment it warns.
+    struct Line: Equatable {
+        /// The words before the time left, which VoiceOver hears first; nil once the sale has ended, when the
+        /// countdown's own words say so.
+        let lead: String?
+        /// The moment it runs to.
+        let end: Date
+        /// What it shows once that moment passes.
+        let endedText: String
+        /// How much time left turns it the warning's colour and has VoiceOver say it ends soon.
+        let warningBelow: Duration
+    }
+
+    /// The last stretch of a live sale in which its countdown warns that the sale ends soon.
+    static let endingWarning = Duration.seconds(3_600)
+
+    /// What its countdown shows at `date`: before the start, the time to it, which never warns, since nothing ends
+    /// then; from the start, the time to the end, warning in the sale's last hour; from the end, that it ended.
+    func countdown(at date: Date) -> Line {
+        switch phase(at: date) {
+        case .upcoming:
+            Line(lead: "Sale starts in", end: start, endedText: "Starting now", warningBelow: .zero)
+        case .live:
+            Line(lead: "Sale ends in", end: end, endedText: "Sale ended", warningBelow: Self.endingWarning)
+        case .ended:
+            Line(lead: nil, end: end, endedText: "Sale ended", warningBelow: Self.endingWarning)
+        }
     }
 
     /// When its page draws it again: as it shows, then as it starts and as it ends.
@@ -231,37 +256,41 @@ private struct LandingArt: View {
     }
 }
 
-/// A sale's countdown under the landing's art: to its start before it, then to its end, each after words that say
-/// which, which VoiceOver hears as the countdown's name, "Sale starts in" or "Sale ends in", before the time left; then
-/// the words that it ended. The page draws it again as the sale starts and as it ends, and the words stack over the
-/// time at accessibility text sizes.
+/// A sale's countdown under the landing's art, as ``SaleEvent/countdown(at:)`` gives it for each phase: to its start
+/// before it, then to its end, each after words that say which, the two one element VoiceOver hears as the words, then
+/// the countdown's own, "Sale starts in, Time left, 2 hours, 30 minutes"; then the words that it ended. The page draws
+/// it again as the sale starts and as it ends, and the words stack over the time at accessibility text sizes.
 private struct SaleCountdown: View {
     let sale: SaleEvent
 
     @Environment(\.resolvedTheme) private var theme
 
-    var body: some View {
-        TimelineView(sale.schedule) { context in
-            switch sale.phase(at: context.date) {
-            case .upcoming:
-                line("Sale starts in", until: sale.start, endedText: "Starting now")
-            case .live:
-                line("Sale ends in", until: sale.end, endedText: "Sale ended")
-            case .ended:
-                Countdown(until: sale.end, endedText: Text(verbatim: "Sale ended"))
-            }
-        }
+    /// What VoiceOver hears of a countdown after `lead`: one element, read by the lead words, then by the countdown's
+    /// own name and time left, so it says whether the sale starts or ends then.
+    static func accessibility(lead: String) -> ViewAccessibility {
+        ViewAccessibility(element: .combined, label: .wordsThenOwn(.given(Text(verbatim: lead))))
     }
 
-    /// `lead` before a countdown to `end`, which shows `endedText` once it passes.
-    private func line(_ lead: String, until end: Date, endedText: String) -> some View {
-        let layout = theme.sideBySideLayout(spacing: theme.spacing.small, stackedSpacing: theme.spacing.small)
-        return layout {
-            Text(verbatim: lead)
-                .textRole(.secondary)
-                .viewAccessibility(.hidden)
-            Countdown(until: end, endedText: Text(verbatim: endedText))
-                .accessibilityLabel(Text(verbatim: lead))
+    var body: some View {
+        TimelineView(sale.schedule) { context in
+            let line = sale.countdown(at: context.date)
+            let countdown = Countdown(
+                until: line.end,
+                endedText: Text(verbatim: line.endedText),
+                warningBelow: line.warningBelow
+            )
+            if let lead = line.lead {
+                let layout = theme.sideBySideLayout(spacing: theme.spacing.small, stackedSpacing: theme.spacing.small)
+                layout {
+                    Text(verbatim: lead)
+                        .textRole(.secondary)
+                        .viewAccessibility(.hidden)
+                    countdown
+                }
+                .viewAccessibility(Self.accessibility(lead: lead))
+            } else {
+                countdown
+            }
         }
     }
 }

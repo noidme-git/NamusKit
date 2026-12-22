@@ -4,9 +4,9 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// A landing: a category's aisles, or a sale over the whole shop counting down to its real start and end; its tabs, a
-/// page of cards at a time, its best-rated shelf, an empty category, what it writes, and its drawing in both
-/// directions.
+/// A landing: a category's aisles, or a sale over the whole shop counting down to its real start and end, warning only
+/// before its end, read with its words; its tabs, a page of cards at a time, its best-rated shelf, an empty category,
+/// what it writes, and its drawing in both directions.
 @MainActor
 struct LandingPageTests {
     typealias Written = LogCoverageTests.Written
@@ -28,9 +28,60 @@ struct LandingPageTests {
         #expect(sale.phase(at: end.addingTimeInterval(-1)) == .live)
         #expect(sale.phase(at: end) == .ended)
         #expect(sale.schedule == MomentsSchedule(moments: [start, end]))
-        let before = start.addingTimeInterval(-1)
-        #expect(sale.countdownEnd(at: before) == start, "before it, the countdown runs to its start")
-        #expect(sale.countdownEnd(at: start) == end, "from its start, to its end")
+    }
+
+    @Test("Before its start the countdown runs to it, never warning; then to its end, warning in the last hour")
+    func countdownLines() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let end = Date(timeIntervalSince1970: 1_800_086_400)
+        let sale = SaleEvent(start: start, end: end)
+        #expect(sale.countdown(at: start.addingTimeInterval(-60)) == SaleEvent.Line(
+            lead: "Sale starts in",
+            end: start,
+            endedText: "Starting now",
+            warningBelow: .zero
+        ))
+        #expect(sale.countdown(at: start) == SaleEvent.Line(
+            lead: "Sale ends in",
+            end: end,
+            endedText: "Sale ended",
+            warningBelow: .seconds(3_600)
+        ))
+        let ended = sale.countdown(at: end)
+        #expect(ended.lead == nil, "once ended, the countdown's own words say so")
+        #expect(ended.endedText == "Sale ended")
+    }
+
+    @Test("Half an hour before a sale starts its countdown doesn't warn; half an hour before it ends, it does")
+    func countdownWarnsOnlyBeforeTheEnd() {
+        let hour: TimeInterval = 3_600
+        func countdown(_ state: LandingState, openedAgo: TimeInterval) -> [Written] {
+            let page = NavigationStack { LandingPage(state: state, now: .now.addingTimeInterval(-openedAgo)) }
+            return PageChecks.written(PageChecks.entries(of: page), in: CountdownEvents.category)
+        }
+        // An upcoming sale starts two and a half hours after the page opens; a live one ends 52 hours after it.
+        #expect(countdown(.saleUpcoming, openedAgo: 2 * hour).first == Written(.debug, "appeared phase=running"))
+        #expect(countdown(.saleLive, openedAgo: 51.5 * hour).first == Written(.debug, "appeared phase=endingSoon"))
+    }
+
+    @Test("VoiceOver hears a sale's countdown as one element led by its words: whether the sale starts or ends then")
+    func countdownReading() {
+        func leads(_ state: LandingState) -> [String] {
+            let drawn = DrawnAccessibility(
+                NavigationStack { LandingPage(state: state) }.frame(width: PageChecks.width, height: PageChecks.height)
+            )
+            return drawn.applied.compactMap { applied in
+                guard applied.element == .combined, case .wordsThenOwn(let words) = applied.label else { return nil }
+                return words.spokenEnglish
+            }
+        }
+        let upcoming = leads(.saleUpcoming)
+        #expect(upcoming.contains("Sale starts in"))
+        #expect(!upcoming.contains("Sale ends in"))
+        let live = leads(.saleLive)
+        #expect(live.contains("Sale ends in"))
+        #expect(!live.contains("Sale starts in"))
+        #expect(leads(.saleEnded).allSatisfy { !$0.hasPrefix("Sale") }, "an ended sale's countdown reads its own words")
     }
 
     @Test("Each sale state stands at its phase as the page opens; a category has no sale")
