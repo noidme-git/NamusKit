@@ -6,8 +6,9 @@ import SwiftUI
 ///
 /// The app gives the items, as ``MediaViewerItem``s, and the index of the one showing, which moves both ways: a swipe
 /// or the page indicator changes it, and the app may set it. A photo is a ``ZoomableImage``; a video is the app's own
-/// player, from `video`, or, without one, its frame as a photo; a hidden video, one the person may not see yet, shows
-/// with its lock as a hidden photo does, never in the app's player. The background reaches under the status bar and
+/// player, from `video`, or, without one, its frame as a photo; a turntable is a ``Turntable`` of the app's frames,
+/// which a drag turns; a model is its picture; a hidden item, one the person may not see yet, shows with its lock as a
+/// hidden photo does, never in the app's player and never turning. The background reaches under the status bar and
 /// the home indicator. Over them, a bar at the top holds the X button, the item's author and date, and "View once" on
 /// a view-once item; a bar at the bottom holds its caption, cut to a few lines with "Read more", and the app's
 /// ``MediaViewerAction``s. A protected or a view-once item offers none of the actions that take it out of the app; a
@@ -26,7 +27,8 @@ import SwiftUI
 /// ```
 ///
 /// - States: the bars shown or hidden; a photo fitting or zoomed, which stops the paging so a drag moves the photo; a
-///   video in the app's player; an open, a protected or a view-once item.
+///   turntable, which stops the paging too, so a drag turns it; a video in the app's player; an open, a protected or a
+///   view-once item.
 /// - Interactions: a swipe across the pages; a tap on the media hides the bars and shows them again; a pinch, a double
 ///   tap and a pan on a photo; a swipe down on a photo, the X button or VoiceOver's escape closes it; a tap on a
 ///   gallery's small picture, which plays the theme's selection haptic as it changes the item; the actions' buttons.
@@ -49,10 +51,10 @@ import SwiftUI
 /// Don't use it for a photo that stays in its place in a screen: that's a ``ZoomableImage`` on its own, or a
 /// ``ProductGallery``'s pages. It plays no video itself: the app's player does, in its slot.
 ///
-/// - Made of: a ``Carousel`` of ``ZoomableImage`` pages or the app's player; bars on the theme's bar surface, with an
-///   ``IconButton`` to close, the author in a text role, a ``TimestampText``, an ``Icon`` with "View once", an
-///   ``ExpandableText`` caption, a gallery's small pictures as a ``ThumbnailStrip`` draws them, and the app's actions
-///   as ``IconButton``s.
+/// - Made of: a ``Carousel`` of ``ZoomableImage`` pages, ``Turntable`` pages or the app's player; bars on the theme's
+///   bar surface, with an ``IconButton`` to close, the author in a text role, a ``TimestampText``, an ``Icon`` with
+///   "View once", an ``ExpandableText`` caption, a gallery's small pictures as a ``ThumbnailStrip`` draws them, and
+///   the app's actions as ``IconButton``s.
 /// - Used by: ``ProductGallery``'s and ``ReviewRow``'s photos shown full screen, with their small pictures to jump to
 ///   one, and an app's photo and video viewers.
 public struct MediaViewer<Video: View>: View {
@@ -109,6 +111,8 @@ public struct MediaViewer<Video: View>: View {
         let index = CarouselLook.shown(selection.wrappedValue, count: items.count)
         let pages = MediaViewerPages(items, showing: index)
         let current = items.indices.contains(index) ? items[index] : nil
+        let playsVideo = Video.self != EmptyView.self
+        let showing = current.map { MediaViewerLook.content(of: $0.media, playsVideo: playsVideo) } ?? .picture
         let offered = current.map { MediaViewerLook.offered(actions, on: $0.access) } ?? []
         let thumbnails = showsThumbnails && pages.places.count > 1 ? pages.places.map { items[$0].media } : []
         VStack(spacing: 0) {
@@ -123,13 +127,13 @@ public struct MediaViewer<Video: View>: View {
                 pages.places.map { items[$0] },
                 selection: pages.selection(following: selection)
             ) { item in
-                MediaViewerPage(item: item, playsVideo: Video.self != EmptyView.self, video: video) {
+                MediaViewerPage(item: item, playsVideo: playsVideo, video: video) {
                     MediaViewerLook.dismiss(.picture, events: events, onDismiss: onDismiss)
                 } tap: {
                     MediaViewerLook.toggleChrome($isChromeShown, assistiveTechnologyRuns: assistive, events: events)
                 }
             }
-            .scrollDisabled(isZoomed)
+            .scrollDisabled(!MediaViewerLook.pagesMove(isZoomed: isZoomed, showing: showing))
             .onZoomChange { isZoomed = $0 }
             .frame(maxHeight: .infinity)
             if showsChrome, let current, current.caption != nil || !offered.isEmpty || !thumbnails.isEmpty {
@@ -202,8 +206,9 @@ extension MediaViewer where Video == EmptyView {
     }
 }
 
-/// One page of a media viewer: the app's player for a video, where the app gives one and the person may see it, else
-/// the picture to zoom into, which a swipe down closes. A tap on it hides the bars, or shows them again.
+/// One page of a media viewer, as ``MediaViewerLook/content(of:playsVideo:)`` says: the app's player for a video, where
+/// the app gives one and the person may see it; a turntable of the app's frames; else the picture to zoom into, which
+/// a swipe down closes. A tap on it hides the bars, or shows them again.
 struct MediaViewerPage<Video: View>: View {
     /// What the page shows.
     let item: MediaViewerItem
@@ -218,10 +223,12 @@ struct MediaViewerPage<Video: View>: View {
 
     var body: some View {
         Group {
-            // The gallery item's one rule: a video the person may not see yet never plays, even with the app's player.
-            if item.media.opening(canPlayVideo: playsVideo) == .playVideo {
+            switch MediaViewerLook.content(of: item.media, playsVideo: playsVideo) {
+            case .video:
                 video(item)
-            } else {
+            case .turntable(let frames, let label):
+                Turntable(frames: frames, label: label)
+            case .picture:
                 ZoomableImage(item.media.image, preview: item.media.preview, onDismiss: close)
             }
         }

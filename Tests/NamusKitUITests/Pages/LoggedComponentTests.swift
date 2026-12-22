@@ -217,7 +217,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case deliveryCheck
     /// ``CheckedField``: a submit, a value taken or refused, with the kind of problem, and a check that threw.
     case checkedField
-    /// ``ProductGallery``: small pictures tapped, videos asked for, and the photos shown full screen and closed.
+    /// ``ProductGallery``: small pictures tapped, videos and models asked for, and the photos shown full screen and
+    /// closed.
     case productGallery
     /// ``Turntable``: its frames loaded, by the band of their count, and each turn, once for each drag or swipe.
     case turntable

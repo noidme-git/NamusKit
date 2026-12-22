@@ -132,12 +132,13 @@ extension LogCoverageTests {
 
 extension LogCoverageTests {
     /// Draws a ``ProductGallery``, then taps a small picture, opens the photos full screen and closes them, and asks
-    /// for a video, through the seams its strip, its pages and its full-screen view call. Its pages, indicator,
-    /// pictures and zoom write their own.
+    /// for a video and a model, through the seams its strip, its pages and its full-screen view call. Its pages,
+    /// indicator, pictures and zoom write their own.
     static func driveProductGallery(_ log: Log) -> [Written] {
         let items = [
             GalleryItem(id: appText, image: ImageReference(id: appText)),
-            GalleryItem(id: "clip", image: ImageReference(id: "clip"), kind: .video(length: .seconds(5)))
+            GalleryItem(id: "clip", image: ImageReference(id: "clip"), kind: .video(length: .seconds(5))),
+            GalleryItem(id: "room", image: ImageReference(id: "room"), kind: .model(label: Text(verbatim: appText)))
         ]
         _ = Stage(ProductGallery(items, selection: .constant(0)).frame(width: 300, height: 400).log(log))
         let events = ProductGalleryEvents(log: log)
@@ -147,11 +148,20 @@ extension LogCoverageTests {
         ProductGalleryLook.open(items[1], in: items, onPlayVideo: nil, events: events) {}
         events.fullScreenDismissed()
         ProductGalleryLook.open(items[1], in: items, onPlayVideo: { _ in }, events: events, showFullScreen: {})
+        ProductGalleryLook.open(
+            items[2],
+            in: items,
+            onPlayVideo: nil,
+            onOpenModel: { _ in },
+            events: events,
+            showFullScreen: {}
+        )
         return [
             Written(.info, "thumbnailTapped index=1"),
             Written(.notice, "fullScreenShown index=1"),
             Written(.notice, "fullScreenDismissed"),
-            Written(.info, "videoTapped index=1")
+            Written(.info, "videoTapped index=1"),
+            Written(.info, "modelTapped index=2")
         ]
     }
 }

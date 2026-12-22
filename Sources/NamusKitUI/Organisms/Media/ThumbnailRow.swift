@@ -5,16 +5,18 @@ import SwiftUI
 /// pictures under its heading, the photos under a gallery's pages, with the one showing ringed in the accent, or the
 /// photos under a review.
 ///
-/// Each picture loads through ``LoadedImage``, and a video's carries a small play mark, sized to the picture rather
-/// than to the text and cut at its edge, so it never covers more than its picture. Each picture is drawn at least
+/// Each picture loads through ``LoadedImage``, and a video's, a turntable's and a model's carries its kind's small
+/// mark, the play mark, the 360° symbol or the AR symbol, sized to the picture rather than to the text and cut at its
+/// edge, so it never covers more than its picture. Each picture is drawn at least
 /// ``HitArea/minimumSize`` on a side, the side ``ThumbnailStripLook/side(_:in:)`` gives, so the picture drawn is the
 /// area it takes taps over: the scroll view cuts taps at its edges, and an area grown past a picture would overlap its
 /// neighbour's. When the picture showing changes, the strip scrolls the least it can to show it whole, in the theme's
 /// standard motion, as a carousel moves to its page. It builds the pictures near the screen as it scrolls, so a strip
 /// of a conversation's hundreds of items loads the few in view, not every one it's given.
 ///
-/// VoiceOver reads each picture as one button, as ``GalleryItemReading`` reads a photo or a video, by its kind, then
-/// its image's label, why it doesn't show yet and a video's length, then its place among them: "Photo, Front of the
+/// VoiceOver reads each picture as one button, as ``GalleryItemReading`` reads a photo or a video, by its kind or the
+/// app's words for a turntable or a model, then its image's label, why it doesn't show yet and a video's length, then
+/// its place among them: "Photo, Front of the
 /// shoe, 2 of 7", "Video, 42 seconds, 3 of 7", "Photo, Hidden, 4 of 7"; the one showing as selected, so the ring is
 /// never the only sign of it. A picture whose load failed reads "Couldn't load", and its "Try Again" loads it again.
 ///
@@ -160,7 +162,7 @@ private struct ThumbnailMoreButton: View {
     }
 }
 
-/// One picture of the strip: the image, a video's play mark cut at the picture's edge, and the ring while it's the one
+/// One picture of the strip: the image, its kind's mark cut at the picture's edge, and the ring while it's the one
 /// showing.
 struct ThumbnailStripPicture: View {
     /// The picture.
@@ -177,8 +179,8 @@ struct ThumbnailStripPicture: View {
         let shape = LoadedImageLook.clipShape(theme.components.loadedImage, in: theme)
         LoadedImage(item.image, preview: item.preview, failure: .placeholder, retries: retries)
             .overlay {
-                if item.kind.isVideo {
-                    ThumbnailStripPlayMark()
+                if let symbol = item.kind.markSymbol {
+                    ThumbnailStripMark(symbol: symbol)
                 }
             }
             // The mark sits on the picture: anything it draws past the picture's edge is cut.
@@ -194,14 +196,18 @@ struct ThumbnailStripPicture: View {
     }
 }
 
-/// A video's play mark on a strip's picture: the symbol fitted to ``ThumbnailStripLook/playMarkSide``, on the theme's
-/// surface over media. It doesn't grow with the text, as the picture under it doesn't.
-private struct ThumbnailStripPlayMark: View {
+/// A kind's mark on a strip's picture, a video's play mark, a turntable's 360° symbol or a model's AR symbol: the
+/// symbol fitted to ``ThumbnailStripLook/markSide``, on the theme's surface over media. It doesn't grow with the
+/// text, as the picture under it doesn't.
+private struct ThumbnailStripMark: View {
+    /// The kind's symbol, from ``GalleryItem/Kind/markSymbol``.
+    let symbol: String
+
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        Icon(systemImage: "play.fill", coloring: .inherited, sizing: .fitted)
-            .frame(width: ThumbnailStripLook.playMarkSide, height: ThumbnailStripLook.playMarkSide)
+        Icon(systemImage: symbol, coloring: .inherited, sizing: .fitted)
+            .frame(width: ThumbnailStripLook.markSide, height: ThumbnailStripLook.markSide)
             .padding(theme.spacing.xxSmall)
             .surface(.overlayOnMedia, in: Circle())
             .viewAccessibility(.hidden)

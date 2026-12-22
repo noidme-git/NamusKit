@@ -285,7 +285,7 @@ enum PhotoSlotGridLook {
         }
         return ViewAccessibility(
             element: .ignoringParts,
-            label: .words(.kit(photo.kind.words)),
+            label: .words(photo.kind.name),
             value: SpokenList.joined(parts).map { .given($0) },
             actions: actions.map { ViewAccessibility.NamedAction(.kit(words(of: $0)), runs: $0) }
         )

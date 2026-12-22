@@ -74,6 +74,38 @@ enum MediaViewerLook {
         moves.move(selection, to: place)
     }
 
+    /// What a page full screen shows of an item.
+    enum Content: Equatable {
+        /// The app's player.
+        case video
+        /// A ``Turntable`` of the app's frames, named by its words.
+        case turntable(frames: [ImageReference], label: Text)
+        /// The picture to zoom into, a video's frame or a model's picture among them, or the lock of a hidden item.
+        case picture
+    }
+
+    /// What a page full screen shows of `item`, by the item's one rule
+    /// (``GalleryItem/opening(canPlayVideo:canOpenModel:)``): the app's player for a video it plays (`playsVideo`); a
+    /// turntable of its frames for a turntable; the picture for anything else, a model among them, and for an item the
+    /// person may not see yet, which never plays or turns.
+    static func content(of item: GalleryItem, playsVideo: Bool) -> Content {
+        if item.opening(canPlayVideo: playsVideo, canOpenModel: false) == .playVideo {
+            return .video
+        }
+        if case .turntable(let frames, let label) = item.kind, item.image != nil {
+            return .turntable(frames: frames, label: label)
+        }
+        return .picture
+    }
+
+    /// Whether a swipe moves between the pages while one `showing` this is in view: not over a photo zoomed in, where a
+    /// drag moves the photo, nor over a turntable, where a drag turns it; the small pictures, the indicator and the X
+    /// button still move on.
+    static func pagesMove(isZoomed: Bool, showing: Content) -> Bool {
+        if case .turntable = showing { return false }
+        return !isZoomed
+    }
+
     /// Whether the bars show: as a person left them, and always while VoiceOver or Switch Control runs, which need them
     /// on screen to reach them.
     static func showsChrome(_ isShown: Bool, assistiveTechnologyRuns: Bool) -> Bool {

@@ -18,9 +18,10 @@ enum ThumbnailStripLook {
         max(TokenSafety.spacing(token, in: theme, standard: theme.sizes.controlSide(.large)), HitArea.minimumSize)
     }
 
-    /// The side of a video's play mark: the caption's size at the default text size, which every strip's picture
-    /// holds, since none is under the minimum tap area. It doesn't follow the text size, as the picture doesn't.
-    static let playMarkSide = Typography.pointSize(of: .caption)
+    /// The side of a kind's mark, a video's play mark, a turntable's or a model's symbol: the caption's size at the
+    /// default text size, which every strip's picture holds, since none is under the minimum tap area. It doesn't
+    /// follow the text size, as the picture doesn't.
+    static let markSide = Typography.pointSize(of: .caption)
 
     /// The identifier of the picture showing, which the strip keeps in view; nil where none is, or where `selection`
     /// is outside `items`.

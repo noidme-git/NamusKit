@@ -89,7 +89,7 @@ struct MediaSampleView: View {
                 .onZoomChange { _ in }
                 .frame(width: Self.width, height: Self.width * 4 / 3)
         case .productGallery:
-            ProductGallery(Self.galleryItems, selection: .constant(0)) { _ in }
+            ProductGallery(Self.galleryItems, selection: .constant(0)) { _ in } onOpenModel: { _ in }
                 .frame(width: Self.width, height: Self.width * 4 / 3)
         case .turntable:
             // The item's photos every 45 degrees round it; a drag turns it.
@@ -147,11 +147,21 @@ struct MediaSampleView: View {
     /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the dated samples draw the same each time.
     private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
     private static let width: CGFloat = 240
-    /// A product's two photos and a video.
+    /// A product's two photos, a video, a view that turns it round and a model to see in a room.
     static let galleryItems = [
         GalleryItem(id: "front", image: photo),
         GalleryItem(id: "side", image: ImageReference(id: "sample-side")),
-        GalleryItem(id: "clip", image: ImageReference(id: "sample-clip"), kind: .video(length: .seconds(42)))
+        GalleryItem(id: "clip", image: ImageReference(id: "sample-clip"), kind: .video(length: .seconds(42))),
+        GalleryItem(
+            id: "spin",
+            image: turntableFrames.first,
+            kind: .turntable(frames: turntableFrames, label: Text(verbatim: "360-degree view"))
+        ),
+        GalleryItem(
+            id: "room",
+            image: ImageReference(id: "sample-room"),
+            kind: .model(label: Text(verbatim: "View in your room"))
+        )
     ]
 
     /// A photo a person sent, with their name, the time and a caption, and a view-once photo after it.

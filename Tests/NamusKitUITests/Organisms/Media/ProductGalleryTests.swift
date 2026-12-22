@@ -16,12 +16,15 @@ struct ProductGalleryTests {
     /// index it was given played a video the kit showed as hidden.
     @Test("A photo opens full screen; a video plays where the app plays it, else its frame; a hidden one never plays")
     func opening() {
-        #expect(Self.front.opening(canPlayVideo: true) == .showFullScreen)
-        #expect(Self.clip.opening(canPlayVideo: true) == .playVideo)
-        #expect(Self.clip.opening(canPlayVideo: false) == .showFullScreen)
+        #expect(Self.front.opening(canPlayVideo: true, canOpenModel: false) == .showFullScreen)
+        #expect(Self.clip.opening(canPlayVideo: true, canOpenModel: false) == .playVideo)
+        #expect(Self.clip.opening(canPlayVideo: false, canOpenModel: false) == .showFullScreen)
         let hidden = GalleryItem(id: "v", image: nil, kind: .video(length: .seconds(30)))
-        #expect(hidden.opening(canPlayVideo: true) == .showFullScreen, "with its lock, as a hidden photo opens")
-        #expect(hidden.opening(canPlayVideo: false) == .showFullScreen)
+        #expect(
+            hidden.opening(canPlayVideo: true, canOpenModel: false) == .showFullScreen,
+            "with its lock, as a hidden photo opens"
+        )
+        #expect(hidden.opening(canPlayVideo: false, canOpenModel: false) == .showFullScreen)
     }
 
     /// No test went through the gallery's own opening: the item's index among the pictures, and the choice between

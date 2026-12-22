@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// What VoiceOver reads of a photo or a video a person opens, wherever the kit draws it: its kind as its name, "Photo"
-/// or "Video", then its picture's own label, why the picture doesn't show yet, and a video's length in words, as
-/// "Video, A beach, 1 minute, 2 seconds". A picture the person may not see yet reads "Hidden" in place of its label,
-/// and one that failed to load reads "Couldn't load", with "Try Again" among its actions.
+/// What VoiceOver reads of a picture a person opens, wherever the kit draws it: its kind as its name, "Photo" or
+/// "Video", or the app's words for a turntable or a model, "360-degree view", then its picture's own label, why the
+/// picture doesn't show yet, and a video's length in words, as "Video, A beach, 1 minute, 2 seconds". A picture the
+/// person may not see yet reads "Hidden" in place of its label, and one that failed to load reads "Couldn't load",
+/// with "Try Again" among its actions.
 ///
 /// The one rule for a photo's or a video's reading: a ``MediaThumbnail`` in a conversation or on a gallery's page, and
 /// the small pictures of a gallery's or a review's strip, read their item alike; the strip adds the picture's place.
@@ -11,7 +12,7 @@ import SwiftUI
 ///
 /// Pure value code: it writes nothing to the log.
 struct GalleryItemReading: Equatable {
-    /// Whether it's a photo or a video.
+    /// Whether it's a photo, a video, a turntable or a model.
     let kind: GalleryItem.Kind
     /// Its picture, as the picture reads itself.
     let picture: LoadedImageReading
@@ -27,9 +28,9 @@ struct GalleryItemReading: Equatable {
         self.init(kind: item.kind, picture: LoadedImageReading(stage, of: item.image, hasLoader: hasLoader))
     }
 
-    /// Its name: its kind, "Photo" or "Video".
+    /// Its name: its kind, "Photo" or "Video", or the app's words for a turntable or a model.
     var label: ViewAccessibility.Words {
-        .kit(kind.words)
+        kind.name
     }
 
     /// What follows its name: the picture's label and why it doesn't show yet, then a video's length in words.

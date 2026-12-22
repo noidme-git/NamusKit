@@ -40,10 +40,11 @@ enum MediaThumbnailLook {
         date.map { TimestampLine($0, status: status, flags: flags, onMedia: viewOnce == nil) }
     }
 
-    /// Whether a thumbnail of `kind` shows the play mark: a video's, once its transfer is complete, since until then
-    /// there's nothing to play.
-    static func showsPlay(kind: GalleryItem.Kind, transfer: TransferState) -> Bool {
-        kind.isVideo && transfer == .complete
+    /// The mark a thumbnail of `kind` shows over its picture, its kind's own (``GalleryItem/Kind/markSymbol``): a
+    /// video's play mark, a turntable's 360° symbol, a model's AR symbol, once its transfer is complete, since until
+    /// then there's nothing to open; nil for a photo, and while the transfer goes on.
+    static func markSymbol(kind: GalleryItem.Kind, transfer: TransferState) -> String? {
+        transfer == .complete ? kind.markSymbol : nil
     }
 
     /// Whether a tap opens an item: any but a view-once item already opened.
@@ -60,10 +61,10 @@ enum MediaThumbnailLook {
     }
 
     /// The words a view-once item shows: its kind before it's opened, "Opened" after.
-    static func shownWords(kind: GalleryItem.Kind, viewOnce: MediaThumbnail.ViewOnce) -> LocalizedStringResource {
+    static func shownWords(kind: GalleryItem.Kind, viewOnce: MediaThumbnail.ViewOnce) -> Text {
         switch viewOnce {
-        case .unopened: kind.words
-        case .opened: openedWords
+        case .unopened: kind.title
+        case .opened: Text(openedWords)
         }
     }
 
@@ -98,7 +99,7 @@ enum MediaThumbnailLook {
         let state = Text(viewOnce == .unopened ? viewOnceWords : openedWords)
         return ViewAccessibility(
             element: .ignoringParts,
-            label: .words(.kit(kind.words)),
+            label: .words(kind.name),
             value: SpokenList.joined([state] + time).map { .given($0) },
             traits: isOpenable ? .isButton : [],
             activation: isOpenable ? ViewAccessibility.ActionValue(Action.open) : nil

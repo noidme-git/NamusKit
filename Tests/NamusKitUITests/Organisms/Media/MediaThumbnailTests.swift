@@ -114,15 +114,15 @@ struct MediaThumbnailTests {
 
     @Test("A video's play mark waits for its transfer to complete; a photo has none")
     func playMark() {
-        #expect(MediaThumbnailLook.showsPlay(kind: Self.video, transfer: .complete))
-        #expect(MediaThumbnailLook.showsPlay(kind: .video(length: nil), transfer: .complete))
+        #expect(MediaThumbnailLook.markSymbol(kind: Self.video, transfer: .complete) == "play.fill")
+        #expect(MediaThumbnailLook.markSymbol(kind: .video(length: nil), transfer: .complete) == "play.fill")
         let moving: [TransferState] = [
             .notStarted(byteCount: 2_400_000), .waiting, .transferring(progress: 0.99), .failed, .cancelled
         ]
         for transfer in moving {
-            #expect(!MediaThumbnailLook.showsPlay(kind: Self.video, transfer: transfer), "\(transfer)")
+            #expect(MediaThumbnailLook.markSymbol(kind: Self.video, transfer: transfer) == nil, "\(transfer)")
         }
-        #expect(!MediaThumbnailLook.showsPlay(kind: .photo, transfer: .complete))
+        #expect(MediaThumbnailLook.markSymbol(kind: .photo, transfer: .complete) == nil)
     }
 
     @Test("A view-once item never asks for its picture, though the app passed one; any other item does")
