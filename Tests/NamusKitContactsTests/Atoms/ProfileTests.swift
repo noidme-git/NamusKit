@@ -31,6 +31,20 @@ struct ProfileTests {
         NameCase(given: "क्\u{200D}ष", kept: "क्\u{200D}ष", reason: "a zero-width joiner in Devanagari stays"),
         NameCase(given: "स्\u{200C}त", kept: "स्\u{200C}त", reason: "a zero-width non-joiner stays"),
         NameCase(given: "👩\u{200D}💻", kept: "👩\u{200D}💻", reason: "an emoji sequence keeps its joiner"),
+        NameCase(given: "\u{200D}", kept: nil, reason: "a zero-width joiner alone is no name"),
+        NameCase(given: "\u{200C}\u{200D} \u{200C}", kept: nil, reason: "joiners with nothing to join are no name"),
+        NameCase(given: "\u{FE0F}\u{FE0F}", kept: nil, reason: "variation selectors alone are no name"),
+        NameCase(given: "\u{0301}\u{0308}", kept: nil, reason: "combining marks alone are no name"),
+        NameCase(given: "\u{E0100}", kept: nil, reason: "an ideographic variation selector alone is no name"),
+        NameCase(given: "\u{200D}Ada", kept: "Ada", reason: "a joiner before the first letter goes"),
+        NameCase(given: "\u{FE0F}Ada", kept: "Ada", reason: "a variation selector before the first letter goes"),
+        NameCase(
+            given: "Ada \u{0301}\u{200D}Lovelace",
+            kept: "Ada Lovelace",
+            reason: "marks and joiners at the start of a word, with no letter to sit on, go"
+        ),
+        NameCase(given: "❤\u{FE0F}", kept: "❤\u{FE0F}", reason: "an emoji keeps the variation selector after it"),
+        NameCase(given: "1\u{FE0F}\u{20E3}", kept: "1\u{FE0F}\u{20E3}", reason: "a keycap keeps its selector and mark"),
         NameCase(given: "e\u{0301}", kept: "\u{00E9}", reason: "a name is put in composed form"),
         NameCase(
             given: "e\u{200B}\u{0301}",

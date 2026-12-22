@@ -51,8 +51,10 @@ enum NameCleaning {
     ///
     /// Any run of whitespace, line breaks included, becomes one space, and none is left at either end; control
     /// characters, format characters other than the two joiners and an emoji tag sequence's tags, and the characters
-    /// in ``hiddenScalars`` go; a letter keeps at most ``maximumMarksPerCharacter`` combining marks. Only then is the
-    /// name put in canonical composed form (NFC), so characters a hidden one kept apart compose; and last it's cut to
+    /// in ``hiddenScalars`` go; a letter keeps at most ``maximumMarksPerCharacter`` combining marks. A combining mark,
+    /// variation selectors included, or a joiner with no letter or symbol before it in its word goes too, as it has
+    /// nothing to show on or join, so a name made only of them is no name. Only then is the name put in canonical
+    /// composed form (NFC), so characters a hidden one kept apart compose; and last it's cut to
     /// ``maximumCharacterCount`` characters and ``maximumByteCount`` bytes, never inside a character.
     static func clean(_ name: String?) -> String? {
         guard let name else { return nil }
@@ -64,6 +66,8 @@ enum NameCleaning {
     private static func visibleScalars(of name: String) -> String.UnicodeScalarView {
         var kept = String.UnicodeScalarView()
         var marks = 0
+        // Whether the word so far has a letter or symbol that marks can show on and joiners can join.
+        var hasBase = false
         var spacePending = false
         var inTagSequence = false
         for scalar in name.unicodeScalars {
@@ -75,14 +79,18 @@ enum NameCleaning {
             if scalar.properties.isWhitespace {
                 spacePending = !kept.isEmpty
                 marks = 0
+                hasBase = false
                 continue
             }
             if isTag ? !inTagSequence : isHidden(scalar) { continue }
             if isCombiningMark(scalar) {
                 marks += 1
-                if marks > maximumMarksPerCharacter { continue }
+                if !hasBase || marks > maximumMarksPerCharacter { continue }
+            } else if joiners.contains(scalar.value) {
+                if !hasBase { continue }
             } else {
                 marks = 0
+                hasBase = true
             }
             if spacePending {
                 kept.append(" ")
