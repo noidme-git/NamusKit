@@ -6,11 +6,30 @@ import Testing
 
 @MainActor
 struct ToastTests {
-    @Test("A toast stays for its time, twice as long while VoiceOver runs, and never less than none")
-    func duration() {
-        #expect(ToastLook.duration(.seconds(4), isVoiceOverRunning: false) == .seconds(4))
-        #expect(ToastLook.duration(.seconds(4), isVoiceOverRunning: true) == .seconds(8))
-        #expect(ToastLook.duration(.seconds(-1), isVoiceOverRunning: true) == .zero)
+    /// Only VoiceOver doubled a toast's time, and nothing held it: VoiceOver lost it mid-read, a finger mid-swipe.
+    @Test("A toast waits its time, twice as long while VoiceOver or Switch Control runs, and never while it's held")
+    func wait() {
+        func time(
+            _ duration: Duration = .seconds(4),
+            isRead: Bool = false,
+            isSwiped: Bool = false,
+            isAssistiveTechnologyRunning: Bool = false
+        ) -> Duration? {
+            ToastWait(
+                shown: 1,
+                isRead: isRead,
+                isSwiped: isSwiped,
+                isAssistiveTechnologyRunning: isAssistiveTechnologyRunning
+            ).time(for: duration)
+        }
+        #expect(time() == .seconds(4))
+        #expect(time(isAssistiveTechnologyRunning: true) == .seconds(8))
+        #expect(time(.seconds(-1), isAssistiveTechnologyRunning: true) == .zero, "never less than none")
+        #expect(time(isRead: true, isAssistiveTechnologyRunning: true) == nil, "read, it doesn't go from under them")
+        #expect(time(isSwiped: true) == nil, "nor from under a finger")
+        #expect(time(isRead: true) == .seconds(4), "focus while neither runs is no one reading")
+        let none = ToastWait<Int>(shown: nil, isRead: false, isSwiped: false, isAssistiveTechnologyRunning: false)
+        #expect(none.time(for: .seconds(4)) == nil, "no toast, no wait")
     }
 
     @Test("It expires once its time has passed on the clock it's given, waiting exactly that long")
@@ -78,72 +97,80 @@ struct ToastTests {
         #expect(log.written == [LogCoverageTests.Written(.info, "actionTapped")])
     }
 
-    @Test("An action that shows another toast, as Undo shows Restored, keeps it: one goes for its action, one shows")
-    func actionShowsAnother() {
+    /// The kit handed a toast what takes it away through a closure in the environment, built again with each update.
+    @Test("Taken away by its named Dismiss and replaced in one turn, as Undo shows Restored, the new toast stays")
+    func dismissedAndReplaced() async throws {
         let log = ComponentLog()
         let presentation = ToastShown()
-        let caught = DismissalCatch()
-        func screen() -> some View {
+        presentation.item = ToastShown.Item(id: 1)
+        let drawn = DrawnAccessibility(
             Color.clear
                 .toast(item: Binding(get: { presentation.item }, set: { presentation.item = $0 })) { _ in
-                    Toast(String("Removed"), actionTitle: String("Undo"), action: {}, leading: {
-                        DismissalProbe(caught: caught)
-                    })
+                    Toast(String("Removed"), actionTitle: String("Undo")) {}
                 }
                 .environment(\.announcer, Announcer { _ in })
                 .environment(\.viewClock, ViewClock(ManualClock()))
                 .log(log.log)
-        }
-        presentation.item = ToastShown.Item(id: 1)
-        let stage = Stage(screen())
-        ToastLook.act(events: ToastEvents(log: log.log), dismissal: caught.dismissal) {
-            presentation.item = ToastShown.Item(id: 2)
-        }
-        stage.show(screen())
-        #expect(presentation.item?.id == 2, "the toast the action showed stays")
+        )
+        try drawn.performAction(named: "Dismiss")
+        #expect(presentation.item == nil, "the toast's own Dismiss reached the view showing it")
+        presentation.item = ToastShown.Item(id: 2)
+        await settle()
+        drawn.draw()
+        #expect(presentation.item?.id == 2, "the toast shown in its place stays")
         #expect(log.written.filter { $0.level != .debug } == [
             LogCoverageTests.Written(.notice, "shown edge=bottom action=true"),
-            LogCoverageTests.Written(.info, "actionTapped"),
-            LogCoverageTests.Written(.notice, "dismissed reason=action"),
+            LogCoverageTests.Written(.notice, "dismissed reason=accessibility"),
             LogCoverageTests.Written(.notice, "shown edge=bottom action=true")
         ])
     }
 
-    @Test("Shown, a toast stays its time on the view's clock, twice as long with VoiceOver, then goes for timing out")
+    @Test("Shown, a toast stays its time on the view's clock, then goes for timing out")
     func timesOut() async {
         let log = ComponentLog()
+        let clock = ManualClock()
         let presentation = ToastShown()
-        let caught = DismissalCatch()
-        func screen() -> some View {
+        presentation.item = ToastShown.Item(id: 1)
+        let drawn = DrawnAccessibility(
             Color.clear
                 .toast(item: Binding(get: { presentation.item }, set: { presentation.item = $0 })) { _ in
-                    Toast(String("Saved"), leading: { DismissalProbe(caught: caught) })
+                    Toast(String("Saved"))
                 }
                 .environment(\.announcer, Announcer { _ in })
-                .environment(\.viewClock, ViewClock(ManualClock()))
+                .environment(\.viewClock, ViewClock(clock))
+                .environment(\.assistiveTechnologyOverride, false)
                 .log(log.log)
-        }
-        presentation.item = ToastShown.Item(id: 1)
-        let stage = Stage(screen())
-        guard let dismissal = caught.dismissal else {
-            Issue.record("the toast was given no dismissal")
-            return
-        }
-        let clock = ManualClock()
-        let wait = Task {
-            await ToastLook.timeOut(
-                after: ToastLook.duration(.seconds(4), isVoiceOverRunning: true),
-                stopwatch: Stopwatch(clock),
-                dismissal: dismissal
-            )
-        }
+        )
         await clock.waitForSleepers(count: 1)
-        #expect(clock.nextDeadline == TestInstant(offset: .seconds(8)), "VoiceOver doubles the wait")
-        clock.advance(by: .seconds(8))
-        await wait.value
-        stage.show(screen())
+        #expect(clock.nextDeadline == TestInstant(offset: .seconds(4)))
+        clock.advance(by: .seconds(4))
+        await settle()
+        drawn.draw()
         #expect(presentation.item == nil)
         #expect(log.written.last == LogCoverageTests.Written(.notice, "dismissed reason=timeout"))
+    }
+
+    /// Only VoiceOver doubled a toast's time: with Switch Control running, its Undo was gone in four seconds.
+    @Test("Shown while VoiceOver or Switch Control runs, a toast waits twice its time on the view's clock, then goes")
+    func assistiveTechnologyDoublesTheWait() async {
+        let clock = ManualClock()
+        let presentation = ToastShown()
+        presentation.item = ToastShown.Item(id: 1)
+        let drawn = DrawnAccessibility(
+            Color.clear
+                .toast(item: Binding(get: { presentation.item }, set: { presentation.item = $0 })) { _ in
+                    Toast(String("Removed"), actionTitle: String("Undo")) {}
+                }
+                .environment(\.announcer, Announcer { _ in })
+                .environment(\.viewClock, ViewClock(clock))
+                .environment(\.assistiveTechnologyOverride, true)
+        )
+        await clock.waitForSleepers(count: 1)
+        #expect(clock.nextDeadline == TestInstant(offset: .seconds(8)), "twice the four seconds")
+        clock.advance(by: .seconds(8))
+        await settle()
+        #expect(presentation.item == nil)
+        withExtendedLifetime(drawn) {}
     }
 
     @Test("A wait that ends after its toast was replaced takes nothing away: the new toast's wait starts over")
@@ -252,23 +279,4 @@ final class DismissalReasons {
     var all: [ToastDismissal.Reason] = []
     /// How many reasons had been given each time the toast's action ran.
     var ranAction: [Int] = []
-}
-
-/// The dismissal a test's toast was given, as its own action, swipe and named action reach it.
-@MainActor
-final class DismissalCatch {
-    var dismissal: ToastDismissal?
-}
-
-/// Drawn inside a toast, it keeps the dismissal the toast was given in `caught`.
-struct DismissalProbe: View {
-    let caught: DismissalCatch
-
-    @Environment(\.toastDismissal) private var dismissal
-
-    var body: some View {
-        Color.clear
-            .frame(width: 1, height: 1)
-            .onAppear { caught.dismissal = dismissal }
-    }
 }

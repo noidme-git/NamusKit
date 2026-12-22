@@ -13,11 +13,12 @@ extension SearchField {
     /// ```
     ///
     /// The field draws each as a borderless ``IconButton`` after its clear button, at most two, each with a symbol of
-    /// its own: the field knows them apart by their symbols. While the app can't run one, such as while its permission
-    /// is denied, give the reason in `disabledReason`: the button is dimmed and does nothing, and the reason shows
-    /// under the field, as ``SwiftUI/View/disabledReason(_:)`` shows one under a control; VoiceOver reads it after the
-    /// button's name, as its hint, and a pointer's tooltip shows it after the name. The field's log writes a tap with
-    /// the button's place among them, never its name.
+    /// its own: the field knows them apart by their symbols, so it leaves out one whose symbol an earlier one has.
+    /// While the app can't run one, such as while its permission is denied, give the reason in `disabledReason`: the
+    /// button is dimmed and does nothing, and the reason shows under the field, as
+    /// ``SwiftUI/View/disabledReason(_:)`` shows one under a control; VoiceOver reads it after the button's name, as
+    /// its hint, and a pointer's tooltip shows it after the name. The field's log writes a tap with the button's place
+    /// among them, never its name.
     public struct Accessory: Sendable {
         /// The button's name, which VoiceOver reads and Voice Control answers to.
         let title: Text
@@ -177,9 +178,10 @@ extension SearchFieldLook {
     /// The most accessories a field shows.
     static let accessoryLimit = 2
 
-    /// The accessories a field shows of `accessories`: the first two.
+    /// The accessories a field shows of `accessories`: the first two with symbols of their own, the field's identity
+    /// for each, so one whose symbol an earlier one has is left out.
     static func shownAccessories(_ accessories: [SearchField.Accessory]) -> [SearchField.Accessory] {
-        Array(accessories.prefix(accessoryLimit))
+        Array(accessories.uniqued(by: \.id).prefix(accessoryLimit))
     }
 
     /// Why each dimmed accessory a field shows of `accessories` can't be run, known by its symbol, in the order

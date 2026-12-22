@@ -72,19 +72,48 @@ struct CooldownButtonTests {
         ])
     }
 
-    @Test("A tap is written at info, never the title, and the button works until the action returns")
-    func tap() async {
+    /// The tap ran the app's action in a task of its own, which nothing cancelled when the button went.
+    @Test("A tap is written at info, never the title, and starts the work only where none is running")
+    func tap() {
         let log = ComponentLog()
-        let isWorking = HeldValue(false)
-        let (finished, done) = AsyncStream<Void>.makeStream()
-        CooldownButtonLook.tap(isWorking: isWorking.binding, events: CooldownButtonEvents(log: log.log)) {
-            done.finish()
-        }
-        #expect(isWorking.value, "working as soon as it's tapped")
-        for await _ in finished {}
-        await Task.yield()
-        #expect(!isWorking.value, "ready again once the action returned")
+        let events = CooldownButtonEvents(log: log.log)
+        let work = CooldownButtonWork()
+        CooldownButtonLook.tap(work, events: events)
+        #expect(work.isWorking, "the button's task runs the action")
+        CooldownButtonLook.tap(work, events: events)
+        #expect(work.taps == 1, "one at a time: the second tap doesn't start the task again")
         #expect(log.written == [LogCoverageTests.Written(.info, "tapped")])
+    }
+
+    /// The button's task was keyed on whether the action works, so SwiftUI, starting it again as the button came back
+    /// on screen while the action worked, ran the action a second time for one tap.
+    @Test("A tap runs the app's action once, even where the button's task starts again for it while the action works")
+    func oneRunPerTap() async {
+        let work = CooldownButtonWork()
+        let runs = HeldValue(0)
+        let (started, starting) = AsyncStream<Void>.makeStream()
+        let (returns, returning) = AsyncStream<Void>.makeStream()
+        #expect(work.tap())
+        // The button's task for the tap, whose action still works when the button comes back.
+        let first = Task {
+            await work.run {
+                runs.value += 1
+                starting.finish()
+                for await _ in returns {}
+            }
+        }
+        for await _ in started {}
+        // The button went and came back, as after a pop back: SwiftUI starts its task again, for the same tap.
+        await work.run { runs.value += 1 }
+        #expect(runs.value == 1, "the tap ran the action once")
+        #expect(work.isWorking, "the button works until that action returns")
+        returning.finish()
+        await first.value
+        #expect(!work.isWorking, "it takes taps again once the action returned")
+        #expect(work.tap())
+        await work.run { runs.value += 1 }
+        #expect(runs.value == 2, "a new tap runs the action once")
+        #expect(!work.isWorking)
     }
 
     @Test("As drawn while cooling, the button carries its time left and takes taps over the minimum with its ring")

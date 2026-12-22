@@ -50,28 +50,27 @@ enum RangeSliderSelection {
     }
 
     /// The thumb a drag that started on `grabbed` moves, once it has moved `share` along the track, towards the upper
-    /// bound where positive: `grabbed` itself, unless the two thumbs of a range touch. There the upper thumb, drawn
-    /// last, covers the lower, so the drag's direction picks: towards the lower bound the lower thumb, the other way
-    /// the upper, and nil until it has moved one way or the other. So touching thumbs, even at a bound, always part.
-    func thumb(forDragOf grabbed: RangeSliderThumb, movedBy share: Double, in scale: SliderScale) -> RangeSliderThumb? {
+    /// bound where positive: `grabbed` itself, unless the two thumbs of a range touch and no other finger drags one
+    /// (`isAlone`). There the upper thumb, drawn last, covers the lower, so the drag's direction picks: towards the
+    /// lower bound the lower thumb, the other way the upper, and nil until it has moved one way or the other. So
+    /// touching thumbs, even at a bound, always part; with a finger on each, each finger moves the one it went down on.
+    func thumb(
+        forDragOf grabbed: RangeSliderThumb,
+        movedBy share: Double,
+        in scale: SliderScale,
+        isAlone: Bool
+    ) -> RangeSliderThumb? {
         let values = values(in: scale)
-        guard isRange, values.lower == values.upper else { return grabbed }
+        guard isRange, isAlone, values.lower == values.upper else { return grabbed }
         if share < 0 { return .lower }
         if share > 0 { return .upper }
         return nil
     }
 
-    /// The drag in progress once a drag that started on `grabbed` has moved `share` along the track: `current` where
-    /// it's that drag, else a new one of the thumb ``thumb(forDragOf:movedBy:in:)`` picks, from where that thumb is;
-    /// nil until it picks one.
-    func drag(
-        _ current: SliderDrag?,
-        grabbed: RangeSliderThumb,
-        movedBy share: Double,
-        in scale: SliderScale
-    ) -> SliderDrag? {
-        if let current, current.grabbed == grabbed { return current }
-        guard let thumb = thumb(forDragOf: grabbed, movedBy: share, in: scale) else { return nil }
+    /// A new drag of a finger that went down on `grabbed` and has moved `share` along the track: of the thumb
+    /// ``thumb(forDragOf:movedBy:in:isAlone:)`` picks, from where that thumb is; nil until it picks one.
+    func drag(grabbed: RangeSliderThumb, movedBy share: Double, in scale: SliderScale, isAlone: Bool) -> SliderDrag? {
+        guard let thumb = thumb(forDragOf: grabbed, movedBy: share, in: scale, isAlone: isAlone) else { return nil }
         let start = scale.share(of: values(in: scale).value(of: thumb))
         return SliderDrag(grabbed: grabbed, thumb: thumb, startShare: start)
     }
@@ -145,27 +144,67 @@ struct SliderDrag: Equatable {
     let startShare: Double
 }
 
-/// A slider's values along its track: kept within its bounds, on its steps, and as shares of the track.
+/// The drags in progress on a slider, one for each thumb a finger went down on: so two fingers on a range's two thumbs
+/// each move their own, from where it was as that finger's drag began, and one lifting ends only its own drag.
+struct SliderDrags: Equatable {
+    /// Each drag in progress, by the thumb its finger went down on.
+    private var byGrabbed: [RangeSliderThumb: SliderDrag] = [:]
+
+    /// Creates no drags.
+    init() {}
+
+    /// Whether a drag in progress moves `thumb`, which then shows it's dragged.
+    func moves(_ thumb: RangeSliderThumb) -> Bool {
+        byGrabbed.values.contains { $0.thumb == thumb }
+    }
+
+    /// The drag of the finger that went down on `grabbed`, once it has moved `share` along the track: the one it
+    /// began, which keeps moving the thumb it picked, even once the thumbs part; else a new one, which `selection`
+    /// begins, letting the drag's direction pick between touching thumbs only while no other finger drags. Nil until
+    /// it picks a thumb.
+    mutating func drag(
+        grabbed: RangeSliderThumb,
+        movedBy share: Double,
+        selection: RangeSliderSelection,
+        scale: SliderScale
+    ) -> SliderDrag? {
+        if let current = byGrabbed[grabbed] { return current }
+        let started = selection.drag(grabbed: grabbed, movedBy: share, in: scale, isAlone: byGrabbed.isEmpty)
+        byGrabbed[grabbed] = started
+        return started
+    }
+
+    /// Ends and forgets the drag of the finger that went down on `grabbed`, so its next drag starts from where its
+    /// thumb is then; nil where that finger drags nothing, as once its drag has already ended.
+    mutating func end(grabbed: RangeSliderThumb) -> SliderDrag? {
+        byGrabbed.removeValue(forKey: grabbed)
+    }
+}
+
+/// A slider's values along its track: kept within its bounds, on its stops, and as shares of the track.
 struct SliderScale: Hashable {
-    /// The lowest and highest values.
-    let bounds: ClosedRange<Double>
-    /// The distance between the values a thumb stops at; never below zero, and zero for no steps.
-    let step: Double
+    /// Where a thumb stops: every step from the lower bound, and the upper bound, even where the steps don't land on
+    /// it.
+    let stops: SpanStops<Double>
 
     /// A scale from `bounds`, stopping every `step`; a step that isn't a positive number makes no steps.
     init(bounds: ClosedRange<Double>, step: Double) {
-        self.bounds = bounds
-        self.step = step.isFinite && step > 0 ? step : 0
+        stops = SpanStops(bounds: bounds, step: step)
     }
 
-    /// `value` kept within the bounds and on the nearest step from the lower bound; the lower bound for a value that
-    /// isn't a number.
+    /// The lowest and highest values.
+    var bounds: ClosedRange<Double> {
+        stops.bounds
+    }
+
+    /// The distance between the values a thumb stops at; never below zero, and zero for no steps.
+    var step: Double {
+        stops.step
+    }
+
+    /// `value` kept within the bounds and on the nearest stop; the lower bound for a value that isn't a number.
     func snapped(_ value: Double) -> Double {
-        guard !value.isNaN else { return bounds.lowerBound }
-        let kept = min(max(value, bounds.lowerBound), bounds.upperBound)
-        guard step > 0 else { return kept }
-        let stepped = bounds.lowerBound + ((kept - bounds.lowerBound) / step).rounded() * step
-        return min(stepped, bounds.upperBound)
+        stops.nearest(to: value)
     }
 
     /// Where `value` sits along the track, from 0 at the lower bound to 1 at the upper.
@@ -181,17 +220,19 @@ struct SliderScale: Hashable {
         return lower...max(lower, share(of: values.upper))
     }
 
-    /// The value on a step at `share` of the track.
+    /// The value on the stop nearest `share` of the track.
     func value(atShare share: Double) -> Double {
         let share = share.isNaN ? 0 : min(max(share, 0), 1)
         return snapped(bounds.lowerBound + share * (bounds.upperBound - bounds.lowerBound))
     }
 
-    /// `value` moved by `steps` steps, kept within the bounds: a hundredth of the track at a time where there are no
-    /// steps.
+    /// `value` moved `steps` stops, never past a bound, so a step reaches the upper bound from the last whole step and
+    /// back: a hundredth of the track at a time where there are no steps.
     func value(_ value: Double, movedBy steps: Int) -> Double {
-        let distance = step > 0 ? step : (bounds.upperBound - bounds.lowerBound) / 100
-        return snapped(value + Double(steps) * distance)
+        guard step > 0 else {
+            return snapped(value + Double(steps) * (bounds.upperBound - bounds.lowerBound) / 100)
+        }
+        return stops.stop(steps, from: value)
     }
 
     /// How far a drag of `translation` points, along `travel` points of track, moves a thumb, as a share of the track:

@@ -87,19 +87,38 @@ struct ContentMoleculeTests {
 
     // MARK: - Expandable text
 
-    @Test("The button shows only while the words are cut, or while they show whole")
+    @Test("The button shows only where cutting the words to their lines hides more than a rounding")
     func expandableButton() {
-        #expect(!ExpandableTextHeights(shown: 60, whole: 60.5).showsButton(isExpanded: false))
-        #expect(ExpandableTextHeights(shown: 60, whole: 120).showsButton(isExpanded: false))
-        #expect(ExpandableTextHeights(shown: 120, whole: 120).showsButton(isExpanded: true))
+        #expect(!ExpandableTextHeights(collapsed: 60, whole: 60.5).showsButton)
+        #expect(ExpandableTextHeights(collapsed: 60, whole: 120).showsButton)
+        #expect(!ExpandableTextHeights(collapsed: 120, whole: 120).showsButton, "words that fit, however they show")
+    }
+
+    /// While an app showed words that fit whole, a "Read less" showed that cut nothing.
+    @Test("As drawn, the button shows only where the cut words hide some, whether they show cut or whole")
+    func expandableButtonDrawn() async {
+        func showsButton(_ words: String, isExpanded: Bool) async -> Bool {
+            let drawn = DrawnAccessibility(ExpandableText(words, isExpanded: .constant(isExpanded)).frame(width: 260))
+            await settle()
+            drawn.draw()
+            return drawn.applied.contains(ButtonChromeLook.labelAccessibility)
+        }
+        let short = "Fits on one line."
+        let long = String(repeating: "Soft cotton, cut for an easy fit, with a pocket at the chest. ", count: 6)
+        let shortWhole = await showsButton(short, isExpanded: true)
+        let shortCut = await showsButton(short, isExpanded: false)
+        let longWhole = await showsButton(long, isExpanded: true)
+        let longCut = await showsButton(long, isExpanded: false)
+        #expect(!shortWhole, "nothing to cut")
+        #expect(!shortCut)
+        #expect(longWhole, "Read less")
+        #expect(longCut, "Read more")
     }
 
     @Test("The button reads \"Read more\" while the words are cut and \"Read less\" while they show whole")
     func expandableWords() {
         #expect(ViewAccessibility.Words.kit(ExpandableTextLook.buttonTitle(isExpanded: false)).english == "Read more")
         #expect(ViewAccessibility.Words.kit(ExpandableTextLook.buttonTitle(isExpanded: true)).english == "Read less")
-        let shown = AppliedAccessibilityReading.values(in: ExpandableText("Words", isExpanded: .constant(true)))
-        #expect(shown.contains(ButtonChromeLook.labelAccessibility))
     }
 
     @Test("Showing the words whole and cutting them again turns the binding over and writes each")

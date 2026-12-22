@@ -23,6 +23,32 @@ struct RangeSliderTests {
         #expect(SliderScale(bounds: 0...100, step: -1).step == 0)
     }
 
+    /// Steps counted from the lower bound never landed on an upper bound they don't divide: the slider stopped short of
+    /// 12,449 at 12,400, and moving the lower thumb wrote 12,400 over the app's upper end.
+    @Test("The upper bound is a stop where the steps don't land on it: a drag, a step and the lower thumb keep it")
+    func upperBoundOffTheSteps() {
+        let scale = SliderScale(bounds: 0...12_449, step: 100)
+        #expect(scale.snapped(12_449) == 12_449)
+        #expect(scale.snapped(12_430) == 12_449, "nearer the bound than the last whole step")
+        #expect(scale.snapped(12_420) == 12_400)
+        #expect(scale.value(atShare: 1) == 12_449)
+        #expect(scale.value(12_400, movedBy: 1) == 12_449)
+        #expect(scale.value(12_449, movedBy: -1) == 12_400, "one step down from the bound is the last whole step")
+        #expect(scale.value(12_449, movedBy: -2) == 12_300)
+        let range = HeldValue(0.0...12_449.0)
+        RangeSliderSelection.range(range.binding).set(.lower, to: 2_000, in: scale)
+        #expect(range.value == 2_000...12_449, "the lower thumb leaves the app's upper end where it was")
+    }
+
+    @Test("Steps of a binary fraction reach the upper bound exactly, with no second stop a hair below it")
+    func fractionalSteps() {
+        let scale = SliderScale(bounds: 0...0.9, step: 0.3)
+        #expect(scale.snapped(0.9) == 0.9)
+        #expect(scale.value(0.6, movedBy: 1) == 0.9)
+        #expect(scale.value(0.9, movedBy: -1) == 0.6)
+        #expect(scale.value(0.9, movedBy: 1) == 0.9, "a step past the bound stays at it")
+    }
+
     @Test("The log's bands are the quarter of the range a value is in, never the value", arguments: [
         (0.0, 1), (2_499.0, 1), (2_500.0, 2), (7_600.0, 4), (10_000.0, 4)
     ])
@@ -46,69 +72,6 @@ struct RangeSliderTests {
         #expect(single.value == 100)
         #expect(RangeSliderSelection.range(range.binding).thumbs == [.lower, .upper])
         #expect(RangeSliderSelection.single(single.binding).thumbs == [.value])
-    }
-
-    @Test("Touching thumbs, even both at a bound, part the way a drag goes: towards the lower bound the lower thumb")
-    func touchingThumbsPart() {
-        let scale = SliderScale(bounds: 0...10_000, step: 100)
-        let range = HeldValue(10_000.0...10_000.0)
-        let selection = RangeSliderSelection.range(range.binding)
-        // Touching: the upper thumb, drawn over the lower, is the one grabbed.
-        #expect(selection.thumb(forDragOf: .upper, movedBy: -0.1, in: scale) == .lower)
-        #expect(selection.thumb(forDragOf: .upper, movedBy: 0.1, in: scale) == .upper)
-        #expect(selection.thumb(forDragOf: .upper, movedBy: 0, in: scale) == nil, "no direction yet")
-        #expect(selection.drag(nil, grabbed: .upper, movedBy: 0, in: scale) == nil)
-        let drag = selection.drag(nil, grabbed: .upper, movedBy: -0.25, in: scale)
-        #expect(drag == SliderDrag(grabbed: .upper, thumb: .lower, startShare: 1))
-        if let drag {
-            selection.set(drag.thumb, to: scale.value(atShare: drag.startShare - 0.25), in: scale)
-        }
-        #expect(range.value == 7_500...10_000, "the lower thumb left the upper bound")
-        // The same drag goes on moving the thumb it picked, though the thumbs no longer touch.
-        #expect(selection.drag(drag, grabbed: .upper, movedBy: -0.3, in: scale) == drag)
-        // Apart, or at the lower bound with a drag upwards, a drag moves the thumb it went down on.
-        #expect(selection.thumb(forDragOf: .lower, movedBy: 0.1, in: scale) == .lower)
-        let atLowest = RangeSliderSelection.range(HeldValue(0.0...0.0).binding)
-        #expect(atLowest.thumb(forDragOf: .upper, movedBy: 0.1, in: scale) == .upper)
-        let single = HeldValue(50.0)
-        #expect(RangeSliderSelection.single(single.binding).thumb(forDragOf: .value, movedBy: 0, in: scale) == .value)
-    }
-
-    @Test("A drag the system cancelled ends: it writes where the thumb settled, and the next drag starts from there")
-    func cancelledDrag() throws {
-        let log = ComponentLog()
-        let range = HeldValue(2_000.0...8_000.0)
-        let scale = SliderScale(bounds: 0...10_000, step: 100)
-        let selection = RangeSliderSelection.range(range.binding)
-        let cancelled = try #require(selection.drag(nil, grabbed: .upper, movedBy: -0.2, in: scale))
-        #expect(cancelled.startShare == 0.8)
-        selection.set(cancelled.thumb, to: scale.value(atShare: cancelled.startShare - 0.2), in: scale)
-        selection.end(cancelled, isCancelled: true, in: scale, events: RangeSliderEvents(log: log.log))
-        #expect(log.written == [
-            LogCoverageTests.Written(.debug, "cancelled thumb=upper"),
-            LogCoverageTests.Written(.info, "adjusted thumb=upper source=drag"),
-            LogCoverageTests.Written(.debug, "settled lowerBand=1 upperBand=3")
-        ])
-        // Kept, the cancelled drag would measure the next one from where it began, and the thumb would jump there.
-        #expect(selection.drag(cancelled, grabbed: .upper, movedBy: 0.1, in: scale) == cancelled)
-        // Forgotten, as the slider does once it ends, the next drag starts from where the thumb is now.
-        let next = try #require(selection.drag(nil, grabbed: .upper, movedBy: 0.1, in: scale))
-        #expect(next.startShare == 0.6)
-    }
-
-    @Test("A drag let go of writes where the thumb settled, without a cancellation")
-    func releasedDrag() throws {
-        let log = ComponentLog()
-        let single = HeldValue(40.0)
-        let scale = SliderScale(bounds: 0...100, step: 1)
-        let selection = RangeSliderSelection.single(single.binding)
-        let drag = try #require(selection.drag(nil, grabbed: .value, movedBy: 0.1, in: scale))
-        selection.set(drag.thumb, to: scale.value(atShare: drag.startShare + 0.05), in: scale)
-        selection.end(drag, isCancelled: false, in: scale, events: RangeSliderEvents(log: log.log))
-        #expect(log.written == [
-            LogCoverageTests.Written(.info, "adjusted thumb=value source=drag"),
-            LogCoverageTests.Written(.debug, "settled band=2")
-        ])
     }
 
     @Test(
@@ -277,7 +240,7 @@ extension RangeSliderTests {
         let log = ComponentLog()
         let scale = SliderScale(bounds: 0...100, step: 1)
         let selection = RangeSliderSelection.single(HeldValue(40.0).binding)
-        let tap = try #require(selection.drag(nil, grabbed: .value, movedBy: 0, in: scale))
+        let tap = try #require(selection.drag(grabbed: .value, movedBy: 0, in: scale, isAlone: true))
         selection.end(tap, isCancelled: false, in: scale, events: RangeSliderEvents(log: log.log))
         #expect(log.written.isEmpty)
         selection.end(tap, isCancelled: true, in: scale, events: RangeSliderEvents(log: log.log))

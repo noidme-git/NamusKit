@@ -12,11 +12,14 @@ import SwiftUI
 ///
 /// While it cools down, the button takes no taps, and the time left counts down after its title in a
 /// ``CountdownText``, drawn in the button's tone. The button draws again each second while it cools down, so the time
-/// left VoiceOver reads keeps up with the time shown. At the date, it's ready; a tap runs
-/// the app's action and shows a spinner while the action works, taking no more taps until it's done. To start another
-/// cooldown, as after resending a code, give it the next date. The title is a ``TextButtonStyle`` button in the tone
-/// from the ``CooldownButtonTokens``, which takes taps over at least ``HitArea/minimumSize`` and shows the theme's
-/// focus ring; the date is the app's, so the kit never makes a wait up or shortens one.
+/// left VoiceOver reads keeps up with the time shown. At the date, it's ready; a tap runs the app's action once and
+/// shows a spinner while the action works, taking no more taps until it's done. The action runs in the button's own
+/// task: where the button goes first, as when its screen closes, the action is cancelled, and a button that comes back
+/// while its action still works, as when the person returns to its screen, shows the spinner until the action returns,
+/// without running it again. To start another cooldown, as after resending a code, give it the next date. The title is
+/// a ``TextButtonStyle`` button in the tone from the ``CooldownButtonTokens``, which takes taps over at least
+/// ``HitArea/minimumSize`` and shows the theme's focus ring; the date is the app's, so the kit never makes a wait up or
+/// shortens one.
 ///
 /// VoiceOver reads the button by its title, dimmed while it cools down, with "Available in 28 seconds" as its value,
 /// which it reads again on focus rather than at every second; while it works, its value is "In progress". When it's
@@ -73,7 +76,8 @@ public struct CooldownButton: View {
     /// - Parameters:
     ///   - title: What the button does, such as "Resend code".
     ///   - availableAt: When it can be tapped, as the app knows it.
-    ///   - action: What it does; the button shows a spinner until it returns.
+    ///   - action: What it does, once for each tap; the button shows a spinner until it returns, and cancels it where
+    ///     the button goes first.
     public init(_ title: Text, availableAt: Date, action: @escaping @MainActor () async -> Void) {
         self.init(title, spokenTitle: nil, availableAt: availableAt, action: action)
     }
@@ -90,10 +94,12 @@ public struct CooldownButton: View {
         self.action = action
     }
 
-    @State private var isWorking = false
+    @State private var work = CooldownButtonWork()
 
-    /// The button, drawn again each second while it cools down, and at the moment it's ready.
+    /// The button, drawn again each second while it cools down, and at the moment it's ready. A tap's action runs once,
+    /// in its task, so the button going cancels it.
     public var body: some View {
+        let isWorking = work.isWorking
         TimelineView(CountdownSchedule(end: availableAt, step: .second)) { context in
             CooldownFace(
                 title: title,
@@ -101,9 +107,11 @@ public struct CooldownButton: View {
                 availableAt: availableAt,
                 phase: CooldownPhase(now: context.date, availableAt: availableAt, isWorking: isWorking),
                 secondsLeft: CooldownPhase.secondsLeft(now: context.date, availableAt: availableAt),
-                isWorking: $isWorking,
-                action: action
+                work: work
             )
+        }
+        .task(id: work.taps) {
+            await work.run(action)
         }
     }
 }
@@ -115,8 +123,8 @@ private struct CooldownFace: View {
     let availableAt: Date
     let phase: CooldownPhase
     let secondsLeft: Int
-    let isWorking: Binding<Bool>
-    let action: @MainActor () async -> Void
+    /// The button's work on the app's action: a tap starts it, and the button's task runs the action.
+    let work: CooldownButtonWork
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
@@ -126,7 +134,7 @@ private struct CooldownFace: View {
     var body: some View {
         let tokens = theme.components.cooldownButton
         Button {
-            CooldownButtonLook.tap(isWorking: isWorking, events: CooldownButtonEvents(log: log), action: action)
+            CooldownButtonLook.tap(work, events: CooldownButtonEvents(log: log))
         } label: {
             HStack(spacing: tokens.spacing(in: theme)) {
                 title
@@ -187,6 +195,44 @@ enum CooldownPhase: String, Sendable, Hashable, CaseIterable {
     }
 }
 
+/// A cooldown button's work on the app's action, from a tap until the action returns: the button's task is keyed on
+/// the taps, and runs the action once for each.
+///
+/// SwiftUI starts a view's task each time the view appears, as a button does that comes back on screen after a pop
+/// back, a switch back to its tab or a scroll back, and cancels it as the view goes. A tap counts as run before its
+/// action is awaited, so a task started again for it runs nothing, even while the action still works, as one that
+/// doesn't stop when cancelled does; the button works until that action returns. It writes nothing to the log: the
+/// button writes what it does.
+@MainActor
+@Observable
+final class CooldownButtonWork {
+    /// Whether the app's action works: from the tap that starts it until it returns. The button takes no taps while it
+    /// does.
+    private(set) var isWorking = false
+    /// How many taps have started the work: the button's task is keyed on them, so each tap starts it.
+    private(set) var taps = 0
+    /// How many taps have run the action, each counted as its run starts.
+    @ObservationIgnored private var runs = 0
+
+    /// A tap: it starts the work where none is under way, and says whether it did; while the action works, nothing
+    /// changes.
+    func tap() -> Bool {
+        guard !isWorking else { return false }
+        isWorking = true
+        taps += 1
+        return true
+    }
+
+    /// The button's task, started for the last tap: runs `action` where no task has run it for that tap, counting the
+    /// tap before it awaits the action, then ends the work as the action returns, cancelled or not.
+    func run(_ action: @MainActor () async -> Void) async {
+        guard runs < taps else { return }
+        runs = taps
+        await action()
+        isWorking = false
+    }
+}
+
 /// What VoiceOver hears of a cooldown button, and what its taps and phases do.
 enum CooldownButtonLook {
     /// The style the time left is read in: "28 seconds", "1 minute, 5 seconds".
@@ -244,18 +290,12 @@ enum CooldownButtonLook {
         )
     }
 
-    /// What a tap does: writes it to `events`, then runs `action`, the button working until it returns.
-    static func tap(
-        isWorking: Binding<Bool>,
-        events: CooldownButtonEvents,
-        action: @escaping @MainActor () async -> Void
-    ) {
+    /// What a tap does: where the action already works, nothing; else `work` starts, so the button shows its spinner
+    /// and its task runs the app's action, and the tap is written to `events`.
+    @MainActor
+    static func tap(_ work: CooldownButtonWork, events: CooldownButtonEvents) {
+        guard work.tap() else { return }
         events.tapped()
-        isWorking.wrappedValue = true
-        Task { @MainActor in
-            await action()
-            isWorking.wrappedValue = false
-        }
     }
 
     /// The button's phase went from `previous` to `phase`, or, when the two are the same, it appeared in it: written

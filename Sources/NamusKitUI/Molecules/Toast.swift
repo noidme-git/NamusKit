@@ -12,8 +12,9 @@ import SwiftUI
 /// theme's, as `haptic(_:trigger:)` says.
 ///
 /// Show it with `toast(item:edge:duration:content:)`, which slides it in from its edge in the theme's motion, or fades
-/// it where motion is reduced, and takes it away after `duration`, twice as long while VoiceOver runs. People swipe it
-/// back towards its edge to dismiss it sooner; the action dismisses it too.
+/// it where motion is reduced, and takes it away after `duration`, twice as long while VoiceOver or Switch Control
+/// runs, and never while a person reads it with either or swipes it. People swipe it back towards its edge to dismiss
+/// it sooner; the action dismisses it too.
 ///
 /// ```swift
 /// @State private var notice: Notice?
@@ -52,6 +53,9 @@ public struct Toast<Leading: View>: View {
     private let actionTitle: Text?
     private let action: (() -> Void)?
     private let leading: Leading
+    /// What takes the toast away as its action runs or a person dismisses it by name: the view showing it gives it,
+    /// through ``dismissing(through:)``; none for a toast drawn alone.
+    private var dismissal: ToastDismissal?
 
     /// Creates a toast titled by a localized string from the app's main bundle, its action named by another.
     ///
@@ -145,8 +149,15 @@ public struct Toast<Leading: View>: View {
         action != nil
     }
 
+    /// This toast, which its action and its named "Dismiss" take away through `dismissal`: how
+    /// `toast(item:edge:duration:content:)` reaches the toast it shows.
+    func dismissing(through dismissal: ToastDismissal) -> Self {
+        var toast = self
+        toast.dismissal = dismissal
+        return toast
+    }
+
     @Environment(\.resolvedTheme) private var theme
-    @Environment(\.toastDismissal) private var dismissal
     @EnvironmentLog private var log
 
     /// The toast.
@@ -229,13 +240,6 @@ enum ToastLook {
     enum DismissAction: Hashable, Sendable {
         /// Take the toast away.
         case dismiss
-    }
-
-    /// How long a toast stays: `duration`, or twice as long while VoiceOver runs (`isVoiceOverRunning`), so it can be
-    /// heard and reached; never below zero.
-    static func duration(_ duration: Duration, isVoiceOverRunning: Bool) -> Duration {
-        let shown = max(duration, .zero)
-        return isVoiceOverRunning ? shown * 2 : shown
     }
 
     /// Waits `duration` on `stopwatch`: true once it has passed, false where the wait was cancelled, as it is when the

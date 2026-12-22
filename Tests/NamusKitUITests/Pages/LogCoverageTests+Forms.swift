@@ -123,8 +123,7 @@ extension LogCoverageTests {
         }
         let stage = Stage(button(availableAt: .distantFuture))
         stage.show(button(availableAt: .distantPast))
-        let isWorking = HeldValue(false)
-        CooldownButtonLook.tap(isWorking: isWorking.binding, events: CooldownButtonEvents(log: log)) {}
+        CooldownButtonLook.tap(CooldownButtonWork(), events: CooldownButtonEvents(log: log))
         return [
             Written(.debug, "phaseChanged phase=cooling"),
             Written(.debug, "phaseChanged phase=ready"),

@@ -4,8 +4,10 @@ import SwiftUI
 /// component's menu of more actions looks, takes taps and shows focus alike.
 ///
 /// The button takes taps over at least ``HitArea/minimumSize`` and shows the theme's focus ring, a circle, under a
-/// keyboard; it has no indicator of its own. The component around it names it for VoiceOver where the system's name
-/// for the symbol isn't enough, and writes what's chosen in it to its own log; the menu writes nothing.
+/// keyboard; it has no indicator of its own. Its symbol is decoration, as an ``Icon`` without a name is, so the button
+/// has no name of its own: the component around it names it for VoiceOver and Voice Control, as ``ActionBar`` and
+/// ``SafetyMenu`` do, or makes it part of an element that offers its items as actions, as ``AddressCard`` does. That
+/// component writes what's chosen in it to its own log; the menu writes nothing.
 ///
 /// - Made of: a system `Menu` whose label is an ``Icon`` in a ``MarkButtonStyle``.
 /// - Used by: ``ActionBar``'s leading actions, ``AddressCard`` and ``SafetyMenu``.
