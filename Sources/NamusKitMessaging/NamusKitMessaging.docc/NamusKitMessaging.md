@@ -183,25 +183,66 @@ alone. A request is about a person: ``Messenger/acceptRequest(_:)`` accepts ever
 
 ## Parts
 
-A message can carry one ``Message/Part`` that the app defines, such as an offer: a kind the app names, the version of
-its payload's format, and a payload of at most 8 KiB, which the kit carries and keeps without reading. The message's
-text is its fallback: an app that doesn't know the kind or the version, or an earlier version of this kit, shows the
-text instead, so a part needs text that isn't blank.
+A message can carry one ``Message/Part`` that the app defines, such as an item it shares: a kind the app names, the
+version of its payload's format, and a payload of at most 8 KiB, which the kit carries and keeps without reading. The
+message's text is its fallback: an app that doesn't know the kind or the version, or an earlier version of this kit,
+shows the text instead, so a part needs text that isn't blank.
 
 ```swift
-let kind = Message.Part.Kind(rawValue: "com.example.offer")!
-if let offer = Message.Part(kind: kind, version: 1, payload: try encoder.encode(bid)) {
-    try await messenger.send(Message.Body(text: "Offered 500 for the bicycle", part: offer), in: chat.id)
+let kind = Message.Part.Kind(rawValue: "com.example.item")!
+if let item = Message.Part(kind: kind, version: 1, payload: try encoder.encode(bicycle)) {
+    try await messenger.send(Message.Body(text: "Shared: a bicycle, 500", part: item), in: chat.id)
 }
 ```
 
 ``Messenger/edit(_:text:part:)`` replaces the text and the part, for readers that know parts, and the text alone for
 those that don't; ``Messenger/edit(_:text:)`` keeps the part. A deletion takes the part with the text. Receipts,
-reactions, retention, removal and unread counts treat a message with a part as any other.
+reactions, retention, removal and unread counts treat a message with a part as any other, and a search index fed from
+the store's changes finds it by its text.
 
-For offers, the kit has a value of its own: a ``Message/Offer`` is one step of one, an amount made, countered or
-accepted, or an offer declined or withdrawn, and every step of one offer carries the ID its first step was given.
-Whose turn it is, and whether the offer is still open, come from the steps the app holds, by its own rules.
+## Offers
+
+A ``Message/Offer`` is one step of an offer made in a conversation: an amount made, countered or accepted, or an offer
+declined or withdrawn. Every step of one offer carries the ID its first step was given, so the steps read as one offer
+whatever order they arrive in. Whose turn it is, and whether the offer is still open, come from the steps the app
+holds, by its own rules.
+
+A step travels as a part of the kit's own kind: ``Message/Offer/part(kind:)`` makes it, and
+``Message/Offer/init(_:kind:)`` reads it back from a message's part, or gives nil for any other part. Send it with text
+that says what it does, for readers that don't know offers:
+
+```swift
+let opening = Message.Offer(id: Message.Offer.ID(), step: .make, amount: 450, currencyCode: "EUR")!
+try await messenger.send(Message.Body(text: "Offered €450", part: opening.part()), in: thread.id)
+
+// Wherever the app shows a message:
+if let part = message.body.part, let step = Message.Offer(part) {
+    show(step)
+} else {
+    show(message.body.text)
+}
+```
+
+A step is answered or withdrawn, never edited: the messenger's edits throw ``MessagingError/notEditable`` for a step,
+or for an edit that would make a message one, and it refuses such an edit when one arrives. An app that sends offers
+as a kind of its own gives that kind to the ``Messenger`` as `offerKind`, and to `part(kind:)` and `init(_:kind:)`.
+Receipts, retention, removal and search treat a step as text, as they do every part.
+
+The part is of kind `offer` (``Message/Offer/defaultKind``), version 1, and its payload, of at most 1 KiB, is TLV
+records with LEB128 tags and lengths:
+
+| Tag | Field | Value |
+|---|---|---|
+| 1 | id | UTF-8, 1 to 128 bytes: the offer's ID, the same in every step |
+| 2 | step | varint: 1 make, 2 counter, 3 accept, 4 decline, 5 withdraw |
+| 3 | amount | UTF-8: plain decimal digits, with a point only between two, as `Decimal` writes it in the POSIX locale, in the currency's major unit; above zero, and absent for a decline or a withdrawal |
+| 4 | currency | UTF-8: an ISO 4217 code of three capital letters, A to Z |
+| 5 | subject | UTF-8, 1 to 128 bytes: what the offer is about; absent for the conversation's own subject |
+| 6 | expiry | varint: when an open make or counter lapses, in whole seconds since 1970; absent for never |
+
+A reader skips tags it doesn't know, so a later version can add fields. It reads version 1 alone: a step of a later
+version, a payload over 1 KiB, or one that breaks the format or a rule of steps reads as nil, and the app shows the
+text.
 
 ## What travels
 
