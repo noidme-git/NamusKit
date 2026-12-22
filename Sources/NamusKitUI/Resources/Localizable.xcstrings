@@ -10685,7 +10685,7 @@
       }
     },
     "Search" : {
-      "comment" : "Shown in the search field above a long list people choose from, such as languages, countries or contacts, until they type.",
+      "comment" : "Shown in the search field above a long list people choose from, such as languages, countries or contacts, until they type; and what VoiceOver calls a button drawn as a search field, which opens a screen's search, before the words the button shows.",
       "localizations" : {
         "en" : {
           "stringUnit" : {

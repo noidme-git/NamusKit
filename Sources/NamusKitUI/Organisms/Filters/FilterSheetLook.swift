@@ -1,7 +1,8 @@
 import NamusKitCore
 import SwiftUI
 
-/// What a filter sheet's main button says and allows, and what applying, clearing and a new count do.
+/// What a filter sheet's main button says and allows, what applying, clearing and a new count do, and, in two panes,
+/// which facet is open and what its entry in the rail says.
 enum FilterSheetLook {
     /// What the main button says: "Show 128 results", in the plural that fits the count; "Show results" while the app
     /// counts.
@@ -44,6 +45,42 @@ enum FilterSheetLook {
         events.clearedAll()
     }
 
+    /// How many of `facet`'s choices are made in `selection`, as its entry in the rail counts them: each option chosen,
+    /// or one for a range, a least rating or a switch turned on; none while it's unfiltered.
+    static func chosenCount(in selection: FilterSelection, facet: FilterFacet) -> Int {
+        switch selection.choice(for: facet) {
+        case .options(let chosen): chosen.count
+        case .range, .toggledOn, .minimumRating: 1
+        case nil: 0
+        }
+    }
+
+    /// The facet whose options show in two panes: the one opened in the rail, `id`, while the sheet offers it, else
+    /// the first, as the sheet opens or once the app takes the opened one away; nil where there are no facets.
+    static func openFacet(_ id: FilterFacet.ID?, in facets: [FilterFacet]) -> FilterFacet? {
+        facets.first { $0.id == id } ?? facets.first
+    }
+
+    /// A person opened the facet `id` in the rail: written to `events` by its place among `facets`. Returns the
+    /// identifier to keep open; nil for one the sheet doesn't offer, which changes nothing.
+    static func open(_ id: FilterFacet.ID, in facets: [FilterFacet], events: FilterSheetEvents) -> FilterFacet.ID? {
+        guard let index = facets.firstIndex(where: { $0.id == id }) else { return nil }
+        events.facetOpened(index: index)
+        return id
+    }
+
+    /// What VoiceOver hears of a facet's entry in the rail, as one element: its `title`, then how many of its choices
+    /// are made, "Brand, 2 chosen", where any are. Voice Control answers to the `title` alone, as the rail shows it and
+    /// people say it, as a chip group's counted chips do.
+    static func railEntryAccessibility(title: Text, chosenCount: Int) -> ViewAccessibility {
+        let counted = chosenCount > 0 ? SpokenList.joined([title, Text(KitWords.chosen(chosenCount))]) : nil
+        return ViewAccessibility(
+            element: .ignoringParts,
+            label: .words(.given(counted ?? title)),
+            inputLabels: counted == nil ? [] : [.given(title)]
+        )
+    }
+
     /// The sheet opened with the app's count at `count`, or it changed to it: written, with a warning where the choice
     /// finds nothing; nothing while it counts.
     static func countChanged(to count: Int?, events: FilterSheetEvents) {
@@ -56,7 +93,8 @@ enum FilterSheetLook {
 }
 
 /// What a filter sheet writes to the log, under "ui.filter-sheet": its showing, with how many facets it offers; the
-/// choice applied and cleared; each count; and a choice that finds nothing. Never the titles or what's chosen.
+/// choice applied and cleared; each facet opened in two panes, by its place; each count; and a choice that finds
+/// nothing. Never the titles or what's chosen.
 struct FilterSheetEvents: ShowingEvents {
     private let log: Log
 
@@ -86,6 +124,11 @@ struct FilterSheetEvents: ShowingEvents {
     /// A person applied the choice, with `facetCount` facets chosen in.
     func applied(facetCount: Int) {
         log.info("applied facets=\(facetCount)")
+    }
+
+    /// A person opened the facet at `index` in the rail, in two panes.
+    func facetOpened(index: Int) {
+        log.info("facetOpened index=\(index)")
     }
 
     /// A person cleared every facet.

@@ -34,6 +34,15 @@ enum PageSample: String, CaseIterable, Identifiable {
     case chatMedia
     case mediaSend
     case placePicker
+    case history
+    case returns
+    case productSearch
+    case landing
+    case home
+    case wishlist
+    case updates
+    case deals
+    case store
 
     /// The folders pages sit in, by what they do, as the templates' are.
     enum Folder: String, CaseIterable {
@@ -47,6 +56,7 @@ enum PageSample: String, CaseIterable, Identifiable {
         case security
         case sharing
         case places
+        case frame
 
         /// The folder's name.
         var title: String {
@@ -91,6 +101,15 @@ enum PageSample: String, CaseIterable, Identifiable {
         case .chatMedia: .media
         case .mediaSend: .media
         case .placePicker: .places
+        case .history: .lists
+        case .returns: .flows
+        case .productSearch: .lists
+        case .landing: .lists
+        case .home: .lists
+        case .wishlist: .lists
+        case .updates: .lists
+        case .deals: .lists
+        case .store: .frame
         }
     }
 }
@@ -137,6 +156,15 @@ struct PageSampleView: View {
             case .chatMedia: ChatMediaPage(state: .gallery)
             case .mediaSend: MediaSendPage(state: .gallery)
             case .placePicker: PlacePickerPage(state: .gallery)
+            case .history: HistoryPage(state: .gallery)
+            case .returns: ReturnsPage(state: .gallery)
+            case .productSearch: ProductSearchPage(state: .gallery)
+            case .landing: LandingPage(state: .gallery)
+            case .home: HomePage(state: .gallery)
+            case .wishlist: WishlistPage(state: .gallery)
+            case .updates: UpdatesPage(state: .gallery)
+            case .deals: DealsPage(state: .gallery)
+            case .store: StorePage(state: .gallery)
             }
         }
         .frame(width: Self.width, height: Self.height)
@@ -180,6 +208,15 @@ struct PageSampleRoot: View {
         case .chatMedia: PagePreview(sample) { (state: ChatMediaState) in ChatMediaPage(state: state) }
         case .mediaSend: PagePreview(sample) { (state: MediaSendState) in MediaSendPage(state: state) }
         case .placePicker: PagePreview(sample) { (state: PlacePickerState) in PlacePickerPage(state: state) }
+        case .history: PagePreview(sample) { (state: HistoryState) in HistoryPage(state: state) }
+        case .returns: PagePreview(sample) { (state: ReturnsState) in ReturnsPage(state: state) }
+        case .productSearch: PagePreview(sample) { (state: ProductSearchState) in ProductSearchPage(state: state) }
+        case .landing: PagePreview(sample) { (state: LandingState) in LandingPage(state: state) }
+        case .home: PagePreview(sample) { (state: HomeState) in HomePage(state: state) }
+        case .wishlist: PagePreview(sample) { (state: WishlistState) in WishlistPage(state: state) }
+        case .updates: PagePreview(sample) { (state: UpdatesState) in UpdatesPage(state: state) }
+        case .deals: PagePreview(sample) { (state: DealsState) in DealsPage(state: state) }
+        case .store: PagePreview(sample) { (state: StoreState) in StorePage(state: state) }
         }
     }
 }

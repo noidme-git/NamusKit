@@ -11,6 +11,9 @@ enum SampleShop {
     /// Monday, 30 November 2026, 00:53 UTC: the moment the pages are shown at, so their dates draw the same each time.
     static let moment = Date(timeIntervalSince1970: 1_796_000_000)
 
+    /// The width of the shop's banner art for each point of its height: the home's hero and a landing's art.
+    static let bannerAspectRatio: CGFloat = 2
+
     /// `amount` in rupees.
     static func rupees(_ amount: Decimal) -> Price {
         Price(amount: amount, currencyCode: currency)

@@ -18,7 +18,8 @@ struct TemplatePaneOffsets<Item: Hashable> {
 }
 
 /// A screen's panes, one per tab: the chosen one in one scroll view at the arrangement's margins, under `lead` where
-/// the screen gives one, such as its header at accessibility text sizes. Each pane opens where people left it, and as
+/// the screen gives one, such as its header at accessibility text sizes. A ``TemplateGrid`` in a pane takes the
+/// arrangement's columns. Each pane opens where people left it, and as
 /// the chosen tab changes VoiceOver moves to the new pane, a group read by its tab's title. One scroll view, whichever
 /// pane shows, so the screen's chrome follows its scroll.
 struct TemplatePanes<Item: Hashable, Lead: View, Pane: View>: View {
@@ -41,6 +42,8 @@ struct TemplatePanes<Item: Hashable, Lead: View, Pane: View>: View {
                 lead
                 pane(chosen)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    // A grid in the pane takes the template's columns, as a grid template's cards do.
+                    .environment(\.paneArrangement, arrangement)
                     .viewAccessibility(TabbedTemplateLook.pane(titled: title(chosen)))
                     .accessibilityFocused($focusedPane, equals: chosen)
                     // A pane of its own for each tab, so one tab's rows never stand in for another's.

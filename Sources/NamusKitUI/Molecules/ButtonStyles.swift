@@ -75,6 +75,7 @@ public struct PrimaryButtonStyle: ButtonStyle {
 ///   ``ProviderCard``'s actions,
 ///   ``CelebrationOverlay``'s second action, ``CouponField``, ``CheckedField``'s button,
 ///   ``ListingRow``'s add,
+///   ``LocationPicker``'s current location,
 ///   ``FactList``'s Request details in a ``ProfileSection``, ``GatedContent``, ``NumberPad``, ``RatingBreakdown``'s
 ///   Write a review, ``ShareCodeTemplate``'s share and scan, ``GeneratedAnswerCard``'s Try Again and chosen rating
 ///   in words, and an app's actions beside the main one.

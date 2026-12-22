@@ -54,9 +54,9 @@ enum RailSplitLook {
     /// The pane: a container whose parts read as the app made them.
     static let paneAccessibility = ViewAccessibility(element: .container)
 
-    /// A person chose the item `id`, at `index`: written to `events` before the app's `selection` takes it. Returns
-    /// the theme's haptic that marks the choice, selection, the same in the rail and the chips; the one already chosen
-    /// writes nothing, changes nothing and returns none.
+    /// A person chose the item `id` in the rail, at `index`: written to `events` before the app's `selection` takes
+    /// it. Returns the theme's haptic that marks the choice, selection; the one already chosen writes nothing, changes
+    /// nothing and returns none.
     @discardableResult
     static func choose<ID: Hashable>(
         _ id: ID,
@@ -148,7 +148,7 @@ struct RailSplitEvents {
         self.log = log.component(Self.category)
     }
 
-    /// A person chose the item at `index` in the rail, or its chip.
+    /// A person chose the item at `index` in the rail.
     func chosen(index: Int) {
         log.info("chosen index=\(index)")
     }

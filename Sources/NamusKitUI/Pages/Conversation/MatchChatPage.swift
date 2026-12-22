@@ -72,8 +72,8 @@ struct MatchChat: Equatable {
     }
 
     /// When the page works out what it suggests again: as it shows, then as the match expires, while it waits.
-    var schedule: MatchExpirySchedule {
-        MatchExpirySchedule(expiries: expiry.map { [$0] } ?? [])
+    var schedule: MomentsSchedule {
+        MomentsSchedule(moments: expiry.map { [$0] } ?? [])
     }
 
     /// What the match's own row draws: the match, whether it still waits, and its voice prompt's player.

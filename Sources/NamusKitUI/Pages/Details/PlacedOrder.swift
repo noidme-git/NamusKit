@@ -58,6 +58,9 @@ struct PlacedOrder: Equatable {
     private(set) var phase: ContentPhase
     /// When the order was cancelled or its return asked for; nil before either.
     private var changedAt: Date?
+    /// When a courier collects the items being returned, as the return's steps booked it; nil before a return is
+    /// asked for there.
+    private var bookedPickup: Date?
 
     /// The order as `state` shows it, looked at `now`: checkout's three lines, paid for by UPI, at the moment of the
     /// story the state stands for.
@@ -156,11 +159,6 @@ struct PlacedOrder: Equatable {
         "What you paid goes back to your \(paidWith) within five days."
     }
 
-    /// What returning involves, as the question before it says: the pickup, and where the refund goes back to.
-    var returnNotice: String {
-        "A courier collects them from your door tomorrow. Your refund goes back to your \(paidWith) once they reach us."
-    }
-
     /// Cancels the order, where it can still be: what was paid goes back.
     mutating func cancel() {
         guard canCancel else { return }
@@ -168,11 +166,13 @@ struct PlacedOrder: Equatable {
         changedAt = now
     }
 
-    /// Asks to return the items, while the window is open: a courier collects them, and the refund follows.
-    mutating func requestReturn() {
+    /// Asks to return the items, while the window is open, as the return's own steps requested it: a courier collects
+    /// them at `pickup`, the start of the slot chosen, and the refund follows.
+    mutating func requestReturn(pickup: Date) {
         guard canReturn else { return }
         progress = .returnRequested
         changedAt = now
+        bookedPickup = pickup
     }
 
     /// Loads the order again after a failure.
@@ -247,8 +247,9 @@ struct PlacedOrder: Equatable {
         firstAttempt.addingTimeInterval(Self.day)
     }
 
-    /// When a courier collects the items being returned: the day after the return was asked for.
+    /// When a courier collects the items being returned: in the slot the return's steps booked, or, for an order
+    /// shown with its return already asked for, the day after.
     private var pickup: Date {
-        (changedAt ?? now).addingTimeInterval(Self.day)
+        bookedPickup ?? (changedAt ?? now).addingTimeInterval(Self.day)
     }
 }

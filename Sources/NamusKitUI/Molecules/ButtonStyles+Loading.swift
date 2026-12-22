@@ -25,7 +25,8 @@ extension View {
     /// it does.
     ///
     /// - Made of: the system's spinner, in the colour the style draws the label in.
-    /// - Used by: an app's buttons whose action takes a moment, such as finding the current location.
+    /// - Used by: ``LocationPicker``'s current location,
+    ///   and an app's buttons whose action takes a moment, such as finding the current location.
     public func buttonLoading(_ isLoading: Bool) -> some View {
         modifier(ButtonLoadingModifier(isLoading: isLoading))
     }

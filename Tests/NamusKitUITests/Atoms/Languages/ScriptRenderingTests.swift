@@ -2,6 +2,9 @@ import CoreText
 import SwiftUI
 import Testing
 @testable import NamusKitUI
+#if os(macOS)
+import AppKit
+#endif
 
 /// The checks the script tests share, and the text sizes and widths they draw at. Those tests draw the views that hold
 /// words or numbers in Hindi, Tamil and Telugu, and with the digits those languages write in, at the default text size
@@ -67,6 +70,55 @@ struct ScriptRenderingTests {
         } > ScriptDrawing.noticeableDifference)
     }
 
+    /// A check that compares two drawings made at different times counted a moment's difference as the view's own: in a
+    /// fresh process the search field draws its prompt lighter for a few milliseconds, so a title drawn then, and
+    /// hidden later, counted the prompt as drawn over by the title. Each case: the greys a drawing step draws in turn,
+    /// the last one from then on; and how many drawings it takes to see two in a row alike. That `draw` itself goes
+    /// through this rule is ``drawSettles()``'s check.
+    @Test(
+        "The settle rule draws until two drawings in a row match, and gives back the second of them",
+        arguments: [([120], 2), ([200, 120], 3), ([210, 180, 150, 120], 5)] as [([UInt8], Int)]
+    )
+    func settles(greys: [UInt8], draws: Int) throws {
+        var sequence = GreySequence(greys)
+        let drawn = try ScriptDrawing.settled { try sequence.next() }
+        #expect(sequence.draws == draws)
+        #expect(GreySequence.grey(of: drawn) == greys.last)
+    }
+
+    @Test("A view that never draws alike twice in a row is drawn five times, and fails naming its last two drawings")
+    func neverSettles() throws {
+        var sequence = GreySequence([250, 200, 150, 100, 50, 0])
+        let failure = try #require(throws: ScriptDrawing.Unsettled.self) {
+            try ScriptDrawing.settled { try sequence.next() }
+        }
+        #expect(sequence.draws == 5)
+        #expect(GreySequence.grey(of: failure.previous) == 100)
+        #expect(GreySequence.grey(of: failure.last) == 50)
+        #expect(failure.description == """
+            drawn 5 times, no two drawings in a row alike: drawings 4 and 5 differ in 4 pixels, within columns 0-1 \
+            and rows 0-1
+            """)
+    }
+
+    #if os(macOS)
+    /// Every script check reads what `draw` gives back, so `draw` must host the view through the settle rule, not
+    /// once. A view that draws black the first time AppKit hosts it and white from then on is hosted three times
+    /// (black, white, white) and read white; hosted once, it would be read black. iOS draws through `ImageRenderer`,
+    /// which doesn't host platform views, so this runs on the Mac.
+    @Test("The script checks' drawing hosts a view again until two drawings in a row match, and reads the last")
+    func drawSettles() throws {
+        let hostings = HostingCount()
+        let drawn = try ScriptDrawing.draw(
+            BlackOnFirstHosting(hostings: hostings).frame(width: 20, height: 20),
+            textSize: .large
+        )
+        #expect(hostings.count == 3)
+        let centre = drawn.pixels.colour(column: drawn.pixels.width / 2, row: drawn.pixels.height / 2)
+        #expect(centre.colour.isClose(to: SRGBColor(red: 255, green: 255, blue: 255)), "read as it draws once settled")
+    }
+    #endif
+
     /// Draws the view `make` builds around `title` at its ideal width and checks nothing is drawn outside the view and
     /// the title, drawn there, falls only on the view's background; then, given a `width`, draws it that narrow and
     /// checks the same, and that it holds as much of the title, wrapped rather than cut short.
@@ -98,6 +150,84 @@ struct ScriptRenderingTests {
         #expect(narrow.overlapping <= ScriptDrawing.noticeableDifference, "the title draws over the view's other parts")
     }
 }
+
+/// A drawing step for ``ScriptDrawing/settled(_:)``'s tests: it draws a sequence of greys in turn, each as a drawing
+/// two pixels square, and the last one again once the sequence runs out, as a view that settles late, or never, draws.
+private struct GreySequence {
+    private let greys: [UInt8]
+    /// How many drawings it has made.
+    private(set) var draws = 0
+
+    init(_ greys: [UInt8]) {
+        self.greys = greys
+    }
+
+    /// The sequence's next drawing.
+    mutating func next() throws -> ScriptDrawing.Drawn {
+        let grey = CGFloat(greys[min(draws, greys.count - 1)]) / 255
+        draws += 1
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(CGContext(
+            data: nil,
+            width: 2,
+            height: 2,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: space,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(CGColor(srgbRed: grey, green: grey, blue: grey, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 2, height: 2))
+        let image = try #require(context.makeImage())
+        let pixels = try #require(Pixels(image))
+        return ScriptDrawing.Drawn(pixels: pixels, frame: PixelFrame(left: 0, top: 0, width: 2, height: 2))
+    }
+
+    /// The grey one of the sequence's drawings is.
+    static func grey(of drawn: ScriptDrawing.Drawn) -> UInt8 {
+        drawn.pixels.colour(column: 0, row: 0).colour.red
+    }
+}
+
+#if os(macOS)
+/// How many times AppKit has hosted a ``BlackOnFirstHosting``: each hosting view makes the platform view anew.
+@MainActor
+private final class HostingCount {
+    var count = 0
+}
+
+/// A platform view that fills black the first time it's hosted and white every time after: a view that draws
+/// differently for a moment after its first hosting, as the search field's prompt does in a fresh process.
+private struct BlackOnFirstHosting: NSViewRepresentable {
+    let hostings: HostingCount
+
+    func makeNSView(context: Context) -> Filled {
+        hostings.count += 1
+        return Filled(colour: hostings.count == 1 ? .black : .white)
+    }
+
+    func updateNSView(_ view: Filled, context: Context) {}
+
+    /// A view filled with one colour.
+    final class Filled: NSView {
+        private let colour: NSColor
+
+        init(colour: NSColor) {
+            self.colour = colour
+            super.init(frame: .zero)
+        }
+
+        required init?(coder: NSCoder) {
+            return nil
+        }
+
+        override func draw(_ dirtyRect: NSRect) {
+            colour.setFill()
+            bounds.fill()
+        }
+    }
+}
+#endif
 
 /// A brand's font family needn't hold Devanagari, Tamil or Telugu: where it has no glyph for a character, the system
 /// draws that character in its own font for the script, at the same size. This proves the system has one for each,

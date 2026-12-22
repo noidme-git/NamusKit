@@ -24,6 +24,7 @@ import SwiftUI
 /// - Used by: a ``Chip``'s accessory, ``CallRow``, ``ChipGroup``, ``HistogramRow``, ``RatingIndicator``,
 ///   ``BidPanel``'s count of bids,
 ///   ``TabStrip``,
+///   ``RailSplit``'s chips, as a tab strip's,
 ///   ``ReactionStrip``, ``SectionHeader``, and an app's ratings, bids and results.
 public struct CountText: View {
     /// How a count's number is written.

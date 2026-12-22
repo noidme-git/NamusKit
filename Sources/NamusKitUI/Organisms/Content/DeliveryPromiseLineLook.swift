@@ -29,6 +29,11 @@ enum DeliveryPromiseLineLook {
         let timeZone: TimeZone
         /// The locale the words are written in.
         let locale: Locale
+
+        /// The calendar in the time zone the line is read in, as a countdown counts in it.
+        var zonedCalendar: Calendar {
+            TimestampFormat.zoned(calendar, in: timeZone)
+        }
     }
 
     /// The app's words: running text.
@@ -49,6 +54,9 @@ enum DeliveryPromiseLineLook {
     /// How much time left turns a cut-off's countdown the warning's colour: the last hour, as a countdown's is unless
     /// an app says otherwise.
     static let cutoffWarning: TimeInterval = 3_600
+
+    /// How a cut-off's countdown writes the time left: in hours and minutes, each minute, as a cut-off reads.
+    static let cutoffStyle = CountdownText.Style.minutes
 
     /// The cut-off `option` shows the time left to at `now`: its own, in the full style, where the app gave words for
     /// it, the option can be delivered, and the cut-off is still to come; nil otherwise.
@@ -96,10 +104,10 @@ enum DeliveryPromiseLineLook {
         if let fee = option.fee {
             parts.append(PriceFormat.spokenValue(fee).text(in: moment.locale))
         }
-        if let cutoff, let cutoffTitle {
-            let timeLeft = CountdownSpeech.value(now: moment.now, end: cutoff)
+        if let cutoff, let cutoffTitle,
+           let timeLeft = CountdownWords(cutoffStyle, now: moment.now, end: cutoff, calendar: moment.zonedCalendar) {
             parts.append(cutoffTitle)
-            parts.append(CountdownSpeech.spoken(timeLeft, endedText: Text(verbatim: "")).text(in: moment.locale))
+            parts.append(timeLeft.spoken.text(in: moment.locale))
         }
         return parts
     }
@@ -125,10 +133,11 @@ enum DeliveryPromiseLineLook {
     }
 }
 
-/// When a delivery promise line draws again: as each day starts where it's shown, so its arrivals' named days, and
-/// what VoiceOver reads of them, stay current; and before each cut-off it counts down to, each whole minute counted
-/// back from the cut-off, then the cut-off itself, so the time left VoiceOver reads changes as the countdown's does and
-/// a passed cut-off's line goes at once. With no cut-off, as in the compact style, it draws again only at midnight.
+/// When a delivery promise line draws again: as each day starts where it's shown, so its arrivals' named days, and what
+/// VoiceOver reads of them, stay current; and before each cut-off it counts down to, as its countdown in minutes
+/// updates, each whole minute counted back from the cut-off, then the cut-off itself, so the time left shown and read
+/// changes as the countdown's does and a passed cut-off's line goes at once. With no cut-off, as in the compact style,
+/// it draws again only at midnight.
 struct DeliveryPromiseSchedule: TimelineSchedule {
     /// The cut-offs the line counts down to.
     let cutoffs: [Date]
@@ -151,7 +160,8 @@ struct DeliveryPromiseSchedule: TimelineSchedule {
     /// cut-off itself, or the start of the next day, whichever comes first.
     func update(after date: Date) -> Date? {
         let nextDay = calendar.dateInterval(of: .day, for: date)?.end
-        let nextMinute = cutoffs.compactMap { CountdownSchedule(end: $0, step: .minute).update(after: date) }.min()
+        let step = DeliveryPromiseLineLook.cutoffStyle.step(calendar: calendar, timeZone: calendar.timeZone)
+        let nextMinute = cutoffs.compactMap { CountdownSchedule(end: $0, step: step).update(after: date) }.min()
         return [nextDay, nextMinute].compactMap(\.self).min()
     }
 }

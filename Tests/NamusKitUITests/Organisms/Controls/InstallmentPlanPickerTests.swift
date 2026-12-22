@@ -89,6 +89,36 @@ struct InstallmentPlanPickerTests {
         #expect(Look.shownRate(of: Self.plans[1]) == Decimal(string: "0.15"))
     }
 
+    /// A plan the person couldn't choose said "Not available for this purchase" whatever reason the app gave.
+    @Test("A plan that can't be chosen says the app's reason where it gives one, else Not available for this purchase")
+    func reason() {
+        var ineligible = Self.plans[2]
+        #expect(Look.reason(for: ineligible) == Text(Look.ineligibleWords))
+        ineligible.ineligibleReason = Text(verbatim: "Orders over ₹3,000")
+        #expect(Look.reason(for: ineligible) == Text(verbatim: "Orders over ₹3,000"))
+        var eligible = Self.plans[1]
+        eligible.ineligibleReason = Text(verbatim: "Not on this card")
+        #expect(Look.reason(for: eligible) == nil, "a plan that can be chosen shows no reason, whatever it holds")
+    }
+
+    /// The picker drew the fixed words under a plan that can't be chosen, so the app's reason never showed.
+    @Test("Drawn, the app's reason takes the fixed words' place under a plan that can't be chosen")
+    func reasonDrawn() throws {
+        func drawn(_ reason: Text?) throws -> Pixels {
+            var plans = Self.plans
+            plans[2].ineligibleReason = reason
+            return try ComponentDirection.draw(
+                InstallmentPlanPicker(String("Pay in installments"), plans: plans, selection: .constant(nil))
+                    .frame(width: 360),
+                in: .solid,
+                direction: .leftToRight
+            )
+        }
+        let fixed = try drawn(nil)
+        #expect(try drawn(Text(Look.ineligibleWords)) == fixed, "the fixed words, given as the reason, draw the same")
+        #expect(try drawn(Text(verbatim: "Orders over ₹3,000")) != fixed, "the app's reason draws in their place")
+    }
+
     @Test("A plan chosen is written at info by how many payments it takes, never its amounts; ineligible ones counted")
     func choose() {
         let log = ComponentLog()
@@ -143,10 +173,15 @@ struct InstallmentPlanPickerTests {
         )
     }
 
-    @Test("At the largest text size it stays inside a narrow screen", arguments: ScriptRenderingTests.textSizes)
+    @Test(
+        "At the largest text size it stays inside a narrow screen, the app's reason too",
+        arguments: ScriptRenderingTests.textSizes
+    )
     func largest(textSize: DynamicTypeSize) throws {
+        var plans = Self.plans
+        plans[2].ineligibleReason = Text(verbatim: "Only for orders over ₹3,000 paid with a credit card")
         try ComponentScripts.expectInside(
-            InstallmentPlanPicker(String("Pay in installments"), plans: Self.plans, selection: .constant(nil)),
+            InstallmentPlanPicker(String("Pay in installments"), plans: plans, selection: .constant(nil)),
             textSize: textSize,
             width: ComponentScripts.narrowWidth
         )

@@ -29,21 +29,23 @@ import SwiftUI
 /// chosen one as selected. Once a person's choice shows its pane, VoiceOver moves to the pane's "Loading" element, or
 /// to the app's empty or failed line; on a loaded pane, whose parts are the app's, it stays on the entry chosen. While
 /// the pane loads, its placeholders read as one "Loading" element. At accessibility text sizes the rail gives way to a
-/// row of chips over the pane, which scrolls sideways, each a button as the rail's entries are, the chosen chip
-/// selected and kept in view. The rail sits at the leading edge, so on the right in right-to-left languages. Its
-/// spacing, surfaces and text come from the theme, and its placeholders' pictures follow its density and the text
-/// size.
+/// ``TabStrip``'s chips over the pane, a row that scrolls sideways, each chip a button read by the app's words and its
+/// place, the chosen one selected and kept in view; a choice there moves VoiceOver to the pane as one in the rail does.
+/// The rail sits at the leading edge, so on the right in right-to-left languages. Its spacing, surfaces and text come
+/// from the theme, and its placeholders' pictures follow its density and the text size.
 ///
-/// It writes to the log under "ui.rail-split": at info, a person's choice, with its place, in the rail or the chips,
-/// and Try Again; at warning, a failed pane shown, with the chosen one's place. Never an item's words or identifier.
+/// It writes to the log under "ui.rail-split": at info, a person's choice, in the rail or among the chips, with its
+/// place, and Try Again; at warning, a failed pane shown, with the chosen one's place. Never an item's words or
+/// identifier.
 ///
 /// Don't put a scroll view or a `List` in the pane: the pane scrolls itself. Don't use it for a few choices that
 /// filter one list: that's a ``ChipGroup``.
 ///
-/// - Made of: buttons in the ``CardSurfaceButtonStyle`` in a rail that scrolls; buttons drawn as ``Chip``s at
+/// - Made of: buttons in the ``CardSurfaceButtonStyle`` in a rail that scrolls; a ``TabStrip``'s chips at
 ///   accessibility sizes; placeholders of ``SkeletonBlock``s under `skeleton(_:)`; the app's line with a
 ///   ``TextButtonStyle`` button.
-/// - Used by: ``CategoryBrowserTemplate``, and an app's category browsers and filter sheets.
+/// - Used by: ``CategoryBrowserTemplate``,
+///   ``FilterSheet``'s panes, and an app's category browsers and filter sheets.
 public struct RailSplit<Item: Identifiable, Entry: View, Pane: View>: View {
     private let items: [Item]
     private let selection: Binding<Item.ID>
@@ -130,7 +132,7 @@ public struct RailSplit<Item: Identifiable, Entry: View, Pane: View>: View {
 
     /// The entries in a column that scrolls, read before the pane.
     private func rail(events: RailSplitEvents) -> some View {
-        RailSplitEntries(axis: .vertical, chosen: selection.wrappedValue) {
+        RailSplitEntries(chosen: selection.wrappedValue) {
             VStack(spacing: theme.spacing.xSmall) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     let isChosen = item.id == selection.wrappedValue
@@ -158,27 +160,25 @@ public struct RailSplit<Item: Identifiable, Entry: View, Pane: View>: View {
         .viewAccessibility(RailSplitLook.railAccessibility)
     }
 
-    /// The entries as chips in a row that scrolls sideways, the chosen one selected: the rail at accessibility text
-    /// sizes, each a button as the rail's entries are.
+    /// The entries as a tab strip's chips over the pane, read before it: the rail at accessibility text sizes. The
+    /// strip plays its haptic for a person's choice and writes it as one in the rail is, to `events`; the pane they
+    /// chose then takes VoiceOver's focus, as one chosen in the rail does.
     private func chips(events: RailSplitEvents) -> some View {
-        RailSplitEntries(axis: .horizontal, chosen: selection.wrappedValue) {
-            HStack(spacing: theme.spacing.xSmall) {
-                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    let isChosen = item.id == selection.wrappedValue
-                    Button {
-                        choose(item.id, at: index, events: events)
-                    } label: {
-                        ChipButtonLabel(title: entry(item), isSelected: isChosen)
-                    }
-                    .buttonStyle(MarkButtonStyle(focusShape: ChipToggle.focusShape(in: theme)))
-                    .viewAccessibility(
-                        RailSplitLook.entryAccessibility(index: index, count: items.count, isChosen: isChosen)
-                    ) { (_: RailSplitLook.EntryAction) in
-                        choose(item.id, at: index, events: events)
-                    }
-                }
+        let chosen = Binding {
+            selection.wrappedValue
+        } set: { @MainActor id in
+            selection.wrappedValue = id
+            focusesChosenPane = true
+        }
+        return TabStripRow(
+            selection: chosen,
+            tabs: items.map(\.id),
+            writeChoice: events.chosen,
+            spokenTitle: nil
+        ) { id in
+            if let item = items.first(where: { $0.id == id }) {
+                entry(item)
             }
-            .padding(.vertical, theme.spacing.xxSmall)
         }
         .viewAccessibility(RailSplitLook.railAccessibility)
     }
@@ -238,35 +238,24 @@ public struct RailSplit<Item: Identifiable, Entry: View, Pane: View>: View {
     }
 }
 
-/// A rail split's entries in a scroll view along `axis` that keeps the `chosen` one in view: as it shows, and each time
-/// the choice changes, scrolled the least way that shows it whole, at once, with no motion of its own, in either
-/// direction.
+/// A rail split's entries in a column that scrolls and keeps the `chosen` one in view: as it shows, and each time the
+/// choice changes, scrolled the least way that shows it whole, at once, with no motion of its own, in either direction.
 private struct RailSplitEntries<ID: Hashable, Entries: View>: View {
-    let axis: Axis.Set
     let chosen: ID
     @ViewBuilder let entries: Entries
 
     var body: some View {
         ScrollViewReader { reader in
-            ScrollView(axis) {
+            ScrollView(.vertical) {
                 entries
             }
             .scrollIndicators(.hidden)
             .onAppear {
-                bringIntoView(chosen, with: reader)
+                reader.scrollAtOnce(to: chosen)
             }
             .onChange(of: chosen) { _, chosen in
-                bringIntoView(chosen, with: reader)
+                reader.scrollAtOnce(to: chosen)
             }
-        }
-    }
-
-    /// Scrolls to show the entry `id` whole, the least way, with no motion.
-    private func bringIntoView(_ id: ID, with reader: ScrollViewProxy) {
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) {
-            reader.scrollTo(id)
         }
     }
 }

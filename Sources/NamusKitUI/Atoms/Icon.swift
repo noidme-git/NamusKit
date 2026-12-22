@@ -33,6 +33,7 @@ import SwiftUI
 ///   ``DeliveryCheck``, ``DeliveryMark``, ``EmptyState``, ``FacetSection``, ``FeatureRow``, ``FileCard``,
 ///   ``FormField``, ``GatedContent``, ``HoldToConfirmButton``, ``IconButton``, ``IconTile``, ``ImagePlaceholder``,
 ///   ``InlineNotice``, ``LocationCard``, ``MatchBreakdown``,
+///   ``LocationPicker``'s current location,
 ///   ``LocationLine``,
 ///   ``DisclosureRowStyle``,
 ///   ``BundlePicker``'s strip, ``GeneratedAnswerCard``'s disclosure,

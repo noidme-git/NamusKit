@@ -19,9 +19,13 @@ extension ProductDetailPageTests {
         #expect(chosen.missing.isEmpty)
         #expect(chosen.chosenStock == .outOfStock, "a size and a colour in stock don't put a product sold out on sale")
         #expect(!chosen.canAdd)
-        let header = ProductDetailHeader(product: jacket, ratings: jacket.ratingSummary)
+        let header = ProductDetailHeader(
+            product: jacket, ratings: jacket.ratingSummary, stock: jacket.stock, now: Self.opened
+        )
         #expect(PageChecks.stored(StockStatus.self, in: header.body) == [.outOfStock])
-        let forSale = ProductDetailHeader(product: SampleShop.featured, ratings: SampleShop.ratings)
+        let forSale = ProductDetailHeader(
+            product: SampleShop.featured, ratings: SampleShop.ratings, stock: .inStock, now: Self.opened
+        )
         #expect(PageChecks.stored(StockStatus.self, in: forSale.body).isEmpty, "a product for sale says nothing of it")
     }
 }

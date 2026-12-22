@@ -14,8 +14,9 @@ import SwiftUI
 ///
 /// - `overlay`: the page's words and the app's buttons, such as its caption, a column of Like and Share, and its
 ///   pinned item, at the page's foot on the theme's legibility scrim, so they read on any frame.
-/// - `sheet`: what an item pins, such as the items a video shows, in a system sheet, which opens as the app sets
-///   `pinnedSheet` to the item, as its pinned item's button does.
+/// - `sheet`: what an item pins, such as the items a video shows, as a ``SheetTemplate``, which rises over the feed as
+///   the app sets `pinnedSheet` to the item, as its pinned item's button does, and stands, looks and closes as the
+///   sheet template says.
 ///
 /// ```swift
 /// PagedFeedTemplate(clips, position: $current, pinnedSheet: $pinned) { clip in
@@ -28,7 +29,9 @@ import SwiftUI
 /// } overlay: { clip in
 ///     ClipOverlay(clip) { pinned = clip.id }
 /// } sheet: { clip in
-///     PinnedItems(clip.items)
+///     SheetTemplate("Items in this video") {
+///         PinnedItems(clip.items)
+///     }
 /// }
 /// ```
 ///
@@ -44,7 +47,8 @@ import SwiftUI
 ///
 /// - Made of: the template screen; a vertical scroll view paging as the system pages, each page gated by
 ///   ``SwiftUI/View/autoplaysWhenVisible(_:)``; the app's overlay on a ``SwiftUI/View/legibilityScrim(edge:)``; the
-///   playback button's Pause and Play and a Mute ``IconButton``, floating over media; a system sheet.
+///   playback button's Pause and Play and a Mute ``IconButton``, floating over media; the app's ``SheetTemplate`` in
+///   a sheet.
 /// - Used by: an app's feeds of short videos and photos.
 public struct PagedFeedTemplate<
     Item: Identifiable, Page: View, Overlay: View, Sheet: View
@@ -72,7 +76,7 @@ public struct PagedFeedTemplate<
     ///   - page: An item's page, its video or photo, given whether its video may play now and whether the sound is
     ///     off: play it only while it may, without sound while it's off.
     ///   - overlay: The page's words and the app's buttons, at its foot.
-    ///   - sheet: What an item pins, shown in a sheet as `pinnedSheet` asks.
+    ///   - sheet: What an item pins, as a ``SheetTemplate``, shown in a sheet as `pinnedSheet` asks.
     public init(
         _ items: [Item],
         position: Binding<Item.ID?>,
@@ -134,7 +138,6 @@ public struct PagedFeedTemplate<
         .sheet(item: $pinnedSheet.pagedFeedSheet) { opened in
             if let item = items.first(where: { $0.id == opened.id }) {
                 sheet(item)
-                    .presentationDetents([.medium, .large])
             }
         }
         .onChange(of: position) { _, position in

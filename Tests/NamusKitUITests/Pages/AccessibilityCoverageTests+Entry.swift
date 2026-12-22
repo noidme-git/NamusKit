@@ -9,7 +9,7 @@ extension AccessibilityCoverageTests {
             // The text field reads the first prompt; the prompts drawn over it are skipped.
             .element(SearchFieldLook.fieldAccessibility)
         case .searchFieldAccessoryUnavailable:
-            .element(SearchFieldLook.reasonAccessibility(EntrySampleView.microphoneReason))
+            .element(DisabledReasonLook.accessibility(EntrySampleView.microphoneReason))
         case .searchFieldButton:
             .control(
                 name: SearchFieldLook.buttonAccessibility(prompt: Text(verbatim: "Search brands")),

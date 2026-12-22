@@ -108,7 +108,7 @@ extension EnvironmentValues {
 
 /// The marker of ``SwiftUI/View/revealsBarOnceScrolledPast()``: it holds the bar until the view's foot has gone above
 /// the top of its scroll view, and lets it go as the view goes, as a list's row does once scrolled far away.
-private struct TemplateBarMarker: ViewModifier {
+struct TemplateBarMarker: ViewModifier {
     /// Whether the view has scrolled away above the top of its scroll view.
     @State private var hasScrolledPast = false
     /// This marker, among the screen's.

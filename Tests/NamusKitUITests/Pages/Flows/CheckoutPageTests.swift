@@ -4,7 +4,8 @@ import Testing
 @testable import NamusKitUI
 
 /// Checkout: its three steps and when each lets people go on, pay on delivery turned off over its limit, every fee
-/// shown before the order is placed, an add-on that starts off, what it writes, and its drawing in both directions.
+/// shown before the order is placed, an add-on that starts off, a stored balance and an offer that pay part of it, the
+/// details a way to pay opens, what it writes, and its drawing in both directions.
 @MainActor
 struct CheckoutPageTests {
     @Test("It starts at the address, with the default one chosen, and goes on once a deliverable one is")
@@ -121,6 +122,78 @@ struct CheckoutPageTests {
         #expect(!order.canPlace, "once placed, going back to the review can't place it again")
     }
 
+    @Test("The gift card's balance starts off; turned on, it pays what it can as a line of its own, the rest to pay")
+    func storedBalance() {
+        var order = CheckoutOrder(.payment)
+        #expect(!order.usesBalance, "nothing that pays is chosen for a person")
+        #expect(order.balanceApplied == 0)
+        #expect(order.total == 1_396)
+        order.usesBalance = true
+        #expect(order.balanceApplied == 500)
+        #expect(order.total == 896, "what's left to pay another way")
+        #expect(order.breakdown.map(\.id) == ["items", "discount", "delivery", "balance"])
+        #expect(order.summary.reduce(0) { $0 + $1.amount } == order.total)
+        #expect(CheckoutOrder(.balanceApplied).usesBalance)
+    }
+
+    @Test("An offer applied comes off as a line of its own, one offer at a time, and removing it puts the total back")
+    func offerApplied() {
+        var order = CheckoutOrder(.payment)
+        #expect(order.offerID == nil, "no offer is applied until a person applies one")
+        order.apply(offer: "firstOrder")
+        #expect(order.offerID == "firstOrder")
+        #expect(order.total == 1_246)
+        #expect(order.breakdown.map(\.id) == ["items", "discount", "delivery", "offer"])
+        #expect(order.summary.reduce(0) { $0 + $1.amount } == order.total)
+        order.removeOffer()
+        #expect(order.offerID == nil)
+        #expect(order.total == 1_396)
+        var large = CheckoutOrder(.payOnDeliveryUnavailable)
+        large.apply(offer: "firstOrder")
+        large.apply(offer: "bigOrder")
+        #expect(large.offerID == "bigOrder", "the second offer takes the first one's place")
+        #expect(large.total == 5_098)
+        #expect(CheckoutOrder(.offerApplied).offerID == "firstOrder")
+    }
+
+    @Test("An offer the order is short of says so, with how far the order is towards it, and can't be applied")
+    func offerOutOfReach() throws {
+        let english = Locale(identifier: "en_IN")
+        var order = CheckoutOrder(.payment)
+        let short = try #require(order.offers(in: english).first { $0.id == "bigOrder" })
+        guard case .ineligible(_, let progress?) = short.status else {
+            Issue.record("an offer out of reach shows its reason and progress: \(short.status)")
+            return
+        }
+        #expect(abs(progress - 0.449) < 0.001, "1,347 of 2,999")
+        order.apply(offer: "bigOrder")
+        #expect(order.offerID == nil)
+        #expect(order.offers(in: english).map(\.status) == [.applicable, short.status])
+        order.apply(offer: "firstOrder")
+        #expect(order.offers(in: english).first?.status == .applied)
+        let large = CheckoutOrder(.payOnDeliveryUnavailable)
+        #expect(large.offers(in: english).map(\.status) == [.applicable, .applicable])
+    }
+
+    @Test("UPI opens a field for its ID, a card one for its security code, and the other ways to pay open nothing")
+    func paymentDetails() {
+        let details = SampleShop.paymentMethods.map(CheckoutPaymentDetail.init(for:))
+        #expect(details == [.upiID, .securityCode, nil, nil])
+        #expect(CheckoutOrder(.cardChosen).methodID == "card")
+        #expect(CheckoutOrder(.payment).methodID == "upi")
+    }
+
+    @Test("The UPI ID typed is the order's, so it's still there after going on to the review and back")
+    func upiIDKept() {
+        var order = CheckoutOrder(.payment)
+        #expect(order.upiID.isEmpty, "nothing is typed for a person")
+        order.upiID = "me@bank"
+        order.step = 2
+        order.goBack(to: "payment")
+        #expect(order.step == 1)
+        #expect(order.upiID == "me@bank")
+    }
+
     @Test(
         "Each state is drawn as its step, under the step's headings, and nothing written carries the shop's words",
         arguments: CheckoutState.allCases
@@ -137,13 +210,25 @@ struct CheckoutPageTests {
             applied.contains(ChoiceGroupLook.accessibility(title: Text(verbatim: title)))
         }
         let sections = applied.count { $0 == SectionHeaderLook.titleAccessibility }
+        let fields = ["UPI ID", "Security code"].filter { label in
+            let input = FormFieldLook.inputAccessibility(label: Text(verbatim: label), isRequired: false, error: nil)
+            return applied.contains(input)
+        }
+        let balanceRow = SelectionMarkToggleLook.accessibility(isOn: CheckoutOrder(state).usesBalance)
         switch state {
         case .address:
             #expect(choices == ["Deliver to"])
             #expect(sections == 0)
-        case .payment, .payOnDeliveryUnavailable:
+            #expect(fields.isEmpty)
+        case .payment, .payOnDeliveryUnavailable, .balanceApplied, .offerApplied, .cardChosen:
             #expect(choices == ["Pay with"])
-            #expect(sections == 0)
+            #expect(sections == 1, "the offers, under their heading")
+            #expect(applied.contains(balanceRow), "the gift card's balance, as a toggle on or off")
+            switch state {
+            case .cardChosen: #expect(fields == ["Security code"], "the card chosen, with room for its code")
+            case .payOnDeliveryUnavailable: #expect(fields.isEmpty, "no way to pay chosen, so nothing open")
+            default: #expect(fields == ["UPI ID"], "UPI chosen, its ID's field open")
+            }
         case .review:
             #expect(choices.isEmpty)
             #expect(sections == 3, "Deliver to, Payment and Items, each a heading")

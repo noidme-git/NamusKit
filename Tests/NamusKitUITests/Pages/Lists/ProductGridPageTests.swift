@@ -142,16 +142,7 @@ struct ProductGridPageTests {
         arguments: ProductGridState.allCases
     )
     func draws(state: ProductGridState) throws {
-        // The template frame sizes its placeholder to the placeholder's own height, so the grid's three rows of
-        // placeholder cards reach below a phone's screen. Once the frame keeps its placeholder to the screen, this
-        // fails: then delete the known issue and run the check directly.
-        try withKnownIssue("The grid's loading placeholder reaches below a phone's screen") {
-            try PageChecks.expectDraws(ProductGridPage(state: state))
-        } when: {
-            state == .loading
-        } matching: { issue in
-            String(describing: issue).contains("isVisible(outside:")
-        }
+        try PageChecks.expectDraws(ProductGridPage(state: state))
     }
 
     @Test("The grid is drawn in its template's frame, a container for VoiceOver")

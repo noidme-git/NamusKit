@@ -19,6 +19,11 @@ import SwiftUI
 /// Given scopes, the search field has the system's scope bar, such as All, People and Groups, which sets `scope`.
 /// Scrolling anything on the screen hides the keyboard: the suggestions, the results, or the no-results content.
 ///
+/// The search field is the system's, unless the app gives the kit's own with ``searchField(_:)``, such as a
+/// ``SearchField`` with a microphone and a camera inside it, which the system's can't hold; the template makes it with
+/// its own `text`. The kit's field is pinned above the suggestions and results at every text size, so it keeps its
+/// place, and the focus in it, as the search moves from step to step while people type.
+///
 /// ```swift
 /// SearchTemplate(
 ///     text: $search.query,
@@ -63,9 +68,9 @@ import SwiftUI
 /// ``PlaceRow``, a ``ThreadRow``, a ``CallRow`` or a ``NotificationRow`` under its own category, and a row of a
 /// ``ChoiceGroup``, an ``OptionSearchList`` or a ``PeoplePicker`` under its list's.
 ///
-/// - Made of: the template frame, `searchable` and `searchScopes`, `scrollDismissesKeyboard`, a scroll view of the
-///   app's sections, ``SkeletonBlock``s while results load, a ``Banner`` in the bar style while offline, and the
-///   theme's background surface.
+/// - Made of: the template frame, `searchable` and `searchScopes` or the app's ``SearchField`` in their place,
+///   `scrollDismissesKeyboard`, a scroll view of the app's sections, ``SkeletonBlock``s while results load, a
+///   ``Banner`` in the bar style while offline, and the theme's background surface.
 /// - Used by: an app's search screens: people, messages, products, places.
 public struct SearchTemplate<
     Scope: Hashable & Sendable, Results: View, Suggestions: View, NoResults: View, Failure: View
@@ -80,6 +85,8 @@ public struct SearchTemplate<
     private let suggestions: Suggestions
     private let noResults: NoResults
     private let failure: Failure
+    /// The kit's search field, made with the template's own text, in place of the system's; nil for the system's.
+    private var field: ((Binding<String>) -> SearchField)?
 
     /// Creates a search screen without scopes.
     ///
@@ -165,7 +172,8 @@ public struct SearchTemplate<
             SearchTemplateEvents.self,
             phase: SearchTemplateLook.framePhase(searchPhase, results: phase),
             loggedPhase: screenPhase,
-            refresh: nil
+            refresh: nil,
+            topBarScrolling: .never
         ) { arrangement in
             ScrollView {
                 Group {
@@ -191,12 +199,14 @@ public struct SearchTemplate<
         } failure: {
             failure
         } top: {
-            EmptyView()
+            if let field {
+                field(text)
+            }
         } bottom: {
             EmptyView()
         }
         .scrollDismissesKeyboard(SearchTemplateLook.keyboardDismissal)
-        .searchable(text: text, prompt: prompt)
+        .modifier(systemField)
         .modifier(
             SearchTemplateScopes(
                 scope: SearchTemplateLook.scopeChoice(scope, scopes: scopes, log: log),
@@ -209,6 +219,57 @@ public struct SearchTemplate<
         }
         .onChange(of: screenPhase, initial: true) { _, screenPhase in
             keptPhase = screenPhase
+        }
+    }
+
+    /// The system's search field over the screen, shown where the app gave no field of the kit's.
+    var systemField: SearchTemplateSystemField {
+        SearchTemplateSystemField(text: text, prompt: prompt, isShown: field == nil)
+    }
+}
+
+extension SearchTemplate where Scope == Never {
+    /// This search screen with the kit's own search field in place of the system's, such as a ``SearchField`` with the
+    /// app's microphone and camera inside it, which the system's field can't hold.
+    ///
+    /// The template makes the field with its own `text`, so what's typed and the screen's steps have one owner: make
+    /// the field with the text it's handed, and give it the prompt, the accessories, what submitting does and the
+    /// focus. The template's `prompt` is the system field's alone: with the kit's field it's unused. The field is
+    /// pinned above the suggestions and the results at every text size, at the screen's margins, so it keeps its place,
+    /// and the focus in it, as the search moves from step to step while people type. A screen with the kit's field has
+    /// no scope bar, which only the system's field shows. Give the field, or leave it out, for the screen's life:
+    /// swapping one field for the other while the screen shows draws the screen afresh, losing its scroll and focus.
+    ///
+    /// ```swift
+    /// SearchTemplate(text: $query, phase: search.phase) {
+    ///     results
+    /// } suggestions: {
+    ///     recents
+    /// }
+    /// .searchField { text in
+    ///     SearchField("Search products", text: text, accessories: [microphone, camera]) { search.run() }
+    /// }
+    /// ```
+    ///
+    /// - Parameter field: The kit's search field, made with the text the template hands it.
+    public func searchField(_ field: @escaping (Binding<String>) -> SearchField) -> Self {
+        var screen = self
+        screen.field = field
+        return screen
+    }
+}
+
+/// The system's search field over the screen, where the template draws no field of the kit's in its place.
+struct SearchTemplateSystemField: ViewModifier {
+    let text: Binding<String>
+    let prompt: Text?
+    let isShown: Bool
+
+    func body(content: Content) -> some View {
+        if isShown {
+            content.searchable(text: text, prompt: prompt)
+        } else {
+            content
         }
     }
 }
@@ -230,120 +291,5 @@ private struct SearchTemplateScopes<Scope: Hashable & Sendable>: ViewModifier {
         } else {
             content
         }
-    }
-}
-
-/// Where a search stands, from what was typed and what the app's results are doing: a step of the search, beside the
-/// results' own ``ContentPhase``.
-enum SearchTemplatePhase: Hashable, Sendable, CaseIterable {
-    /// Nothing typed: the suggestions show.
-    case idle
-    /// Typed, and the app is searching: placeholders show.
-    case typing
-    /// The app's results show, as they are: loaded, offline or failed.
-    case results
-    /// The search found nothing.
-    case noResults
-}
-
-/// A search's rules: its step from what was typed and the results, what the frame shows and writes at each step, when
-/// the keyboard goes, and what its results and scope bar write. Pure value code, apart from the log it's handed to
-/// write to.
-enum SearchTemplateLook {
-    /// How the keyboard goes as people scroll anything on the screen: at once, as the scroll starts, since people
-    /// who scroll what was found have finished typing.
-    static let keyboardDismissal = ScrollDismissesKeyboardMode.immediately
-
-    /// The step a search is at with `query` typed and the app's `results`: idle while nothing but spaces is typed,
-    /// whatever the results; then typing while they load, no results where they're empty, and results otherwise.
-    static func phase(query: String, results: ContentPhase) -> SearchTemplatePhase {
-        guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .idle }
-        switch results {
-        case .loading: return .typing
-        case .empty: return .noResults
-        case .loaded, .offline, .failed: return .results
-        }
-    }
-
-    /// What the frame draws at `phase` with the app's `results`: the suggestions, as loaded content, while idle;
-    /// placeholders while typing; the results as they stand; and the no-results content as empty.
-    static func framePhase(_ phase: SearchTemplatePhase, results: ContentPhase) -> ContentPhase {
-        switch phase {
-        case .idle: .loaded
-        case .typing: .loading
-        case .results: results
-        case .noResults: .empty
-        }
-    }
-
-    /// The screen's phase at `phase` with the app's `results`, given the one the last results left, `kept`: what the
-    /// frame writes, which a search's own steps don't change, since `searchPhase` writes them at debug. Loaded while
-    /// the suggestions show; where the results show, theirs: loaded, offline or failed; and while a search runs or
-    /// where it found nothing, the one the last results left, so a search after results shown offline or failed
-    /// writes nothing until its own results show.
-    static func screenPhase(_ phase: SearchTemplatePhase, results: ContentPhase, kept: ContentPhase) -> ContentPhase {
-        switch phase {
-        case .idle: .loaded
-        case .results: results
-        case .typing, .noResults: kept
-        }
-    }
-
-    /// What the results report: each result's button or link opened, written to `log` by its place.
-    @MainActor
-    static func report(log: Log) -> TemplateSectionReport {
-        TemplateSectionReport(rowTapped: { position in
-            SearchTemplateEvents(log: log).resultOpened(position)
-        })
-    }
-
-    /// The binding the scope bar sets, where the search has a `scope`: it sets `scope`, and writes to `log` each scope
-    /// people choose that differs from the current one, by its place in `scopes`. The app setting `scope` itself
-    /// writes nothing. Nil without a scope.
-    @MainActor
-    static func scopeChoice<Scope: Hashable & Sendable>(
-        _ scope: Binding<Scope>?,
-        scopes: [Scope],
-        log: Log
-    ) -> Binding<Scope>? {
-        scope.map { scope in
-            Binding {
-                scope.wrappedValue
-            } set: { chosen in
-                if chosen != scope.wrappedValue, let index = scopes.firstIndex(of: chosen) {
-                    SearchTemplateEvents(log: log).scopeChosen(index: index)
-                }
-                scope.wrappedValue = chosen
-            }
-        }
-    }
-}
-
-/// What a search template writes to the log, under "ui.search-template": the entries every template writes, each
-/// step of the search, each scope people choose, and each result opened. Never what was typed.
-struct SearchTemplateEvents: TemplateEvents {
-    /// The category its entries carry.
-    static let category = "ui.search-template"
-
-    let log: Log
-
-    /// Events written to `log`, under the search template's category.
-    init(log: Log) {
-        self.log = log.component(Self.category)
-    }
-
-    /// The search moved to `phase`, or showed it as it appeared.
-    func searchPhase(_ phase: SearchTemplatePhase) {
-        log.debug("searchPhase phase=\(name: phase)")
-    }
-
-    /// A person chose the scope at `index` among the scopes, from 0.
-    func scopeChosen(index: Int) {
-        log.info("scopeChosen index=\(index)")
-    }
-
-    /// A person opened the result at `position`.
-    func resultOpened(_ position: TemplateRowPosition) {
-        log.info("resultOpened section=\(position.section) index=\(position.index)")
     }
 }

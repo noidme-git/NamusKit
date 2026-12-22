@@ -102,6 +102,13 @@ enum InstallmentPlanPickerLook {
         return words
     }
 
+    /// Why `plan` can't be chosen, shown under it and read after it: the app's reason, or "Not available for this
+    /// purchase" where it gives none; nil for a plan that can be chosen, whatever reason it holds.
+    static func reason(for plan: InstallmentPlan) -> Text? {
+        guard !plan.isEligible else { return nil }
+        return plan.ineligibleReason ?? Text(ineligibleWords)
+    }
+
     /// How many of `plans` the person can't choose.
     static func ineligibleCount(in plans: [InstallmentPlan]) -> Int {
         plans.count { !$0.isEligible }
@@ -149,7 +156,7 @@ enum InstallmentPlanPickerLook {
         )
     }
 
-    /// "Not available for this purchase": why a plan the person can't choose is dimmed.
+    /// "Not available for this purchase": why a plan the person can't choose is dimmed, where the app gives no reason.
     static var ineligibleWords: LocalizedStringResource {
         LocalizedStringResource(
             "Not available for this purchase",

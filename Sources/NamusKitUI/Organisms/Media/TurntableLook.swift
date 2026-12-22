@@ -16,8 +16,8 @@ enum TurntableLoad: Equatable {
 /// Pure value code but ``loadFrames(_:loader:clock:events:progress:)``, ``ended(from:at:events:)`` and
 /// ``adjusted(_:by:count:events:)``, which write to the log.
 enum TurntableLook {
-    /// The 360° symbol in a corner, which says the item turns.
-    static let symbol = "rotate.3d"
+    /// The 360° symbol in a corner, which says the item turns: the one a turntable's picture carries in a gallery.
+    static let symbol = GalleryItem.Kind.turntableSymbol
 
     /// What the symbol stands on: the theme's surface over media, whose content colour reads on its own fill, so the
     /// symbol shows over a photo of any colour, as every mark the kit draws over a picture.

@@ -36,6 +36,7 @@ import SwiftUI
 ///   ``Shelf``'s and ``RailSplit``'s lines, ``FactList``,
 ///   ``ActionBar``, ``SwiftUI/View/disabledReason(_:)``,
 ///   ``MatchBreakdown``, ``LocationLine``, ``DisclosureRowStyle``, ``PromotionTile``, ``DeliveryPromiseLine``,
+///   ``SearchField``'s accessories' reasons,
 ///   ``RatingPicker``'s words, ``CheckedField``'s answers, ``SheetTemplate``'s header, ``ListingRow``'s
 ///   provider, ``AddressForm``, ``BidHistoryList``, ``BidPanel``, ``DealCard``, ``OrderRow``, ``ProviderCard``,
 ///   ``ReviewComposer``, ``CartRow``'s line of an order and ``LocationCard``'s words.

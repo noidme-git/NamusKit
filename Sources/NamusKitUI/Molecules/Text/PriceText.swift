@@ -24,6 +24,7 @@ import SwiftUI
 ///   ``BidPanel``'s highest bid, ``BidHistoryList``'s bids,
 ///   ``SwatchPicker``'s tiles,
 ///   ``BundlePicker``'s rows,
+///   ``ChipGroup``'s option prices,
 ///   and an app's prices.
 public struct PriceText: View {
     /// How much a price stands out.

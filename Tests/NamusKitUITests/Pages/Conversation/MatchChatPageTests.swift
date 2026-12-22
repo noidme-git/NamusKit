@@ -88,8 +88,8 @@ struct MatchChatPageTests {
         #expect(chat.schedule.entries(from: now, mode: .normal) == [now, expiry])
         #expect(chat.schedule.entries(from: expiry, mode: .normal) == [expiry])
         let page = MatchChatPage(state: .expiring, now: now)
-        #expect(PageChecks.stored(MatchExpirySchedule.self, in: page.body) == [chat.schedule])
-        #expect(MatchChat(.replied, now: now).schedule.expiries.isEmpty, "a conversation never expires")
+        #expect(PageChecks.stored(MomentsSchedule.self, in: page.body) == [chat.schedule])
+        #expect(MatchChat(.replied, now: now).schedule.moments.isEmpty, "a conversation never expires")
     }
 
     @Test("The match's own row compares by what it shows alone: typing leaves it as it is, playing the prompt doesn't")

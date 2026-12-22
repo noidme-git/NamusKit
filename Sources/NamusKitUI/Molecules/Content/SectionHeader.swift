@@ -36,6 +36,7 @@ import SwiftUI
 ///   ``BundlePicker`` over its items,
 ///   ``MediaGrid`` over each section of its items, ``PromotionList`` over its offers,
 ///   ``Shelf`` over its cards,
+///   ``LocationPicker`` over each of its ways to choose,
 ///   ``ThumbnailStrip`` over its pictures, and an app's storefront rails,
 ///   search results and profile sections.
 public struct SectionHeader: View {

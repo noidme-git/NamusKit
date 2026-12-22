@@ -124,8 +124,8 @@ extension LogCoverageTests {
         let stage = Stage(strip(.chips))
         stage.show(strip(.underline))
         let events = TabStripEvents(log: log)
-        TabStripLook.choose(2, in: tabs, selection: .constant(tabs[0]), events: events)
-        TabStripLook.choose(0, in: tabs, selection: .constant(tabs[0]), events: events)
+        TabStripLook.choose(2, in: tabs, selection: .constant(tabs[0]), writeChoice: events.chosen)
+        TabStripLook.choose(0, in: tabs, selection: .constant(tabs[0]), writeChoice: events.chosen)
         return [Written(.info, "chosen index=2")]
     }
 

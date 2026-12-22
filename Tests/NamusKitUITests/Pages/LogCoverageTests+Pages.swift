@@ -39,6 +39,15 @@ extension LogCoverageTests {
         case .chatMedia: .writes(.mediaViewer)
         case .mediaSend: .writes(.mediaSendTemplate)
         case .placePicker: .writes(.placePickerTemplate)
+        case .history: .writes(.gridTemplate)
+        case .returns: .writes(.stepFlowTemplate)
+        case .productSearch: .writes(.searchTemplate)
+        case .landing: .writes(.gridTemplate)
+        case .home: .writes(.gridTemplate)
+        case .wishlist: .writes(.gridTemplate)
+        case .updates: .writes(.listTemplate)
+        case .deals: .writes(.gridTemplate)
+        case .store: .writes(.tabbedTemplate)
         }
     }
 

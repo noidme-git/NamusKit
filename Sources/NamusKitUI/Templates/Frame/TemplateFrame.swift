@@ -30,7 +30,7 @@ struct TemplateFrame<
     private let phase: ContentPhase
     private let loggedPhase: ContentPhase
     private let refresh: (@MainActor () async -> Void)?
-    private let topBarScrollsWithContent: Bool
+    private let topBarScrolling: TemplateFrameLook.TopBarScrolling
     private let content: (TemplateArrangement) -> Content
     private let placeholder: (TemplateArrangement) -> Placeholder
     private let empty: Empty
@@ -49,10 +49,10 @@ struct TemplateFrame<
     ///     template draws of its own making, such as a search running or finding nothing while offline; nil, the
     ///     default, for `phase`.
     ///   - refresh: The app's refresh, which a pull to refresh runs; nil for none. Given or nil for the screen's life.
-    ///   - topBarScrollsWithContent: Whether the template draws its top bar at the top of its content, scrolling with
-    ///     it, while that shows at a text size where the arrangement doesn't pin the bar, as a list's filters are its
-    ///     first row: true, the default. False for content that doesn't scroll, such as a deck of cards, over which
-    ///     the frame keeps the bar pinned.
+    ///   - topBarScrolling: What the top bar does at a text size where the arrangement doesn't pin it: it leads the
+    ///     template's content, which draws it at its top while that shows, as a list's filters are its first row, the
+    ///     default; it's pinned over content that doesn't scroll, such as a deck of cards; or it's pinned in every
+    ///     phase, as a search field the person types in is.
     ///   - content: The template's content, laid out in the arrangement given.
     ///   - placeholder: What stands for the content while it loads, as blocks.
     ///   - empty: The app's content for nothing to show.
@@ -68,7 +68,7 @@ struct TemplateFrame<
         phase: ContentPhase,
         loggedPhase: ContentPhase? = nil,
         refresh: (@MainActor () async -> Void)?,
-        topBarScrollsWithContent: Bool = true,
+        topBarScrolling: TemplateFrameLook.TopBarScrolling = .withContent,
         @ViewBuilder content: @escaping (TemplateArrangement) -> Content,
         @ViewBuilder placeholder: @escaping (TemplateArrangement) -> Placeholder,
         @ViewBuilder empty: () -> Empty,
@@ -81,7 +81,7 @@ struct TemplateFrame<
         self.phase = phase
         self.loggedPhase = loggedPhase ?? phase
         self.refresh = refresh
-        self.topBarScrollsWithContent = topBarScrollsWithContent
+        self.topBarScrolling = topBarScrolling
         self.content = content
         self.placeholder = placeholder
         self.empty = empty()
@@ -141,7 +141,7 @@ struct TemplateFrame<
 
     /// Where the template's top bar goes in `arrangement`, in the phase drawn.
     private func topBarPlace(in arrangement: TemplateArrangement) -> TemplateFrameLook.TopBarPlace {
-        TemplateFrameLook.topBarPlace(in: phase, arrangement: arrangement, scrollsWithContent: topBarScrollsWithContent)
+        TemplateFrameLook.topBarPlace(in: phase, arrangement: arrangement, scrolling: topBarScrolling)
     }
 
     /// The template's top bar where the frame draws it at the top of its own column in `arrangement`; nothing
@@ -155,9 +155,11 @@ struct TemplateFrame<
 
     /// The template's placeholders, as blocks, from the top of the room they're given, cut at its foot.
     private func placeholderBlocks(_ arrangement: TemplateArrangement) -> some View {
+        // No less than nothing high, so the frame is the room given: with no least height it'd take the height of
+        // placeholders taller than the room, and cut them below the screen's foot.
         placeholder(arrangement)
             .skeleton(true)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
             .clipped()
     }
 

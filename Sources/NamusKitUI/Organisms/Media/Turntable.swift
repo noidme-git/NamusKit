@@ -37,7 +37,7 @@ import SwiftUI
 /// - Made of: the frames, loaded as a ``LoadedImage`` loads, a ring in ``RingProgressViewStyle`` while they load, a
 ///   ``LoadedImage`` of the first frame after a failure, and an ``Icon`` of the 360° symbol on the
 ///   ``SurfaceRole/overlayOnMedia`` surface, in a circle.
-/// - Used by: an app's product pages, in a ``ProductGallery``'s viewer.
+/// - Used by: ``MediaViewer``, for a turntable a ``ProductGallery`` opens full screen, and an app's product pages.
 public struct Turntable: View {
     private let frames: [ImageReference]
     private let label: Text

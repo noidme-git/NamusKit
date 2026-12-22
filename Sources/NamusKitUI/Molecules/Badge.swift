@@ -48,6 +48,7 @@ import SwiftUI
 ///   ``IconButton``'s count,
 ///   ``PromotionList``'s Applied, Used and Expired,
 ///   ``InstallmentPlanPicker``'s No interest,
+///   ``ChipGroup``'s and ``SwatchPicker``'s discounts, ``FilterSheet``'s chosen counts,
 ///   ``ProfileTile``'s New, ``ThreadRow``'s counts and mentions, ``VoiceClipPlayer``, and an app's counts, labels and
 ///   marks.
 public struct Badge: View {
@@ -226,11 +227,17 @@ public struct Badge: View {
 
     /// "50 percent off": the same for VoiceOver.
     private static func spokenDiscount(_ percent: Int) -> ViewAccessibility.Words {
-        .kit(LocalizedStringResource(
+        .kit(spokenDiscountWords(percent))
+    }
+
+    /// The words of ``spokenDiscount(_:)``, for a view that reads a discount badge's words with its own, as an option's
+    /// price line does.
+    static func spokenDiscountWords(_ percent: Int) -> LocalizedStringResource {
+        LocalizedStringResource(
             "\(percent) percent off",
             bundle: #bundle,
             comment: "VoiceOver's reading of a badge's discount, such as 50 percent off."
-        ))
+        )
     }
 
     /// "99+": the largest count the badge shows, with a plus sign.

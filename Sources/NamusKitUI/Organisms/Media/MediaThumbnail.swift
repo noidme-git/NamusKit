@@ -85,7 +85,8 @@ public struct MediaThumbnail: View {
     ///   - image: The picture; nil for one the person may not see yet, which shows a lock.
     ///   - preview: A small image the sender made, shown scaled up and blurred until the picture is there; none by
     ///     default.
-    ///   - kind: A photo, the default, or a video with its length.
+    ///   - kind: A photo, the default, a video with its length, or a gallery's turntable or model, each marked with its
+    ///     kind's symbol and named by the app's words.
     ///   - transfer: How far its download or upload has got; complete by default. A view-once item shows none.
     ///   - direction: Whether the transfer is a download, the default, or an upload.
     ///   - viewOnce: Where a view-once item is; nil, the default, for one that isn't.
@@ -165,7 +166,7 @@ public struct MediaThumbnail: View {
                 // picture's button.
                 MediaThumbnailMarks(
                     kind: kind,
-                    showsPlay: MediaThumbnailLook.showsPlay(kind: kind, transfer: transfer),
+                    markSymbol: MediaThumbnailLook.markSymbol(kind: kind, transfer: transfer),
                     timestamp: timestamp,
                     padding: padding
                 )
@@ -198,11 +199,13 @@ public struct MediaThumbnail: View {
     }
 }
 
-/// The marks over a thumbnail's picture: a video's play mark in the middle once it's ready, its length at the bottom
-/// leading corner, and the time at the trailing one; above each other at accessibility text sizes.
+/// The marks over a thumbnail's picture: its kind's mark in the middle once it's ready, a video's play mark, a
+/// turntable's 360° symbol or a model's AR symbol, a video's length at the bottom leading corner, and the time at the
+/// trailing one; above each other at accessibility text sizes.
 private struct MediaThumbnailMarks: View {
     let kind: GalleryItem.Kind
-    let showsPlay: Bool
+    /// The kind's mark, from ``MediaThumbnailLook/markSymbol(kind:transfer:)``; nil for none.
+    let markSymbol: String?
     let timestamp: TimestampLine?
     let padding: CGFloat
 
@@ -211,8 +214,8 @@ private struct MediaThumbnailMarks: View {
     var body: some View {
         let layout = theme.sideBySideLayout(alignment: .bottom, spacing: padding, stackedSpacing: padding)
         ZStack(alignment: .bottom) {
-            if showsPlay {
-                Icon(systemImage: "play.fill", coloring: .inherited, textStyle: .title2)
+            if let markSymbol {
+                Icon(systemImage: markSymbol, coloring: .inherited, textStyle: .title2)
                     .padding(theme.spacing.medium)
                     .surface(.overlayOnMedia, in: Circle())
                     .viewAccessibility(.hidden)
@@ -286,7 +289,7 @@ private struct MediaThumbnailViewOnceLabel: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: theme.spacing.xSmall) {
             Icon(systemImage: MediaThumbnailLook.viewOnceSymbol(viewOnce), coloring: .inherited)
-            Text(MediaThumbnailLook.shownWords(kind: kind, viewOnce: viewOnce))
+            MediaThumbnailLook.shownWords(kind: kind, viewOnce: viewOnce)
                 .textRole(.body)
                 .fixedSize(horizontal: false, vertical: true)
         }

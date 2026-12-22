@@ -20,9 +20,10 @@ enum TabStripLook {
 
     /// What VoiceOver hears of the tab titled `title`, at `index` of `total`: one button named by its title, which
     /// Voice Control answers to, selected while it's chosen (`isChosen`), then its count where it has one and its
-    /// place, such as "12, 2 of 6".
+    /// place, such as "12, 2 of 6". With no `title`, for a tab whose title is a view of the app's, the button is named
+    /// by the words that view shows, as a button's label names it.
     static func tabAccessibility(
-        title: Text,
+        title: Text?,
         count: Int?,
         index: Int,
         of total: Int,
@@ -31,12 +32,12 @@ enum TabStripLook {
         let place = Text(PositionWords.ofTotal(index + 1, total))
         let counted = count.map { CountText.spokenText($0, noun: nil) }
         return ViewAccessibility(
-            element: .ignoringParts,
-            label: .words(.given(title)),
+            element: title == nil ? .asDrawn : .ignoringParts,
+            label: title.map { .words(.given($0)) } ?? .own,
             value: SpokenList.joined([counted, place].compactMap { $0 }).map { .given($0) },
             traits: isChosen ? [.isButton, .isSelected] : .isButton,
             activation: ViewAccessibility.ActionValue(Action.choose),
-            inputLabels: [.given(title)]
+            inputLabels: title.map { [.given($0)] } ?? []
         )
     }
 
@@ -58,17 +59,18 @@ enum TabStripLook {
         isUnderlined ? theme.spacing.medium : theme.spacing.small
     }
 
-    /// Chooses the tab at `index` of `tabs`: writes its place to `events`, then moves `selection` to it. The chosen tab
-    /// stays chosen, writing nothing, as does a place outside `tabs`. Returns whether the choice moved.
+    /// Chooses the tab at `index` of `tabs`: writes its place through `writeChoice`, the log entry of the row's owner,
+    /// then moves `selection` to it. The chosen tab stays chosen, writing nothing, as does a place outside `tabs`.
+    /// Returns whether the choice moved.
     @discardableResult
     static func choose<Item: Hashable>(
         _ index: Int,
         in tabs: [Item],
         selection: Binding<Item>,
-        events: TabStripEvents
+        writeChoice: (_ index: Int) -> Void
     ) -> Bool {
         guard tabs.indices.contains(index), tabs[index] != selection.wrappedValue else { return false }
-        events.chosen(index: index)
+        writeChoice(index)
         selection.wrappedValue = tabs[index]
         return true
     }

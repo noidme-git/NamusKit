@@ -1,13 +1,17 @@
 import SwiftUI
 
 /// The states a product's page is shown in: its variants to choose; a sold-out size chosen; delivery checked to a
-/// postal code it reaches, and to one it doesn't; no reviews yet; loading; and a load that failed.
+/// postal code it reaches, and to one it doesn't; no reviews yet; the product sold out, and coming soon, each with
+/// Notify Me; a live deal; loading; and a load that failed.
 enum ProductDetailState: PageState {
     case variants
     case unavailableSize
     case deliverable
     case notDeliverable
     case noReviews
+    case outOfStock
+    case comingSoon
+    case deal
     case loading
     case failed
 
@@ -15,9 +19,9 @@ enum ProductDetailState: PageState {
 }
 
 /// What a person chooses and checks on a product's page, and what the page shows of the product: its size and
-/// colour, a postal code to deliver to, the photo in view, a rating to read the reviews of, the reviews marked helpful
-/// or reported, and whether it's saved or in the cart. A value the page keeps; every change a person makes goes
-/// through it.
+/// colour, a postal code to deliver to, the photo in view, a rating to read the reviews of, the reviews and questions
+/// marked helpful, the reviews reported, whether it's saved or in the cart, and whether the person asked to be told
+/// when it's for sale. A value the page keeps; every change a person makes goes through it.
 struct ProductDetailChoices: Equatable {
     /// How many reviews the page shows, of the rating chosen or of every rating; the rest are a link away.
     static let reviewsShown = 3
@@ -38,6 +42,10 @@ struct ProductDetailChoices: Equatable {
     private(set) var estimate: DeliveryEstimate?
     /// Whether the product is in the cart.
     private(set) var isInCart = false
+    /// Whether the person asked to be told once the product, sold out or coming soon, is for sale.
+    var isNotified = false
+    /// When the product's live deal ends, fixed as the page opens; nil without a deal.
+    let dealEnd: Date?
     /// What the page shows of the product: its photos, options, details, declarations, ratings and reviews.
     let listing: SampleListing
     /// Whether the product itself is for sale, whatever is chosen.
@@ -47,16 +55,18 @@ struct ProductDetailChoices: Equatable {
     private var helpful: Set<String> = []
     private var reported: Set<String> = []
 
-    /// The choices `state` starts with on the page of `product`, for sale as far as the product's own stock says: the
-    /// shop's featured kurta by default.
-    init(_ state: ProductDetailState, product: SampleProduct = SampleShop.featured) {
-        self.init(state, listing: SampleShop.listing(of: product), stock: product.stock)
+    /// The choices `state` starts with on the page of `product`, opened at `now`, for sale as far as the product's own
+    /// stock says, unless the state sells it out or makes it coming soon: the shop's featured kurta by default.
+    init(_ state: ProductDetailState, product: SampleProduct = SampleShop.featured, now: Date = .now) {
+        self.init(state, listing: SampleShop.listing(of: product), stock: product.stock, now: now)
     }
 
-    /// The choices `state` starts with on a page that shows `listing`, of a product whose own stock is `stock`; with no
-    /// reviews yet, it shows no ratings and no reviews.
-    init(_ state: ProductDetailState, listing: SampleListing, stock: StockStatus = .inStock) {
-        self.stock = stock
+    /// The choices `state` starts with on a page that shows `listing`, opened at `now`, of a product whose own stock is
+    /// `stock`, unless the state sells it out or makes it coming soon; with no reviews yet, it shows no ratings and no
+    /// reviews.
+    init(_ state: ProductDetailState, listing: SampleListing, stock: StockStatus = .inStock, now: Date = .now) {
+        self.stock = state.stock(openedAt: now) ?? stock
+        dealEnd = state.dealEnd(openedAt: now)
         var listing = listing
         var phase = ContentPhase.loaded
         switch state {
@@ -73,6 +83,8 @@ struct ProductDetailChoices: Equatable {
         case .noReviews:
             listing.ratings = RatingSummary(average: 0, count: 0)
             listing.reviews = []
+        case .outOfStock, .comingSoon, .deal:
+            break
         case .loading:
             phase = .loading
         case .failed:
@@ -138,13 +150,6 @@ struct ProductDetailChoices: Equatable {
         }
     }
 
-    /// The star level chosen where the product has reviews but none of that level, for the page to say so; nil
-    /// otherwise.
-    var unreviewedRating: Int? {
-        guard let ratingFilter, !listing.reviews.isEmpty, shownReviews.isEmpty else { return nil }
-        return ratingFilter
-    }
-
     /// Adds the product to the cart, or, while a dimension is still to choose, marks which.
     mutating func add() {
         guard canAdd else { return }
@@ -185,30 +190,38 @@ struct ProductDetailChoices: Equatable {
     }
 }
 
-/// A product's page: its photos, name, price and rating, its sizes and colours, a delivery check, its details and the
-/// declarations the sample makes about it, and its ratings and reviews, over a bar to add it to the cart. A product
-/// sold out says so under its price, and can't be added, whatever is chosen.
+/// A product's page: its photos and its buy box, its sizes and colours, the store that sells it, the shop's offers, a
+/// delivery check, its details and the declarations the sample makes about it, its ratings and reviews, buyers'
+/// questions, and products like it, over a bar to add it to the cart. A product sold out or coming soon says so under
+/// its price and offers Notify Me in place of Add to Cart; a sold-out size can't be added.
 ///
-/// It fills the detail template with a ``ProductGallery``, a ``PriceLabel`` that shows the MRP inclusive of taxes and
-/// the discount on it, a ``RatingIndicator``, a ``VariantPicker`` that marks a sold-out size and the dimensions still
-/// to choose and opens the size chart, a ``DataTable`` in centimetres or inches with the size chosen highlighted, a
-/// ``DeliveryCheck``, two ``FactList``s, a ``RatingBreakdown`` that picks the ``ReviewRow``s shown and offers to write
-/// one, with a link to every review and a ``ReportForm`` behind each review's Report, and an ``ActionBar`` whose button
-/// can't add a sold-out size. The header's rating and the breakdown show the same summary. A product other than the
-/// featured one shows only what the sample knows of it. Its menu's heart, a toggle in ``SymbolToggleStyle``, saves the
-/// product to the wishlist; a load that failed shows an ``EmptyState`` that tries again.
+/// It fills the detail template with a ``ProductGallery``; a buy box of a ``PriceLabel`` that shows the MRP inclusive
+/// of taxes and the discount on it, in the deal's tone during a live deal, with a ``Countdown`` to the deal's real end,
+/// a ``StockStatusText``, a ``RatingIndicator`` and the page's own buy button; a ``VariantPicker`` that marks a
+/// sold-out size and the dimensions still to choose and opens the size chart, a ``DataTable`` in centimetres or inches
+/// with the size chosen highlighted; a ``ProviderCard`` for the store, with Visit Store; a ``Shelf`` of
+/// ``PromotionTile``s; a ``DeliveryCheck``, two ``FactList``s, a ``RatingBreakdown`` that picks the ``ReviewRow``s
+/// shown and offers to write one, with a link to every review and a ``ReportForm`` behind each review's Report;
+/// ``QuestionAnswerRow``s; a ``Shelf`` of compact ``ProductCard``s; and an ``ActionBar`` with the store before the buy
+/// button, held back until the buy box has scrolled away. The header's rating and the breakdown show the same summary.
+/// A product other than the featured one shows only what the sample knows of it. Its menu's heart, a toggle in
+/// ``SymbolToggleStyle``, saves the product to the wishlist; a load that failed shows an ``EmptyState`` that tries
+/// again.
 struct ProductDetailPage: View {
     private let product: SampleProduct
     @State private var choices: ProductDetailChoices
     @State private var isShowingSizeChart = false
     @State private var reporting: ReviewReport?
     @State private var isWriting = false
+    @State private var isShowingOffers = false
+    @State private var isVisitingStore = false
+    @State private var opened: String?
 
-    /// The page of `product` in `state`: the shop's featured kurta by default. The state and the product set the page
-    /// up once, as it opens; the shell draws a state it switches to afresh, with `.id(state)`.
-    init(state: ProductDetailState, product: SampleProduct = SampleShop.featured) {
+    /// The page of `product` in `state`, opened at `now`: the shop's featured kurta by default. The state and the
+    /// product set the page up once, as it opens; the shell draws a state it switches to afresh, with `.id(state)`.
+    init(state: ProductDetailState, product: SampleProduct = SampleShop.featured, now: Date = .now) {
         self.product = product
-        _choices = State(initialValue: ProductDetailChoices(state, product: product))
+        _choices = State(initialValue: ProductDetailChoices(state, product: product, now: now))
     }
 
     var body: some View {
@@ -223,6 +236,16 @@ struct ProductDetailPage: View {
                         // Only the size offers a chart, so any dimension's chart is the size chart.
                         isShowingSizeChart = true
                     }
+                }
+            }
+            if choices.showsProduct {
+                Section {
+                    ProductStore { isVisitingStore = true }
+                } header: {
+                    Text(verbatim: "Sold by")
+                }
+                Section {
+                    ProductOffers { isShowingOffers = true }
                 }
             }
             Section {
@@ -251,20 +274,33 @@ struct ProductDetailPage: View {
                     Text(verbatim: "Ratings and reviews")
                 }
             }
+            if !SampleShop.questions(of: product).isEmpty {
+                Section {
+                    ProductQuestions(questions: SampleShop.questions(of: product), choices: $choices)
+                } header: {
+                    Text(verbatim: "Questions and answers")
+                }
+            }
+            if choices.showsProduct, !SampleShop.similar(to: product).isEmpty {
+                Section {
+                    ProductSimilar(products: SampleShop.similar(to: product)) { opened = $0 }
+                }
+            }
         } media: {
             ProductGallery(choices.listing.gallery, selection: $choices.photo)
         } header: {
-            ProductDetailHeader(product: product, ratings: choices.ratings)
+            ProductBuyBox(product: product, choices: $choices)
         } bar: {
             // Until the product loads there's nothing to add, so no bar to add it with.
             if choices.showsProduct {
                 ActionBar(
+                    leading: [BarAction(String("Visit Store"), systemImage: "storefront") { isVisitingStore = true }],
                     primary: BarAction(
-                        String(choices.isInCart ? "In Your Cart" : "Add to Cart"),
-                        systemImage: "cart.badge.plus",
-                        isEnabled: choices.canAdd
+                        choices.buyTitle,
+                        systemImage: choices.buySymbol,
+                        isEnabled: choices.canBuy
                     ) {
-                        choices.add()
+                        choices.buy()
                     }
                 )
             }
@@ -294,65 +330,19 @@ struct ProductDetailPage: View {
         .sheet(isPresented: $isWriting) {
             ReviewsPage.writing
         }
-    }
-}
-
-/// The top of a product's page: its name as a heading, its price against its MRP, inclusive of all taxes, that it's
-/// sold out where it is, and its rating, the same summary the page's breakdown shows.
-struct ProductDetailHeader: View {
-    let product: SampleProduct
-    let ratings: RatingSummary
-
-    @Environment(\.resolvedTheme) private var theme
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: theme.spacing.small) {
-            Text(verbatim: product.name)
-                .textRole(.title)
-                .viewAccessibility(ViewAccessibility(traits: .isHeader))
-            PriceLabel(
-                SampleShop.rupees(product.price),
-                original: product.mrp > product.price ? SampleShop.rupees(product.mrp) : nil,
-                originalCaption: Text(verbatim: "MRP"),
-                caption: Text(verbatim: "Inclusive of all taxes"),
-                emphasis: .prominent
+        .sheet(isPresented: $isShowingOffers) {
+            StandInSheet(
+                title: "Offers",
+                heading: "Every offer on this product",
+                systemImage: "tag",
+                message: "The shop lists each offer here, with its terms and the code to use it."
             )
-            if !product.stock.isAvailable {
-                StockStatusText(product.stock)
-            }
-            RatingIndicator(ratings)
         }
-    }
-}
-
-/// A product's ratings, with a way to write a review, and the reviews of the rating chosen, each with a way to report
-/// it, with a link to every review; a line saying a rating chosen has no reviews, or that there are none yet.
-struct ProductReviews: View {
-    @Binding var choices: ProductDetailChoices
-    @Binding var reporting: ReviewReport?
-    let write: () -> Void
-
-    var body: some View {
-        RatingBreakdown(choices.ratings, selection: $choices.ratingFilter, onWrite: write)
-        if choices.listing.reviews.isEmpty {
-            Text(verbatim: "No reviews yet. Bought it? Tell others what you think.")
-                .textRole(.secondary)
-        } else {
-            if let stars = choices.unreviewedRating {
-                Text(verbatim: "No \(stars)-star reviews yet")
-                    .textRole(.secondary)
-            }
-            ForEach(choices.shownReviews) { review in
-                ReviewRow(review, isHelpful: $choices[isHelpful: review.id]) {
-                    reporting = ReviewReport(id: review.id)
-                }
-            }
-            NavigationLink {
-                ReviewsPage(state: .reviews)
-            } label: {
-                Text(verbatim: "See All Reviews")
-            }
-            .buttonStyle(TextButtonStyle())
+        .navigationDestination(isPresented: $isVisitingStore) {
+            StorePage(state: .notFollowing)
+        }
+        .navigationDestination(item: $opened) { id in
+            ProductDetailPage(state: .variants, product: SampleShop.product(id))
         }
     }
 }

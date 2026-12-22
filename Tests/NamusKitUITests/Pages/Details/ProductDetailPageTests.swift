@@ -60,7 +60,9 @@ struct ProductDetailPageTests {
     func price() {
         let product = SampleShop.featured
         #expect(product.mrp > product.price)
-        let header = ProductDetailHeader(product: product, ratings: product.ratingSummary)
+        let header = ProductDetailHeader(
+            product: product, ratings: product.ratingSummary, stock: product.stock, now: Self.opened
+        )
         let words = WebsiteGallery.shownWords(in: header.body)
         #expect(words.contains("MRP"), "the MRP's caption")
         #expect(words.contains("Inclusive of all taxes"), "the price's caption")
@@ -168,7 +170,7 @@ struct ProductDetailPageTests {
             #expect(!choices.shownReviews.isEmpty, "\(stars) stars")
             #expect(choices.shownReviews.count <= ProductDetailChoices.reviewsShown)
             #expect(choices.shownReviews.allSatisfy { $0.rating == stars })
-            #expect(choices.unreviewedRating == nil)
+            #expect(UnreviewedRatingLine.stars(chosen: stars, in: choices.listing.reviews) == nil)
         }
         let none = ProductDetailChoices(.noReviews)
         #expect(none.shownReviews.isEmpty)
@@ -181,13 +183,14 @@ struct ProductDetailPageTests {
         var listing = SampleShop.listing(of: SampleShop.featured)
         listing.reviews = listing.reviews.filter { $0.rating == 5 }
         var choices = ProductDetailChoices(.variants, listing: listing)
-        #expect(choices.unreviewedRating == nil, "nothing chosen")
+        #expect(UnreviewedRatingLine.stars(chosen: nil, in: listing.reviews) == nil, "nothing chosen")
         choices.ratingFilter = 3
         #expect(choices.shownReviews.isEmpty)
-        #expect(choices.unreviewedRating == 3)
+        #expect(UnreviewedRatingLine.stars(chosen: 3, in: listing.reviews) == 3)
         choices.ratingFilter = 5
-        #expect(choices.unreviewedRating == nil)
+        #expect(UnreviewedRatingLine.stars(chosen: 5, in: listing.reviews) == nil)
         #expect(!choices.shownReviews.isEmpty)
+        #expect(UnreviewedRatingLine.stars(chosen: 3, in: []) == nil, "with no reviews at all, the page says that")
     }
 
     /// The breakdown offered no way to write a review, under a line that invited one where there were none yet.
@@ -241,6 +244,9 @@ struct ProductDetailPageTests {
         (.deliverable, "appeared phase=loaded"),
         (.notDeliverable, "appeared phase=loaded"),
         (.noReviews, "appeared phase=loaded"),
+        (.outOfStock, "appeared phase=loaded"),
+        (.comingSoon, "appeared phase=loaded"),
+        (.deal, "appeared phase=loaded"),
         (.loading, "appeared phase=loading"),
         (.failed, "appeared phase=failed")
     ])
@@ -248,7 +254,7 @@ struct ProductDetailPageTests {
         let entries = PageChecks.entries(of: NavigationStack { ProductDetailPage(state: state) })
         let written = PageChecks.written(entries, in: DetailTemplateEvents.category)
         #expect(written.first == LogCoverageTests.Written(.notice, appeared))
-        PageChecks.expectNothingPrivate(in: entries, hiding: PageChecks.shopWords)
+        PageChecks.expectNothingPrivate(in: entries, hiding: PageChecks.shopWords + [Store.name])
     }
 
     @Test(

@@ -1,10 +1,14 @@
 import SwiftUI
 
-/// The states checkout is shown in: choosing the address; choosing how to pay; an order too large to pay for on
-/// delivery; and reviewing the order before it's placed.
+/// The states checkout is shown in: choosing the address; choosing how to pay, UPI chosen with its ID's field open;
+/// the gift card's balance put towards the order; an offer applied; a card chosen, with room for its security code; an
+/// order too large to pay for on delivery; and reviewing the order before it's placed.
 enum CheckoutState: PageState {
     case address
     case payment
+    case balanceApplied
+    case offerApplied
+    case cardChosen
     case payOnDeliveryUnavailable
     case review
 
@@ -12,13 +16,21 @@ enum CheckoutState: PageState {
 }
 
 /// An order on its way through checkout: the cart it started from, the step it's at, the address and the way to pay
-/// chosen, whether it's gift wrapped, and what it comes to: the cart's summary, with checkout's own fees after it,
-/// every fee a line of its own. A value the page keeps; every change a person makes goes through it.
+/// chosen, with the UPI ID typed for it, whether it's gift wrapped, the offer applied and whether the gift card's
+/// balance pays part of it, and what it comes to: the cart's summary, with checkout's own fees, the offer and the
+/// balance after it, each a line of its own. A value the page keeps; every change a person makes goes through it.
 struct CheckoutOrder: Equatable {
     /// The largest subtotal that can be paid for on delivery, in rupees.
     static let payOnDeliveryLimit: Decimal = 5_000
     /// What gift wrap costs, in rupees: an add-on that starts off.
     static let giftWrapFee: Decimal = 49
+    /// The balance on the customer's gift card, in rupees, which can pay part of the order.
+    static let balance: Decimal = 500
+    /// The shop's offers, in the order the list shows them.
+    static let offerTerms = [
+        CheckoutOfferTerms(id: "firstOrder", discount: 150, minimum: 0),
+        CheckoutOfferTerms(id: "bigOrder", discount: 300, minimum: 2_999)
+    ]
     /// The steps' identifiers, in order.
     static let stepIDs = ["address", "payment", "review"]
 
@@ -30,6 +42,13 @@ struct CheckoutOrder: Equatable {
     var methodID: String?
     /// Whether the order is gift wrapped, for ``giftWrapFee``. Off until a person chooses it.
     var giftWrap = false
+    /// Whether the gift card's ``balance`` pays what it can of the order. Off until a person turns it on.
+    var usesBalance = false
+    /// The identifier of the offer applied; nil until a person applies one. One applies at a time.
+    private(set) var offerID: String?
+    /// The UPI ID typed for paying by UPI: empty until a person types one. The order keeps it, so it's still there when
+    /// people go on to the review and come back to change the way they pay.
+    var upiID = ""
     /// Whether the order has been placed.
     private(set) var isPlaced = false
     /// The cart checkout started from: its lines, their quantities, its coupon and its delivery, which the order keeps
@@ -57,6 +76,17 @@ struct CheckoutOrder: Equatable {
             step = 1
             // The way the customer paid last time.
             methodID = "upi"
+        case .balanceApplied:
+            step = 1
+            methodID = "upi"
+            usesBalance = true
+        case .offerApplied:
+            step = 1
+            methodID = "upi"
+            offerID = "firstOrder"
+        case .cardChosen:
+            step = 1
+            methodID = "card"
         case .payOnDeliveryUnavailable:
             step = 1
         case .review:
@@ -95,14 +125,30 @@ struct CheckoutOrder: Equatable {
         method?.fee ?? 0
     }
 
-    /// What the order comes to, in rupees: the cart's total, then the way to pay's fee, and gift wrap where it's
-    /// chosen.
+    /// What the offer applied takes off, in rupees; nothing without one.
+    var offerDiscount: Decimal {
+        Self.offerTerms.first { $0.id == offerID }?.discount ?? 0
+    }
+
+    /// What the gift card's balance pays, in rupees: as much of the order as it covers while it's used; else nothing.
+    var balanceApplied: Decimal {
+        usesBalance ? min(Self.balance, max(0, totalBeforeBalance)) : 0
+    }
+
+    /// What the order comes to, in rupees, left to pay the way chosen: the cart's total, then the way to pay's fee and
+    /// gift wrap where it's chosen, less the offer applied and what the gift card's balance pays.
     var total: Decimal {
-        cart.total + paymentFee + (giftWrap ? Self.giftWrapFee : 0)
+        totalBeforeBalance - balanceApplied
+    }
+
+    /// What the order comes to before the gift card's balance pays any of it.
+    private var totalBeforeBalance: Decimal {
+        cart.total + paymentFee + (giftWrap ? Self.giftWrapFee : 0) - offerDiscount
     }
 
     /// The summary's lines, every fee a line of its own, shown from the first step: the cart's, with its coupon, then
-    /// the way to pay's fee and gift wrap, where each applies. Their amounts add up to ``total``.
+    /// the way to pay's fee, gift wrap, the offer and the gift card's balance, where each applies. Their amounts add up
+    /// to ``total``.
     var summary: [SummaryLine] {
         var lines = cart.summary
         if paymentFee > 0, let method {
@@ -111,7 +157,24 @@ struct CheckoutOrder: Equatable {
         if giftWrap {
             lines.append(SummaryLine(id: "giftWrap", label: "Gift wrap", amount: Self.giftWrapFee))
         }
+        if offerDiscount > 0 {
+            lines.append(SummaryLine(id: "offer", label: "Offer", amount: -offerDiscount))
+        }
+        if balanceApplied > 0 {
+            lines.append(SummaryLine(id: "balance", label: "Gift card balance", amount: -balanceApplied))
+        }
         return lines
+    }
+
+    /// Applies the offer `id`, in place of any applied before, where the order reaches what it needs; else nothing.
+    mutating func apply(offer id: String) {
+        guard Self.offerTerms.contains(where: { $0.id == id }), shortfall(for: id) == 0 else { return }
+        offerID = id
+    }
+
+    /// Takes the offer applied off the order.
+    mutating func removeOffer() {
+        offerID = nil
     }
 
     /// The summary as the breakdown shows it: a fact for each of its lines.
@@ -208,11 +271,14 @@ struct CheckoutOrder: Equatable {
 /// the cart it's given: its summary is the cart's, coupon and all, with checkout's own fees after it.
 ///
 /// It fills the step flow template with a ``StepProgress`` whose steps done can be gone back to, ``AddressCard``s to
-/// choose from, one the shop doesn't deliver to unavailable with its reason, a ``ChoiceGroup`` of
-/// ``PaymentMethodRow``s whose fees show before they're chosen and where paying on delivery is turned off, with its
-/// limit, for an order over it, a review whose parts each have a ``SectionHeader`` and whose gift wrap starts off, a
-/// ``PriceBreakdown`` with every fee from the first step, and an ``ActionBar``. Placing the order opens its outcome,
-/// and Place Order is turned off once it's placed, so going back can't place it twice.
+/// choose from, one the shop doesn't deliver to unavailable with its reason; then the shop's offers in a
+/// ``PromotionList``, one applied at a time, one the order is short of saying how much more it needs; the gift card's
+/// balance in a ``StoredBalanceRow``, off until a person turns it on; and a ``ChoiceGroup`` of ``PaymentMethodRow``s
+/// whose fees show before they're chosen, where paying on delivery is turned off, with its limit, for an order over
+/// it, and where UPI and the card open a ``FormField`` for the UPI ID or the security code under their rows once
+/// chosen; a review whose parts each have a ``SectionHeader`` and whose gift wrap starts off, a ``PriceBreakdown``
+/// with every fee from the first step and the offer and balance as lines of their own, and an ``ActionBar``. Placing
+/// the order opens its outcome, and Place Order is turned off once it's placed, so going back can't place it twice.
 struct CheckoutPage: View {
     @State private var order: CheckoutOrder
     @State private var showsOutcome = false
@@ -286,98 +352,6 @@ struct CheckoutPage: View {
         order.place()
         onPlaced()
         showsOutcome = true
-    }
-}
-
-/// Checkout's first step: the customer's addresses, each card a row of a choice group, the one chosen marked, and one
-/// the shop doesn't deliver to unavailable with its reason.
-private struct CheckoutAddressStep: View {
-    @Binding var order: CheckoutOrder
-
-    var body: some View {
-        ChoiceGroup(
-            Text(verbatim: "Deliver to"),
-            options: SampleShop.addresses,
-            selection: $order.addressID
-        ) { address in
-            AddressCard(address)
-        } disabledReason: { address in
-            order.reason(for: address)
-        }
-    }
-}
-
-/// Checkout's second step: the ways to pay, each with its fee, and paying on delivery turned off, with its limit, for
-/// an order over it; under them, once people try to go on without one chosen, a warning that says to choose one,
-/// which VoiceOver hears as it shows.
-private struct CheckoutPaymentStep: View {
-    @Binding var order: CheckoutOrder
-
-    @Environment(\.resolvedTheme) private var theme
-    @Environment(\.locale) private var locale
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: theme.spacing.medium) {
-            ChoiceGroup(
-                Text(verbatim: "Pay with"),
-                options: SampleShop.paymentMethods,
-                selection: $order.methodID
-            ) { method in
-                PaymentMethodRow(
-                    Text(verbatim: method.title),
-                    detail: Text(verbatim: method.detail),
-                    fee: method.fee.map(SampleShop.rupees)
-                )
-            } disabledReason: { method in
-                order.reason(for: method, in: locale)
-            }
-            if order.showsMissing {
-                Banner(String("Choose how to pay to continue"), systemImage: "exclamationmark.circle", tone: .warning)
-                    .bannerAnnounces(.whenFirstShown)
-            }
-        }
-    }
-}
-
-/// Checkout's last step: where the order goes, how it's paid for and what's in it, each a section under a
-/// ``SectionHeader`` that VoiceOver's rotor moves between as headings, and gift wrap, off until chosen, its fee in its
-/// label.
-private struct CheckoutReviewStep: View {
-    @Binding var order: CheckoutOrder
-
-    @Environment(\.resolvedTheme) private var theme
-    @Environment(\.locale) private var locale
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: theme.spacing.large) {
-            if let address = order.address {
-                section("Deliver to") {
-                    AddressCard(address)
-                }
-            }
-            if let method = order.method {
-                section("Payment") {
-                    ListRow(Text(verbatim: method.title), subtitle: Text(verbatim: method.detail))
-                }
-            }
-            section("Items") {
-                ForEach(order.items) { item in
-                    OrderItemRow(item: item)
-                }
-            }
-            Toggle(isOn: $order.giftWrap) {
-                Text(verbatim: "Gift wrap it for \(SampleShop.money(CheckoutOrder.giftWrapFee, in: locale))")
-            }
-            .toggleStyle(.selectionMark)
-        }
-    }
-
-    /// A section of the review: its title as a heading, over what it holds.
-    private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: theme.spacing.small) {
-            SectionHeader(title)
-            content()
-        }
     }
 }
 

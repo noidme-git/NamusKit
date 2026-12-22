@@ -17,9 +17,9 @@ The pages' folder holds the shell and the pages, the pages by the template they 
 | Folder | What's in it |
 |---|---|
 | `Pages/Shell` | The shell a page opens in, the gallery of every page, and the log console |
-| `Pages/Lists` | Pages that fill a list, grid or search template: products, the cart, requests, notifications, chats, calls, search, a product's reviews, matches |
+| `Pages/Lists` | Pages that fill a list, grid or search template: products, the cart, requests, notifications, chats, calls, search, a product's reviews, matches, the products viewed, the shop's search, a category's or a sale's landing, the shop's home, saved lists, people's updates, the shop's deals |
 | `Pages/Details` | Pages that fill the detail or info template: a product's page, a profile, a chat's info, an order |
-| `Pages/Flows` | Pages that fill a step flow, outcome, sign-in or onboarding: checkout, an order's outcome, signing in, the first run, deleting the account |
+| `Pages/Flows` | Pages that fill a step flow, outcome, sign-in or onboarding: checkout, an order's outcome, signing in, the first run, deleting the account, returning an order's items |
 | `Pages/Media` | Pages that fill the discovery or media-send template, or are the media viewer: a deck of profiles, sending picked photos and videos, and a conversation's photos and videos full screen |
 | `Pages/Forms` | Pages that fill the form or settings template: editing one's own profile, and the app's settings |
 | `Pages/Conversation` | Pages that fill the conversation template through one shared screen: a conversation with one person or a group, with a seller about one product, and with a match |
@@ -27,6 +27,7 @@ The pages' folder holds the shell and the pages, the pages by the template they 
 | `Pages/Security` | Pages that fill the lock template: the lock over the app |
 | `Pages/Sharing` | Pages that fill the share-code template: a person's code to scan, and a group's |
 | `Pages/Places` | Pages that fill the place-picker template: a place to send, or where one is, shared live |
+| `Pages/Frame` | Pages that fill the tabbed template: a store, with its items, categories and reviews |
 | `Pages/Fixtures` | The pages' sample data: a made-up shop, people, chats and calls, with invented names, places and numbers |
 
 `PageSamples.swift` lists the pages, each in its folder, and draws each in its gallery state, so the component
@@ -88,6 +89,10 @@ goes through checkout to the order's outcome. They hold to an honest shop:
 
 - A paid placement is marked as one on its card, and says why it's there.
 - A product sold out shows as sold out, never hidden, and can't be added, on its own page too, whatever is chosen.
+- A product sold out or coming soon offers Notify Me on its page in place of Add to Cart, which VoiceOver hears as a
+  toggle; a live deal counts down to its real end, which never moves, and its price keeps the deal's tone until then.
+  The page's own buy button and its bar do the same, and the bar waits until the buy box has scrolled away. The store
+  that sells it, the shop's offers, buyers' questions and products from its aisle follow.
 - A price shows against its MRP, inclusive of taxes, with the declarations the sample makes about the product; what
   a listing must declare is for the app to know.
 - Every fee is a line of the summary from the cart on, and the summary's lines add up to its total; no fee appears
@@ -96,11 +101,48 @@ goes through checkout to the order's outcome. They hold to an honest shop:
   apply it.
 - A way to pay that can't be used for an order, such as paying on delivery over its limit, is turned off with its
   reason.
+- Checkout applies one offer at a time, only as a person applies it, and an offer the order is short of says how much
+  more it needs. A gift card's balance pays part of the order only once a person turns it on, and says what's left to
+  pay another way. What a way to pay asks for, such as a UPI ID or a card's security code, opens under it once it's
+  chosen, and the order never keeps it.
 - A payment is never shown as paid before the shop says so, and nothing on a pending payment asks people to pay
   twice.
 - An order's page follows it to the door: each stage, a delivery that failed and when it's tried again, and what
-  it cost, every fee a line. It can be cancelled until it ships and returned for a week after delivery, the last day
-  said; each asks first and says where the money goes.
+  it cost, every fee a line. It can be cancelled until it ships, which asks first and says where the money goes, and
+  returned for a week after delivery, the last day said, through the return's own steps.
+- The shop's search holds search by voice and by photo in its field; while the microphone isn't allowed, its button
+  is dimmed and says why under the field. As people type, products whose names hold the words show with their photos,
+  the matched part in bold and the aisle they're in, and opening one keeps the search among the recent ones.
+- The home keeps its search pinned while where things go and its aisles' tabs fold away as people scroll down the
+  products, and come back as they scroll up. Its hero of offers moves on by itself, with Pause; signed out, it asks
+  people to sign in in place of what it would make for them; and its products go on a page at a time until every
+  one has shown. In a quick shop, a card in the cart counts it with a stepper.
+- A landing gathers an aisle's products, a category's aisles, or a sale over the whole shop, under its art: a tab
+  for each aisle where it has several, All first, its best-rated products on a shelf, and its cards a page at a time.
+  A sale counts down to its real start, then to its real end, then says it ended; neither moment ever moves, and only
+  its end warns as it nears.
+- The deals show each deal's phase from its real start, end and stock: the time to its start, with Notify Me, the
+  time to its end, how many are really left, sold out or ended. Deal of the Day holds the biggest discounts, and a
+  second shelf what comes next, the soonest first; nothing counts down that can't be had. The page keeps its cards'
+  time, so a deal that starts loses its Notify Me and leaves the second shelf.
+- A store's page has who the store is on a card that folds away as a tab scrolls, with Follow, which turns to
+  Following and counts its followers; its items on shelves of its best sellers and its newest, then every item in
+  the template's columns; each aisle it sells in, with how many items, which opens that aisle's; and its reviews,
+  their count on their tab, where a rating chosen that no review gave says so, as on a product's page. A store with
+  nothing yet says so on each tab.
+- Saved lists each show their covers, how many products they hold and whether they're shared. In a list, a product
+  whose price dropped since it was saved shows the price it was saved at, with Move to Cart, which moves it out of
+  the list into the cart; the others' hearts take them out. A list is shared with friends chosen by name, those who
+  see it already dimmed, and nothing written says which list or whom.
+- The history lists the products viewed, newest first, each once. Each can be removed from its card's menu, and
+  Undo puts it back in its place; Clear All asks first, and turning history off keeps nothing new; nothing written
+  says which products were viewed.
+- A return asks which items go back and why, then when a courier collects them. An item sold as final sale shows
+  why it can't be returned; a change of mind costs a pickup fee, which the reason's menu says before it's chosen and
+  the refund shows as a line of its own once an item goes back; nothing is chosen for a person, and Continue before
+  a step's choices are made says on the step what's missing, which VoiceOver hears; and once requested, the
+  return shows its outcome in the flow's place, so it can't be requested twice. Opened from an order's page, it books
+  the order's pickup in the slot chosen, and Back to Order goes back to it.
 - A product's reviews open from its page, the most helpful first: each star level shows its share of the ratings and
   each topic how many reviews mention it, a star level chosen stays in the filters bar to remove on its own, filters
   that match nothing say so with a way back, and a review can be reported, giving a reason. Wherever the page asks
@@ -164,6 +206,10 @@ and the calls list calls back and opens the same info. They hold to how people e
 - A place goes from a picker that starts on where the person is, finds places by name, and shares a live location
   only for a length the person chooses, starting at the shortest. The map stays the app's; nothing written carries a
   place, an address or a distance.
+- People's updates list the person's own first, then those with something new, then those seen, each face ringed by
+  an arc for each update, with how long ago they last posted. One opens full screen at the first update not seen
+  yet, and each is seen as it shows; the person's own say how many people viewed each. Nothing moves on by itself,
+  and nothing written carries a name or what an update shows.
 
 ### The everyday pages
 

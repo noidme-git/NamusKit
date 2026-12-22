@@ -48,8 +48,8 @@ struct MatchList: Equatable {
     }
 
     /// When the page draws the list again: as it shows, then as each new match expires, the moment it leaves.
-    var schedule: MatchExpirySchedule {
-        MatchExpirySchedule(expiries: matches.filter { $0.messages.isEmpty }.map(\.expiry))
+    var schedule: MomentsSchedule {
+        MomentsSchedule(moments: matches.filter { $0.messages.isEmpty }.map(\.expiry))
     }
 
     /// What the list shows: empty once loaded with no new match and no conversation.
@@ -105,27 +105,12 @@ struct MatchList: Equatable {
     }
 }
 
-/// When a match's page draws what hangs on its matches' expiries again: as it shows, then as each match still to come
-/// expires. The matches page's list draws again so a match leaves the strip, and, with nothing else left, the list's
-/// empty state shows, at that moment; a match's conversation, so its icebreakers go. In between, each match's ring and
-/// countdown keep their own time. An explicit schedule of the expiries alone would draw its first frame at the first
-/// expiry still to come, as if the page already stood then.
-struct MatchExpirySchedule: TimelineSchedule, Equatable {
-    /// When the new matches expire, in no order.
-    let expiries: [Date]
-
-    /// `startDate`, then each expiry after it, the soonest first.
-    func entries(from startDate: Date, mode: TimelineScheduleMode) -> [Date] {
-        [startDate] + Set(expiries.filter { $0 > startDate }).sorted()
-    }
-}
-
 /// The person's matches: the new ones in a strip above the conversations, the soonest to expire first, each in a ring
 /// that empties as its day runs out, with the time left in words, and See All, which shows them as profile tiles;
 /// then the conversations, the one written to last first. A match nobody writes to within a day expires and leaves the
 /// strip at that moment. A tap on a match or a conversation opens the conversation with the match, read.
 ///
-/// It fills the list template, drawn at each moment of the list's ``MatchExpirySchedule``, with a ``SectionHeader`` and
+/// It fills the list template, drawn at each moment of the list's ``MomentsSchedule``, with a ``SectionHeader`` and
 /// the matches' cards in the header: each an ``Avatar`` with a progress ``AvatarRing``, the name and a
 /// ``CountdownText``; ``ThreadRow``s for the conversations; and ``EmptyState``s for none and for a failure. The grid of
 /// new matches is a ``GridTemplate`` of ``ProfileTile``s.

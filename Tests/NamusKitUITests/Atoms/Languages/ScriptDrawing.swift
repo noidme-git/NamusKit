@@ -111,9 +111,13 @@ enum ScriptDrawing {
         }
     }
 
-    /// `view` in the solid family, light, at `textSize` in `locale`, drawn as Reduce Transparency draws it, and as
-    /// Differentiate Without Color does where `differentiatesWithoutColor`, `width` points wide or at its ideal width,
-    /// with ``margin`` of empty space around it.
+    /// `view` in the solid family, light, at `textSize` in `locale`, drawn as Reduce Transparency and Reduce Motion
+    /// draw it, and as Differentiate Without Color does where `differentiatesWithoutColor`, `width` points wide or at
+    /// its ideal width, with ``margin`` of empty space around it; drawn until it has settled (``settled(_:)``).
+    ///
+    /// Reduce Motion holds still what moves on its own, such as a placeholder's pulse or a ring that turns while a
+    /// video records, which every view in the kit stops where motion is reduced: the checks read where words sit, and
+    /// a view that never stops moving would never settle.
     static func draw(
         _ view: some View,
         textSize: DynamicTypeSize,
@@ -130,17 +134,75 @@ enum ScriptDrawing {
             .environment(\.locale, locale)
             .environment(\._accessibilityReduceTransparency, true)
             .environment(\._accessibilityDifferentiateWithoutColor, differentiatesWithoutColor)
-        guard let image = OffscreenDrawing.image(of: framed, scale: scale), let pixels = Pixels(image) else {
-            throw DrawingFailed()
+            .forcingAccessibility(.reducesMotion)
+        return try settled {
+            guard let image = OffscreenDrawing.image(of: framed, scale: scale), let pixels = Pixels(image) else {
+                throw DrawingFailed()
+            }
+            let inset = margin * scale
+            let frame = PixelFrame(
+                left: inset,
+                top: inset,
+                width: pixels.width - 2 * inset,
+                height: pixels.height - 2 * inset
+            )
+            return Drawn(pixels: pixels, frame: frame)
         }
-        let inset = margin * scale
-        let frame = PixelFrame(
-            left: inset,
-            top: inset,
-            width: pixels.width - 2 * inset,
-            height: pixels.height - 2 * inset
-        )
-        return Drawn(pixels: pixels, frame: frame)
+    }
+
+    /// The most times ``settled(_:)`` draws a view, looking for two drawings in a row that match.
+    nonisolated static let drawingTries = 5
+
+    /// What `drawing` draws once it has settled: it draws until two drawings in a row match pixel for pixel, at most
+    /// ``drawingTries`` times, and gives back the second of the two.
+    ///
+    /// A check that compares two drawings of a view, made at different times, counts any difference between them as
+    /// the view's: but a view can draw differently for a moment. In a fresh process the search field draws its prompt
+    /// a lighter grey for a few milliseconds after the first one is hosted, longer under load, so a title drawn then
+    /// and hidden after counted the prompt as drawn over by the title; and a running time draws the next second once
+    /// one turns. Two drawings in a row alike show what the view draws when it's steady. So every view is drawn at
+    /// least twice.
+    ///
+    /// - Throws: ``Unsettled``, naming the last two drawings, when no two in a row match; or what `drawing` throws.
+    static func settled(_ drawing: () throws -> Drawn) throws -> Drawn {
+        var previous = try drawing()
+        var last = try drawing()
+        var draws = 2
+        while last.pixels != previous.pixels {
+            guard draws < drawingTries else { throw Unsettled(previous: previous, last: last) }
+            previous = last
+            last = try drawing()
+            draws += 1
+        }
+        return last
+    }
+
+    /// A view drew differently each of the ``drawingTries`` times it was drawn: no two drawings in a row matched.
+    struct Unsettled: Error, CustomStringConvertible {
+        /// The drawing before the last.
+        let previous: Drawn
+        /// The last drawing.
+        let last: Drawn
+
+        /// Which drawings they were, and where they differ: their sizes, or how many pixels and the box around them.
+        var description: String {
+            let tries = ScriptDrawing.drawingTries
+            let named = "drawn \(tries) times, no two drawings in a row alike: drawings \(tries - 1) and \(tries)"
+            let one = previous.pixels
+            let other = last.pixels
+            guard one.width == other.width, one.height == other.height else {
+                return "\(named) are \(one.width)×\(one.height) and \(other.width)×\(other.height) pixels"
+            }
+            let differing = (0..<one.height).flatMap { row in
+                (0..<one.width).compactMap { column in
+                    one.colour(column: column, row: row) != other.colour(column: column, row: row) ? (column, row) : nil
+                }
+            }
+            let columns = differing.map(\.0)
+            let rows = differing.map(\.1)
+            return "\(named) differ in \(differing.count) pixels, within columns \(columns.min() ?? 0)-"
+                + "\(columns.max() ?? 0) and rows \(rows.min() ?? 0)-\(rows.max() ?? 0)"
+        }
     }
 
     /// A drawing came out empty or at no size.

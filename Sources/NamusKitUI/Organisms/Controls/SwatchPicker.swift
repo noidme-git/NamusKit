@@ -10,8 +10,8 @@ import SwiftUI
 /// it's back. A tap on the chosen swatch changes nothing. The swatches wrap onto lines from the leading edge, so they
 /// mirror in right-to-left languages. With `maximumShown`, the swatches past it wait behind "+3", which shows them all;
 /// the chosen one always shows. In the tile style (``SwatchStyle/tile``) each option is a tile, a larger face with its
-/// name and own price under it, and the tiles sit in one row that scrolls, brought at once, with no motion, to show
-/// the chosen tile as the picker shows and as the choice changes.
+/// name and own price under it, and a discount badge where it's on sale, and the tiles sit in one row that scrolls,
+/// brought at once, with no motion, to show the chosen tile as the picker shows and as the choice changes.
 ///
 /// ```swift
 /// SwatchPicker("Colour", options: colours.map {
@@ -22,12 +22,12 @@ import SwiftUI
 /// ```
 ///
 /// - States: a swatch chosen; unavailable; more than `maximumShown`, behind "+3"; as tiles, with or without prices,
-///   and a pattern's image loading or failed.
+///   on sale or not, and a pattern's image loading or failed.
 /// - Interactions: a tap chooses a swatch; "+3" shows them all; the tiles' row scrolls.
 ///
 /// VoiceOver reads the picker as a container named by its title, and each swatch as a button named by its colour,
-/// "Navy, selected" or "Olive, unavailable", a tile by its colour and price, "Black, 79,900 Indian rupees, selected";
-/// Voice Control answers to each name. "+3" goes once it's used, so VoiceOver
+/// "Navy, selected" or "Olive, unavailable", a tile by its colour, its price and its discount, "Black, 79,900 Indian
+/// rupees, 10 percent off, selected"; Voice Control answers to each name. "+3" goes once it's used, so VoiceOver
 /// moves on to the first swatch it showed. Choosing plays the theme's selection haptic. Each swatch takes taps over at
 /// least ``HitArea/minimumSize`` and shows the theme's focus ring under a keyboard. Its spacing comes from
 /// ``SwatchPickerTokens``, as does a tile's side; each swatch's look from the theme's swatch values.
@@ -38,12 +38,12 @@ import SwiftUI
 /// Don't use it for sizes or other choices in words: that's a ``ChipGroup``.
 ///
 /// - Made of: a ``Swatch`` for each option, in a button, wrapped as a ``FlowStack`` wraps, or a tile of one with its
-///   name and a ``PriceText`` in a row that scrolls, a ``LoadedImage`` for a pattern, a ``Chip`` for "+3", and the
-///   title and chosen name in text roles, with a ``TextMarkRoom``.
+///   name and an ``OptionPriceLine`` in a row that scrolls, a ``LoadedImage`` for a pattern, a ``Chip`` for "+3", and
+///   the title and chosen name in text roles, with a ``TextMarkRoom``.
 /// - Used by: ``VariantPicker``, and an app's colour and pattern pickers.
 public struct SwatchPicker: View {
     /// One colour or pattern to choose: its identifier, its name, how it's filled, whether it's in stock, and its own
-    /// price where it has one.
+    /// price, and the price it sold at, where it has them.
     public struct Option: Sendable, Equatable, Identifiable {
         /// What tells the option from the others.
         public var id: String
@@ -56,6 +56,9 @@ public struct SwatchPicker: View {
         /// What it costs, where that differs from the product's price; nil where it costs what the product costs. A
         /// tile shows and reads it; a swatch, which shows no words, doesn't.
         public var price: Price?
+        /// The price it sold at before, where it's on sale; nil where it isn't. A tile shows the discount from it to
+        /// ``price`` as a badge, and reads it. Give only a price it really sold at.
+        public var originalPrice: Price?
 
         /// Creates an option.
         ///
@@ -65,12 +68,26 @@ public struct SwatchPicker: View {
         ///   - fill: The colour, or the pattern's image to load.
         ///   - isAvailable: Whether it can be had now; true by default.
         ///   - price: What it costs, where that differs from the product's price; none by default.
-        public init(id: String, name: Text, fill: SwatchFill, isAvailable: Bool = true, price: Price? = nil) {
+        ///   - originalPrice: The price it sold at before, where it's on sale; none by default.
+        public init(
+            id: String,
+            name: Text,
+            fill: SwatchFill,
+            isAvailable: Bool = true,
+            price: Price? = nil,
+            originalPrice: Price? = nil
+        ) {
             self.id = id
             self.name = name
             self.fill = fill
             self.isAvailable = isAvailable
             self.price = price
+            self.originalPrice = originalPrice
+        }
+
+        /// Its own price, with the price it sold at, as its tile shows it; nil where it costs what the product costs.
+        var ownPrice: OptionPrice? {
+            price.map { OptionPrice(price: $0, originalPrice: originalPrice) }
         }
     }
 
@@ -237,7 +254,7 @@ public struct SwatchPicker: View {
             if style.isTile {
                 SwatchTile(
                     name: option.name,
-                    price: option.price,
+                    price: option.ownPrice,
                     side: theme.components.swatchPicker.tileSide(in: theme),
                     isSelected: isSelected,
                     isAvailable: option.isAvailable
@@ -309,7 +326,7 @@ enum SwatchPickerLook {
     }
 
     /// The options of `dimension` a swatch picker shows: each one with a swatch, available as its stock says, at its
-    /// own price.
+    /// own price, and the price it sold at where it's on sale.
     static func options(of dimension: VariantDimension) -> [SwatchPicker.Option] {
         dimension.options.compactMap { option in
             option.swatch.map { fill in
@@ -318,22 +335,23 @@ enum SwatchPickerLook {
                     name: option.name,
                     fill: fill,
                     isAvailable: option.stock.isAvailable,
-                    price: option.price
+                    price: option.price,
+                    originalPrice: option.originalPrice
                 )
             }
         }
     }
 
-    /// What VoiceOver hears of the swatch for `option`, at `index`: its name, then its price where it `readsPrice`, as
-    /// a tile shows it, "Unavailable" where it's out of stock, "Selected" while it's chosen; Voice Control answers to
-    /// its name, and activating it chooses it.
+    /// What VoiceOver hears of the swatch for `option`, at `index`: its name, then its price and its discount where it
+    /// `readsPrice`, as a tile shows them, "Unavailable" where it's out of stock, "Selected" while it's chosen; Voice
+    /// Control answers to its name, and activating it chooses it.
     static func accessibility(
         _ option: SwatchPicker.Option,
         isSelected: Bool,
         index: Int,
         readsPrice: Bool = false
     ) -> ViewAccessibility {
-        let price = readsPrice ? option.price.map(PriceFormat.spokenAmount) : nil
+        let price = readsPrice ? option.ownPrice.map(OptionPriceLook.spoken) : nil
         return ViewAccessibility(
             label: .words(.given(price.flatMap { SpokenList.joined([option.name, $0]) } ?? option.name)),
             value: option.isAvailable ? nil : .kit(KitWords.unavailable),

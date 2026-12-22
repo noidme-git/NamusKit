@@ -18,7 +18,7 @@ from declarations:
   fails, tells the running modules when the app's ``SceneActivity`` changes, opens links and notifications through
   their ``RouteHandler``, and stops the modules in reverse.
 - An ``AppRoot`` is the root view of each scene: it installs NamusKitUI's theme and the log, starts the model, and
-  shows start-up progress and failures.
+  shows start-up progress, under the app's mark where it gives one, and failures.
 
 Every operation that starts, stops, decides or refuses something writes to the app's log, under "app.lifecycle",
 "app.graph", "app.capabilities", "app.routes", "app.scenes" and "app.root": module and route names, durations and

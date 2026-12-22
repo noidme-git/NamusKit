@@ -16,6 +16,7 @@ extension View {
     /// - Made of: the theme's font for the role's text style and weight, and the palette's text colour for it.
     /// - Used by: ``ActionTile``, ``AddressCard``,
     ///   ``ActionBar``, ``SwiftUI/View/disabledReason(_:)``,
+    ///   ``SearchField``'s accessories' reasons,
     ///   ``CollectionCard``,
     ///   ``AddressForm``'s labels,
     ///   ``ReviewComposer``'s labels,

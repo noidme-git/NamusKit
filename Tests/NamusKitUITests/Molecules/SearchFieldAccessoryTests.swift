@@ -61,11 +61,61 @@ struct SearchFieldAccessoryTests {
         let reason = Text(verbatim: "Microphone access is off in Settings")
         let field = Self.field([Self.microphone(reason: reason) { runs += 1 }]).log(log.log)
         let drawn = DrawnAccessibility(field)
-        #expect(drawn.applied.contains(SearchFieldLook.reasonAccessibility(reason)))
-        #expect(SearchFieldLook.reasonAccessibility(reason).hint == .given(reason))
+        #expect(drawn.applied.contains(DisabledReasonLook.accessibility(reason)))
         try drawn.activate(named: "Microphone")
         #expect(runs == 0, "a dimmed accessory never runs")
-        #expect(log.written.isEmpty)
+        #expect(log.sink.entries.allSatisfy { $0.category != SearchFieldEvents.category }, "no tap written")
+    }
+
+    /// The two forms a field takes: one people type in, and the button that opens the app's search.
+    enum FieldForm: CaseIterable {
+        case typing
+        case button
+    }
+
+    /// A field of `form`, with `accessories` inside it.
+    static func field(_ accessories: [SearchField.Accessory], form: FieldForm) -> SearchField {
+        switch form {
+        case .typing: field(accessories)
+        case .button: SearchField(String("Search products"), accessories: accessories) {}
+        }
+    }
+
+    /// A dimmed accessory said why only to VoiceOver, as a hint, and to a pointer's tooltip: a touch showed nothing.
+    /// Only the typing field was drawn, so the button form could lose the reason with every test still passing.
+    @Test(
+        "A dimmed accessory's reason shows under the field and under its button form, as a disabled reason does",
+        arguments: FieldForm.allCases, [DynamicTypeSize.large, .accessibility2]
+    )
+    func reasonShowsUnderTheField(form: FieldForm, size: DynamicTypeSize) throws {
+        func drawn(reason: Text?) throws -> Pixels {
+            let field = Self.field([Self.microphone(reason: reason), Self.camera()], form: form)
+                .frame(width: 300)
+                .environment(\.dynamicTypeSize, size)
+            return try ComponentDirection.draw(field, in: .solid, direction: .leftToRight)
+        }
+        let dimmed = try drawn(reason: Text(verbatim: "Microphone access is off in Settings"))
+        let usable = try drawn(reason: nil)
+        #expect(dimmed.height > usable.height, "\(form), \(size): \(dimmed.height) against \(usable.height)")
+    }
+
+    @Test("A dimmed accessory's reason is written as it shows, at debug, never its words; again only once it's back")
+    func reasonWritten() {
+        let log = ComponentLog()
+        let reason = Text(verbatim: "Microphone access is off in Settings")
+        func written() -> [LogCoverageTests.Written] {
+            log.sink.entries.filter { $0.category == DisabledReasonEvents.category }.map(LogCoverageTests.Written.init)
+        }
+        let stage = Stage(Self.field([Self.microphone(reason: reason), Self.camera()]).log(log.log))
+        #expect(written() == [LogCoverageTests.Written(.debug, "shown")])
+        stage.show(Self.field([Self.microphone(reason: Text(verbatim: "Off")), Self.camera()]).log(log.log))
+        #expect(written().count == 1, "still dimmed, for other words")
+        stage.show(Self.field([Self.microphone(), Self.camera()]).log(log.log))
+        #expect(written().count == 1, "usable again")
+        stage.show(Self.field([Self.microphone(reason: reason), Self.camera()]).log(log.log))
+        #expect(written().count == 2, "dimmed again")
+        _ = Stage(Self.field([Self.camera()]).log(log.log))
+        #expect(written().count == 2, "none usable")
     }
 
     @Test("An accessory the app can use reads no reason")

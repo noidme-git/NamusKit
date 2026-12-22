@@ -243,6 +243,9 @@ extension LogCoverageTests {
         case .slotPicker: .writes(.slotPicker)
         case .installmentPlanPicker: .writes(.installmentPlanPicker)
         case .storedBalanceRow, .storedBalanceRowUnavailable: .writes(.storedBalanceRow)
+        case .variantPickerPrices: .writes(.variantPicker)
+        case .filterSheetPanes: .writes(.filterSheet)
+        case .locationPicker, .locationPickerTurnedOff: .writes(.locationPicker)
         }
     }
 

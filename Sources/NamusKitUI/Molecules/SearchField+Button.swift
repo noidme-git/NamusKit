@@ -48,16 +48,15 @@ extension SearchField {
     ///   - action: What a tap does: open the app's search.
     public init(_ prompt: Text, accessories: [Accessory] = [], action: @escaping () -> Void) {
         // The button form types nothing: the words stay empty, and a tap opens the app's search instead.
-        self.init(prompt, text: .constant(""))
-        self.accessories = accessories
+        self.init(prompt, text: .constant(""), accessories: accessories)
         opensSearch = action
     }
 }
 
 /// The search field's button form: the field's surface, with the magnifying glass and the prompt as one button that
-/// opens the app's search, and the app's accessories after it, inside the field, or under it at the accessibility
-/// text sizes. Pressed, the button dims, and under a keyboard it shows the theme's focus ring in the field's shape, as
-/// every kit control does.
+/// opens the app's search, and the app's accessories after it, inside the field, or under it at the accessibility text
+/// sizes, with the reason any is dimmed under it. Pressed, the button dims, and under a keyboard it shows the theme's
+/// focus ring in the field's shape, as every kit control does.
 struct SearchFieldButton: View {
     let prompt: Text
     let accessories: [SearchField.Accessory]
@@ -71,7 +70,7 @@ struct SearchFieldButton: View {
         let tokens = theme.components.searchField
         let isEnabled = isEnabled
         let accessibility = SearchFieldLook.buttonAccessibility(prompt: prompt)
-        VStack(alignment: .leading, spacing: theme.spacing.small) {
+        SearchFieldColumn(accessories: accessories) {
             HStack(spacing: theme.spacing.small) {
                 Button {
                     open()
@@ -89,7 +88,6 @@ struct SearchFieldButton: View {
                 SearchFieldAccessories(accessories: accessories, placement: .inside)
             }
             .fieldLayout(isFocused: false, isInvalid: false)
-            SearchFieldAccessories(accessories: accessories, placement: .under)
         }
     }
 

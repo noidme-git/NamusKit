@@ -141,6 +141,15 @@ struct SheetTemplateTests {
         ])
     }
 
+    /// The paged feed stood its pinned sheet at detents of its own beside the sheet template, which owns how the kit's
+    /// sheets stand, look and close. Read from the sources, since the Mac presents no sheet off screen.
+    @Test("No template sets a sheet's detents: the sheet template sets them")
+    func templatesSetNoDetents() throws {
+        let templates = try KitSources.files(withExtension: "swift").filter { $0.path.hasPrefix("Templates/") }
+        let standing = templates.filter { KitSources.code(of: $0.text).contains(".presentationDetents(") }
+        #expect(standing.map(\.path) == [])
+    }
+
     /// A sheet of the app's, with a title, a line of content and a bar, a phone's size.
     static func sheet(detents: [SheetDetent] = [.medium, .large]) -> some View {
         SheetTemplate("Delivery options", detents: detents) {

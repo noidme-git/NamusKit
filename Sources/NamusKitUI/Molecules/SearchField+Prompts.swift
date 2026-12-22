@@ -19,6 +19,8 @@ extension SearchField {
     ///   - prompts: What the field searches, in the order they take turns, such as the app's suggestions.
     ///   - interval: How long each prompt shows; four seconds by default, and never under one.
     ///   - isSubmitting: Whether the app is searching for what was submitted; false by default.
+    ///   - isFocused: The app's focus for the field, which puts the keyboard in it when set and says whether it's
+    ///     there; nil, the default, for the field's own.
     ///   - accessories: The app's buttons after the clear button, such as a microphone; at most two show. None by
     ///     default.
     ///   - onSubmit: What submitting the words does.
@@ -27,11 +29,18 @@ extension SearchField {
         prompts: [Text],
         interval: Duration = .seconds(4),
         isSubmitting: Bool = false,
+        isFocused: FocusState<Bool>.Binding? = nil,
         accessories: [Accessory] = [],
         onSubmit: @escaping () -> Void = {}
     ) {
-        self.init(SearchFieldLook.spokenPrompt(prompts), text: text, isSubmitting: isSubmitting, onSubmit: onSubmit)
-        self.accessories = accessories
+        self.init(
+            SearchFieldLook.spokenPrompt(prompts),
+            text: text,
+            isSubmitting: isSubmitting,
+            isFocused: isFocused,
+            accessories: accessories,
+            onSubmit: onSubmit
+        )
         rotation = SearchFieldRotation(prompts: prompts, interval: interval)
     }
 }

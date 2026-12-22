@@ -101,8 +101,8 @@ enum OffscreenDrawing {
     }
 }
 
-/// The pixels of an image in sRGB, eight bits a channel, the top row first.
-struct Pixels {
+/// The pixels of an image in sRGB, eight bits a channel, the top row first; equal where every pixel is.
+struct Pixels: Equatable {
     let width: Int
     let height: Int
     private let bytes: [UInt8]

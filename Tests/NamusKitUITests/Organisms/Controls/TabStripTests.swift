@@ -42,11 +42,11 @@ struct TabStripTests {
     func choosing() {
         let chosen = Chosen("All")
         let log = ComponentLog()
-        let events = TabStripEvents(log: log.log)
-        #expect(TabStripLook.choose(2, in: Self.tabs, selection: chosen.binding, events: events))
+        let write = TabStripEvents(log: log.log).chosen
+        #expect(TabStripLook.choose(2, in: Self.tabs, selection: chosen.binding, writeChoice: write))
         #expect(chosen.tab == "Vegetables")
-        #expect(!TabStripLook.choose(2, in: Self.tabs, selection: chosen.binding, events: events), "never cleared")
-        #expect(!TabStripLook.choose(9, in: Self.tabs, selection: chosen.binding, events: events), "no such tab")
+        #expect(!TabStripLook.choose(2, in: Self.tabs, selection: chosen.binding, writeChoice: write), "never cleared")
+        #expect(!TabStripLook.choose(9, in: Self.tabs, selection: chosen.binding, writeChoice: write), "no such tab")
         #expect(chosen.tab == "Vegetables")
         #expect(chosen.changes == 1)
         #expect(log.written == [LogCoverageTests.Written(.info, "chosen index=2")])

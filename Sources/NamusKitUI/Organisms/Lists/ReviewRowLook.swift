@@ -57,8 +57,9 @@ enum ReviewRowLook {
     }
 
     /// What a tap on the review's photo at `index` does, by the item's one rule, as a gallery's page does
-    /// (``GalleryItem/opening(canPlayVideo:)``): a video the app plays is written and asked of `onPlayVideo`; a photo,
-    /// or a video the app doesn't play, is written and shows the photos full screen from it, through `showPhotos`.
+    /// (``GalleryItem/opening(canPlayVideo:canOpenModel:)``): a video the app plays is written and asked of
+    /// `onPlayVideo`; a photo, or a video the app doesn't play, is written and shows the photos full screen from it,
+    /// through `showPhotos`. A review opens no models: one among its photos shows full screen as its picture.
     /// Each is written with the review's identifier redacted. An index past the review's photos opens nothing.
     static func open(
         _ index: Int,
@@ -68,11 +69,11 @@ enum ReviewRowLook {
         showPhotos: (Int) -> Void
     ) {
         guard review.photos.indices.contains(index) else { return }
-        switch review.photos[index].opening(canPlayVideo: onPlayVideo != nil) {
+        switch review.photos[index].opening(canPlayVideo: onPlayVideo != nil, canOpenModel: false) {
         case .playVideo:
             events.videoTapped(id: review.id, index: index)
             onPlayVideo?(index)
-        case .showFullScreen:
+        case .showFullScreen, .openModel:
             events.photoOpened(id: review.id, index: index)
             showPhotos(index)
         }
