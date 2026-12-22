@@ -28,6 +28,10 @@ The language and its kits, NamusKitLanguage, NamusKitRenderer and NamusKitRender
 
 ## Commits and pushes
 
+A commit's message says what changed and why, for someone reading the history later. Write a command as a contributor
+runs it (`swift test --filter LogCoverageTests`), and refer only to what a reader of the repository can open: a file, a
+commit, an issue or pull request, a published specification. Never a private tool, log, plan or path.
+
 Whatever reaches a public repository stays public, a file that a later commit deletes included. Before each push, git
 runs the publish guard, `Tools/publish-guard`: it reads every commit the push would publish and every file at each of
 them, text or binary, and stops the push if any names your machine: your home folder, the checkout's path or the
