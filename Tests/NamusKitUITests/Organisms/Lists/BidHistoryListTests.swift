@@ -41,6 +41,29 @@ struct BidHistoryListTests {
         #expect(places == places.sorted(), "in the order the app gives")
     }
 
+    @Test("Each bid's time is read in full, as a timestamp reads")
+    func timesRead() {
+        let calendar = Calendar(identifier: .gregorian)
+        let utc = TimeZone(identifier: "UTC") ?? .gmt
+        let locale = Locale(identifier: "en_IN")
+        let values = AppliedAccessibilityReading.values(
+            in: Self.list()
+                .environment(\.calendar, calendar)
+                .environment(\.timeZone, utc)
+                .environment(\.locale, locale)
+        )
+        for bid in Self.bids {
+            let moment = TimestampMoment(
+                date: bid.date,
+                now: Self.now,
+                calendar: calendar,
+                timeZone: utc,
+                locale: locale
+            )
+            #expect(values.contains(TimestampFormat.accessibility(.relative, at: moment)), "\(bid.id)")
+        }
+    }
+
     @Test("Each bid is one row: who bid, then how much and when, read together as a list's row reads")
     func oneElementEach() {
         let combined = ViewAccessibility(element: .combined)
@@ -105,6 +128,42 @@ struct BidHistoryListTests {
             family: .solid,
             direction: direction
         )
+    }
+
+    /// Stacked under who bid at the accessibility sizes, the amount and the time kept their trailing alignment, so the
+    /// narrower of the two sat at the far edge, in line with neither the other nor who bid.
+    @Test(
+        "Stacked at the accessibility sizes, the amount and the time start where who bid starts, in either direction",
+        arguments: ComponentDirection.directions
+    )
+    func stackedFromLeading(direction: LayoutDirection) throws {
+        let bid = BidHistoryList.Bid(
+            id: "b",
+            bidder: ComponentDirection.probe(ComponentDirection.red),
+            amount: Price(amount: 500, currencyCode: "INR"),
+            date: Self.now
+        )
+        let pixels = try ComponentDirection.draw(
+            BidHistoryList([bid], empty: Text(verbatim: "None"))
+                .frame(width: 360)
+                .environment(\.dynamicTypeSize, .accessibility3),
+            in: .solid,
+            direction: direction
+        )
+        let palette = Theme.Family.solid.theme.palette(for: .light)
+        /// The column nearest the leading edge that shows `colour`.
+        func leadingEdge(of colour: SRGBColor) throws -> Int {
+            let columns = pixels.rows(showing: colour).flatMap { pixels.columns(in: $0, drawnIn: colour) }
+            let edge = direction == .leftToRight ? columns.min() : columns.max()
+            return try #require(edge, "\(colour) draws")
+        }
+        let bidder = try leadingEdge(of: ComponentDirection.red)
+        // Two points a side for each line's first letter, against the hundred points or so the two lines differ by.
+        let room = 8
+        let amount = try leadingEdge(of: palette.primaryText)
+        let time = try leadingEdge(of: palette.secondaryText)
+        #expect(abs(amount - bidder) <= room, "the amount, under who bid: \(amount) and \(bidder)")
+        #expect(abs(time - bidder) <= room, "the time, under who bid: \(time) and \(bidder)")
     }
 
     @Test("At the largest text size it stays inside a narrow phone", arguments: ScriptRenderingTests.textSizes)

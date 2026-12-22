@@ -109,10 +109,11 @@ public struct BidHistoryList: View {
         .logsShowing(bids.count, as: BidHistoryListEvents.self)
     }
 
-    /// One bid: who placed it, then how much and when.
+    /// One bid: who placed it, then how much and when, at the trailing edge, or, stacked under who placed it at the
+    /// accessibility sizes, from the leading edge, as who placed it is.
     private func row(_ bid: Bid) -> some View {
         ListRow(bid.bidder, trailing: {
-            VStack(alignment: .trailing, spacing: theme.spacing.xxSmall) {
+            VStack(alignment: theme.stacksContent ? .leading : .trailing, spacing: theme.spacing.xxSmall) {
                 PriceText(bid.amount)
                 TimestampText(bid.date)
                     .textRole(.caption)
