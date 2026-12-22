@@ -28,13 +28,15 @@ import SwiftUI
 /// VoiceOver reads the rail first, each entry as a button by the app's words, with its place, "3 of 12", and the
 /// chosen one as selected. A person's choice moves VoiceOver into its pane: to the pane's "Loading" element while it
 /// loads, as it shows or as the app starts its load after the choice, then to the app's empty or failed line where
-/// the load ends so; on a loaded pane, whose parts are the app's, it stays on the entry chosen, and later loads of the
-/// same pane move nothing. While the pane loads, its placeholders read as one "Loading" element. At accessibility text
-/// sizes the rail gives way to a ``TabStrip``'s chips over the pane, a row that scrolls sideways, each chip a button
-/// read by the app's words and its place, the chosen one selected and kept in view; a choice there moves VoiceOver to
-/// the pane as one in the rail does. The rail sits at the leading edge, so on the right in right-to-left languages.
-/// Its spacing, surfaces and text come from the theme, and its placeholders' pictures follow its density and the text
-/// size.
+/// the load ends so; on a loaded pane, whose parts are the app's, it stays on the entry chosen. Once the choice's load
+/// ends, later loads of the same pane move nothing. A pane that shows loaded as it's chosen, as one the app kept, has
+/// had no load: nothing tells it from a pane whose app is about to start one, so its first load after the choice,
+/// however much later, still moves VoiceOver to "Loading". While the pane loads, its placeholders read as one
+/// "Loading" element. At accessibility text sizes the rail gives way to a ``TabStrip``'s chips over the pane, a row
+/// that scrolls sideways, each chip a button read by the app's words and its place, the chosen one selected and kept
+/// in view; a choice there moves VoiceOver to the pane as one in the rail does. The rail sits at the leading edge, so
+/// on the right in right-to-left languages. Its spacing, surfaces and text come from the theme, and its placeholders'
+/// pictures follow its density and the text size.
 ///
 /// It writes to the log under "ui.rail-split": at info, a person's choice, in the rail or among the chips, with its
 /// place, and Try Again; at warning, a failed pane shown, with the chosen one's place. Never an item's words or
