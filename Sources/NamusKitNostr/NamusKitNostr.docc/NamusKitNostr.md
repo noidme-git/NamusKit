@@ -59,6 +59,7 @@ checks; nothing from nostr-tools ships in the kit.
 - ``Relay``
 - ``RelayPool``
 - ``Filter``
+- ``Filter/TagName``
 - ``Subscription``
 - ``SubscriptionUpdate``
 - ``PublishOutcome``

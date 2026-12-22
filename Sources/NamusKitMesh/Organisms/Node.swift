@@ -60,13 +60,6 @@ struct Node: Sendable {
         var skippedPeers: Set<Fingerprint>
     }
 
-    struct HeldMessage: Sendable {
-        var packet: Packet
-        var payload: Data
-        var ingress: Mesh.LinkID
-        var expiry: Duration
-    }
-
     /// The most packets remembered to drop copies.
     static let seenCapacity = 8_192
     /// The most relays waiting at once; more are dropped.
@@ -97,7 +90,7 @@ struct Node: Sendable {
     var seen: SeenPackets
     var reassembly: Reassembly
     var relays: [Packet.Key: ScheduledRelay] = [:]
-    var held: [HeldMessage] = []
+    var held = HeldMessages(capacity: Node.maximumHeldMessages)
     /// For each link, how many frames that came over it failed their checks since the last report: the first was
     /// logged as a warning, the rest wait for the report the next announce brings.
     var rejectedFrames: [Mesh.LinkID: Int] = [:]

@@ -14,19 +14,72 @@ extension BluetoothRadio {
 
     func discovered(_ peripheral: CBPeripheral) {
         let id = peripheral.identifier
-        guard continuation != nil, pending[id] == nil, peripheralLinks[id] == nil else { return }
-        guard pending.count + links.count(in: .central) < maximumConnections else {
-            log.debug("Left \(redacted: id) unconnected: \(maximumConnections) connections are the most")
+        guard continuation != nil, !attempts.contains(id), peripheralLinks[id] == nil else { return }
+        guard beginAttempt(to: peripheral) else {
+            log.debug("Left \(redacted: id) unconnected: \(attempts.limit) connections are the most")
             return
         }
         log.debug("Connecting to \(redacted: id)")
-        pending[id] = peripheral
-        peripheral.delegate = delegate
         centralManager?.connect(peripheral)
     }
 
+    /// Begins an attempt to connect to `peripheral` when there's room for it, and returns whether there was.
+    private func beginAttempt(to peripheral: CBPeripheral) -> Bool {
+        let linked = links.count(in: .central)
+        guard attempts.begin(peripheral.identifier, target: peripheral, linked: linked, at: stopwatch.elapsed) else {
+            return false
+        }
+        peripheral.delegate = delegate
+        waitForAttemptDeadline()
+        return true
+    }
+
+    /// Waits for the next connection attempt's time to run out, unless that wait is under way: later attempts run out
+    /// later, and each wait sets the next.
+    private func waitForAttemptDeadline() {
+        guard attemptDeadline == nil, let deadline = attempts.nextDeadline else { return }
+        attemptDeadline = Task { [weak self, stopwatch] in
+            do {
+                try await stopwatch.sleep(until: deadline)
+            } catch {
+                return
+            }
+            await self?.attemptDeadlinePassed()
+        }
+    }
+
+    /// Gives up the attempts whose time ran out, so their connections are free, and looks for their devices again.
+    private func attemptDeadlinePassed() {
+        attemptDeadline = nil
+        let expired = attempts.removeExpired(at: stopwatch.elapsed)
+        for peripheral in expired {
+            log.warning("Gave up connecting to \(redacted: peripheral.identifier): no link within \(attempts.timeout)")
+            centralManager?.cancelPeripheralConnection(peripheral)
+        }
+        if !expired.isEmpty {
+            scanAgain()
+        }
+        waitForAttemptDeadline()
+    }
+
+    /// Ends every connection attempt, and stops waiting for their time to run out; returns their devices.
+    func endAllAttempts() -> [CBPeripheral] {
+        attemptDeadline?.cancel()
+        attemptDeadline = nil
+        return attempts.removeAll()
+    }
+
+    /// Scans again, so devices reported once are found when they come back: scanning without duplicates reports a
+    /// device once.
+    private func scanAgain() {
+        centralManager?.stopScan()
+        if continuation != nil {
+            startScanning()
+        }
+    }
+
     func connected(_ peripheral: CBPeripheral) {
-        guard pending[peripheral.identifier] != nil else {
+        guard attempts.contains(peripheral.identifier) else {
             log.debug("Cancelled a connection to \(redacted: peripheral.identifier) no longer wanted")
             centralManager?.cancelPeripheralConnection(peripheral)
             return
@@ -54,7 +107,7 @@ extension BluetoothRadio {
 
     func notificationStateChanged(of peripheral: CBPeripheral, for characteristic: CBCharacteristic) {
         let id = peripheral.identifier
-        guard characteristic.isNotifying, pending.removeValue(forKey: id) != nil else {
+        guard characteristic.isNotifying, attempts.end(id) != nil else {
             if !characteristic.isNotifying {
                 log.debug("\(redacted: id) stopped notifying: disconnecting")
                 centralManager?.cancelPeripheralConnection(peripheral)
@@ -77,13 +130,9 @@ extension BluetoothRadio {
     func disconnected(_ peripheral: CBPeripheral) {
         let id = peripheral.identifier
         log.debug("\(redacted: id) disconnected")
-        pending[id] = nil
+        attempts.end(id)
         closeLink(.central, to: id)
-        // Scanning without duplicates reports a device once; scanning again finds it when it comes back.
-        centralManager?.stopScan()
-        if continuation != nil {
-            startScanning()
-        }
+        scanAgain()
     }
 
     func servicesInvalidated(on peripheral: CBPeripheral) {
@@ -106,8 +155,14 @@ extension BluetoothRadio {
         guard let centralManager else { return }
         log.notice("Restoring \(ids.count) connection(s) the system kept while the app wasn't running")
         for peripheral in centralManager.retrievePeripherals(withIdentifiers: ids) {
-            peripheral.delegate = delegate
-            pending[peripheral.identifier] = peripheral
+            guard beginAttempt(to: peripheral) else {
+                log.debug("""
+                    Let a restored connection to \(redacted: peripheral.identifier) go: \(attempts.limit) connections \
+                    are the most
+                    """)
+                centralManager.cancelPeripheralConnection(peripheral)
+                continue
+            }
             if peripheral.state == .connected {
                 peripheral.discoverServices([serviceUUID])
             }

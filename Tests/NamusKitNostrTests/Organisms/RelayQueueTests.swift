@@ -56,6 +56,48 @@ struct RelayQueueTests {
         withExtendedLifetime(new) {}
     }
 
+    @Test func aSubscriptionMadeWhileTheSocketOpensGoesOutOnce() async throws {
+        let harness = RelayHarness()
+        await harness.relay.start()
+        let early = try await harness.relay.subscribe(to: [Filter(kinds: [.metadata])], id: "early")
+        let socket = try await harness.server.nextSocket()
+        socket.accept()
+        await harness.relay.waitUntil { $0 == .open }
+        let probe = try await harness.relay.subscribe(to: [Filter()], id: "probe")
+
+        #expect(try await socket.nextClientMessage()
+            == .request(subscriptionID: "early", filters: [Filter(kinds: [.metadata])]))
+        // Nothing comes between: the subscription made after it went out once.
+        #expect(try await socket.nextClientMessage() == .request(subscriptionID: "probe", filters: [Filter()]))
+        withExtendedLifetime((early, probe)) {}
+    }
+
+    @Test func aSubscriptionMadeAfterTheSocketsSetupRestoredWhatItHadGoesOutOnceItOpens() async throws {
+        let harness = RelayHarness(
+            credentials: [alice],
+            configuration: Relay.Configuration(
+                connection: WebSocketConnection.Configuration(pingInterval: nil),
+                challengeTimeout: .seconds(5)
+            )
+        )
+        let early = try await harness.relay.subscribe(to: [Filter(kinds: [.metadata])], id: "early")
+        await harness.relay.start()
+        let socket = try await harness.server.nextSocket()
+        socket.accept()
+        // The socket's setup has taken what it restores, and waits for a challenge that doesn't come.
+        await waitUntil { harness.clock.pendingWaits.contains(.seconds(5)) }
+        let late = try await harness.relay.subscribe(to: [Filter(kinds: [.reaction])], id: "late")
+        harness.clock.advance(by: .seconds(5))
+
+        #expect(try await socket.nextClientMessage()
+            == .request(subscriptionID: "early", filters: [Filter(kinds: [.metadata])]))
+        #expect(try await socket.nextClientMessage()
+            == .request(subscriptionID: "late", filters: [Filter(kinds: [.reaction])]))
+        let probe = try await harness.relay.subscribe(to: [Filter()], id: "probe")
+        #expect(try await socket.nextClientMessage() == .request(subscriptionID: "probe", filters: [Filter()]))
+        withExtendedLifetime((early, late, probe)) {}
+    }
+
     @Test func aSlowReaderKeepsTheNewestUpdatesUpToTheCapacity() async throws {
         var configuration = Relay.Configuration.testing
         configuration.updateQueueCapacity = 2

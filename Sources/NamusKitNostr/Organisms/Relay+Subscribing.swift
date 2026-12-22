@@ -45,7 +45,7 @@ extension Relay {
         if queuedCloses[id] != nil {
             // A CLOSE for this ID waits for the next socket, after the session restores it there: the REQ must
             // follow the CLOSE, or the relay would end the new subscription.
-            controlContinuation.yield(.request(subscriptionID: id, filters: filters))
+            enqueueControl(.request(subscriptionID: id, filters: filters))
         } else {
             sendControl(.request(subscriptionID: id, filters: filters))
         }
@@ -82,7 +82,7 @@ extension Relay {
             return
         }
         queuedCloses[id, default: 0] += 1
-        controlContinuation.yield(.close(subscriptionID: id))
+        enqueueControl(.close(subscriptionID: id))
     }
 
     /// The CLOSE for `id` is written, or failed for good.
@@ -91,17 +91,44 @@ extension Relay {
         queuedCloses[id] = count > 1 ? count - 1 : nil
     }
 
-    /// Sends a message in order with the other control messages, when a socket is open or opening. Otherwise the
-    /// next socket is set up from the session, so there's nothing to send now.
+    /// Sends a message in order with the other control messages, when a socket is open. Otherwise the next socket is
+    /// set up from the session, so there's nothing to send now: its setup restores the subscriptions and sends the
+    /// unanswered events, and once it opens, the relay sends the subscriptions made meanwhile.
     func sendControl(_ message: ClientMessage) {
         switch connection.state {
-        case .open, .connecting:
-            controlContinuation.yield(message)
-        case .closed, .waitingToRetry, .waitingForNetwork:
+        case .open:
+            enqueueControl(message)
+        case .connecting, .closed, .waitingToRetry, .waitingForNetwork:
             log.debug("""
                 Held back \(public: message.kind) while \(public: connection.state): the next socket's setup sends \
                 what's still needed
                 """)
+        }
+    }
+
+    /// Puts `message` in the control queue, the one way control messages reach the connection. A REQ counts as sent
+    /// on the current socket, so it isn't sent again when the socket opens.
+    func enqueueControl(_ message: ClientMessage) {
+        if case .request(let id, let filters) = message {
+            session.noteRequestSent(id, filters: filters)
+        }
+        controlContinuation.yield(message)
+    }
+
+    /// Follows the connection's state: once a socket opens, sends it the subscriptions made while it was set up, after
+    /// its setup took what it restores; once the connection leaves a socket, reports what failed its checks there.
+    func connectionMoved(to state: WebSocketConnection.State) {
+        guard state == .open else {
+            reportRejectedMessages()
+            return
+        }
+        // Read late, the state may have moved on: then the next socket's setup restores them.
+        guard connection.state == .open else { return }
+        let unsent = session.takeUnsentRequests()
+        guard !unsent.isEmpty else { return }
+        log.debug("Sending \(unsent.count) subscription(s) made while the socket was set up")
+        for request in unsent {
+            enqueueControl(request)
         }
     }
 

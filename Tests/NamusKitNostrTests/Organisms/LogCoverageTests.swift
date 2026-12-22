@@ -148,6 +148,26 @@ struct LogCoverageTests {
         expectNothingPersonal()
     }
 
+    @Test func aRelayLogsTheSubscriptionsItSendsASocketOnceItOpens() async throws {
+        let harness = RelayHarness(credentials: [alice], configuration: Self.challengedAtConnect(seconds: 5), log: log)
+        await harness.relay.start()
+        let socket = try await harness.server.nextSocket()
+        socket.accept()
+        await waitUntil { harness.clock.pendingWaits.contains(.seconds(5)) }
+        let late = try await harness.relay.subscribe(to: [Filter()], id: "alice-late")
+        harness.clock.advance(by: .seconds(5))
+        _ = try await socket.nextClientMessage()
+
+        expectEntry(
+            .debug,
+            "nostr.relay",
+            "Held back REQ while connecting: the next socket's setup sends what's still needed"
+        )
+        expectEntry(.debug, "nostr.relay", "Sending 1 subscription(s) made while the socket was set up")
+        expectNothingPersonal()
+        withExtendedLifetime(late) {}
+    }
+
     // MARK: Credentials
 
     @Test func aRelayLogsTheCredentialsItPresentsAndTheVerdicts() async throws {

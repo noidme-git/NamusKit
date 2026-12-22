@@ -93,4 +93,27 @@ import Testing
         deliver(captured, to: &bobNode, over: malloryLink, at: moment(elapsed))
         #expect(bobNode.takeOutputs().messages.isEmpty, "Alice's link holds less than its share: it lost no keys")
     }
+
+    @Test func junkHeldOverOneLinkCannotPushOutAMessageHeldOverAnother() throws {
+        var bobNode = makeNode(bob, seed: 2)
+        bobNode.openLink(bobLink, maximumDatagramLength: 512, at: moment())
+        let malloryLink = Mesh.LinkID.random()
+        bobNode.openLink(malloryLink, maximumDatagramLength: 512, at: moment())
+        // Alice's message overtakes her announce, and waits for it.
+        var aliceNode = makeNode(alice, seed: 1)
+        aliceNode.openLink(aliceLink, maximumDatagramLength: 512, at: moment())
+        let announce = drain(&aliceNode, aliceLink)
+        try aliceNode.send(Data("hi".utf8), to: nil, at: moment())
+        deliver(drain(&aliceNode, aliceLink), to: &bobNode, over: bobLink, at: moment())
+        // Mallory sends more messages under a peer ID nobody announced than Bob holds in all.
+        var mallory = ScriptedSender()
+        for _ in 0 ... Node.maximumHeldMessages {
+            let junk = try mallory.broadcast(Data("x".utf8), timestamp: moment().timestamp)
+            bobNode.receive(junk, over: malloryLink, at: moment())
+        }
+        #expect(bobNode.heldMessageCount == Node.maximumHeldMessages)
+
+        deliver(announce, to: &bobNode, over: bobLink, at: moment())
+        #expect(bobNode.takeOutputs().messages.map(\.payload) == [Data("hi".utf8)])
+    }
 }
