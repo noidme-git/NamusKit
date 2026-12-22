@@ -1,7 +1,8 @@
 # Contributing to NamusKit
 
 Thank you for helping. Read [docs/KITS.md](docs/KITS.md) first: it maps the kits and their layers, and sets the rules
-every kit follows, from naming and the five folder levels to logging and tests.
+every kit follows, from naming and the five folder levels to logging and tests. To report a vulnerability, follow
+[SECURITY.md](SECURITY.md) instead of opening an issue.
 
 ## Build and test
 
