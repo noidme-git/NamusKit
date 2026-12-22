@@ -3,9 +3,16 @@ import NamusKitCore
 import Testing
 @testable import NamusKitNotifications
 
-@Suite("Notifications removed while they are on their way")
+@Suite("Notifications removed while they are on their way", .timeLimit(.minutes(1)))
 struct NotifierInFlightTests {
     let date = TestDate()
+    /// Where the notifiers write, which tells a test when a notification waits for an earlier one.
+    let sink = InMemoryLogSink()
+
+    /// The notifiers' log: every level, so the debug entry for a notification that waits is written.
+    var log: Log {
+        Log(category: "test", sink: sink, minimumLevel: .debug)
+    }
 
     func makeScheduler() -> InMemoryNotificationScheduler {
         InMemoryNotificationScheduler(authorization: .authorized, now: date.clock)
@@ -42,12 +49,12 @@ struct NotifierInFlightTests {
 
     @Test func aNotificationScheduledAgainAfterItWasRemovedStays() async throws {
         let scheduler = TestScheduler(isHolding: true)
-        let notifier = Notifier(scheduler: scheduler)
+        let notifier = Notifier(scheduler: scheduler, log: log)
         let removed = Task { try await notifier.schedule(.message("Before"), id: "m1") }
         await scheduler.waitForHeldAdditions(1)
         await notifier.removeAll()
         let again = Task { try await notifier.schedule(.message("After"), id: "m1") }
-        await notifier.waitForQueuedAdditions(1)
+        #expect(await sink.waitForQueuedAdditions(1))
 
         scheduler.letAdditionsThrough()
         _ = try await removed.value
@@ -58,11 +65,11 @@ struct NotifierInFlightTests {
 
     @Test func notificationsWithOneIdentifierLandInTheOrderTheyWereScheduled() async throws {
         let scheduler = TestScheduler(isHolding: true)
-        let notifier = Notifier(scheduler: scheduler)
+        let notifier = Notifier(scheduler: scheduler, log: log)
         let first = Task { try await notifier.schedule(.message("One"), id: "x") }
         await scheduler.waitForHeldAdditions(1)
         let second = Task { try await notifier.schedule(.message("Two"), id: "x") }
-        await notifier.waitForQueuedAdditions(1)
+        #expect(await sink.waitForQueuedAdditions(1))
 
         scheduler.letAdditionsThrough()
         _ = try await first.value
@@ -74,11 +81,11 @@ struct NotifierInFlightTests {
     /// Two notifications with one identifier on their way when it's removed: neither appears, whichever lands first.
     @Test func removingAnIdentifierTakesDownEveryAdditionOfItOnItsWay() async throws {
         let scheduler = TestScheduler(isHolding: true)
-        let notifier = Notifier(scheduler: scheduler)
+        let notifier = Notifier(scheduler: scheduler, log: log)
         let first = Task { try await notifier.schedule(.message("One"), id: "x") }
         await scheduler.waitForHeldAdditions(1)
         let second = Task { try await notifier.schedule(.message("Two"), id: "x") }
-        await notifier.waitForQueuedAdditions(1)
+        #expect(await sink.waitForQueuedAdditions(1))
 
         await notifier.remove(["x"])
         scheduler.letAdditionsThrough()

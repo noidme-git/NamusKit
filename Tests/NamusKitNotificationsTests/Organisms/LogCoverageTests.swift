@@ -117,7 +117,7 @@ struct LogCoverageTests {
         let first = Task { try await notifier.schedule(.message("One"), id: "message-1") }
         await scheduler.waitForHeldAdditions(1)
         let second = Task { try await notifier.schedule(.message("Two"), id: "message-1") }
-        await notifier.waitForQueuedAdditions(1)
+        #expect(await sink.waitForQueuedAdditions(1))
         await notifier.remove(["message-1"])
         scheduler.letAdditionsThrough()
         _ = try await first.value

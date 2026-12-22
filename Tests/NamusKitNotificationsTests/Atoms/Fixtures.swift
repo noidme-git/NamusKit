@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitCoreTesting
 import Synchronization
 @testable import NamusKitNotifications
 
@@ -107,20 +108,23 @@ final class EventRecorder: Sendable {
     }
 }
 
+extension InMemoryLogSink {
+    /// Waits until a notifier writing here has logged `count` notifications waiting for an earlier one with their
+    /// identifier to reach the system: true once it has, false if the test is cancelled first, as at its time limit.
+    func waitForQueuedAdditions(_ count: Int) async -> Bool {
+        await eventually { entries.filter { $0.message.hasPrefix("Waiting for an earlier") }.count >= count }
+    }
+}
+
 /// An in-memory scheduler a test can hold additions at, until it lets them through, and that counts the times the
 /// categories are set.
 final class TestScheduler: NotificationScheduler {
     let inner: InMemoryNotificationScheduler
 
-    private struct Watcher {
-        let count: Int
-        let continuation: CheckedContinuation<Void, Never>
-    }
-
     private struct State {
         var isHolding: Bool
         var held: [CheckedContinuation<Void, Never>] = []
-        var watchers: [Watcher] = []
+        var heldWaiters = CountWaiters()
         var categoryUpdates = 0
     }
 
@@ -149,33 +153,28 @@ final class TestScheduler: NotificationScheduler {
         }
     }
 
-    /// Returns once at least `count` additions are held.
+    /// Returns once at least `count` additions are held, or early if the waiting task is cancelled.
     func waitForHeldAdditions(_ count: Int) async {
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            let isReady = state.withLock { state in
-                guard state.held.count < count else { return true }
-                state.watchers.append(Watcher(count: count, continuation: continuation))
-                return false
+        let id = state.withLock { $0.heldWaiters.makeID() }
+        await CountWaiters.wait { continuation in
+            state.withLock { state in
+                guard !Task.isCancelled, state.held.count < count else { return false }
+                state.heldWaiters.add(continuation, id: id, count: count)
+                return true
             }
-            if isReady {
-                continuation.resume()
-            }
+        } dequeue: {
+            self.state.withLock { $0.heldWaiters.remove(id) }
         }
     }
 
     private func waitUntilLetThrough() async {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            let (passes, ready) = state.withLock { state -> (Bool, [Watcher]) in
+            let (passes, ready) = state.withLock { state -> (Bool, [CheckedContinuation<Void, Never>]) in
                 guard state.isHolding else { return (true, []) }
                 state.held.append(continuation)
-                let held = state.held.count
-                let ready = state.watchers.filter { $0.count <= held }
-                state.watchers.removeAll { $0.count <= held }
-                return (false, ready)
+                return (false, state.heldWaiters.takeReady(reaching: state.held.count))
             }
-            for watcher in ready {
-                watcher.continuation.resume()
-            }
+            ready.forEach { $0.resume() }
             if passes {
                 continuation.resume()
             }
