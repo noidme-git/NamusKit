@@ -28,9 +28,14 @@ const (
 // The module path the fixture trees under testdata/levels import their own packages by.
 const fixtureModule = "example.com/fixture"
 
+// levelNames lists the levels a package may declare, lowest first. The README gives the same list.
+func levelNames() []string {
+	return []string{"atom", "molecule", "organism", "template"}
+}
+
 // levelRank orders the levels a package may declare, lowest first; zero for a word that names none.
 func levelRank(level string) int {
-	return slices.Index([]string{"atom", "molecule", "organism", "template"}, level) + 1
+	return slices.Index(levelNames(), level) + 1
 }
 
 // doesIO reports whether a standard library package does I/O: files, processes, the network or a log. The value
