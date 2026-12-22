@@ -60,17 +60,18 @@ It takes three steps, all with Xcode's own tools and no package plugin:
 2. The gallery: NamusKitUI's `WebsiteGalleryTests` draws every sample the kit's render tests draw, from the same list,
    into `gallery/` as PNG images with a manifest. The test writes only when `NAMUSKIT_GALLERY_OUTPUT` names a folder;
    in a plain `swift test` it checks the listing and skips the drawing.
-3. The pages: `Tools/docs/pages.py` writes `index.html` from `docs/KITS.md` and the README's first paragraph, and
-   `gallery/index.html` from the manifest. Both are plain HTML and CSS, with no scripts and nothing loaded from
-   elsewhere.
+3. The pages: `Tools/docs/pages.py` writes `index.html` from `docs/KITS.md` and the README's first paragraph, naming
+   the commit the site is built from, and `gallery/index.html` from the manifest. Both are plain HTML and CSS, with no
+   scripts and nothing loaded from elsewhere.
 
-`Tools/docs/build-site.sh --help` lists its options: `--derived-data` and `--scratch-path` for the build folders,
-taken from where you run it, `--hosting-base-path` for a site served from somewhere other than `/NamusKit/`, and
+`Tools/docs/build-site.sh --help` lists its options: `--derived-data` and `--scratch-path` for the build folders, taken
+from where you run it, `--hosting-base-path` for a site served from somewhere other than `/NamusKit/`, and
 `--no-gallery`. It refuses to empty a folder it didn't build. Before building it runs the site scripts' own tests
 (`python3 -I -m unittest discover -s Tools/docs -p 'test_*.py'`), and it stops if a kit's documentation is built but
-`docs/KITS.md` doesn't list it, or if `Tools/docs/guard.py` finds that the site names the machine it was built on (a
-path, its long names, or the checkout folder's name in a kit's identifier) or has an email address at a domain not
-kept for examples (`example.com`, `.example`, `.invalid`, `.test`). Clone into a folder of any name.
+`docs/KITS.md` doesn't list it, if the README's list of kits and `docs/KITS.md` name different kits, or if
+`Tools/docs/guard.py` finds that the site names the machine it was built on (a path, its long names, or the checkout
+folder's name in a kit's identifier) or has an email address at a domain not kept for examples (`example.com`,
+`.example`, `.invalid`, `.test`). Clone into a folder of any name.
 
 To look at the site before it's published, serve the folder under the path it's built for:
 

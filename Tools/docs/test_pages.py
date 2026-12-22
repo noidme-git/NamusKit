@@ -27,6 +27,24 @@ Text after the table.
 ## Rules
 """
 
+README = """# Kit
+
+A lede.
+
+## The kits
+
+The map is in docs/KITS.md.
+
+Kits ready on `main`:
+
+- **NamusKitCore** (Base): logging.
+- **NamusKitWire** (Base): encoding.
+
+## Contributing
+
+- **Website:** not a kit.
+"""
+
 
 class TableRowsTests(unittest.TestCase):
     def test_reads_the_body_rows_of_the_first_table_under_the_heading(self):
@@ -69,15 +87,49 @@ class UnlistedTests(unittest.TestCase):
             root, site = Path(folder) / "root", Path(folder) / "site"
             (root / "docs").mkdir(parents=True)
             (root / "docs/KITS.md").write_text(KITS, encoding="utf-8")
-            (root / "README.md").write_text("# Kit\n\nA lede.\n", encoding="utf-8")
+            (root / "README.md").write_text(README, encoding="utf-8")
             (site / "namuskitextra/documentation/namuskitextra").mkdir(parents=True)
             with self.assertRaises(SystemExit) as stopped:
-                pages.landing(root, site, "https://example.com/repo")
+                pages.landing(root, site, "https://example.com/repo", "abc1234")
             self.assertIn("namuskitextra", str(stopped.exception.code))
             (site / "namuskitextra/documentation/namuskitextra").rmdir()
             (site / "namuskitcore/documentation/namuskitcore").mkdir(parents=True)
-            pages.landing(root, site, "https://example.com/repo")
+            pages.landing(root, site, "https://example.com/repo", "abc1234")
             self.assertIn('href="namuskitcore/documentation/namuskitcore/"', (site / "index.html").read_text())
+
+
+class ReadmeTests(unittest.TestCase):
+    """The README lists every kit the map does, and no other: a kit it leaves out, as NamusKitCallsRTC was for two
+    weeks, is one people reading the repository never hear of."""
+
+    def landing(self, readme: str) -> Path:
+        """The site's folder, after the landing page is written for the map and `readme`."""
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        root, site = Path(self.folder.name) / "root", Path(self.folder.name) / "site"
+        (root / "docs").mkdir(parents=True)
+        (root / "docs/KITS.md").write_text(KITS, encoding="utf-8")
+        (root / "README.md").write_text(readme, encoding="utf-8")
+        site.mkdir()
+        pages.landing(root, site, "https://example.com/repo", "abc1234")
+        return site
+
+    def test_reads_the_kits_the_readme_lists_under_its_heading(self):
+        self.assertEqual(pages.readme_kits(README), ["NamusKitCore", "NamusKitWire"])
+
+    def test_the_landing_page_stops_on_a_kit_the_readme_leaves_out(self):
+        with self.assertRaises(SystemExit) as stopped:
+            self.landing(README.replace("- **NamusKitWire** (Base): encoding.\n", ""))
+        self.assertIn("NamusKitWire", str(stopped.exception.code))
+
+    def test_the_landing_page_stops_on_a_kit_the_map_does_not_list(self):
+        with self.assertRaises(SystemExit) as stopped:
+            self.landing(README.replace("- **NamusKitWire**", "- **NamusKitExtra** (Base): more.\n- **NamusKitWire**"))
+        self.assertIn("NamusKitExtra", str(stopped.exception.code))
+
+    def test_the_landing_page_names_the_commit_it_documents(self):
+        page = (self.landing(README) / "index.html").read_text(encoding="utf-8")
+        self.assertIn('<a href="https://example.com/repo/tree/abc1234">abc1234</a>', page)
 
 
 if __name__ == "__main__":

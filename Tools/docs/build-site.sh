@@ -4,7 +4,7 @@
 #     <output>/<kit>/documentation/<kit>/, built with Xcode's own tools (no package plugin);
 #   - the component gallery: every public NamusKitUI component in every built-in theme, light and dark, drawn by
 #     the kit's own tests (WebsiteGalleryTests), at <output>/gallery/;
-#   - a landing page, <output>/index.html, listing every kit by layer from docs/KITS.md.
+#   - a landing page, <output>/index.html, listing every kit by layer from docs/KITS.md and naming the commit.
 #
 # Usage: Tools/docs/build-site.sh [options] [output]
 #   output                     the website's folder (default: build/site, which git ignores)
@@ -43,6 +43,8 @@ absolute() { mkdir -p "$1" && (cd "$1" && pwd); }
 output=$(absolute "$output")
 derived=$(absolute "$derived")
 [ -n "$scratch" ] && scratch=$(absolute "$scratch")
+# The commit the site documents, which its landing page names.
+commit=$(git -C "$root" rev-parse --short HEAD)
 
 # The site's own scripts are checked first, so a broken page or guard stops the build before it starts.
 python3 -I -B -m unittest discover --quiet -s "$root/Tools/docs" -p 'test_*.py'
@@ -100,7 +102,7 @@ if [ "$gallery" = 1 ]; then
 fi
 
 echo "==> Writing the landing page"
-python3 -I -B "$root/Tools/docs/pages.py" --root "$root" --site "$output" --repo "$repo"
+python3 -I -B "$root/Tools/docs/pages.py" --root "$root" --site "$output" --repo "$repo" --commit "$commit"
 
 # The site is public: it must say nothing about the machine that built it, and publish no one's email address.
 python3 -I -B "$root/Tools/docs/guard.py" --site "$output" --checkout "$root" --package NamusKit --home "$HOME" \
