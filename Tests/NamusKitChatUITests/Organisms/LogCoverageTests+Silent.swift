@@ -87,7 +87,6 @@ enum LogCoverage {
 
     /// The types of other kits this kit extends, and why their extensions don't log.
     static let silentExtensions: [String: String] = [
-        "DeliveryStatus": "A pure adapter from a message's delivery state to its marks.",
         "ContentKind": "A pure adapter from an attachment's content type or media description to its kind.",
         "ReactionSummary": "A pure adapter that tallies a message's reactions.",
         "QuoteSummary": "A pure adapter from a message to its quote.",

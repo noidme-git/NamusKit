@@ -1,28 +1,27 @@
 import Foundation
 import Testing
 
-/// ChatUI runs on the app's own identifiers, so no file of it imports a domain kit: Messaging, Identity, Contacts or
-/// Groups. The two adapters NamusKitChatsUI still reads are the only exceptions, until they leave ChatUI.
+/// ChatUI runs on the app's own identifiers, so neither the kit nor its tests import a kit that brings a backend:
+/// Messaging, Identity, Contacts or Groups. An app puts its own behind `ConversationService`; the adapters for
+/// NamusKitMessaging live in a wiring kit of their own. NamusKitCore's `KitImportsTests` holds the Package lines to
+/// these imports, so neither line lists one either.
 struct SeamImportTests {
-    /// The files that may import a domain kit: NamusKitMessaging's adapters, which NamusKitChatsUI reads.
-    static let adapters: Set<String> = [
-        "Atoms/ContentKind+Messaging.swift",
-        "Atoms/DeliveryStatus+Messaging.swift"
-    ]
-
-    @Test("Only the adapter files import a domain kit")
-    func onlyAdapterFilesImportDomainKits() throws {
-        let folder = PublicTypes.root.appending(path: "Sources").appending(path: "NamusKitChatUI")
-        let domainImport = /^import (?:NamusKitMessaging|NamusKitIdentity|NamusKitContacts|NamusKitGroups)$/
+    @Test("No file of the kit or its tests imports a kit that brings a backend", arguments: [
+        ("Sources", "NamusKitChatUI"),
+        ("Tests", "NamusKitChatUITests")
+    ])
+    func noFileImportsABackendKit(folder: String, target: String) throws {
+        let root = PublicTypes.root.appending(path: folder).appending(path: target)
+        let backendImport = /^import (?:NamusKitMessaging|NamusKitIdentity|NamusKitContacts|NamusKitGroups)$/
             .anchorsMatchLineEndings()
-        var importers: Set<String> = []
-        for path in try FileManager.default.subpathsOfDirectory(atPath: folder.path(percentEncoded: false))
+        var importers: [String] = []
+        for path in try FileManager.default.subpathsOfDirectory(atPath: root.path(percentEncoded: false))
         where path.hasSuffix(".swift") {
-            let text = try String(contentsOf: folder.appending(path: path), encoding: .utf8)
-            if text.firstMatch(of: domainImport) != nil {
-                importers.insert(path)
+            let text = try String(contentsOf: root.appending(path: path), encoding: .utf8)
+            if text.firstMatch(of: backendImport) != nil {
+                importers.append(path)
             }
         }
-        #expect(importers == Self.adapters)
+        #expect(importers.sorted() == [])
     }
 }
