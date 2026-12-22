@@ -99,7 +99,7 @@ extension LogCoverageTests {
         FormFieldLook.choose(
             appText,
             selection: HeldValue<String?>(nil).binding,
-            options: [FormField.Option(id: appText, title: Text(verbatim: appText))],
+            options: [FilterFacet.Option(id: appText, title: Text(verbatim: appText))],
             events: FormFieldEvents(log: log)
         )
         return [

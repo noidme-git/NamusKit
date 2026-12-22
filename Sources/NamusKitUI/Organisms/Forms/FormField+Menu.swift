@@ -2,30 +2,12 @@ import NamusKitCore
 import SwiftUI
 
 extension FormField {
-    /// One option a form field's menu offers, such as a reason to send an order back.
-    public struct Option: Sendable, Identifiable {
-        /// What identifies the option in the selection. The log never writes it.
-        public var id: String
-        /// The option's words, in the app's words: what the menu lists and the field shows once it's chosen.
-        public var title: Text
-
-        /// Creates an option.
-        ///
-        /// - Parameters:
-        ///   - id: What identifies the option in the selection.
-        ///   - title: The option's words, in the app's words.
-        public init(id: String, title: Text) {
-            self.id = id
-            self.title = title
-        }
-    }
-
     /// Creates a form field that chooses one of `options` from a menu, labelled by a localized string from the app's
     /// main bundle, as `FormField("Reason", selection: $reason, options: reasons, placeholder: "Select a reason")`.
     public init(
         _ labelKey: LocalizedStringKey,
         selection: Binding<String?>,
-        options: [Option],
+        options: [FilterFacet.Option],
         placeholder: LocalizedStringKey,
         help: Text? = nil,
         error: ValidationMessage? = nil,
@@ -45,7 +27,9 @@ extension FormField {
     /// Creates a form field that chooses one of `options` from a menu, labelled by a `Text` you have formatted.
     ///
     /// In place of the input, a button the shape of a field shows the chosen option's words, or, until one is chosen,
-    /// the placeholder in the secondary role, and opens the system's menu of the options, the chosen one checked. The
+    /// the placeholder in the secondary role, and opens the system's menu of the options, the chosen one checked and
+    /// a disabled one drawn disabled, which can't be chosen; one the app disables once chosen still shows. The menu
+    /// shows each option's title, and honours its `isEnabled`; it shows no count, mark, group or search terms. The
     /// label, the required mark, the help and the error sit around it as they do around typed input. VoiceOver reads
     /// the label, "required" where it is, then the choice or the placeholder, and the error after it; Voice Control
     /// answers to the label. It writes each option a person chooses to the log, at info, by its place from 0, under
@@ -55,7 +39,7 @@ extension FormField {
     /// - Parameters:
     ///   - label: What the field chooses, such as "Reason", above it.
     ///   - selection: The identifier of the chosen option; nil until one is chosen.
-    ///   - options: The options, as the menu lists them.
+    ///   - options: The options, as the menu lists them: each option's title, and its `isEnabled`.
     ///   - placeholder: What the field shows until an option is chosen, such as "Select a reason".
     ///   - help: How to choose, under the field while there's no error; none by default.
     ///   - error: Why the choice can't be used, such as none chosen, under the field and as its hint; nil while it's
@@ -64,7 +48,7 @@ extension FormField {
     public init(
         _ label: Text,
         selection: Binding<String?>,
-        options: [Option],
+        options: [FilterFacet.Option],
         placeholder: Text,
         help: Text? = nil,
         error: ValidationMessage? = nil,
@@ -90,7 +74,7 @@ struct FormFieldMenu {
     /// The identifier of the chosen option; nil until one is chosen.
     let selection: Binding<String?>
     /// The options, as the menu lists them.
-    let options: [FormField.Option]
+    let options: [FilterFacet.Option]
     /// What the field shows until an option is chosen.
     let placeholder: Text
 }
@@ -114,6 +98,7 @@ struct FormFieldMenuButton: View {
                 ForEach(menu.options) { option in
                     option.title
                         .tag(Optional(option.id))
+                        .disabled(!option.isEnabled)
                 }
             } label: {
                 label
@@ -187,7 +172,7 @@ extension FormFieldLook {
 
     /// The words of the option of `options` with the identifier `id`; nil while none is chosen, or the menu no
     /// longer holds the one chosen.
-    static func chosen(_ id: String?, in options: [FormField.Option]) -> Text? {
+    static func chosen(_ id: String?, in options: [FilterFacet.Option]) -> Text? {
         id.flatMap { id in options.first { $0.id == id }?.title }
     }
 
@@ -227,18 +212,23 @@ extension FormFieldLook {
         )
     }
 
-    /// What choosing the option `id` does: sets `selection`, and writes the option's place in `options` to `events`
-    /// where it differs from the one chosen.
+    /// What choosing the option `id` does, by the kit's one rule for options (``OptionSelection``): sets `selection`
+    /// to an option that can be chosen now, writing its place in `options` to `events`; refuses a disabled one, and
+    /// changes nothing for the one already chosen; clears `selection` for nil.
     @MainActor
     static func choose(
         _ id: String?,
         selection: Binding<String?>,
-        options: [FormField.Option],
+        options: [FilterFacet.Option],
         events: FormFieldEvents
     ) {
-        if id != selection.wrappedValue, let index = options.firstIndex(where: { $0.id == id }) {
-            events.chosen(index: index)
+        guard let id else {
+            selection.wrappedValue = nil
+            return
         }
-        selection.wrappedValue = id
+        guard OptionSelection.single(selection).set(id, isOn: true, options: options) == .changed,
+              let index = options.firstIndex(where: { $0.id == id })
+        else { return }
+        events.chosen(index: index)
     }
 }

@@ -31,7 +31,7 @@ extension ScriptRenderingOrganismTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func formFieldMenu(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        let options = [FormField.Option(id: "chosen", title: Text(verbatim: sample.title))]
+        let options = [FilterFacet.Option(id: "chosen", title: Text(verbatim: sample.title))]
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { label in
             FormField(label, selection: .constant(nil), options: options, placeholder: Text(verbatim: sample.label))
         }
