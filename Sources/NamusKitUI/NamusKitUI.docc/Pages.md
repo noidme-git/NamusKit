@@ -189,6 +189,8 @@ and the calls list calls back and opens the same info. They hold to how people e
 
 - A conversation opens where the person stopped reading, under a line that counts what's new, and its items show
   whether they're sending, sent, delivered or read, failed with a way to try again, edited or forwarded.
+- What's done in a conversation stays: its row shows the last item and any draft, a search finds what was sent, and
+  it opens again as the person left it.
 - Every content kind the kit draws appears: text and links, photos and albums, a video, a voice message, a file, a
   place, a contact, a poll, and a photo that can be seen once.
 - Deleting messages or chats and blocking a person ask first; unblocking doesn't, since it takes nothing away.

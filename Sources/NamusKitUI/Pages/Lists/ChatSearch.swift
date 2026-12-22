@@ -53,12 +53,14 @@ enum ChatSearchSection: Hashable, Sendable {
 /// A message a search found, with the chat it's in.
 struct ChatSearchMessage: Equatable, Identifiable {
     /// The chat the message is in.
-    let chat: SampleChat
+    let chat: ListedChat
     /// The message.
     let message: SampleMessage
 
-    var id: String {
-        message.id
+    /// The message's identity among everything found: its chat's and its own, since what two chats sent can share an
+    /// identifier.
+    var id: [String] {
+        [chat.id, message.id]
     }
 }
 
@@ -66,13 +68,14 @@ struct ChatSearchMessage: Equatable, Identifiable {
 /// words do, newest first.
 struct ChatSearchResults: Equatable {
     /// The chats found.
-    let chats: [SampleChat]
+    let chats: [ListedChat]
     /// The messages found, newest first.
     let messages: [ChatSearchMessage]
 }
 
-/// The messenger's search as the page keeps it: what's typed, the scope, the recent searches, and whether the sample
-/// is still searching. A value the page keeps, so its rules are checked without drawing it.
+/// The messenger's search as the page keeps it: what's typed, the scope, the recent searches, whether the sample is
+/// still searching, and the chats it looks through, each as its page last left it. A value the page keeps, so its
+/// rules are checked without drawing it; an opened chat's page changes it through ``subscript(conversation:)``.
 struct ChatSearch: Equatable {
     /// The most a section shows under All, before its See All.
     static let previewCount = 3
@@ -95,12 +98,12 @@ struct ChatSearch: Equatable {
     private(set) var recents = ["trail map", "itinerary", "Anita"]
     /// Whether the sample is still searching for what's typed.
     private var isSearching = false
-    /// The chats searched, as they are when the page shows.
-    private let chats: [SampleChat]
+    /// The chats searched, each as its page last left it.
+    private var chats: [ListedChat]
 
     /// The search in `state`, through the chats as they are at `now`.
     init(_ state: SearchState, now: Date) {
-        chats = SampleChats.chats(at: now)
+        chats = SampleChats.chats(at: now).map(ListedChat.init)
         query = ""
         switch state {
         case .recent:
@@ -124,14 +127,14 @@ struct ChatSearch: Equatable {
         let search = SearchQuery(query, locale: locale)
         guard search.isSearching else { return ChatSearchResults(chats: [], messages: []) }
         let messages = chats.flatMap { chat in
-            chat.messages.compactMap { message in
+            chat.thread.messages.compactMap { message in
                 message.content.excerpt.flatMap { words in
                     search.finds([words]) ? ChatSearchMessage(chat: chat, message: message) : nil
                 }
             }
         }
         return ChatSearchResults(
-            chats: chats.filter { search.finds([$0.subject.title]) },
+            chats: chats.filter { search.finds([$0.thread.subject.title]) },
             messages: messages.sorted { $0.message.date > $1.message.date }
         )
     }
@@ -164,6 +167,25 @@ struct ChatSearch: Equatable {
     /// Shows every hit of `section`, in its own scope.
     mutating func seeAll(_ section: ChatSearchSection) {
         scope = section.scope
+    }
+
+    /// Opens the chat `id`, as a result does, where the person stopped reading, with everything else as they left it,
+    /// and reads it, keeping the search among the recent ones; false where the search holds no such chat.
+    mutating func open(_ id: String) -> Bool {
+        guard let index = chats.firstIndex(where: { $0.id == id }) else { return false }
+        remember()
+        chats[index].open()
+        return true
+    }
+
+    /// The chat `id` as its page changes it, through a binding, so the next search and its next opening show what
+    /// was done in it; nil where the search holds no such chat.
+    subscript(conversation id: String) -> ChatThread? {
+        get { chats.first { $0.id == id }?.thread }
+        set {
+            guard let newValue, let index = chats.firstIndex(where: { $0.id == id }) else { return }
+            chats[index].thread = newValue
+        }
     }
 
     /// Keeps what's typed, trimmed, first among the recent searches, as people open one of its results: once,

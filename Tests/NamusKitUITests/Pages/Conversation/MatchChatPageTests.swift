@@ -88,12 +88,13 @@ struct MatchChatPageTests {
         #expect(chat.schedule.entries(from: now, mode: .normal) == [now, expiry])
         #expect(chat.schedule.entries(from: expiry, mode: .normal) == [expiry])
         let page = MatchChatPage(state: .expiring, now: now)
-        #expect(PageChecks.stored(MomentsSchedule.self, in: page.body) == [chat.schedule])
+        let screen = try #require(PageChecks.stored(MatchChatScreen.self, in: page.body).first)
+        #expect(PageChecks.stored(MomentsSchedule.self, in: screen.body) == [chat.schedule])
         #expect(MatchChat(.replied, now: now).schedule.moments.isEmpty, "a conversation never expires")
     }
 
     @Test("The match's own row compares by what it shows alone: typing leaves it as it is, playing the prompt doesn't")
-    func introRow() {
+    func introRow() throws {
         var chat = MatchChat(.newMatch, now: now)
         func row() -> MatchIntro {
             MatchIntro(entry: chat.intro, perform: { _ in }, comment: {})
@@ -105,7 +106,8 @@ struct MatchChatPageTests {
         chat.thread.perform(.play(chat.promptID), at: now)
         #expect(row() != before, "the prompt playing draws it again")
         let page = MatchChatPage(state: .newMatch, now: now)
-        #expect(PageChecks.stored(EquatableView<MatchIntro>.self, in: page.body).count == 1)
+        let screen = try #require(PageChecks.stored(MatchChatScreen.self, in: page.body).first)
+        #expect(PageChecks.stored(EquatableView<MatchIntro>.self, in: screen.body).count == 1)
     }
 
     @Test("Once either has written the match no longer expires and the icebreakers go; the first item comments")
@@ -134,8 +136,8 @@ struct MatchChatPageTests {
     func openedFromList() throws {
         var list = MatchList(.newMatches, now: now)
         let opened = list.open("u103")
-        let match = try #require(opened)
-        let chat = MatchChat(match: match)
+        #expect(opened)
+        let chat = try #require(list[chat: "u103"])
         #expect(chat.thread.subject.id == "u103")
         #expect(chat.thread.subject.title == SamplePeople.person("u103").name)
         #expect(chat.suggestions(at: list.now) == MatchChat.icebreakers)

@@ -26,9 +26,9 @@ enum ConversationState: PageState {
 
 /// One conversation as its page keeps it: who it's with, its items oldest first, what the person is writing and what
 /// the composer is doing, the items ticked, each voice message's player, and the call the person started from it. A
-/// value the page keeps; every send, reply, edit, reaction, vote, recording, deletion and opening goes through
-/// ``perform(_:at:)``, a call starts through ``startCall(hasVideo:)``, and what the timeline shows is worked out from
-/// it.
+/// value its page keeps, or the list it opens from, through the page's binding; every send, reply, edit, reaction,
+/// vote, recording, deletion and opening goes through ``perform(_:at:)``, a call starts through
+/// ``startCall(hasVideo:)``, and what the timeline shows is worked out from it.
 struct ChatThread: Equatable {
     /// How far apart two items from one author may be and still run together.
     static let runGap: TimeInterval = 10 * 60
@@ -49,8 +49,9 @@ struct ChatThread: Equatable {
     private(set) var isSelecting = false
     /// Whether Delete is asking before it deletes the items ticked.
     private(set) var isAskingToDelete = false
-    /// The first item the person hadn't read as they opened it; nil where they'd read everything.
-    let firstUnread: String?
+    /// The first item the person hadn't read as they last opened it, where the line that counts what they hadn't
+    /// sits; nil where they'd read everything.
+    private(set) var firstUnread: String?
     /// Who's writing now; nil while nobody is.
     let typing: String?
     /// Whether only the group's admins may write.
@@ -72,7 +73,7 @@ struct ChatThread: Equatable {
     private(set) var loadPhase = ContentPhase.loaded
     private var sentCount = 0
 
-    /// The conversation `chat`, as the inbox opens it.
+    /// The conversation `chat`, opened at its first unread item.
     init(_ chat: SampleChat) {
         subject = chat.subject
         messages = chat.messages
@@ -126,6 +127,12 @@ struct ChatThread: Equatable {
         chat.firstUnread = nil
         chat.typing = state == .typing ? SampleChats.featured.id : nil
         return chat
+    }
+
+    /// Opens the conversation again, as a list does each time the person opens it: the unread line goes over
+    /// `firstUnread`, the first item they haven't read since, and nil opens it at the newest; the rest stays as left.
+    mutating func reopen(unreadFrom firstUnread: String?) {
+        self.firstUnread = firstUnread
     }
 
     /// Whether a call the person started from the conversation is still theirs to see through: going on, or over and

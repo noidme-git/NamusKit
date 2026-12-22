@@ -6,15 +6,17 @@ import Testing
 /// Editing the inbox: Edit offered only while there are rows to tick, a tap on a row ticking it and opening nothing,
 /// opening refused, and Archive and Delete acting on what's ticked.
 extension InboxPageTests {
-    @Test("While editing, opening a chat is refused: it hands nothing over and leaves the chat unread")
+    @Test("While editing, opening a chat is refused: it opens nothing and leaves the chat unread")
     func openingWhileEditing() throws {
         var inbox = ChatInbox(.editing, now: now)
         #expect(!inbox.canOpen)
-        #expect(inbox.open("c101") == nil)
+        let openedWhileEditing = inbox.open("c101")
+        #expect(!openedWhileEditing)
         #expect(try thread("c101", in: inbox).unreadCount == 3)
         inbox.endEditing()
         #expect(inbox.canOpen)
-        #expect(inbox.open("c101") != nil)
+        let opened = inbox.open("c101")
+        #expect(opened)
     }
 
     @Test("Drawn while editing, a row offers no actions, and a tap on it ticks it and opens nothing")
@@ -23,7 +25,7 @@ extension InboxPageTests {
         let opened = HeldValue<[String]>([])
         let row = try thread("c103", in: model.inbox)
         let drawn = DrawnAccessibility(
-            InboxRowHost(model: model, thread: row) { opened.value.append($0.id) }
+            InboxRowHost(model: model, thread: row) { opened.value.append($0) }
                 .frame(width: PageChecks.width)
         )
         #expect(drawn.applied.allSatisfy { $0.actions.isEmpty }, "no swipe or menu action while ticking")
@@ -90,7 +92,7 @@ private final class HeldInbox {
 private struct InboxRowHost: View {
     @Bindable var model: HeldInbox
     let thread: ThreadSummary
-    let open: (SampleChat) -> Void
+    let open: (String) -> Void
 
     var body: some View {
         InboxRow(thread: thread, inbox: $model.inbox, filter: .all, open: open)

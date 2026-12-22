@@ -3,16 +3,19 @@ import SwiftUI
 /// The messenger's search: chats found by their names and messages by their words, in sections under the All, Chats
 /// and Messages scopes, and before anything is typed, the recent searches, each run again with a tap or removed with
 /// its button, or all cleared after asking. Opening a result keeps the search among the recent ones and opens its
-/// conversation where the person stopped reading. A message found opens its chat that way too, not at the message:
-/// the conversation template opens only at its unread line or the newest item.
+/// conversation where the person stopped reading, as they left it; what's done in it stays the search's, so the next
+/// search finds what was sent. A message found opens its chat that way too, not at the message: the conversation
+/// template opens only at its unread line or the newest item.
 ///
 /// It fills the search template with ``ThreadRow``s, a chat's as the inbox shows it and a message's with the message in
 /// place of the chat's last; ``SectionHeader``s that count what each section found and offer See All past the first
 /// three; ``SearchSuggestionRow``s for the recent searches; and an ``EmptyState`` where nothing is found. The sample
-/// searches as soon as the words change: its typing state is the moment before it has.
+/// searches as soon as the words change: its typing state is the moment before it has. A conversation opens as a
+/// ``ConversationScreen`` over the search's own.
 struct SearchPage: View {
     @State private var search: ChatSearch
-    @State private var opened: Opened<SampleChat>?
+    /// The identifier of the conversation open over the search; nil while none is.
+    @State private var opened: String?
     @State private var isClearing = false
     @Environment(\.locale) private var locale
 
@@ -35,8 +38,8 @@ struct SearchPage: View {
             if search.shows(.chats), !results.chats.isEmpty {
                 Section {
                     ForEach(search.shown(results.chats)) { chat in
-                        ThreadRow(ChatInbox.summary(of: chat)) {
-                            open(chat)
+                        ThreadRow(chat.summary()) {
+                            open(chat.id)
                         }
                     }
                 } header: {
@@ -46,8 +49,8 @@ struct SearchPage: View {
             if search.shows(.messages), !results.messages.isEmpty {
                 Section {
                     ForEach(search.shown(results.messages)) { hit in
-                        ThreadRow(ChatInbox.summary(of: hit.chat, showing: hit.message)) {
-                            open(hit.chat)
+                        ThreadRow(hit.chat.summary(showing: hit.message)) {
+                            open(hit.chat.id)
                         }
                     }
                 } header: {
@@ -80,8 +83,10 @@ struct SearchPage: View {
             )
         }
         .navigationTitle(Text(verbatim: "Search"))
-        .navigationDestination(item: $opened) { opened in
-            ConversationPage(chat: opened.value)
+        .navigationDestination(item: $opened) { id in
+            if let thread = Binding($search[conversation: id]) {
+                ConversationScreen(thread: thread)
+            }
         }
         .confirmationDialog(String("Clear recent searches?"), isPresented: $isClearing, titleVisibility: .visible) {
             Button(String("Clear Recent Searches"), role: .destructive) {
@@ -107,10 +112,11 @@ struct SearchPage: View {
         Text(verbatim: scope.title)
     }
 
-    /// Keeps the search among the recent ones and opens `chat`.
-    private func open(_ chat: SampleChat) {
-        search.remember()
-        opened = Opened(chat)
+    /// Keeps the search among the recent ones and opens the chat `id`.
+    private func open(_ id: String) {
+        if search.open(id) {
+            opened = id
+        }
     }
 }
 

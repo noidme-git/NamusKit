@@ -2,16 +2,17 @@ import SwiftUI
 
 /// The person's conversations, pinned first then the newest: each with its picture, its name, when its last item
 /// came, the last item, a draft or who's typing, and its marks; filters for those unread and the groups over them,
-/// and the Archived row that opens the archived ones. A tap opens the conversation where the person stopped reading;
-/// a row's swipes and menu read, pin, mute, archive and delete it; Edit, while there are rows, ticks several to
-/// archive or delete, and while it does, a tap on a row ticks it and opens nothing. Delete asks first.
+/// and the Archived row that opens the archived ones. A tap opens the conversation where the person stopped reading,
+/// as they left it, and what's done in it stays the inbox's, so its row shows it; a row's swipes and menu read, pin,
+/// mute, archive and delete it; Edit, while there are rows, ticks several to archive or delete, and while it does, a
+/// tap on a row ticks it and opens nothing. Delete asks first.
 ///
 /// The archive is a list of the same inbox: what's archived in the inbox shows there at once, and its count is the
 /// Archived row's. In the inbox's archived state, the page opens on it.
 ///
 /// It fills the list template with ``ThreadRow``s, each a `selectableRow(isSelecting:isSelected:)` while editing, a
 /// ``ListRow`` for Archived, a ``ChipGroup`` of filters, an ``ActionBar`` while editing, and ``EmptyState``s for none
-/// and for a failure.
+/// and for a failure. A conversation opens as a ``ConversationScreen`` over the inbox's own.
 struct InboxPage: View {
     @State private var inbox: ChatInbox
     private let opensArchive: Bool
@@ -34,7 +35,8 @@ private struct InboxList: View {
     @Binding var inbox: ChatInbox
     let isArchive: Bool
 
-    @State private var opened: Opened<SampleChat>?
+    /// The identifier of the conversation open over the list; nil while none is.
+    @State private var opened: String?
 
     /// Which rows the list shows.
     private var filter: ChatInbox.Filter {
@@ -44,8 +46,8 @@ private struct InboxList: View {
     var body: some View {
         ListTemplate(phase: inbox.phase(of: filter)) {
             ForEach(inbox.threads(in: filter)) { thread in
-                InboxRow(thread: thread, inbox: $inbox, filter: filter) { chat in
-                    opened = Opened(chat)
+                InboxRow(thread: thread, inbox: $inbox, filter: filter) { id in
+                    opened = id
                 }
             }
         } pinnedRows: {
@@ -100,8 +102,10 @@ private struct InboxList: View {
                 }
             }
         }
-        .navigationDestination(item: $opened) { opened in
-            ConversationPage(chat: opened.value)
+        .navigationDestination(item: $opened) { id in
+            if let thread = Binding($inbox[conversation: id]) {
+                ConversationScreen(thread: thread)
+            }
         }
         .confirmationDialog(
             Text(verbatim: inbox.pendingDeletion(in: filter)?.question ?? ""),
@@ -170,20 +174,22 @@ private struct InboxList: View {
     }
 }
 
-/// One conversation's row as a list of the inbox shows it: a tap opens it, handing it to `open`, and its swipes and
-/// menu offer what the list allows; while the person ticks conversations, it offers nothing, and a tap ticks it.
+/// One conversation's row as a list of the inbox shows it: a tap opens it, handing its identifier to `open`, and its
+/// swipes and menu offer what the list allows; while the person ticks conversations, it offers nothing, and a tap ticks
+/// it.
 struct InboxRow: View {
     private let thread: ThreadSummary
     @Binding private var inbox: ChatInbox
     private let filter: ChatInbox.Filter
-    private let open: (SampleChat) -> Void
+    private let open: (String) -> Void
 
-    /// The row of `thread` in the list of `filter`, which changes `inbox` and hands a conversation it opens to `open`.
+    /// The row of `thread` in the list of `filter`, which changes `inbox` and hands the identifier of a conversation it
+    /// opens to `open`.
     init(
         thread: ThreadSummary,
         inbox: Binding<ChatInbox>,
         filter: ChatInbox.Filter,
-        open: @escaping (SampleChat) -> Void
+        open: @escaping (String) -> Void
     ) {
         self.thread = thread
         _inbox = inbox
@@ -194,8 +200,8 @@ struct InboxRow: View {
     var body: some View {
         let id = thread.id
         ThreadRow(thread, actions: inbox.isEditing ? [] : inbox.actions(in: filter)) {
-            if let chat = inbox.open(id) {
-                open(chat)
+            if inbox.open(id) {
+                open(id)
             }
         } perform: { action in
             inbox.perform(action, on: id)

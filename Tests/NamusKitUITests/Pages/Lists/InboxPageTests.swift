@@ -147,16 +147,56 @@ struct InboxPageTests {
         #expect(inbox.phase == .loaded)
     }
 
-    @Test("Opening a conversation hands it over as it was, at its first unread item with its draft, and reads it")
+    @Test("Opening a conversation opens it at its first unread item with its draft, and reads it")
     func opening() throws {
         var inbox = ChatInbox(.chats, now: now)
         let openedPriya = inbox.open("c101")
-        let priya = try #require(openedPriya)
-        #expect(ChatThread(priya).opening == ChatThread.unreadRow)
+        #expect(openedPriya)
+        #expect(inbox[conversation: "c101"]?.opening == ChatThread.unreadRow)
         #expect(try thread("c101", in: inbox).unreadCount == 0)
         let openedJoseph = inbox.open("c104")
-        let joseph = try #require(openedJoseph)
-        #expect(ChatThread(joseph).draft == "Can you send the trail map")
+        #expect(openedJoseph)
+        #expect(inbox[conversation: "c104"]?.draft == "Can you send the trail map")
+        let openedNobody = inbox.open("nobody")
+        #expect(!openedNobody)
+        #expect(inbox[conversation: "nobody"] == nil)
+    }
+
+    /// The inbox handed its conversation over as a copy, and nothing came back: what was sent and the draft left in
+    /// the field were gone once it opened again, and its row showed neither.
+    @Test("What's done in a conversation opened from the inbox stays: its row shows it, and it opens again as left")
+    func keepsWhatWasDone() throws {
+        var inbox = ChatInbox(.chats, now: now)
+        let opened = inbox.open("c101")
+        #expect(opened)
+        inbox[conversation: "c101"]?.draft = "hi"
+        inbox[conversation: "c101"]?.perform(.send, at: now)
+        inbox[conversation: "c101"]?.draft = "see you"
+        let row = try thread("c101", in: inbox)
+        #expect(row.lastItem?.excerpt == Text(verbatim: "hi"))
+        #expect(row.draft == Text(verbatim: "see you"))
+        let reopened = inbox.open("c101")
+        #expect(reopened)
+        let again = try #require(inbox[conversation: "c101"])
+        #expect(again.messages.last?.content == .text("hi"))
+        #expect(again.draft == "see you")
+        #expect(again.opening == nil, "read as it first opened, it opens at the newest")
+    }
+
+    @Test("A row shows a draft only where the field holds words for a new message: not spaces, nor an edit")
+    func draftShown() throws {
+        var inbox = ChatInbox(.chats, now: now)
+        let opened = inbox.open("c106")
+        #expect(opened)
+        inbox[conversation: "c106"]?.draft = "   "
+        #expect(try thread("c106", in: inbox).draft == nil)
+        inbox[conversation: "c106"]?.draft = " Tomorrow then "
+        #expect(try thread("c106", in: inbox).draft == Text(verbatim: "Tomorrow then"))
+        inbox[conversation: "c106"]?.perform(.send, at: now)
+        let sent = try #require(inbox[conversation: "c106"]?.messages.last)
+        inbox[conversation: "c106"]?.perform(.edit(sent.id), at: now)
+        #expect(inbox[conversation: "c106"]?.draft == "Tomorrow then", "the field holds the words being changed")
+        #expect(try thread("c106", in: inbox).draft == nil, "an edit isn't a draft")
     }
 
     @Test("Each state is shown in its phase; a failed load loads again", arguments: [

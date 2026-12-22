@@ -12,10 +12,10 @@ enum MatchChatState: PageState {
     static let gallery = MatchChatState.newMatch
 }
 
-/// A conversation with a match, as its page keeps it: the conversation and the match. While nobody has written, the
-/// match expires a day after it was made, and until then icebreakers are suggested for the field; the match's voice
-/// prompt can be commented on, which quotes it. What it suggests is worked out for the moment the page is drawn, which
-/// its ``schedule`` sets. Every change goes through the conversation's ``ChatThread``.
+/// A conversation with a match, as its page or the matches list keeps it: the conversation and the match. While nobody
+/// has written, the match expires a day after it was made, and until then icebreakers are suggested for the field; the
+/// match's voice prompt can be commented on, which quotes it. What it suggests is worked out for the moment the page is
+/// drawn, which its ``schedule`` sets. Every change goes through the conversation's ``ChatThread``.
 struct MatchChat: Equatable {
     /// The icebreakers suggested while nobody has written.
     static let icebreakers = [
@@ -44,7 +44,7 @@ struct MatchChat: Equatable {
         }
     }
 
-    /// The conversation with `match`, as the matches page opens it: its voice prompt open to comments.
+    /// The conversation with `match`, as the matches list first holds it: its voice prompt open to comments.
     init(match: SampleMatch) {
         self.match = match
         thread = ChatThread(match.chat)
@@ -101,18 +101,11 @@ struct MatchChat: Equatable {
     }
 }
 
-/// A conversation with a match: their own row first, with their picture in a ring that empties as the match's day
-/// runs out, in the warning tone in its last hours, the time left in words, and their voice prompt, which plays and
-/// takes a comment; then what the two wrote. While nobody has written and the match lasts, icebreakers over the
-/// composer fill the field; they go the moment the match expires. A comment on the prompt is quoted over the field, and
-/// in the item sent. The person in the bar opens their profile.
-///
-/// It fills a ``ChatScreen`` with a ``PersonTitle``, an ``Avatar`` with a progress ``AvatarRing``, a
-/// ``CountdownText``, a ``VoiceClipPlayer``, a button in the ``TextButtonStyle`` and ``SuggestionChips``.
+/// A conversation with a match as it opens where nothing else keeps it, as the gallery opens it: the page keeps the
+/// conversation itself, and draws the ``MatchChatScreen`` with it. The matches page opens the screen with the
+/// conversation its list keeps instead, so what's written there is the list's.
 struct MatchChatPage: View {
     @State private var chat: MatchChat
-    /// Whether the person opened the match's profile.
-    @State private var showsProfile = false
 
     /// The conversation in `state`, as the sample stands at `now`, drawn on the clock from then on. The state sets the
     /// page up once, as it opens; the shell draws a state it switches to afresh, with `.id(state)`.
@@ -120,9 +113,28 @@ struct MatchChatPage: View {
         _chat = State(initialValue: MatchChat(state, now: now))
     }
 
-    /// The conversation with `match`, as the matches page opens it.
-    init(match: SampleMatch) {
-        _chat = State(initialValue: MatchChat(match: match))
+    var body: some View {
+        MatchChatScreen(chat: $chat)
+    }
+}
+
+/// A conversation with a match, as every page that shows one draws it, with the conversation as whoever opened it
+/// keeps it: their own row first, with their picture in a ring that empties as the match's day runs out, in the warning
+/// tone in its last hours, the time left in words, and their voice prompt, which plays and takes a comment; then what
+/// the two wrote. While nobody has written and the match lasts, icebreakers over the composer fill the field; they go
+/// the moment the match expires. A comment on the prompt is quoted over the field, and in the item sent. The person in
+/// the bar opens their profile.
+///
+/// It fills a ``ChatScreen`` with a ``PersonTitle``, an ``Avatar`` with a progress ``AvatarRing``, a
+/// ``CountdownText``, a ``VoiceClipPlayer``, a button in the ``TextButtonStyle`` and ``SuggestionChips``.
+struct MatchChatScreen: View {
+    @Binding private var chat: MatchChat
+    /// Whether the person opened the match's profile.
+    @State private var showsProfile = false
+
+    /// The conversation with a match, `chat`, kept by whoever opened it: everything written or played here changes it.
+    init(chat: Binding<MatchChat>) {
+        _chat = chat
     }
 
     var body: some View {
