@@ -89,8 +89,9 @@ struct ClockUseTests {
             let start = clock.now
             sleep = { try await clock.sleep(for: $0) }
             try await clock.sleep(until: deadline, tolerance: nil)
+            let deadline = self.clock.now.advanced(by: timeout)
             """
-        #expect(ClockUse.lines(in: source) == [1, 2, 3])
+        #expect(ClockUse.lines(in: source) == [1, 2, 3, 4])
     }
 
     @Test("Comments, the stopwatch's own calls and other names aren't uses of the clock")
@@ -112,7 +113,7 @@ struct ClockUseTests {
             try await Task.sleep(for: wait)
             try await Task.sleep(nanoseconds: 1_000_000)
             static let continuous = ViewClock(ContinuousClock())
-            let start = ContinuousClock.now
+            let start = ContinuousClock.now.advanced(by: .seconds(1))
             try await SuspendingClock().sleep(for: .seconds(1))
             let today = calendar.startOfDay(for: now ?? Date())
             let retry = Date.now.addingTimeInterval(delay)
@@ -174,7 +175,7 @@ enum ClockUse {
     /// The numbers of the lines in `source`, from 1, that read or wait on a value named `clock`, leaving out comments.
     static func lines(in source: String) -> [Int] {
         lines(of: source) { code in
-            code.contains("clock.") && code.contains(#/\bclock\.(now|sleep)\b/#)
+            code.contains("clock.") && matches(code, anyOf: [#/\bclock\.(?:now|sleep)\b/#])
         }
     }
 
@@ -189,10 +190,18 @@ enum ClockUse {
             let code = String(code)
                 .replacing(#/clock: some Clock<Duration> = (Continuous|Suspending)Clock\(\)/#, with: "")
                 .replacing("now: @escaping @Sendable () -> Date = { Date() }", with: "")
-            return code.contains(#/\bTask\.sleep\((?!for: \.zero\))/#)
-                || code.contains(#/\b(Continuous|Suspending)Clock(\(\)|\.now\b)/#)
-                || code.contains(#/\bDate(\(\)|\.now\b)/#)
+            return matches(code[...], anyOf: [
+                #/\bTask\.sleep\((?!for: \.zero\))/#,
+                #/\b(?:Continuous|Suspending)Clock(?:\(\)|\.now\b)/#,
+                #/\bDate(?:\(\)|\.now\b)/#
+            ])
         }
+    }
+
+    /// Whether `code` holds a match of one of `patterns`, whose word boundaries fall wherever a letter or digit meets
+    /// anything else: after `now` in `Date.now.addingTimeInterval`, too, which the Unicode rules read as one word.
+    private static func matches(_ code: Substring, anyOf patterns: [Regex<Substring>]) -> Bool {
+        patterns.contains { code.contains($0.wordBoundaryKind(.simple)) }
     }
 
     /// `source` with the lines of each `#Preview` blanked, so the others keep their numbers: a preview starts its first
