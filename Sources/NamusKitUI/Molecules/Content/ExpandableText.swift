@@ -10,8 +10,8 @@ import SwiftUI
 /// ExpandableText(profile.about, isExpanded: $showsAbout)
 /// ```
 ///
-/// The button shows only when the words don't fit in `collapsedLines`, at the width and text size they're drawn at, or
-/// while they're shown whole. The words are in the body role and the button in the accent, unless the
+/// The button shows only where the words don't fit in `collapsedLines`, at the width and text size they're drawn at,
+/// whether they're cut or shown whole. The words are in the body role and the button in the accent, unless the
 /// ``ExpandableTextTokens`` say otherwise; whether they show whole can be the app's, through `isExpanded`. The change
 /// moves as the theme's motion does. It keeps room above and below its words, the theme's smallest spacing grown with
 /// the text, so the marks Devanagari, Tamil and Telugu draw above and below the line stay inside it; at its sides it
@@ -87,16 +87,15 @@ public struct ExpandableText: View {
                 .lineLimit(isExpanded ? nil : collapsedLines)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights.shown = $0 }
                 .background(alignment: .topLeading) {
-                    // The words whole, unseen, at the same width: what the button compares the shown words with.
-                    text
-                        .textRole(tokens.resolvedTextRole)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .hidden()
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights.whole = $0 }
+                    // The words cut and whole, unseen, at the same width, however they show: whether cutting them
+                    // hides any.
+                    ZStack(alignment: .topLeading) {
+                        measured(lineLimit: collapsedLines, role: tokens.resolvedTextRole) { heights.collapsed = $0 }
+                        measured(lineLimit: nil, role: tokens.resolvedTextRole) { heights.whole = $0 }
+                    }
                 }
-            if heights.showsButton(isExpanded: isExpanded) {
+            if heights.showsButton {
                 Button {
                     Self.toggle(expansion, motion: theme.motion, events: ExpandableTextEvents(log: log))
                 } label: {
@@ -106,6 +105,17 @@ public struct ExpandableText: View {
             }
         }
         .textMarkRoom(.vertical)
+    }
+
+    /// The words in `role`, unseen, cut to `lineLimit` lines or whole where it's nil, at the width they're drawn at:
+    /// `measure` gets their height each time it changes.
+    private func measured(lineLimit: Int?, role: TextRole, measure: @escaping (CGFloat) -> Void) -> some View {
+        text
+            .textRole(role)
+            .lineLimit(lineLimit)
+            .fixedSize(horizontal: false, vertical: true)
+            .hidden()
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measure($0) }
     }
 
     /// What the button does: writes whether people showed the words whole or cut them, then turns `isExpanded`
@@ -122,19 +132,21 @@ public struct ExpandableText: View {
     }
 }
 
-/// The heights of expandable words as shown and whole, from which it decides whether they're cut.
+/// The heights of expandable words cut to their lines and whole, from which it decides whether cutting them hides any.
 struct ExpandableTextHeights: Equatable {
-    /// How much taller than the shown words the whole words must be to count as cut, in points: more than a rounding.
+    /// How much taller than the cut words the whole words must be for cutting to hide some, in points: more than a
+    /// rounding.
     static let tolerance: CGFloat = 1
 
-    /// The shown words' height.
-    var shown: CGFloat = 0
+    /// The words' height cut to their lines.
+    var collapsed: CGFloat = 0
     /// The whole words' height.
     var whole: CGFloat = 0
 
-    /// Whether the button shows: while the words show whole, to cut them again, or while they're cut.
-    func showsButton(isExpanded: Bool) -> Bool {
-        isExpanded || whole > shown + Self.tolerance
+    /// Whether the button shows: where cutting the words to their lines hides some, whether they show cut or whole, so
+    /// "Read less" never shows for words it wouldn't cut.
+    var showsButton: Bool {
+        whole > collapsed + Self.tolerance
     }
 }
 
