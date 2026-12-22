@@ -81,6 +81,7 @@ extension AccessibilityCoverageTests {
         TimestampLineLook.spokenWords(moment, status: status, flags: [], calendar: calendar, timeZone: utc)
     }
 
+    // swiftlint:disable function_body_length
     /// What VoiceOver gets from one of the media samples.
     static func mediaReading(of sample: MediaSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
@@ -155,6 +156,7 @@ extension AccessibilityCoverageTests {
             scanReading(of: sample)
         }
     }
+    // swiftlint:enable function_body_length
 
     /// What VoiceOver gets from a camera's controls: each part its own, in the order laid out, Close, Flash with its
     /// mode, the time recorded, the captures, then the shutter, read as a camera's, and Flip.
