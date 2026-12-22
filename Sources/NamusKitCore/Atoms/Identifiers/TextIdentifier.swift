@@ -1,3 +1,5 @@
+import Foundation
+
 /// The one shape of the identifiers apps and peers give a kit: text, checked once, and written as it is.
 ///
 /// A type takes the shape by conforming: it keeps its text as `rawValue`, and checks it with ``IdentifierLimits`` in
@@ -8,11 +10,18 @@
 /// - its `description` is the text.
 ///
 /// So the shape has no string literal and no initialiser that can't fail: every identifier passed its type's check.
+/// Only a type whose identifiers are made on this device also has `init()`, which makes a random one with
+/// ``random()``; one an app or a peer names has none.
 ///
 /// ```swift
 /// public struct OrderID: TextIdentifier, RawRepresentable, Sendable, Hashable, Codable, CodingKeyRepresentable,
 ///     CustomStringConvertible {
 ///     public let rawValue: String
+///
+///     /// Creates a new, random identifier.
+///     public init() {
+///         self = .random()
+///     }
 ///
 ///     public init?(rawValue: String) {
 ///         guard IdentifierLimits.wire.admits(rawValue) else { return nil }
@@ -28,6 +37,18 @@ package protocol TextIdentifier: RawRepresentable<String>, Sendable, Hashable, C
     CustomStringConvertible {}
 
 extension TextIdentifier {
+    /// A new identifier, for the `init()` of a type whose identifiers are made on this device: a random UUID's text,
+    /// in lowercase, made through `init?(rawValue:)` like any other.
+    ///
+    /// Its 36 bytes pass every ``IdentifierLimits``. A type that refused them would stop the process here, as the
+    /// programming error it is, instead of holding an identifier its check refuses.
+    package static func random() -> Self {
+        guard let identifier = Self(rawValue: UUID().uuidString.lowercased()) else {
+            preconditionFailure("\(Self.self) refuses a random UUID's text, which every identifier limit admits.")
+        }
+        return identifier
+    }
+
     /// Decodes the identifier from its bare text, checked as `init?(rawValue:)` checks it.
     ///
     /// - Throws: `DecodingError.dataCorrupted` when the type refuses the text, and the decoder's error when the value

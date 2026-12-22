@@ -2,9 +2,13 @@ import Foundation
 import Testing
 @testable import NamusKitCore
 
-/// An identifier sent on a wire, in the one shape, as a kit declares one.
+/// An identifier made on the device and sent on a wire, in the one shape, as a kit declares one.
 struct SentID: TextIdentifier, Sendable, Hashable, Codable, CodingKeyRepresentable, CustomStringConvertible {
     let rawValue: String
+
+    init() {
+        self = .random()
+    }
 
     init?(rawValue: String) {
         guard IdentifierLimits.wire.admits(rawValue) else { return nil }
@@ -127,5 +131,20 @@ struct IdentifierTests {
         let identifier = try #require(KeptID(rawValue: "about:order-17"))
         #expect(identifier.description == "about:order-17")
         #expect("\(identifier)" == "about:order-17")
+    }
+
+    // MARK: Made on the device
+
+    /// A random identifier is made through its type's check, so text the wire's limit refused would stop the process.
+    @Test("Identifiers made on the device are random, so no two are alike")
+    func madeOnTheDeviceAreUnique() {
+        let identifiers = (0..<1_000).map { _ in SentID() }
+        #expect(Set(identifiers).count == 1_000)
+    }
+
+    @Test("An identifier made on the device has no capitals, so an app that lowercases identifiers still matches it")
+    func madeOnTheDeviceAreLowercase() {
+        let identifier = SentID()
+        #expect(identifier.rawValue == identifier.rawValue.lowercased())
     }
 }
