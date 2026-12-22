@@ -55,10 +55,10 @@ extension PeerCallMedia {
         switch signal {
         case .description(let description):
             log.debug("Call \(redacted: callID) sends its \(public: description.kind.logName)")
-            send(.description(description, callID: callID))
+            queue(.description(description, callID: callID))
         case .candidate(let candidate):
             log.debug("Call \(redacted: callID) sends a candidate")
-            send(.candidate(candidate, callID: callID))
+            queue(.candidate(candidate, callID: callID))
         }
     }
 
@@ -122,21 +122,37 @@ extension PeerCallMedia {
 
     // MARK: Readers
 
-    /// Hands `signal` to the signalling loop, or keeps it for the next when none reads.
-    func send(_ signal: Signal) {
-        guard let reader = signalReader else {
-            unreadSignals.append(signal)
-            return
+    /// Keeps `signal` for the signalling loop, behind the ones it hasn't taken, and wakes the loop if it waits.
+    func queue(_ signal: Signal) {
+        unreadSignals.append(signal)
+        wakeSignalReader()
+    }
+
+    /// The oldest signal no loop has taken, for loop `reader`, waiting until one comes; nil once the loop stopped, a
+    /// newer one took over or its task is cancelled. Signals are taken only here, so a loop that ends leaves the rest.
+    func nextSignal(for reader: UInt64) async -> Signal? {
+        while reader == signalReader, !Task.isCancelled {
+            if !unreadSignals.isEmpty {
+                return unreadSignals.removeFirst()
+            }
+            await withCheckedContinuation { signalWaits.append($0) }
         }
-        if case .terminated = reader.continuation.yield(signal) {
-            signalReader = nil
-            unreadSignals.append(signal)
+        return nil
+    }
+
+    /// Wakes the loop reading the signals if it waits, to take what came or to find it no longer reads.
+    func wakeSignalReader() {
+        let waits = signalWaits
+        signalWaits = []
+        for wait in waits {
+            wait.resume()
         }
     }
 
     func signalReaderEnded(_ id: UInt64) {
-        guard signalReader?.id == id else { return }
+        guard signalReader == id else { return }
         signalReader = nil
+        wakeSignalReader()
         log.debug("The signalling loop stopped: signals wait for the next")
     }
 

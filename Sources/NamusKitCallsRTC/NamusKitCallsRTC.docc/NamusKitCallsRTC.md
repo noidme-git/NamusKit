@@ -57,6 +57,9 @@ for await signal in await media.signals() {
 }
 ```
 
+A loop takes each signal only as it asks for the next, so one that stops loses no more than the signal it was sending:
+the rest wait for the new loop.
+
 As signalling brings an offer, report the call first, even one a VoIP push rang already: the center has the call's
 media ready before it returns, so the offer can go to it then. The center answers the call as the person does:
 

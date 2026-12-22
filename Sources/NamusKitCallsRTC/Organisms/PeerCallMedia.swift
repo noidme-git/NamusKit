@@ -86,9 +86,11 @@ public actor PeerCallMedia: CallMediaEngine {
     var forwarding: [UUID: [Task<Void, Never>]] = [:]
     /// The recovery of each caller's call whose connection dropped, until it's back or the call ends; read by tests.
     var recoveries: [UUID: Task<Void, Never>] = [:]
-    /// The stream the app's signalling loop reads, and its number.
-    var signalReader: (id: UInt64, continuation: AsyncStream<Signal>.Continuation)?
-    /// Signals that came while no loop read them, oldest first, for the next.
+    /// The number of the loop reading ``signals()``, until it stops or a newer one takes over.
+    var signalReader: UInt64?
+    /// The reading loop's waits for a signal to come; read by tests.
+    var signalWaits: [CheckedContinuation<Void, Never>] = []
+    /// Signals no loop has taken yet, oldest first: a loop takes each only as it asks for the next.
     var unreadSignals: [Signal] = []
     /// The open streams of ``events()``, by number; read by tests.
     var eventReaders: [UInt64: AsyncStream<Event>.Continuation] = [:]
@@ -137,7 +139,7 @@ public actor PeerCallMedia: CallMediaEngine {
         for task in recoveries.values {
             task.cancel()
         }
-        signalReader?.continuation.finish()
+        // No signalling loop waits: a waiting loop holds the media.
         for continuation in eventReaders.values {
             continuation.finish()
         }
@@ -148,25 +150,21 @@ public actor PeerCallMedia: CallMediaEngine {
     /// What the app's signalling carries to the other side, each call's in the order it must arrive: a stream for the
     /// one loop that sends them.
     ///
-    /// Each call of this method makes a new stream and finishes the one before, so a loop that stopped, such as when
-    /// the app's connection to its server drops, is replaced by calling it again. Signals that come while no loop reads
-    /// them wait for the next one, except a stopped call's.
+    /// The loop takes each signal only as it asks for the next, so a loop that stops, such as when the app's connection
+    /// to its server drops, loses no more than the signal it took last: the rest wait for the next loop, except a
+    /// stopped call's. Each call of this method makes a new stream and ends the one before, so a stopped loop is
+    /// replaced by calling it again. A stream ends too when the task iterating it is cancelled.
     public func signals() -> AsyncStream<Signal> {
-        let (stream, continuation) = AsyncStream.makeStream(of: Signal.self)
         lastReaderID &+= 1
         let id = lastReaderID
-        signalReader?.continuation.finish()
-        signalReader = (id, continuation)
-        continuation.onTermination = { [weak self] _ in
-            Task { await self?.signalReaderEnded(id) }
-        }
-        let unread = unreadSignals
-        unreadSignals = []
-        log.debug("A signalling loop reads the signals, \(unread.count) waiting")
-        for signal in unread {
-            send(signal)
-        }
-        return stream
+        signalReader = id
+        // A loop before that waits wakes to find a newer one reading, and ends.
+        wakeSignalReader()
+        log.debug("A signalling loop reads the signals, \(unreadSignals.count) waiting")
+        return AsyncStream(
+            unfolding: { [weak self] in await self?.nextSignal(for: id) },
+            onCancel: { [weak self] in Task { await self?.signalReaderEnded(id) } }
+        )
     }
 
     /// A stream of what happens to every call's media from now on: connections, the pairs ICE selects, and data
@@ -305,7 +303,7 @@ public actor PeerCallMedia: CallMediaEngine {
         }
     }
 
-    /// Stops a call's media, started or only prepared, and closes its session; its signals that no loop read yet are
+    /// Stops a call's media, started or only prepared, and closes its session; its signals that no loop took yet are
     /// dropped.
     public func stop(_ call: Call) async {
         unreadSignals.removeAll { $0.callID == call.id }
