@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitSync
 
@@ -11,7 +12,7 @@ struct OutboxSendTimeoutTests {
     }()
 
     @Test func aSendThatDoesntAnswerInTimeIsCancelledAndTheNextTransportTried() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let stuck = FakeTransport()
         stuck.hold(answersCancellation: true)
         let server = FakeTransport()
@@ -33,7 +34,7 @@ struct OutboxSendTimeoutTests {
     }
 
     @Test func aTimedOutSendDoesntCountAsAnAttemptAndFreesItsDestination() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let stuck = FakeTransport()
         stuck.hold(answersCancellation: true)
         var policy = Self.tenSecondPolicy

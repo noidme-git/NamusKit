@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitSync
 
@@ -28,7 +29,7 @@ struct OutboxResendTests {
     }
 
     @Test func resendingGoesByALinkThatCameUpWithoutAnotherServerCopy() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let link = FakeTransport(keepsAcceptedItems: false)
         let server = FakeTransport()
         link.setReachable(false)
@@ -50,7 +51,7 @@ struct OutboxResendTests {
     }
 
     @Test func resendingRestartsTheRedeliveryClock() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport()
         let outbox = makeOutbox([server], policy: Self.threeDayServerPolicy, clock: clock)
         try await outbox.start()
@@ -72,7 +73,7 @@ struct OutboxResendTests {
     }
 
     @Test func resendingTriesItemsNotYetAcceptedAtOnce() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport(outcomes: [.refused])
         let outbox = makeOutbox([server], clock: clock)
         try await outbox.start()
@@ -121,7 +122,7 @@ struct OutboxResendTests {
     // MARK: Priorities
 
     @Test func aTransportGetsEachItemWithThePriorityOfItsSend() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport()
         let outbox = makeOutbox([server], policy: Self.threeDayServerPolicy, clock: clock)
         try await outbox.start()

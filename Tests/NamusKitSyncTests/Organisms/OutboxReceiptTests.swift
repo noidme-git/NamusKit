@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitSync
 
@@ -8,7 +9,7 @@ struct OutboxReceiptTests {
     /// An outbox that has sent the item "1" to "ana", with a stream of its updates from then on.
     private func sentOutbox(
         _ transports: [any Outbox.Transport] = [FakeTransport()],
-        clock: TestClock = TestClock()
+        clock: ManualClock = ManualClock()
     ) async throws -> (Outbox, AsyncStream<Outbox.Update>) {
         let outbox = makeOutbox(transports, clock: clock)
         try await outbox.start()
@@ -89,7 +90,7 @@ struct OutboxReceiptTests {
     }
 
     @Test func aReceiptStopsAnItemFromBeingTriedAgain() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport(outcomes: [.refused])
         let (outbox, _) = try await sentOutbox([server], clock: clock)
         #expect(await outbox.state(of: "1", to: "ana") == .sending)
@@ -119,7 +120,7 @@ struct OutboxReceiptTests {
     }
 
     @Test func aReceiptForAFailedItemStillCounts() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let (outbox, stream) = try await sentOutbox(clock: clock)
         var updates = stream.makeAsyncIterator()
 

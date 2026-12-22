@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitCoreTesting
 import NamusKitWire
 import Testing
 @testable import NamusKitSync
@@ -71,7 +72,7 @@ struct OutboxPersistenceTests {
         await outbox.settle()
 
         let server = FakeTransport()
-        let twoDaysLater = TestClock(startDate: testStartDate.addingTimeInterval(2 * 86_400))
+        let twoDaysLater = ManualClock(startDate: testStartDate.addingTimeInterval(2 * 86_400))
         let relaunched = makeOutbox([server], store: store, policy: policy, clock: twoDaysLater)
         try await relaunched.start()
         await relaunched.settle()
@@ -93,7 +94,7 @@ struct OutboxPersistenceTests {
         await outbox.settle()
 
         let server = FakeTransport()
-        let later = TestClock(startDate: testStartDate.addingTimeInterval(30))
+        let later = ManualClock(startDate: testStartDate.addingTimeInterval(30))
         let relaunched = makeOutbox([FakeTransport(keepsAcceptedItems: false), server], store: store, clock: later)
         try await relaunched.start()
         await relaunched.settle()
@@ -103,7 +104,7 @@ struct OutboxPersistenceTests {
 
     @Test func itemsThatLeaveTheOutboxLeaveTheStore() async throws {
         let store = InMemoryFileStore()
-        let clock = TestClock()
+        let clock = ManualClock()
         let outbox = makeOutbox([FakeTransport()], store: store, clock: clock)
         try await outbox.start()
         await outbox.add(item("delivered"))
@@ -237,7 +238,7 @@ struct OutboxPersistenceTests {
     @Test func theOutboxKeepsToItsDirectory() async throws {
         let store = InMemoryFileStore()
         try store.save(Data("settings".utf8), to: "settings.json")
-        let clock = TestClock()
+        let clock = ManualClock()
         let outbox = Outbox(
             transports: [FakeTransport(otherwise: .refused)],
             store: store,

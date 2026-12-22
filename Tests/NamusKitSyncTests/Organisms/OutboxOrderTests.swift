@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitSync
 
@@ -61,7 +62,7 @@ struct OutboxOrderTests {
     }
 
     @Test func aRefusedItemDoesntHoldBackTheItemsBehindIt() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport(outcomes: [.refused])
         let outbox = makeOutbox([server], clock: clock)
         try await outbox.start()
@@ -105,7 +106,7 @@ struct OutboxOrderTests {
         let server = FakeTransport()
         server.setReachable(false)
         let date = ManualDate()
-        let clock = TestClock()
+        let clock = ManualClock()
         let outbox = Outbox(
             transports: [server],
             store: InMemoryFileStore(),

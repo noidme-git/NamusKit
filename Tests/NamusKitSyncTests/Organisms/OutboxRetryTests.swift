@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitSync
 
@@ -7,7 +8,7 @@ struct OutboxRetryTests {
     // MARK: Refusals
 
     @Test func aRefusedItemIsTriedAgainAfterTheBackoff() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport(outcomes: [.refused])
         let outbox = makeOutbox([server], clock: clock)
         try await outbox.start()
@@ -26,7 +27,7 @@ struct OutboxRetryTests {
     }
 
     @Test func theBackoffGrowsWithEachRefusal() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport(outcomes: [.refused, .refused, .refused])
         let outbox = makeOutbox([server], clock: clock)
         try await outbox.start()
@@ -46,7 +47,7 @@ struct OutboxRetryTests {
     }
 
     @Test func anItemFailsOnceTheTransportsHaveRefusedItTheMostTimes() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport(otherwise: .refused)
         var policy = Outbox.Policy.exact
         policy.maximumAttempts = 3
@@ -89,7 +90,7 @@ struct OutboxRetryTests {
     // MARK: Rate limits
 
     @Test func aRateLimitedItemWaitsForTheTransportAndDoesntCountAsAnAttempt() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport(outcomes: [.rateLimited(retryAfter: .seconds(10))])
         var policy = Outbox.Policy.exact
         policy.maximumAttempts = 1
@@ -110,7 +111,7 @@ struct OutboxRetryTests {
     }
 
     @Test func aRetryDoesntCutARateLimitShort() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport(outcomes: [.rateLimited(retryAfter: .seconds(10))])
         let outbox = makeOutbox([server], clock: clock)
         try await outbox.start()
@@ -128,7 +129,7 @@ struct OutboxRetryTests {
     }
 
     @Test func aRateLimitWithoutAWaitLeavesTheTransportAloneForTheFirstBackoff() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport(outcomes: [.rateLimited(retryAfter: nil)])
         let outbox = makeOutbox([server], clock: clock)
         try await outbox.start()
@@ -147,7 +148,7 @@ struct OutboxRetryTests {
     // MARK: No transport
 
     @Test func anItemNoTransportCanCarryWaitsWithoutBeingSent() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport()
         server.setReachable(false)
         let outbox = makeOutbox([server], clock: clock)
@@ -197,7 +198,7 @@ struct OutboxRetryTests {
     }
 
     @Test func aWaitingItemIsLookedAtAgainAfterTheBackoff() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport()
         server.setReachable(false)
         let outbox = makeOutbox([server], clock: clock)
@@ -213,7 +214,7 @@ struct OutboxRetryTests {
     }
 
     @Test func waitingForATransportDoesntCountAsAnAttempt() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport()
         server.setReachable(false)
         var policy = Outbox.Policy.exact
@@ -234,7 +235,7 @@ struct OutboxRetryTests {
     }
 
     @Test func aFailedItemAddedAgainIsSentAfresh() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport(outcomes: [.refused])
         var policy = Outbox.Policy.exact
         policy.maximumAttempts = 1

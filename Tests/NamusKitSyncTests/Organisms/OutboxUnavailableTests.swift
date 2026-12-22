@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitSync
 
@@ -6,7 +7,7 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 struct OutboxUnavailableTests {
     @Test func anUnavailableTransportDoesntUseUpTheAttempts() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport(outcomes: [.unavailable, .unavailable])
         var policy = Outbox.Policy.exact
         policy.maximumAttempts = 1
@@ -40,7 +41,7 @@ struct OutboxUnavailableTests {
     }
 
     @Test func aRetryLeavesTheBackoffAfterARefusalInPlace() async throws {
-        let clock = TestClock()
+        let clock = ManualClock()
         let server = FakeTransport(outcomes: [.refused])
         let outbox = makeOutbox([server], clock: clock)
         try await outbox.start()

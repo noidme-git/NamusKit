@@ -1,11 +1,13 @@
 import Foundation
 import NamusKitCore
+import NamusKitCoreTesting
 import Synchronization
 import Testing
 @testable import NamusKitSync
 
-/// The date test clocks start at: a whole number of seconds, so the dates an outbox works out are exact.
-let testStartDate = Date(timeIntervalSince1970: 1_800_000_000)
+/// The date test clocks start at, a `ManualClock`'s own: a whole number of seconds, so the dates an outbox works out
+/// are exact.
+let testStartDate = ManualClock().startDate
 
 /// One day.
 let day = Duration.seconds(86_400)
@@ -26,7 +28,7 @@ func makeOutbox(
     _ transports: [any Outbox.Transport],
     store: any FileStore = InMemoryFileStore(),
     policy: Outbox.Policy = .exact,
-    clock: TestClock = TestClock(),
+    clock: ManualClock = ManualClock(),
     randomUnit: @escaping @Sendable () -> Double = { 0 },
     log: Log = .disabled
 ) -> Outbox {
