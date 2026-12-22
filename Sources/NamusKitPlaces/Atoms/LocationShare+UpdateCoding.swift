@@ -92,7 +92,7 @@ extension LocationShare.Update {
             throw DecodingError.dataCorruptedError(
                 forKey: .accuracy,
                 in: fields,
-                debugDescription: "An accuracy is a finite number of metres, not negative."
+                debugDescription: "An accuracy is a number of metres from zero to half the Earth's circumference."
             )
         }
         let date = Date(timeIntervalSince1970: try fields.decode(Double.self, forKey: .date))

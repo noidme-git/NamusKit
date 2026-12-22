@@ -67,6 +67,18 @@ struct CoarseningAndRoundingTests {
         #expect(Location.accuracy(covering: .meters(measured), inStepsOf: .meters(100)) == .meters(expected))
     }
 
+    @Test("A location as rough as the Earth is wide coarsens to an accuracy no wider than the Earth", arguments: [
+        LocationPrecision.neighborhood, .district
+    ])
+    func roughestAccuracyStaysOnTheEarth(precision: LocationPrecision) {
+        // Half the Earth's circumference is about 20,015 km: a circle that wide covers it all.
+        let roughest = location(Places.square, accuracy: 20_000_000, at: testStartDate)
+        for coarse in [roughest.coarsened(to: precision), precision.coarsen(roughest, after: nil)] {
+            #expect(coarse.accuracy >= .kilometers(20_000))
+            #expect(coarse.accuracy <= .kilometers(20_016))
+        }
+    }
+
     @Test("Near the edge of the cell shared last, a share stays in that cell; well past it, it moves on")
     func shareStaysInItsCellNearTheEdge() throws {
         let precision = LocationPrecision.neighborhood
