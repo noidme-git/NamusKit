@@ -122,7 +122,15 @@ struct TemplateSampleView: View {
                     .aspectRatio(4 / 3, contentMode: .fit)
                     .surface(.card)
             } header: {
-                Text(verbatim: "Linen shirt")
+                // The header's own button does what the bar does, so the bar waits until it has scrolled away.
+                VStack(alignment: .leading) {
+                    Text(verbatim: "Linen shirt")
+                    Button(String("Add to Cart")) {}
+                        .buttonStyle(.primary)
+                        .revealsBarOnceScrolledPast()
+                }
+            } bar: {
+                ActionBar(primary: BarAction(Text(verbatim: "Add to Cart")) {})
             }
             .frame(width: Self.width, height: Self.height)
         case .stepFlowTemplate:
