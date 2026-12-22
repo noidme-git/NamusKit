@@ -150,13 +150,6 @@ struct ProductDetailChoices: Equatable {
         }
     }
 
-    /// The star level chosen where the product has reviews but none of that level, for the page to say so; nil
-    /// otherwise.
-    var unreviewedRating: Int? {
-        guard let ratingFilter, !listing.reviews.isEmpty, shownReviews.isEmpty else { return nil }
-        return ratingFilter
-    }
-
     /// Adds the product to the cart, or, while a dimension is still to choose, marks which.
     mutating func add() {
         guard canAdd else { return }

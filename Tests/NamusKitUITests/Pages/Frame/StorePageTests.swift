@@ -68,6 +68,22 @@ struct StorePageTests {
         #expect(store.shownReviews == store.reviews)
     }
 
+    /// The tab drew an empty space under its breakdown where a product's page said there were no such reviews.
+    @Test("A rating chosen that no review gave says so under the breakdown, as a product's page does")
+    func unreviewedRating() {
+        func lines(_ stars: Int?) -> [String] {
+            var store = Store(.reviews)
+            store.ratingFilter = stars
+            let tab = StoreReviews(store: .constant(store))
+            return PageChecks.stored(UnreviewedRatingLine.self, in: tab.body).flatMap {
+                WebsiteGallery.shownWords(in: $0.body)
+            }
+        }
+        #expect(lines(1) == ["No 1-star reviews yet"], "eight ratings of one star, and no review")
+        #expect(lines(5).isEmpty)
+        #expect(lines(nil).isEmpty)
+    }
+
     @Test("An empty store has no items, categories or reviews, so each tab says so")
     func empty() {
         let store = Store(.empty)

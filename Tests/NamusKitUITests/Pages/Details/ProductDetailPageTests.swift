@@ -170,7 +170,7 @@ struct ProductDetailPageTests {
             #expect(!choices.shownReviews.isEmpty, "\(stars) stars")
             #expect(choices.shownReviews.count <= ProductDetailChoices.reviewsShown)
             #expect(choices.shownReviews.allSatisfy { $0.rating == stars })
-            #expect(choices.unreviewedRating == nil)
+            #expect(UnreviewedRatingLine.stars(chosen: stars, in: choices.listing.reviews) == nil)
         }
         let none = ProductDetailChoices(.noReviews)
         #expect(none.shownReviews.isEmpty)
@@ -183,13 +183,14 @@ struct ProductDetailPageTests {
         var listing = SampleShop.listing(of: SampleShop.featured)
         listing.reviews = listing.reviews.filter { $0.rating == 5 }
         var choices = ProductDetailChoices(.variants, listing: listing)
-        #expect(choices.unreviewedRating == nil, "nothing chosen")
+        #expect(UnreviewedRatingLine.stars(chosen: nil, in: listing.reviews) == nil, "nothing chosen")
         choices.ratingFilter = 3
         #expect(choices.shownReviews.isEmpty)
-        #expect(choices.unreviewedRating == 3)
+        #expect(UnreviewedRatingLine.stars(chosen: 3, in: listing.reviews) == 3)
         choices.ratingFilter = 5
-        #expect(choices.unreviewedRating == nil)
+        #expect(UnreviewedRatingLine.stars(chosen: 5, in: listing.reviews) == nil)
         #expect(!choices.shownReviews.isEmpty)
+        #expect(UnreviewedRatingLine.stars(chosen: 3, in: []) == nil, "with no reviews at all, the page says that")
     }
 
     /// The breakdown offered no way to write a review, under a line that invited one where there were none yet.

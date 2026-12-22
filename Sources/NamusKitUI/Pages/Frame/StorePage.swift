@@ -292,8 +292,9 @@ private struct StoreCategories: View {
     }
 }
 
-/// A store's reviews tab: what buyers rated it, and the first of their reviews; that it has none yet, where it hasn't.
-private struct StoreReviews: View {
+/// A store's reviews tab: what buyers rated it, and their reviews of the rating chosen, or a line saying it has none of
+/// that rating; that it has none yet, where it hasn't.
+struct StoreReviews: View {
     @Binding var store: Store
 
     @Environment(\.resolvedTheme) private var theme
@@ -308,6 +309,7 @@ private struct StoreReviews: View {
         } else {
             VStack(alignment: .leading, spacing: theme.spacing.large) {
                 RatingBreakdown(store.ratings, selection: $store.ratingFilter)
+                UnreviewedRatingLine(chosen: store.ratingFilter, reviews: store.reviews)
                 ForEach(store.shownReviews) { review in
                     ReviewRow(review, isHelpful: $store[isHelpful: review.id])
                 }

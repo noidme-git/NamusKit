@@ -163,10 +163,7 @@ struct ProductReviews: View {
             Text(verbatim: "No reviews yet. Bought it? Tell others what you think.")
                 .textRole(.secondary)
         } else {
-            if let stars = choices.unreviewedRating {
-                Text(verbatim: "No \(stars)-star reviews yet")
-                    .textRole(.secondary)
-            }
+            UnreviewedRatingLine(chosen: choices.ratingFilter, reviews: choices.listing.reviews)
             ForEach(choices.shownReviews) { review in
                 ReviewRow(review, isHelpful: $choices[isHelpful: review.id]) {
                     reporting = ReviewReport(id: review.id)
@@ -178,6 +175,28 @@ struct ProductReviews: View {
                 Text(verbatim: "See All Reviews")
             }
             .buttonStyle(TextButtonStyle())
+        }
+    }
+}
+
+/// The line under a rating breakdown where the person chose a star level that none of the reviews has, as a product's
+/// page and a store's reviews both say it; nothing otherwise.
+struct UnreviewedRatingLine: View {
+    /// The star level chosen; nil for every review.
+    let chosen: Int?
+    /// Every review the page holds.
+    let reviews: [ReviewSummary]
+
+    /// The star level `chosen` where there are `reviews` but none of that level; nil otherwise.
+    static func stars(chosen: Int?, in reviews: [ReviewSummary]) -> Int? {
+        guard let chosen, !reviews.isEmpty, !reviews.contains(where: { $0.rating == chosen }) else { return nil }
+        return chosen
+    }
+
+    var body: some View {
+        if let stars = Self.stars(chosen: chosen, in: reviews) {
+            Text(verbatim: "No \(stars)-star reviews yet")
+                .textRole(.secondary)
         }
     }
 }

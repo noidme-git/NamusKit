@@ -128,7 +128,8 @@ goes through checkout to the order's outcome. They hold to an honest shop:
 - A store's page has who the store is on a card that folds away as a tab scrolls, with Follow, which turns to
   Following and counts its followers; its items on shelves of its best sellers and its newest, then every item in
   the template's columns; each aisle it sells in, with how many items, which opens that aisle's; and its reviews,
-  their count on their tab. A store with nothing yet says so on each tab.
+  their count on their tab, where a rating chosen that no review gave says so, as on a product's page. A store with
+  nothing yet says so on each tab.
 - Saved lists each show their covers, how many products they hold and whether they're shared. In a list, a product
   whose price dropped since it was saved shows the price it was saved at, with Move to Cart, which moves it out of
   the list into the cart; the others' hearts take them out. A list is shared with friends chosen by name, those who
