@@ -146,6 +146,21 @@ class CommandTests(unittest.TestCase):
         ran = self.run_command()
         self.assertEqual((ran.returncode, ran.stdout), (0, self.developer_folder("Xcode_27.2.app")), ran.stderr)
 
+    def test_on_the_runner_images_own_layout_it_picks_the_newest_release(self):
+        # Image 20261216.0451.1's folders and links, as its readme lists them. The readme gives no Swift versions.
+        for name, version, build in [("Xcode_27.app", "27.0", "27A266a"), ("Xcode_27.1.app", "27.1", "27A9275"),
+                                     ("Xcode_27.2.app", "27.2", "27B52"),
+                                     ("Xcode_27.3_Release_Candidate.app", "27.3", "27C47")]:
+            self.applications.add(name, version, build, swift="6.4.4")
+        for link, folder in [("Xcode_27.0.0.app", "Xcode_27.app"), ("Xcode_27.0.app", "Xcode_27.app"),
+                             ("Xcode_27.1.0.app", "Xcode_27.1.app"), ("Xcode.app", "Xcode_27.1.app"),
+                             ("Xcode_27.2.0.app", "Xcode_27.2.app"),
+                             ("Xcode_27.3.0.app", "Xcode_27.3_Release_Candidate.app"),
+                             ("Xcode_27.3.app", "Xcode_27.3_Release_Candidate.app")]:
+            self.applications.link(link, folder)
+        ran = self.run_command()
+        self.assertEqual((ran.returncode, ran.stdout), (0, self.developer_folder("Xcode_27.2.app")), ran.stderr)
+
     def test_the_swift_it_needs_is_the_packages_tools_version(self):
         self.applications.add("Xcode_27.0.app", "27.0", "27A266a", swift="6.3.2")
         self.declare("6.5")
