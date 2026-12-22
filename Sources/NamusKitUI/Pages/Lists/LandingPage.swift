@@ -255,9 +255,7 @@ private struct SaleCountdown: View {
 
     /// `lead` before a countdown to `end`, which shows `endedText` once it passes.
     private func line(_ lead: String, until end: Date, endedText: String) -> some View {
-        let layout = theme.stacksContent
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.small))
-            : AnyLayout(HStackLayout(spacing: theme.spacing.small))
+        let layout = theme.sideBySideLayout(spacing: theme.spacing.small, stackedSpacing: theme.spacing.small)
         return layout {
             Text(verbatim: lead)
                 .textRole(.secondary)
