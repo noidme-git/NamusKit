@@ -154,6 +154,41 @@ struct VoiceSearchOverlayTests {
         }
     }
 
+    /// The overlay drew on the system's sheet background in every theme, while the kit's other sheets take the
+    /// theme's. A sheet's background shows only once it's presented, so this reads the kit's code, as its "Used by"
+    /// checks do.
+    @Test("Shown in a sheet, it's drawn on the theme's sheet surface, as the kit's other sheets are")
+    func sheetSurface() throws {
+        let components = Set(try DocumentationTests.components().map(\.name))
+        let uses = ComponentUses(files: try KitSources.files(withExtension: "swift"), components: components)
+        #expect(uses.users(ofInternal: "sheetSurface").contains("VoiceSearchOverlay"))
+    }
+
+    /// The words sat in the title role with nothing to scroll them: words longer than the sheet, as a long transcript
+    /// or failure at the largest text sizes are, ran off its bottom, and Stop or Try Again went with them.
+    @Test("In a short sheet its words scroll, and Close and Stop stay inside it, whatever the phase")
+    func shortSheet() throws {
+        let long = Text(verbatim: String(repeating: "red running shoes with a wide toe box for long runs ", count: 6))
+        for phase in [VoiceSearchPhase.listening(prompt: long), .hearing(transcript: long), .failed(long)] {
+            try ComponentScripts.expectInside(
+                VoiceSearchOverlay(
+                    phase: phase,
+                    levels: [0.4, 0.8],
+                    language: Text(verbatim: "English (India)"),
+                    stopTitle: Text(verbatim: "Stop listening"),
+                    onStop: {},
+                    onCancel: {},
+                    onRetry: {},
+                    denied: { EmptyView() }
+                )
+                .frame(height: 420),
+                textSize: .accessibility5,
+                width: ComponentScripts.narrowWidth,
+                phase.kind.name
+            )
+        }
+    }
+
     @Test("At the largest text size it stays inside a narrow screen", arguments: ScriptRenderingTests.textSizes)
     func largest(textSize: DynamicTypeSize) throws {
         for phase in Self.phases {

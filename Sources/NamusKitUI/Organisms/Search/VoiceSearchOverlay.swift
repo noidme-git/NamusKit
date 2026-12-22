@@ -11,7 +11,7 @@ import SwiftUI
 /// show over "Try Again". Where the person hasn't allowed the microphone or speech recognition, the app's own view
 /// shows, such as a ``PermissionPrompt`` that opens Settings. Close sits at the top throughout, beside the language,
 /// which opens the app's choice of languages where it gives one. The app presents the overlay, such as in a sheet, and
-/// takes it away when it's done.
+/// takes it away when it's done; in a sheet, it's drawn on the theme's ``SurfaceRole/sheet`` surface.
 ///
 /// ```swift
 /// .sheet(isPresented: $isListening) {
@@ -40,8 +40,9 @@ import SwiftUI
 /// As each phase starts, VoiceOver moves to its words, so the prompt and each phase are read once; while hearing, it
 /// stays where it was, so the transcript is read when people go to it, never again and again as it grows. The bars
 /// are hidden from VoiceOver, and stand still where motion is reduced. Close and Stop are named, Stop by the app's
-/// words; VoiceOver's escape closes the overlay, as Close does. The words wrap and grow with Dynamic Type, centred, and
-/// the top row starts at the leading edge, so it mirrors in right-to-left languages.
+/// words; VoiceOver's escape closes the overlay, as Close does. The words wrap and grow with Dynamic Type, centred,
+/// and scroll where they're taller than the room, with Close and Stop kept in reach; the top row starts at the leading
+/// edge, so it mirrors in right-to-left languages.
 ///
 /// It writes to the log under "ui.voice-search-overlay": at debug each phase it shows, by name; at warning a denial; at
 /// info Stop, Close, Try Again and a language chosen, by its place. Never what was heard, nor the app's words. Its
@@ -49,9 +50,9 @@ import SwiftUI
 ///
 /// Don't use it to show a recording to send: that's a ``RecordingBar``.
 ///
-/// - Made of: the phase's words in the title role; ``WaveformBars`` of the live levels; the system's spinner; a
-///   ``Chip`` of the language, in a menu of the app's ``MenuAction``s where it gives them; ``IconButton``s for Close
-///   and Stop; and a `Button` in ``PrimaryButtonStyle`` for Try Again.
+/// - Made of: the phase's words in the title role, in a scroll view; ``WaveformBars`` of the live levels; the system's
+///   spinner; a ``Chip`` of the language, in a menu of the app's ``MenuAction``s where it gives them; ``IconButton``s
+///   for Close and Stop; and a `Button` in ``PrimaryButtonStyle`` for Try Again, on the sheet surface.
 /// - Used by: an app's search, while it listens.
 public struct VoiceSearchOverlay<Denied: View>: View {
     private let phase: VoiceSearchPhase
@@ -122,16 +123,21 @@ public struct VoiceSearchOverlay<Denied: View>: View {
                 denied
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                VStack(spacing: theme.spacing.medium) {
-                    phase.words
-                        .textRole(.title)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity)
-                        .accessibilityFocused($focused, equals: kind)
-                    middle(parts, events: events)
+                // The phase's words scroll where they're taller than the room, as at the largest text sizes, and sit
+                // in its middle where they're not; Close and Stop stay outside, so they're always in reach.
+                ScrollView {
+                    VStack(spacing: theme.spacing.medium) {
+                        phase.words
+                            .textRole(.title)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityFocused($focused, equals: kind)
+                        middle(parts, events: events)
+                    }
                 }
-                .frame(maxHeight: .infinity)
+                .defaultScrollAnchor(.center, for: .alignment)
+                .scrollBounceBehavior(.basedOnSize)
                 if parts.contains(.stop) {
                     IconButton(stopTitle, systemImage: "stop.fill", style: .primary) {
                         VoiceSearchOverlayLook.stop(events: events, action: onStop)
@@ -141,6 +147,7 @@ public struct VoiceSearchOverlay<Denied: View>: View {
         }
         .padding(theme.spacing.large)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .sheetSurface()
         .viewAccessibility(VoiceSearchOverlayLook.accessibility) { (_: VoiceSearchOverlayAction) in
             VoiceSearchOverlayLook.cancel(events: VoiceSearchOverlayEvents(log: log), action: onCancel)
         }

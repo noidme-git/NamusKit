@@ -43,6 +43,7 @@ extension View {
     /// - Used by: ``ActionBar``, ``ActionTile``, ``AddressCard``, ``AnswerCard``, ``AvatarStack``, ``Banner``,
     ///   ``BundlePicker``,
     ///   ``GeneratedAnswerCard``,
+    ///   ``Turntable``'s symbol, ``VoiceSearchOverlay``'s sheet,
     ///   ``Bubble``, ``CardStack``, ``CardSurfaceButtonStyle``, ``CartRow``, ``CelebrationOverlay``, ``Chip``,
     ///   ``ChipToggleStyle``, ``ChoiceGroup``, ``CodeField``, ``CompletenessCard``, ``Composer``, ``CouponField``,
     ///   ``DataTable``, ``DecoratedAvatar``, ``FacetSection``, ``FactList``, ``FilterBar``, ``FindBar``,
