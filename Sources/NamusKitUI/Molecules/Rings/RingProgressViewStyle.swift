@@ -10,7 +10,10 @@ import SwiftUI
 /// views are; where motion is reduced, by Reduce Motion or the theme, it stands still as eight short dashes evenly
 /// round the ring, which no value draws, so it's never taken for a quarter done. The whole ring is the palette's
 /// neutral fill and the arc the tone's text colour, which stands out at 3:1 or more on every surface; disabled, as
-/// `.disabled(true)` makes it, the arc takes the kit's disabled colour. It's as wide as a ``RingGaugeStyle`` ring, by
+/// `.disabled(true)` makes it, the arc takes the kit's disabled colour. On a tone's fill, such as a screen in the
+/// brand's colour, `.ring(onFill:)` draws the arc and the labels in the colour that reads on that fill, over a whole
+/// track in the same colour, faint enough that the arc stands out from it at 3:1, or 4.5:1 with Increase Contrast;
+/// disabled, the arc fades to the theme's disabled opacity. It's as wide as a ``RingGaugeStyle`` ring, by
 /// the control size and the theme's density, and grows with Dynamic Type up to half as large again. The progress view's
 /// label sits below it, in the theme's footnote type, and its current value's label inside it, shrinking to fit or not
 /// shown where it can't. The label's words meet the ring's bottom, so it keeps room below them for the marks
@@ -25,6 +28,11 @@ import SwiftUI
 /// ProgressView()
 ///     .progressViewStyle(.ring(tone: .success))
 ///     .controlSize(.small)
+///
+/// ProgressView(value: launch.fractionCompleted) {
+///     Text("Starting")
+/// }
+/// .progressViewStyle(.ring(onFill: .accent))
 /// ```
 ///
 /// VoiceOver reads it as one element: its label, then how far it's gone as a whole percentage, rounded down so it says
@@ -45,6 +53,8 @@ import SwiftUI
 ///   `holdAction(duration:progress:label:perform:)`; and an app's photo and file transfers.
 public struct RingProgressViewStyle: ProgressViewStyle {
     private let tone: Tone
+    /// Whether the ring is drawn on the tone's fill, rather than on the theme's surfaces.
+    private let isOnFill: Bool
     /// The ring's width where the kit's control it rings gives it, so it fits that control at every text size; nil
     /// takes the width from the control size, the theme's density and the text size.
     let side: CGFloat?
@@ -57,15 +67,17 @@ public struct RingProgressViewStyle: ProgressViewStyle {
     }
 
     /// A ring in `tone` exactly `side` wide, where it's drawn round one of the kit's controls, which works out that
-    /// width from its own size; nil, from the control size, as the public style does.
-    init(tone: Tone, side: CGFloat?) {
+    /// width from its own size; nil, from the control size, as the public style does. On `tone`'s fill where
+    /// `isOnFill`; on the theme's surfaces by default.
+    init(tone: Tone, side: CGFloat?, isOnFill: Bool = false) {
         self.tone = tone
         self.side = side
+        self.isOnFill = isOnFill
     }
 
     /// Draws the progress view.
     public func makeBody(configuration: Configuration) -> some View {
-        RingProgress(configuration: configuration, tone: tone, fixedSide: side)
+        RingProgress(configuration: configuration, tone: tone, isOnFill: isOnFill, fixedSide: side)
     }
 }
 
@@ -79,12 +91,19 @@ extension ProgressViewStyle where Self == RingProgressViewStyle {
     public static func ring(tone: Tone) -> RingProgressViewStyle {
         RingProgressViewStyle(tone: tone)
     }
+
+    /// A ring that fills with a task's progress on `tone`'s fill, such as a screen in the brand's colour: its arc and
+    /// its labels in the colour that reads on that fill, over a faint whole track in the same colour.
+    public static func ring(onFill tone: Tone) -> RingProgressViewStyle {
+        RingProgressViewStyle(tone: tone, side: nil, isOnFill: true)
+    }
 }
 
 /// A progress ring, drawn by the kit's ring renderer, its value inside, and its label below.
 private struct RingProgress: View {
     let configuration: ProgressViewStyleConfiguration
     let tone: Tone
+    let isOnFill: Bool
     let fixedSide: CGFloat?
 
     @Environment(\.resolvedTheme) private var theme
@@ -96,7 +115,9 @@ private struct RingProgress: View {
         let side = RingProgressLook.side(fixedSide, controlSize: controlSize, sizes: theme.sizes, textScale: textScale)
         let fraction = configuration.fractionCompleted
         let motion = theme.motion
-        let color = TrackLook.fill(tone: tone, isEnabled: isEnabled, in: theme.palette)
+        let colors = RingProgressLook.Colors(tone: tone, isOnFill: isOnFill, isEnabled: isEnabled, in: theme)
+        // On a fill, the words take the ring's colour for them; on a surface, each its look's own.
+        let wordColoring: TextLook.Coloring? = colors.words == nil ? nil : .inherited
         let schedule = AnimationTimelineSchedule(
             minimumInterval: Theme.MotionStyle.frameInterval,
             paused: !RingProgressLook.isTurning(fraction: fraction, motion: motion)
@@ -105,11 +126,11 @@ private struct RingProgress: View {
             TimelineView(schedule) { context in
                 let spans = RingProgressLook.spans(fraction: fraction, at: context.date, motion: motion)
                 ZStack {
-                    RingRenderer(track: theme.palette.fill, arcs: spans.map { span in
-                        RingRenderer.Arc(start: span.lowerBound, end: span.upperBound, color: color)
+                    RingRenderer(track: colors.track, arcs: spans.map { span in
+                        RingRenderer.Arc(start: span.lowerBound, end: span.upperBound, color: colors.arc)
                     })
                     if let currentValueLabel = configuration.currentValueLabel {
-                        RingValueLabel(side: side, label: currentValueLabel)
+                        RingValueLabel(side: side, label: currentValueLabel, coloring: wordColoring ?? .primary)
                     }
                 }
             }
@@ -119,10 +140,11 @@ private struct RingProgress: View {
             }
             if let label = configuration.label {
                 label
-                    .textRole(.footnote)
+                    .textLook(TextLook(.footnote, coloring: wordColoring))
                     .textMarkRoom(.bottom)
             }
         }
+        .foregroundStyle(orInherited: colors.words)
         .viewAccessibility(RingProgressLook.accessibility(fraction: fraction))
     }
 }
@@ -137,6 +159,37 @@ enum RingProgressLook {
     static let turnDuration: TimeInterval = 1
     /// How many dashes a still indeterminate ring shows, evenly round it, where motion is reduced.
     static let stillDashCount = 8
+    /// How opaque a ring on a tone's fill draws its whole track, in the colour that reads on that fill: faint enough
+    /// that the arc, in that colour, stands out from it at 3:1, or 4.5:1 with Increase Contrast, on every fill.
+    static let onFillTrackOpacity = 0.15
+
+    /// The colours a progress ring draws in.
+    struct Colors {
+        /// The whole track's.
+        let track: Color
+        /// The arc's.
+        let arc: Color
+        /// The words', on a tone's fill; nil on the theme's surfaces, where each takes its text look's own.
+        let words: Color?
+
+        /// The colours of a ring in `tone`: on the theme's surfaces, the neutral fill's track and the track's arc,
+        /// in the kit's disabled colour while disabled; on `tone`'s fill where `isOnFill`, the arc and the words in
+        /// the colour that reads on it, the arc faded to `theme`'s disabled opacity while disabled, over a track in
+        /// the same colour at ``RingProgressLook/onFillTrackOpacity``.
+        init(tone: Tone, isOnFill: Bool, isEnabled: Bool, in theme: ResolvedTheme) {
+            let palette = theme.palette
+            guard isOnFill else {
+                track = palette.fill
+                arc = TrackLook.fill(tone: tone, isEnabled: isEnabled, in: palette)
+                words = nil
+                return
+            }
+            let onFill = palette[tone].onFill
+            track = onFill.opacity(RingProgressLook.onFillTrackOpacity)
+            arc = isEnabled ? onFill : onFill.opacity(theme.opacities.disabled)
+            words = onFill
+        }
+    }
 
     /// How a change of the ring's value moves, given the change's own `transaction`: in its own animation where it has
     /// one, so a value that moves on a clock, as a hold's does, is followed at its pace rather than eased; not at all
@@ -222,5 +275,20 @@ enum RingProgressLook {
         ProgressView(value: 0.6)
             .progressViewStyle(.ring)
             .disabled(true)
+        OnFillRingPreview()
+    }
+}
+
+/// A ring on the accent's fill, as a screen in the brand's colour shows it.
+private struct OnFillRingPreview: View {
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        ProgressView(value: 0.3) {
+            Text(verbatim: "Starting")
+        }
+        .progressViewStyle(.ring(onFill: .accent))
+        .padding(theme.spacing.medium)
+        .background(theme.palette.accent.fill)
     }
 }

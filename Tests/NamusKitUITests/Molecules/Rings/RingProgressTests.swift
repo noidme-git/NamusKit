@@ -127,6 +127,71 @@ struct RingProgressTests {
         }
     }
 
+    /// The ring knew only the screen's surfaces: on a screen in a tone's fill, such as a start-up screen in the brand's
+    /// colour, its neutral track and its arc in the tone's text colour were drawn on a colour they aren't made for.
+    @Test("On a tone's fill, the arc stands out from its track, and the arc and labels read on the fill, in every tone")
+    func onFillContrast() {
+        for testCase in ContrastCases.cases {
+            for tone in Tone.allCases {
+                let colors = testCase.palette[tone]
+                let track = colors.onFill.composited(over: colors.fill, opacity: RingProgressLook.onFillTrackOpacity)
+                #expect(track != colors.fill, "\(testCase.name), \(tone): the track shows on the fill")
+                let arcOnTrack = colors.onFill.contrastRatio(with: track)
+                #expect(testCase.nonText.isMet(by: arcOnTrack), "\(testCase.name), \(tone): \(arcOnTrack)")
+                let onFill = colors.onFill.contrastRatio(with: colors.fill)
+                #expect(testCase.text.isMet(by: onFill), "\(testCase.name), \(tone): the labels \(onFill)")
+            }
+        }
+    }
+
+    /// The labels below and inside the ring took the quieter and main text colours, which aren't made for a fill.
+    /// Words this small are drawn with no pixel wholly covered, so they're found as mixes of the two colours.
+    @Test("Drawn on the accent's fill, the arc and the labels take the colour that reads on it, over a faint track")
+    @MainActor
+    func drawnOnFill() throws {
+        let colors = Theme.solid.palette(for: .light).accent
+        let track = colors.onFill.composited(over: colors.fill, opacity: RingProgressLook.onFillTrackOpacity)
+        let bare = try Self.onFillPixels(ProgressView(value: 0.25))
+        let labelled = try Self.onFillPixels(ProgressView(value: 0.25) {
+            Text(verbatim: "Starting")
+        } currentValueLabel: {
+            Text(verbatim: "25%")
+        })
+        let arc = bare.count(of: colors.onFill, inColumns: 0..<bare.width)
+        #expect(arc > 0, "the arc")
+        #expect(bare.count(of: track, inColumns: 0..<bare.width) > arc, "the faint whole track")
+        let mixes = labelled.mixes(of: colors.onFill, over: colors.fill)
+        #expect(!mixes.contains(nil), "nothing in another colour: no neutral track, no text colour")
+        func strong(_ mixes: [Double?]) -> Int {
+            mixes.count { ($0 ?? 0) >= 0.5 }
+        }
+        let words = strong(mixes) - strong(bare.mixes(of: colors.onFill, over: colors.fill))
+        #expect(words > 30, "the labels' words, in the on-fill colour: \(words)")
+    }
+
+    @Test("Disabled on a fill, the arc fades to the theme's disabled opacity over its track")
+    @MainActor
+    func drawnOnFillDisabled() throws {
+        let colors = Theme.solid.palette(for: .light).accent
+        let track = colors.onFill.composited(over: colors.fill, opacity: RingProgressLook.onFillTrackOpacity)
+        let faded = colors.onFill.composited(over: track, opacity: Theme.solid.opacities.disabled)
+        let pixels = try Self.onFillPixels(ProgressView(value: 0.25).disabled(true))
+        #expect(pixels.count(of: colors.onFill, inColumns: 0..<pixels.width) == 0)
+        #expect(pixels.count(of: faded, inColumns: 0..<pixels.width) > 0)
+    }
+
+    /// The pixels of `progress` drawn as a ring on the accent's fill, in the solid theme, light.
+    @MainActor
+    private static func onFillPixels(_ progress: some View) throws -> Pixels {
+        let view = progress
+            .progressViewStyle(.ring(onFill: .accent))
+            .padding(8)
+            .background(Color(Theme.solid.palette(for: .light).accent.fill))
+            .theme(.solid)
+            .environment(\.colorScheme, .light)
+        return try #require(OffscreenDrawing.image(of: view, scale: 2).flatMap(Pixels.init))
+    }
+
     /// A still quarter arc at the top was what a determinate 25% draws, so with Reduce Motion a task of unknown length
     /// read as a quarter done.
     @Test("A still indeterminate ring is evenly spaced dashes, a picture no value draws", arguments: [
@@ -141,6 +206,29 @@ struct RingProgressTests {
         for (index, dash) in still.enumerated() {
             #expect(abs(dash.lowerBound - Double(index) * share) < 1e-12)
             #expect(abs(dash.upperBound - dash.lowerBound - share / 2) < 1e-12, "dashes and gaps are equal")
+        }
+    }
+}
+
+private extension Pixels {
+    /// How far each pixel, row by row, is mixed from `bottom` towards `top`, 0 to 1, as `top` drawn over `bottom` at
+    /// part coverage or opacity blends; nil where a pixel isn't such a mix, within colour management's rounding.
+    func mixes(of top: SRGBColor, over bottom: SRGBColor) -> [Double?] {
+        func channels(_ colour: SRGBColor) -> [Double] {
+            [Double(colour.red), Double(colour.green), Double(colour.blue)]
+        }
+        let start = channels(bottom)
+        let end = channels(top)
+        // The channel that changes most measures the mix; the others must agree with it.
+        let widest = (0..<3).max { abs(end[$0] - start[$0]) < abs(end[$1] - start[$1]) } ?? 0
+        guard end[widest] != start[widest] else { return [] }
+        return (0..<height).flatMap { row in
+            (0..<width).map { column -> Double? in
+                let pixel = channels(colour(column: column, row: row).colour)
+                let mix = (pixel[widest] - start[widest]) / (end[widest] - start[widest])
+                let agrees = (0..<3).allSatisfy { abs(start[$0] + mix * (end[$0] - start[$0]) - pixel[$0]) <= 3 }
+                return agrees && (-0.02...1.02).contains(mix) ? min(max(mix, 0), 1) : nil
+            }
         }
     }
 }
