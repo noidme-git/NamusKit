@@ -72,6 +72,41 @@ enum KitSources {
         let style: String
     }
 
+    /// A public method a top-level type or extension declares: `photo(_:)` on ``Avatar``, which returns a
+    /// ``DecoratedAvatar``, or `watermark(_:)` on `View`, a modifier any view takes.
+    struct Method: Hashable {
+        /// The type whose body or extension declares it: "Avatar", or "View" for a modifier on every view.
+        let receiver: String
+        /// Its name: "photo".
+        let name: String
+        /// The name of the type it returns: "DecoratedAvatar", or "View" for `some View`.
+        let returns: String
+    }
+
+    /// The public methods `text` declares one level inside its top-level types and extensions, each with the type it
+    /// returns: the name after the declaration's last arrow, so a closure parameter's own arrow is passed over, and
+    /// `View` for `some View`. A method that returns nothing, or a type with no name, such as a tuple, isn't read.
+    static func methods(in text: String) -> [Method] {
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        let topLevel = /^(?:public )?(?:extension|(?:final )?(?:struct|enum|class|actor)) (\w+)/
+        var receiver: String?
+        var methods: [Method] = []
+        for (index, line) in lines.enumerated() {
+            if let match = line.firstMatch(of: topLevel) {
+                receiver = String(match.output.1)
+            }
+            guard let receiver, line.hasPrefix("    public func ") else { continue }
+            let end = lines[index...].firstIndex { $0.contains("{") } ?? index
+            let declaration = lines[index...end].joined(separator: " ").prefix { $0 != "{" }
+            guard let name = declaration.firstMatch(of: /public func (\w+)/),
+                  let arrow = declaration.ranges(of: "->").last,
+                  let returned = declaration[arrow.upperBound...].prefixMatch(of: /\s*(?:some\s+)?(\w+)/)
+            else { continue }
+            methods.append(Method(receiver: receiver, name: String(name.output.1), returns: String(returned.output.1)))
+        }
+        return methods
+    }
+
     /// The shorthands `text` declares for styles in its top-level extensions, such as `primary` from
     /// `extension ButtonStyle where Self == PrimaryButtonStyle { public static var primary … }`.
     static func styleShorthands(in text: String) -> [StyleShorthand] {
