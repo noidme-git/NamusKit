@@ -45,15 +45,6 @@ extension LogCoverageTests {
         redactor.redact(identifier)
     }
 
-    /// Waits, without sleeping, until `condition` holds: it lets other tasks run between checks, up to a bound.
-    func eventually(_ condition: () -> Bool) async -> Bool {
-        for _ in 0..<10_000 {
-            if condition() { return true }
-            await Task.yield()
-        }
-        return condition()
-    }
-
     /// Expects an entry at `level` under `category` whose message holds `fragment`.
     func expectEntry(
         _ level: LogLevel,

@@ -114,10 +114,11 @@ extension LogCoverageTests {
         _ = await lists.next()
         _ = await store.updates()
         _ = await store.updates(in: chat.id)
-        #expect(await eventually { sink.entries.contains { $0.message == "A stream of changes ended: 0 open" } })
+        // Streams end on the store's own queue, after the test let them go.
+        await sink.waitForEntry { $0.message == "A stream of changes ended: 0 open" }
         try await store.save(chat)
         #expect(await lists.next()?.count == 1)
-        #expect(await eventually { sink.entries.contains { $0.message.hasPrefix("Sent the list of conversations") } })
+        await sink.waitForEntry { $0.message.hasPrefix("Sent the list of conversations") }
 
         let category = "messaging.store"
         expectEntry(.debug, category, "Started a stream of the list of conversations: 1 open")

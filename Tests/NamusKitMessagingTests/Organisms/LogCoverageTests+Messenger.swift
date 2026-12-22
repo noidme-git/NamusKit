@@ -256,7 +256,7 @@ extension LogCoverageTests {
         _ = try await bob.messenger.receive(alice.seal(held.encoded(), to: bob.publicIdentity))
         try await bob.store.save(Conversation(group: team, participants: [alice.publicIdentity]))
         let taken = "Taking in 1 events held for group \(token(team))"
-        #expect(await eventually { sink.entries.contains { $0.message == taken } })
+        await sink.waitForEntry { $0.message == taken }
         // One more event waiting for a group than the messenger keeps: the oldest is forgotten. A group's events wait
         // unanswered, so nothing else piles up meanwhile.
         for _ in 0...1_000 {
