@@ -216,13 +216,13 @@ public actor Messenger {
     public func acceptRequest(_ id: Conversation.ID) async throws {
         let accepted = try await log.recordingFailure(to: "accept the request in", id) {
             () async throws -> (conversation: Conversation, incoming: MessageStore.IncomingIDs)? in
-            guard var conversation = try await store.loadConversation(id) else {
-                throw MessagingError.conversationNotFound
+            let accepted = try await store.updateConversation(id) { conversation -> Conversation? in
+                guard conversation.isRequest else { return nil }
+                conversation.isRequest = false
+                return conversation
             }
-            guard conversation.isRequest else { return nil }
-            conversation.isRequest = false
-            try await store.save(conversation)
-            return (conversation, try await store.loadIncomingMessageIDs(in: id))
+            guard let accepted else { return nil }
+            return (accepted, try await store.loadIncomingMessageIDs(in: id))
         }
         guard let (conversation, incoming) = accepted else {
             log.debug("Conversation \(redacted: id) isn't a request: nothing to accept")

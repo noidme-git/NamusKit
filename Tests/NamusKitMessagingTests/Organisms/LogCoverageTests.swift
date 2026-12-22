@@ -73,6 +73,24 @@ extension LogCoverageTests {
         expectNothingPersonal()
     }
 
+    @Test func aStoreLogsAChangeToAConversationAndOneThatLeavesItAsItWas() async throws {
+        let store = try MessageStore(location: .inMemory, now: now.closure, log: log)
+        let chat = Conversation(with: Identity().publicIdentity)
+        try await store.save(chat)
+        try await store.updateConversation(chat.id) { conversation in
+            conversation.title = "zebra"
+            conversation.isMuted = true
+        }
+        try await store.updateConversation(chat.id) { $0.isMuted = true }
+
+        let category = "messaging.store"
+        expectEntry(.debug, category, """
+            Updated conversation \(token(chat.id)): 1 participants, muted true, archived false, a request false
+            """)
+        expectEntry(.debug, category, "The change left conversation \(token(chat.id)) as it was: nothing saved")
+        expectNothingPersonal()
+    }
+
     @Test func aStoreLogsWhatItRemoves() async throws {
         let store = try MessageStore(location: .inMemory, now: now.closure, log: log)
         let person = Identity().publicIdentity
@@ -142,6 +160,9 @@ extension LogCoverageTests {
         await #expect(throws: MessagingError.invalidConversation) { try await store.save(invalid) }
         await #expect(throws: MessagingError.conversationNotFound) { try await store.add(stray) }
         await #expect(throws: MessagingError.conversationNotFound) { try await store.save(stray) }
+        await #expect(throws: MessagingError.conversationNotFound) {
+            try await store.updateConversation(elsewhere) { $0.isMuted = true }
+        }
         await #expect(throws: MessagingError.messageNotFound) {
             try await store.loadMessages(in: chat.id, before: unknown, limit: 10)
         }
@@ -157,6 +178,9 @@ extension LogCoverageTests {
             """)
         expectEntry(.warning, category, "Couldn't add message \(token(stray.id)): MessagingError.conversationNotFound")
         expectEntry(.warning, category, "Couldn't save message \(token(stray.id)): MessagingError.conversationNotFound")
+        expectEntry(.warning, category, """
+            Couldn't update conversation \(token(elsewhere)): MessagingError.conversationNotFound
+            """)
         expectEntry(.warning, category, "Couldn't load a page of \(token(chat.id)): MessagingError.messageNotFound")
         expectEntry(.warning, category, """
             Couldn't mark as read the messages of \(token(chat.id)): MessagingError.messageNotFound
