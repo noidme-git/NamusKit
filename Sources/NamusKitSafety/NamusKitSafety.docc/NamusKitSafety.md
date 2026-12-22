@@ -62,7 +62,9 @@ again. The prompts still show, as the system shows them on its own. Plan for it:
   then leave what they kept, the prompts and the escalation scheduler as they are, until they can read it: call
   ``SOS/reload()`` and ``CheckInTimer/reload()`` when protected data becomes available. Until then, the timer turns
   down a new plan or a snooze with ``SafetyError/storeUnavailable``, and a data wipe's step fails so the wipe runs it
-  again.
+  again. What a newer version of the kit kept, as after the app went back to an older version, this one never reads:
+  the timer turns the same changes down, and its wipe step fails, with ``SafetyError/storeFromNewerVersion`` until a
+  version that reads it runs, so ask the person to update the app; the SOS leaves it until then or a data wipe.
 
 ## Getting started
 

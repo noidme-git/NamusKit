@@ -29,7 +29,9 @@ import Observation
 ///
 /// What the SOS kept can't be read before the device's first unlock when its store is protected. Made then, the SOS
 /// leaves it as it is and picks it up at ``reload()``, or at the first of its methods called once it can read it. An
-/// SOS started meanwhile still goes, but isn't kept, and what was kept is picked up once it's over.
+/// SOS started meanwhile still goes, but isn't kept, and what was kept is picked up once it's over. What a newer
+/// version of the kit kept, as after the app went back to an older version, is never read by this one: it stays as it
+/// is, with the same rules, until a version that reads it runs or a data wipe forgets it.
 ///
 /// ## Limits
 ///
@@ -62,8 +64,8 @@ public final class SOS {
     @ObservationIgnored private let stopwatch: Stopwatch
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let log: Log
-    /// Whether what the SOS kept couldn't be read yet, as before the device's first unlock: until it's read, nothing
-    /// replaces it.
+    /// Whether what the SOS kept can't be read, as before the device's first unlock, or by this version at all when a
+    /// newer one kept it: until it's read, or a data wipe forgets it, nothing replaces it.
     @ObservationIgnored private var isWaitingForStore = false
     /// The countdown under way.
     @ObservationIgnored private var countdown: TimedStep?
@@ -130,9 +132,12 @@ public final class SOS {
         if record != nil {
             log.notice("Picked up the SOS kept from before: \(public: state.logName)")
         }
-        if case .unavailable = loaded {
+        switch loaded {
+        case .unavailable?, .newerForm?:
             isWaitingForStore = true
             log.warning("The SOS kept from before can't be read yet: it stays as it is until it can")
+        case .nothing?, .value?, nil:
+            break
         }
         reporter.resume()
     }
@@ -178,7 +183,7 @@ public final class SOS {
         let loaded = saved.load()
         self.saved = saved
         switch loaded {
-        case .unavailable:
+        case .unavailable, .newerForm:
             log.debug("The SOS kept from before still can't be read")
             return
         case .nothing:

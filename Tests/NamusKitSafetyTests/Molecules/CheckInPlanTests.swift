@@ -168,7 +168,7 @@ struct SavedValueTests {
         let newer = Data([2]) + Data(#"{"people":[{"id":"zebra-sam"}]}"#.utf8)
         try store.save(newer, to: "people")
         var people = saved(in: store)
-        #expect(people.load().isUnavailable)
+        #expect(people.load().isNewerForm)
         #expect(people.isAvailable == false)
 
         people.keep(nil)
@@ -247,5 +247,10 @@ extension SavedValue.Loaded {
     /// Whether what's kept can't be read now.
     var isUnavailable: Bool {
         if case .unavailable = self { true } else { false }
+    }
+
+    /// Whether what's kept is in a form this version doesn't read.
+    var isNewerForm: Bool {
+        if case .newerForm = self { true } else { false }
     }
 }

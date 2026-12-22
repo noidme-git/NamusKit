@@ -11,8 +11,11 @@ extension CheckInTimer {
     /// so the removal goes before the wipe's later phases erase what the scheduler may need, such as the app's
     /// credentials, but it doesn't hold the wipe up for a scheduler that can't be reached: until the scheduler confirms
     /// each removal, the timer keeps trying while the app runs, and keeps only the incidents' identifiers, so the next
-    /// launch goes on trying. The step fails while what the timer kept can't be read yet, as before the device's first
-    /// unlock, so that ``DataWipe/resume()`` runs it again once it can.
+    /// launch goes on trying. The step fails while what the timer kept can't be read, as it may name a missed check-in
+    /// the scheduler holds, so that ``DataWipe/resume()`` runs it again once it can: with
+    /// ``SafetyError/storeUnavailable`` before the device's first unlock, and with
+    /// ``SafetyError/storeFromNewerVersion`` when a newer version of the kit kept it, until a version that reads it
+    /// runs.
     public nonisolated func register(into registry: inout Registry) {
         registry.add(DataWipe.Step("safety.check-ins", phase: .stop) { [self] in
             try await forgetForWipe()
@@ -21,9 +24,9 @@ extension CheckInTimer {
 
     func forgetForWipe() async throws {
         reload()
-        guard !isWaitingForStore else {
+        if let unreadableStore {
             log.error("Couldn't forget the check-ins for a data wipe: what they kept can't be read yet")
-            throw SafetyError.storeUnavailable
+            throw unreadableStore
         }
         timer?.cancel()
         timer = nil

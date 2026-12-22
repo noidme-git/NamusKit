@@ -264,3 +264,48 @@ extension CheckInTimerTests {
         #expect(try store.load("check-ins") == nil)
     }
 }
+
+// MARK: - Check-ins a newer version kept
+
+extension CheckInTimerTests {
+    /// Check-ins as a newer version of the kit keeps them, in a form this version doesn't read, as after the app went
+    /// back to an older version.
+    static let keptByNewerVersion = Data([2]) + Data("{}".utf8)
+
+    @Test func checkInsANewerVersionKeptTurnChangesDownUntilAVersionThatReadsThemRuns() throws {
+        try store.save(Self.keptByNewerVersion, to: "check-ins")
+        let timer = makeTimer(store: store)
+
+        #expect(throws: SafetyError.storeFromNewerVersion) { try timer.start(Self.hourly, alerting: [.ana]) }
+        #expect(throws: SafetyError.storeFromNewerVersion) { try timer.snooze(for: .seconds(60)) }
+        timer.reload()
+        #expect(throws: SafetyError.storeFromNewerVersion) { try timer.start(Self.hourly, alerting: [.ana]) }
+        #expect(try store.load("check-ins") == Self.keptByNewerVersion)
+    }
+
+    @Test func checkInsFoundNewerOnceTheyCanBeReadSaySo() throws {
+        try store.save(Self.keptByNewerVersion, to: "check-ins")
+        let locked = FaultInjectingFileStore(store)
+        locked.fail([.load], with: CoreError.deviceLocked)
+        let timer = makeTimer(store: locked)
+        #expect(throws: SafetyError.storeUnavailable) { try timer.start(Self.hourly, alerting: [.ana]) }
+
+        locked.stopFailing()
+        #expect(throws: SafetyError.storeFromNewerVersion) { try timer.start(Self.hourly, alerting: [.ana]) }
+    }
+
+    /// What a newer version kept may name a missed check-in the escalation scheduler holds, which only a version that
+    /// reads it can remove: the wipe stays pending, for the reason the app can tell the person.
+    @Test func aDataWipeLeavesCheckInsANewerVersionKeptForAVersionThatReadsThem() async throws {
+        try store.save(Self.keptByNewerVersion, to: "check-ins")
+        let timer = makeTimer(escalations: FakeEscalationScheduler(), store: store)
+        var registry = Registry()
+        timer.register(into: &registry)
+        let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore())
+
+        let report = await wipe.run()
+        #expect(report.failures.first?.error as? SafetyError == .storeFromNewerVersion)
+        #expect(wipe.isPending)
+        #expect(try store.load("check-ins") == Self.keptByNewerVersion)
+    }
+}

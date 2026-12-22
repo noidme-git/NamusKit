@@ -45,7 +45,9 @@ import Observation
 /// what it kept can't be read before the first unlock when its store is protected. The timer then leaves the prompts,
 /// the escalation scheduler and what it kept as they are, turns down ``start(_:alerting:)`` and ``snooze(for:)`` with
 /// ``SafetyError/storeUnavailable``, and picks the check-ins up at ``reload()``, or at the first of its methods called
-/// once it can read them.
+/// once it can read them. What a newer version of the kit kept, as after the app went back to an older version, is
+/// never read by this one: the timer leaves it all the same, turns the same changes down with
+/// ``SafetyError/storeFromNewerVersion``, and a data wipe's step fails with it, until a version that reads it runs.
 @MainActor
 @Observable
 public final class CheckInTimer {
@@ -83,9 +85,10 @@ public final class CheckInTimer {
     @ObservationIgnored let calendar: Calendar
     @ObservationIgnored let randomUnit: @Sendable () -> Double
     @ObservationIgnored let log: Log
-    /// Whether what the timer kept couldn't be read yet, as before the device's first unlock: until it can, the timer
+    /// Why what the timer kept can't be read, as the error a change is turned down with: before the device's first
+    /// unlock, or by this version at all when a newer one kept it; nil once it's been read. Until then, the timer
     /// changes nothing it kept, nor its prompts or the escalation scheduler.
-    @ObservationIgnored var isWaitingForStore = false
+    @ObservationIgnored var unreadableStore: SafetyError?
     /// Where the timer stands, with the due date a missed check-in was for.
     @ObservationIgnored var phase = Phase.idle
     /// The identifiers the next missed check-in goes with.
@@ -207,8 +210,8 @@ public final class CheckInTimer {
         reporter.onChange = { [weak self] in
             self?.reporterChanged()
         }
-        if case .unavailable = loaded {
-            isWaitingForStore = true
+        if let loaded, let unreadable = Self.unreadableStore(loaded) {
+            unreadableStore = unreadable
             log.warning("The check-ins kept from before can't be read yet: nothing changes until they can")
             return
         }

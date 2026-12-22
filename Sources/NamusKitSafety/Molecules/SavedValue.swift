@@ -18,9 +18,12 @@ struct SavedValue<Value: Codable>: Sendable {
         case nothing
         /// The value kept from before.
         case value(Value)
-        /// A file is kept, but it can't be read now, or not by this version of the kit: it stays as it is for a later
-        /// load.
+        /// A file is kept, but the store can't read it now, such as before the device's first unlock: it stays as it
+        /// is for a later load.
         case unavailable
+        /// A file is kept in a form newer than this version of the kit reads: it stays as it is for a version that
+        /// reads it.
+        case newerForm
     }
 
     /// Where the value is kept.
@@ -50,8 +53,8 @@ struct SavedValue<Value: Codable>: Sendable {
         self.log = log
     }
 
-    /// Reads the value kept from before: nothing, the value, or unavailable when the file can't be read now, or is in a
-    /// newer form.
+    /// Reads the value kept from before: nothing, the value, unavailable when the store can't read the file now, or
+    /// newer form when this version of the kit doesn't read it.
     mutating func load() -> Loaded {
         do {
             guard let data = try store.load(path) else {
@@ -70,7 +73,7 @@ struct SavedValue<Value: Codable>: Sendable {
                     reads; it stays as it is
                     """)
                 isAvailable = false
-                return .unavailable
+                return .newerForm
             case .unknown(let version, _):
                 log.error("""
                     Couldn't read what was kept for the \(public: name), so it's forgotten: form \(version) is no \

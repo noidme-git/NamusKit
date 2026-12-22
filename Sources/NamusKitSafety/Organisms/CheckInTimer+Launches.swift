@@ -14,7 +14,8 @@ extension CheckInTimer {
         let loaded = saved.load()
         self.saved = saved
         switch loaded {
-        case .unavailable:
+        case .unavailable, .newerForm:
+            unreadableStore = Self.unreadableStore(loaded)
             log.debug("The check-ins kept from before still can't be read")
             return
         case .nothing:
@@ -23,9 +24,23 @@ extension CheckInTimer {
             reporter.restore(record.reporter)
             pickUp(record)
         }
-        isWaitingForStore = false
+        unreadableStore = nil
         takeUp()
         publishState()
+    }
+
+    /// Whether what the timer kept can't be read: until it can, the timer changes nothing it kept.
+    var isWaitingForStore: Bool {
+        unreadableStore != nil
+    }
+
+    /// The error a change is turned down with while what the timer kept is as `loaded` found it; nil once it's read.
+    static func unreadableStore(_ loaded: SavedValue<Record>.Loaded) -> SafetyError? {
+        switch loaded {
+        case .unavailable: .storeUnavailable
+        case .newerForm: .storeFromNewerVersion
+        case .nothing, .value: nil
+        }
     }
 
     /// Takes in what the timer kept from before.
