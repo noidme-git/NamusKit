@@ -12,8 +12,9 @@ import SwiftUI
 /// theme's, as `haptic(_:trigger:)` says.
 ///
 /// Show it with `toast(item:edge:duration:content:)`, which slides it in from its edge in the theme's motion, or fades
-/// it where motion is reduced, and takes it away after `duration`, twice as long while VoiceOver runs. People swipe it
-/// back towards its edge to dismiss it sooner; the action dismisses it too.
+/// it where motion is reduced, and takes it away after `duration`, twice as long while VoiceOver or Switch Control
+/// runs, and never while a person reads it with either or swipes it. People swipe it back towards its edge to dismiss
+/// it sooner; the action dismisses it too.
 ///
 /// ```swift
 /// @State private var notice: Notice?
@@ -241,13 +242,6 @@ enum ToastLook {
     enum DismissAction: Hashable, Sendable {
         /// Take the toast away.
         case dismiss
-    }
-
-    /// How long a toast stays: `duration`, or twice as long while VoiceOver runs (`isVoiceOverRunning`), so it can be
-    /// heard and reached; never below zero.
-    static func duration(_ duration: Duration, isVoiceOverRunning: Bool) -> Duration {
-        let shown = max(duration, .zero)
-        return isVoiceOverRunning ? shown * 2 : shown
     }
 
     /// Waits `duration` on `stopwatch`: true once it has passed, false where the wait was cancelled, as it is when the

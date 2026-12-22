@@ -13,9 +13,10 @@ extension View {
     /// ```
     ///
     /// The toast slides in from `edge` and back out in the theme's motion, or fades where motion is reduced. It stays
-    /// for `duration`, twice as long while VoiceOver runs, so it can be heard and reached. A new item replaces the
-    /// toast showing and starts its time again. It's drawn over this view, inset from the edge by the toast's margin,
-    /// inside the safe area.
+    /// for `duration`, twice as long while VoiceOver or Switch Control runs, so it can be heard and reached, and never
+    /// goes while a person reads it with either or swipes it: once they let go, it has its whole time again. A new
+    /// item replaces the toast showing and starts its time again. It's drawn over this view, inset from the edge by
+    /// the toast's margin, inside the safe area.
     ///
     /// It announces each toast to VoiceOver as it appears, and writes to the log under "ui.toast", as ``Toast`` says.
     ///
@@ -39,7 +40,8 @@ extension View {
     }
 }
 
-/// Shows a toast over the view, times it, follows a swipe away, and writes and announces what happens to it.
+/// Shows a toast over the view, times it, holding it while it's read or swiped, follows a swipe away, and writes and
+/// announces what happens to it.
 private struct ToastPresenter<Item: Identifiable, Leading: View>: ViewModifier {
     let item: Binding<Item?>
     let edge: VerticalEdge
@@ -49,16 +51,25 @@ private struct ToastPresenter<Item: Identifiable, Leading: View>: ViewModifier {
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
     @Environment(\.announcer) private var announcer
-    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverRunning
     @Environment(\.viewClock) private var clock
     @EnvironmentLog private var log
+    @AssistiveTechnologyRunning private var isAssistiveTechnologyRunning
     @State private var dragOffset: CGFloat = 0
     @State private var pendingReason: ToastDismissal.Reason?
+    /// Whether a finger is on the toast, swiping it: it turns false whenever the swipe ends, also where the system
+    /// cancelled it.
+    @GestureState private var isSwiping = false
     @AccessibilityFocusState private var isReadingToast: Bool
 
     func body(content: Content) -> some View {
         let tokens = theme.components.toast
         let margin = TokenSafety.spacing(tokens.margin, in: theme, standard: theme.spacing.large)
+        let wait = ToastWait(
+            shown: item.wrappedValue?.id,
+            isRead: isReadingToast,
+            isSwiped: isSwiping,
+            isAssistiveTechnologyRunning: isAssistiveTechnologyRunning
+        )
         content
             .overlay(alignment: edge == .top ? .top : .bottom) {
                 if let shown = item.wrappedValue {
@@ -73,13 +84,9 @@ private struct ToastPresenter<Item: Identifiable, Leading: View>: ViewModifier {
                 }
             }
             .animation(theme.motion.animation(.standard), value: item.wrappedValue?.id)
-            .task(id: item.wrappedValue?.id) {
-                guard item.wrappedValue != nil else { return }
-                await ToastLook.timeOut(
-                    after: ToastLook.duration(duration, isVoiceOverRunning: isVoiceOverRunning),
-                    stopwatch: clock.stopwatch(),
-                    dismissal: dismissal
-                )
+            .task(id: wait) {
+                guard let time = wait.time(for: duration) else { return }
+                await ToastLook.timeOut(after: time, stopwatch: clock.stopwatch(), dismissal: dismissal)
             }
             .onAppear {
                 if item.wrappedValue != nil {
@@ -94,6 +101,7 @@ private struct ToastPresenter<Item: Identifiable, Leading: View>: ViewModifier {
     /// Follows a swipe back towards the toast's edge, and dismisses it past the threshold or springs it back.
     private var swipe: some Gesture {
         DragGesture(minimumDistance: HitArea.dragDistance)
+            .updating($isSwiping) { _, isSwiping, _ in isSwiping = true }
             .onChanged { drag in
                 dragOffset = ToastLook.offset(following: drag.translation.height, edge: edge)
             }
@@ -173,4 +181,27 @@ struct ToastDismissal: Sendable {
 
     /// Takes the toast away for a reason.
     let dismiss: @MainActor @Sendable (Reason) -> Void
+}
+
+/// What a shown toast's time hangs on: the toast showing, whether VoiceOver or Switch Control is on it or a finger
+/// swipes it, and whether either runs. A change to any of it starts the toast's time again, whole.
+struct ToastWait<ID: Hashable>: Hashable {
+    /// The toast showing; nil while none does.
+    let shown: ID?
+    /// Whether VoiceOver or Switch Control is on the toast, reading it.
+    let isRead: Bool
+    /// Whether a finger is on the toast, swiping it.
+    let isSwiped: Bool
+    /// Whether VoiceOver or Switch Control runs.
+    let isAssistiveTechnologyRunning: Bool
+
+    /// How long the toast waits before it goes by itself: `duration`, twice as long while VoiceOver or Switch Control
+    /// runs, so it can be heard and reached, never below zero. Nil, no wait at all, while none shows or while a person
+    /// holds it, reading it with VoiceOver or Switch Control or swiping it, so it never goes from under them; focus on
+    /// it while neither runs holds nothing, as no one reads it there.
+    func time(for duration: Duration) -> Duration? {
+        guard shown != nil, !isSwiped, !(isRead && isAssistiveTechnologyRunning) else { return nil }
+        let time = max(duration, .zero)
+        return isAssistiveTechnologyRunning ? time * 2 : time
+    }
 }

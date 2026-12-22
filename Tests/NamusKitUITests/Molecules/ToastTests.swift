@@ -6,11 +6,30 @@ import Testing
 
 @MainActor
 struct ToastTests {
-    @Test("A toast stays for its time, twice as long while VoiceOver runs, and never less than none")
-    func duration() {
-        #expect(ToastLook.duration(.seconds(4), isVoiceOverRunning: false) == .seconds(4))
-        #expect(ToastLook.duration(.seconds(4), isVoiceOverRunning: true) == .seconds(8))
-        #expect(ToastLook.duration(.seconds(-1), isVoiceOverRunning: true) == .zero)
+    /// Only VoiceOver doubled a toast's time, and nothing held it: VoiceOver lost it mid-read, a finger mid-swipe.
+    @Test("A toast waits its time, twice as long while VoiceOver or Switch Control runs, and never while it's held")
+    func wait() {
+        func time(
+            _ duration: Duration = .seconds(4),
+            isRead: Bool = false,
+            isSwiped: Bool = false,
+            isAssistiveTechnologyRunning: Bool = false
+        ) -> Duration? {
+            ToastWait(
+                shown: 1,
+                isRead: isRead,
+                isSwiped: isSwiped,
+                isAssistiveTechnologyRunning: isAssistiveTechnologyRunning
+            ).time(for: duration)
+        }
+        #expect(time() == .seconds(4))
+        #expect(time(isAssistiveTechnologyRunning: true) == .seconds(8))
+        #expect(time(.seconds(-1), isAssistiveTechnologyRunning: true) == .zero, "never less than none")
+        #expect(time(isRead: true, isAssistiveTechnologyRunning: true) == nil, "read, it doesn't go from under them")
+        #expect(time(isSwiped: true) == nil, "nor from under a finger")
+        #expect(time(isRead: true) == .seconds(4), "focus while neither runs is no one reading")
+        let none = ToastWait<Int>(shown: nil, isRead: false, isSwiped: false, isAssistiveTechnologyRunning: false)
+        #expect(none.time(for: .seconds(4)) == nil, "no toast, no wait")
     }
 
     @Test("It expires once its time has passed on the clock it's given, waiting exactly that long")
@@ -129,6 +148,29 @@ struct ToastTests {
         drawn.draw()
         #expect(presentation.item == nil)
         #expect(log.written.last == LogCoverageTests.Written(.notice, "dismissed reason=timeout"))
+    }
+
+    /// Only VoiceOver doubled a toast's time: with Switch Control running, its Undo was gone in four seconds.
+    @Test("Shown while VoiceOver or Switch Control runs, a toast waits twice its time on the view's clock, then goes")
+    func assistiveTechnologyDoublesTheWait() async {
+        let clock = ManualClock()
+        let presentation = ToastShown()
+        presentation.item = ToastShown.Item(id: 1)
+        let drawn = DrawnAccessibility(
+            Color.clear
+                .toast(item: Binding(get: { presentation.item }, set: { presentation.item = $0 })) { _ in
+                    Toast(String("Removed"), actionTitle: String("Undo")) {}
+                }
+                .environment(\.announcer, Announcer { _ in })
+                .environment(\.viewClock, ViewClock(clock))
+                .environment(\.assistiveTechnologyOverride, true)
+        )
+        await clock.waitForSleepers(count: 1)
+        #expect(clock.nextDeadline == TestInstant(offset: .seconds(8)), "twice the four seconds")
+        clock.advance(by: .seconds(8))
+        await settle()
+        #expect(presentation.item == nil)
+        withExtendedLifetime(drawn) {}
     }
 
     @Test("A wait that ends after its toast was replaced takes nothing away: the new toast's wait starts over")
