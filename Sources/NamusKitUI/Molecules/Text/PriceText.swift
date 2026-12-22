@@ -232,17 +232,15 @@ enum PriceFormat {
         )
     }
 
-    /// What VoiceOver hears of a range of prices: "From 499 Indian rupees to 899 Indian rupees".
+    /// What VoiceOver hears of a range of prices, in the kit's words for a range
+    /// (``KitWords/spokenRange(_:format:_:format:)``), each end as every price is read: "From 499 Indian rupees to
+    /// 899 Indian rupees".
     static func rangeAccessibility(from lowest: Price, to highest: Price) -> ViewAccessibility {
-        let (low, lowStyle) = (shownAmount(of: lowest), spokenStyle(for: lowest))
-        let (high, highStyle) = (shownAmount(of: highest), spokenStyle(for: highest))
-        return ViewAccessibility(label: .words(.kit(LocalizedStringResource(
-            "From \(low, format: lowStyle) to \(high, format: highStyle)",
-            bundle: #bundle,
-            comment: """
-                VoiceOver's reading of a range of prices, lowest first, such as a product's before its size or colour \
-                is chosen: From 499 rupees to 899 rupees.
-                """
+        ViewAccessibility(label: .words(.kit(KitWords.spokenRange(
+            shownAmount(of: lowest),
+            format: spokenStyle(for: lowest),
+            shownAmount(of: highest),
+            format: spokenStyle(for: highest)
         ))))
     }
 

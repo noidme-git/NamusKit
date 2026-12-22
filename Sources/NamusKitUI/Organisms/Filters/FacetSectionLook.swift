@@ -246,7 +246,7 @@ enum FacetSectionLook {
             bundle: #bundle,
             comment: """
                 A choice in a filter of ratings, after stars filled to it: things rated this many stars or more, \
-                such as 4 and up.
+                such as 4 and up. It also stands alone, with no stars, on a filter's chip or token.
                 """
         )
     }
