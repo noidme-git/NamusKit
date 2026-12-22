@@ -70,7 +70,7 @@ let package = Package(
         .target(name: "NamusKitUI", dependencies: ["NamusKitCore"], resources: [.process("Resources")]),
 
         // Wave 3
-        .target(name: "NamusKitTesting", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity", "NamusKitAPI", "NamusKitAI", "NamusKitNostr"]),
+        .target(name: "NamusKitTesting", dependencies: ["NamusKitCore", "NamusKitIdentity", "NamusKitAPI", "NamusKitNostr"]),
         .target(name: "NamusKitMessaging", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity", "NamusKitSync"]),
         .target(name: "NamusKitMesh", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity"]),
         .target(name: "NamusKitMedia", dependencies: ["NamusKitCore", "NamusKitWire"]),
