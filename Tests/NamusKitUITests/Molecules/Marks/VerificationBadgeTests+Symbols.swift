@@ -4,16 +4,24 @@ import Testing
 
 /// Where a badge's symbol is drawn against the badge's frame and its words. A symbol can draw past the box its font
 /// gives it, as the phone's handset does at its left and the identity's shield at its right, so a badge with one of
-/// those symbols keeps room at that side, and draws every other symbol just as the bare symbol draws.
+/// those symbols, of any kind, keeps room at that side, and draws every other symbol just as the bare symbol draws.
 extension VerificationBadgeTests {
+    /// The app's own kinds with the two symbols that draw past their box. Their words are one letter, narrower than
+    /// the symbol, so where the words go under the symbol, the symbol, not the words, meets both of the badge's sides.
+    static let customKindsDrawingPast: [VerificationKind] = [
+        .custom(id: "line", title: Text(verbatim: "A"), systemImage: "phone.fill.badge.checkmark"),
+        .custom(id: "person", title: Text(verbatim: "A"), systemImage: "person.badge.shield.checkmark.fill")
+    ]
+
     /// The phone kind's handset was drawn past the badge's frame by about a point and a half, alone or beside its
     /// words, in every language; the identity kind's shield was too, alone, and beside its words in right-to-left.
+    /// Then the room was the kind's, so an app's own kind with either symbol still drew past the frame.
     @Test(
-        "Each kind's symbol stays inside its badge, alone or beside its words, in either direction",
+        "Each symbol stays inside its badge, of the kit's kinds or the app's, alone or beside its words, either way",
         arguments: ScriptRenderingTests.textSizes, ComponentDirection.directions
     )
     func symbolsInsideTheBadge(textSize: DynamicTypeSize, direction: LayoutDirection) throws {
-        for kind in Self.builtInKinds {
+        for kind in Self.builtInKinds + Self.customKindsDrawingPast {
             for showsCaption in [false, true] {
                 let badge = VerificationBadge(kind, showsCaption: showsCaption)
                     .environment(\.layoutDirection, direction)

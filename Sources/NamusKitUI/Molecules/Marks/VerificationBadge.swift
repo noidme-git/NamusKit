@@ -136,13 +136,14 @@ extension VerificationKind {
 
     /// The sides of a badge's symbol it draws past, in `direction`, where the badge keeps room so it stays inside:
     /// the phone's handset reaches past the symbol's left side and the identity's shield past its right, by about a
-    /// point and a half at the default text size. A symbol isn't mirrored for right-to-left reading, so it passes the
-    /// same side in both directions, the leading side in one and the trailing in the other. None for every other
-    /// kind, whose symbol stays inside and is drawn just as the bare symbol draws, and none for the app's own symbol.
+    /// point and a half at the default text size, whichever kind shows them, the kit's or the app's. A symbol isn't
+    /// mirrored for right-to-left reading, so it passes the same side in both directions, the leading side in one and
+    /// the trailing in the other. None for every other symbol, which stays inside and is drawn just as the bare symbol
+    /// draws.
     func badgeSymbolOverhang(in direction: LayoutDirection) -> Edge.Set {
-        switch self {
-        case .phone: direction == .leftToRight ? .leading : .trailing
-        case .identity: direction == .leftToRight ? .trailing : .leading
+        switch badgeSymbol {
+        case "phone.fill.badge.checkmark": direction == .leftToRight ? .leading : .trailing
+        case "person.badge.shield.checkmark.fill": direction == .leftToRight ? .trailing : .leading
         default: []
         }
     }
