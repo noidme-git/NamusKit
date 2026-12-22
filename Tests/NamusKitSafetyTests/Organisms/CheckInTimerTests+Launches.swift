@@ -87,7 +87,7 @@ extension CheckInTimerTests {
         try third?.start(Self.hourly, alerting: [.sam])
         #expect(await eventually { scheduler.pending.count == 2 })
         third = nil
-        try store.save(Data("not check-ins".utf8), to: "check-ins")
+        try store.save(damagedFile("not check-ins"), to: "check-ins")
         _ = makeTimer(prompts: makePrompts(scheduler), store: store)
         #expect(await eventually { scheduler.pending.isEmpty })
     }

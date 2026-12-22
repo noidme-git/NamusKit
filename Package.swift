@@ -78,7 +78,7 @@ let package = Package(
         .target(name: "NamusKitPurchases", dependencies: ["NamusKitCore"]),
         // Wave 4
         .target(name: "NamusKitPlaces", dependencies: ["NamusKitCore"]),
-        .target(name: "NamusKitSafety", dependencies: ["NamusKitCore", "NamusKitPlaces", "NamusKitNotifications"]),
+        .target(name: "NamusKitSafety", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitPlaces", "NamusKitNotifications"]),
         // Wave 5: screen wiring, connecting data kits to NamusKitUI's views
         .target(name: "NamusKitChatUI", dependencies: ["NamusKitCore", "NamusKitIdentity", "NamusKitSync", "NamusKitUI", "NamusKitMessaging", "NamusKitMedia"]),
         .target(name: "NamusKitChatsUI", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitUI", "NamusKitMessaging", "NamusKitContacts", "NamusKitGroups", "NamusKitSearch"], resources: [.process("Resources")]),

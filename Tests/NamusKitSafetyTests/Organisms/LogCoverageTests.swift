@@ -263,7 +263,7 @@ extension LogCoverageTests {
     }
 
     @Test func anSOSLogsWhatItKeepsPicksUpAndForgets() async throws {
-        try store.save(Data("not an SOS".utf8), to: "sos")
+        try store.save(damagedFile("not an SOS"), to: "sos")
         _ = makeSOS(store: store)
         sender.failAlways(.ana)
         var first: SOS? = makeSOS(store: store)
@@ -283,6 +283,21 @@ extension LogCoverageTests {
         expectEntry(.notice, category, "Resumed 1 alert(s) on their way to 1 recipient(s)")
         expectEntry(.info, category, "Forgot the SOS for a data wipe, without sending anything more")
         expectEntry(.debug, category, "The SOS went from active to idle")
+        expectNothingPersonal()
+    }
+
+    @Test func anSOSLogsAKeptFileInAFormItDoesntRead() throws {
+        // A newer form stays for the version that reads it; an older one no version writes now is forgotten.
+        try store.save(Data([2]) + Data("{}".utf8), to: "sos")
+        _ = makeSOS(store: store)
+        #expect(try store.load("sos") != nil)
+        try store.save(Data([0]) + Data("{}".utf8), to: "sos")
+        _ = makeSOS(store: store)
+        #expect(try store.load("sos") == nil)
+
+        let category = "safety.sos"
+        expectEntry(.error, category, "The SOS kept from before is in form 2, newer than this version of the kit reads")
+        expectEntry(.error, category, "Couldn't read what was kept for the SOS, so it's forgotten: form 0 is no longer")
         expectNothingPersonal()
     }
 

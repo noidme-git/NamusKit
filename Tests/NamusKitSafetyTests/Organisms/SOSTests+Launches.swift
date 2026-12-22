@@ -63,7 +63,7 @@ extension SOSTests {
     }
 
     @Test func somethingUnreadableKeptIsForgotten() throws {
-        try store.save(Data("not an SOS".utf8), to: "sos")
+        try store.save(damagedFile("not an SOS"), to: "sos")
         let sos = makeSOS(store: store)
         #expect(sos.state == .idle)
         #expect(try store.load("sos") == nil)
