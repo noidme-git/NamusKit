@@ -3,7 +3,7 @@ import SwiftUI
 
 /// An allowance and what's left of it: "3 of 5 left", "12 of 30 left", "Unlimited", with when it renews.
 ///
-/// The app's noun says what's counted, such as "Super Likes" or "Contacts you can view". Where the allowance has a
+/// The app's noun says what's counted, such as "Highlights" or "Contacts you can view". Where the allowance has a
 /// total, a bar shows the share left, with the count beside it; without one, the count alone; an unlimited allowance
 /// says so, with no bar. Once none are left the bar and the words take the warning's tone, and the words say "None
 /// left", so it shows by more than colour. Where the app gives a renewal date, a line under it counts down to it,
@@ -14,12 +14,12 @@ import SwiftUI
 /// start of its line. The bar's gauge keeps that room itself; the meter keeps it around the words it draws on its own.
 ///
 /// ```swift
-/// QuotaMeter(.limited(remaining: 3, total: 5, renewalDate: likes.renewal), noun: Text("Super Likes"))
+/// QuotaMeter(.limited(remaining: 3, total: 5, renewalDate: highlights.renewal), noun: Text("Highlights"))
 /// QuotaMeter(.limited(remaining: 12), noun: Text("Contacts you can view"))
 /// QuotaMeter(.unlimited, noun: Text("Likes"))
 /// ```
 ///
-/// VoiceOver reads the allowance as one element, the noun with what's left as its value, "Super Likes, 3 of 5 left",
+/// VoiceOver reads the allowance as one element, the noun with what's left as its value, "Highlights, 3 of 5 left",
 /// and the renewal after it as "Renews in" with the time left in words, "4 hours, 12 minutes". It isn't a control.
 ///
 /// It writes to the log under "ui.quota-meter", at debug, which band of the allowance it shows as it appears and as
@@ -32,7 +32,7 @@ import SwiftUI
 ///   and a ``CountdownText`` to the renewal. What's left is the kit's own phrase, "3 of 5 left", rather than a
 ///   ``CountText``: a part of a total is two numbers in one string of the kit's catalogue, which each language orders
 ///   as it reads them, and ``CountText`` writes one count with the app's noun.
-/// - Used by: an app's likes and super likes, contact views, boosts and other allowances.
+/// - Used by: an app's likes and highlights, contact views, boosts and other allowances.
 public struct QuotaMeter: View {
     private let quota: Quota
     private let noun: Text
@@ -41,7 +41,7 @@ public struct QuotaMeter: View {
     ///
     /// - Parameters:
     ///   - quota: The allowance, as the app counts it.
-    ///   - nounKey: What's counted, such as "Super Likes".
+    ///   - nounKey: What's counted, such as "Highlights".
     public init(_ quota: Quota, noun nounKey: LocalizedStringKey) {
         self.init(quota, noun: Text(nounKey))
     }
@@ -263,7 +263,7 @@ struct QuotaMeterEvents: ShowingEvents {
         VStack(alignment: .leading, spacing: 16) {
             QuotaMeter(
                 .limited(remaining: 3, total: 5, renewalDate: .now.addingTimeInterval(4 * 3_600)),
-                noun: String("Super Likes")
+                noun: String("Highlights")
             )
             QuotaMeter(.limited(remaining: 0, total: 30), noun: String("Contacts you can view"))
             QuotaMeter(.limited(remaining: 12), noun: String("Boosts"))

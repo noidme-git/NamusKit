@@ -447,7 +447,7 @@ private struct RenewingQuotaSample: View {
     var body: some View {
         QuotaMeter(
             .limited(remaining: 3, total: 5, renewalDate: start.addingTimeInterval(4 * 60 * 60)),
-            noun: Text(verbatim: "Super Likes")
+            noun: Text(verbatim: "Highlights")
         )
     }
 }

@@ -6742,7 +6742,7 @@
       }
     },
     "Highlight" : {
-      "comment" : "The name of a button under a profile card: likes it with more weight, such as a super like.",
+      "comment" : "The name of a button under a profile card: likes it with more weight than a plain like.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
