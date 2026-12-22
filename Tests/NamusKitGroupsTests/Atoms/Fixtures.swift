@@ -192,7 +192,7 @@ enum Records {
     /// The bytes of a record whose fields are exactly `fields`, signed by `author`: for records this kit never makes.
     static func signedBytes(_ fields: [TLVRecord], by author: Identity, version: UInt8 = RecordFormat.version) throws
         -> Data {
-        let encodedFields = try RecordFormat.fieldFormat.encode(fields)
+        let encodedFields = TLVFieldWriter(fields).encoded()
         var signed = RecordFormat.signatureLabel
         signed.append(version)
         signed.append(encodedFields)

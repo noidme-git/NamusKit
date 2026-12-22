@@ -15,8 +15,6 @@ enum RecordFormat {
     static let signatureLabel = Data("group-record-v1".utf8)
     /// What a record's identifier hashes first.
     static let identifierLabel = Data("group-record-id-v1".utf8)
-    /// How the fields are laid out.
-    static let fieldFormat = TLVFormat(tagEncoding: .leb128, lengthPrefix: .leb128)
     /// The length of an Ed25519 signature.
     static let signatureByteCount = 64
     /// The longest record this kit reads, in bytes: room for a creation with the most members.
@@ -103,13 +101,7 @@ enum RecordFormat {
             author: identity.fingerprint,
             milliseconds: milliseconds
         )
-        let encodedFields: Data
-        do {
-            encodedFields = try fieldFormat.encode(fields)
-        } catch {
-            // LEB128 tags and lengths fit any field a Data can hold.
-            preconditionFailure("TLV records with LEB128 tags and lengths always encode")
-        }
+        let encodedFields = fields.encoded()
         let signature = try identity.signingKey.signature(for: signedBytes(fields: encodedFields))
         var bytes = Data([version])
         bytes.reserveCapacity(1 + signatureByteCount + encodedFields.count)
@@ -128,10 +120,10 @@ enum RecordFormat {
         parents: [RecordID],
         author: Fingerprint,
         milliseconds: Int64
-    ) -> [TLVRecord] {
-        var fields: [TLVRecord] = []
+    ) -> TLVFieldWriter {
+        var fields = TLVFieldWriter()
         func add(_ field: Field, _ value: Data) {
-            fields.append(TLVRecord(tag: field.rawValue, value: value))
+            fields.append(field.rawValue, value)
         }
         if let groupID {
             add(.groupID, groupID.rawRepresentation)
@@ -207,11 +199,10 @@ enum RecordFormat {
         guard bytes.count > 1 + signatureByteCount, bytes.count <= maximumByteCount else { throw .malformedData }
         guard bytes[bytes.startIndex] == version else { throw .unsupportedVersion }
         let encodedFields = Data(bytes.dropFirst(1 + signatureByteCount))
-        guard let signature = try? Signature(rawRepresentation: bytes.dropFirst().prefix(signatureByteCount)),
-              let records = try? fieldFormat.decode(encodedFields) else {
+        guard let signature = try? Signature(rawRepresentation: bytes.dropFirst().prefix(signatureByteCount)) else {
             throw .malformedData
         }
-        let fields = try RecordFields(records)
+        let fields = try RecordFields(decoding: encodedFields)
         let author = try fields.fingerprint(.author)
         let milliseconds = try fields.int64(.date)
         let body = try Self.body(from: fields)
