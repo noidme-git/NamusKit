@@ -163,15 +163,12 @@ struct UpdatesFeed: Equatable {
 /// of an arc for each update, filled until it's seen; opening one shows their updates full screen, from the first not
 /// seen yet.
 ///
-/// It fills the list template with a section for each, each person a ``ListRow`` as a button's label, their ``Avatar``
-/// ringed by ``AvatarRing/segments(seen:)`` and when they last posted. Opening one presents a ``StoryViewer`` full
-/// screen, which marks each update seen as it shows; the person's own updates show how many people viewed each,
-/// under them. Nothing moves on by itself: the sample keeps no clock.
+/// It fills the list template with a section for each, each person an ``UpdatesRow``. Opening one presents a
+/// ``StoryViewer`` full screen, which marks each update seen as it shows; the person's own updates show how many people
+/// viewed each, under them. Nothing moves on by itself: the sample keeps no clock.
 struct UpdatesPage: View {
     @State private var feed: UpdatesFeed
     private let now: Date
-
-    @Environment(\.calendar) private var calendar
 
     /// The updates in `state`, posted before `now`. The state sets the page up once, as it opens; the shell draws a
     /// state it switches to afresh, with `.id(state)`.
@@ -210,14 +207,40 @@ struct UpdatesPage: View {
 
     /// The row of `story`'s person, which opens their updates.
     private func row(_ story: Story) -> some View {
-        let style = TimestampFormat.relativeStyle(for: feed.latest(of: story), now: now, calendar: calendar)
-        return Button {
+        UpdatesRow(story: story, ring: feed.ring(of: story.id), latest: feed.latest(of: story), now: now) {
             feed.open(story.id)
-        } label: {
-            ListRow(Text(verbatim: story.name), subtitle: Text(feed.latest(of: story), format: style)) {
+        }
+    }
+}
+
+/// A person's row on the updates list: their face, ringed by an arc for each of their updates, their name, and how long
+/// before the page opened they last posted, as ``TimestampText`` writes a relative time; it opens their updates.
+///
+/// A ``ListRow`` as a button's label, their ``Avatar`` ringed by ``AvatarRing/segments(seen:)``.
+struct UpdatesRow: View {
+    /// The person's updates.
+    let story: Story
+    /// The ring round their face: an arc for each update, seen or not.
+    let ring: AvatarRing
+    /// When they last posted.
+    let latest: Date
+    /// The moment the page opened, which the time since they posted is counted to.
+    let now: Date
+    /// Opens their updates.
+    let open: () -> Void
+
+    @Environment(\.calendar) private var calendar
+    @Environment(\.timeZone) private var timeZone
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        let posted = TimestampMoment(date: latest, now: now, calendar: calendar, timeZone: timeZone, locale: locale)
+        let ago = TimestampFormat.words(.relative, at: posted).text(in: locale)
+        Button(action: open) {
+            ListRow(Text(verbatim: story.name), subtitle: ago) {
                 Avatar(story.name, colorSeed: story.id)
                     .photo(story.photo)
-                    .ring(feed.ring(of: story.id))
+                    .ring(ring)
             }
         }
     }

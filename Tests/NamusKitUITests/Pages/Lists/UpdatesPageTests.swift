@@ -4,9 +4,10 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// People's updates: the person's own first, then the recent and the viewed; opening a person's updates where they
-/// left off; each update marked seen as it shows; the person's own with how many viewed them; an update held paused;
-/// what it writes, and its drawing in both directions.
+/// People's updates: the person's own first, then the recent and the viewed; how long before the page opened each
+/// person last posted; opening a person's updates where they left off; each update marked seen as it shows; the
+/// person's own with how many viewed them; an update held part-way through; what it writes, and its drawing in both
+/// directions.
 @MainActor
 struct UpdatesPageTests {
     typealias Written = LogCoverageTests.Written
@@ -33,6 +34,26 @@ struct UpdatesPageTests {
         let seen = UpdatesFeed(.seen, now: Self.now)
         #expect(seen.recent.isEmpty)
         #expect(seen.viewed.map(\.id) == ["c102", "c101", "c103"])
+    }
+
+    /// Each row said "now": it formatted the posted date with a style anchored to that same date.
+    @Test("Each person's row says how long before the page opened they last posted")
+    func posted() throws {
+        let feed = UpdatesFeed(.unseen, now: Self.now)
+        let story = try #require(feed.recent.first { $0.id == "c101" })
+        let latest = feed.latest(of: story)
+        let row = UpdatesRow(story: story, ring: feed.ring(of: story.id), latest: latest, now: Self.now) {}
+        // Read off the row's value, outside a window, the words are in SwiftUI's default locale: the test reads the
+        // minutes, and TimestampTextTests the English words around them.
+        let words = WebsiteGallery.shownWords(in: row.body)
+        #expect(words.first == story.name)
+        let ago = try #require(words.last)
+        #expect(ago.contains("40"), "posted 40 minutes before the page opened: \(words)")
+        #expect(ago != "now")
+        // The page counts every row to the moment it opened.
+        let rows = PageChecks.stored(UpdatesRow.self, in: UpdatesPage(state: .unseen, now: Self.now).body)
+        #expect(!rows.isEmpty)
+        #expect(rows.allSatisfy { $0.now == Self.now })
     }
 
     @Test("Opening a person's updates starts at the first not seen; each shown is seen; seen through, they're viewed")

@@ -205,9 +205,9 @@ and the calls list calls back and opens the same info. They hold to how people e
   only for a length the person chooses, starting at the shortest. The map stays the app's; nothing written carries a
   place, an address or a distance.
 - People's updates list the person's own first, then those with something new, then those seen, each face ringed by
-  an arc for each update. One opens full screen at the first update not seen yet, and each is seen as it shows; the
-  person's own say how many people viewed each. Nothing moves on by itself, and nothing written carries a name or
-  what an update shows.
+  an arc for each update, with how long ago they last posted. One opens full screen at the first update not seen
+  yet, and each is seen as it shows; the person's own say how many people viewed each. Nothing moves on by itself,
+  and nothing written carries a name or what an update shows.
 
 ### The everyday pages
 
