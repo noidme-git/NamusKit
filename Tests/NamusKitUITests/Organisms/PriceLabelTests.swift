@@ -25,6 +25,23 @@ struct PriceLabelTests {
         #expect(plain.shownOriginal == nil && plain.discount == nil)
     }
 
+    /// `Decimal(19.99)` is 19.98999999999999488: beside the same price written exactly, both lines read ₹19.99, and the
+    /// label struck one of them through as the price before a deal, with no discount between them.
+    @Test("A price that came through a Double is no lower than the same price written exactly: nothing is struck")
+    func priceThroughDouble() throws {
+        let exact = Self.rupees(try #require(Decimal(string: "19.99")))
+        let throughDouble = Self.rupees(Decimal(19.99 as Double))
+        try #require(throughDouble.amount < exact.amount, "the Double brings its error")
+        let same = PriceLabelLook(price: throughDouble, original: exact)
+        #expect(same.shownOriginal == nil)
+        #expect(same.discount == nil)
+        #expect(same.amountTone(.deal, dealTone: .accent) == nil, "nor drawn as a deal")
+        let higher = Self.rupees(Decimal(24.99 as Double))
+        let deal = PriceLabelLook(price: throughDouble, original: higher)
+        #expect(deal.shownOriginal == higher)
+        #expect(deal.discount == Decimal(string: "0.2"))
+    }
+
     @Test("VoiceOver reads it as one element, its parts in order; one that can't be bought adds Unavailable")
     func words() {
         let available = PriceLabel.accessibility(isAvailable: true)

@@ -78,30 +78,20 @@ enum SafetyMenuLook {
         }
     }
 
-    /// Blocks through the app's `perform`, and whether it went: written as completed, or as failed by the error's kind.
-    @MainActor
-    static func block(events: SafetyMenuEvents, perform: @MainActor () async throws -> Void) async -> Bool {
-        do {
-            try await perform()
-            events.completed(.block)
-            return true
-        } catch {
-            events.failed(.block, error: error)
-            return false
-        }
-    }
-
-    /// Blocks as ``block(events:perform:)`` does, once at a time: nothing while `state` says the app blocks already.
-    /// A failure shows the menu's alert, after which the person can try again.
+    /// Blocks through the app's `perform`, and how it ended: written as completed, or as failed by the error's kind; a
+    /// block the app cancelled writes nothing (``AwaitedWork/ending(of:failed:)``).
     @MainActor
     static func block(
-        state: Binding<SafetyMenuState>,
         events: SafetyMenuEvents,
         perform: @MainActor () async throws -> Void
-    ) async {
-        guard state.wrappedValue.startBlocking() else { return }
-        let went = await block(events: events, perform: perform)
-        state.wrappedValue.endBlocking(went: went)
+    ) async -> AwaitedWork.Ending {
+        let ending = await AwaitedWork.ending(of: perform) { error in
+            events.failed(.block, error: error)
+        }
+        if ending == .went {
+            events.completed(.block)
+        }
+        return ending
     }
 
     /// The report's sheet closed with the report as `state` has it: written as cancelled where nothing went or is on
@@ -235,10 +225,10 @@ struct SafetyMenuState: Hashable {
         return true
     }
 
-    /// The block ended, and whether it `went`; a failure shows the menu's alert.
-    mutating func endBlocking(went: Bool) {
+    /// The block ended as `ending`: a failure shows the menu's alert, after which the person can try again.
+    mutating func endBlocking(_ ending: AwaitedWork.Ending) {
         isBlocking = false
-        if !went {
+        if ending == .failed {
             hasFailed = true
         }
     }

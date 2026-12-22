@@ -15,9 +15,7 @@ enum InProgressAnnouncement {
     /// test puts its own.
     @MainActor
     static func announce(in locale: Locale, through announcer: Announcer) {
-        var words = Self.words
-        words.locale = locale
-        announcer.announce(String(localized: words))
+        announcer.announce(words, in: locale)
     }
 
     /// "In progress": VoiceOver's value for a task that can't say how far it's gone, and what a control announces as

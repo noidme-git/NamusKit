@@ -130,10 +130,9 @@ enum CountdownLook {
         announcer: Announcer,
         events: CountdownEvents
     ) {
-        guard var words = announcement(for: phase) else { return }
-        words.locale = locale
+        guard let words = announcement(for: phase) else { return }
         events.announced(phase)
-        announcer.announce(String(localized: words))
+        announcer.announce(words, in: locale)
     }
 }
 

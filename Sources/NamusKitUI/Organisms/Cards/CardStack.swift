@@ -222,7 +222,7 @@ public struct CardStack<Item: Identifiable, Card: View, Empty: View>: View where
     /// next card. An app's own kind isn't announced: only the app has its words.
     private func announce(_ kind: SwipeActionBar.Kind) {
         guard let words = SwipeActionBarLook.words(of: kind) else { return }
-        announcer.announce(SpokenTitle.resource(words).resolved(in: locale))
+        announcer.announce(words, in: locale)
     }
 }
 

@@ -74,7 +74,7 @@ enum SignInTemplateLook {
 
     /// Runs the app's `submit` of `step` and writes how it ended to `events`: a refusal with its reason, a failure
     /// with the error's type and case. An accepted step writes nothing here, since the step it moves to is written,
-    /// and a cancelled one writes nothing.
+    /// and a cancelled one writes nothing, however the app reports it (``AwaitedWork/wasCancelled(_:)``).
     @MainActor
     static func run(
         _ step: SignInStep,
@@ -84,14 +84,14 @@ enum SignInTemplateLook {
         do {
             try await submit(step)
             return .accepted
-        } catch is CancellationError {
-            return .cancelled
-        } catch let rejection as SignInRejection {
+        } catch {
+            guard !AwaitedWork.wasCancelled(error) else { return .cancelled }
+            guard let rejection = error as? SignInRejection else {
+                events.failed(step, error)
+                return .failed
+            }
             events.rejected(step, reason: rejection)
             return .rejected(rejection)
-        } catch {
-            events.failed(step, error)
-            return .failed
         }
     }
 

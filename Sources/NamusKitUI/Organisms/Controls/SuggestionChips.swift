@@ -97,8 +97,9 @@ public struct SuggestionChips: View {
             .onAppear {
                 SuggestionChipsEvents(log: log).shown(count: suggestions.count)
             }
-            .onChange(of: suggestions.count) { _, count in
-                SuggestionChipsEvents(log: log).shown(count: count)
+            // New suggestions, even as many as before, as smart replies change after each message.
+            .onChange(of: suggestions) { _, shown in
+                SuggestionChipsEvents(log: log).shown(count: shown.count)
             }
         }
     }

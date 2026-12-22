@@ -8,8 +8,9 @@ import SwiftUI
 /// The kit owns the two actions every app with people in it needs, in the same words everywhere: "Report…" opens the
 /// report form with the app's reasons, and "Block" asks first, in a dialog naming the person, with what blocking does
 /// in the app's words, and Cancel. The app passes its other actions as buttons, each with its own words and, where it
-/// can't be undone, its own confirmation. While the app blocks, Block takes no taps, so a person blocks once; while a
-/// report sends, its sheet stays open until the app answers. A report that fails while its form shows is said in the
+/// can't be undone, its own confirmation. While the app blocks, Block takes no taps, so a person blocks once, and the
+/// block runs to its end even where the menu goes first; while a report sends, its sheet stays open until the app
+/// answers. A report that fails while its form shows is said in the
 /// form, which keeps what the person chose and wrote; a block that fails, or a report that fails once its sheet has
 /// gone, is said in an alert. Either way the person can try again.
 ///
@@ -94,6 +95,8 @@ public struct SafetyMenu<More: View>: View {
     @EnvironmentLog private var log
     /// Where the report and a block stand, and whether the alert says one failed.
     @State private var state = SafetyMenuState()
+    /// The app's block under way, or ended and not yet told; nil while none is.
+    @State private var blocking: Task<AwaitedWork.Ending, Never>?
     @State private var isConfirmingBlock = false
 
     /// The menu's button.
@@ -145,6 +148,9 @@ public struct SafetyMenu<More: View>: View {
             }
         }
         .alert(Text(KitWords.couldNotDoThat), isPresented: $state.hasFailed) {}
+        .onOutcome(of: $blocking) { ending in
+            state.endBlocking(ending)
+        }
     }
 
     /// The report form, in a sheet the person closes once it's sent or to leave it, but not while it sends.
@@ -184,11 +190,12 @@ public struct SafetyMenu<More: View>: View {
         }
     }
 
-    /// Blocks the person through the app, once at a time, and says so where it fails.
+    /// Blocks the person through the app, once at a time, to its end whatever becomes of the menu
+    /// (``AwaitedWork/start(_:)``); one that fails shows the menu's alert.
     private func startBlocking(events: SafetyMenuEvents) {
-        guard let block else { return }
-        Task { @MainActor in
-            await SafetyMenuLook.block(state: $state, events: events, perform: block)
+        guard let block, state.startBlocking() else { return }
+        blocking = AwaitedWork.start {
+            await SafetyMenuLook.block(events: events, perform: block)
         }
     }
 }

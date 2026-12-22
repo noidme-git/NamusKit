@@ -119,7 +119,7 @@ public struct CodeField: View {
         .onChange(of: isInvalid) { _, isInvalid in
             guard isInvalid else { return }
             CodeFieldEvents(log: log).invalid()
-            announcer.announce(SpokenTitle.resource(CodeFieldLook.notAcceptedWords).resolved(in: locale))
+            announcer.announce(CodeFieldLook.notAcceptedWords, in: locale)
         }
     }
 

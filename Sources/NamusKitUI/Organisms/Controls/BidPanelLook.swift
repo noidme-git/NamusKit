@@ -7,14 +7,14 @@ import SwiftUI
 /// Pure value code but the functions that write to the log, announce, or run the app's `placeBid`.
 enum BidPanelLook {
     /// How placing a bid came out.
-    enum Placement {
+    enum Placement: Sendable {
         /// The app placed it.
         case placed
         /// The app refused it, for the reason its message gives in its words.
         case refused(ValidationMessage)
         /// The app's `placeBid` threw: it couldn't ask.
         case failed
-        /// The panel went away while it placed, and shows nothing of it.
+        /// The app cancelled its own placing, which isn't a failure: the panel shows nothing of it.
         case cancelled
 
         /// What shows under the field after it: the app's reason for a refusal, the kit's words for a failure, or
@@ -127,7 +127,7 @@ enum BidPanelLook {
     ) {
         events.standingChanged(standing)
         guard let standing else { return }
-        announcer.announce(SpokenTitle.resource(words.standing(standing)).resolved(in: locale))
+        announcer.announce(words.standing(standing), in: locale)
     }
 
     /// The reserve changed to `reserve`: written to `events`, and the app's `words` for it announced in `locale`
@@ -141,7 +141,7 @@ enum BidPanelLook {
         events: BidPanelEvents
     ) {
         events.reserveChanged(reserve)
-        announcer.announce(SpokenTitle.resource(words.reserve(reserve)).resolved(in: locale))
+        announcer.announce(words.reserve(reserve), in: locale)
     }
 
     /// What confirming `bid` in `state` at `now` does: writes it to `events` and gives the bid to place, while it can
@@ -159,8 +159,8 @@ enum BidPanelLook {
     }
 
     /// Places `bid` through the app's `placeBid`, and how it came out, writing it to `events`: a bid placed, one the
-    /// app refused with the kind of problem, or one that threw with the error's summary; a placing cancelled because
-    /// the panel went away writes nothing.
+    /// app refused with the kind of problem, or one that threw with the error's summary; a placing the app cancelled
+    /// writes nothing (``AwaitedWork/wasCancelled(_:)``).
     @MainActor
     static func place(
         _ bid: Price,

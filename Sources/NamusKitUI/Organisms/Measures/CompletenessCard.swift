@@ -167,9 +167,7 @@ enum CompletenessCardLook {
     /// from the change of quarter.
     @MainActor
     static func completed(locale: Locale, announcer: Announcer) {
-        var words = allDone
-        words.locale = locale
-        announcer.announce(String(localized: words))
+        announcer.announce(allDone, in: locale)
     }
 
     /// "Complete": the word under a completeness card's ring, keyed, since the English is a verb too.

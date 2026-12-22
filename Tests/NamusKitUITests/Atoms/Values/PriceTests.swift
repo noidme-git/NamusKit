@@ -51,6 +51,17 @@ struct PriceTests {
         #expect(price.discountFraction(from: original) == nil)
     }
 
+    @Test("A price is higher than another only by the digits it shows, and only in the same currency")
+    func higher() throws {
+        let exact = try Self.rupees("19.99")
+        let throughDouble = Price(amount: Decimal(19.99 as Double), currencyCode: "INR")
+        #expect(!exact.isHigher(than: throughDouble), "both show 19.99")
+        #expect(!throughDouble.isHigher(than: exact))
+        #expect(try Self.rupees("20").isHigher(than: throughDouble))
+        #expect(try !throughDouble.isHigher(than: Self.rupees("20")))
+        #expect(!Price(amount: 999, currencyCode: "USD").isHigher(than: exact), "another currency is never higher")
+    }
+
     @Test("The shown discount rule keeps whole percents from 1% to 100%", arguments: [
         ("0.999", "0.99"),
         ("1", "1"),

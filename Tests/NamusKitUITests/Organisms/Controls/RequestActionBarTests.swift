@@ -99,11 +99,11 @@ struct RequestActionBarTests {
         let events = RequestActionBarEvents(log: log.log)
         var performed: [RequestAction] = []
         let went = await Look.run(.accept, events: events) { performed.append($0) }
-        #expect(went)
+        #expect(went == .went)
         #expect(performed == [.accept])
         #expect(log.written.isEmpty, "the tap was written as it was tapped")
         let failed = await Look.run(.cancel, events: events) { _ in throw FakeRequestFailure.offline }
-        #expect(!failed)
+        #expect(failed == .failed)
         #expect(log.written == [Written(.error, "failed action=cancel error=FakeRequestFailure.offline")])
     }
 

@@ -61,28 +61,45 @@ struct PreferenceFormTests {
         #expect(!Look.canSave(hasChanges: false, isSaving: false))
     }
 
-    @Test("Saving writes the tap and the outcome; a failure is written at error and announced, never the choice")
+    @Test("Saving writes the tap and the outcome; a failure is written at error, never the choice; a cancel, nothing")
     func saving() async {
         let log = ComponentLog()
         let events = PreferenceFormEvents(log: log.log)
-        let heard = HeardAnnouncements()
-        let announcer = Announcer { heard.announce($0) }
-        let english = Locale(identifier: "en_IN")
         var saving = Saving()
-        let saved = await Look.save({ try saving.run() }, events: events, locale: english, announcer: announcer)
-        #expect(saved == .saved)
-        #expect(heard.words.isEmpty, "a save that worked is told by Save turning off")
+        let saved = await Look.save({ try saving.run() }, events: events)
+        #expect(saved == .went)
         saving.failure = Offline.noConnection
-        let failed = await Look.save({ try saving.run() }, events: events, locale: english, announcer: announcer)
+        let failed = await Look.save({ try saving.run() }, events: events)
         #expect(failed == .failed)
-        #expect(heard.words == ["Couldn't do that. Try again."])
         #expect(saving.runs == 2)
+        let cancelled = await Look.save({ throw CancellationError() }, events: events)
+        #expect(cancelled == .cancelled, "the app stopped its own save: no failure")
         #expect(log.written == [
             Written(.info, "saveTapped"),
             Written(.info, "saved"),
             Written(.info, "saveTapped"),
-            Written(.error, "saveFailed error=Offline.noConnection")
-        ])
+            Written(.error, "saveFailed error=Offline.noConnection"),
+            Written(.info, "saveTapped")
+        ], "a cancelled save writes its tap, and nothing of how it ended")
+    }
+
+    /// A save's failure was announced by the save's own task, whether or not the form was still there.
+    @Test("Drawn, a save that fails is told while the form is there: the bar says so, and VoiceOver hears it")
+    func failureTold() async throws {
+        let heard = HeardAnnouncements()
+        let drawn = DrawnAccessibility(
+            SavedPreferences { throw Offline.noConnection }
+                .environment(\.announcer, Announcer { heard.announce($0) })
+                .frame(width: 360, height: 640)
+        )
+        let isSave: (ViewAccessibility) -> Bool = { $0.activation?.value(as: ActionBarLook.Action.self) == .tap }
+        // The person moves the age range, then saves.
+        try drawn.adjust(.increment)
+        await Self.settle(drawn)
+        try drawn.activate(where: isSave)
+        await Self.settle(drawn)
+        #expect(heard.words.last == "Couldn't do that. Try again.")
+        #expect(heard.words.filter { $0 == "Couldn't do that. Try again." }.count == 1, "once")
     }
 
     @Test("Its showing is written at notice, with how many facets it offers")
@@ -243,5 +260,16 @@ private struct PreferencesPageView: View {
 
     var body: some View {
         PreferenceForm(PreferenceFormTests.facets, selection: $page.selection, mustMatch: $page.mustMatch) {}
+    }
+}
+
+/// A form of preferences over the test's facets, holding its own choice, which `save` keeps.
+private struct SavedPreferences: View {
+    let save: @MainActor () async throws -> Void
+    @State private var selection = FilterSelection()
+    @State private var mustMatch: Set<FilterFacet.ID> = []
+
+    var body: some View {
+        PreferenceForm(PreferenceFormTests.facets, selection: $selection, mustMatch: $mustMatch, save: save)
     }
 }

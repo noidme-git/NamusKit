@@ -91,9 +91,7 @@ extension ProductCardLook {
         events.quantityChanged(isUp: action == .increaseQuantity, source: source)
         binding.wrappedValue = next
         if source == .accessibility, let announcer = handlers.announcer {
-            var words = next > 0 ? inCartCount(next) : removedFromCart
-            words.locale = handlers.locale
-            announcer.announce(String(localized: words))
+            announcer.announce(next > 0 ? inCartCount(next) : removedFromCart, in: handlers.locale)
         }
         return nil
     }

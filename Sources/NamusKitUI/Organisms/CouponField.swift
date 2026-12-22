@@ -4,7 +4,8 @@ import SwiftUI
 /// A field to enter a coupon or promo code and apply it, which shows whether it applied and why not.
 ///
 /// People type a code and tap Apply, or press Return: the app's `apply` checks it, and while it runs the button gives
-/// way to a spinner, the field waits, and VoiceOver announces "In progress". The app then gives the code's status:
+/// way to a spinner, the field waits, and VoiceOver announces "In progress". It runs to its end even where the field
+/// goes first, and the field tells the outcome only while it's there. The app then gives the code's status:
 /// applied, and the field shows the code with a check and a Remove button, with the app's message under it, such as
 /// "₹100 off"; or refused, and the field takes danger's edge, with the reason under it beside a symbol, in the kit's
 /// words for the reason, "This code has expired", or the app's own. Once each check ends, and whenever the app changes
@@ -96,8 +97,8 @@ public struct CouponField: View {
     @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
     @FocusState private var isFocused: Bool
-    /// Whether the app's `apply` is running.
-    @State private var isChecking = false
+    /// The app's `apply` checking the code, or ended and not yet told, with whether it failed; nil while none is.
+    @State private var checking: Task<Bool, Never>?
     /// Whether the last `apply` threw.
     @State private var didFail = false
     /// How many checks have ended without throwing: each one's outcome is told, even the same as the last.
@@ -122,18 +123,11 @@ public struct CouponField: View {
             CouponFieldOutcome(status: status, didFail: didFail, isEdited: isEdited, tokens: tokens)
                 .accessibilityFocused($isReadingOutcome)
         }
-        .task(id: isChecking) {
-            guard isChecking else { return }
-            let failed = await CouponFieldLook.run(
-                apply,
-                code: CouponFieldLook.trimmed(code.wrappedValue),
-                events: CouponFieldEvents(log: log),
-                locale: locale,
-                announcer: announcer
-            )
+        .onOutcome(of: $checking) { failed in
             didFail = failed
-            isChecking = false
-            if !failed {
+            if failed {
+                CouponFieldLook.tellFailure(locale: locale, announcer: announcer)
+            } else {
                 finishedChecks += 1
             }
         }
@@ -212,18 +206,27 @@ public struct CouponField: View {
         }
     }
 
-    /// Starts applying the typed code, where there is one and no check is running.
+    /// Whether the app's `apply` is running.
+    private var isChecking: Bool {
+        checking != nil
+    }
+
+    /// Starts applying the typed code, where there is one and no check is running: to its end, whatever becomes of
+    /// the field (``AwaitedWork/start(_:)``).
     private func startApplying() {
-        if CouponFieldLook.tapApply(
+        let events = CouponFieldEvents(log: log)
+        guard CouponFieldLook.tapApply(
             code: code.wrappedValue,
             isChecking: isChecking,
-            events: CouponFieldEvents(log: log),
+            events: events,
             locale: locale,
             announcer: announcer
-        ) {
-            didFail = false
-            isEdited = false
-            isChecking = true
+        ) else { return }
+        didFail = false
+        isEdited = false
+        let typed = CouponFieldLook.trimmed(code.wrappedValue)
+        checking = AwaitedWork.start { [apply] in
+            await CouponFieldLook.run(apply, code: typed, events: events)
         }
     }
 }

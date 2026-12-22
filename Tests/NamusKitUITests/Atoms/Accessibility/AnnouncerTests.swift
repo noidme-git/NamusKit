@@ -14,4 +14,20 @@ struct AnnouncerTests {
         environment.announcer.announce("Copied")
         #expect(heard.words == ["Copied"])
     }
+
+    /// Each view resolved the kit's words for an announcement by hand, one copy of the rule in each.
+    @Test(
+        "The kit's words are announced as they read in the view's locale, not the device's",
+        .enabled(if: BuiltStrings.areChecked, "Only builds that compile String Catalogs ship translations")
+    )
+    func kitWordsInLocale() throws {
+        let heard = HeardAnnouncements()
+        let announcer = Announcer { heard.announce($0) }
+        let hindi = try #require(BuiltStrings.languages["hi"])
+        let english = try #require(BuiltStrings.languages["en"])
+        announcer.announce(InProgressAnnouncement.words, in: hindi)
+        announcer.announce(InProgressAnnouncement.words, in: english)
+        #expect(heard.words == [BuiltStrings.string(InProgressAnnouncement.words, in: hindi), "In progress"])
+        #expect(heard.words.first != "In progress", "the Hindi words")
+    }
 }

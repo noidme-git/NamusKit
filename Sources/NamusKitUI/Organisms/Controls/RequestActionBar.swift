@@ -8,9 +8,10 @@ import SwiftUI
 /// The app passes where the request stands, the actions it supports and how it performs them; the bar offers each
 /// action only where it applies to the request as it stands, the main one in the bar's primary button. Declining asks
 /// first, in a dialog with Cancel. While the app performs an action, that action's button waits with a spinner and the
-/// others go; if it fails, the bar says so and offers the actions again, the request standing where the app says. Once
-/// the request is accepted or declined, the bar says so, with no buttons. Where the app gives when a request that waits
-/// for an answer runs out, the time left shows beside where it stands.
+/// others go; if it fails, the bar says so and offers the actions again, the request standing where the app says. The
+/// app's work runs to its end even where the bar goes first, as when the person leaves the profile, and the bar tells
+/// how it went only while it's there. Once the request is accepted or declined, the bar says so, with no buttons.
+/// Where the app gives when a request that waits for an answer runs out, the time left shows beside where it stands.
 ///
 /// ```swift
 /// .safeAreaInset(edge: .bottom) {
@@ -70,8 +71,9 @@ public struct RequestActionBar: View {
     ///   - saveTitle: What the save toggle is called, in the app's words, such as "Shortlist": what VoiceOver reads for
     ///     it and Voice Control answers to. The bar's "Save" by default.
     ///   - saveSystemImage: The symbol the save toggle shows, filled while the profile is saved; a bookmark by default.
-    ///   - perform: How the app performs the action the person chose; throw to say it failed. The bar waits on it,
-    ///     then shows the request where the app's `status` says it stands.
+    ///   - perform: How the app performs the action the person chose; throw to say it failed, or `CancellationError`
+    ///     where the app stopped it itself, which isn't a failure. The bar waits on it, then shows the request where
+    ///     the app's `status` says it stands.
     public init(
         status: RequestStatus,
         actions: Set<RequestAction> = Set(RequestAction.allCases),
@@ -97,6 +99,8 @@ public struct RequestActionBar: View {
     @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
     @State private var work = RequestActionWork()
+    /// The app's work on the action under way, or ended and not yet told.
+    @State private var running: Task<AwaitedWork.Ending, Never>?
     @State private var isConfirmingDecline = false
     @State private var completions = 0
     @State private var failures = 0
@@ -111,6 +115,7 @@ public struct RequestActionBar: View {
             } cancel: {
                 events.declineCancelled()
             }
+            .onOutcome(of: $running, perform: ended)
             .haptic(.success, trigger: completions)
             .haptic(.warning, trigger: failures)
             .onAppear {
@@ -195,19 +200,29 @@ public struct RequestActionBar: View {
         }
     }
 
-    /// Performs `action` through the app, where it works on no other, waiting on it; then says how it went.
+    /// Performs `action` through the app, where it works on no other: to its end, whatever becomes of the bar
+    /// (``AwaitedWork/start(_:)``).
     private func start(_ action: RequestAction, events: RequestActionBarEvents) {
         guard work.start(action) else { return }
-        Task { @MainActor in
-            let went = await RequestActionBarLook.run(action, events: events, perform: perform)
-            work.end(went: went)
-            if went {
-                completions += 1
-                RequestActionBarLook.announceDone(action, locale: locale, announcer: announcer)
-            } else {
-                failures += 1
-                FailureAnnouncement.announce(in: locale, through: announcer)
-            }
+        running = AwaitedWork.start { [perform] in
+            await RequestActionBarLook.run(action, events: events, perform: perform)
+        }
+    }
+
+    /// The action under way ended as `ending`, told while the bar is there: it offers the actions again, and says how
+    /// it went.
+    private func ended(_ ending: AwaitedWork.Ending) {
+        guard let action = work.working else { return }
+        work.end(went: ending != .failed)
+        switch ending {
+        case .went:
+            completions += 1
+            RequestActionBarLook.announceDone(action, locale: locale, announcer: announcer)
+        case .failed:
+            failures += 1
+            FailureAnnouncement.announce(in: locale, through: announcer)
+        case .cancelled:
+            break
         }
     }
 }

@@ -54,9 +54,17 @@ public struct Price: Sendable, Hashable {
     ///   discount to show.
     public func discountFraction(from original: Price) -> Decimal? {
         let paid = Self.settled(amount)
+        guard original.isHigher(than: self), paid >= 0 else { return nil }
         let before = Self.settled(original.amount)
-        guard currencyCode == original.currencyCode, before > 0, paid >= 0, paid < before else { return nil }
         return Self.wholePercents(of: (before - paid) / before)
+    }
+
+    /// Whether this price is higher than `other` as the kit's views show the two: in the same currency, with both
+    /// amounts settled to the digits they really have, so a price that came through a `Double` is neither higher nor
+    /// lower than the same price written exactly. The one owner of that comparison, for a price struck through as the
+    /// one before a deal and for the discount from it, so the two never disagree.
+    func isHigher(than other: Price) -> Bool {
+        currencyCode == other.currencyCode && Self.settled(amount) > Self.settled(other.amount)
     }
 
     /// The discount a badge shows for a `fraction` the app worked out: settled to the digits it really has, then

@@ -113,7 +113,7 @@ enum VariantPickerLook {
         for index in missing {
             events.missingRequired(dimension: index)
         }
-        announcer.announce(SpokenTitle.resource(missingAnnouncement).resolved(in: locale))
+        announcer.announce(missingAnnouncement, in: locale)
     }
 
     /// "Size chart": the button beside a dimension that opens the app's size chart.

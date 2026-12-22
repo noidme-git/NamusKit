@@ -30,6 +30,20 @@ struct LockTemplateTests {
         ])
     }
 
+    /// An unlock that awaits a URL session, such as one that checks the passcode, throws `URLError(.cancelled)` as the
+    /// lock goes mid-unlock: counted as a failure, it was written at error.
+    @Test("An unlock cancelled with the lock's task, however the app reports it, ends cancelled and writes nothing")
+    func cancelledAsTheLockGoes() async {
+        let log = ComponentLog()
+        let events = LockTemplateEvents(log: log.log)
+        let unlock = Task { @MainActor in
+            await LockTemplateLook.run(.passcode, events: events) { _ in throw URLError(.cancelled) }
+        }
+        unlock.cancel()
+        #expect(await unlock.value == .cancelled)
+        #expect(log.written.isEmpty)
+    }
+
     @Test("A refused passcode is a failed attempt the pad and note show; refused biometrics are only written, apart")
     func countsRefusalsByMethod() {
         let log = ComponentLog()

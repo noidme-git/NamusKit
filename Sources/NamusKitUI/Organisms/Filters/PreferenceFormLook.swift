@@ -4,14 +4,6 @@ import SwiftUI
 /// What a form of preferences holds, says and allows, and what its switches and its save do: pure value code, and the
 /// seams its views go through.
 enum PreferenceFormLook {
-    /// How a save ended.
-    enum SaveOutcome: Hashable, Sendable {
-        /// The app kept the preferences.
-        case saved
-        /// The app couldn't keep them: the form says so, and keeps Save to try again.
-        case failed
-    }
-
     /// "Must match": the switch under a facet that makes it a must, so only what matches it is shown.
     static var mustMatchWords: LocalizedStringResource {
         LocalizedStringResource(
@@ -102,25 +94,21 @@ enum PreferenceFormLook {
         events.mustMatchToggled(facet: facet, isOn: isOn)
     }
 
-    /// What Save does: writes the tap, waits on the app's `save`, and writes how it ended; a failure is announced in
-    /// `locale` through `announcer` too.
+    /// What Save does: writes the tap, waits on the app's `save`, and writes how it ended, kept or failed; a save the
+    /// app cancelled writes nothing (``AwaitedWork/ending(of:failed:)``). The form tells a failure while it's there.
     @MainActor
     static func save(
-        _ save: () async throws -> Void,
-        events: PreferenceFormEvents,
-        locale: Locale,
-        announcer: Announcer
-    ) async -> SaveOutcome {
+        _ save: @MainActor () async throws -> Void,
+        events: PreferenceFormEvents
+    ) async -> AwaitedWork.Ending {
         events.saveTapped()
-        do {
-            try await save()
-            events.saved()
-            return .saved
-        } catch {
+        let ending = await AwaitedWork.ending(of: save) { error in
             events.saveFailed(error)
-            FailureAnnouncement.announce(in: locale, through: announcer)
-            return .failed
         }
+        if ending == .went {
+            events.saved()
+        }
+        return ending
     }
 }
 
