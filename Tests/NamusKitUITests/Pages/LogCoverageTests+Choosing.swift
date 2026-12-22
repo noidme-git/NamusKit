@@ -240,10 +240,9 @@ extension LogCoverageTests {
         let events = BundlePickerEvents(log: log)
         let items = [item, suggestion]
         BundlePickerLook.toggle(suggestion.id, isOn: true, in: items, chosen: chosen.binding, events: events)
-        var work = BundlePickerWork()
         _ = BundlePickerLook.add(
-            work: &work,
             count: BundlePickerLook.count(of: items, chosen: chosen.value),
+            isAdding: false,
             events: events
         )
         return [Written(.info, "toggled index=1 isOn=true"), Written(.info, "addTapped count=2")]
