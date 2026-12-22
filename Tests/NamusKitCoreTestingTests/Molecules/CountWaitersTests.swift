@@ -1,6 +1,6 @@
 import Synchronization
 import Testing
-@testable import NamusKitTesting
+import NamusKitCoreTesting
 
 /// Waiters kept under a lock, as the clocks and the stub server keep them.
 private final class WaiterTable: Sendable {

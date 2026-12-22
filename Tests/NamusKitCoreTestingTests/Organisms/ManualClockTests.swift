@@ -1,5 +1,5 @@
 import Foundation
-import NamusKitTesting
+import NamusKitCoreTesting
 import Testing
 
 @Suite(.timeLimit(.minutes(1))) struct ManualClockTests {

@@ -1,5 +1,5 @@
 import Foundation
-import NamusKitTesting
+import NamusKitCoreTesting
 import Testing
 
 @Suite struct ImmediateClockTests {

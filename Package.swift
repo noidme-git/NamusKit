@@ -19,6 +19,7 @@ let package = Package(
         .library(name: "NamusKitAI", targets: ["NamusKitAI"]),
         .library(name: "NamusKitUI", targets: ["NamusKitUI"]),
         .library(name: "NamusKitTesting", targets: ["NamusKitTesting"]),
+        .library(name: "NamusKitCoreTesting", targets: ["NamusKitCoreTesting"]),
         .library(name: "NamusKitMessaging", targets: ["NamusKitMessaging"]),
         .library(name: "NamusKitMesh", targets: ["NamusKitMesh"]),
         .library(name: "NamusKitMedia", targets: ["NamusKitMedia"]),
@@ -70,7 +71,10 @@ let package = Package(
         .target(name: "NamusKitUI", dependencies: ["NamusKitCore"], resources: [.process("Resources")]),
 
         // Wave 3
-        .target(name: "NamusKitTesting", dependencies: ["NamusKitCore", "NamusKitIdentity", "NamusKitAPI", "NamusKitNostr"]),
+        // Test doubles, for test targets only. CoreTesting fills Core's seams with Core alone; Testing gives it too,
+        // with the doubles that need the kits above (seed keys, a stub server).
+        .target(name: "NamusKitCoreTesting", dependencies: ["NamusKitCore"]),
+        .target(name: "NamusKitTesting", dependencies: ["NamusKitCore", "NamusKitCoreTesting", "NamusKitIdentity", "NamusKitAPI", "NamusKitNostr"]),
         .target(name: "NamusKitMessaging", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity", "NamusKitSync"]),
         .target(name: "NamusKitMesh", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity"]),
         .target(name: "NamusKitMedia", dependencies: ["NamusKitCore", "NamusKitWire"]),
@@ -109,6 +113,7 @@ let package = Package(
         .testTarget(name: "NamusKitSyncTests", dependencies: ["NamusKitSync"]),
         .testTarget(name: "NamusKitAITests", dependencies: ["NamusKitAI", "NamusKitCore"]),
         .testTarget(name: "NamusKitUITests", dependencies: ["NamusKitUI", "NamusKitCore", "NamusKitTesting"]),
+        .testTarget(name: "NamusKitCoreTestingTests", dependencies: ["NamusKitCoreTesting", "NamusKitCore"]),
         .testTarget(
             name: "NamusKitTestingTests",
             dependencies: ["NamusKitTesting", "NamusKitCore", "NamusKitIdentity", "NamusKitAPI", "NamusKitNostr"]

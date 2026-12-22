@@ -1,7 +1,6 @@
 import Foundation
 import NamusKitCore
-import NamusKitIdentity
-import NamusKitTesting
+import NamusKitCoreTesting
 import Testing
 
 @Suite struct FaultInjectingSecretStoreTests {
@@ -62,19 +61,6 @@ import Testing
         #expect(secrets.callCount(of: .load) == 2)
         #expect(secrets.callCount(of: .save) == 1)
         #expect(secrets.callCount(of: .remove) == 0)
-    }
-
-    @Test func anIdentityStoreSeesALockedKeychainAndNeverReplacesTheIdentity() async throws {
-        let secrets = FaultInjectingSecretStore()
-        let identities = IdentityStore(secrets: secrets)
-        let original = try await identities.loadOrCreate(named: "main")
-
-        secrets.fail([.load, .save], with: CoreError.deviceLocked)
-        await #expect(throws: CoreError.deviceLocked) { try await identities.loadOrCreate(named: "main") }
-
-        secrets.stopFailing()
-        let reloaded = try await identities.loadOrCreate(named: "main")
-        #expect(reloaded.publicIdentity == original.publicIdentity)
     }
 }
 

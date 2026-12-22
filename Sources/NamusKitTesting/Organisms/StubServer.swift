@@ -40,7 +40,7 @@ public final class StubServer: Sendable {
     ///
     /// - Parameters:
     ///   - responses: The answers to the first requests, in order.
-    ///   - clock: The clock that times ``StubResponse/delay``: a ``ManualClock`` lets the test decide when a delayed
+    ///   - clock: The clock that times ``StubResponse/delay``: a `ManualClock` lets the test decide when a delayed
     ///     answer comes.
     ///   - fallback: The answer to each request once the queued responses run out, such as one picked by the
     ///     request's path; 404 (Not Found) by default.
