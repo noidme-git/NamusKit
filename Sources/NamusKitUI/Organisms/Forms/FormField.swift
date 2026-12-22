@@ -30,11 +30,11 @@ import SwiftUI
 /// VoiceOver reads the input by its label, with "required" after it when it is, its value as the system reads it, and
 /// the error as its hint; then the error or help, and the counter as "38 characters left" or "2 characters over the
 /// limit". Voice Control answers to the label. When an error appears or changes, VoiceOver hears it: it speaks a
-/// message given as a string or a resource, as its words or its reason change, and moves to one given as a
-/// `LocalizedStringKey` or a `Text`, whose words the kit can't read back, as its reason changes; the same message made
-/// again isn't heard again. The show and hide button is the kit's ``IconButton``, named "Show password" or "Hide
-/// password". To move on with Return, give each field `.focused(_:equals:)` and `.onSubmit(_:)`, as you would a text
-/// field. A menu field reads as one button: its label, "required" where it is, then the choice or the placeholder,
+/// message given as a string literal, a string or a resource, as its words or its reason change, and moves to one given
+/// as a `Text` or a `LocalizedStringKey` value, whose words the kit can't read back, as its reason changes; the same
+/// message made again isn't heard again. The show and hide button is the kit's ``IconButton``, named "Show password" or
+/// "Hide password". To move on with Return, give each field `.focused(_:equals:)` and `.onSubmit(_:)`, as you would a
+/// text field. A menu field reads as one button: its label, "required" where it is, then the choice or the placeholder,
 /// and the error after.
 ///
 /// It writes to the log under "ui.form-field": at debug as it gains and loses focus, as it turns valid again and as it

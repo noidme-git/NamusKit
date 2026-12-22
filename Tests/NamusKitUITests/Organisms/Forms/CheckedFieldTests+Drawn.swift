@@ -41,7 +41,7 @@ extension CheckedFieldTests {
                 .frame(width: 360)
         )
         let action = CheckedFieldLook.actionAccessibility(isChecking: false)
-        let refusal = ViewAccessibility.reading(.given(Text("Enter an ID like name@bank")))
+        let refusal = try ViewAccessibility.reading(.given(#require(Self.rule("asha")).text))
         try drawn.activate { $0 == action }
         await Self.settle(drawn) { drawn.applied.contains(refusal) }
         #expect(drawn.applied.contains(refusal), "the rule's reason")

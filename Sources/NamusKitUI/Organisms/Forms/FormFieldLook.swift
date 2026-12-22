@@ -124,8 +124,9 @@ enum FormFieldLook {
     }
 
     /// What tells an error from the last one for its announcement: its reason, and its words where the kit can read
-    /// them, a string's or a resource's. A `LocalizedStringKey` or a `Text` can't be read back, and SwiftUI doesn't
-    /// tell two of them with the same interpolated words alike each time, so such an error is told by its reason.
+    /// them, a string's or a resource's, as a string literal's are. A `LocalizedStringKey` or a `Text` can't be read
+    /// back, and SwiftUI doesn't tell two of them with the same interpolated words alike each time, so such an error is
+    /// told by its reason.
     struct Announced: Equatable {
         /// The words, where the kit can read them.
         let words: SpokenTitle?

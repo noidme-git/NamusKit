@@ -106,14 +106,17 @@ struct FormFieldTests {
             #expect(string == Self.told(ValidationMessage(String("\(name) is taken"))), "a string")
             let resource = Self.told(ValidationMessage(LocalizedStringResource("\(name) is taken")))
             #expect(resource == Self.told(ValidationMessage(LocalizedStringResource("\(name) is taken"))), "a resource")
-            let key = Self.told(ValidationMessage("\(name) is taken"))
-            #expect(key == Self.told(ValidationMessage("\(name) is taken")), "a key")
+            let key = Self.told(ValidationMessage(LocalizedStringKey("\(name) is taken")))
+            #expect(key == Self.told(ValidationMessage(LocalizedStringKey("\(name) is taken"))), "a key")
         }
         let string = Self.told(ValidationMessage(String(name)))
         #expect(string != Self.told(ValidationMessage(String(other))), "other words")
         #expect(string != Self.told(ValidationMessage(String(name), reason: .unavailable)), "another reason")
         let resource = Self.told(ValidationMessage(LocalizedStringResource("\(name) is taken")))
         #expect(resource != Self.told(ValidationMessage(LocalizedStringResource("\(other) is taken"))), "other words")
+        let literal = Self.told(ValidationMessage("Choose a user name"))
+        #expect(literal != Self.told(ValidationMessage("Use letters and numbers only")), "a literal: by its words")
+        #expect(literal == Self.told(ValidationMessage("Choose a user name")), "the same literal, made again")
         let unread = Self.told(ValidationMessage(Text("\(name) is taken")))
         #expect(unread == Self.told(ValidationMessage(Text("\(other) is taken"))), "words it can't read: by the reason")
         #expect(unread != Self.told(ValidationMessage(Text("\(name) is taken"), reason: .unavailable)))
@@ -142,6 +145,20 @@ struct FormFieldTests {
         #expect(heard.words == ["Use letters and numbers", "That name is taken"], "the same words, made again")
         let own = log.sink.entries.filter { $0.category == FormFieldEvents.category }.map(LogCoverageTests.Written.init)
         #expect(own == [LogCoverageTests.Written(.warning, "invalid reason=other")], "the reason, written once")
+    }
+
+    /// A message made from a string literal took the `LocalizedStringKey` init, whose words the kit can't read, so two
+    /// literal messages of the default reason were told apart by their reason alone: the second was never heard.
+    @Test("Drawn, a message made from a literal is read out by its words; the same literal made again is not")
+    func announcesLiteralWords() {
+        let heard = HeardAnnouncements()
+        let log = ComponentLog()
+        let stage = Stage(Self.userName(error: nil, heard: heard, log: log))
+        stage.show(Self.userName(error: ValidationMessage("Choose a user name"), heard: heard, log: log))
+        stage.show(Self.userName(error: ValidationMessage("Use letters and numbers only"), heard: heard, log: log))
+        #expect(heard.words == ["Choose a user name", "Use letters and numbers only"])
+        stage.show(Self.userName(error: ValidationMessage("Use letters and numbers only"), heard: heard, log: log))
+        #expect(heard.words == ["Choose a user name", "Use letters and numbers only"], "the same literal, made again")
     }
 
     @Test("An error the kit can read is spoken; one given as a Text moves VoiceOver to it instead")

@@ -120,12 +120,19 @@ struct CheckedFieldTests {
                 announcer: announcer
             )
         }
+        let key: LocalizedStringKey = "Enter an ID like name@bank"
+        let literal = ValidationMessage("Enter an ID like name@bank", reason: .format)
         #expect(tell(.accepted(Self.holder)), "the app's line: VoiceOver moves to it")
         #expect(!tell(.accepted(nil)), "no line: nothing to read")
-        #expect(tell(.rejected(ValidationMessage("Enter an ID like name@bank", reason: .format))), "a key")
+        #expect(tell(.rejected(ValidationMessage(key, reason: .format))), "a key: VoiceOver moves to it")
+        #expect(!tell(.rejected(literal)), "a literal: announced")
         #expect(!tell(.rejected(ValidationMessage(Self.unknownWords, reason: .unavailable))), "a string: announced")
         #expect(!tell(.failed))
-        #expect(heard.words == ["No account has this ID", "Couldn't do that. Try again."])
+        #expect(heard.words == [
+            "Enter an ID like name@bank",
+            "No account has this ID",
+            "Couldn't do that. Try again."
+        ])
     }
 
     @Test("An answer shows while the field holds the value it answers and no check runs; refusals and answers count up")
