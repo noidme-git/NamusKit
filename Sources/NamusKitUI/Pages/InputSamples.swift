@@ -47,6 +47,7 @@ enum InputSample: String, CaseIterable {
     case storedBalanceRow
     case storedBalanceRowUnavailable
     case variantPickerPrices
+    case filterSheetPanes
 }
 
 /// One of the input samples, drawn with the theme above it.
@@ -249,6 +250,8 @@ struct InputSampleView: View {
             // A phone's storage: one at the phone's price, one dearer and on sale, chosen, and one out of stock.
             VariantPicker([Self.storage], selection: .constant(["storage": "256"]))
                 .frame(width: Self.sectionWidth)
+        case .filterSheetPanes:
+            Self.filterSheetPanes
         }
     }
 

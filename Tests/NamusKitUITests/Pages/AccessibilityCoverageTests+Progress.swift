@@ -317,6 +317,9 @@ extension AccessibilityCoverageTests {
                     )
                 )
             )
+        case .filterSheetPanes:
+            // The rail first, each facet by its name and how many are chosen in it, the first open.
+            .element(FilterSheetLook.railEntryAccessibility(title: Text(verbatim: "Brand"), chosenCount: 2))
         }
     }
     // swiftlint:enable cyclomatic_complexity function_body_length

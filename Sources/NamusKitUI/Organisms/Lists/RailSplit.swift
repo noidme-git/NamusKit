@@ -44,7 +44,8 @@ import SwiftUI
 /// - Made of: buttons in the ``CardSurfaceButtonStyle`` in a rail that scrolls; a ``TabStrip``'s chips at
 ///   accessibility sizes; placeholders of ``SkeletonBlock``s under `skeleton(_:)`; the app's line with a
 ///   ``TextButtonStyle`` button.
-/// - Used by: ``CategoryBrowserTemplate``, and an app's category browsers and filter sheets.
+/// - Used by: ``CategoryBrowserTemplate``,
+///   ``FilterSheet``'s panes, and an app's category browsers and filter sheets.
 public struct RailSplit<Item: Identifiable, Entry: View, Pane: View>: View {
     private let items: [Item]
     private let selection: Binding<Item.ID>

@@ -556,6 +556,8 @@ it's made of and what uses it.
 - ``FilterBar``
 - ``FacetSection``
 - ``FilterSheet``
+- ``FilterSheetStyle``
+- ``SwiftUI/View/filterSheetStyle(_:)``
 - ``PreferenceForm``
 - ``LoadedImage``
 - ``ActionBar``

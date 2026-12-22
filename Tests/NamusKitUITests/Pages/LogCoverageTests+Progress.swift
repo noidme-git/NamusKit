@@ -237,6 +237,7 @@ extension LogCoverageTests {
         case .installmentPlanPicker: .writes(.installmentPlanPicker)
         case .storedBalanceRow, .storedBalanceRowUnavailable: .writes(.storedBalanceRow)
         case .variantPickerPrices: .writes(.variantPicker)
+        case .filterSheetPanes: .writes(.filterSheet)
         }
     }
 

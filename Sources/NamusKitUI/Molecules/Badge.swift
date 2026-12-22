@@ -45,7 +45,7 @@ import SwiftUI
 ///   ``IconButton``'s count,
 ///   ``PromotionList``'s Applied, Used and Expired,
 ///   ``InstallmentPlanPicker``'s No interest,
-///   ``ChipGroup``'s and ``SwatchPicker``'s discounts,
+///   ``ChipGroup``'s and ``SwatchPicker``'s discounts, ``FilterSheet``'s chosen counts,
 ///   ``ProfileTile``'s New, ``ThreadRow``'s counts and mentions, ``VoiceClipPlayer``, and an app's counts, labels and
 ///   marks.
 public struct Badge: View {

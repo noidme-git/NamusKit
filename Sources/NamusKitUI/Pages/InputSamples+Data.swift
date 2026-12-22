@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// What the samples of choosing a window of time, a plan to pay by and a version with a price of its own show: the slot
-/// picker's delivery windows, the installment plan picker's plans and a phone's storage.
+/// What the samples of choosing a window of time, a plan to pay by, a version with a price of its own and a filter in
+/// two panes show: the slot picker's delivery windows, the installment plan picker's plans, a phone's storage and a
+/// filter sheet's panes.
 extension InputSampleView {
     /// The width of the pickers that take a screen's width.
     static let sectionWidth: CGFloat = 360
@@ -88,4 +89,22 @@ extension InputSampleView {
             ]
         )
     }()
+
+    /// A sheet of a shop's filters in two panes: the brands, two chosen, open beside the rail; the rating, chosen; and
+    /// the price.
+    static var filterSheetPanes: some View {
+        let brand = FilterFacet(
+            id: "brand",
+            title: Text(verbatim: "Brand"),
+            kind: .options(
+                ["Brand 1", "Brand 2", "Brand 3"].map { FilterFacet.Option(id: $0, title: Text(verbatim: $0)) },
+                allowsMultiple: true
+            )
+        )
+        var choice = facetChoices
+        choice.set(.options(["Brand 1", "Brand 3"]), for: brand)
+        return FilterSheet([brand, rating, price], selection: .constant(choice), resultCount: 128) {}
+            .filterSheetStyle(.panes)
+            .frame(width: sectionWidth, height: 520)
+    }
 }
