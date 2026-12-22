@@ -67,28 +67,42 @@ type secretPattern struct {
 	match *regexp.Regexp
 }
 
-// secretPatterns are the patterns of what no public tree holds. Each is written so that its own source doesn't
+// scanner finds what a file breaks: its patterns are compiled once for a whole scan.
+type scanner struct {
+	words         []string // the names list's words, in lower case
+	secrets       []secretPattern
+	numbers       *regexp.Regexp
+	documentation []netip.Prefix
+}
+
+// newScanner makes a scanner for a names list's words. Each pattern is written so that its own source doesn't
 // match it.
-func secretPatterns() []secretPattern {
-	return []secretPattern{
-		{rulePrivateKey, regexp.MustCompile("-----BEGIN [A-Z0-9 ]*PRIVATE" + " KEY-----")},
-		{ruleSecretKey, regexp.MustCompile(`(?i)\bnsec1[ac-hj-np-z02-9]{50,}`)},
-		{ruleHomeFolder, regexp.MustCompile(`(?:/Users|/home)/[A-Za-z0-9._-]+|[A-Za-z]:\\Users\\[A-Za-z0-9._ -]+`)},
+func newScanner(words []string) scanner {
+	return scanner{
+		words: words,
+		secrets: []secretPattern{
+			{rulePrivateKey, regexp.MustCompile("-----BEGIN [A-Z0-9 ]*PRIVATE" + " KEY-----")},
+			{ruleSecretKey, regexp.MustCompile(`(?i)\bnsec1[ac-hj-np-z02-9]{50,}`)},
+			{ruleHomeFolder, regexp.MustCompile(`(?:/Users|/home)/[A-Za-z0-9._-]+|[A-Za-z]:\\Users\\[A-Za-z0-9._ -]+`)},
+		},
+		numbers: regexp.MustCompile(`[0-9]+(?:\.[0-9]+)+`),
+		documentation: []netip.Prefix{
+			netip.MustParsePrefix("192.0.2.0/24"),
+			netip.MustParsePrefix("198.51.100.0/24"),
+			netip.MustParsePrefix("203.0.113.0/24"),
+		},
 	}
+}
+
+// isWordByte reports whether a byte can be part of a word or a dotted run around a number.
+func isWordByte(c byte) bool {
+	return c == '_' || c == '.' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
 }
 
 // hasPublicAddress reports whether a line holds an IPv4 address outside the documentation ranges: four dotted
 // numbers, not part of a longer dotted run or a word such as a version (v1.2.3.4).
-func hasPublicAddress(line string) bool {
-	documentation := []netip.Prefix{
-		netip.MustParsePrefix("192.0.2.0/24"),
-		netip.MustParsePrefix("198.51.100.0/24"),
-		netip.MustParsePrefix("203.0.113.0/24"),
-	}
-	isWordByte := func(c byte) bool {
-		return c == '_' || c == '.' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
-	}
-	for _, at := range regexp.MustCompile(`[0-9]+(?:\.[0-9]+)+`).FindAllStringIndex(line, -1) {
+func (s scanner) hasPublicAddress(line string) bool {
+	for _, at := range s.numbers.FindAllStringIndex(line, -1) {
 		start, end := at[0], at[1]
 		if start > 0 && isWordByte(line[start-1]) || end < len(line) && isWordByte(line[end]) && line[end] != '.' {
 			continue
@@ -97,7 +111,7 @@ func hasPublicAddress(line string) bool {
 		if err != nil || !address.Is4() {
 			continue
 		}
-		if !slices.ContainsFunc(documentation, func(p netip.Prefix) bool { return p.Contains(address) }) {
+		if !slices.ContainsFunc(s.documentation, func(p netip.Prefix) bool { return p.Contains(address) }) {
 			return true
 		}
 	}
@@ -105,31 +119,30 @@ func hasPublicAddress(line string) bool {
 }
 
 // fileProblems checks one file, by its path under the scanned folder's parent and its contents.
-func fileProblems(name string, contents []byte, words []string) []problem {
+func (s scanner) fileProblems(name string, contents []byte) []problem {
 	var problems []problem
-	for index, word := range words {
+	for index, word := range s.words {
 		if strings.Contains(strings.ToLower(name), word) {
 			problems = append(problems, problem{name, ruleListedName, "entry " + strconv.Itoa(index+1) + ", in the path"})
 		}
 	}
-	patterns := secretPatterns()
 	lines := bufio.NewScanner(bytes.NewReader(contents))
 	lines.Buffer(nil, len(contents)+1)
 	for number := 1; lines.Scan(); number++ {
 		line := lines.Text()
 		at := fmt.Sprintf("%s:%d", name, number)
 		lower := strings.ToLower(line)
-		for index, word := range words {
+		for index, word := range s.words {
 			if strings.Contains(lower, word) {
 				problems = append(problems, problem{at, ruleListedName, "entry " + strconv.Itoa(index+1)})
 			}
 		}
-		for _, pattern := range patterns {
-			if pattern.match.MatchString(line) {
-				problems = append(problems, problem{at, pattern.rule, ""})
+		for _, secret := range s.secrets {
+			if secret.match.MatchString(line) {
+				problems = append(problems, problem{at, secret.rule, ""})
 			}
 		}
-		if hasPublicAddress(line) {
+		if s.hasPublicAddress(line) {
 			problems = append(problems, problem{at, ruleAddress, ""})
 		}
 	}
@@ -140,6 +153,7 @@ func fileProblems(name string, contents []byte, words []string) []problem {
 // parent (relay/…, relay-vectors/…).
 func nameProblems(roots []string, words []string) ([]problem, error) {
 	var problems []problem
+	scan := newScanner(words)
 	for _, root := range roots {
 		absolute, err := filepath.Abs(root)
 		if err != nil {
@@ -160,7 +174,7 @@ func nameProblems(roots []string, words []string) ([]problem, error) {
 			if err != nil {
 				return err
 			}
-			problems = append(problems, fileProblems(filepath.ToSlash(relative), contents, words)...)
+			problems = append(problems, scan.fileProblems(filepath.ToSlash(relative), contents)...)
 			return nil
 		})
 		if err != nil {
