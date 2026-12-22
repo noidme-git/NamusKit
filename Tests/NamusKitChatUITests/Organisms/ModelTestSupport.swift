@@ -1,7 +1,7 @@
 import Foundation
 import NamusKitChatUI
 import NamusKitCore
-import NamusKitTesting
+import NamusKitCoreTesting
 
 /// A model over `service` for the test's people, in UTC, dated by `now`, its composing timed on `clock`.
 @MainActor

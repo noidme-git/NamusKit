@@ -1,4 +1,4 @@
-import NamusKitTesting
+import NamusKitCoreTesting
 import NamusKitUI
 import SwiftUI
 import Testing
