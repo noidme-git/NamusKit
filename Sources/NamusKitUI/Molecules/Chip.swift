@@ -50,6 +50,10 @@ public struct Chip<Accessory: View>: View {
     private let isSelected: Bool
     private let tone: Tone?
     private let accessory: Accessory
+    /// What VoiceOver hears of the symbol and title in place of the title's own words, for a component whose title
+    /// doesn't say all of it, as a filter's token titled by a range reads its facet first; nil, the default, reads the
+    /// title.
+    var titleReading: ViewAccessibility.Words?
 
     /// Creates a chip titled by a localized string from the app's main bundle, with an accessory after its title.
     ///
@@ -140,7 +144,13 @@ public struct Chip<Accessory: View>: View {
 
     /// The chip.
     public var body: some View {
-        ChipChrome(isSelected: isSelected, tone: tone, isInteractive: false, systemImage: systemImage) {
+        ChipChrome(
+            isSelected: isSelected,
+            tone: tone,
+            isInteractive: false,
+            systemImage: systemImage,
+            titleReading: titleReading
+        ) {
             title
         } accessory: {
             accessory
@@ -316,6 +326,7 @@ private struct ChipChrome<Title: View, Accessory: View>: View {
     let tone: Tone?
     let isInteractive: Bool
     let systemImage: String?
+    let titleReading: ViewAccessibility.Words?
     let title: Title
     let accessory: Accessory
 
@@ -324,6 +335,7 @@ private struct ChipChrome<Title: View, Accessory: View>: View {
         tone: Tone?,
         isInteractive: Bool,
         systemImage: String?,
+        titleReading: ViewAccessibility.Words? = nil,
         @ViewBuilder title: () -> Title,
         @ViewBuilder accessory: () -> Accessory
     ) {
@@ -331,6 +343,7 @@ private struct ChipChrome<Title: View, Accessory: View>: View {
         self.tone = tone
         self.isInteractive = isInteractive
         self.systemImage = systemImage
+        self.titleReading = titleReading
         self.title = title()
         self.accessory = accessory()
     }
@@ -348,7 +361,7 @@ private struct ChipChrome<Title: View, Accessory: View>: View {
                 }
                 title
             }
-            .viewAccessibility(look.titleAccessibility)
+            .viewAccessibility(look.titleAccessibility(reading: titleReading))
             accessory
         }
         .textLook(metrics.text)

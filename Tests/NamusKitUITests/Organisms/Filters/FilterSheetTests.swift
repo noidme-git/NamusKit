@@ -41,9 +41,28 @@ struct FilterSheetTests {
         var applied = 0
         Look.apply(selection, events: events) { applied += 1 }
         #expect(applied == 1)
-        Look.clearAll(&selection, events: events)
+        Look.clearAll(&selection, facets: Self.facets, events: events)
         #expect(selection.isEmpty)
         #expect(log.written == [Written(.info, "applied facets=2"), Written(.info, "clearedAll")])
+    }
+
+    /// A sheet given one facet, as a quick chip opens, emptied the whole draft: every facet the list had, unseen.
+    @Test("Clear all clears only the sheet's own facets, and is offered only while one of them has a choice")
+    func clearOnlyItsFacets() {
+        let log = ComponentLog()
+        let colour = FilterFacet(id: "colour", title: Text(verbatim: "Colour"), kind: .options([
+            FilterFacet.Option(id: "red", title: Text(verbatim: "Red"))
+        ], allowsMultiple: true))
+        var selection = Self.chosen()
+        selection.set(.options(["red"]), for: colour)
+        #expect(Look.canClear(selection, facets: [Self.rating]))
+        Look.clearAll(&selection, facets: [Self.rating], events: FilterSheetEvents(log: log.log))
+        #expect(selection.choice(for: Self.rating) == nil)
+        #expect(selection.choice(for: Self.verified) == .toggledOn, "the switch the sheet doesn't show stays")
+        #expect(selection.choice(for: colour) == .options(["red"]), "and so does a facet of the list's")
+        #expect(!Look.canClear(selection, facets: [Self.rating]))
+        #expect(Look.canClear(selection, facets: Self.facets))
+        #expect(log.written == [Written(.info, "clearedAll")])
     }
 
     @Test("A new count is written at debug; none found is written as a warning too; still counting, nothing")

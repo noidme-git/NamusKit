@@ -198,30 +198,33 @@ extension KitWords {
     }
 
     /// "+2": a count of the things there's no room to show, after those shown, such as a message's reactions, a
-    /// product's colours, or the people in a call past the tiles its grid has room for. A count over a picture is
-    /// ``OverflowCover``'s, in its short form.
+    /// product's colours, the people in a call past the tiles its grid has room for, or the options chosen in a filter
+    /// past the first its chip shows. A count over a picture is ``OverflowCover``'s, in its short form.
     static func overflow(_ count: Int) -> LocalizedStringResource {
         LocalizedStringResource(
             "+\(count)",
             bundle: #bundle,
             comment: """
                 A count of the things there's no room to show, after those shown, such as +2: the chip after a \
-                message's reactions, the count after the colours shown on a product's card, and the tile after the \
-                people a call's grid has room for.
+                message's reactions, the count after the colours shown on a product's card, the tile after the \
+                people a call's grid has room for, and the options chosen in a filter after the first its chip \
+                shows, such as Red +1.
                 """
         )
     }
 
     /// "2 more": a count of the things there's no room to show, as VoiceOver reads the chip after a message's
-    /// reactions or the count over an album's last tile, and as an order's row writes it under the lines it shows.
+    /// reactions, the count over an album's last tile, or a filter's chip past its first option, and as an order's row
+    /// writes it under the lines it shows.
     static func more(_ count: Int) -> LocalizedStringResource {
         LocalizedStringResource(
             "\(count) more",
             bundle: #bundle,
             comment: """
                 A count of the things there's no room to show, such as 2 more: VoiceOver's reading of the chip after \
-                a message's reactions and of the count over the last tile of an album of photos and videos, and the \
-                words under the first items of an order in a list of orders. The one form is for a single one.
+                a message's reactions, of the count over the last tile of an album of photos and videos, and of the \
+                options chosen in a filter past the first its chip shows, such as Red, 1 more; and the words under \
+                the first items of an order in a list of orders. The one form is for a single one.
                 """
         )
     }

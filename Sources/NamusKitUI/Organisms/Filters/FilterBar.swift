@@ -2,45 +2,63 @@ import NamusKitCore
 import SwiftUI
 
 /// The bar above results that shows what they're filtered by: a button that opens the app's filters, with how many
-/// apply, a token for each filter that can be removed, "Clear all", and the app's sort menu.
+/// apply, a quick chip for each facet the app names, a token for each other filter that can be removed, "Clear all",
+/// and the app's sort menu.
 ///
 /// It reads the app's ``FilterSelection`` against its ``FilterFacet``s, in the order of the facets: each option chosen
-/// is a ``FilterToken`` titled by the option, in the order of its facet's options, and each other facet with a choice,
-/// such as a price range or "Pay on delivery", is one token titled by the facet. Removing a token clears its option
-/// or its facet; "Clear all" clears every one. The filters button carries a ``Badge`` with how many facets apply, as an
+/// is a ``FilterToken`` titled by the option, in the order of its facet's options; a range and a least rating are one
+/// token titled by what's chosen, "500 – 2,000" or "4 and up", its remove button named by the facet; and a switch
+/// turned on, such as "Pay on delivery", is one token titled by the facet. Removing a token clears its option or its
+/// facet; "Clear all" clears every one. The filters button carries a ``Badge`` with how many facets apply, as an
 /// ``IconButton`` carries a count; a tap on the badge is the button's. The tokens scroll sideways on one line from the
 /// leading edge, so they mirror in right-to-left languages, and the sort menu stays at the trailing end; at the
 /// accessibility text sizes it goes under the tokens, so they keep the bar's width.
 ///
+/// The facets the app names in `quickFacets`, such as "Price" and "Pay on delivery", lead the tokens as chips, each
+/// titled by its facet, with a chevron, until something is chosen in it: then by the choice, "Red +1", "500 – 2,000"
+/// or "4 and up", selected, and its facet gets no token. A tap runs `onShowFacet` with the facet, for the app to show a
+/// ``FilterSheet`` of that one facet.
+///
 /// ```swift
-/// FilterBar(selection: $filters, facets: facets) {
-///     isShowingFilters = true
-/// } sort: {
+/// FilterBar(
+///     selection: $filters,
+///     facets: facets,
+///     quickFacets: ["price", "delivery"],
+///     onShowFilters: { isShowingFilters = true },
+///     onShowFacet: { facet in quickFacet = facet }
+/// ) {
 ///     SortMenu(options: orders, selection: $order)
 /// }
 /// ```
 ///
-/// - States: no filters; filters applied, as tokens and a count.
-/// - Interactions: the filters button runs `onShowFilters`; a token's remove button clears it; "Clear all" clears
-///   every filter.
+/// - States: no filters; filters applied, as tokens and a count; a quick facet open, or chosen in.
+/// - Interactions: the filters button runs `onShowFilters`; a quick chip runs `onShowFacet`; a token's remove button
+///   clears it; "Clear all" clears every filter.
 ///
-/// VoiceOver reads the filters button, "Filters, 3 applied", then each token's remove button, then "Clear all", then
-/// the sort menu. It sits on the theme's bar surface; its spacing comes from ``FilterBarTokens``.
+/// VoiceOver reads the filters button, "Filters, 3 applied", then each quick chip, as a button, by its facet and then
+/// its choice, "Price, From 500 to 2,000", selected while chosen, then each token: a range's or a rating's by its
+/// facet and then its choice, and each token's remove button, then "Clear all", then the sort menu. Voice Control
+/// answers to a quick chip by its facet. It sits on the theme's bar surface; its spacing comes from
+/// ``FilterBarTokens``.
 ///
-/// It writes to the log under "ui.filter-bar": at info a person opening the filters, removing a token, by position,
-/// and clearing all, with how many applied; at debug how many apply, as the bar shows and as that changes. Never a
-/// facet, an option or a title. Each token also writes its own removal under "ui.filter-token".
+/// It writes to the log under "ui.filter-bar": at info a person opening the filters, opening a quick facet, by its
+/// chip's position, removing a token, by position, and clearing all, with how many applied; at debug how many apply,
+/// as the bar shows and as that changes. Never a facet, an option or a title. Each token also writes its own removal
+/// under "ui.filter-token".
 ///
-/// Don't use it to choose filters: that's the app's filters sheet, built of ``ChipGroup``s, ``ChoiceGroup``s and
-/// ``RangeSlider``s.
+/// Don't use it to choose filters: that's a ``FilterSheet``, with every facet, or with one where a quick chip opens
+/// it.
 ///
-/// - Made of: an ``IconButton`` with its count, a ``FilterToken`` for each filter in a sideways scroll, a `Button` in
-///   ``TextButtonStyle``, and the app's sort menu, such as a ``SortMenu``, on the bar `surface(_:)`.
+/// - Made of: an ``IconButton`` with its count, a chip button for each quick facet and a ``FilterToken`` for each
+///   other filter in a sideways scroll, a `Button` in ``TextButtonStyle``, and the app's sort menu, such as a
+///   ``SortMenu``, on the bar `surface(_:)`.
 /// - Used by: an app's search and results screens.
 public struct FilterBar<Sort: View>: View {
     private let selection: Binding<FilterSelection>
     private let facets: [FilterFacet]
+    private let quickFacets: [FilterFacet.ID]
     private let onShowFilters: () -> Void
+    private let onShowFacet: (FilterFacet) -> Void
     private let sort: Sort
 
     /// Creates a filter bar with a sort menu at its trailing end.
@@ -56,9 +74,39 @@ public struct FilterBar<Sort: View>: View {
         onShowFilters: @escaping () -> Void,
         @ViewBuilder sort: () -> Sort
     ) {
+        self.init(
+            selection: selection,
+            facets: facets,
+            quickFacets: [],
+            onShowFilters: onShowFilters,
+            onShowFacet: { _ in },
+            sort: sort
+        )
+    }
+
+    /// Creates a filter bar with a quick chip for each of `quickFacets`, and a sort menu at its trailing end.
+    ///
+    /// - Parameters:
+    ///   - selection: What the results are filtered by.
+    ///   - facets: Every facet the app offers, which name the tokens.
+    ///   - quickFacets: The identifiers of the facets people reach for most, such as a price and a switch, in the
+    ///     order their chips show; one the bar's `facets` don't have is left out.
+    ///   - onShowFilters: What the filters button does: show the app's filters.
+    ///   - onShowFacet: What a quick chip does: show its facet alone, such as in a ``FilterSheet`` of that facet.
+    ///   - sort: The app's sort menu, such as a ``SortMenu``.
+    public init(
+        selection: Binding<FilterSelection>,
+        facets: [FilterFacet],
+        quickFacets: [FilterFacet.ID],
+        onShowFilters: @escaping () -> Void,
+        onShowFacet: @escaping (FilterFacet) -> Void,
+        @ViewBuilder sort: () -> Sort
+    ) {
         self.selection = selection
         self.facets = facets
+        self.quickFacets = quickFacets
         self.onShowFilters = onShowFilters
+        self.onShowFacet = onShowFacet
         self.sort = sort()
     }
 
@@ -69,7 +117,8 @@ public struct FilterBar<Sort: View>: View {
     public var body: some View {
         let metrics = FilterBarMetrics(theme.components.filterBar, in: theme)
         let applied = selection.wrappedValue.appliedCount
-        let tokens = FilterBarLook.tokens(selection.wrappedValue, facets: facets)
+        let quickChips = FilterBarLook.quickChips(selection.wrappedValue, facets: facets, quickFacets: quickFacets)
+        let tokens = FilterBarLook.tokens(selection.wrappedValue, facets: facets, skipping: quickFacets)
         let line = theme.sideBySideLayout(spacing: metrics.spacing, stackedSpacing: metrics.spacing)
         line {
             HStack(spacing: metrics.spacing) {
@@ -84,8 +133,23 @@ public struct FilterBar<Sort: View>: View {
                 }
                 ScrollView(.horizontal) {
                     HStack(spacing: metrics.spacing) {
+                        ForEach(Array(quickChips.enumerated()), id: \.element.id) { index, chip in
+                            FilterBarQuickChip(chip: chip) {
+                                FilterBarLook.showFacet(
+                                    chip.facet,
+                                    at: index,
+                                    events: FilterBarEvents(log: log),
+                                    onShowFacet: onShowFacet
+                                )
+                            }
+                        }
                         ForEach(Array(tokens.enumerated()), id: \.element.id) { index, token in
-                            FilterToken(token.title, id: token.facetID) {
+                            FilterToken(
+                                title: token.title,
+                                reading: token.reading,
+                                name: token.name,
+                                id: token.facetID
+                            ) {
                                 FilterBarLook.remove(
                                     token,
                                     at: index,
@@ -152,8 +216,13 @@ enum FilterBarLook {
         let facetID: String
         /// The option chosen, or nil for a facet of another kind.
         let optionID: String?
-        /// The option's title, or the facet's.
+        /// What it shows: the option's title, a range's or a rating's value, or a switch's facet's title.
         let title: Text
+        /// What its remove button names: the option's title, or the facet's.
+        let name: Text
+        /// What VoiceOver hears of it in place of its title, for a range or a rating: its facet's title, then the
+        /// choice, "Price, From 500 to 2,000"; nil for an option or a switch, whose title says it.
+        let reading: ViewAccessibility.Words?
 
         /// Its facet and option, which no other token of the bar shares.
         var id: FilterBarTokenID {
@@ -183,19 +252,33 @@ enum FilterBarLook {
         IconButton.accessibility(title: Text(KitWords.filters), badge: badge(applied: applied))
     }
 
-    /// The tokens for what `selection` chooses among `facets`, in the order of `facets`: for a facet of options, each
-    /// option chosen, in the order of its options; for any other facet with a choice, one token, titled by the facet.
-    static func tokens(_ selection: FilterSelection, facets: [FilterFacet]) -> [Token] {
-        facets.flatMap { facet -> [Token] in
-            switch (facet.kind, selection.choice(for: facet)) {
+    /// The tokens for what `selection` chooses among `facets`, in the order of `facets`, but for the quick facets
+    /// `skipping`, whose chips show their choice: for a facet of options, each option chosen, in the order of its
+    /// options; for a range or a rating, one token titled by the choice (``FacetChoiceWords``) and named by the facet;
+    /// for a switch turned on, one token, titled by the facet.
+    static func tokens(
+        _ selection: FilterSelection,
+        facets: [FilterFacet],
+        skipping quickFacets: [FilterFacet.ID] = []
+    ) -> [Token] {
+        facets.filter { !quickFacets.contains($0.id) }.flatMap { facet -> [Token] in
+            let choice = selection.choice(for: facet)
+            switch (facet.kind, choice) {
             case (_, nil):
                 return []
             case (.options(let options, _, _), .options(let chosen)?):
                 return options.filter { chosen.contains($0.id) }.map { option in
-                    Token(facetID: facet.id, optionID: option.id, title: option.title)
+                    Token(facetID: facet.id, optionID: option.id, title: option.title, name: option.title, reading: nil)
                 }
             default:
-                return [Token(facetID: facet.id, optionID: nil, title: facet.title)]
+                let words = FacetChoiceWords(choice, in: facet)
+                return [Token(
+                    facetID: facet.id,
+                    optionID: nil,
+                    title: words?.shown ?? facet.title,
+                    name: facet.title,
+                    reading: words?.reading(after: facet.title)
+                )]
             }
         }
     }
@@ -244,8 +327,9 @@ struct FilterBarMetrics: Hashable {
     }
 }
 
-/// What a filter bar writes to the log, under "ui.filter-bar": a person opening the filters, removing a token, by
-/// position, and clearing all; and how many filters apply. Never a facet, an option or a title.
+/// What a filter bar writes to the log, under "ui.filter-bar": a person opening the filters, opening a quick facet, by
+/// its chip's position, removing a token, by position, and clearing all; and how many filters apply. Never a facet,
+/// an option or a title.
 struct FilterBarEvents {
     private let log: Log
 
@@ -260,6 +344,11 @@ struct FilterBarEvents {
     /// A person opened the filters.
     func filtersOpened() {
         log.info("filtersOpened")
+    }
+
+    /// A person opened the quick facet whose chip is at `index`.
+    func quickFacetOpened(index: Int) {
+        log.info("quickFacetOpened index=\(index)")
     }
 
     /// A person removed the token at `index`.

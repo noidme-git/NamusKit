@@ -14,7 +14,7 @@ extension LogCoverageTests {
         let events = FilterSheetEvents(log: log)
         _ = FilterSheetLook.open(appText, in: [facet], events: events)
         FilterSheetLook.apply(selection, events: events) {}
-        FilterSheetLook.clearAll(&selection, events: events)
+        FilterSheetLook.clearAll(&selection, facets: [facet], events: events)
         FilterSheetLook.countChanged(to: 0, events: events)
         return [
             Written(.notice, "appeared facets=1"),

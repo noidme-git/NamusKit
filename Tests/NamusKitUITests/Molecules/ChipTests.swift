@@ -23,6 +23,22 @@ struct ChipTests {
         #expect(!ChipLook(isSelected: true).titleAccessibility.isControl)
     }
 
+    @Test("A chip given words for its title reads them in place of the title's own; without, it keeps its own")
+    @MainActor
+    func titleReading() {
+        let words = ViewAccessibility.Words.given(Text(verbatim: "Price, From 500 to 2,000"))
+        let read = ChipLook(isSelected: false).titleAccessibility(reading: words)
+        #expect(read == ViewAccessibility(element: .combined, label: .words(words)))
+        #expect(ChipLook(isSelected: true).titleAccessibility(reading: words).traits == .isSelected)
+        let plain = ChipLook(isSelected: false)
+        #expect(plain.titleAccessibility(reading: nil) == plain.titleAccessibility)
+        var chip = Chip(Text(verbatim: "₹500 – ₹2,000"))
+        chip.titleReading = words
+        let applied = AppliedAccessibilityReading.values(in: chip)
+        #expect(applied.contains(read), "the chip as drawn reads the words given")
+        #expect(!applied.contains(ChipLook(isSelected: false).titleAccessibility))
+    }
+
     @Test("A chip toggle is read by its label, as a toggle, and as selected while it's on")
     func toggleAccessibility() {
         #expect(ChipToggle.accessibility(isOn: false) == ViewAccessibility(traits: .isToggle))

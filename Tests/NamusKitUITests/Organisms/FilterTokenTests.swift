@@ -14,6 +14,23 @@ struct FilterTokenTests {
         #expect(remove?.value == nil)
     }
 
+    /// A price range's token showed "Price", and its X said "Remove filter Price"; titled by its value, its X keeps
+    /// the facet's name, which Voice Control can be told, and its words read with the facet first.
+    @Test("Given a reading and a name, a token reads the words given and its X is named by the name")
+    func readingAndName() {
+        let reading = ViewAccessibility.Words.given(Text(verbatim: "Price, From 500 to 2,000"))
+        let token = FilterToken(
+            title: Text(verbatim: "500 – 2,000"),
+            reading: reading,
+            name: Text(verbatim: "Price"),
+            id: "price"
+        ) {}
+        let applied = AppliedAccessibilityReading.values(in: token)
+        #expect(applied.contains(FilterBarTests.removeButton(named: "Price")), "Remove filter Price, and Remove Price")
+        #expect(!applied.contains(FilterBarTests.removeButton(named: "500 – 2,000")))
+        #expect(applied.contains(ChipLook(isSelected: false).titleAccessibility(reading: reading)))
+    }
+
     /// The X is the kit's icon button, whose chrome draws the theme's focus ring and takes taps over the minimum area.
     @Test("Its X is a control with the icon button's chrome, which draws the keyboard's focus ring")
     func focusRing() {
