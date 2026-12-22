@@ -36,7 +36,8 @@ public struct MediaDescriptor: Sendable, Hashable {
     public let kind: MediaKind
     /// The size of the bytes that are sent, sealed or not, in bytes.
     public let byteCount: Int
-    /// The SHA-256 of the bytes that are sent: what the receiver checks them against.
+    /// The SHA-256 of the bytes that are sent: what the receiver checks them against, and what it gives a
+    /// ``ChunkAssembler`` when they come in chunks.
     public let contentHash: ContentHash
     /// The MIME type of the media once opened, such as "image/jpeg", or nil when the kind says enough.
     public let mimeType: String?

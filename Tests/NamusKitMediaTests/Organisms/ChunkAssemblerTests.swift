@@ -26,6 +26,21 @@ struct ChunkAssemblerTests {
         return ChunkedSource(bytes: bytes, manifest: manifest, chunks: chunks)
     }
 
+    /// An assembler of `manifest` into `file` that expects the whole hash the manifest lists, as when it agrees with
+    /// the hash the app trusts.
+    func assembler(
+        _ manifest: ChunkManifest,
+        into file: URL,
+        maximumByteCount: Int = limit
+    ) async throws(MediaError) -> ChunkAssembler {
+        try await ChunkAssembler(
+            manifest: manifest,
+            expecting: manifest.contentHash,
+            file: file,
+            maximumByteCount: maximumByteCount
+        )
+    }
+
     @Test("Chunks received in order make the file again")
     func assemblesInOrder() async throws {
         let directory = try TemporaryDirectory()
@@ -34,7 +49,7 @@ struct ChunkAssemblerTests {
         let manifest = sent.manifest
         let chunks = sent.chunks
         let target = directory.file("target.bin")
-        let assembler = try await ChunkAssembler(manifest: manifest, file: target, maximumByteCount: Self.limit)
+        let assembler = try await assembler(manifest, into: target)
         #expect(await assembler.resumeOffset == 0)
 
         for chunk in chunks { try await assembler.receive(chunk) }
@@ -53,7 +68,7 @@ struct ChunkAssemblerTests {
         let manifest = sent.manifest
         let chunks = sent.chunks
         let target = directory.file("target.bin")
-        let assembler = try await ChunkAssembler(manifest: manifest, file: target, maximumByteCount: Self.limit)
+        let assembler = try await assembler(manifest, into: target)
 
         for index in [7, 2, 2, 0, 5, 1, 7, 3, 6, 4] { try await assembler.receive(chunks[index]) }
         try await assembler.finish()
@@ -66,11 +81,7 @@ struct ChunkAssemblerTests {
         let sent = try await chunkedSource(1000, chunkSize: 128, in: directory)
         let manifest = sent.manifest
         let chunks = sent.chunks
-        let assembler = try await ChunkAssembler(
-            manifest: manifest,
-            file: directory.file("target.bin"),
-            maximumByteCount: Self.limit
-        )
+        let assembler = try await assembler(manifest, into: directory.file("target.bin"))
 
         try await assembler.receive(chunks[0])
         try await assembler.receive(chunks[1])
@@ -93,7 +104,7 @@ struct ChunkAssemblerTests {
         let manifest = sent.manifest
         let chunks = sent.chunks
         let target = directory.file("target.bin")
-        let assembler = try await ChunkAssembler(manifest: manifest, file: target, maximumByteCount: Self.limit)
+        let assembler = try await assembler(manifest, into: target)
 
         var damaged = chunks[1]
         damaged.data[10] ^= 0x01
@@ -124,11 +135,11 @@ struct ChunkAssemblerTests {
         let target = directory.file("target.bin")
 
         do {
-            let first = try await ChunkAssembler(manifest: manifest, file: target, maximumByteCount: Self.limit)
+            let first = try await assembler(manifest, into: target)
             for index in [0, 1, 2, 5] { try await first.receive(chunks[index]) }
         }
 
-        let second = try await ChunkAssembler(manifest: manifest, file: target, maximumByteCount: Self.limit)
+        let second = try await assembler(manifest, into: target)
         #expect(await second.missingChunkIndices == [3, 4, 6, 7])
         #expect(await second.resumeOffset == 384)
         for index in [3, 4, 6, 7] { try await second.receive(chunks[index]) }
@@ -148,7 +159,7 @@ struct ChunkAssemblerTests {
         partial[partial.startIndex + 150] ^= 0xFF
         try Data(partial).write(to: target)
 
-        let assembler = try await ChunkAssembler(manifest: manifest, file: target, maximumByteCount: Self.limit)
+        let assembler = try await assembler(manifest, into: target)
         #expect(await assembler.missingChunkIndices == [1, 3])
         #expect(await assembler.resumeOffset == 100)
         try await assembler.receive(chunks[1])
@@ -165,7 +176,7 @@ struct ChunkAssemblerTests {
         let manifest = sent.manifest
         let target = try directory.write(bytes + sampleBytes(50), to: "target.bin")
 
-        let assembler = try await ChunkAssembler(manifest: manifest, file: target, maximumByteCount: Self.limit)
+        let assembler = try await assembler(manifest, into: target)
         #expect(await assembler.isComplete)
         try await assembler.finish()
         #expect(try Data(contentsOf: target) == bytes)
@@ -179,32 +190,11 @@ struct ChunkAssemblerTests {
         let chunks = sent.chunks
         #expect(chunks.isEmpty)
         let target = directory.file("target.bin")
-        let assembler = try await ChunkAssembler(manifest: manifest, file: target, maximumByteCount: Self.limit)
+        let assembler = try await assembler(manifest, into: target)
         #expect(await assembler.isComplete)
         #expect(await assembler.resumeOffset == 0)
         try await assembler.finish()
         #expect(try Data(contentsOf: target).isEmpty)
-    }
-
-    @Test("A manifest whose chunk hashes don't add up to its whole hash fails at the end")
-    func catchesWholeMismatch() async throws {
-        let directory = try TemporaryDirectory()
-        let sent = try await chunkedSource(300, chunkSize: 100, in: directory)
-        let manifest = sent.manifest
-        let chunks = sent.chunks
-        let forged = try ChunkManifest(
-            byteCount: manifest.byteCount,
-            chunkSize: manifest.chunkSize,
-            chunkHashes: manifest.chunkHashes,
-            contentHash: ContentHash(of: Data("something else".utf8))
-        )
-        let assembler = try await ChunkAssembler(
-            manifest: forged,
-            file: directory.file("target.bin"),
-            maximumByteCount: Self.limit
-        )
-        for chunk in chunks { try await assembler.receive(chunk) }
-        await #expect(throws: MediaError.contentMismatch) { try await assembler.finish() }
     }
 
     @Test("A file in a directory that doesn't exist can't be accessed")
@@ -213,11 +203,7 @@ struct ChunkAssemblerTests {
         let sent = try await chunkedSource(10, chunkSize: 4, in: directory)
         let manifest = sent.manifest
         await #expect(throws: MediaError.fileAccessFailed) {
-            try await ChunkAssembler(
-                manifest: manifest,
-                file: directory.file("missing/target.bin"),
-                maximumByteCount: Self.limit
-            )
+            try await assembler(manifest, into: directory.file("missing/target.bin"))
         }
     }
 
@@ -231,14 +217,14 @@ struct ChunkAssemblerTests {
         let target = directory.file("target.bin")
         let chunker = FileChunker(chunkSize: 100)
 
-        let first = try await ChunkAssembler(manifest: manifest, file: target, maximumByteCount: Self.limit)
+        let first = try await assembler(manifest, into: target)
         for index in manifest.chunkIndices(resumingAt: 0).prefix(4) {
             try await first.receive(chunker.chunk(index, of: sourceFile, manifest: manifest))
         }
         let offset = await first.resumeOffset
         #expect(offset == 400)
 
-        let second = try await ChunkAssembler(manifest: manifest, file: target, maximumByteCount: Self.limit)
+        let second = try await assembler(manifest, into: target)
         for index in manifest.chunkIndices(resumingAt: await second.resumeOffset) {
             try await second.receive(chunker.chunk(index, of: sourceFile, manifest: manifest))
         }
@@ -253,10 +239,10 @@ struct ChunkAssemblerTests {
         let manifest = sent.manifest
         let target = directory.file("target.bin")
         await #expect(throws: MediaError.exceedsByteLimit) {
-            try await ChunkAssembler(manifest: manifest, file: target, maximumByteCount: 999)
+            try await assembler(manifest, into: target, maximumByteCount: 999)
         }
         #expect(!FileManager.default.fileExists(atPath: target.path))
-        _ = try await ChunkAssembler(manifest: manifest, file: target, maximumByteCount: 1000)
+        _ = try await assembler(manifest, into: target, maximumByteCount: 1000)
     }
 
     @Test("A cancelled assembler stops checking the chunks already in the file")
@@ -267,8 +253,65 @@ struct ChunkAssemblerTests {
         let target = try directory.write(sent.bytes, to: "target.bin")
         let opening = Task {
             withUnsafeCurrentTask { $0?.cancel() }
-            return try await ChunkAssembler(manifest: manifest, file: target, maximumByteCount: Self.limit)
+            return try await assembler(manifest, into: target)
         }
         await #expect(throws: MediaError.cancelled) { _ = try await opening.value }
+    }
+}
+
+// MARK: - The hash the app trusts
+
+extension ChunkAssemblerTests {
+    @Test("A manifest with the expected whole hash but another file's chunk hashes fails at the end")
+    func catchesWholeMismatch() async throws {
+        let directory = try TemporaryDirectory()
+        let sent = try await chunkedSource(300, chunkSize: 100, in: directory)
+        // Another file of the same size: its chunks match the forged manifest's chunk hashes, but not the whole hash.
+        let other = Data(sent.bytes.reversed())
+        let otherChunks = (0..<3).map { Chunk(index: $0, data: other.subdata(in: $0 * 100..<($0 + 1) * 100)) }
+        let forged = try ChunkManifest(
+            byteCount: 300,
+            chunkSize: 100,
+            chunkHashes: otherChunks.map { ContentHash(of: $0.data) },
+            contentHash: sent.manifest.contentHash
+        )
+        let assembler = try await ChunkAssembler(
+            manifest: forged,
+            expecting: sent.manifest.contentHash,
+            file: directory.file("target.bin"),
+            maximumByteCount: Self.limit
+        )
+        for chunk in otherChunks { try await assembler.receive(chunk) }
+        await #expect(throws: MediaError.contentMismatch) { try await assembler.finish() }
+    }
+
+    @Test("A manifest for another file than the one expected is refused before the file is made or touched")
+    func refusesSubstitutedManifest() async throws {
+        let directory = try TemporaryDirectory()
+        let sent = try await chunkedSource(300, chunkSize: 100, in: directory)
+        // Whoever relays the transfer sends a file of its own: its manifest and chunks agree, but not with the hash
+        // the sender gave over the channel the app trusts.
+        let substitute = try await chunkedSource(280, chunkSize: 100, in: directory)
+        let target = directory.file("target.bin")
+        await #expect(throws: MediaError.contentMismatch) {
+            try await ChunkAssembler(
+                manifest: substitute.manifest,
+                expecting: sent.manifest.contentHash,
+                file: target,
+                maximumByteCount: Self.limit
+            )
+        }
+        #expect(!FileManager.default.fileExists(atPath: target.path))
+
+        let partial = try directory.write(sent.bytes.prefix(200), to: "partial.bin")
+        await #expect(throws: MediaError.contentMismatch) {
+            try await ChunkAssembler(
+                manifest: substitute.manifest,
+                expecting: sent.manifest.contentHash,
+                file: partial,
+                maximumByteCount: Self.limit
+            )
+        }
+        #expect(try Data(contentsOf: partial) == sent.bytes.prefix(200), "the chunks already received are kept")
     }
 }

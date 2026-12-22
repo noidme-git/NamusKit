@@ -187,7 +187,9 @@ extension LogCoverageTests {
         let (manifest, chunks) = try await chunkedSource()
         let target = directory.file("zebra-target.bin")
 
-        let assembler = try await ChunkAssembler(manifest: manifest, file: target, maximumByteCount: 1 << 20, log: log)
+        let assembler = try await ChunkAssembler(
+            manifest: manifest, expecting: manifest.contentHash, file: target, maximumByteCount: 1 << 20, log: log
+        )
         try await assembler.receive(chunks[0])
         try await assembler.receive(chunks[0])
         await #expect(throws: MediaError.chunkMismatch(index: 1)) {
@@ -218,18 +220,26 @@ extension LogCoverageTests {
         let (manifest, chunks) = try await chunkedSource()
         let target = directory.file("zebra-target.bin")
         let limit = 1 << 20
-        let filler = try await ChunkAssembler(manifest: manifest, file: target, maximumByteCount: limit)
+        let filler = try await ChunkAssembler(
+            manifest: manifest, expecting: manifest.contentHash, file: target, maximumByteCount: limit
+        )
         for chunk in chunks {
             try await filler.receive(chunk)
         }
 
-        _ = try await ChunkAssembler(manifest: manifest, file: target, maximumByteCount: limit, log: log)
+        _ = try await ChunkAssembler(
+            manifest: manifest, expecting: manifest.contentHash, file: target, maximumByteCount: limit, log: log
+        )
         await #expect(throws: MediaError.exceedsByteLimit) {
-            try await ChunkAssembler(manifest: manifest, file: target, maximumByteCount: 10, log: log)
+            try await ChunkAssembler(
+                manifest: manifest, expecting: manifest.contentHash, file: target, maximumByteCount: 10, log: log
+            )
         }
         await #expect(throws: MediaError.fileAccessFailed) {
             let nowhere = directory.file("zebra-missing").appending(path: "zebra-target.bin")
-            return try await ChunkAssembler(manifest: manifest, file: nowhere, maximumByteCount: limit, log: log)
+            return try await ChunkAssembler(
+                manifest: manifest, expecting: manifest.contentHash, file: nowhere, maximumByteCount: limit, log: log
+            )
         }
         let forged = try ChunkManifest(
             byteCount: manifest.byteCount,
@@ -237,14 +247,45 @@ extension LogCoverageTests {
             chunkHashes: manifest.chunkHashes,
             contentHash: ContentHash(of: Data("zebra".utf8))
         )
-        let mismatched = try await ChunkAssembler(manifest: forged, file: target, maximumByteCount: limit, log: log)
-        await #expect(throws: MediaError.contentMismatch) { try await mismatched.finish() }
+        await #expect(throws: MediaError.contentMismatch) {
+            try await ChunkAssembler(
+                manifest: forged, expecting: manifest.contentHash, file: target, maximumByteCount: limit, log: log
+            )
+        }
 
         let category = "media.assembler"
         expectEntry(.info, category, "Resuming a file: 4 of 4 chunks are in it already")
         expectEntry(.warning, category, "Turned down a manifest of 1000 bytes: the largest file taken is 10")
         expectEntry(.error, category, "Couldn't open the file to put together: MediaError.fileAccessFailed")
-        expectEntry(.error, category, "The whole file doesn't match the manifest's hash: it can't be used")
+        expectEntry(.warning, category, "Turned down a manifest: it isn't for the file expected")
+        expectNothingPersonal()
+    }
+
+    @Test func anAssemblerLogsAFileThatIsNotTheOneItsManifestLists() async throws {
+        let (manifest, _) = try await chunkedSource()
+        // A forged manifest that keeps the expected whole hash passes until the file is checked at the end.
+        let reversed = try directory.write(Data(sampleBytes(1_000).reversed()), to: "zebra-reversed.bin")
+        let chunker = FileChunker(chunkSize: 256)
+        let reversedManifest = try await chunker.manifest(of: reversed).output
+        let keptHash = try ChunkManifest(
+            byteCount: reversedManifest.byteCount,
+            chunkSize: reversedManifest.chunkSize,
+            chunkHashes: reversedManifest.chunkHashes,
+            contentHash: manifest.contentHash
+        )
+        let mismatched = try await ChunkAssembler(
+            manifest: keptHash,
+            expecting: manifest.contentHash,
+            file: directory.file("zebra-mismatched.bin"),
+            maximumByteCount: 1 << 20,
+            log: log
+        )
+        for index in 0..<keptHash.chunkCount {
+            try await mismatched.receive(chunker.chunk(index, of: reversed, manifest: reversedManifest))
+        }
+        await #expect(throws: MediaError.contentMismatch) { try await mismatched.finish() }
+
+        expectEntry(.error, "media.assembler", "The whole file doesn't match the manifest's hash: it can't be used")
         expectNothingPersonal()
     }
 }

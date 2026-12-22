@@ -5,13 +5,22 @@ import NamusKitCore
 /// Puts a file back together from its chunks as they arrive, in any order, checking each against the file's
 /// ``ChunkManifest`` and the whole file at the end.
 ///
+/// The manifest and the chunks come from whoever passes the transfer on, so they're checked against the whole file's
+/// hash as the app got it over a channel it trusts, such as an end-to-end encrypted message carrying the file's
+/// ``MediaDescriptor``: a manifest for any other file is refused before a chunk is taken.
+///
 /// Chunks are written straight to their place in the file, so the assembler keeps no more than one chunk in memory.
 /// When the transfer stops, through a lost connection or the app quitting, a new assembler on the same file finds the
 /// chunks already there and checks them again, so it resumes without any state of its own: send the sender its
 /// ``resumeOffset``, or ask for the ``missingChunkIndices``.
 ///
 /// ```swift
-/// let assembler = try await ChunkAssembler(manifest: manifest, file: partialURL, maximumByteCount: 200 << 20)
+/// let assembler = try await ChunkAssembler(
+///     manifest: manifest,
+///     expecting: descriptor.contentHash,
+///     file: partialURL,
+///     maximumByteCount: 200 << 20
+/// )
 /// request(from: await assembler.resumeOffset)
 /// for await chunk in incoming {
 ///     try await assembler.receive(chunk)
@@ -39,16 +48,21 @@ public actor ChunkAssembler {
     ///
     /// - Parameters:
     ///   - manifest: The file's manifest, as the sender sent it.
+    ///   - contentHash: The whole file's SHA-256 as the app got it over a channel it trusts, such as the
+    ///     ``MediaDescriptor/contentHash`` of an end-to-end encrypted message. A manifest that lists another is
+    ///     refused before anything is created or changed.
     ///   - file: Where the file is put together.
     ///   - maximumByteCount: The largest file accepted, in bytes. A manifest describing a larger one is refused
     ///     before anything is created.
     ///   - log: Where the assembler writes what it receives and checks, under "media.assembler", with sizes and chunk
     ///     numbers but never the file's name or its bytes.
-    /// - Throws: ``MediaError/exceedsByteLimit`` when the manifest describes a file larger than `maximumByteCount`,
+    /// - Throws: ``MediaError/contentMismatch`` when the manifest isn't for the file `contentHash` names,
+    ///   ``MediaError/exceedsByteLimit`` when it describes a file larger than `maximumByteCount`,
     ///   ``MediaError/fileAccessFailed`` when the file can't be created, read or written, and
     ///   ``MediaError/cancelled`` when the task is cancelled while existing chunks are checked.
     public init(
         manifest: ChunkManifest,
+        expecting contentHash: ContentHash,
         file: URL,
         maximumByteCount: Int,
         log: Log = .disabled
@@ -56,6 +70,10 @@ public actor ChunkAssembler {
         var log = log
         log.category = "media.assembler"
         self.log = log
+        guard manifest.contentHash == contentHash else {
+            log.warning("Turned down a manifest: it isn't for the file expected")
+            throw .contentMismatch
+        }
         guard manifest.byteCount <= maximumByteCount else {
             log.warning("""
                 Turned down a manifest of \(manifest.byteCount) bytes: the largest file taken is \(maximumByteCount)
@@ -192,7 +210,7 @@ public actor ChunkAssembler {
         received.indices.filter { !received[$0] }
     }
 
-    /// Checks the whole file against the manifest's hash, once every chunk is in.
+    /// Checks the whole file against the manifest's hash, which is the one expected, once every chunk is in.
     ///
     /// The file is read off the actor, so the assembler goes on answering while a large file is checked. The file
     /// stays where it is either way. After a ``MediaError/contentMismatch``, which only a manifest whose chunk hashes
