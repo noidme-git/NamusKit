@@ -104,7 +104,10 @@ struct SelectionMarkToggleMixedTests {
         #expect(mixed.label == .own)
         #expect(mixed.traits == .isToggle)
         #expect(mixed.englishValue == "Mixed")
-        #expect(mixed.activation == nil, "the button's own action")
+        #expect(
+            mixed.activation == ViewAccessibility.ActionValue(SelectionMarkToggleLook.Action.toggle),
+            "a tap's own action, as while it's on or off"
+        )
         #expect(SelectionMarkToggleLook.accessibility(isOn: true, isMixed: false)
             == SelectionMarkToggleLook.accessibility(isOn: true))
         #expect(SelectionMarkToggleLook.accessibility(isOn: false, isMixed: false)
