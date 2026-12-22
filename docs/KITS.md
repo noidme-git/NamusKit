@@ -55,7 +55,7 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 20 | NamusKitAI | Domain | on-device AI through Apple's Foundation Models: availability, prompts, tools, fakes for tests | 1 |
 | 21 | NamusKitPurchases | Domain | StoreKit 2: products, purchases, subscriptions, entitlements | 4 |
 | 22 | NamusKitUI | Design | the design system: switchable themes from a brand, surfaces by role, tokens, atoms, molecules, organisms | 1 |
-| 23 | NamusKitChatUI | Screens | wiring: screen models that connect Messaging and Media to NamusKitUI's conversation views (bubbles, composer, reactions, replies) | 5 |
+| 23 | NamusKitChatUI | Screens | wiring: screen models that connect a conversation service in the app's own identifiers, and Media's descriptions of attachments, to NamusKitUI's conversation views (bubbles, composer, reactions, replies); NamusKitChatMessaging puts Messaging behind that service | 5 |
 | 24 | NamusKitChatsUI | Screens | wiring: screen models that connect Messaging, Contacts, Groups and Search to NamusKitUI's inbox views (rows, filters, search) | 5 |
 | 25 | NamusKitCallsUI | Screens | wiring: screen models that connect Calls and Contacts to NamusKitUI's call views (call screen, call bar) | 5 |
 | 26 | NamusKitContactsUI | Screens | wiring: screen models that connect Contacts and Identity to NamusKitUI's people views (lists, profiles, invites) | 5 |

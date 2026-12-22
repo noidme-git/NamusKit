@@ -85,6 +85,81 @@ by ``ConversationModel/canSend``, and send with ``ConversationModel/send()``; se
 offer, with ``ConversationModel/send(_:text:)``. When the app's transport hears someone typing, pass it to
 ``ConversationModel/updateComposing(_:by:)`` with the `PersonID` their messages name.
 
+## Your own backend
+
+The kit needs no messaging kit and no keys. An app with a server of its own, or any other store of its
+conversations, puts it behind a ``ConversationService`` in the identifiers it already uses:
+
+- a person is NamusKitCore's `PersonID`, holding the app's text for them;
+- a conversation is a ``ConversationRecord/ID``, and what it's about, such as an item for sale, a
+  ``ConversationRecord/Subject``;
+- a message is a ``MessageRecord/Key``: its conversation, its author and its ``MessageRecord/ID``, so two people who
+  pick one identifier keep two messages.
+
+Each takes any text but the empty one; a subject, which travels with the conversation's messages, takes 1 to 128 bytes
+of UTF-8. Map what the server sends to records in one place, and make each requirement a call to the server:
+
+```swift
+import Foundation
+import NamusKitChatUI
+import NamusKitCore
+
+/// A message as the app's server sends it.
+struct ServerMessage: Decodable {
+    var id: String
+    var chatID: String
+    var senderID: String
+    var text: String
+    var sentDate: Date
+}
+
+extension MessageRecord {
+    /// The record of a message from the server; nil when one of its identifiers is empty.
+    init?(_ message: ServerMessage, you: PersonID) {
+        guard let chat = ConversationRecord.ID(rawValue: message.chatID),
+              let author = PersonID(rawValue: message.senderID),
+              let id = MessageRecord.ID(rawValue: message.id)
+        else { return nil }
+        self.init(
+            key: Key(conversationID: chat, author: author, id: id),
+            direction: author == you ? .outgoing : .incoming,
+            sentDate: message.sentDate,
+            body: Body(text: message.text)
+        )
+    }
+}
+
+struct ServerConversations: ConversationService {
+    var server: ChatServer  // The app's own client for its API.
+    var you: PersonID
+
+    func loadMessages(
+        in conversationID: ConversationRecord.ID,
+        before message: MessageRecord.Key?,
+        limit: Int
+    ) async throws -> [MessageRecord] {
+        try await server.messages(in: conversationID.rawValue, before: message?.id.rawValue, limit: limit)
+            .compactMap { MessageRecord($0, you: you) }
+    }
+
+    // The other requirements call the server the same way.
+}
+```
+
+- **Changes.** ``ConversationService/updates(in:)`` reports every change, those the service's own calls make included,
+  in the order they happen: the model shows what the stream reports, not what a call returns.
+- **Keys.** Look a message up by its whole key, never by its identifier alone, so an action never reaches another
+  author's message with the same identifier.
+- **Dates.** A server that orders messages as it receives them gives that time as the record's `historyDate`, which
+  places the message; the bubble shows its `sentDate`, the sender's own time.
+- **New messages.** A message made on this device can take a random identifier, `MessageRecord.ID()`; a server that
+  names messages itself reports each one under its own name.
+- **Errors.** What a call throws reaches the screen as it is, in ``ConversationFailure/error``, so the service throws
+  the app's own errors.
+
+An app that keeps its conversations with NamusKitMessaging doesn't write a service: NamusKitChatMessaging puts the
+messenger behind this one.
+
 ## Topics
 
 ### The model
