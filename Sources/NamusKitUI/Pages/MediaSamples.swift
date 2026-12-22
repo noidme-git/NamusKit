@@ -303,13 +303,15 @@ private struct StorySample: View {
     @State private var position = Story.Position(story: "asha", item: 1)
 
     var body: some View {
-        StoryViewer(Self.stories, position: $position, progress: 0.4) { _ in
-        } onDismiss: {
-        } content: { _, _ in
+        StoryViewer(Self.stories, position: $position, progress: 0.4) { _, _ in
+            // The app names what each item shows: VoiceOver reads the item by it.
             MediaBackdrop { Color.clear }
+                .accessibilityLabel(Text(verbatim: "Tea on a balcony at dawn"))
         } footer: { _ in
             Text(verbatim: "Reply to Asha")
                 .textRole(.secondary)
+        } onPauseChange: { _ in
+        } onDismiss: {
         }
     }
 }

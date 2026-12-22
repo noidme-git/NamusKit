@@ -36,7 +36,9 @@ public struct Story: Sendable, Equatable, Identifiable {
     /// Where a person is among the stories: which story, and which of its items, from 0.
     ///
     /// The viewer moves it for a person's taps, swipes and VoiceOver's actions, and the app moves it as an item plays
-    /// to its end, with ``next(in:)``, the step the viewer takes for a tap, so both move alike.
+    /// to its end, with ``next(in:)``, the step the viewer takes for a tap, so both move alike. Both start from the
+    /// item the viewer shows for a position: its story's, kept within the story's items, or, for a story the stories
+    /// don't hold or one without items, the first item of the first story that has any.
     public struct Position: Sendable, Hashable {
         /// The story's identity.
         public var story: Story.ID
@@ -53,26 +55,39 @@ public struct Story: Sendable, Equatable, Identifiable {
             self.item = item
         }
 
-        /// The item after this one among `stories`: the story's next, else the first of the next story that has items;
-        /// nil after the last, or where `stories` doesn't hold this position's story.
+        /// The item after the one this position shows among `stories`: the story's next, else the first of the next
+        /// story that has items; nil after the last, or where no story has items. When it's nil, the app closes the
+        /// viewer, as a tap past the last item does.
         public func next(in stories: [Story]) -> Position? {
-            guard let index = stories.firstIndex(where: { $0.id == story }) else { return nil }
-            if item + 1 < stories[index].items.count {
-                return Position(story: story, item: max(item + 1, 0))
+            guard let found = resolved(in: stories) else { return nil }
+            let (index, current) = found
+            if current.item + 1 < stories[index].items.count {
+                return Position(story: current.story, item: current.item + 1)
             }
             return stories[(index + 1)...].first { !$0.items.isEmpty }.map { Position(story: $0.id) }
         }
 
-        /// The item before this one among `stories`: the story's item before, else the last of the story before that
-        /// has items; nil before the first, or where `stories` doesn't hold this position's story. An index past the
-        /// story's items counts as its last.
+        /// The item before the one this position shows among `stories`: the story's item before, else the last of the
+        /// story before that has items; nil before the first, or where no story has items.
         public func previous(in stories: [Story]) -> Position? {
-            guard let index = stories.firstIndex(where: { $0.id == story }) else { return nil }
-            let current = min(item, stories[index].items.count - 1)
-            if current > 0 {
-                return Position(story: story, item: current - 1)
+            guard let found = resolved(in: stories) else { return nil }
+            let (index, current) = found
+            if current.item > 0 {
+                return Position(story: current.story, item: current.item - 1)
             }
             return stories[..<index].last { !$0.items.isEmpty }.map { Position(story: $0.id, item: $0.items.count - 1) }
+        }
+
+        /// The item this position shows among `stories`, and its story's index among them: its story's, kept within
+        /// the story's items; for a story `stories` doesn't hold, or one without items, the first item of the first
+        /// story that has any; nil where none has. The one rule for the viewer's drawing and every step, the app's and
+        /// a person's, so they all start from the item a person sees.
+        func resolved(in stories: [Story]) -> (index: Int, position: Position)? {
+            if let index = stories.firstIndex(where: { $0.id == story }), !stories[index].items.isEmpty {
+                return (index, Position(story: story, item: min(max(item, 0), stories[index].items.count - 1)))
+            }
+            guard let index = stories.firstIndex(where: { !$0.items.isEmpty }) else { return nil }
+            return (index, Position(story: stories[index].id))
         }
     }
 

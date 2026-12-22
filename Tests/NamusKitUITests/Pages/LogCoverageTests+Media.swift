@@ -307,9 +307,9 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Draws a ``StoryViewer`` whose names, identifiers and items are the app's text, then moves it on, back and to the
-    /// next story, pauses it and swipes it closed through the seams its touches and VoiceOver's actions call, and
-    /// returns what it writes.
+    /// Draws a ``StoryViewer`` whose names, identifiers and items are the app's text, paused from the start as
+    /// VoiceOver runs, then moves it on, back and to the next story and swipes it closed through the seams its touches
+    /// and VoiceOver's actions call, and returns what it writes.
     static func driveStoryViewer(_ log: Log) -> [Written] {
         let date = Date(timeIntervalSinceReferenceDate: 820_000_000)
         let stories = [
@@ -317,14 +317,13 @@ extension LogCoverageTests {
             Story(id: "second", name: appText, items: [Story.Item(id: "c", date: date)])
         ]
         var position = Story.Position(story: appText)
-        let viewer = StoryViewer(stories, position: .constant(position), progress: 0.5) { _ in
-        } onDismiss: {
-        } content: { _, item in
+        let viewer = StoryViewer(stories, position: .constant(position), progress: 0.5) { _, item in
             Text(verbatim: item.id)
+        } onPauseChange: { _ in
+        } onDismiss: {
         }
-        _ = Stage(viewer.frame(width: 390, height: 700).log(log))
+        _ = Stage(viewer.frame(width: 390, height: 700).environment(\.assistiveTechnologyOverride, true).log(log))
         let events = StoryViewerEvents(log: log)
-        events.paused(true)
         let moves: [(StoryViewerLook.Touch, ActionSource)] = [
             (.next, .gesture), (.previous, .accessibilityAction), (.nextStory, .gesture), (.dismiss, .gesture)
         ]

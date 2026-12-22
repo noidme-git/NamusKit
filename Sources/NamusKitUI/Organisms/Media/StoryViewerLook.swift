@@ -82,22 +82,13 @@ enum StoryViewerLook {
         let position: Story.Position
     }
 
-    /// The item `position` shows among `stories`: its story's, kept within its items; for a story `stories` doesn't
-    /// hold, or one without items, the first item of the first story that has any; nil where none has.
+    /// The item `position` shows among `stories`, as ``Story/Position`` resolves it for every step: its story's, kept
+    /// within its items; for a story `stories` doesn't hold, or one without items, the first item of the first story
+    /// that has any; nil where none has.
     static func shown(_ position: Story.Position, in stories: [Story]) -> Shown? {
-        if let index = stories.firstIndex(where: { $0.id == position.story }), !stories[index].items.isEmpty {
-            let count = stories[index].items.count
-            let item = min(max(position.item, 0), count - 1)
-            return Shown(
-                storyIndex: index,
-                itemIndex: item,
-                count: count,
-                position: Story.Position(story: position.story, item: item)
-            )
-        }
-        guard let index = stories.firstIndex(where: { !$0.items.isEmpty }) else { return nil }
-        let first = Story.Position(story: stories[index].id)
-        return Shown(storyIndex: index, itemIndex: 0, count: stories[index].items.count, position: first)
+        guard let found = position.resolved(in: stories) else { return nil }
+        let (index, shown) = found
+        return Shown(storyIndex: index, itemIndex: shown.item, count: stories[index].items.count, position: shown)
     }
 
     /// The first item of the story with items after `position`'s; nil after the last.
@@ -133,9 +124,10 @@ enum StoryViewerLook {
         return moved.height > 0 ? .dismiss : .nothing
     }
 
-    /// Whether nothing should move on: while a finger is down, `isHeld`, or VoiceOver runs, so it has time to read.
-    static func isPaused(isHeld: Bool, isVoiceOverRunning: Bool) -> Bool {
-        isHeld || isVoiceOverRunning
+    /// Whether nothing should move on: while a finger is down, `isHeld`, or VoiceOver or Switch Control runs, so
+    /// there's time to hear the item and to reach the footer.
+    static func isPaused(isHeld: Bool, isAssistiveTechnologyRunning: Bool) -> Bool {
+        isHeld || isAssistiveTechnologyRunning
     }
 
     /// Whether the viewer tells the app that it's paused or plays again, as that goes from `old` to `new`: each change,

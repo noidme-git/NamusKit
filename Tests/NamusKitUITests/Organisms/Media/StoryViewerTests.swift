@@ -28,6 +28,7 @@ struct StoryViewerTests {
     ]
 
     /// What the app did: where the viewer moved to, what it said of pausing, and whether it closed.
+    @MainActor
     final class Record {
         var position: Story.Position
         var pauses: [Bool] = []
@@ -42,13 +43,17 @@ struct StoryViewerTests {
         }
     }
 
-    static func viewer(_ record: Record, width: CGFloat = 390) -> some View {
-        StoryViewer(stories, position: record.binding, progress: 0.4) {
+    static func viewer(
+        _ record: Record,
+        stories: [Story] = StoryViewerTests.stories,
+        width: CGFloat = 390
+    ) -> some View {
+        StoryViewer(stories, position: record.binding, progress: 0.4) { _, item in
+            Text(verbatim: item.id)
+        } onPauseChange: {
             record.pauses.append($0)
         } onDismiss: {
             record.dismissed += 1
-        } content: { _, item in
-            Text(verbatim: item.id)
         }
         .frame(width: width, height: 700)
     }
@@ -66,7 +71,18 @@ struct StoryViewerTests {
         #expect(Self.at("asha", 0).next(in: stories) == Self.at("asha", 1))
         #expect(Self.at("asha", 2).next(in: stories) == Self.at("meera", 0))
         #expect(Self.at("meera", 1).next(in: stories) == nil, "after the last")
-        #expect(Self.at("gone", 0).next(in: stories) == nil, "a story the viewer doesn't hold")
+        #expect(Self.at("asha", 9).next(in: stories) == Self.at("meera", 0), "past a story's items, from its last")
+        #expect(Self.at("asha", 1).next(in: []) == nil, "no story has items")
+    }
+
+    /// The app's refresh dropped the story showing, so the viewer showed the first story's first item: when that
+    /// played out, the app's step returned nil and the app closed the viewer, where a tap moved on.
+    @Test("The app's next and the viewer's tap move on alike from a position the stories don't hold")
+    func nextFromUnheld() {
+        let stories = Self.stories
+        #expect(Self.at("gone", 0).next(in: stories) == Self.at("asha", 1), "from the item it shows, the first")
+        #expect(Self.at("kiran", 0).next(in: stories) == Self.at("asha", 1), "a story without items shows the first")
+        #expect(Self.at("gone", 3).previous(in: stories) == nil, "the item it shows is the first: none before")
     }
 
     @Test("The item before is the story's last, then the last item of the story with items before, then none")
@@ -140,11 +156,11 @@ struct StoryViewerTests {
         #expect(Look.touch(on: .trailing, moved: short, held: .zero, direction: .leftToRight) == .nothing)
     }
 
-    @Test("It's paused while a finger is down or VoiceOver runs, and tells the app each change, and a start paused")
+    @Test("It's paused while a finger is down or VoiceOver or Switch Control runs, and tells the app each change")
     func pauses() {
-        #expect(Look.isPaused(isHeld: true, isVoiceOverRunning: false))
-        #expect(Look.isPaused(isHeld: false, isVoiceOverRunning: true))
-        #expect(!Look.isPaused(isHeld: false, isVoiceOverRunning: false))
+        #expect(Look.isPaused(isHeld: true, isAssistiveTechnologyRunning: false))
+        #expect(Look.isPaused(isHeld: false, isAssistiveTechnologyRunning: true))
+        #expect(!Look.isPaused(isHeld: false, isAssistiveTechnologyRunning: false))
         #expect(Look.reportsPause(from: false, to: true))
         #expect(Look.reportsPause(from: true, to: false))
         #expect(Look.reportsPause(from: true, to: true), "the first report, paused from the start")
