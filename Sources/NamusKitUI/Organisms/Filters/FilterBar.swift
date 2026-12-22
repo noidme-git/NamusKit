@@ -7,16 +7,17 @@ import SwiftUI
 ///
 /// It reads the app's ``FilterSelection`` against its ``FilterFacet``s, in the order of the facets: each option chosen
 /// is a ``FilterToken`` titled by the option, in the order of its facet's options; a range and a least rating are one
-/// token titled by what's chosen, "500 – 2,000" or "4 and up", its remove button named by the facet; and a switch
-/// turned on, such as "Pay on delivery", is one token titled by the facet. Removing a token clears its option or its
-/// facet; "Clear all" clears every one. The filters button carries a ``Badge`` with how many facets apply, as an
-/// ``IconButton`` carries a count; a tap on the badge is the button's. The tokens scroll sideways on one line from the
-/// leading edge, so they mirror in right-to-left languages, and the sort menu stays at the trailing end; at the
-/// accessibility text sizes it goes under the tokens, so they keep the bar's width.
+/// token titled by what's chosen, "500 – 2,000", money in its compact form, "₹1L – 3L", or "4 and up", its remove
+/// button named by the facet; and a switch turned on, such as "Pay on delivery", is one token titled by the
+/// facet. Removing a token clears its option or its facet; "Clear all" clears every one. The filters button carries a
+/// ``Badge`` with how many facets apply, as an ``IconButton`` carries a count; a tap on the badge is the button's. The
+/// tokens scroll sideways on one line from the leading edge, so they mirror in right-to-left languages, and the sort
+/// menu stays at the trailing end; at the accessibility text sizes it goes under the tokens, so they keep the bar's
+/// width.
 ///
 /// The facets the app names in `quickFacets`, such as "Price" and "Pay on delivery", lead the tokens as chips, each
-/// titled by its facet, with a chevron, until something is chosen in it: then by the choice, "Red +1", "500 – 2,000"
-/// or "4 and up", selected, and its facet gets no token. A tap runs `onShowFacet` with the facet, for the app to show a
+/// titled by its facet, with a chevron, until something is chosen in it: then by the choice, "Red +1", "₹1L – 3L" or
+/// "4 and up", selected, and its facet gets no token. A tap runs `onShowFacet` with the facet, for the app to show a
 /// ``FilterSheet`` of that one facet.
 ///
 /// ```swift
@@ -37,9 +38,9 @@ import SwiftUI
 ///
 /// VoiceOver reads the filters button, "Filters, 3 applied", then each quick chip, as a button, by its facet and then
 /// its choice, "Price, From 500 to 2,000", selected while chosen, then each token: a range's or a rating's by its
-/// facet and then its choice, and each token's remove button, then "Clear all", then the sort menu. Voice Control
-/// answers to a quick chip by its facet. It sits on the theme's bar surface; its spacing comes from
-/// ``FilterBarTokens``.
+/// facet and then its choice, each amount in full, and each token's remove button, then "Clear
+/// all", then the sort menu. Voice Control answers to a quick chip by its facet. It sits on the theme's bar surface;
+/// its spacing comes from ``FilterBarTokens``.
 ///
 /// It writes to the log under "ui.filter-bar": at info a person opening the filters, opening a quick facet, by its
 /// chip's position, removing a token, by position, and clearing all, with how many applied; at debug how many apply,

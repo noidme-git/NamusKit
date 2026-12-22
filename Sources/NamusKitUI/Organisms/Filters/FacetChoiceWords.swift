@@ -2,9 +2,10 @@ import SwiftUI
 
 /// The words a facet's choice reads in outside its facet, as a filter bar's quick chip or token shows it: the first
 /// option chosen, in the facet's order, and how many more; a range's two ends, as its slider writes them, "500 –
-/// 2,000"; or a least rating, "4 and up". VoiceOver hears the options as "Red, 1 more", the range as "From 500 to
-/// 2,000", each end as its format reads it, such as "From 500 Indian rupees to 2,000 Indian rupees", and the rating as
-/// "4 and up". A switch turned on has no words of its own: the facet's title says it.
+/// 2,000", or, for money, in the locale's compact form with the symbol once, "₹1L – 3L"; or a least rating, "4 and up".
+/// VoiceOver hears the options as "Red, 1 more", the range as "From 500 to 2,000", each end in full as its format reads
+/// it, such as "From 1,00,000 Indian rupees to 3,00,000 Indian rupees", and the rating as "4 and up". A switch turned
+/// on has no words of its own: the facet's title says it.
 ///
 /// One owner of how a choice is put into words beside its facet, so a chip and a token never say it two ways. Pure
 /// value code: it writes nothing to the log.
@@ -33,12 +34,12 @@ struct FacetChoiceWords: Equatable {
             let lower = FacetSectionLook.double(span.lowerBound)
             let upper = FacetSectionLook.double(span.upperBound)
             let words = KitWords.spokenRange(lower, format: style.spoken, upper, format: style.spoken)
-            self.init(
-                shown: KitWords.range(Text(lower, format: style), Text(upper, format: style)),
-                more: 0,
-                spoken: .kit(words),
-                spokenText: Text(words)
-            )
+            let shown = if case .currency(let code) = format {
+                NumberFormat.compactRange(lower, upper, currencyCode: code)
+            } else {
+                KitWords.range(Text(lower, format: style), Text(upper, format: style))
+            }
+            self.init(shown: shown, more: 0, spoken: .kit(words), spokenText: Text(words))
         case let (.minimumRating, .minimumRating(rating)?):
             let words = FacetSectionLook.andUpWords(rating)
             self.init(shown: Text(words), more: 0, spoken: .kit(words), spokenText: Text(words))

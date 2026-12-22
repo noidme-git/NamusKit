@@ -53,6 +53,18 @@ struct FacetChoiceWordsTests {
         #expect(words.spoken.english == "4 and up")
     }
 
+    /// A money range showed both amounts in full, "₹1,500 – ₹30,000", wider than a chip should be (owner item 39).
+    @Test("A money range shows in the locale's compact form, its symbol once; VoiceOver still reads both in full")
+    func compactMoney() throws {
+        let price = try #require(FacetChoiceWords(.range(1_500...30_000), in: Self.price))
+        #expect(price.shown == NumberFormat.compactRange(1_500, 30_000, currencyCode: "INR"))
+        #expect(price.spoken.english == "From 1,500 Indian rupees to 30,000 Indian rupees")
+        let count = try #require(FacetChoiceWords(.range(1_500...30_000), in: Self.count))
+        let style = NumberFormat.Style(.number)
+        let full = KitWords.range(Text(1_500.0, format: style), Text(30_000.0, format: style))
+        #expect(count.shown == full, "a range of plain numbers stays in full")
+    }
+
     @Test("A switch, nothing chosen, options no longer offered, or a choice of another kind have no words")
     func noWords() {
         #expect(FacetChoiceWords(.toggledOn, in: Self.delivery) == nil)
