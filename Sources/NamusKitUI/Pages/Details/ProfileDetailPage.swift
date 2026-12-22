@@ -194,15 +194,8 @@ private struct ProfileDetailHeader: View {
                     VerificationBadge(kind)
                 }
             }
-            ForEach(Array(person.highlights.enumerated()), id: \.offset) { _, highlight in
-                Label {
-                    highlight.title
-                } icon: {
-                    if let systemImage = highlight.systemImage {
-                        Icon(systemImage: systemImage, coloring: .inherited)
-                    }
-                }
-                .labelStyle(.caption(tone: highlight.tone))
+            ForEach(person.highlights) { keyed in
+                HighlightLabel(highlight: keyed.highlight)
             }
             FlowStack(spacing: \.small) {
                 Text(verbatim: person.city)

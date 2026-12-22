@@ -80,19 +80,23 @@ struct SampleProfile: Sendable, Equatable, Identifiable {
         return image
     }
 
-    /// Who made the profile, as a highlight; nil where the person made it themselves.
-    var managedBy: Highlight? {
-        createdBy.map { Highlight(Text(verbatim: $0), systemImage: "person.2") }
-    }
-
-    /// "New here", for a person who joined in the last week; nil otherwise.
-    var newHere: Highlight? {
-        isNew ? Highlight(Text(verbatim: "New here"), systemImage: "sparkles") : nil
-    }
-
-    /// Their highlights: who made the profile, then whether they're new here.
-    var highlights: [Highlight] {
-        [managedBy, newHere].compactMap(\.self)
+    /// Their highlights, each keyed by what it says: who made the profile, where it isn't them, then "New here", for a
+    /// person who joined in the last week.
+    var highlights: [SampleHighlight] {
+        var shown: [SampleHighlight] = []
+        if let createdBy {
+            shown.append(SampleHighlight(
+                id: .createdBy,
+                highlight: Highlight(Text(verbatim: createdBy), systemImage: "person.2")
+            ))
+        }
+        if isNew {
+            shown.append(SampleHighlight(
+                id: .newHere,
+                highlight: Highlight(Text(verbatim: "New here"), systemImage: "sparkles")
+            ))
+        }
+        return shown
     }
 
     /// Their phone number: made up, in a range the sample keeps to.
@@ -202,7 +206,7 @@ struct SampleProfile: Sendable, Equatable, Identifiable {
             verifications: verifications,
             tags: interests.map { Text(verbatim: $0) },
             facts: cardFacts,
-            highlights: highlights,
+            highlights: highlights.map(\.highlight),
             distance: kilometres.map { Measurement(value: $0, unit: .kilometers) },
             presence: presence
         )

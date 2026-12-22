@@ -56,6 +56,19 @@ extension ProfileDetailPageTests {
         #expect(access(.accepted) == [.unlocked])
     }
 
+    /// The header keyed her highlights by their places, so "New here" took over the place of who made the profile
+    /// wherever she made it herself, as if it were that highlight.
+    @Test("Her highlights are keyed by what they say, so each keeps its key whichever of the others she has")
+    func highlightKeys() {
+        var person = SamplePeople.featured
+        person.isNew = true
+        #expect(person.highlights.map(\.id) == [.createdBy, .newHere])
+        person.createdBy = nil
+        #expect(person.highlights.map(\.id) == [.newHere])
+        person.isNew = false
+        #expect(person.highlights.isEmpty)
+    }
+
     @Test("Each person's family, horoscope and match are their own: Kabir's profile shows his, never Meera's")
     func ownDetails() {
         let people = SamplePeople.everyone
