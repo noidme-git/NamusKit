@@ -6,7 +6,8 @@ prompt templates, and a scripted model for tests.
 ## Overview
 
 Features depend on the ``GenerativeModel`` protocol. The app passes in ``OnDeviceModel``, the model built into the
-operating system, which runs on the device so prompts and responses never leave it. Tests pass in
+operating system, which runs on the device so prompts and responses never leave it, except what the app's own tools
+send. Tests pass in
 ``ScriptedModel``, which gives scripted replies and records what it was asked, so they never need the real model.
 
 Every failure is an ``AIError`` whose cases say what went wrong, such as a guardrail violation, a session past the
@@ -103,6 +104,11 @@ let session = model.makeSession(instructions: "Answer questions about the weathe
 
 To let the model work around a problem, such as a city it can't find, return a description of it from the tool;
 a tool that throws fails the whole response with ``AIError/toolFailed(name:)``.
+
+Which tool the model calls, and with what arguments, is the model's output, shaped by everything the session reads:
+a message from someone else in the prompt can ask for a call and choose what it passes. In a session that reads other
+people's words, give the model only tools that read, have the person confirm anything a tool would change or send for
+them, and keep in mind that what a tool sends, such as the city above, leaves the device.
 
 ### Fill prompts safely
 
