@@ -314,18 +314,6 @@ enum KitWords {
         )
     }
 
-    /// "Flip": the button that switches between the front and back cameras, in a call and over a camera's preview.
-    static var flip: LocalizedStringResource {
-        LocalizedStringResource(
-            "Flip",
-            bundle: #bundle,
-            comment: """
-                The word under a call's button that switches between the front and back cameras, and VoiceOver's \
-                name for it; and VoiceOver's name for the same button over a camera's preview, beside its shutter.
-                """
-        )
-    }
-
     /// "Like": the action that likes something, such as a profile card in a deck, or a person's answer to a question
     /// on their profile.
     static var like: LocalizedStringResource {
