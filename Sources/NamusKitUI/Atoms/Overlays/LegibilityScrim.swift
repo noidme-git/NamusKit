@@ -54,26 +54,21 @@ private struct LegibilityScrimModifier: ViewModifier {
         content
             .foregroundStyle(.white)
             .background {
-                LegibilityScrim(
-                    edge: edge,
-                    opacity: LegibilityScrimLook.opacity(in: theme),
-                    fade: theme.spacing.xxLarge
-                )
+                LegibilityScrim(edge: edge, fill: LegibilityScrimLook.fill(in: theme), fade: theme.spacing.xxLarge)
             }
     }
 }
 
-/// Black at `opacity` behind the view, from `edge` to its other side, then fading to nothing over `fade` points
-/// beyond it.
+/// `fill` behind the view, from `edge` to its other side, then fading to nothing over `fade` points beyond it.
 private struct LegibilityScrim: View {
     let edge: VerticalEdge
-    let opacity: Double
+    let fill: Color
     let fade: CGFloat
 
     var body: some View {
-        let band = Color.black.opacity(opacity)
+        let band = fill
         let ramp = LinearGradient(
-            colors: [Color.black.opacity(opacity), Color.black.opacity(0)],
+            colors: [fill, fill.opacity(0)],
             startPoint: edge == .bottom ? .bottom : .top,
             endPoint: edge == .bottom ? .top : .bottom
         )
@@ -98,6 +93,12 @@ private struct LegibilityScrim: View {
 enum LegibilityScrimLook {
     /// What VoiceOver hears of the scrim: nothing, since it's decoration; the words on it are read as they are.
     static let accessibility = ViewAccessibility.hidden
+
+    /// The scrim's colour at its strongest in `theme`: black at ``opacity(in:)``. What else darkens a picture for
+    /// white as the scrim does, such as a scan overlay's dimming around where to aim, fills with it.
+    static func fill(in theme: ResolvedTheme) -> Color {
+        Color.black.opacity(opacity(in: theme))
+    }
 
     /// The opacity of black at the scrim's strongest in `theme`: enough for white text to reach the contrast the
     /// theme's text reads at there on a white picture, or the dimming the theme gives its surface over media,
