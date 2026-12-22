@@ -19,6 +19,8 @@ final class TranscodeSession: @unchecked Sendable {
     private let queues: [DispatchQueue]
     private let duration: Double
     private let reporter: ProgressReporter
+    /// Runs on a track's own queue after each sample the writer takes, with the track's index.
+    private let afterEachSample: @Sendable (_ track: Int) -> Void
     /// Whether the source has sound that can't be written again, so the video is written silent.
     let dropsSound: Bool
 
@@ -26,7 +28,8 @@ final class TranscodeSession: @unchecked Sendable {
         tracks: VideoTracks,
         settings: VideoSettings,
         destination: URL,
-        reporter: ProgressReporter
+        reporter: ProgressReporter,
+        afterEachSample: @escaping @Sendable (_ track: Int) -> Void
     ) throws(MediaError) {
         let reader: AVAssetReader
         let writer: AVAssetWriter
@@ -55,6 +58,7 @@ final class TranscodeSession: @unchecked Sendable {
         self.pairs = pairs
         self.duration = duration
         self.reporter = reporter
+        self.afterEachSample = afterEachSample
         queues = pairs.indices.map { DispatchQueue(label: "media.transcode.track\($0)") }
     }
 
@@ -233,6 +237,7 @@ final class TranscodeSession: @unchecked Sendable {
             if index == 0, duration > 0 {
                 reporter.report(CMSampleBufferGetPresentationTimeStamp(sample).seconds / duration)
             }
+            afterEachSample(index)
         }
         return .waiting
     }

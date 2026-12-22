@@ -21,14 +21,28 @@ public struct VideoTranscoder: Sendable {
     /// The largest picture this transcoder decodes.
     public let limits: DecodingLimits
     private let log: Log
+    /// Runs on a track's own queue after each sample the writer takes, with the track's index.
+    private let afterEachSample: @Sendable (_ track: Int) -> Void
 
     /// A transcoder that decodes videos within `limits`, writing what it does to `log` under "media.videos", with
     /// sizes, lengths and byte counts but never a file's name or a frame.
     public init(limits: DecodingLimits = .standard, log: Log = .disabled) {
+        self.init(limits: limits, log: log, afterEachSample: { _ in })
+    }
+
+    /// A transcoder as ``init(limits:log:)`` makes, that runs `afterEachSample` on a track's own queue after each
+    /// sample the writer takes: where a test holds a transcode in flight, so what it checks doesn't depend on how fast
+    /// the machine is.
+    init(
+        limits: DecodingLimits = .standard,
+        log: Log = .disabled,
+        afterEachSample: @escaping @Sendable (_ track: Int) -> Void
+    ) {
         self.limits = limits
         var log = log
         log.category = "media.videos"
         self.log = log
+        self.afterEachSample = afterEachSample
     }
 
     /// Starts writing the video at `source` again as an MP4 at `destination`, as `settings` say, replacing any file
@@ -87,7 +101,11 @@ public struct VideoTranscoder: Sendable {
         let output = try OutputFile(replacing: destination)
         do throws(MediaError) {
             let session = try TranscodeSession(
-                tracks: tracks, settings: settings, destination: output.temporary, reporter: reporter
+                tracks: tracks,
+                settings: settings,
+                destination: output.temporary,
+                reporter: reporter,
+                afterEachSample: afterEachSample
             )
             if session.dropsSound {
                 log.notice("The video's sound can't be written again: it's written silent")
