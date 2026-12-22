@@ -92,6 +92,9 @@ struct BidPanelTests {
             minimumNextBid: Price(amount: Decimal(0.1 + 0.2), currencyCode: "INR")
         )
         #expect(can(Self.rupees(Decimal(string: "0.3")!), drifted), "the least next bid, settled")
+        // Decimal(20.01) is 20.01000000000000512: the 20.01 typed, which the field and the prompt both show, is it.
+        let typedOver = Self.state(minimum: Decimal(20.01 as Double))
+        #expect(can(Self.rupees(Decimal(string: "20.01")!), typedOver), "the least next bid, as shown")
     }
 
     @Test("The field's prompt is the least next bid in digits alone, the currency's symbol beside them")
