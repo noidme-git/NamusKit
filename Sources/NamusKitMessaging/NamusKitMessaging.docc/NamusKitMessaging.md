@@ -20,14 +20,17 @@ conversation, its author and its ID, so someone reusing another author's ID neve
 
 A ``Messenger`` sends and receives:
 
-- **Going out.** It seals each message, edit, deletion or reaction to each participant with NamusKitIdentity and adds
-  one item per participant to an `Outbox` from NamusKitSync. An item's destination is the participant's fingerprint
+- **Going out.** It seals each message, edit, deletion or reaction to each participant with NamusKitIdentity, with
+  the associated data `messaging-event-v1`, so it never opens as another kind of sealed data, and adds one item per
+  participant to an `Outbox` from NamusKitSync. An item's destination is the participant's fingerprint
   in hexadecimal. The outbox's updates move each participant's delivery state on.
 - **Coming in.** ``Messenger/receive(_:)`` opens what a transport delivered, which proves who sent it, asks the app's
   sender policy whether to accept, hold as a request, or refuse the sender (``SenderDecision``), decodes it with
   NamusKitWire, drops copies, and answers with a delivery receipt once it's taken in: what waits for a message or a
   group that hasn't come yet waits unanswered, so its sender sends it again if this device forgets it. A message
-  removed from the device, or older than its retention, stays out when a copy arrives again.
+  removed from the device, or older than its retention, stays out when a copy arrives again, and so does one sent
+  more than 30 days before it arrives: the store remembers removals that long, so it can't tell such a message from
+  one it removed.
 - **Receipts.** Delivery and read receipts count only from the participants a message went to, and someone taken out
   of a group stops counting for the messages that haven't reached everyone. Repeated, late and out-of-order receipts
   and outbox updates are merged, so a delivered or read message never goes back. A ``ReceiptPolicy`` says whether
