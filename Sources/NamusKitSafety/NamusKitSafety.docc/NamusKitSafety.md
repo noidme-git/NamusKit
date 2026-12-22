@@ -23,12 +23,13 @@ says what happened, never words, so the sender writes it in the app's voice and 
   the app's other notifications. The check-in timer uses it to prompt the person ahead of time, and
   ``CheckInActions`` puts "I'm safe" and "Snooze" buttons on those prompts.
 
-Each alert goes to each recipient one at a time, in order, and is tried again with a growing wait until the app's
-sender accepts it, or, with a limit in its ``SafetyAlert/RetryPolicy``, until the kit gives up and says so. Every step
-shows in the ``Incident`` that the SOS's and the timer's states carry, for a screen to show. An ``AlertPolicy`` sets
-how precise the location in the alerts is, how often a newer one follows, and how alerts are tried again. Given a
-store, both keep what they need for the next launch, so an SOS that's ongoing, an open missed check-in, or an alert
-still on its way carries on when the app runs again.
+Each alert goes to each recipient one at a time, an incident's alerts in order, and is tried again with a growing wait
+until the app's sender accepts it, or, with a limit in its ``SafetyAlert/RetryPolicy``, until the kit gives up and
+says so. An alert waiting to be tried again holds back only its own incident's alerts, so a new emergency goes at
+once. Every step shows in the ``Incident`` that the SOS's and the timer's states carry, for a screen to show. An
+``AlertPolicy`` sets how precise the location in the alerts is, how often a newer one follows, and how alerts are
+tried again. Given a store, both keep what they need for the next launch, so an SOS that's ongoing, an open missed
+check-in, or an alert still on its way carries on when the app runs again.
 
 Time runs on the clock the app injects, so tests move it by hand and never sleep. Give each part the app's
 NamusKitCore `Log` to see every step: the SOS writes under "safety.sos", the timer under "safety.check-ins", reminders

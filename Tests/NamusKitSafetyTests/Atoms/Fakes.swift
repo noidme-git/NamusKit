@@ -20,6 +20,7 @@ final class FakeAlertSender: AlertSender {
         var delivered: [Send] = []
         var failuresLeft: [Recipient: Int] = [:]
         var failing: Set<Recipient> = []
+        var failingIncidents: Set<UUID> = []
         var isHolding = false
         var held: [CheckedContinuation<Void, Never>] = []
     }
@@ -59,6 +60,11 @@ final class FakeAlertSender: AlertSender {
     /// Makes every send to `recipient` fail until ``recover(_:)``.
     func failAlways(_ recipient: Recipient) {
         state.withLock { _ = $0.failing.insert(recipient) }
+    }
+
+    /// Makes every send of an alert about `incident` fail, to anyone, as a sender that refuses that alert would.
+    func failAlways(incident: UUID) {
+        state.withLock { _ = $0.failingIncidents.insert(incident) }
     }
 
     /// Lets sends to `recipient` go again.
@@ -103,7 +109,7 @@ final class FakeAlertSender: AlertSender {
             }
         }
         let fails = state.withLock { state -> Bool in
-            if state.failing.contains(recipient) {
+            if state.failing.contains(recipient) || state.failingIncidents.contains(alert.incidentID) {
                 return true
             }
             if let left = state.failuresLeft[recipient], left > 0 {

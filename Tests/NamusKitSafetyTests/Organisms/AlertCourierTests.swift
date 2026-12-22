@@ -105,9 +105,47 @@ struct AlertCourierTests {
         courier.send(alert(.allClear, incident: UUID()), to: [.sam])
         await clock.waitForSleepers(count: 1)
 
-        // An all-clear from an earlier SOS waits a minute to be tried again; a new SOS has it tried now.
+        // An all-clear from an earlier SOS waits a minute to be tried again; a new SOS goes now, and the all-clear
+        // after its own wait.
         courier.send(alert(.sos), to: [.sam])
-        #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.allClear, .sos] })
+        #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.sos] })
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(60))
+        #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.sos, .allClear] })
+        #expect(await eventually { courier.isIdle })
+    }
+
+    @Test func aNewIncidentsFirstAlertQueuedWhileTheOneAheadIsBeingSentGoesWhenThatOneFails() async {
+        let courier = makeCourier(retry: .exactly(from: .seconds(60)))
+        sender.hold()
+        courier.send(alert(.allClear, incident: UUID()), to: [.sam])
+        #expect(await eventually { sender.heldCount == 1 })
+        courier.send(alert(.sos), to: [.sam])
+
+        // The all-clear fails and waits a minute; the SOS doesn't wait with it.
+        sender.fail(.sam, times: 1)
+        sender.release()
+        #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.sos] })
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(60))
+        #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.sos, .allClear] })
+    }
+
+    @Test func aNewIncidentsFirstAlertGoesWhileAnEarlierOneKeepsFailing() async {
+        let courier = makeCourier(retry: .exactly(from: .seconds(60)))
+        let earlier = UUID()
+        var statuses: [UUID: Incident.DeliveryStatus] = [:]
+        courier.onReport = { statuses[$0.alert.incidentID] = $0.status }
+        sender.failAlways(incident: earlier)
+        courier.send(alert(.sos, incident: earlier), to: [.sam])
+        await clock.waitForSleepers(count: 1)
+
+        // The sender refuses the earlier SOS every time; the new one goes now, and the earlier one keeps its own wait.
+        courier.send(alert(.sos), to: [.sam])
+        #expect(await eventually { statuses[incident] == .accepted(clock.date) })
+        #expect(sender.alerts(deliveredTo: .sam).map(\.incidentID) == [incident])
+        #expect(statuses[earlier] == .retrying(failures: 1, nextAttempt: testStartDate.addingTimeInterval(60)))
+        #expect(sender.attempts.filter { $0.alert.incidentID == earlier }.count == 1)
     }
 
     @Test func anAlertThatFailsAfterANewerOneCameIsDroppedForIt() async {
@@ -204,9 +242,10 @@ struct AlertCourierTests {
 
     @Test func resumingSendsWhatWasOnItsWayAndSkipsWhatWasGivenUp() async {
         var queue = AlertQueue()
-        queue.add(alert(.sos), for: .sam, keepingHead: false)
-        queue.add(alert(.sos), for: .ana, keepingHead: false)
-        queue.giveUp(for: .ana)
+        let sos = alert(.sos)
+        queue.add(sos, for: .sam, sparing: nil)
+        queue.add(sos, for: .ana, sparing: nil)
+        queue.giveUp(sos.id, for: .ana)
         let courier = makeCourier(queue: queue)
         await settle()
         #expect(sender.attempts.isEmpty)
@@ -215,7 +254,7 @@ struct AlertCourierTests {
         #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.sos] })
         await settle()
         #expect(sender.attemptCount(for: .ana) == 0)
-        #expect(courier.queue.head(for: .ana)?.isGivenUp == true)
+        #expect(courier.queue.lines[.ana]?.map(\.isGivenUp) == [true])
     }
 
     @Test func stoppingEndsTheWorkAndRemovingAllForgetsTheAlerts() async {
@@ -226,7 +265,7 @@ struct AlertCourierTests {
 
         courier.stop()
         #expect(clock.sleeperCount == 0)
-        #expect(courier.queue.head(for: .sam) != nil)
+        #expect(courier.queue.lines[.sam]?.count == 1)
         courier.removeAll()
         #expect(courier.isIdle)
         sender.recover(.sam)

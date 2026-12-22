@@ -1,22 +1,24 @@
 import Foundation
 
-/// The alerts on their way to each recipient, in the order they go, and the rules for what a newer alert makes out of
-/// date.
+/// The alerts on their way to each recipient, in the order they were raised, which alerts can go now, and the rules for
+/// what a newer alert makes out of date.
 ///
-/// Each recipient has a line of their own: the first alert in it goes first, and the others wait behind it, so a
-/// recipient always hears of an SOS or a missed check-in before its updates and its all-clear. A newer alert takes out
-/// of the line what it makes out of date, unless it's being sent:
+/// Each recipient has a line of their own. An incident's alerts go in the order they were raised, so a recipient always
+/// hears of an SOS or a missed check-in before its updates and its all-clear; alerts about different incidents don't
+/// wait for each other, so one waiting to be tried again, or given up on, holds back only the alerts about its own
+/// incident (``alertsToGo(for:)``). A newer alert takes out of the line what it makes out of date, unless it's being
+/// sent:
 ///
 /// - A location update takes out the older updates about its incident: only the newest place matters.
 /// - An all-clear takes out the updates about its incident still waiting: the person is safe, so where they were no
 ///   longer matters. The incident's first alert stays and goes first, so nobody hears the all-clear of an emergency
 ///   they never heard of.
-/// - The first alert of a new incident takes out the alerts the kit gave up on about earlier incidents, which would
-///   otherwise hold it back, and all that's left of an earlier incident whose own first alert was given up on: its
-///   updates and its all-clear would only puzzle someone who never heard of it.
+/// - The first alert of a new incident takes out the alerts the kit gave up on about earlier incidents, so trying again
+///   doesn't send news older than it, and all that's left of an earlier incident whose own first alert was given up
+///   on: its updates and its all-clear would only puzzle someone who never heard of it.
 ///
-/// The rules apply again when the first alert in a line fails (``removeOutOfDate(for:)``), so an alert kept while it
-/// was being sent doesn't go again in place of a newer one.
+/// The rules apply again when an alert fails (``removeOutOfDate(for:)``), so an alert kept while it was being sent
+/// doesn't go again in place of a newer one.
 ///
 /// A value, so its owner can save it and pick up where it was.
 struct AlertQueue: Sendable, Hashable, Codable {
@@ -27,7 +29,7 @@ struct AlertQueue: Sendable, Hashable, Codable {
         /// How many times it didn't go.
         var failures = 0
         /// Whether the kit gave up on it, after as many failures as the retry policy allows: it holds back the
-        /// alerts behind it until it's tried again.
+        /// alerts about its incident behind it until it's tried again.
         var isGivenUp = false
     }
 
@@ -44,9 +46,11 @@ struct AlertQueue: Sendable, Hashable, Codable {
         Set(lines.keys)
     }
 
-    /// The alert that goes next to `recipient`, or nil when nothing is waiting for them.
-    func head(for recipient: Recipient) -> Entry? {
-        lines[recipient]?.first
+    /// The alerts that can go to `recipient` now, in the order they were raised: the first alert about each incident
+    /// in their line, unless the kit gave up on it, which holds back that incident's alerts until it's tried again.
+    func alertsToGo(for recipient: Recipient) -> [Entry] {
+        var incidents = Set<UUID>()
+        return (lines[recipient] ?? []).filter { incidents.insert($0.alert.incidentID).inserted && !$0.isGivenUp }
     }
 
     /// How many alerts are waiting, for every recipient together.
@@ -59,20 +63,20 @@ struct AlertQueue: Sendable, Hashable, Codable {
     /// - Parameters:
     ///   - alert: The new alert.
     ///   - recipient: Who it's for.
-    ///   - keepsHead: Whether the first alert in the line stays whatever the new one makes out of date, as it does
-    ///     while it's being sent.
+    ///   - sending: The identifier of the alert being sent to them, which stays whatever the new one makes out of
+    ///     date; nil when none is.
     /// - Returns: The alerts taken out, first to last.
     @discardableResult
-    mutating func add(_ alert: SafetyAlert, for recipient: Recipient, keepingHead keepsHead: Bool) -> [SafetyAlert] {
+    mutating func add(_ alert: SafetyAlert, for recipient: Recipient, sparing sending: UUID?) -> [SafetyAlert] {
         var line = lines[recipient] ?? []
-        let removed = Self.removeEntries(in: &line, madeOutOfDateBy: alert, sparingFirst: keepsHead)
+        let removed = Self.removeEntries(in: &line, madeOutOfDateBy: alert, sparing: sending)
         line.append(Entry(alert: alert))
         lines[recipient] = line
         return removed
     }
 
-    /// Applies the rules again to `recipient`'s line, each alert in it against the ones before it, as once its first
-    /// alert has failed and is no longer being sent.
+    /// Applies the rules again to `recipient`'s line, each alert in it against the ones before it, as once an alert
+    /// has failed and is no longer being sent.
     ///
     /// - Returns: The alerts taken out, first to last.
     @discardableResult
@@ -81,50 +85,50 @@ struct AlertQueue: Sendable, Hashable, Codable {
         var rebuilt: [Entry] = []
         var removed: [SafetyAlert] = []
         for entry in line {
-            removed += Self.removeEntries(in: &rebuilt, madeOutOfDateBy: entry.alert, sparingFirst: false)
+            removed += Self.removeEntries(in: &rebuilt, madeOutOfDateBy: entry.alert, sparing: nil)
             rebuilt.append(entry)
         }
         lines[recipient] = rebuilt
         return removed
     }
 
-    /// Takes the first alert out of `recipient`'s line, once it has gone.
+    /// Takes the alert with `id` out of `recipient`'s line, once it has gone.
     @discardableResult
-    mutating func removeHead(for recipient: Recipient) -> Entry? {
-        guard var line = lines[recipient], !line.isEmpty else { return nil }
-        let head = line.removeFirst()
+    mutating func remove(_ id: UUID, for recipient: Recipient) -> Entry? {
+        guard var line = lines[recipient], let index = line.firstIndex(where: { $0.alert.id == id }) else { return nil }
+        let entry = line.remove(at: index)
         lines[recipient] = line.isEmpty ? nil : line
-        return head
+        return entry
     }
 
-    /// Counts a failure of the first alert in `recipient`'s line.
+    /// Counts a failure of the alert with `id` in `recipient`'s line.
     ///
-    /// - Returns: How many times it has failed now; 0 when nothing is waiting for them.
-    mutating func recordFailure(for recipient: Recipient) -> Int {
-        guard var line = lines[recipient], !line.isEmpty else { return 0 }
-        line[0].failures += 1
+    /// - Returns: How many times it has failed now; 0 when it isn't in their line.
+    mutating func recordFailure(of id: UUID, for recipient: Recipient) -> Int {
+        guard var line = lines[recipient], let index = line.firstIndex(where: { $0.alert.id == id }) else { return 0 }
+        line[index].failures += 1
         lines[recipient] = line
-        return line[0].failures
+        return line[index].failures
     }
 
-    /// Gives up on the first alert in `recipient`'s line.
-    mutating func giveUp(for recipient: Recipient) {
-        guard var line = lines[recipient], !line.isEmpty else { return }
-        line[0].isGivenUp = true
+    /// Gives up on the alert with `id` in `recipient`'s line.
+    mutating func giveUp(_ id: UUID, for recipient: Recipient) {
+        guard var line = lines[recipient], let index = line.firstIndex(where: { $0.alert.id == id }) else { return }
+        line[index].isGivenUp = true
         lines[recipient] = line
     }
 
     /// Gives every alert the kit gave up on another go, with its failures forgotten.
     ///
-    /// - Returns: The recipients whose lines can move again.
-    mutating func revive() -> [Recipient] {
-        var revived: [Recipient] = []
-        for (recipient, line) in lines where line.first?.isGivenUp == true {
-            var line = line
-            line[0].isGivenUp = false
-            line[0].failures = 0
-            lines[recipient] = line
-            revived.append(recipient)
+    /// - Returns: The alerts given another go, for each recipient, in the order they were raised.
+    mutating func revive() -> [Recipient: [SafetyAlert]] {
+        var revived: [Recipient: [SafetyAlert]] = [:]
+        for (recipient, line) in lines where line.contains(where: \.isGivenUp) {
+            revived[recipient] = line.filter(\.isGivenUp).map(\.alert)
+            lines[recipient] = line.map { entry in
+                guard entry.isGivenUp else { return entry }
+                return Entry(alert: entry.alert)
+            }
         }
         return revived
     }
@@ -134,14 +138,14 @@ struct AlertQueue: Sendable, Hashable, Codable {
         lines = [:]
     }
 
-    /// Takes out of `line` the entries that `alert`, newer than all of them, makes out of date, the first excepted
-    /// when `sparesFirst` is true.
+    /// Takes out of `line` the entries that `alert`, newer than all of them, makes out of date, except the one with
+    /// the identifier `spared`, if any.
     ///
     /// - Returns: The alerts taken out, first to last.
     private static func removeEntries(
         in line: inout [Entry],
         madeOutOfDateBy alert: SafetyAlert,
-        sparingFirst sparesFirst: Bool
+        sparing spared: UUID?
     ) -> [SafetyAlert] {
         // Earlier incidents whose first alert the kit gave up on: a new incident takes out all that's left of them.
         let abandoned: Set<UUID> = alert.kind.opensIncident
@@ -151,9 +155,9 @@ struct AlertQueue: Sendable, Hashable, Codable {
             : []
         var kept: [Entry] = []
         var removed: [SafetyAlert] = []
-        for (index, entry) in line.enumerated() {
+        for entry in line {
             let isOutOfDate = alert.makesOutOfDate(entry) || abandoned.contains(entry.alert.incidentID)
-            if isOutOfDate && !(sparesFirst && index == 0) {
+            if isOutOfDate && entry.alert.id != spared {
                 removed.append(entry.alert)
             } else {
                 kept.append(entry)

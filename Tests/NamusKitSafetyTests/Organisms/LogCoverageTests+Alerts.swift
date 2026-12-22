@@ -8,26 +8,24 @@ import Testing
 // MARK: - What the courier decides
 
 extension LogCoverageTests {
-    @Test func alertsLogWhenANewSOSDoesntWaitOutTheRetryAheadOfIt() async throws {
+    @Test func alertsLogWhenOneWaitsToBeTriedAgainWhileANewSOSGoes() async throws {
         let sos = makeSOS()
         try await startAndCountDown(sos, alerting: [.kim], at: here)
         #expect(await eventually { sender.kinds(deliveredTo: .kim) == [.sos] })
         sender.fail(.kim, times: 1)
         sos.stop()
-        // The all-clear fails, and waits 2 seconds to be tried again; a new SOS has it tried now, with the clock still.
+        // The all-clear fails, and waits 2 seconds to be tried again; a new SOS goes now, with the clock still.
         await clock.waitForSleepers(count: 1)
         try sos.start(alerting: [.kim])
         sos.skipCountdown()
         // Skipped, the new SOS goes before its search finds the location the source still holds, which then follows.
-        #expect(await eventually {
-            sender.kinds(deliveredTo: .kim) == [.sos, .allClear, .sos, .locationUpdate]
-        })
-        let newSOS = try #require(sender.alerts(deliveredTo: .kim).dropFirst(2).first)
+        #expect(await eventually { sender.kinds(deliveredTo: .kim) == [.sos, .sos, .locationUpdate] })
+        let newSOS = try #require(sender.alerts(deliveredTo: .kim).dropFirst().first)
         #expect(newSOS.location == nil)
         sos.stop()
 
         expectEntry(.warning, "safety.sos", "failure 1: FakeAlertSender.Failure.offline")
-        expectEntry(.debug, "safety.sos", "now, without waiting")
+        expectEntry(.debug, "safety.sos", "again in 2.0 seconds")
         expectNothingPersonal()
     }
 
