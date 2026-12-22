@@ -33,6 +33,9 @@ final class RelaySession: Sendable {
         var requests: [String: [Filter]] = [:]
         /// The order subscriptions were opened in, so they're restored in that order.
         var requestOrder: [String] = []
+        /// The subscriptions the current socket has been sent, or has had queued for it, with the filters they went
+        /// with: what its setup restored, then each REQ since.
+        var sentRequests: [String: [Filter]] = [:]
         /// Events written and not answered yet, sent again on a new socket.
         var unanswered: [Event.ID: Event] = [:]
         /// The keys to present when the relay asks.
@@ -97,11 +100,13 @@ final class RelaySession: Sendable {
         let credentials: [PrivateKey]
     }
 
-    /// Forgets what belonged to the last socket, and returns what the new one must be told.
+    /// Forgets what belonged to the last socket, and returns what the new one must be told: its subscriptions then
+    /// count as sent on it.
     func beginSocket() -> Restoration {
         state.withLock { state in
             state.socket += 1
             state.credentialPhase = .notAsked
+            state.sentRequests = state.requests
             let requests = state.requestOrder.compactMap { id in
                 state.requests[id].map { ClientMessage.request(subscriptionID: id, filters: $0) }
             }
@@ -123,12 +128,31 @@ final class RelaySession: Sendable {
         }
     }
 
-    /// Removes a subscription, so it isn't restored.
+    /// Removes a subscription, so it isn't restored; the current socket no longer has it either.
     func removeRequest(_ id: String) {
         state.withLock { state in
+            state.sentRequests[id] = nil
             if state.requests.removeValue(forKey: id) != nil {
                 state.requestOrder.removeAll { $0 == id }
             }
+        }
+    }
+
+    /// Notes that the current socket is sent the subscription `id` with `filters`.
+    func noteRequestSent(_ id: String, filters: [Filter]) {
+        state.withLock { $0.sentRequests[id] = filters }
+    }
+
+    /// The subscriptions the current socket hasn't been sent as they stand, in the order they were opened: those made
+    /// or changed after its setup took what it restores. They count as sent from now on.
+    func takeUnsentRequests() -> [ClientMessage] {
+        state.withLock { state in
+            let unsent = state.requestOrder.compactMap { id -> ClientMessage? in
+                guard let filters = state.requests[id], state.sentRequests[id] != filters else { return nil }
+                return ClientMessage.request(subscriptionID: id, filters: filters)
+            }
+            state.sentRequests = state.requests
+            return unsent
         }
     }
 }

@@ -68,7 +68,8 @@ public actor Relay {
     var credentialDeadline: CredentialDeadline?
     private var reading: Task<Void, Never>?
     private var sending: Task<Void, Never>?
-    /// Follows the connection's state, to report what failed its checks on a socket once the connection leaves it.
+    /// Follows the connection's state: sends a socket that opens the subscriptions made while it was set up, and
+    /// reports what failed its checks on a socket once the connection leaves it.
     private var following: Task<Void, Never>?
 
     /// Creates a relay, disconnected until ``start()`` is called.
@@ -180,9 +181,9 @@ public actor Relay {
         if following == nil {
             let states = connection.stateUpdates()
             following = Task { [weak self] in
-                for await state in states where state != .open {
+                for await state in states {
                     guard let self else { return }
-                    await self.reportRejectedMessages()
+                    await self.connectionMoved(to: state)
                 }
             }
         }
