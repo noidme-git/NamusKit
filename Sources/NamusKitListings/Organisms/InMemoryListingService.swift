@@ -18,7 +18,7 @@ import NamusKitCore
 ///
 /// - **Changes, once each.** It keeps each key's answer and gives it again to a call that repeats the key; a key used
 ///   again for another call is ``ListingsError/conflict``. A refused change keeps nothing, so it can be tried again.
-/// - **Listings.** A listing is created in a category it holds, as ``account``'s, named `listing-1`, `listing-2` and
+/// - **Listings.** A listing is created in a category it holds, as the account's, named `listing-1`, `listing-2` and
 ///   so on, and goes live at once, or into review when it reviews new listings. Edits and the owner's moves follow
 ///   the lifecycle from the listing's state at its clock's date; a move it doesn't allow, or one on someone else's
 ///   listing, is ``ListingsError/notAllowed``. Each change gives the listing a new revision, and an edit against
@@ -27,7 +27,7 @@ import NamusKitCore
 ///   left it's ``ListingsError/allowanceNeeded(_:)``. A package for many listings grants allowances, which start when
 ///   it's redeemed. One for one listing adds its placements to that listing, back to back from then, paid when the
 ///   package has a price: such a listing shows as sponsored while one is active.
-/// - **Offers.** Steps go through the negotiation, whoever takes them: ``send(_:key:)`` as ``account``, and
+/// - **Offers.** Steps go through the negotiation, whoever takes them: ``send(_:key:)`` as the account, and
 ///   ``receive(_:from:)`` as the other side.
 /// - **Search.** It finds live listings whose title and details hold every folded word of the query, in its category
 ///   or one under it, whose attributes, price and place match, in the order the listings were given and made. Pages
@@ -264,7 +264,7 @@ public actor InMemoryListingService: ListingService {
         return id
     }
 
-    /// The position of `id` among the listings, which must be ``account``'s.
+    /// The position of `id` among the listings, which must be the account's.
     ///
     /// - Throws: ``ListingsError/notFound`` when there's none, and ``ListingsError/notAllowed`` when it's someone
     ///   else's.
