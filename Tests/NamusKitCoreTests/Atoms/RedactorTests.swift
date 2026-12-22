@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import NamusKitCore
 
+@Suite(.timeLimit(.minutes(1)))
 struct RedactorTests {
     let redactor = Redactor(salt: testSalt)
 

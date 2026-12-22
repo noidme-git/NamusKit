@@ -3,7 +3,7 @@ import NamusKitCore
 import Testing
 @testable import NamusKitNotifications
 
-@Suite("Scheduling through a notifier")
+@Suite("Scheduling through a notifier", .timeLimit(.minutes(1)))
 struct NotifierSchedulingTests {
     let date = TestDate()
 

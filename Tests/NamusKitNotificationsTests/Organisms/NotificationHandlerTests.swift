@@ -4,7 +4,7 @@ import NamusKitCoreTesting
 import Testing
 @testable import NamusKitNotifications
 
-@Suite("Handlers for a category's events")
+@Suite("Handlers for a category's events", .timeLimit(.minutes(1)))
 struct NotificationHandlerTests {
     let date = TestDate()
 

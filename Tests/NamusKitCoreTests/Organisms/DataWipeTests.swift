@@ -23,6 +23,7 @@ extension DataWipeTesting {
     }
 }
 
+@Suite(.timeLimit(.minutes(1)))
 struct DataWipeTests: DataWipeTesting {
     let journal = InMemoryKeyValueStore()
     let ran = Recorder<String>()

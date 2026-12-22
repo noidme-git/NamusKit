@@ -5,7 +5,7 @@ import Testing
 import UserNotifications
 @testable import NamusKitNotifications
 
-@Suite("Rewriting pushes in a notification service extension")
+@Suite("Rewriting pushes in a notification service extension", .timeLimit(.minutes(1)))
 struct PushContentRewriterTests {
     /// A push as a server sends one: words that name no one, its own sound, and a sealed message in its user info.
     func makePush(id: String = "push-1", thread: String = "chat-7") -> UNNotificationRequest {

@@ -4,6 +4,7 @@ import Testing
 @testable import NamusKitCore
 
 /// Resuming a pending wipe, and calls that come while a wipe runs.
+@Suite(.timeLimit(.minutes(1)))
 struct DataWipeResumingTests: DataWipeTesting {
     let journal = InMemoryKeyValueStore()
     let ran = Recorder<String>()

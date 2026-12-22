@@ -16,6 +16,7 @@ import Testing
 ///   runner has one, and a test mustn't remove the runner's own defaults.
 /// - ``DiskFileStore``'s debug line for a protection class set after the write: only for a class the write options
 ///   don't name, which the Mac doesn't apply.
+@Suite(.timeLimit(.minutes(1)))
 struct LogCoverageTests {
     let sink = InMemoryLogSink()
     let redactor = Redactor(salt: testSalt)

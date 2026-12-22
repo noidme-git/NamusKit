@@ -3,6 +3,7 @@ import NamusKitCoreTesting
 import Testing
 @testable import NamusKitCore
 
+@Suite(.timeLimit(.minutes(1)))
 struct DataWipeTimeLimitTests: DataWipeTesting {
     let journal = InMemoryKeyValueStore()
     let ran = Recorder<String>()

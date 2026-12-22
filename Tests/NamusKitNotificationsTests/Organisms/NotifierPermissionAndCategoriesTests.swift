@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import NamusKitNotifications
 
-@Suite("Permission and categories")
+@Suite("Permission and categories", .timeLimit(.minutes(1)))
 struct NotifierPermissionAndCategoriesTests {
     // MARK: Permission
 

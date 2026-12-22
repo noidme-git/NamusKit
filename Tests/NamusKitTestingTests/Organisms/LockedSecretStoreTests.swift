@@ -4,7 +4,7 @@ import NamusKitTesting
 import Testing
 
 /// The kit's doubles with a kit that keeps its data in a secret store, as the DocC page shows them.
-@Suite struct LockedSecretStoreTests {
+@Suite(.timeLimit(.minutes(1))) struct LockedSecretStoreTests {
     @Test func anIdentityStoreSeesALockedKeychainAndNeverReplacesTheIdentity() async throws {
         let secrets = FaultInjectingSecretStore()
         let identities = IdentityStore(secrets: secrets)
