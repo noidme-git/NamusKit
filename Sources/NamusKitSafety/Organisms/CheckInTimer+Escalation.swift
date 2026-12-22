@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 
 // MARK: Escalation scheduler
 
@@ -14,7 +15,7 @@ extension CheckInTimer {
         case .idle:
             wanted = nil
         case .waiting(let due):
-            wanted = escalation(after: due.addingTimeInterval((plan?.gracePeriod ?? .zero).seconds))
+            wanted = escalation(after: due.addingTimeInterval((plan?.gracePeriod ?? .zero).timeInterval))
         case .due(_, let escalatesAt):
             wanted = escalation(after: escalatesAt)
         case .escalated:
@@ -30,7 +31,7 @@ extension CheckInTimer {
     /// The missed check-in for a grace period that runs out at `escalatesAt`, dated once the wait for a location has
     /// run out too.
     private func escalation(after escalatesAt: Date) -> Escalation {
-        let date = escalatesAt.addingTimeInterval(max(policy.locationTimeLimit, .zero).seconds)
+        let date = escalatesAt.addingTimeInterval(max(policy.locationTimeLimit, .zero).timeInterval)
         let alert = SafetyAlert(
             id: nextMissedCheckIn.alert,
             incidentID: nextMissedCheckIn.incident,

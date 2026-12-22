@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 
 /// When a scheduled notification is delivered.
 ///
@@ -90,13 +91,5 @@ extension DateComponents {
             weekOfYear, yearForWeekOfYear
         ]
         return parts.contains { $0 != nil }
-    }
-}
-
-extension Duration {
-    /// The duration in seconds, as Foundation counts time.
-    var timeInterval: TimeInterval {
-        let (seconds, attoseconds) = components
-        return Double(seconds) + Double(attoseconds) / 1e18
     }
 }

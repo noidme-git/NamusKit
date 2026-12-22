@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import NamusKitWire
 
 /// What a receiver needs to know about a piece of media before its bytes arrive: what kind it is, how large, its

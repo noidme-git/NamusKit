@@ -16,7 +16,7 @@ struct VideoTranscoderTests {
 
         let details = try await VideoDetails(contentsOf: video)
         #expect(details.pixelSize == PixelSize(width: 320, height: 240))
-        #expect(abs(details.duration.seconds - 1) < 0.1)
+        #expect(abs(details.duration.timeInterval - 1) < 0.1)
         #expect(!details.hasAudio)
         let size = try FileManager.default.attributesOfItem(atPath: video.path)[.size] as? Int
         #expect(details.byteCount == size)
@@ -66,7 +66,7 @@ struct VideoTranscoderTests {
         let reported = await progress.value
 
         #expect(details.pixelSize == PixelSize(width: 320, height: 240))
-        #expect(abs(details.duration.seconds - 1) < 0.1)
+        #expect(abs(details.duration.timeInterval - 1) < 0.1)
         let written = try await VideoDetails(contentsOf: destination)
         #expect(details == written)
         #expect(reported.last == 1)
@@ -107,8 +107,8 @@ struct VideoTranscoderTests {
         let details = try await transcoder.transcode(
             source, to: directory.file("out.mp4"), settings: VideoSettings(maximumDuration: .milliseconds(1000))
         ).output
-        #expect(details.duration.seconds <= 1.05)
-        #expect(details.duration.seconds >= 0.9)
+        #expect(details.duration.timeInterval <= 1.05)
+        #expect(details.duration.timeInterval >= 0.9)
     }
 
     @Test("Sound is kept, as mono AAC")

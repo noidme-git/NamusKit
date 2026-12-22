@@ -226,7 +226,7 @@ public final class SOS {
         if isWaitingForStore {
             log.warning("The SOS kept from before can't be read yet: this one goes, but isn't kept")
         }
-        set(.countingDown(until: now().addingTimeInterval(countdown.seconds)))
+        set(.countingDown(until: now().addingTimeInterval(countdown.timeInterval)))
         guard countdown > .zero else {
             countdownEnded()
             return

@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 
 /// The search for one location good enough at a precision, among the updates a source reports.
 ///

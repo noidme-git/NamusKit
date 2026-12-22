@@ -147,7 +147,7 @@ public struct VideoTranscoder: Sendable {
         generator.maximumSize = CGSize(width: maximumDimension, height: maximumDimension)
         generator.requestedTimeToleranceBefore = .zero
         generator.requestedTimeToleranceAfter = CMTime(value: 1, timescale: 2)
-        let seconds = min(max(0, time.seconds), max(0, tracks.duration.seconds - 0.05))
+        let seconds = min(max(0, time.timeInterval), max(0, tracks.duration.timeInterval - 0.05))
         let image: CGImage
         do {
             image = try await generator.image(at: CMTime(seconds: seconds, preferredTimescale: 600)).image

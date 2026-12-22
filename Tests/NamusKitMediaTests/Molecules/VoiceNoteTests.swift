@@ -42,7 +42,7 @@ struct VoiceNoteTests {
         try Fixtures.writeAudio(to: note, frameCount: 32_000) { frame in frame < 16_000 ? 0 : tone(frame) }
 
         let details = try await VoiceNoteDetails(contentsOf: note, barCount: 10)
-        #expect(abs(details.duration.seconds - 2) < 0.01)
+        #expect(abs(details.duration.timeInterval - 2) < 0.01)
         #expect(details.waveform.barCount == 10)
         let levels = details.waveform.levels
         #expect(levels.prefix(5).allSatisfy { $0 < 0.01 })

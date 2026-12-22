@@ -259,7 +259,7 @@ final class AlertCourier {
             Couldn't send \(public: kind) \(redacted: alertID) to \(redacted: who), failure \(failures): \(failure)
             """)
         log.debug("Trying \(public: kind) \(redacted: alertID) to \(redacted: who) again in \(delay)")
-        let nextAttempt = now().addingTimeInterval(delay.seconds)
+        let nextAttempt = now().addingTimeInterval(delay.timeInterval)
         let status = Incident.DeliveryStatus.retrying(failures: failures, nextAttempt: nextAttempt)
         onReport(Report(recipient: recipient, alert: alert, status: status))
         return delay

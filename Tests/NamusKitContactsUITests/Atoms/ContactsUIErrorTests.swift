@@ -85,10 +85,8 @@ struct ValueTests {
         #expect(section.id == "A")
     }
 
-    @Test("A duration converts to seconds, fractions too, and back from dates")
+    @Test("A duration comes from the time between two dates, negative once the first has passed")
     func durations() {
-        #expect(Duration.seconds(90).timeInterval == 90)
-        #expect(Duration.milliseconds(1_500).timeInterval == 1.5)
         #expect(Duration.time(until: testStartDate + 30, from: testStartDate) == .seconds(30))
         #expect(Duration.time(until: testStartDate, from: testStartDate + 30) == .seconds(-30))
     }

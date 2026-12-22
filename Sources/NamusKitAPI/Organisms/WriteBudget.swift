@@ -231,7 +231,7 @@ public actor WriteBudget {
             heldUntil = nil
         }
         if now > start {
-            tokens = min(Double(burst), tokens + (now - start).inSeconds * refillPerSecond)
+            tokens = min(Double(burst), tokens + (now - start).timeInterval * refillPerSecond)
         }
         refilledAt = now
     }

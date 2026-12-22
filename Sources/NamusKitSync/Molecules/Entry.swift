@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 
 /// What identifies an item: its destination and its ID together.
 struct Key: Hashable, Sendable {

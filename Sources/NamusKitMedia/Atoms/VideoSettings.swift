@@ -1,4 +1,5 @@
 import CoreGraphics
+import NamusKitCore
 
 /// A video codec the transcoder writes.
 public enum VideoCodec: Sendable, Hashable, CaseIterable {
@@ -77,7 +78,7 @@ public struct VideoSettings: Sendable, Hashable {
     /// - Precondition: `byteCount` is larger than zero.
     public func limited(toByteCount byteCount: Int, duration: Duration) -> VideoSettings {
         precondition(byteCount > 0, "A byte count must be larger than zero")
-        let seconds = writtenDuration(of: duration).seconds
+        let seconds = writtenDuration(of: duration).timeInterval
         guard seconds > 0 else { return self }
         // A few percent of an MP4 goes to its container rather than its tracks.
         let totalBitRate = Double(byteCount) * 8 * 0.95 / seconds
