@@ -56,11 +56,14 @@ The full accessibility audit (`performAccessibilityAudit` over the component gal
 bundle, which a Swift package can't declare, so it isn't part of the gate; the package's tests prove the same
 properties offscreen instead, as [docs/KITS.md](docs/KITS.md) says under "Accessibility, proven".
 
+Once the gate passes, build the documentation website from the same commit, as the next section says, and publish it
+with the release, so what the site documents is what's tagged.
+
 ## Build the documentation website
 
-The website, [noidme-git.github.io/NamusKit](https://noidme-git.github.io/NamusKit/), has the DocC documentation of
-every kit, a landing page listing the kits by layer, and a gallery of every public NamusKitUI component in each
-built-in theme, light and dark. Build it on a Mac with Xcode 27 or later and `python3`:
+The website, [noidme-git.github.io/NamusKit](https://noidme-git.github.io/NamusKit/), has the DocC documentation of the
+kits, a landing page listing them by layer and naming the commit it was built from, and a gallery of every public
+NamusKitUI component in each built-in theme, light and dark. Build it on a Mac with Xcode 27 or later and `python3`:
 
 ```sh
 Tools/docs/build-site.sh              # into build/site, which git ignores
@@ -97,7 +100,7 @@ python3 -m http.server --directory /tmp/site-preview 8000   # then open http://l
 
 The gallery files each sample under the highest level among the components it shows, read from the folders under
 `Sources/NamusKitUI/`, so a new sample, or a component that moves level, needs nothing listed by hand. The built site
-isn't committed: maintainers publish it to GitHub Pages.
+isn't committed: maintainers publish it to GitHub Pages with each release.
 
 ## Cross-check NamusKitNostr with nostr-tools
 
