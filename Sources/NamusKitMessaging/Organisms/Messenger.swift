@@ -204,28 +204,37 @@ public actor Messenger {
     }
 
     /// Accepts a conversation someone the app didn't know started: it's no longer a request, and the messages that
-    /// arrived in it are answered with delivery receipts now. Does nothing for a conversation that isn't a request.
+    /// arrived in it are answered with delivery receipts now, and those read already with read receipts, as the
+    /// ``ReceiptPolicy`` allows. Does nothing for a conversation that isn't a request.
     ///
     /// - Throws: ``MessagingError/conversationNotFound`` when the store holds no such conversation.
     public func acceptRequest(_ id: Conversation.ID) async throws {
         let accepted = try await log.recordingFailure(to: "accept the request in", id) {
-            () async throws -> (conversation: Conversation, ids: [Message.ID])? in
+            () async throws -> (conversation: Conversation, incoming: MessageStore.IncomingIDs)? in
             guard var conversation = try await store.loadConversation(id) else {
                 throw MessagingError.conversationNotFound
             }
             guard conversation.isRequest else { return nil }
             conversation.isRequest = false
             try await store.save(conversation)
-            let ids = try await store.loadIncomingMessageIDs(in: id)
-            return (conversation, ids)
+            return (conversation, try await store.loadIncomingMessageIDs(in: id))
         }
-        guard let (conversation, ids) = accepted else {
+        guard let (conversation, incoming) = accepted else {
             log.debug("Conversation \(redacted: id) isn't a request: nothing to accept")
             return
         }
-        log.info("Accepted the request in \(redacted: id): answering \(ids.count) messages")
-        guard let person = conversation.participants.first, !ids.isEmpty else { return }
-        await sendReceipt(.delivered, for: ids.map(\.rawValue), to: person)
+        log.info("""
+            Accepted the request in \(redacted: id): answering \(incoming.all.count) messages, \
+            \(incoming.read.count) read
+            """)
+        guard let person = conversation.participants.first, !incoming.all.isEmpty else { return }
+        await sendReceipt(.delivered, for: incoming.all.map(\.rawValue), to: person)
+        guard !incoming.read.isEmpty else { return }
+        guard receiptPolicy.sendsReadReceipts else {
+            log.debug("Read receipts are off: none sent for the request's messages read")
+            return
+        }
+        await sendReceipt(.read, for: incoming.read.map(\.rawValue), to: person)
     }
 
     /// Removes a conversation and its messages from this device, and takes the messages that haven't reached

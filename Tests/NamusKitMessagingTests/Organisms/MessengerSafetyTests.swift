@@ -297,3 +297,54 @@ struct MessengerSafetyTests {
         #expect(try await nextReceipt(&sent) == .receipt(.delivered, ids: [event.id]))
     }
 }
+
+// MARK: Read receipts for requests
+
+extension MessengerSafetyTests {
+    @Test func readingARequestSendsTheStrangerNoReadReceipt() async throws {
+        // An outbox that never sends, so every receipt the messenger makes stays among its receipt items.
+        let bob = try await Person.make(now: now) { _ in .holdAsRequest }
+        let first = Event.message("Hi, we met yesterday", date: at(10))
+        try await bob.messenger.receive(sealed(first, to: bob))
+        let chat = Conversation.ID.direct(alice.fingerprint)
+
+        let read = try await bob.messenger.markRead(in: chat, through: Message.ID(first.id))
+
+        #expect(read.map(\.id.rawValue) == [first.id])
+        #expect(await bob.messenger.receiptItems.isEmpty)
+        try await bob.messenger.acceptRequest(chat)
+        // A delivery receipt and the read receipt held back.
+        #expect(await bob.messenger.receiptItems.count == 2)
+    }
+
+    @Test func acceptingARequestSendsTheReadReceiptsHeldBack() async throws {
+        let bob = try await makeBob { _ in .holdAsRequest }
+        var sent = bob.sent.makeAsyncIterator()
+        let first = Event.message("Hi, we met yesterday", date: at(10))
+        let second = Event.message("Are you there?", date: at(20))
+        try await bob.messenger.receive(sealed(first, to: bob))
+        try await bob.messenger.receive(sealed(second, to: bob))
+        let chat = Conversation.ID.direct(alice.fingerprint)
+        try await bob.messenger.markRead(in: chat, through: Message.ID(first.id))
+
+        try await bob.messenger.acceptRequest(chat)
+
+        #expect(try await nextReceipt(&sent) == .receipt(.delivered, ids: [first.id, second.id]))
+        #expect(try await nextReceipt(&sent) == .receipt(.read, ids: [first.id]))
+    }
+
+    @Test func acceptingARequestSendsNoReadReceiptWhileTheyAreOff() async throws {
+        let bob = try await Person.make(
+            receiptPolicy: ReceiptPolicy(sendsReadReceipts: false), now: now
+        ) { _ in .holdAsRequest }
+        let first = Event.message("Hi, we met yesterday", date: at(10))
+        try await bob.messenger.receive(sealed(first, to: bob))
+        let chat = Conversation.ID.direct(alice.fingerprint)
+        try await bob.messenger.markRead(in: chat, through: Message.ID(first.id))
+
+        try await bob.messenger.acceptRequest(chat)
+
+        // The delivery receipt alone.
+        #expect(await bob.messenger.receiptItems.count == 1)
+    }
+}

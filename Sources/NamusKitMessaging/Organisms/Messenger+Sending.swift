@@ -184,6 +184,8 @@ extension Messenger {
     /// Marks a conversation read up to and including a message, and, as the ``ReceiptPolicy`` allows, tells each
     /// author which of their messages were read.
     ///
+    /// A request tells nobody: its read receipts go when the person accepts it, with ``acceptRequest(_:)``.
+    ///
     /// - Returns: The messages this marked read, oldest first.
     /// - Throws: ``MessagingError/messageNotFound`` when the message isn't in the conversation.
     @discardableResult
@@ -196,6 +198,10 @@ extension Messenger {
             return read
         }
         guard let conversation = try await store.loadConversation(conversationID) else { return read }
+        guard !conversation.isRequest else {
+            log.debug("\(redacted: conversationID) is a request: no read receipt until it's accepted")
+            return read
+        }
         var idsByAuthor: [Fingerprint: [String]] = [:]
         for message in read where !message.isDeleted {
             idsByAuthor[message.author, default: []].append(message.id.rawValue)
