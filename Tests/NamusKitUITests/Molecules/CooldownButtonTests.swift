@@ -72,48 +72,68 @@ struct CooldownButtonTests {
         ])
     }
 
-    /// The tap ran the app's action in a task of its own, which nothing cancelled when the button went.
-    @Test("A tap is written at info, never the title, and starts the work only where none is running")
+    @Test("A tap is written at info, never the title, and starts the app's action only where none works")
     func tap() {
         let log = ComponentLog()
         let events = CooldownButtonEvents(log: log.log)
-        let work = CooldownButtonWork()
-        CooldownButtonLook.tap(work, events: events)
-        #expect(work.isWorking, "the button's task runs the action")
-        CooldownButtonLook.tap(work, events: events)
-        #expect(work.taps == 1, "one at a time: the second tap doesn't start the task again")
+        #expect(CooldownButtonLook.tap(isWorking: false, events: events), "the action starts")
+        #expect(!CooldownButtonLook.tap(isWorking: true, events: events), "one at a time: none while it works")
         #expect(log.written == [LogCoverageTests.Written(.info, "tapped")])
     }
 
-    /// The button's task was keyed on whether the action works, so SwiftUI, starting it again as the button came back
-    /// on screen while the action worked, ran the action a second time for one tap.
-    @Test("A tap runs the app's action once, even where the button's task starts again for it while the action works")
-    func oneRunPerTap() async {
-        let work = CooldownButtonWork()
-        let runs = HeldValue(0)
-        let (started, starting) = AsyncStream<Void>.makeStream()
-        let (returns, returning) = AsyncStream<Void>.makeStream()
-        #expect(work.tap())
-        // The button's task for the tap, whose action still works when the button comes back.
-        let first = Task {
-            await work.run {
-                runs.value += 1
-                starting.finish()
-                for await _ in returns {}
-            }
+    /// Activating the button, as VoiceOver's double tap, Voice Control's "Tap" and Full Keyboard Access do, pressed the
+    /// system's button, which no drawing off screen can, so no test could follow a person's tap through the button.
+    @Test("Activating it while ready runs a tap's own: the app's action starts, and the button works until it ends")
+    func activationTaps() async throws {
+        let gate = LoadGate()
+        let cooling = DrawnAccessibility(
+            CooldownButton(String("Resend code"), availableAt: .distantFuture) { await gate.load() }
+        )
+        #expect(throws: DrawnAccessibility.Missing.self, "cooling, it takes no tap") { try cooling.activate() }
+        let drawn = DrawnAccessibility(
+            CooldownButton(String("Resend code"), availableAt: .distantPast) { await gate.load() }
+        )
+        try drawn.activate()
+        await settle()
+        drawn.draw()
+        await settle()
+        #expect(gate.started == 1, "the app's action runs once")
+        let working = CooldownButtonLook.accessibility(phase: .working, secondsLeft: 0, locale: Self.english)
+        #expect(drawn.applied.contains(working), "In progress while it works")
+        #expect(throws: DrawnAccessibility.Missing.self, "and it takes no tap") { try drawn.activate() }
+        gate.open()
+        await settle()
+        drawn.draw()
+        #expect(!drawn.applied.contains(working), "ready again once the action returned")
+        #expect(gate.started == 1)
+    }
+
+    /// The button ran the app's action in its own task, so the button going, as when a help screen was pushed over it,
+    /// cancelled the action: a code that was never sent, and nothing said so. A button that comes back with its state,
+    /// as after a pop back, waits for the action as AwaitedWorkTests shows, since the action is the runner's.
+    @Test("A tap's action runs once, to its end, after the button has gone; a button drawn again doesn't run it")
+    func oneRunPerTap() async throws {
+        let gate = LoadGate()
+        func button() -> some View {
+            CooldownButton(String("Resend code"), availableAt: .distantPast) { await gate.load() }
         }
-        for await _ in started {}
-        // The button went and came back, as after a pop back: SwiftUI starts its task again, for the same tap.
-        await work.run { runs.value += 1 }
-        #expect(runs.value == 1, "the tap ran the action once")
-        #expect(work.isWorking, "the button works until that action returns")
-        returning.finish()
-        await first.value
-        #expect(!work.isWorking, "it takes taps again once the action returned")
-        #expect(work.tap())
-        await work.run { runs.value += 1 }
-        #expect(runs.value == 2, "a new tap runs the action once")
-        #expect(!work.isWorking)
+        let drawn = DrawnAccessibility(button())
+        try drawn.activate()
+        await settle()
+        drawn.draw()
+        await settle()
+        try #require(gate.started == 1, "the app is sending the code")
+        drawn.show(EmptyView())
+        await settle()
+        gate.open()
+        await settle()
+        #expect(gate.finished == 1, "the code went")
+        #expect(gate.cancelled == 0, "never cut short as the button went")
+        drawn.show(button())
+        await settle()
+        drawn.draw()
+        await settle()
+        #expect(gate.started == 1, "a button drawn again never runs it again")
     }
 
     @Test("As drawn while cooling, the button carries its time left and takes taps over the minimum with its ring")
