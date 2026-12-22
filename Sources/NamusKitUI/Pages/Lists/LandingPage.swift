@@ -261,7 +261,7 @@ private struct SaleCountdown: View {
         return layout {
             Text(verbatim: lead)
                 .textRole(.secondary)
-                .accessibilityHidden(true)
+                .viewAccessibility(.hidden)
             Countdown(until: end, endedText: Text(verbatim: endedText))
                 .accessibilityLabel(Text(verbatim: lead))
         }
