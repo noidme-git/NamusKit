@@ -88,8 +88,7 @@ struct HomeModuleView: View {
                 Button {
                     open(.landing(banner.landing))
                 } label: {
-                    LoadedImage(banner.image)
-                        .aspectRatio(SampleShop.bannerAspectRatio, contentMode: .fit)
+                    ShopBannerArt(art: banner.image)
                 }
                 .buttonStyle(.cardSurface)
             }
