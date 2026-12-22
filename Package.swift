@@ -1,4 +1,4 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.4
 // NamusKit: a family of small, composable Swift kits for building apps. MIT licence.
 // One package, one version for every kit. Each kit is its own product, so an app links only what it uses.
 // The kit map, layers and rules are in docs/KITS.md. A lower kit never imports a higher one.
