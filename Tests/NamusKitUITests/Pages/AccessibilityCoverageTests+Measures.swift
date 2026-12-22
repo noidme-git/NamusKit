@@ -79,6 +79,7 @@ extension AccessibilityCoverageTests {
         TimestampLineLook.spokenWords(moment, status: status, flags: [], calendar: calendar, timeZone: utc)
     }
 
+    // swiftlint:disable function_body_length
     /// What VoiceOver gets from one of the media samples.
     static func mediaReading(of sample: MediaSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
@@ -149,6 +150,7 @@ extension AccessibilityCoverageTests {
             scanReading(of: sample)
         }
     }
+    // swiftlint:enable function_body_length
 
     /// What VoiceOver gets from one of the scan samples: one container of the app's hint, and of Try Again by its words
     /// once nothing was found; once found, each code found is a button by the app's name, the chosen one Selected. The

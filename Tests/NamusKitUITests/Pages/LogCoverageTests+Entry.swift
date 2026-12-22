@@ -4,7 +4,7 @@ import SwiftUI
 
 extension LogCoverageTests {
     /// What one of the entry samples writes, as ``duty(of:)`` asks.
-    static func entryDuty(of sample: EntrySample) -> Duty {
+    static func entryDuty(of sample: EntrySample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .searchField, .searchFieldWithText, .searchFieldSubmitting:
             .writes(.searchField)
