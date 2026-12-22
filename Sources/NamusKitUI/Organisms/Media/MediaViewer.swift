@@ -28,7 +28,7 @@ import SwiftUI
 ///
 /// - States: the bars shown or hidden; a photo fitting or zoomed, which stops the paging so a drag moves the photo; a
 ///   turntable, which stops the paging too, so a drag turns it; a video in the app's player; an open, a protected or a
-///   view-once item.
+///   view-once item; and none left, once the app takes the last away, where the top bar shows its X button alone.
 /// - Interactions: a swipe across the pages; a tap on the media hides the bars and shows them again; a pinch, a double
 ///   tap and a pan on a photo; a swipe down on a photo, the X button or VoiceOver's escape closes it; a tap on a
 ///   gallery's small picture, which plays the theme's selection haptic as it changes the item; the actions' buttons.
@@ -106,7 +106,11 @@ public struct MediaViewer<Video: View>: View {
         let metrics = MediaViewerMetrics(theme.components.mediaViewer, in: theme)
         let events = MediaViewerEvents(log: log)
         let assistive = isAssistiveTechnologyRunning
-        let showsChrome = MediaViewerLook.showsChrome(isChromeShown, assistiveTechnologyRuns: assistive)
+        let showsChrome = MediaViewerLook.showsChrome(
+            isChromeShown,
+            assistiveTechnologyRuns: assistive,
+            isEmpty: items.isEmpty
+        )
         let index = CarouselLook.shown(selection.wrappedValue, count: items.count)
         let pages = MediaViewerPages(items, showing: index)
         let current = items.indices.contains(index) ? items[index] : nil
@@ -115,7 +119,7 @@ public struct MediaViewer<Video: View>: View {
         let offered = current.map { MediaViewerLook.offered(actions, on: $0.access) } ?? []
         let thumbnails = showsThumbnails && pages.places.count > 1 ? pages.places.map { items[$0].media } : []
         VStack(spacing: 0) {
-            if showsChrome, let current {
+            if showsChrome {
                 MediaViewerTopBar(item: current, metrics: metrics) {
                     MediaViewerLook.dismiss(.closeButton, events: events, onDismiss: onDismiss)
                 }
@@ -238,7 +242,8 @@ struct MediaViewerPage<Video: View>: View {
 
 /// The viewer's top bar: the X button, the item's author and date, and "View once" on a view-once item.
 private struct MediaViewerTopBar: View {
-    let item: MediaViewerItem
+    /// The item showing; nil once none is left, which leaves the X button alone.
+    let item: MediaViewerItem?
     let metrics: MediaViewerMetrics
     let close: () -> Void
 
@@ -247,31 +252,39 @@ private struct MediaViewerTopBar: View {
     var body: some View {
         HStack(spacing: metrics.spacing) {
             IconButton(Text(KitWords.close), systemImage: "xmark", action: close)
-            VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
-                if let author = item.author {
-                    author
-                        .textRole(.headline)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if let date = item.date {
-                    TimestampText(date, style: .relative)
-                        .textRole(.secondary)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .viewAccessibility(MediaViewerLook.detailsAccessibility)
-            if item.access == .viewOnce {
-                HStack(spacing: theme.spacing.xxSmall) {
-                    Icon(systemImage: MediaThumbnailLook.viewOnceSymbol(.unopened), textStyle: .subheadline)
-                    Text(MediaThumbnailLook.viewOnceWords)
-                        .textRole(.secondary)
-                }
-                .viewAccessibility(MediaViewerLook.viewOnceAccessibility)
+            if let item {
+                details(item)
             }
         }
         .padding(metrics.padding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .surface(.bar, extendingInto: .top)
+    }
+
+    /// Who sent `item` and when, and "View once" on a view-once item.
+    @ViewBuilder
+    private func details(_ item: MediaViewerItem) -> some View {
+        VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
+            if let author = item.author {
+                author
+                    .textRole(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let date = item.date {
+                TimestampText(date, style: .relative)
+                    .textRole(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .viewAccessibility(MediaViewerLook.detailsAccessibility)
+        if item.access == .viewOnce {
+            HStack(spacing: theme.spacing.xxSmall) {
+                Icon(systemImage: MediaThumbnailLook.viewOnceSymbol(.unopened), textStyle: .subheadline)
+                Text(MediaThumbnailLook.viewOnceWords)
+                    .textRole(.secondary)
+            }
+            .viewAccessibility(MediaViewerLook.viewOnceAccessibility)
+        }
     }
 }
 

@@ -60,8 +60,12 @@ struct MediaViewerTests {
         #expect(shown.value == true)
         MediaViewerLook.toggleChrome(shown.binding, assistiveTechnologyRuns: true, events: events)
         #expect(shown.value == true, "VoiceOver needs the chrome on screen to reach it")
-        #expect(MediaViewerLook.showsChrome(false, assistiveTechnologyRuns: true))
-        #expect(!MediaViewerLook.showsChrome(false, assistiveTechnologyRuns: false))
+        #expect(MediaViewerLook.showsChrome(false, assistiveTechnologyRuns: true, isEmpty: false))
+        #expect(!MediaViewerLook.showsChrome(false, assistiveTechnologyRuns: false, isEmpty: false))
+        #expect(
+            MediaViewerLook.showsChrome(false, assistiveTechnologyRuns: false, isEmpty: true),
+            "with nothing left to show, no picture takes the tap that shows them again"
+        )
         #expect(log.written == [
             LogCoverageTests.Written(.info, "chromeToggled shown=false"),
             LogCoverageTests.Written(.info, "chromeToggled shown=true")
