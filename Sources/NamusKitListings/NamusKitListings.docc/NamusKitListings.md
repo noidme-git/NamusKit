@@ -1,8 +1,8 @@
 # ``NamusKitListings``
 
 Listings for any marketplace, such as things for sale, homes to rent, jobs and services: a listing's life and its
-moves, category schemas and their checks, and offers between a buyer and a seller, with no views and no words of its
-own.
+moves, category schemas and their checks, offers between a buyer and a seller, allowances and packages, and saved
+searches, with no views and no words of its own, over any backend.
 
 ## Overview
 
@@ -10,12 +10,46 @@ The values here are a marketplace's, whatever backend holds it: a ``Listing`` wi
 ``ListingContent``; the ``ListingCategory`` it's in, whose ``ListingSchema`` says what its listings hold; a
 ``ListingOffer`` and its rounds; the ``Allowance``s and ``ListingPackage``s that meter what a person may post; and the
 ``SavedSearch``es a person keeps. The backend is the authority on each of them: the kit's rules let an app show what's
-allowed, and what's wrong, before the person tries.
+allowed, and what's wrong, before the person tries. A listing a paid placement lifts is an ad, and
+``Listing/isSponsored(at:)`` is the one rule that says so, with no switch to show it without the sponsored mark.
 
 Every word a person sees comes from the backend, such as category, attribute and option titles and the moderators'
 reasons, or from the app, such as field names, state names and what each problem means. So the kit ships no strings.
 Identifiers are checked where they come in, people are NamusKitCore's `PersonID`s, and code that logs writes an
 identifier only redacted, never a title, an amount or a place.
+
+### Any backend
+
+The kit reaches the marketplace only through ``ListingService``, which names no transport, address or wire format.
+The backend can be a server of the app's own or a set of Nostr relays: an adapter of the protocol holds what's
+particular to it, maps its failures onto ``ListingsError`` and logs its own transport's details. Two promises hold
+for every adapter:
+
+- **A change happens once.** Every change carries a key, a ``ListingWrite/ID`` made on the device, and a change sent
+  again after a lost answer changes nothing more. Offers, saved searches and photos keep the identifiers the device
+  made for them.
+- **A revision is the adapter's.** ``Listing/revision`` is optional. An edit sends back the one it began from, and the
+  adapter says whether a late edit is refused with ``ListingsError/conflict`` or the newest edit wins.
+
+The kit's ``InMemoryListingService`` is an adapter for tests and previews.
+
+### An adapter over Nostr
+
+An adapter that keeps listings on Nostr relays follows these rules:
+
+- **Listings.** A listing is an addressable event, such as a classified listing of NIP-99, and its photos are kept on
+  a Blossom server, prepared before they're uploaded. People find listings by geohash tags at several lengths, whose
+  cells are NamusKitPlaces' `Geohash`.
+- **Once each.** An event's identifier is its key on the relays: the adapter signs one event for each
+  ``ListingWrite/ID`` and sends that same event again, and a relay's `duplicate:` answer means the change is done.
+- **No compare and swap.** Of two versions of a listing, the one with the newer `created_at` wins, so the adapter's
+  revision is that time, and a late edit isn't refused.
+- **Time and endings.** A NIP-40 expiration gives ``Listing/expirationDate``. A sold or closed listing carries a
+  `status` tag, and a listing its owner deletes goes with a NIP-09 deletion, sent to every relay it was posted to.
+- **Moderation and limits.** The relay's answers map onto the kit's: `rate-limited:` is
+  ``ListingsError/rateLimited(retryAfter:)``, `restricted:` a listing held for review or refused, and the relay's
+  labels and notes about a listing are its ``ModerationDecision``. Allowances follow the relay's write policy; an
+  adapter with none to report leaves ``ListingService/allowances()`` unsupported.
 
 ## Topics
 
@@ -46,6 +80,7 @@ identifier only redacted, never a title, an amount or a place.
 ### Allowances and packages
 
 - ``Allowance``
+- ``AllowanceLedger``
 - ``ListingPackage``
 - ``PackageOrder``
 
@@ -64,6 +99,15 @@ identifier only redacted, never a title, an amount or a place.
 
 - ``ListingDraft``
 - ``ListingWrite``
+
+### Conversations
+
+- ``Listing/Reference``
+
+### The backend
+
+- ``ListingService``
+- ``InMemoryListingService``
 
 ### Errors
 
