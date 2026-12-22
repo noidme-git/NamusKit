@@ -1,7 +1,8 @@
 # Contributing to NamusKit
 
 Thank you for helping. Read [docs/KITS.md](docs/KITS.md) first: it maps the kits and their layers, and sets the rules
-every kit follows, from naming and the five folder levels to logging and tests.
+every kit follows, from naming and the five folder levels to logging and tests. To report a vulnerability, follow
+[SECURITY.md](SECURITY.md) instead of opening an issue.
 
 ## Build and test
 
@@ -14,6 +15,36 @@ Tests use Swift Testing, with injected clocks and in-memory stores: no network, 
 sits at the same level as the code it drives, under `Tests/<Kit>Tests/`. Add a test that fails before your change and
 passes after it.
 
+The Namus language's compiler front end is a package of its own, in `Tools/namus`, which no app links. Its tests are
+the main check of the 1.0 draft's conformance vectors and examples in [docs/namus/1.0](docs/namus/1.0/README.md); the
+root package's tests check only that the lowered projects there are valid 0.1 projects. Run them after changing the
+language, its kits or those documents:
+
+```sh
+swift test --package-path Tools/namus
+```
+
+The language and its kits, NamusKitLanguage, NamusKitRenderer and NamusKitRendererTesting, are a draft, on hold.
+
+## Commits and pushes
+
+A commit's message says what changed and why, for someone reading the history later. Write a command as a contributor
+runs it (`swift test --filter LogCoverageTests`), and refer only to what a reader of the repository can open: a file, a
+commit, an issue or pull request, a published specification. Never a private tool, log, plan or path.
+
+Whatever reaches a public repository stays public, a file that a later commit deletes included. Before each push, git
+runs the publish guard, `Tools/publish-guard`: it reads every commit the push would publish and every file at each of
+them, text or binary, and stops the push if any names your machine: your home folder, the checkout's path or the
+machine's names, such as the path a compiled Python file keeps of its source. Turn it on once in your clone, and every
+worktree of the clone runs it:
+
+```sh
+git config core.hooksPath Tools/publish-guard/hooks
+```
+
+It reads only what the remote doesn't have yet, so a first push to a new remote reads all the history it publishes.
+To read the whole history yourself, run `python3 -I Tools/publish-guard/guard.py push --checkout . -- --all`.
+
 ## Before a release: the release gate
 
 Before a release is tagged, run the release gate. It isn't part of the everyday `swift test`:
@@ -23,27 +54,35 @@ Tools/release-gate/run.sh                       # takes swift test's options, su
 SWIFT="xcrun swift" Tools/release-gate/run.sh   # with Xcode's toolchain
 ```
 
-It runs its own tests, then fails while any word in any kit's String Catalog (`Sources/<Kit>/Resources/*.xcstrings`)
-is in a state other than "translated", such as "needs_review", or is missing from a language the catalogue ships.
-The everyday tests accept words awaiting review, so a kit can grow before a speaker has read its words; a release
-can't, since those words are what VoiceOver says. A native speaker reviews each language and marks each word
-"translated" in Xcode's String Catalog editor.
+It runs its own tests, then fails while any word in any kit's String Catalog (`Sources/<Kit>/Resources/*.xcstrings`) is
+missing from a language the package ships, or is in a state other than "translated", such as "needs_review". The package
+ships every language any catalogue has: one kit's words show on the same screens as another's, so a kit in fewer
+languages would read in English among words in the person's language. The everyday tests accept words awaiting review,
+so a kit can grow before a speaker has read its words; a release can't, since those words are what VoiceOver says. A
+native speaker reviews each language and marks each word "translated" in Xcode's String Catalog editor.
 
-Last, it runs the tests that read the compiled translations with `NAMUSKIT_RELEASE_GATE=1`: each language resolves
-from the built bundle, and each word that holds a count resolves to its form for one and for several in English,
-Hindi, Tamil and Telugu. The everyday suite skips those tests where the build compiled no String Catalogs; under the
-gate they fail there instead. The gate builds with SwiftPM's default build system, which compiles String Catalogs, so
-don't pass it `--build-system native`.
+Then it runs the whole suite with `NAMUSKIT_RELEASE_GATE=1`, on the Mac and then on an iOS simulator. The tests that
+read the compiled translations, which the everyday suite skips where the build compiled no String Catalogs, run under
+the gate and fail there instead: NamusKitUI's words resolve from the built bundle in each language, and the count words
+its components' tests read take their forms for one and for several in English, Hindi, Tamil and Telugu. NamusKitUI's
+everyday tests check, in its catalogue itself, that every count word has both forms in each language. On iOS, text grows
+with Dynamic Type, so the tests at the largest text size run there, and so does the code only iOS builds. The gate
+builds with SwiftPM's default build system, which compiles String Catalogs, so don't pass it `--build-system native`.
+The iOS run needs Xcode and an iPhone simulator: `IOS_DESTINATION` names one, as xcodebuild's `-destination`
+(`platform=iOS Simulator,id=<udid>`), and by default the gate takes the first iPhone simulator on the newest iOS.
 
 The full accessibility audit (`performAccessibilityAudit` over the component gallery) needs an app host and a UI test
 bundle, which a Swift package can't declare, so it isn't part of the gate; the package's tests prove the same
 properties offscreen instead, as [docs/KITS.md](docs/KITS.md) says under "Accessibility, proven".
 
+Once the gate passes, build the documentation website from the same commit, as the next section says, and publish it
+with the release, so what the site documents is what's tagged.
+
 ## Build the documentation website
 
-The website, [noidme-git.github.io/NamusKit](https://noidme-git.github.io/NamusKit/), has the DocC documentation of
-every kit, a landing page listing the kits by layer, and a gallery of every public NamusKitUI component in each
-built-in theme, light and dark. Build it on a Mac with Xcode 27 or later and `python3`:
+The website, [noidme-git.github.io/NamusKit](https://noidme-git.github.io/NamusKit/), has the DocC documentation of the
+kits, a landing page listing them by layer and naming the commit it was built from, and a gallery of every public
+NamusKitUI component in each built-in theme, light and dark. Build it on a Mac with Xcode 27 or later and `python3`:
 
 ```sh
 Tools/docs/build-site.sh              # into build/site, which git ignores
@@ -58,17 +97,19 @@ It takes three steps, all with Xcode's own tools and no package plugin:
 2. The gallery: NamusKitUI's `WebsiteGalleryTests` draws every sample the kit's render tests draw, from the same list,
    into `gallery/` as PNG images with a manifest. The test writes only when `NAMUSKIT_GALLERY_OUTPUT` names a folder;
    in a plain `swift test` it checks the listing and skips the drawing.
-3. The pages: `Tools/docs/pages.py` writes `index.html` from `docs/KITS.md` and the README's first paragraph, and
-   `gallery/index.html` from the manifest. Both are plain HTML and CSS, with no scripts and nothing loaded from
-   elsewhere.
+3. The pages: `Tools/docs/pages.py` writes `index.html` from `docs/KITS.md`, the README's first paragraph and the
+   platforms `Package.swift` declares, naming the commit the site is built from, and `gallery/index.html` from the
+   gallery's manifest. Both are plain HTML and CSS, with no scripts and nothing loaded from elsewhere.
 
-`Tools/docs/build-site.sh --help` lists its options: `--derived-data` and `--scratch-path` for the build folders,
-taken from where you run it, `--hosting-base-path` for a site served from somewhere other than `/NamusKit/`, and
-`--no-gallery`. It refuses to empty a folder it didn't build. Before building it runs the site scripts' own tests
-(`python3 -I -m unittest discover -s Tools/docs -p 'test_*.py'`), and it stops if a kit's documentation is built but
-`docs/KITS.md` doesn't list it, or if `Tools/docs/guard.py` finds that the site names the machine it was built on (a
-path, its long names, or the checkout folder's name in a kit's identifier) or has an email address at a domain not
-kept for examples (`example.com`, `.example`, `.invalid`, `.test`). Clone into a folder of any name.
+`Tools/docs/build-site.sh --help` lists its options: `--derived-data` and `--scratch-path` for the build folders, taken
+from where you run it, `--hosting-base-path` for a site served from somewhere other than `/NamusKit/`, and
+`--no-gallery`. It refuses to empty a folder it didn't build. Before building it runs the tests of the site's scripts
+and of the publish guard (`python3 -I -m unittest discover -s Tools/docs -p 'test_*.py'`, and the same for
+`Tools/publish-guard`), and it stops if a kit's documentation is built but `docs/KITS.md` doesn't list it, if the
+README's list of kits and `docs/KITS.md` name different kits, or if the publish guard finds that the site names the
+machine it was built on (a path, in any file, text or binary, its long names, or the checkout folder's name in a kit's
+identifier) or has an email address at a domain not kept for examples (`example.com`, `.example`, `.invalid`,
+`.test`). Clone into a folder of any name.
 
 To look at the site before it's published, serve the folder under the path it's built for:
 
@@ -79,7 +120,7 @@ python3 -m http.server --directory /tmp/site-preview 8000   # then open http://l
 
 The gallery files each sample under the highest level among the components it shows, read from the folders under
 `Sources/NamusKitUI/`, so a new sample, or a component that moves level, needs nothing listed by hand. The built site
-isn't committed: maintainers publish it to GitHub Pages.
+isn't committed: maintainers publish it to GitHub Pages with each release.
 
 ## Cross-check NamusKitNostr with nostr-tools
 

@@ -6,7 +6,8 @@ Each kit is its own library product in one Swift package, so an app links only w
 API clients, identities and encryption, realtime connections, messaging, media, calls and more. An app becomes a thin
 composition of kits plus its own settings and brand.
 
-> **Status:** early. The first kits are being built now, and their APIs will change until 1.0.
+> **Status:** early. All the kits are on `main`, three of them as a draft (marked below), and their APIs will change
+> until 1.0.
 
 ## Requirements
 
@@ -26,16 +27,15 @@ Then add the kits you need to your target, for example `NamusKitUI` and `NamusKi
 ## Documentation
 
 - **Website:** [noidme-git.github.io/NamusKit](https://noidme-git.github.io/NamusKit/), with the DocC documentation
-  of every kit and a [component gallery](https://noidme-git.github.io/NamusKit/gallery/) showing every NamusKitUI
-  component in each built-in theme, light and dark.
+  of the kits and a [component gallery](https://noidme-git.github.io/NamusKit/gallery/) showing every NamusKitUI
+  component in each built-in theme, light and dark, as built from the commit its landing page names.
 - **Build it yourself:** [CONTRIBUTING.md](CONTRIBUTING.md#build-the-documentation-website).
 
 ## The kits
 
-The first wave: NamusKitCore, NamusKitWire, NamusKitIdentity, NamusKitAPI, NamusKitAI and NamusKitUI.
 The full map of the kits, their layers and the rules they follow are in [docs/KITS.md](docs/KITS.md).
 
-Kits ready on `main`:
+Kits ready on `main`, except the three marked as a draft, which are on hold and may change in any way:
 
 - **NamusKitCore** (Base): a log with private-by-default messages, log sinks and JSON Lines export, an identifier
   redactor, secret stores (keychain and in-memory), key-value stores (`UserDefaults` and in-memory), file stores
@@ -51,8 +51,8 @@ Kits ready on `main`:
   each direction, and seal with ChaCha20-Poly1305. Public values have raw, base64url text and `Codable` forms, and an
   identity store keeps identities in a Core secret store, rotates them without losing the old keys and joins Core's
   data wipe.
-- **NamusKitLanguage** (Identity): a small, strict JSON format for an app's screens, with no SwiftUI of its own: an
-  app manifest, screens, fragments, themes, data, settings and words in a String Catalog, checked against the
+- **NamusKitLanguage** (Identity, draft): a small, strict JSON format for an app's screens, with no SwiftUI of its own:
+  an app manifest, screens, fragments, themes, data, settings and words in a String Catalog, checked against the
   vocabulary the kits and the app register (components, capabilities, data providers, native screens and types) and
   loaded only from the app's own bundle under a lockfile of SHA-256 digests, so nothing from the network can add a
   screen, a formula or an action; a release build checks as release whatever the app asks. Typed formulas that can't
@@ -139,13 +139,19 @@ Kits ready on `main`:
   for voice notes; a compact binary descriptor of each item for the receiver; and large files moved in chunks whose
   SHA-256 is checked, in any order, resuming after a restart. Long work reports progress and can be cancelled
   without leaving a partial file.
-- **NamusKitCalls** (Domain): calls without their media or signalling, which stay the app's: a call center that moves
-  each call through its states (ringing, connecting, connected, reconnecting, on hold, ended with a reason), ends rings
-  and connections that run out of time on an injected clock, and holds, ends or turns away a second call by the app's
-  call waiting rule; the system's call screen through CallKit, or the app's own screens where there's none; a media
-  engine seam the app implements, started and stopped in order with the system's audio session; a history of every
-  call that ends, kept from launch in a file the app's data wipe removes; and VoIP pushes through PushKit, each
-  reported as a call at once, with the push token handed to the Notifications kit's push registration.
+- **NamusKitCalls** (Domain): calls without their media or signalling, which stay outside the kit: a call center that
+  moves each call through its states (ringing, connecting, connected, reconnecting, on hold, ended with a reason), ends
+  rings and connections that run out of time on an injected clock, and holds, ends or turns away a second call by the
+  app's call waiting rule; the system's call screen through CallKit, or the app's own screens where there's none; a
+  media engine seam, filled by NamusKitCallsRTC or by the app, started and stopped in order with the system's audio
+  session; a history of every call that ends, kept from launch in a file the app's data wipe removes; and VoIP pushes
+  through PushKit, each reported as a call at once, with the push token handed to the Notifications kit's push
+  registration.
+- **NamusKitCallsRTC** (Domain): the Calls kit's media engine over the RTC kit's peer sessions, so neither of those
+  kits knows the other and an app that only wants the WebRTC helpers never links the calling glue: one peer session
+  for each call, made as it rings or starts, that makes its offer or answer and carries its mute, hold, video and
+  audio, with what the sessions signal handed to the app's signalling in the order the other side must take it; and a
+  reporter that tells the call center when each call's media connects and drops. The log carries calls only redacted.
 - **NamusKitMessaging** (Domain): conversations and their messages: one conversation per person (keyed by their
   fingerprint) or per group, whatever transport carried them; an SQLite history on the device with pages by date,
   unread counts, retention and streams of changes; edits, deletions and reactions; a messenger that seals each
@@ -252,8 +258,8 @@ Kits ready on `main`:
   refuses it with the reason, and hands it to the module that owns it; a root view installs NamusKitUI's theme and the
   log and shows start-up progress and failures. The log carries module and route names, durations and reasons, never
   a link's text or a parameter's value.
-- **NamusKitRenderer** (Scaffold): runs an app the Language kit has validated, drawing every node with SwiftUI and
-  NamusKitUI's components and themes, and never parsing or checking a definition again. It keeps the app's state,
+- **NamusKitRenderer** (Scaffold, draft): runs an app the Language kit has validated, drawing every node with SwiftUI
+  and NamusKitUI's components and themes, and never parsing or checking a definition again. It keeps the app's state,
   holding every write to its declaration (values the app declares kept are saved together at most once per delay and
   within a size limit, to a Core key-value store the app gives, and a data wipe starts the app over); asks the app's
   data loader for each screen's sources, draws the slot for each phase, checks every value the loader reports at the
@@ -270,9 +276,9 @@ Kits ready on `main`:
   they really reach. An app host view runs it and pauses it while the scene is in the background, or a NamusKitApp
   module loads it as the app starts. The log carries identifiers, counts, kinds and node paths, never a value, a word
   or an argument.
-- **NamusKitRendererTesting** (Scaffold, for test targets and tools only): an outline of what the renderer draws for
-  a screen, as text: each node in order with its properties, modifiers and accessibility, the rows a list draws, a data
-  source's phase and any fallback, so a golden pins what a definition means on screen without depending on pixels.
+- **NamusKitRendererTesting** (Scaffold, draft, for test targets and tools only): an outline of what the renderer draws
+  for a screen, as text: each node in order with its properties, modifiers and accessibility, the rows a list draws, a
+  data source's phase and any fallback, so a golden pins what a definition means on screen without depending on pixels.
   Its tests count the work the example apps take (the nodes and rows drawn, each formula's steps, the definitions'
   nesting and lengths, the longest run) and hold it to a committed table that changes only when a run sets
   `NAMUSKIT_UPDATE_BASELINE=1`; each limit the table measures cites its numbers.
@@ -287,9 +293,11 @@ Kits ready on `main`:
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md): how to build and test, and how NamusKitNostr is checked against another
-Nostr implementation.
+See [CONTRIBUTING.md](CONTRIBUTING.md): how to build and test, the publish guard every push goes through, the
+release gate, and how NamusKitNostr is checked against another Nostr implementation. To report a vulnerability, follow
+[SECURITY.md](SECURITY.md) instead of opening an issue.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The data others published that the repository holds for its tests and tools, and the
+packages NamusKit fetches, are listed with their notices in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

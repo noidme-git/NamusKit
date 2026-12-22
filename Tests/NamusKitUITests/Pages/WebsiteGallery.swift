@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 import ImageIO
 import SwiftUI
@@ -328,4 +327,3 @@ private struct Tile: View {
             .surface(.background)
     }
 }
-#endif

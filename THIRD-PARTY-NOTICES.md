@@ -1,0 +1,104 @@
+# Third-party notices
+
+NamusKit's own code is under the MIT licence in [LICENSE](LICENSE). The repository also holds data that others
+published, which tests and tools read and no kit ships. Each is listed here with the notice its licence asks for, and
+the file that holds it points here. After them come the packages NamusKit fetches to build or check itself.
+
+## Data held in the repository
+
+### NIP-44 version 2 test vectors
+
+[`Tests/NamusKitNostrTests/Molecules/NIP44Vectors.swift`](Tests/NamusKitNostrTests/Molecules/NIP44Vectors.swift) holds
+the vectors of `nip44.vectors.json`, from [github.com/paulmillr/nip44](https://github.com/paulmillr/nip44), the file
+whose SHA-256 the NIP-44 specification publishes for implementations to test against. Neither that repository nor the
+specification's states a licence for the file.
+
+### Two events from go-nostr's tests
+
+[`Tests/NamusKitNostrTests/Molecules/PublishedEventTests.swift`](Tests/NamusKitNostrTests/Molecules/PublishedEventTests.swift)
+holds two published events as go-nostr's `event_test.go` reads them
+([github.com/nbd-wtf/go-nostr](https://github.com/nbd-wtf/go-nostr)), under the MIT licence:
+
+```text
+MIT License
+
+Copyright (c) 2022 nbd
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### The Unicode Character Database
+
+[`Tools/namus/Sources/NamusSyntax/Atoms/UnicodeTables.swift`](Tools/namus/Sources/NamusSyntax/Atoms/UnicodeTables.swift),
+which only the language's own tools build, holds the data Normalization Form C needs, written by
+`Tools/namus/Scripts/unicode-tables.py` from the Unicode Character Database 16.0.0, under the Unicode License v3:
+
+```text
+UNICODE LICENSE V3
+
+COPYRIGHT AND PERMISSION NOTICE
+
+Copyright © 1991-2026 Unicode, Inc.
+
+NOTICE TO USER: Carefully read the following legal agreement. BY
+DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
+SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
+TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
+DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of data files and any associated documentation (the "Data Files") or
+software and any associated documentation (the "Software") to deal in the
+Data Files or Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, and/or sell
+copies of the Data Files or Software, and to permit persons to whom the
+Data Files or Software are furnished to do so, provided that either (a)
+this copyright and permission notice appear with all copies of the Data
+Files or Software, or (b) this copyright and permission notice appear in
+associated Documentation.
+
+THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
+THIRD PARTY RIGHTS.
+
+IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
+BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
+OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
+FILES OR SOFTWARE.
+
+Except as contained in this notice, the name of a copyright holder shall
+not be used in advertising or otherwise to promote the sale, use or other
+dealings in these Data Files or Software without prior written
+authorization of the copyright holder.
+```
+
+## Packages fetched to build or check NamusKit
+
+They aren't held in the repository, and each comes with its own notices.
+
+- [swift-secp256k1](https://github.com/21-DOT-DEV/swift-secp256k1), under the MIT licence, which NamusKitNostr links
+  for BIP-340 Schnorr signatures and ECDH. It includes Bitcoin Core's libsecp256k1, also under the MIT licence, and
+  parts of Apple's swift-crypto, under the Apache License 2.0 with its NOTICE file. An app that links NamusKitNostr
+  ships all three, so it carries their notices, which come with the package's source.
+- [nostr-tools](https://github.com/nbd-wtf/nostr-tools), released into the public domain under the Unlicense, which
+  only the conformance check in `Tools/nostr-conformance` installs, with the packages its README lists.
+  `Tests/NamusKitNostrTests/Molecules/NIP44ExtendedLengthVectors.swift` holds payloads it sealed.

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Writes the website's own pages around the DocC documentation: the landing page and the component gallery's page.
 
-Run by build-site.sh, with python3 -I. It reads the kit map (docs/KITS.md), the README's first paragraph, the folders
-the DocC documentation was written to, and the gallery's manifest (gallery/gallery.json, written by NamusKitUI's
+Run by build-site.sh, with python3 -I. It reads the kit map (docs/KITS.md), the README's first paragraph and its list
+of kits, the package's manifest as `swift package dump-package` writes it (for the platforms), the folders the DocC
+documentation was written to, and the gallery's manifest (gallery/gallery.json, written by NamusKitUI's
 WebsiteGalleryTests). It writes plain HTML and CSS: no scripts, no trackers, no fonts or files from anywhere else.
 """
 
@@ -15,6 +16,16 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+
+# How each Apple platform's name is written, from the name a package manifest gives it.
+PLATFORM_NAMES = {
+    "ios": "iOS",
+    "macos": "macOS",
+    "maccatalyst": "Mac Catalyst",
+    "tvos": "tvOS",
+    "watchos": "watchOS",
+    "visionos": "visionOS",
+}
 
 
 def inline(markdown: str) -> str:
@@ -63,6 +74,26 @@ def unlisted(built: set[str], products: list[str]) -> list[str]:
     return sorted(built - listed)
 
 
+def platforms(manifest: dict) -> str:
+    """The platforms the package's manifest declares, each at its oldest version: "iOS 26 and macOS 26"."""
+    named = [
+        f'{PLATFORM_NAMES.get(platform["platformName"], platform["platformName"])} '
+        f'{re.sub(r"(?:[.]0)+$", "", platform["version"])}'
+        for platform in manifest.get("platforms") or []
+    ]
+    if not named:
+        sys.exit("pages.py: Package.swift names no platform, so the landing page can't say which systems kits need")
+    return named[0] if len(named) == 1 else f'{", ".join(named[:-1])} and {named[-1]}'
+
+
+def readme_kits(readme: str) -> list[str]:
+    """The kits the README's "## The kits" section lists: each item that starts with a name in bold."""
+    section = readme.split("\n## The kits\n", 1)
+    if len(section) < 2:
+        sys.exit("pages.py: README.md has no '## The kits' section")
+    return re.findall(r"^- \*\*([^*]+)\*\*", section[1].split("\n## ", 1)[0], re.M)
+
+
 def page(title: str, description: str, stylesheet: str, body: str) -> str:
     """A whole HTML page."""
     return f"""<!doctype html>
@@ -83,8 +114,9 @@ def page(title: str, description: str, stylesheet: str, body: str) -> str:
 """
 
 
-def landing(root: Path, site: Path, repo: str) -> None:
-    """Writes index.html: every kit by layer with its purpose, linked to its documentation where it's built."""
+def landing(root: Path, site: Path, repo: str, commit: str, manifest: dict) -> None:
+    """Writes index.html: every kit by layer with its purpose, linked to its documentation where it's built, the
+    platforms `manifest` declares, and the commit the site documents."""
     kits_md = (root / "docs/KITS.md").read_text(encoding="utf-8")
     readme = (root / "README.md").read_text(encoding="utf-8")
     lede = next(
@@ -98,6 +130,13 @@ def landing(root: Path, site: Path, repo: str) -> None:
         sys.exit(
             "pages.py: documentation was built for kits docs/KITS.md doesn't list, so the landing page wouldn't "
             f"link them: {', '.join(missing)}"
+        )
+    products, listed = {row[1] for row in kits}, set(readme_kits(readme))
+    if products != listed:
+        sys.exit(
+            "pages.py: README.md's list of kits and docs/KITS.md's map differ, so a reader of one never hears of a kit: "
+            f"README.md leaves out {', '.join(sorted(products - listed)) or 'none'}; "
+            f"docs/KITS.md leaves out {', '.join(sorted(listed - products)) or 'none'}"
         )
     sections = []
     built = 0
@@ -134,11 +173,13 @@ def landing(root: Path, site: Path, repo: str) -> None:
 <nav aria-label="Site">{" ".join(link for link in links if link)}</nav>
 </header>
 <main>
-<p>Each kit is its own library product in one Swift package, for iOS 26 and macOS 26 or later. A kit imports only
-kits in its own layer or below. Built so far: {built} of the {len(kits)} kits; the others show as coming.</p>
+<p>Each kit is its own library product in one Swift package, for {html.escape(platforms(manifest))} or later.
+A kit imports only kits in its own layer or below. Built so far: {built} of the {len(kits)} kits; the others show
+as coming.</p>
 {"".join(sections)}
 </main>
-<footer><p>MIT licence. Built from <a href="{html.escape(repo)}">the repository</a> with DocC.</p></footer>"""
+<footer><p>MIT licence. Built from <a href="{html.escape(repo)}">the repository</a> at
+<a href="{html.escape(repo)}/tree/{html.escape(commit)}">{html.escape(commit)}</a> with DocC.</p></footer>"""
     (site / "index.html").write_text(
         page("NamusKit", lede, "site.css", body), encoding="utf-8"
     )
@@ -253,11 +294,16 @@ def main() -> None:
     parser.add_argument("--root", type=Path, required=True, help="the package's root folder")
     parser.add_argument("--site", type=Path, required=True, help="the website's folder")
     parser.add_argument("--repo", required=True, help="the repository's web address")
+    parser.add_argument("--commit", required=True, help="the commit the site is built from")
+    parser.add_argument(
+        "--manifest", type=Path, required=True, help="the package's manifest, as `swift package dump-package` writes it"
+    )
     arguments = parser.parse_args()
+    manifest = json.loads(arguments.manifest.read_text(encoding="utf-8"))
     shutil.copyfile(HERE / "site.css", arguments.site / "site.css")
     if (arguments.site / "gallery" / "gallery.json").is_file():
         gallery(arguments.site, arguments.repo)
-    landing(arguments.root, arguments.site, arguments.repo)
+    landing(arguments.root, arguments.site, arguments.repo, arguments.commit, manifest)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 @testable import NamusKitUI
 
@@ -122,4 +121,3 @@ extension WebsiteGallery {
         }
     }
 }
-#endif
