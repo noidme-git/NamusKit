@@ -51,6 +51,16 @@ struct PageEvents {
     func segmentChosen(index: Int) {
         log.info("segmentChosen index=\(index)")
     }
+
+    /// A person cleared their history of the products they viewed, `count` of them; never which.
+    func historyCleared(count: Int) {
+        log.info("historyCleared count=\(count)")
+    }
+
+    /// A person turned their history on or off, as `isOn` says: a setting changed.
+    func historyToggled(isOn: Bool) {
+        log.notice("historyToggled on=\(isOn)")
+    }
 }
 
 /// Writes a page's events to the log from the environment: as the page appears, as the shell switches its state or

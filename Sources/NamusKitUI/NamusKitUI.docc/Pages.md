@@ -17,7 +17,7 @@ The pages' folder holds the shell and the pages, the pages by the template they 
 | Folder | What's in it |
 |---|---|
 | `Pages/Shell` | The shell a page opens in, the gallery of every page, and the log console |
-| `Pages/Lists` | Pages that fill a list, grid or search template: products, the cart, requests, notifications, chats, calls, search, a product's reviews, matches |
+| `Pages/Lists` | Pages that fill a list, grid or search template: products, the cart, requests, notifications, chats, calls, search, a product's reviews, matches, the products viewed |
 | `Pages/Details` | Pages that fill the detail or info template: a product's page, a profile, a chat's info, an order |
 | `Pages/Flows` | Pages that fill a step flow, outcome, sign-in or onboarding: checkout, an order's outcome, signing in, the first run, deleting the account |
 | `Pages/Media` | Pages that fill the discovery or media-send template, or are the media viewer: a deck of profiles, sending picked photos and videos, and a conversation's photos and videos full screen |
@@ -105,6 +105,8 @@ goes through checkout to the order's outcome. They hold to an honest shop:
 - An order's page follows it to the door: each stage, a delivery that failed and when it's tried again, and what
   it cost, every fee a line. It can be cancelled until it ships and returned for a week after delivery, the last day
   said; each asks first and says where the money goes.
+- The history lists the products viewed, newest first, each once. Each can be removed from its card's menu, Clear
+  All asks first, and turning history off keeps nothing new; nothing written says which products were viewed.
 - A product's reviews open from its page, the most helpful first: each star level shows its share of the ratings and
   each topic how many reviews mention it, a star level chosen stays in the filters bar to remove on its own, filters
   that match nothing say so with a way back, and a review can be reported, giving a reason. Wherever the page asks

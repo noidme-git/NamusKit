@@ -39,6 +39,7 @@ extension LogCoverageTests {
         case .chatMedia: .writes(.mediaViewer)
         case .mediaSend: .writes(.mediaSendTemplate)
         case .placePicker: .writes(.placePickerTemplate)
+        case .history: .writes(.gridTemplate)
         }
     }
 
