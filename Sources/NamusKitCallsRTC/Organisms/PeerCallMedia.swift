@@ -24,6 +24,11 @@ import NamusKitRTC
 /// try await media.receive(offer, for: callID)
 /// ```
 ///
+/// A caller's call whose connection drops recovers by itself: a new offer comes out of ``signals()``, and another after
+/// the recovery policy's wait, until the call is connected again or ends. A callee's waits for the caller's offer;
+/// when the callee's app sees a drop the caller's doesn't, it asks the caller over its signalling, and the caller's app
+/// calls ``recover(_:)``.
+///
 /// It reads each session's signals and events itself: read ``signals()`` and ``events()`` instead. It logs under
 /// "calls-rtc.media", with call identifiers redacted; each call's session writes under "rtc.session".
 public actor PeerCallMedia: CallMediaEngine {
@@ -78,6 +83,8 @@ public actor PeerCallMedia: CallMediaEngine {
     var videoCalls: Set<UUID> = []
     var startedCalls: Set<UUID> = []
     var forwarding: [UUID: [Task<Void, Never>]] = [:]
+    /// The recovery of each caller's call whose connection dropped, until it's back or the call ends; read by tests.
+    var recoveries: [UUID: Task<Void, Never>] = [:]
     /// The stream the app's signalling loop reads, and its number.
     var signalReader: (id: UInt64, continuation: AsyncStream<Signal>.Continuation)?
     /// Signals that came while no loop read them, oldest first, for the next.
@@ -124,6 +131,9 @@ public actor PeerCallMedia: CallMediaEngine {
 
     deinit {
         for task in forwarding.values.joined() {
+            task.cancel()
+        }
+        for task in recoveries.values {
             task.cancel()
         }
         signalReader?.continuation.finish()
@@ -206,8 +216,8 @@ public actor PeerCallMedia: CallMediaEngine {
         try await live(callID).receive(candidate)
     }
 
-    /// Gets a call's lost connection going again; the offer that takes, if any, comes out of ``signals()``
-    /// (`PeerSession.recover()`).
+    /// Gets a call's lost connection going again now, as when the other side asks for it; the offer that takes, if
+    /// any, comes out of ``signals()`` (`PeerSession.recover()`). A caller's call recovers by itself as it drops.
     ///
     /// - Throws: `RTCError.sessionNotFound` when the call has no session. The session's errors.
     public func recover(_ callID: UUID) async throws(RTCError) {
@@ -304,6 +314,7 @@ public actor PeerCallMedia: CallMediaEngine {
         }
         videoCalls.remove(call.id)
         startedCalls.remove(call.id)
+        recoveries.removeValue(forKey: call.id)?.cancel()
         log.info("Stopping the media of call \(redacted: call.id)")
         await session.close()
         for task in forwarding.removeValue(forKey: call.id) ?? [] {

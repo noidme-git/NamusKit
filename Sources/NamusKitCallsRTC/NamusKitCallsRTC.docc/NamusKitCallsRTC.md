@@ -9,7 +9,7 @@ other: this kit connects them, so an app that only wants the WebRTC helpers neve
 
 - ``PeerCallMedia`` is the center's `CallMediaEngine`: one `PeerSession` a call, made as the center prepares a call
   that rings here or starts one, and closed as the center stops it, answered or not; with its offer or answer, mute,
-  hold, video and audio. What the sessions signal comes out of
+  hold, video, audio, and recovery when a caller's connection drops. What the sessions signal comes out of
   ``PeerCallMedia/signals()``, each call's in the order the other side must take it, and what happens to their
   connections and data channels out of ``PeerCallMedia/events()``.
 - ``CallConnectionReporter`` tells the `CallCenter` when each call's media connects and drops.
@@ -52,6 +52,10 @@ media ready before it returns, so the offer can go to it then. The center answer
 _ = try await center.reportIncomingCall(IncomingCall(id: callID, handle: handle))
 try await media.receive(offer, for: callID)
 ```
+
+A caller's call recovers by itself when its connection drops. A callee's waits for the caller's new offer: if only the
+callee sees the drop, its app asks the caller over the signalling, and the caller's app calls
+``PeerCallMedia/recover(_:)``.
 
 ## Topics
 

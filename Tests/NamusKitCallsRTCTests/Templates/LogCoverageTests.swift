@@ -126,6 +126,27 @@ struct LogCoverageTests {
         expectNothingPersonal()
     }
 
+    @Test("A dropped call's recovery logs under calls-rtc.media")
+    func recoveryLogs() async throws {
+        let clock = ManualClock()
+        let media = PeerCallMedia(engine: engine, policy: ICEPolicy(bundlesCandidates: false), clock: clock, log: log)
+        let outgoing = Call(id: UUID(), direction: .outgoing, handle: CallHandle("zebra-handle"))
+        try await media.start(outgoing)
+        let connection = try #require(engine.connections.first)
+        connection.emit(.connectionStateChanged(.connected))
+        connection.emit(.connectionStateChanged(.disconnected))
+        try #require(await eventually { connection.offers == [false, true] })
+        connection.emit(.connectionStateChanged(.connected))
+        try #require(await eventually { await media.recoveries.isEmpty })
+        await media.stop(outgoing)
+
+        let token = redactor.redact(outgoing.id)
+        expectEntry(.info, "calls-rtc.media", "Call \(token) lost its connection: it recovers")
+        expectEntry(.debug, "calls-rtc.media", "Call \(token) is back: it stops recovering")
+        expectEntry(.warning, "rtc.session", "recovers, attempt 1: restart ICE")
+        expectNothingPersonal()
+    }
+
     @Test("Each logging type sets its category, and every source is listed")
     func everySourceIsAccountedFor() throws {
         for (path, category) in Self.categories {

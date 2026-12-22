@@ -3,7 +3,7 @@ import NamusKitCalls
 import NamusKitCore
 import NamusKitRTC
 
-// A call media's sessions: made and followed, with what they signal and report handed to the readers.
+// A call media's sessions: made, followed and recovered, with what they signal and report handed to the readers.
 extension PeerCallMedia {
     // MARK: Sessions
 
@@ -67,6 +67,7 @@ extension PeerCallMedia {
         case .connectionStateChanged(let state):
             // A stopped call's close is published as it stops.
             guard state != .closed || sessions[callID] != nil else { return }
+            follow(state, of: callID)
             publish(.connectionStateChanged(state, callID: callID))
         case .pairSelected(let pair):
             publish(.pairSelected(pair, callID: callID))
@@ -74,6 +75,48 @@ extension PeerCallMedia {
             publish(.dataChannelChanged(label: label, isOpen: isOpen, callID: callID))
         case .dataReceived(let data, let label):
             publish(.dataReceived(data, label: label, callID: callID))
+        }
+    }
+
+    // MARK: Recovery
+
+    /// Recovers a started caller's call whose connection dropped, until it's back or the call ends; a callee's waits
+    /// for the caller's offer.
+    func follow(_ state: ConnectionState, of callID: UUID) {
+        switch state {
+        case .disconnected, .failed:
+            guard recoveries[callID] == nil, let session = sessions[callID], session.role == .caller,
+                  startedCalls.contains(callID) else { return }
+            log.info("Call \(redacted: callID) lost its connection: it recovers")
+            recoveries[callID] = Task { [weak self] in
+                await self?.recoverUntilCancelled(session)
+            }
+        case .connected:
+            guard let recovering = recoveries.removeValue(forKey: callID) else { return }
+            recovering.cancel()
+            log.debug("Call \(redacted: callID) is back: it stops recovering")
+        case .new, .connecting, .closed:
+            // A call whose media stopped stopped its recovery too.
+            break
+        }
+    }
+
+    /// Recovers `session`, then again after the recovery policy's wait each time, until the task is cancelled as the
+    /// connection comes back or the call ends.
+    func recoverUntilCancelled(_ session: PeerSession) async {
+        var attempt = 0
+        while !Task.isCancelled {
+            attempt += 1
+            do {
+                try await session.recover()
+            } catch {
+                log.warning("Call \(redacted: session.id) couldn't recover: \(error)")
+            }
+            do {
+                try await stopwatch.sleep(for: recovery.retryDelay(afterAttempt: attempt))
+            } catch {
+                return
+            }
         }
     }
 
