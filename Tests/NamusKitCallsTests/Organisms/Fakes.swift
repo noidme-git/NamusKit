@@ -274,6 +274,13 @@ final class Harness {
         return try #require(center.call(call.id))
     }
 
+    /// Moves the clock by `duration`, then waits until what the center asked of the system and the media is done: the
+    /// settle window a check that nothing happened waits out.
+    func advance(by duration: Duration) async {
+        clock.advance(by: duration)
+        await center.waitUntilIdle()
+    }
+
     /// Moves the clock by `duration`, then waits for the first update to the call `id` that ends it.
     func advance(by duration: Duration, untilEnded id: UUID) async -> Call? {
         let updates = center.updates()
