@@ -5,8 +5,9 @@ import Testing
 @testable import NamusKitPurchases
 
 // The lines the real-world edge cases write: a reversed refund, an outdated report, a plan change that waits for the
-// renewal, an offer turned down, a second tap, a device clock that disagrees, a subscription's state changing, and
-// storefront changes, never with a product, purchase, offer, signature or country in the clear.
+// renewal, an offer turned down, a second tap, a device clock that disagrees, a subscription's state changing, a stop
+// while a purchase waits its turn, and storefront changes, never with a product, purchase, offer, signature or country
+// in the clear.
 
 extension LogCoverageTests {
 
@@ -43,6 +44,27 @@ extension LogCoverageTests {
         #expect(await eventually { sink.entries.contains { $0.message == skipped } })
 
         expectEntry(.debug, "purchases", skipped)
+        expectNothingPersonal()
+    }
+
+    @Test func aPurchaseLeftWaitingItsTurnByAStopIsLogged() async {
+        let gate = Gate()
+        let marketplace = makeMarketplace()
+        let first = purchase(0)
+        let center = makeCenter(marketplace) { [gate] _ in await gate.pass() }
+        await center.start()
+        await marketplace.send(.verified(first))
+        #expect(await eventually { await gate.waiterCount == 1 })
+        let waiting = purchase(1, of: Self.monthly, expiresAt: Sample.start + 30 * 86_400)
+        await marketplace.send(.verified(waiting))
+        #expect(await eventually { await center.entitlements.contains(Self.monthly.id) })
+
+        await center.stop()
+        await gate.open()
+        let left = "Stopped before handling purchase \(token(waiting.id)): it stays unfinished"
+        #expect(await eventually { sink.entries.contains { $0.message == left } })
+
+        expectEntry(.notice, "purchases", left)
         expectNothingPersonal()
     }
 
