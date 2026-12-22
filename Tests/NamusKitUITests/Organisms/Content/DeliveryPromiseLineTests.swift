@@ -65,12 +65,6 @@ struct DeliveryPromiseLineTests {
         return ViewAccessibility.Words.formatted(arrival, format: style.spoken).english ?? ""
     }
 
-    /// The time left to `cutoff` at `moment`, as a countdown reads it.
-    static func spokenTimeLeft(at moment: Date = Self.now) -> String {
-        let value = CountdownSpeech.value(now: moment, end: cutoff)
-        return CountdownSpeech.spoken(value, endedText: Text(verbatim: "")).english ?? ""
-    }
-
     /// The fee as VoiceOver reads a price.
     static var spokenFee: String {
         PriceFormat.amountAccessibility(fee).englishLabel ?? ""
@@ -105,15 +99,31 @@ struct DeliveryPromiseLineTests {
         let reading = Self.reading()
         let expected = [
             "Standard delivery", Self.spokenArrival(Self.arrival(inDays: 2)),
-            "Order in the next", Self.spokenTimeLeft(),
+            "Order in the next", "3 hours, 20 minutes",
             "Express delivery", Self.spokenArrival(Self.arrival(inDays: 1)), Self.spokenFee
         ]
         #expect(reading.spokenGivenLabel == expected.joined(separator: ", "))
         #expect(reading.element == .ignoringParts)
-        #expect(Self.spokenTimeLeft() == "3 hours, 20 minutes")
         // The time left reads on focus and never ticks aloud.
         #expect(!reading.traits.contains(.updatesFrequently))
         #expect(reading.value == nil)
+    }
+
+    /// The cut-off counted down to the second, on the clock, in a line people read once and VoiceOver reads each
+    /// minute, which heard the minutes rounded down.
+    @Test("The cut-off counts down in hours and minutes, as a countdown in minutes does, its minutes rounded up")
+    func cutoffInMinutes() {
+        let moment = Self.now.addingTimeInterval(30)
+        let spoken = Self.reading(at: moment).spokenGivenLabel ?? ""
+        #expect(spoken.contains("Order in the next, 3 hours, 20 minutes"), "\(spoken)")
+        let countdown = CountdownSpeech.accessibility(
+            .minutes,
+            now: moment,
+            end: Self.cutoff,
+            endedText: Text(verbatim: ""),
+            calendar: TimestampFormat.zoned(Self.calendar, in: Self.utc)
+        )
+        #expect(AppliedAccessibilityReading.values(in: Self.face(at: moment)).contains(countdown))
     }
 
     @Test("The compact style leaves the cut-off out, so a grid of cards stays still")
