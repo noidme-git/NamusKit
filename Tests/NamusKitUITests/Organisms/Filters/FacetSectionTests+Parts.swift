@@ -68,35 +68,18 @@ extension FacetSectionTests {
         }
     }
 
-    /// VoiceOver read the form shown over the track, "₹1,000", where every price elsewhere reads "1,000 Indian rupees".
-    @Test(
-        "VoiceOver reads a range's values in words: money with its currency's name, lengths with their units",
-        arguments: [
-            (FilterFacet.RangeFormat.number, 2_000.0, "en_US", "2,000"),
-            (.currency(code: "INR"), 1_000, "en_IN", "1,000 Indian rupees"),
-            (.currency(code: "INR"), 499.5, "en_IN", "499.50 Indian rupees"),
-            (.currency(code: "USD"), 5, "en_US", "5 US dollars"),
-            (.percent, 0.1, "en_US", "10%"),
-            (.length(.centimeters, usage: .asProvided), 170, "en_US", "170 centimeters")
-        ]
-    )
-    func spokenValues(format: FilterFacet.RangeFormat, value: Double, locale: String, spoken: String) {
-        #expect(FacetValueStyle(format, reading: .spoken).locale(Locale(identifier: locale)).format(value) == spoken)
-    }
-
     @Test("A range facet's thumbs read their values as every price is read, over a track that shows them as written")
     func spokenThumbs() {
         var chosen = FilterSelection()
         chosen.set(.range(1_000...2_000), for: Self.price)
         let applied = AppliedAccessibilityReading.values(in: FacetSection(Self.price, selection: .constant(chosen)))
-        func thumb(_ thumb: RangeSliderThumb, at value: Double, reading: FacetValueStyle.Reading) -> ViewAccessibility {
-            let format = FacetValueStyle(.currency(code: "INR"), reading: reading)
-            let title = Text(verbatim: "Price")
-            return RangeSliderLook.thumbAccessibility(thumb, title: title, value: value, format: format)
+        let shown = NumberFormat.Style(.currency(code: "INR"))
+        func thumb(_ thumb: RangeSliderThumb, at value: Double, format: NumberFormat.Style) -> ViewAccessibility {
+            RangeSliderLook.thumbAccessibility(thumb, title: Text(verbatim: "Price"), value: value, format: format)
         }
-        #expect(applied.contains(thumb(.lower, at: 1_000, reading: .spoken)))
-        #expect(applied.contains(thumb(.upper, at: 2_000, reading: .spoken)))
-        #expect(!applied.contains(thumb(.lower, at: 1_000, reading: .shown)), "never the form shown over the track")
+        #expect(applied.contains(thumb(.lower, at: 1_000, format: shown.spoken)))
+        #expect(applied.contains(thumb(.upper, at: 2_000, format: shown.spoken)))
+        #expect(!applied.contains(thumb(.lower, at: 1_000, format: shown)), "never the form shown over the track")
     }
 
     /// A drag wrote `changed` for each step its finger crossed, as the choice changed under it.

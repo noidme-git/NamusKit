@@ -143,10 +143,11 @@ they change.
 - ``ShipmentStage``
 - ``Fact``
 
-### Filters
+### Filters and numbers
 
 - ``FilterFacet``
 - ``FilterSelection``
+- ``NumberFormat``
 
 ### Products
 
