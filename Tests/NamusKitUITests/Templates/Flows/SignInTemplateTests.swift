@@ -79,6 +79,20 @@ struct SignInTemplateTests {
         ])
     }
 
+    /// A submit that awaits a URL session throws `URLError(.cancelled)` as the sign-in goes mid-submit: counted as a
+    /// failure, it was written at error and marked the screen failed, with the warning haptic, on its way out.
+    @Test("A submit cancelled with the screen's task, however the app reports it, ends cancelled and writes nothing")
+    func cancelledByURLSession() async {
+        let log = ComponentLog()
+        let events = SignInTemplateEvents(log: log.log)
+        let submit = Task { @MainActor in
+            await SignInTemplateLook.run(.code, events: events) { _ in throw URLError(.cancelled) }
+        }
+        submit.cancel()
+        #expect(await submit.value == .cancelled)
+        #expect(log.written.isEmpty)
+    }
+
     @Test("An ending counts only on the step it came from; a refusal or a failure there moves VoiceOver to the field")
     func settlements() {
         // But for a refused code: a code field says so itself, which a move would cut short.

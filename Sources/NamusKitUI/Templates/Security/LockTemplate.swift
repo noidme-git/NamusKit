@@ -299,7 +299,7 @@ enum LockTemplateLook {
 
     /// Runs the app's `unlock` with `method` and writes how it ended to `events`: an unlock with its method, a failure
     /// with the error's type and case. A refusal writes nothing here, since ``Refusals`` counts and writes it, and a
-    /// cancelled one writes nothing.
+    /// cancelled one writes nothing, however the app reports it (``AwaitedWork/wasCancelled(_:)``).
     @MainActor
     static func run(
         _ method: UnlockMethod,
@@ -310,9 +310,8 @@ enum LockTemplateLook {
             guard try await unlock(method) else { return .refused }
             events.unlocked(method)
             return .unlocked
-        } catch is CancellationError {
-            return .cancelled
         } catch {
+            guard !AwaitedWork.wasCancelled(error) else { return .cancelled }
             events.unlockFailed(method, error)
             return .failed
         }
