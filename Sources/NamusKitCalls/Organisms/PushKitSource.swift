@@ -98,7 +98,7 @@ extension PushKitSource: PKPushRegistryDelegate {
         completion: @escaping () -> Void
     ) {
         // A payload that isn't JSON reaches the receiver empty, which reports it as a call that ends at once.
-        let json = try? JSONSerialization.data(withJSONObject: payload.dictionaryPayload)
+        let json = PushPayload.encode(payload.dictionaryPayload)
         nonisolated(unsafe) let completion = completion
         MainActor.assumeIsolated {
             if json == nil {
