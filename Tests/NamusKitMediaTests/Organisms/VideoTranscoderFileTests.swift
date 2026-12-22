@@ -72,6 +72,34 @@ struct VideoTranscoderFileTests {
         #expect(leftovers == ["source.mp4"])
     }
 
+    @Test(
+        "A transcode whose file stops growing partway throws fileAccessFailed and leaves nothing behind",
+        .timeLimit(.minutes(1))
+    )
+    func writerFailingPartwayEnds() async {
+        // In a process of its own, as a limit on the size of the files a process writes holds for all of it. The
+        // writer fails while its tracks wait for it to ask for more, and the transcode must still end.
+        await #expect(processExitsWith: .success) {
+            let directory = try TemporaryDirectory()
+            let source = directory.file("source.mp4")
+            try await Fixtures.writeVideo(to: source, width: 320, height: 240, frameCount: 150)
+            // A write past the limit then fails as a full disk does, instead of ending the process.
+            signal(SIGXFSZ, SIG_IGN)
+            var limit = rlimit()
+            getrlimit(RLIMIT_FSIZE, &limit)
+            limit.rlim_cur = 50_000
+            setrlimit(RLIMIT_FSIZE, &limit)
+
+            do throws(MediaError) {
+                _ = try await VideoTranscoder().transcode(source, to: directory.file("out.mp4")).output
+                exit(EXIT_FAILURE)
+            } catch {
+                let leftovers = try Self.leftovers(in: directory)
+                exit(error == .fileAccessFailed && leftovers == ["source.mp4"] ? EXIT_SUCCESS : EXIT_FAILURE)
+            }
+        }
+    }
+
     @Test("A video can't be written over itself, so the original stays")
     func refusesSameFile() async throws {
         let directory = try TemporaryDirectory()
