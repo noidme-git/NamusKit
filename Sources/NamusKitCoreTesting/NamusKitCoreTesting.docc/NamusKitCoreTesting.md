@@ -1,7 +1,7 @@
 # ``NamusKitCoreTesting``
 
-Test doubles for NamusKitCore's seams, built with Core alone: clocks you move by hand, stores that fail on demand, and
-sample data.
+Test doubles for NamusKitCore's seams, built with Core alone: clocks you move by hand, stores that fail on demand,
+sample data, and a wait for what the code under test does on its own time.
 
 ## Overview
 
@@ -21,6 +21,8 @@ building the kits above.
   full. They count every call.
 - **Sample data.** ``SeededRandomNumberGenerator`` repeats its numbers and bytes for a seed, and ``SampleText`` holds
   text that breaks code assuming one byte per character, left to right.
+- **Waiting.** ``eventually(isolation:_:)`` waits until a condition holds, letting other tasks run, with no bound but
+  the suite's time limit, so a busy machine can't end it early and a condition that never holds fails the test.
 
 NamusKitTesting gives every double here too, with the ones that need the kits above: a stub HTTP server, and keys and
 identities from a seed. NamusKitCore ships in-memory stores of its own, which this kit doesn't repeat:
@@ -79,3 +81,7 @@ files.stopFailing()
 
 - ``SeededRandomNumberGenerator``
 - ``SampleText``
+
+### Waiting
+
+- ``eventually(isolation:_:)``
