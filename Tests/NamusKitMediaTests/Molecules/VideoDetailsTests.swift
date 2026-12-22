@@ -4,7 +4,7 @@ import Testing
 @testable import NamusKitMedia
 
 /// What a video's header says is read only within what any media can be.
-@Suite("Video details")
+@Suite("Video details", .timeLimit(.minutes(1)))
 struct VideoDetailsTests {
     private static let aYear: Int64 = 365 * 24 * 60 * 60
 
