@@ -8,10 +8,10 @@ import SwiftUI
 /// "Photo verified": the kit's own words for its kinds, in its String Catalog, and the app's for a custom kind. The
 /// words wrap rather than being cut off, and at accessibility text sizes they sit below the symbol. VoiceOver reads
 /// them whether or not they show. The words keep room around them for the marks Devanagari, Tamil and Telugu draw past
-/// a line's box, and the phone's and the identity's symbols, which draw past their own box at one side, keep the same
-/// room at that side, so what the badge draws stays inside it. Given `onExplain`, the badge is a button that opens the
-/// app's explanation of what was checked, takes taps over at least ``HitArea/minimumSize``, and tells VoiceOver that it
-/// shows what was checked.
+/// a line's box, and the two symbols that draw past their own box at one side, the phone's and the identity's, keep
+/// the same room there wherever that side meets the badge's edge, under any kind, so what the badge draws stays inside
+/// it. Given `onExplain`, the badge is a button that opens the app's explanation of what was checked, takes taps over
+/// at least ``HitArea/minimumSize``, and tells VoiceOver that it shows what was checked.
 ///
 /// ```swift
 /// VerificationBadge(.photo)
@@ -210,11 +210,14 @@ private struct VerificationBadgeMark: View {
 
     var body: some View {
         let layout = theme.sideBySideLayout(spacing: theme.spacing.xSmall, stackedSpacing: theme.spacing.xxSmall)
+        let wordsFollow = showsCaption && !theme.stacksContent
         layout {
             // The symbol is drawn in the words' type, and where it reaches past its box, as a script's marks do, the
-            // words' room keeps it inside, at that side alone.
+            // words' room keeps it inside, at that side alone, where it meets the badge's edge. In a row, the words
+            // follow the symbol, and its ink there only reaches into the space before them; in a column, the symbol is
+            // the badge's edge on both sides wherever it's wider than its words.
             Icon(systemImage: kind.badgeSymbol, coloring: .accent)
-                .textMarkRoom(kind.badgeSymbolOverhang(in: layoutDirection))
+                .textMarkRoom(kind.badgeSymbolOverhang(in: layoutDirection).subtracting(wordsFollow ? .trailing : []))
             if showsCaption {
                 kind.badgeTitle
                     .fixedSize(horizontal: false, vertical: true)
