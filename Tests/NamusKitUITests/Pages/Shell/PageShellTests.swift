@@ -27,7 +27,7 @@ struct PageShellTests {
             "Share code", "Order detail", "Reviews", "Match list", "Delete account",
             "Seller chat", "Match chat", "Chat media", "Media send", "Place picker",
             "History", "Returns", "Product search", "Landing", "Home",
-            "Wishlist", "Updates"
+            "Wishlist", "Updates", "Deals"
         ])
         #expect(PageSample.allCases.map(\.folder) == [
             .lists, .details, .lists, .flows, .flows, .details, .media, .lists, .forms, .lists,
@@ -36,7 +36,7 @@ struct PageShellTests {
             .sharing, .details, .lists, .lists, .flows,
             .conversation, .conversation, .media, .media, .places,
             .lists, .flows, .lists, .lists, .lists,
-            .lists, .lists
+            .lists, .lists, .lists
         ])
         #expect(ProductGridState.results.title == "Results")
     }
