@@ -13,11 +13,11 @@ struct NameCase: Sendable, CustomTestStringConvertible {
 
 struct ProfileTests {
     static let cleanedNames: [NameCase] = [
-        NameCase(given: "Ada Lovelace", kept: "Ada Lovelace", reason: "a plain name stays as it is"),
+        NameCase(given: "Anya Lal", kept: "Anya Lal", reason: "a plain name stays as it is"),
         NameCase(given: "  Ada  ", kept: "Ada", reason: "spaces at either end go"),
-        NameCase(given: "Ada \n\t  Lovelace", kept: "Ada Lovelace", reason: "a run of whitespace becomes one space"),
-        NameCase(given: "Ada\u{2028}Lovelace", kept: "Ada Lovelace", reason: "a line separator becomes a space"),
-        NameCase(given: "Ada\u{00A0}Lovelace", kept: "Ada Lovelace", reason: "a no-break space becomes a space"),
+        NameCase(given: "Anya \n\t  Lal", kept: "Anya Lal", reason: "a run of whitespace becomes one space"),
+        NameCase(given: "Anya\u{2028}Lal", kept: "Anya Lal", reason: "a line separator becomes a space"),
+        NameCase(given: "Anya\u{00A0}Lal", kept: "Anya Lal", reason: "a no-break space becomes a space"),
         NameCase(given: "\u{202E}Ada", kept: "Ada", reason: "a right-to-left override goes"),
         NameCase(given: "Ada\u{2066}\u{2069}", kept: "Ada", reason: "directional isolates go"),
         NameCase(given: "\u{200E}Ada\u{200F}", kept: "Ada", reason: "direction marks go"),
@@ -39,8 +39,8 @@ struct ProfileTests {
         NameCase(given: "\u{200D}Ada", kept: "Ada", reason: "a joiner before the first letter goes"),
         NameCase(given: "\u{FE0F}Ada", kept: "Ada", reason: "a variation selector before the first letter goes"),
         NameCase(
-            given: "Ada \u{0301}\u{200D}Lovelace",
-            kept: "Ada Lovelace",
+            given: "Anya \u{0301}\u{200D}Lal",
+            kept: "Anya Lal",
             reason: "marks and joiners at the start of a word, with no letter to sit on, go"
         ),
         NameCase(given: "❤\u{FE0F}", kept: "❤\u{FE0F}", reason: "an emoji keeps the variation selector after it"),
@@ -84,8 +84,8 @@ struct ProfileTests {
     @Test("A name set later is cleaned too")
     func namesSetLaterAreCleaned() {
         var profile = Profile(name: "Ada")
-        profile.name = "  Grace\u{202E} Hopper "
-        #expect(profile.name == "Grace Hopper")
+        profile.name = "  Gita\u{202E} Hegde "
+        #expect(profile.name == "Gita Hegde")
     }
 
     @Test("A long name is cut to the maximum number of characters")
