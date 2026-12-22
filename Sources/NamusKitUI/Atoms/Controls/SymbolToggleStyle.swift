@@ -5,9 +5,9 @@ import SwiftUI
 ///
 /// Off, the symbol is its outline in the palette's icon colour; on, it's filled in its tone's text colour, so on and
 /// off differ by shape as well as colour, and both show on every surface. Each change bounces the symbol, unless the
-/// theme's motion is reduced or Reduce Motion is on, and plays the theme's selection haptic. Disabled, as
-/// `.disabled(true)` makes it, it takes the kit's disabled colour. Pressed, it dims, and it takes taps over at least
-/// ``HitArea/minimumSize``.
+/// theme's motion is reduced or Reduce Motion is on; each tap plays the theme's selection haptic, and a change the app
+/// makes plays none. Disabled, as `.disabled(true)` makes it, it takes the kit's disabled colour. Pressed, it dims, and
+/// it takes taps over at least ``HitArea/minimumSize``.
 ///
 /// ```swift
 /// Toggle("Save to Wishlist", isOn: $isSaved)
@@ -69,11 +69,15 @@ struct SymbolToggle: View {
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @EnvironmentLog private var log
+    /// How many times a person turned it, which plays the haptic: a change the app makes, such as a saved item it
+    /// loads, plays none.
+    @State private var turns = 0
 
     var body: some View {
         let isOn = configuration.isOn
         let coloring = SymbolToggleLook.coloring(isOn: isOn, isEnabled: isEnabled, tone: tone)
         Button {
+            turns += 1
             ToggleEvents(log: log, category: Self.category).toggle(configuration.$isOn)
         } label: {
             Icon(systemImage: systemImage, coloring: coloring, textStyle: .body)
@@ -85,7 +89,7 @@ struct SymbolToggle: View {
         }
         .buttonStyle(MarkButtonStyle())
         .viewAccessibility(SymbolToggleLook.accessibility(isOn: isOn), configurationLabel: configuration.label)
-        .haptic(.selection, trigger: isOn)
+        .haptic(.selection, trigger: turns)
         .onChange(of: isOn) { _, isOn in
             ToggleEvents(log: log, category: Self.category).changed(isOn: isOn)
         }

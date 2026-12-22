@@ -33,6 +33,24 @@ struct SymbolToggleTests {
     }
 }
 
+@MainActor
+struct SymbolToggleHapticTests {
+    /// The haptic played on every change of the toggle's value, so a heart the app filled as saved items loaded buzzed
+    /// with no touch. Its own tap, and VoiceOver's activation of it, press the button, which no drawing off screen can.
+    @Test("A change the app makes to its value plays no haptic")
+    func appChangePlaysNothing() {
+        func heart(_ isOn: Bool) -> some View {
+            Toggle(isOn: .constant(isOn)) { Text(verbatim: "Save to Wishlist") }
+                .toggleStyle(.symbol("heart", tone: .danger))
+        }
+        let drawn = DrawnAccessibility(heart(false))
+        #expect(drawn.appliedHaptics == [.selection])
+        drawn.show(heart(true))
+        drawn.show(heart(false))
+        #expect(drawn.playedHaptics.isEmpty, "the app saved it, then took it back: nothing a person did")
+    }
+}
+
 struct SymbolToggleAccessibilityTests {
     @Test("VoiceOver reads a symbol toggle by the label it was given, as a toggle, selected while it's on")
     func reading() {

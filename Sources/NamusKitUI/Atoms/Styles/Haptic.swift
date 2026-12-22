@@ -46,6 +46,8 @@ extension View {
     }
 }
 
+/// Plays the theme's haptic for `event` when `trigger` changes and `condition` holds, and reports it as
+/// ``AppliedHaptics``.
 private struct HapticModifier<Trigger: Equatable>: ViewModifier {
     let event: Theme.HapticEvent
     let trigger: Trigger
@@ -55,8 +57,57 @@ private struct HapticModifier<Trigger: Equatable>: ViewModifier {
 
     func body(content: Content) -> some View {
         let feedback = theme.haptics.feedback(for: event)
-        content.sensoryFeedback(trigger: trigger) { oldValue, newValue in
-            condition(oldValue, newValue) ? feedback : nil
+        let applied = AppliedHaptics.Haptic(event: event, trigger: trigger, condition: condition)
+        content
+            .sensoryFeedback(trigger: trigger) { oldValue, newValue in
+                condition(oldValue, newValue) ? feedback : nil
+            }
+            .transformPreference(AppliedHaptics.self) { $0.append(applied) }
+    }
+}
+
+/// The haptics applied in a part of the view tree: each one's event and the value that plays it, inner views first.
+///
+/// Like ``AppliedAccessibility``, nothing in an app reads it, so it costs an app nothing. The tests draw a control as
+/// an app does, draw it again once a person or the app has changed it, and read this off both drawings: so a control
+/// whose haptic plays for a change the app makes, or no longer for a person's own, fails there.
+struct AppliedHaptics: PreferenceKey {
+    /// One haptic, as a drawing applied it.
+    struct Haptic {
+        /// The event the theme's haptic is played for.
+        let event: Theme.HapticEvent
+        /// The value that plays it each time it changes.
+        private let trigger: Any
+        /// Whether it plays as a later drawing applies the given haptic in its place.
+        private let playsAs: (Haptic) -> Bool
+
+        /// The haptic for `event`, played each time `trigger` changes where `condition` holds for its old and new
+        /// values.
+        init<Trigger: Equatable>(
+            event: Theme.HapticEvent,
+            trigger: Trigger,
+            condition: @escaping (Trigger, Trigger) -> Bool
+        ) {
+            self.event = event
+            self.trigger = trigger
+            playsAs = { next in
+                guard let newValue = next.trigger as? Trigger else { return false }
+                return newValue != trigger && condition(trigger, newValue)
+            }
         }
+
+        /// Whether it plays as a later drawing applies `next` in its place, as the system's sensory feedback plays:
+        /// when the value that plays it has changed, and its condition holds for the old value and the new.
+        func plays(as next: Haptic) -> Bool {
+            playsAs(next)
+        }
+    }
+
+    static var defaultValue: [Haptic] {
+        []
+    }
+
+    static func reduce(value: inout [Haptic], nextValue: () -> [Haptic]) {
+        value += nextValue()
     }
 }
