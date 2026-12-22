@@ -42,6 +42,7 @@ extension LogCoverageTests {
         case .history: .writes(.gridTemplate)
         case .returns: .writes(.stepFlowTemplate)
         case .productSearch: .writes(.searchTemplate)
+        case .landing: .writes(.gridTemplate)
         }
     }
 

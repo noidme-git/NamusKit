@@ -32,14 +32,6 @@ struct ProductSuggestion: Equatable, Identifiable {
 struct ProductSearch: Equatable {
     /// How many products the search suggests at most.
     static let limit = 5
-    /// The aisle each product is found in.
-    static let aisles = [
-        "Clothing": ["p01", "p02", "p05", "p06", "p18", "p19", "p22"],
-        "Accessories": ["p03", "p04", "p15", "p16", "p17", "p23"],
-        "Home": ["p07", "p08", "p09", "p10", "p11", "p12", "p20", "p21"],
-        "Footwear": ["p13", "p14"],
-        "Fitness": ["p24"]
-    ]
 
     /// What was typed.
     var query: String
@@ -68,7 +60,7 @@ struct ProductSearch: Equatable {
             guard let match = name.range(of: words, options: .caseInsensitive) else { return nil }
             let start = name.distance(from: name.startIndex, to: match.lowerBound)
             let end = name.distance(from: name.startIndex, to: match.upperBound)
-            let aisle = Self.aisles.first { $0.value.contains(product.id) }?.key ?? ""
+            let aisle = SampleShop.aisle(of: product.id)?.name ?? ""
             return ProductSuggestion(product: product, highlights: [start..<end], aisle: aisle)
         }
         return Array(found.prefix(Self.limit))
