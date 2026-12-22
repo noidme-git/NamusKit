@@ -15,8 +15,8 @@ import Foundation
 public enum TimelineItem: Sendable, Equatable, Identifiable {
     /// A message.
     case message(MessageItem)
-    /// The start of a day, in the model's calendar, before that day's first message. The app words it, such as
-    /// "Today", "Monday" or "4 December".
+    /// The start of a day, in the model's calendar, before that day's first message by its history date. The app words
+    /// it, such as "Today", "Monday" or "4 December".
     case day(Date)
     /// The line above the first message that came since the person last read the conversation, with how many came,
     /// as when the conversation opened.

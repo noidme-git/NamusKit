@@ -74,13 +74,14 @@ func key(
     MessageRecord.Key(conversationID: conversation, author: person.id, id: id(text))
 }
 
-/// A message from `person`, unread by default.
+/// A message from `person`, unread by default, in history when it was sent unless `inHistoryAt` says otherwise.
 func incoming(
     _ text: String,
     id identifier: String = UUID().uuidString,
     from person: TestPerson = asha,
     in conversation: ConversationRecord.ID = chat.id,
     at seconds: TimeInterval = 0,
+    inHistoryAt history: TimeInterval? = nil,
     attachments: [MessageRecord.Attachment] = [],
     inReplyTo: MessageRecord.ID? = nil,
     isRead: Bool = false,
@@ -91,6 +92,7 @@ func incoming(
         key: key(identifier, from: person, in: conversation),
         direction: .incoming,
         sentDate: at(seconds),
+        historyDate: history.map(at),
         body: MessageRecord.Body(text: text, attachments: attachments),
         inReplyTo: inReplyTo,
         isDeleted: isDeleted,
@@ -99,12 +101,14 @@ func incoming(
     )
 }
 
-/// A message the person sent in `conversation`, as far as `status` says it got.
+/// A message the person sent in `conversation`, as far as `status` says it got, in history when it was sent unless
+/// `inHistoryAt` says otherwise.
 func outgoing(
     _ text: String,
     id identifier: String = UUID().uuidString,
     in conversation: ConversationRecord = chat,
     at seconds: TimeInterval = 0,
+    inHistoryAt history: TimeInterval? = nil,
     status: DeliveryStatus = .sent,
     attachments: [MessageRecord.Attachment] = [],
     inReplyTo: MessageRecord.ID? = nil,
@@ -116,6 +120,7 @@ func outgoing(
         key: key(identifier, from: you, in: conversation.id),
         direction: .outgoing,
         sentDate: at(seconds),
+        historyDate: history.map(at),
         body: MessageRecord.Body(text: text, attachments: attachments),
         inReplyTo: inReplyTo,
         isEdited: isEdited,

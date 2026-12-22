@@ -182,6 +182,20 @@ struct ConversationModelHistoryTests {
         #expect(await pageReads(service) == 1)
     }
 
+    @Test("Jumping to a quoted message its author's clock dates after those shown, though it's older, reads to it")
+    func jumpByHistory() async {
+        let service = ScriptedConversationService(messages: [
+            incoming("Original", id: "q", at: 50, inHistoryAt: 5, isRead: true),
+            incoming("A", id: "a", at: 10, isRead: true),
+            incoming("Re", id: "b", at: 20, inReplyTo: id("q"), isRead: true)
+        ])
+        let model = makeModel(service, pageSize: 2)
+        await model.start()
+        #expect(model.shownIDs == [id("a"), id("b")])
+        #expect(await model.loadOlderMessages(through: key("q")))
+        #expect(model.shownIDs == [id("q"), id("a"), id("b")])
+    }
+
     // MARK: Stopping and letting go
 
     @Test("Stopping while a page is read drops it, and the model opens again as new")

@@ -4,8 +4,9 @@ import Foundation
 /// corners inside it.
 ///
 /// A message continues the run of the one before it when the same author wrote both, in the same direction, on the
-/// same day in the calendar given, and, when the policy sets a ``maximumGap``, no longer after it than that. A deleted
-/// message still belongs to its author's run. The timeline also breaks a run at its unread line.
+/// same day of history in the calendar given, and, when the policy sets a ``maximumGap``, no longer after it in history
+/// than that. Their ``MessageRecord/historyDate``s decide, not their authors' clocks. A deleted message still belongs
+/// to its author's run. The timeline also breaks a run at its unread line.
 ///
 /// ```swift
 /// let policy = RunPolicy(maximumGap: .seconds(5 * 60))   // a pause of over five minutes starts a new run
@@ -31,10 +32,10 @@ public struct RunPolicy: Sendable, Hashable {
     public func continues(_ previous: MessageRecord, with next: MessageRecord, in calendar: Calendar) -> Bool {
         guard previous.key.author == next.key.author,
               previous.direction == next.direction,
-              calendar.isDate(previous.sentDate, inSameDayAs: next.sentDate)
+              calendar.isDate(previous.historyDate, inSameDayAs: next.historyDate)
         else { return false }
         guard let maximumGap else { return true }
-        let gap = Duration.seconds(abs(next.sentDate.timeIntervalSince(previous.sentDate)))
+        let gap = Duration.seconds(abs(next.historyDate.timeIntervalSince(previous.historyDate)))
         return gap <= maximumGap
     }
 }

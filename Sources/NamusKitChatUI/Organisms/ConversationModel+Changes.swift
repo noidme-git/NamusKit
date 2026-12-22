@@ -94,7 +94,7 @@ extension ConversationModel {
 
     /// Where ``place(_:)`` put a message.
     enum Placement {
-        /// Among those shown, by its sent date.
+        /// Among those shown, by its history date.
         case added
         /// Over the copy shown, which it changes.
         case replaced
@@ -111,10 +111,10 @@ extension ConversationModel {
             messages[index] = message
             return .replaced
         }
-        if hasOlderMessages, let oldest = messages.first, message.sentDate < oldest.sentDate {
+        if hasOlderMessages, let oldest = messages.first, message.historyDate < oldest.historyDate {
             return .beforeShown
         }
-        let index = messages.lastIndex { $0.sentDate <= message.sentDate }.map { $0 + 1 } ?? messages.startIndex
+        let index = messages.lastIndex { $0.historyDate <= message.historyDate }.map { $0 + 1 } ?? messages.startIndex
         messages.insert(message, at: index)
         return .added
     }

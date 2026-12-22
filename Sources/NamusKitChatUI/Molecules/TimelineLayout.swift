@@ -1,9 +1,9 @@
 import Foundation
 import NamusKitUI
 
-/// Lays a conversation's messages out as its timeline: a day's start before its first message, the unread line above
-/// the first unread one, each message joined to its run, its author named where a group's bubble names them, and its
-/// quote resolved.
+/// Lays a conversation's messages out as its timeline: a day's start before its first message, by history date, the
+/// unread line above the first unread one, each message joined to its run, its author named where a group's bubble
+/// names them, and its quote resolved.
 struct TimelineLayout {
     /// When messages run together.
     var runPolicy: RunPolicy
@@ -34,9 +34,9 @@ struct TimelineLayout {
         for (index, message) in messages.enumerated() {
             let previous = index > messages.startIndex ? messages[index - 1] : nil
             let next = index + 1 < messages.endIndex ? messages[index + 1] : nil
-            let startsDay = previous.map { !calendar.isDate($0.sentDate, inSameDayAs: message.sentDate) } ?? true
+            let startsDay = previous.map { !calendar.isDate($0.historyDate, inSameDayAs: message.historyDate) } ?? true
             if startsDay {
-                items.append(.day(calendar.startOfDay(for: message.sentDate)))
+                items.append(.day(calendar.startOfDay(for: message.historyDate)))
             }
             let isFirstUnread = unreadDivider?.firstUnread == message.key
             if let unreadDivider, isFirstUnread {

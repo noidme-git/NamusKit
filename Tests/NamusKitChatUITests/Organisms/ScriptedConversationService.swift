@@ -84,7 +84,7 @@ actor ScriptedConversationService: ConversationService {
             history[index] = message
         } else {
             history.append(message)
-            history.sort { $0.sentDate < $1.sentDate }
+            history.sort { $0.historyDate < $1.historyDate }
         }
         publish(.messagesSaved([message]))
     }

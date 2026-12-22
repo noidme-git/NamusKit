@@ -69,6 +69,25 @@ struct ConversationModelOrderingTests {
         #expect(model.item("m1")?.text == "Edited")
     }
 
+    // MARK: History and the sender's clock
+
+    @Test("A message goes by its place in history, and its bubble shows its author's time")
+    func placesByHistoryDateShowsSentDate() async {
+        let service = ScriptedConversationService(messages: [
+            incoming("Earlier", id: "e", at: 1, isRead: true),
+            incoming("Question", id: "q", at: 10, isRead: true)
+        ])
+        let model = makeModel(service, pageSize: 1)
+        await model.start()
+        #expect(model.shownIDs == [id("q")])
+        // Its author's clock runs behind: sent "at 5", the answer came after the question.
+        await service.deliver(outgoing("Answer", id: "a", at: 5, inHistoryAt: 20))
+        #expect(await eventually { model.shownIDs == [id("q"), id("a")] })
+        #expect(model.item("a")?.date == at(5))
+        await model.loadOlderMessages()
+        #expect(model.shownIDs == [id("e"), id("q"), id("a")])
+    }
+
     // MARK: Two authors, one identifier
 
     @Test("Two authors who use one identifier both show, each changed and removed by its own key")

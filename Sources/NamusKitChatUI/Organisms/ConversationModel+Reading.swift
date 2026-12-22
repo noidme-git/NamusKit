@@ -29,7 +29,7 @@ extension ConversationModel {
                 return false
             }
             if let quoted = quotedMessages[key.id], quoted.key == key, let oldest = messages.first,
-               quoted.sentDate > oldest.sentDate {
+               quoted.historyDate > oldest.historyDate {
                 log.debug("Message \(redacted: key) is no longer among those shown: no page reaches it")
                 return false
             }
@@ -102,9 +102,9 @@ extension ConversationModel {
 
     /// Moves the messages shown that `page` holds too out of those shown, to their place in it, at the copy shown.
     ///
-    /// The store orders messages sent at one moment as it saved them, but a message arriving among those shown is
-    /// placed by its sent date alone: one sent at the same moment as the oldest shown goes after it, though the store
-    /// may keep it before, as it does an older message that changed. The page before the oldest then holds it again.
+    /// The store orders messages of one moment in history as it saved them, but a message arriving among those shown is
+    /// placed by its history date alone: one of the same moment as the oldest shown goes after it, though the store may
+    /// keep it before, as it does an older message that changed. The page before the oldest then holds it again.
     /// It moves to the page's place, so it shows once and in the store's order, and the next page reads on from
     /// before it. The copy shown stays, as the latest the model has.
     ///

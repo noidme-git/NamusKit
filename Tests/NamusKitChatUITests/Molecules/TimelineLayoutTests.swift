@@ -45,6 +45,18 @@ struct TimelineLayoutTests {
         ])
     }
 
+    @Test("A day starts by the messages' place in history, and a bubble still shows its author's time")
+    func daysByHistory() {
+        let day = 86_400.0
+        let timeline = items([
+            incoming("One", id: "1", at: day + 60),
+            // Its author's clock ran a day behind: it came after "One", on the same day of history.
+            outgoing("Two", id: "2", at: 120, inHistoryAt: day + 120)
+        ])
+        #expect(timeline.map(\.id) == [.day(at(day)), .message(key("1")), .message(key("2", from: you))])
+        #expect(timeline.messageItems.map(\.date) == [at(day + 60), at(120)])
+    }
+
     @Test("One author's messages run together, and another author's start a new run")
     func runs() {
         let timeline = items([

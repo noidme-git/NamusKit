@@ -62,6 +62,14 @@ struct HeldChangesTests {
         #expect(held.first(withID: id("none")) == nil)
     }
 
+    @Test("The first in history goes by history's dates, not by its author's clock")
+    func firstByHistory() {
+        var held = HeldChanges()
+        held.save(incoming("Asha's", id: "same", from: asha, at: 110))
+        held.save(incoming("Ravi's", id: "same", from: ravi, at: 90, inHistoryAt: 130))
+        #expect(held.first(withID: id("same"))?.key == key("same", from: asha))
+    }
+
     @Test("A message that arrived during the read shows in its place when the page's dates hold it")
     func arrivalWithinThePage() {
         var held = HeldChanges()
@@ -70,6 +78,15 @@ struct HeldChangesTests {
         held.save(incoming("Too old", id: "old", at: 50))
         let result = held.applied(to: page, excluding: [], reachesStart: false)
         #expect(result.map(\.key.id) == [id("p0"), id("same"), id("p1"), id("between"), id("p2")])
+    }
+
+    @Test("A message that arrived during the read goes by its place in history, not its author's clock")
+    func arrivalByHistory() {
+        var held = HeldChanges()
+        // Sent "at 50" by a clock that ran behind, it came between "p1" and "p2".
+        held.save(incoming("Slow clock", id: "slow", at: 50, inHistoryAt: 115))
+        let result = held.applied(to: page, excluding: [], reachesStart: false)
+        #expect(result.map(\.key.id) == [id("p0"), id("p1"), id("slow"), id("p2")])
     }
 
     @Test("Once the page reaches the conversation's start, an older arrival shows at the top")

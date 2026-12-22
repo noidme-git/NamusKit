@@ -54,7 +54,7 @@ struct HeldChanges {
     }
 
     /// A page read from history, oldest first, with the changes laid over it: removed messages out, saved ones at
-    /// their latest, and messages saved since the read that fall within the page's dates added in their place.
+    /// their latest, and messages saved since the read that fall within the page's history dates added in their place.
     ///
     /// - Parameters:
     ///   - page: The messages read, oldest first.
@@ -68,16 +68,17 @@ struct HeldChanges {
     ) -> [MessageRecord] {
         var messages = page.filter { !shown.contains($0.key) }.compactMap { applied(to: $0) }
         let present = Set(page.map(\.key)).union(shown)
-        let oldest = page.first?.sentDate
+        let oldest = page.first?.historyDate
         let arrivals = saved.values
             .filter { message in
                 guard !present.contains(message.key) else { return false }
                 guard !reachesStart else { return true }
-                return oldest.map { message.sentDate >= $0 } ?? false
+                return oldest.map { message.historyDate >= $0 } ?? false
             }
             .sorted { $0.comesBefore($1) }
         for message in arrivals {
-            let index = messages.lastIndex { $0.sentDate <= message.sentDate }.map { $0 + 1 } ?? messages.startIndex
+            let index = messages.lastIndex { $0.historyDate <= message.historyDate }.map { $0 + 1 }
+                ?? messages.startIndex
             messages.insert(message, at: index)
         }
         return messages
