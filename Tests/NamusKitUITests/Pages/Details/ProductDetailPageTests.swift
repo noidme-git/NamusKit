@@ -45,15 +45,15 @@ struct ProductDetailPageTests {
     @Test("Checking a postal code shows whether it's delivered to, and when it arrives where it is")
     func delivery() throws {
         var choices = ProductDetailChoices(.variants)
-        #expect(choices.estimate == nil)
+        #expect(choices.delivery == nil)
         choices.check("560034")
-        let deliverable = try #require(choices.estimate)
+        let deliverable = try #require(DeliveryCheckLook.estimate(of: choices.delivery, for: "560034"))
         #expect(deliverable.isDeliverable)
         #expect(deliverable.arrival != nil)
         choices.check("110001")
-        #expect(choices.estimate?.isDeliverable == false)
-        #expect(ProductDetailChoices(.deliverable).estimate?.isDeliverable == true)
-        #expect(ProductDetailChoices(.notDeliverable).estimate?.isDeliverable == false)
+        #expect(DeliveryCheckLook.estimate(of: choices.delivery, for: "110001")?.isDeliverable == false)
+        #expect(ProductDetailChoices(.deliverable).delivery?.estimate.isDeliverable == true)
+        #expect(ProductDetailChoices(.notDeliverable).delivery?.estimate.isDeliverable == false)
     }
 
     @Test("The header shows the price against the MRP, captioned, inclusive of all taxes; the sample's declarations")

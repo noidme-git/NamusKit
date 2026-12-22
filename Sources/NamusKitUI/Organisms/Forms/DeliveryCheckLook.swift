@@ -49,15 +49,22 @@ enum DeliveryCheckLook {
         with check: @MainActor (String) async throws -> Void,
         progress: Binding<DeliveryCheckProgress>
     ) async throws -> CheckedField.Outcome {
-        progress.wrappedValue.began(code)
+        progress.wrappedValue.began()
         do {
             try await check(code)
         } catch {
             progress.wrappedValue.stopped()
             throw error
         }
-        progress.wrappedValue.finished(code)
+        progress.wrappedValue.finished()
         return .accepted()
+    }
+
+    /// The app's estimate for `code`, trimmed: its `answer`'s, where the code the answer is for, trimmed, is `code`;
+    /// nil where the answer is for another code, or there's none.
+    static func estimate(of answer: DeliveryCheck.Answer?, for code: String) -> DeliveryEstimate? {
+        guard let answer, trimmed(answer.postalCode) == code else { return nil }
+        return answer.estimate
     }
 
     /// Tells the app's `estimate`: written to `events`, with whether it delivers and takes payment on delivery, and

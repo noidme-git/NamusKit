@@ -38,8 +38,9 @@ struct ProductDetailChoices: Equatable {
     var isSaved = false
     /// Whether the variant picker marks the dimensions still to choose: after a try to add the product without them.
     private(set) var showsMissing = false
-    /// When the product reaches the postal code checked, or that it doesn't; nil before a check.
-    private(set) var estimate: DeliveryEstimate?
+    /// The shop's answer for the postal code checked: when the product reaches it, or that it doesn't; nil before a
+    /// check.
+    private(set) var delivery: DeliveryCheck.Answer?
     /// Whether the product is in the cart.
     private(set) var isInCart = false
     /// Whether the person asked to be told once the product, sold out or coming soon, is for sale.
@@ -90,7 +91,7 @@ struct ProductDetailChoices: Equatable {
         case .failed:
             phase = .failed
         }
-        estimate = postalCode.isEmpty ? nil : SampleShop.estimate(for: postalCode)
+        delivery = postalCode.isEmpty ? nil : Self.delivery(to: postalCode)
         self.listing = listing
         self.phase = phase
     }
@@ -163,7 +164,12 @@ struct ProductDetailChoices: Equatable {
     /// Checks delivery to `code`.
     mutating func check(_ code: String) {
         postalCode = code
-        estimate = SampleShop.estimate(for: code)
+        delivery = Self.delivery(to: code)
+    }
+
+    /// The shop's answer for `code`: when the product reaches it, or that it doesn't.
+    private static func delivery(to code: String) -> DeliveryCheck.Answer {
+        DeliveryCheck.Answer(postalCode: code, estimate: SampleShop.estimate(for: code))
     }
 
     /// Tries a failed load again, which in the sample gets the product; a page that loaded has nothing to try again.
@@ -251,7 +257,7 @@ struct ProductDetailPage: View {
             Section {
                 DeliveryCheck(
                     postalCode: $choices.postalCode,
-                    estimate: choices.estimate,
+                    answer: choices.delivery,
                     isValid: SampleShop.isPostalCode
                 ) { code in
                     choices.check(code)

@@ -96,20 +96,26 @@ struct FormSampleView: View {
             }
             .frame(width: 340, height: 520)
         case .deliveryCheck:
-            DeliveryCheck(postalCode: .constant(""), estimate: nil) { _ in }
+            DeliveryCheck(postalCode: .constant(""), answer: nil) { _ in }
                 .frame(width: Self.fieldWidth)
         case .deliveryCheckDeliverable:
-            DeliveryCheck(postalCode: .constant("560001"), estimate: DeliveryEstimate(
-                isDeliverable: true,
-                arrival: Self.arrival,
-                fee: Price(amount: 0, currencyCode: "INR"),
-                acceptsPaymentOnDelivery: true
+            DeliveryCheck(postalCode: .constant("560001"), answer: DeliveryCheck.Answer(
+                postalCode: "560001",
+                estimate: DeliveryEstimate(
+                    isDeliverable: true,
+                    arrival: Self.arrival,
+                    fee: Price(amount: 0, currencyCode: "INR"),
+                    acceptsPaymentOnDelivery: true
+                )
             )) { _ in }
             .frame(width: Self.fieldWidth)
         case .deliveryCheckUnavailable:
-            DeliveryCheck(postalCode: .constant("744101"), estimate: DeliveryEstimate(
-                isDeliverable: false,
-                notes: [Text(verbatim: "We don't deliver to islands yet.")]
+            DeliveryCheck(postalCode: .constant("744101"), answer: DeliveryCheck.Answer(
+                postalCode: "744101",
+                estimate: DeliveryEstimate(
+                    isDeliverable: false,
+                    notes: [Text(verbatim: "We don't deliver to islands yet.")]
+                )
             )) { _ in }
             .frame(width: Self.fieldWidth)
         case .addressForm:

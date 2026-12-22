@@ -6,18 +6,19 @@ import SwiftUI
 /// People type a code and tap Check, or press Return. Where the app's `isValid` refuses the code, the field takes
 /// danger's edge, says "Enter a valid postal code" and plays the theme's warning haptic. Otherwise the app's `check`
 /// runs: the button gives way to a spinner, the field waits, and VoiceOver announces "In progress"; a check still
-/// running when the view goes away is cancelled. The app then passes its ``DeliveryEstimate``: where it delivers, the
-/// arrival, the fee, "Free" for none, and whether payment on delivery is taken show as facts; where it doesn't, "Not
-/// available here"; the app's notes follow either way. VoiceOver announces "Delivery available" or "Delivery not
-/// available here" as each check ends, even the same as the last; an estimate the app passes with no check, such as one
-/// it kept for a saved address, shows without an announcement and answers the code it comes with, so the app may set
-/// both at once. Where `check` throws, as when the network fails, the field says "Couldn't check delivery. Try again."
-/// With an estimate shown, the code it answers shows as "Deliver to 560001" with Change, which brings the field back;
-/// where the app sets another code and leaves the estimate as it was, the field and Check come back in place of the
-/// estimate, which answers the old one.
+/// running when the view goes away is cancelled. The app then passes its ``Answer``: the code it checked, and its
+/// ``DeliveryEstimate`` for it. Where it delivers, the arrival, the fee, "Free" for none, and whether payment on
+/// delivery is taken show as facts; where it doesn't, "Not available here"; the app's notes follow either way.
+/// VoiceOver announces "Delivery available" or "Delivery not available here" as each check ends, even the same as the
+/// last. Where `check` throws, as when the network fails, the field says "Couldn't check delivery. Try again."
+///
+/// An answer shows only while its code, trimmed, is the code shown: as "Deliver to 560001" with Change, which brings
+/// the field back, and the estimate under it. Where the app sets another code, the field and Check come back. Where it
+/// sets a code with the answer it kept for it, as for a saved address, that answer shows at once, unannounced and with
+/// no check, even where the person had tapped Change on the last one.
 ///
 /// ```swift
-/// DeliveryCheck(postalCode: $postalCode, estimate: delivery.estimate, isValid: { $0.count == 6 }, check: { code in
+/// DeliveryCheck(postalCode: $postalCode, answer: delivery.answer, isValid: { $0.count == 6 }, check: { code in
 ///     try await delivery.check(code)
 /// })
 /// ```
@@ -43,7 +44,7 @@ import SwiftUI
 /// - Used by: an app's product pages and checkout.
 public struct DeliveryCheck: View {
     private let postalCode: Binding<String>
-    private let estimate: DeliveryEstimate?
+    private let answer: Answer?
     private let label: Text?
     private let isValid: (String) -> Bool
     private let check: @MainActor (String) async throws -> Void
@@ -52,20 +53,20 @@ public struct DeliveryCheck: View {
     ///
     /// - Parameters:
     ///   - postalCode: The code typed; the app may set it, such as from a saved address.
-    ///   - estimate: The app's answer for the code, or nil before a check.
+    ///   - answer: The app's answer for a code, shown while that code is the one typed; nil before a check.
     ///   - label: The field's name, such as "PIN code"; nil, the default, for "Postal code".
     ///   - isValid: Whether a code, trimmed, is one the app takes, before any check; every code by default.
-    ///   - check: Checks the code, trimmed, and updates the app's estimate; it throws where it can't check, as when the
-    ///     network fails.
+    ///   - check: Checks the code, trimmed, and passes the app's answer for it; it throws where it can't check, as when
+    ///     the network fails.
     public init(
         postalCode: Binding<String>,
-        estimate: DeliveryEstimate?,
+        answer: Answer?,
         label: Text? = nil,
         isValid: @escaping (String) -> Bool = { _ in true },
         check: @escaping @MainActor (String) async throws -> Void
     ) {
         self.postalCode = postalCode
-        self.estimate = estimate
+        self.answer = answer
         self.label = label
         self.isValid = isValid
         self.check = check
@@ -76,7 +77,7 @@ public struct DeliveryCheck: View {
     @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
     @FocusState private var isFocused: Bool
-    /// Where the check is: the code it checks, Change, the checks that ended and the code they answer.
+    /// Where the check is: whether one runs, the code the person asked to change, and the checks that ended.
     @State private var progress = DeliveryCheckProgress()
 
     /// The check.
@@ -84,28 +85,23 @@ public struct DeliveryCheck: View {
         let metrics = DeliveryCheckMetrics(theme.components.deliveryCheck, in: theme)
         let events = DeliveryCheckEvents(log: log)
         let code = DeliveryCheckLook.trimmed(postalCode.wrappedValue)
+        let estimate = DeliveryCheckLook.estimate(of: answer, for: code)
         VStack(alignment: .leading, spacing: metrics.spacing) {
-            if progress.showsEntry(hasEstimate: estimate != nil, code: code) {
+            if progress.showsEntry(for: code, isAnswered: estimate != nil) {
                 entry(metrics: metrics)
             } else {
                 checked(code, metrics: metrics, events: events)
             }
-            if let estimate, progress.showsEstimate(code: code) {
+            if let estimate, progress.showsEstimate(for: code) {
                 DeliveryCheckEstimate(estimate: estimate)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onChange(of: progress.finishedChecks) {
-            // Each check that ends tells the app's estimate, even the same as the last; one the app changes on its
-            // own tells nothing.
+            // Each check that ends tells the app's estimate for the code shown, even the same as the last; an answer
+            // the app passes on its own tells nothing.
             guard let estimate else { return }
             DeliveryCheckLook.tell(estimate, events: events, locale: locale, announcer: announcer)
-        }
-        .onChange(of: estimate, initial: true) { _, estimate in
-            // An estimate the app shows, or changes to, with no check answers the code it comes with.
-            if estimate != nil {
-                progress.estimateShown(for: code)
-            }
         }
     }
 
@@ -132,7 +128,7 @@ public struct DeliveryCheck: View {
         let line = theme.sideBySideLayout(spacing: metrics.spacing, stackedSpacing: metrics.spacing)
         let change = {
             DeliveryCheckLook.change(events: events)
-            progress.change()
+            progress.change(code)
             isFocused = true
         }
         return line {
@@ -151,6 +147,33 @@ public struct DeliveryCheck: View {
             .viewAccessibility(DeliveryCheckLook.changeAccessibility) { (_: DeliveryCheckLook.Action) in
                 change()
             }
+        }
+    }
+}
+
+extension DeliveryCheck {
+    /// The app's answer to a delivery check: the postal code it's for, and the estimate for that code.
+    ///
+    /// The check shows it only while that code, trimmed, is the code shown, so the app passes the two together: from
+    /// its check, or with a code it sets itself, such as a saved address's, and the answer it kept for it.
+    ///
+    /// ```swift
+    /// delivery.answer = DeliveryCheck.Answer(postalCode: code, estimate: try await shop.estimate(for: code))
+    /// ```
+    public struct Answer: Sendable, Equatable {
+        /// The postal code the estimate is for.
+        public var postalCode: String
+        /// Whether, when and for how much it can be delivered there.
+        public var estimate: DeliveryEstimate
+
+        /// Creates the answer for a postal code.
+        ///
+        /// - Parameters:
+        ///   - postalCode: The code the estimate is for, such as the one the check was given.
+        ///   - estimate: Whether, when and for how much it can be delivered there.
+        public init(postalCode: String, estimate: DeliveryEstimate) {
+            self.postalCode = postalCode
+            self.estimate = estimate
         }
     }
 }
@@ -224,14 +247,14 @@ extension View {
 
 #Preview {
     @Previewable @State var postalCode = ""
-    @Previewable @State var estimate: DeliveryEstimate?
-    DeliveryCheck(postalCode: $postalCode, estimate: estimate, isValid: { $0.count == 6 }, check: { _ in
-        estimate = DeliveryEstimate(
+    @Previewable @State var answer: DeliveryCheck.Answer?
+    DeliveryCheck(postalCode: $postalCode, answer: answer, isValid: { $0.count == 6 }, check: { code in
+        answer = DeliveryCheck.Answer(postalCode: code, estimate: DeliveryEstimate(
             isDeliverable: true,
             arrival: Date.now...Date.now.addingTimeInterval(2 * 24 * 60 * 60),
             fee: Price(amount: 0, currencyCode: "INR"),
             acceptsPaymentOnDelivery: true
-        )
+        ))
     })
     .padding()
 }
