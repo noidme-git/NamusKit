@@ -41,6 +41,7 @@ identifier only redacted, never a title, an amount or a place.
 ### Offers
 
 - ``ListingOffer``
+- ``ListingOffer/Negotiation``
 
 ### Allowances and packages
 
