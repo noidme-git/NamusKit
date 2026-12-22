@@ -6,7 +6,7 @@ import SwiftUI
 /// People type a code under the field's label and tap Check, or press Return. Where the app's `isValid` refuses the
 /// code, the field takes danger's edge, says "Enter a valid postal code" and plays the theme's warning haptic.
 /// Otherwise the app's `check` runs: the button gives way to a spinner, the field waits, and VoiceOver announces "In
-/// progress"; a check still running when the view goes away is cancelled. The app then passes its ``Answer``: the code
+/// progress"; the check runs to its end, even where the view goes first. The app then passes its ``Answer``: the code
 /// it checked, and its ``DeliveryEstimate`` for it. Where it delivers, the arrival, the fee, "Free" for none, and
 /// whether payment on delivery is taken show as facts; where it doesn't, "Not available here"; the app's notes follow
 /// either way. VoiceOver announces "Delivery available" or "Delivery not available here" as each check ends, even the
@@ -119,7 +119,7 @@ public struct DeliveryCheck: View {
             },
             failureWords: DeliveryCheckLook.failedWords,
             spacing: metrics.spacing,
-            check: { code in try await DeliveryCheckLook.check(code, with: check, progress: $progress) }
+            answers: .checked { code in try await DeliveryCheckLook.check(code, with: check, progress: $progress) }
         )
         .focused($isFocused)
         .postalCodeEntry()

@@ -6,12 +6,14 @@ import SwiftUI
 ///
 /// People type a value and tap the button, or press Return. Where the app's `validate` refuses the value, its reason
 /// shows at once, with no check. Otherwise the app's `check` runs with the value, less spaces at either end: the button
-/// gives way to a spinner, the field waits, and VoiceOver announces "In progress"; a check still running when the view
-/// goes away is cancelled. The app answers ``Outcome/accepted(_:)``, with its line for what it found, such as the
-/// account holder's name or the city, or ``Outcome/rejected(_:)``, with the reason. Where `check` throws, as when the
-/// network fails, the field says "Couldn't do that. Try again." An answer shows while the field holds the value it
-/// answers: as soon as the value changes, the field is back to waiting for a check. A refusal or a failure gives the
-/// field danger's edge; a refusal, by the app's rule or its check, plays the theme's warning haptic.
+/// gives way to a spinner, the field waits, and VoiceOver announces "In progress". The check runs to its end, even
+/// where the field goes first, and the field tells its answer only while it's there. The app answers
+/// ``Outcome/accepted(_:)``, with its line for what it found, such as the account holder's name or the city, or
+/// ``Outcome/rejected(_:)``, with the reason. Where `check` throws, as when the network fails, the field says
+/// "Couldn't do that. Try again."; where the app cancels its own check, the field waits for another, saying nothing.
+/// An answer shows while the field holds the value it answers: as soon as the value changes, the field is back to
+/// waiting for a check. A refusal or a failure gives the field danger's edge; a refusal of a value a person submitted,
+/// by the app's rule or its check, plays the theme's warning haptic.
 ///
 /// ```swift
 /// CheckedField("Payment ID", text: $paymentID, actionTitle: Text("Verify")) { id in
@@ -45,8 +47,8 @@ import SwiftUI
 /// - Made of: a text field drawn by `fieldSurface(isFocused:isInvalid:)` in a ``LabelledInput``, a button in
 ///   ``SecondaryButtonStyle``, a spinner while it checks, the answer in ``CaptionLabelStyle`` with an ``Icon``, and
 ///   the theme's warning haptic for a refusal.
-/// - Used by: ``DeliveryCheck``'s field,
-///   ``LocationPicker``'s postal code, and an app's payment, sign-up and checkout forms.
+/// - Used by: ``DeliveryCheck``'s field, ``CouponField``'s code, ``LocationPicker``'s postal code, and an app's
+///   payment, sign-up and checkout forms.
 public struct CheckedField: View {
     /// What the app's check found for a value.
     public enum Outcome: Sendable {
@@ -64,7 +66,7 @@ public struct CheckedField: View {
     private let validate: (String) -> ValidationMessage?
     private let failureWords: LocalizedStringResource
     private let spacing: CGFloat?
-    private let check: @MainActor (String) async throws -> Outcome
+    private let answers: CheckedFieldAnswers
 
     /// Creates a checked field labelled by a localized string from the app's main bundle.
     public init(
@@ -145,12 +147,13 @@ public struct CheckedField: View {
             validate: validate,
             failureWords: KitWords.couldNotDoThat,
             spacing: nil,
-            check: check
+            answers: .checked(check)
         )
     }
 
-    /// Creates a checked field that says `failureWords` where its check throws, and keeps `spacing` between its parts
-    /// in place of the theme's small space: for a component made of it with words and tokens of its own.
+    /// Creates a checked field that says `failureWords` where its check throws, keeps `spacing` between its parts in
+    /// place of the theme's small space, and takes its answers as `answers` says: for a component made of it with
+    /// words, tokens and answers of its own.
     init(
         _ label: Text,
         text: Binding<String>,
@@ -159,7 +162,7 @@ public struct CheckedField: View {
         validate: @escaping (String) -> ValidationMessage?,
         failureWords: LocalizedStringResource,
         spacing: CGFloat?,
-        check: @escaping @MainActor (String) async throws -> Outcome
+        answers: CheckedFieldAnswers
     ) {
         self.label = label
         self.text = text
@@ -168,7 +171,7 @@ public struct CheckedField: View {
         self.validate = validate
         self.failureWords = failureWords
         self.spacing = spacing
-        self.check = check
+        self.answers = answers
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -178,6 +181,8 @@ public struct CheckedField: View {
     @FocusState private var isFocused: Bool
     /// Where the field is: the value it checks, the last answer and the value it answers, and the counts that tell.
     @State private var progress = CheckedFieldProgress()
+    /// The app's check a person started, run to its end by ``AwaitedWork``, or ended and not yet told.
+    @State private var running: Task<CheckedFieldLook.Ending, Never>?
     /// Whether VoiceOver is on the answer's line, moved there to read words the kit can't read back.
     @AccessibilityFocusState private var isReadingAnswer: Bool
 
@@ -189,9 +194,20 @@ public struct CheckedField: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .haptic(.warning, trigger: progress.refusals)
-        .task(id: progress.checking) {
-            guard let value = progress.checking else { return }
-            progress.end(await CheckedFieldLook.run(check, value: value, events: events))
+        .onOutcome(of: $running) { ending in
+            progress.end(ending)
+        }
+        .onChange(of: progress.awaitingHeld) { _, value in
+            // Work that went through takes the answer the app holds now, which it set while its work ran.
+            guard let value else { return }
+            progress.endHeld(CheckedFieldLook.heldAnswer(answers.heldRefusal, value: value, events: events))
+        }
+        .onChange(of: answers.heldRefusal.map(FormFieldLook.Announced.init), initial: true) { previous, current in
+            // The app changes the answer it holds outside a check: shown, and told unless the field appears with it.
+            guard answers.holdsAnswer, progress.checking == nil, progress.awaitingHeld == nil else { return }
+            let value = CheckedFieldLook.trimmed(text.wrappedValue)
+            let answer = answers.heldRefusal.map { CheckedFieldAnswer(value: value, kind: .rejected($0)) }
+            progress.show(answer, tells: previous != current)
         }
         .onChange(of: progress.answers) {
             // Each answer is told once, as it comes, even the same as the last.
@@ -259,15 +275,55 @@ public struct CheckedField: View {
     }
 
     /// Submits the value typed: refused at once by the app's rule, or checked, where there is one and no check runs.
+    /// The check runs to its end, whatever becomes of the field (``AwaitedWork/start(_:)``).
     private func submit(events: CheckedFieldEvents) {
         guard progress.checking == nil else { return }
-        progress.begin(CheckedFieldLook.submit(
+        let start = CheckedFieldLook.submit(
             text.wrappedValue,
             validate: validate,
             events: events,
             locale: locale,
             announcer: announcer
-        ))
+        )
+        progress.begin(start)
+        guard case .checking(let value) = start else { return }
+        let check = answers.check
+        running = AwaitedWork.start {
+            await CheckedFieldLook.run(check, value: value, events: events)
+        }
+    }
+}
+
+/// Where a checked field's answers come from: the app's check of each value, or the app's work on it with the answer
+/// the app holds apart.
+enum CheckedFieldAnswers {
+    /// The app's check, which answers each value: the public field's.
+    case checked(@MainActor (String) async throws -> CheckedField.Outcome)
+    /// The app's `work` on each value, whose answer the app holds apart: its refusal of the value, or none. The field
+    /// takes it as each piece of work ends, and shows it as the app changes it outside one.
+    case held(ValidationMessage?, work: @MainActor (String) async throws -> Void)
+
+    /// The check the field runs on a value: the app's outcome, or none where the app holds it.
+    var check: @MainActor (String) async throws -> CheckedField.Outcome? {
+        switch self {
+        case .checked(let check):
+            return { value in try await check(value) }
+        case .held(_, let work):
+            return { value in
+                try await work(value)
+                return nil
+            }
+        }
+    }
+
+    /// Whether the app holds the answer apart from its work.
+    var holdsAnswer: Bool {
+        if case .held = self { true } else { false }
+    }
+
+    /// The refusal the app holds; nil for none, or where each check answers.
+    var heldRefusal: ValidationMessage? {
+        if case .held(let refusal, _) = self { refusal } else { nil }
     }
 }
 

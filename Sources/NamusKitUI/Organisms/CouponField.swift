@@ -3,18 +3,19 @@ import SwiftUI
 
 /// A field to enter a coupon or promo code and apply it, which shows whether it applied and why not.
 ///
-/// People type a code and tap Apply, or press Return: the app's `apply` checks it, and while it runs the button gives
-/// way to a spinner, the field waits, and VoiceOver announces "In progress". It runs to its end even where the field
-/// goes first, and the field tells the outcome only while it's there. The app then gives the code's status:
+/// It's a ``CheckedField`` whose answer is the app's `status`. People type a code under the field's label, "Coupon
+/// code" or the app's own, and tap Apply, or press Return: the app's `apply` checks it, and while it runs the button
+/// gives way to a spinner, the field waits, and VoiceOver announces "In progress". It runs to its end even where the
+/// field goes first, and the field tells the outcome only while it's there. The app then gives the code's status:
 /// applied, and the field shows the code with a check and a Remove button, with the app's message under it, such as
 /// "₹100 off"; or refused, and the field takes danger's edge, with the reason under it beside a symbol, in the kit's
-/// words for the reason, "This code has expired", or the app's own. Once each check ends, and whenever the app changes
-/// the status outside one, VoiceOver hears the outcome, even where it's the same as the last: "Code applied", or the
-/// reason, announced; where the app gives its own message, VoiceOver moves to the line, which reads the kit's words
-/// with the app's message after them. As the person edits the code, a refusal shown for the last one goes. Where
-/// `apply` throws, as when the network fails, the field says "Couldn't apply the code" and VoiceOver announces it. At
-/// the accessibility text sizes the button goes under the field. The spacing, the buttons' size and the symbols come
-/// from ``CouponFieldTokens``.
+/// words for the reason, "This code has expired", or the app's own, and plays the theme's warning haptic. Once each
+/// check ends, and whenever the app changes the status outside one, VoiceOver hears the outcome: "Code applied", or
+/// the reason, announced; where the app gives its own message, VoiceOver moves to the line, which reads it. As the
+/// person edits the code, a refusal shown for the last one goes. Where `apply` throws, as when the network fails, the
+/// field says "Couldn't apply the code" and VoiceOver announces it. At the accessibility text sizes the button goes
+/// under the field. The spacing comes from ``CouponFieldTokens``; the lines' symbols and the buttons are a checked
+/// field's, and an applied code keeps the filled check a ``PromotionTile`` shows for an offer in use.
 ///
 /// ```swift
 /// CouponField(code: $cart.couponCode, status: cart.couponStatus) { code in
@@ -25,18 +26,20 @@ import SwiftUI
 /// ```
 ///
 /// VoiceOver reads the field as a text field, by the app's label or "Coupon code"; an applied code as one element,
-/// "Coupon code", with the code and "Applied" as its value; and the Apply and Remove buttons by their titles. Voice
-/// Control answers to the same names, and each button takes the keyboard's focus ring.
+/// "Coupon code", with the code and "Applied" as its value; and the Apply and Remove buttons by their titles. The label
+/// above is drawn only. Voice Control answers to the same names, and each button takes the keyboard's focus ring.
 ///
-/// It writes to the log under "ui.coupon-field": at info Apply and Remove when a person taps them; at debug its status
-/// as a check starts and as a code applies; at warning a refused code, with the kit's reason, at each check that ends
-/// in one; and at error an `apply` that threw, with the error's summary. Never the code or the app's message.
+/// It writes to the log under "ui.coupon-field": at info Remove when a person taps it; at debug a code that applies;
+/// at warning a refused code, with the kit's reason, as the app's status says so. Its field writes the checks under
+/// "ui.checked-field": Apply, a code refused and an `apply` that threw, with the error's summary. Never the code or
+/// the app's message.
 ///
 /// Don't check the code inside the app's view of it: the app's `apply` checks it, and its status says the outcome.
 /// Don't hide why a code was refused.
 ///
-/// - Made of: a text field drawn by `fieldSurface(isFocused:isInvalid:)`, a button in ``SecondaryButtonStyle``, a
-///   spinner while it checks, and the outcome's ``Icon`` and words in a text role.
+/// - Made of: a ``CheckedField`` for the code, with the app's status as its answer; once applied, the code in a
+///   field's layout with Remove in ``SecondaryButtonStyle``, in a ``LabelledInput``, and the app's message in a checked
+///   field's line.
 /// - Used by: an app's checkout, cart and subscription screens.
 public struct CouponField: View {
     /// Where a code stands, as the app knows it.
@@ -73,7 +76,8 @@ public struct CouponField: View {
     /// - Parameters:
     ///   - code: The code typed, or the code applied.
     ///   - status: Where the code stands, as the app knows it.
-    ///   - label: What the field is called, for its prompt, VoiceOver and Voice Control; "Coupon code" by default.
+    ///   - label: What the field is called, shown above it and read by VoiceOver and Voice Control; "Coupon code" by
+    ///     default.
     ///   - apply: Checks and applies the code, given as typed less spaces at either end; throws where it couldn't
     ///     check it, as when the network fails. The app sets `status` before it returns: the field tells the outcome
     ///     once it has.
@@ -96,166 +100,69 @@ public struct CouponField: View {
     @Environment(\.locale) private var locale
     @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
-    @FocusState private var isFocused: Bool
-    /// The app's `apply` checking the code, or ended and not yet told, with whether it failed; nil while none is.
-    @State private var checking: Task<Bool, Never>?
-    /// Whether the last `apply` threw.
-    @State private var didFail = false
-    /// How many checks have ended without throwing: each one's outcome is told, even the same as the last.
-    @State private var finishedChecks = 0
-    /// Whether the person has edited the code since the last outcome, which takes a refusal or failure away.
-    @State private var isEdited = false
-    /// Whether VoiceOver is on the line under the field, moved there to read the app's own message.
-    @AccessibilityFocusState private var isReadingOutcome: Bool
+    /// Whether VoiceOver is on the app's message under an applied code, moved there to read it.
+    @AccessibilityFocusState private var isReadingMessage: Bool
 
     /// The field.
     public var body: some View {
         let tokens = theme.components.couponField
         let spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.small)
-        let line = theme.sideBySideLayout(spacing: spacing, stackedSpacing: spacing)
-        VStack(alignment: .leading, spacing: spacing) {
-            line {
-                field(tokens: tokens)
-                    .frame(maxWidth: .infinity)
-                button
-                    .controlSize(tokens.buttonControlSize ?? .regular)
-            }
-            CouponFieldOutcome(status: status, didFail: didFail, isEdited: isEdited, tokens: tokens)
-                .accessibilityFocused($isReadingOutcome)
-        }
-        .onOutcome(of: $checking) { failed in
-            didFail = failed
-            if failed {
-                CouponFieldLook.tellFailure(locale: locale, announcer: announcer)
+        let name = label ?? Text(CouponFieldLook.couponCodeWords)
+        Group {
+            if case .applied(let message) = status {
+                LabelledInput(name, help: nil, error: nil, isRequired: false, naming: nil, count: 0, limit: nil) {
+                    applied(message: message, spacing: spacing)
+                }
             } else {
-                finishedChecks += 1
+                CheckedField(
+                    name,
+                    text: code,
+                    prompt: nil,
+                    actionTitle: Text(KitWords.apply),
+                    validate: { _ in nil },
+                    failureWords: CouponFieldLook.failedWords,
+                    spacing: spacing,
+                    answers: .held(CouponFieldLook.refusal(status), work: apply)
+                )
+                .couponEntry()
             }
         }
-        .onChange(of: CouponFieldLook.Moment(status: status, finishedChecks: finishedChecks)) { previous, current in
-            isEdited = false
-            guard CouponFieldLook.tells(from: previous, to: current, isChecking: isChecking) else { return }
-            isReadingOutcome = CouponFieldLook.tell(
-                current.status,
+        .onChange(of: status) { _, status in
+            isReadingMessage = CouponFieldLook.tell(
+                status,
                 events: CouponFieldEvents(log: log),
                 locale: locale,
                 announcer: announcer
             )
         }
-        .onChange(of: code.wrappedValue) {
-            // The person typing takes the last refusal away; the app setting the code doesn't.
-            if isFocused {
-                isEdited = true
-            }
-        }
     }
 
-    /// The text field, or once applied, the code it holds with a check.
-    @ViewBuilder
-    private func field(tokens: CouponFieldTokens) -> some View {
-        if case .applied = status {
-            HStack(spacing: theme.spacing.small) {
-                Icon(
-                    systemImage: tokens.appliedSymbol ?? CouponFieldLook.appliedSymbol,
-                    coloring: .success
-                )
-                Text(verbatim: code.wrappedValue)
-                    .textRole(.label)
-                    .monospaced()
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .fieldLayout(isFocused: false, isInvalid: false)
-            .viewAccessibility(CouponFieldLook.appliedAccessibility(code: code.wrappedValue, label: label))
-        } else {
-            TextField(text: code, prompt: label ?? Text(CouponFieldLook.couponCodeWords)) {
-                label ?? Text(CouponFieldLook.couponCodeWords)
-            }
-            .focused($isFocused)
-            .autocorrectionDisabled()
-            .couponEntry()
-            .submitLabel(.done)
-            .onSubmit(startApplying)
-            .disabled(isChecking)
-            .fieldSurface(isFocused: isFocused, isInvalid: CouponFieldLook.isRejected(status) && !isEdited)
-            .viewAccessibility(CouponFieldLook.fieldAccessibility(label: label))
-        }
-    }
-
-    /// Apply, or a spinner while the app checks, or once applied, Remove.
-    @ViewBuilder
-    private var button: some View {
-        if case .applied = status {
-            Button {
-                CouponFieldLook.remove(events: CouponFieldEvents(log: log), remove: remove)
-            } label: {
-                Text(KitWords.removeOffer)
-            }
-            .buttonStyle(.secondary)
-        } else {
-            Button(action: startApplying) {
-                ZStack {
-                    Text(KitWords.apply)
-                        .opacity(isChecking ? 0 : 1)
-                    if isChecking {
-                        ProgressView()
-                    }
+    /// The code applied, with a check, beside Remove, and the app's message under them.
+    private func applied(message: Text?, spacing: CGFloat) -> some View {
+        let line = theme.sideBySideLayout(spacing: spacing, stackedSpacing: spacing)
+        return VStack(alignment: .leading, spacing: spacing) {
+            line {
+                HStack(spacing: theme.spacing.small) {
+                    Icon(systemImage: CouponFieldLook.appliedSymbol, coloring: .success)
+                    Text(verbatim: code.wrappedValue)
+                        .textRole(.label)
+                        .monospaced()
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .fieldLayout(isFocused: false, isInvalid: false)
+                .viewAccessibility(CouponFieldLook.appliedAccessibility(code: code.wrappedValue, label: label))
+                .frame(maxWidth: .infinity)
+                Button {
+                    CouponFieldLook.remove(events: CouponFieldEvents(log: log), remove: remove)
+                } label: {
+                    Text(KitWords.removeOffer)
+                }
+                .buttonStyle(.secondary)
             }
-            .buttonStyle(.secondary)
-            .disabled(isChecking || CouponFieldLook.trimmed(code.wrappedValue).isEmpty)
-            .viewAccessibility(CouponFieldLook.applyAccessibility(isChecking: isChecking))
-        }
-    }
-
-    /// Whether the app's `apply` is running.
-    private var isChecking: Bool {
-        checking != nil
-    }
-
-    /// Starts applying the typed code, where there is one and no check is running: to its end, whatever becomes of
-    /// the field (``AwaitedWork/start(_:)``).
-    private func startApplying() {
-        let events = CouponFieldEvents(log: log)
-        guard CouponFieldLook.tapApply(
-            code: code.wrappedValue,
-            isChecking: isChecking,
-            events: events,
-            locale: locale,
-            announcer: announcer
-        ) else { return }
-        didFail = false
-        isEdited = false
-        let typed = CouponFieldLook.trimmed(code.wrappedValue)
-        checking = AwaitedWork.start { [apply] in
-            await CouponFieldLook.run(apply, code: typed, events: events)
-        }
-    }
-}
-
-/// The line under a coupon field: the app's message for an applied code, the reason a code was refused, or that the
-/// check failed, each beside a symbol, so it shows by more than colour; a refusal or failure goes as the person edits.
-private struct CouponFieldOutcome: View {
-    let status: CouponField.Status
-    let didFail: Bool
-    let isEdited: Bool
-    let tokens: CouponFieldTokens
-
-    @Environment(\.resolvedTheme) private var theme
-
-    var body: some View {
-        if let outcome = CouponFieldLook.outcome(status: status, didFail: didFail, isEdited: isEdited) {
-            HStack(alignment: .firstTextBaseline, spacing: theme.spacing.xSmall) {
-                Icon(
-                    systemImage: outcome.isSuccess
-                        ? tokens.appliedSymbol ?? CouponFieldLook.appliedSymbol
-                        : tokens.rejectedSymbol ?? CouponFieldLook.rejectedSymbol,
-                    coloring: .tone(outcome.tone)
-                )
-                outcome.words
-                    .textLook(outcome.look)
-                    .fixedSize(horizontal: false, vertical: true)
+            if let message {
+                CheckedFieldLineView(line: .accepted(message))
+                    .accessibilityFocused($isReadingMessage)
             }
-            .textMarkRoom(.vertical)
-            .viewAccessibility(outcome.accessibility)
         }
     }
 }

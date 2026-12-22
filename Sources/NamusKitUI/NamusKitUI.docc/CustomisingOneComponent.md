@@ -26,7 +26,7 @@ all optional:
 | `editable(action:)` on ``Avatar`` | ``AvatarEditableTokens`` | The edit button's symbol and tone |
 | `ring(_:)` on ``Avatar`` | ``AvatarRingTokens`` | The gap between the ring and the picture |
 | ``AvatarStack`` | ``AvatarStackTokens`` | How far the faces overlap, the cut-out's surface, the count's tone |
-| ``CouponField`` | ``CouponFieldTokens`` | Spacing, the button's control size, the applied and refused symbols |
+| ``CouponField`` | ``CouponFieldTokens`` | Spacing |
 | ``PollOptionRow`` | ``PollOptionRowTokens`` | The bar's tone, the chosen option's tone, spacing |
 | ``ReceiptRow`` | ``ReceiptRowTokens`` | The label's text role, the member's face size, spacing |
 | ``HoldToConfirmButton`` | ``HoldToConfirmButtonTokens`` | The control size, the symbol in the ring, spacing |

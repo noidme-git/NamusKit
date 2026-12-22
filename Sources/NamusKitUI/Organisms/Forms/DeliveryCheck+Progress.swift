@@ -27,8 +27,7 @@ struct DeliveryCheckProgress: Equatable {
         finishedChecks += 1
     }
 
-    /// The app's check stopped without finishing: it threw, which the field says, or it was cancelled, as the view
-    /// went away.
+    /// The app's check stopped without finishing: it threw, which the field says, or the app cancelled it.
     mutating func stopped() {
         isChecking = false
     }
