@@ -1,9 +1,11 @@
 import Foundation
 import NamusKitCore
+import NamusKitCoreTesting
 import NamusKitListings
 import Testing
 
-/// Searching and paging, offers, saved searches and loaded options, and what a backend without a part answers.
+/// Searching and paging, offers, saved searches, saved listings and loaded options, and what a backend without a part
+/// answers.
 extension InMemoryListingServiceTests {
     static let colour = ListingAttribute.Key.sample("colour")
 
@@ -140,6 +142,47 @@ extension InMemoryListingServiceTests {
         }
     }
 
+    // MARK: Saved listings
+
+    @Test("A listing saved is kept with when it was saved, saving it again keeps that date, and unsaving takes it out")
+    func savedListings() async throws {
+        let clock = ImmediateClock(startDate: Samples.now)
+        let service = InMemoryListingService(account: Samples.buyer, listings: Self.shelf, now: { clock.date })
+        let bicycle = Samples.bicycle().id
+        let flat = Listing.ID.sample("flat-1")
+        let key = ListingWrite.ID()
+        try await service.setSaved(true, for: bicycle, key: key)
+        clock.advance(by: .seconds(3_600))
+        try await service.setSaved(true, for: flat, key: ListingWrite.ID())
+        try await service.setSaved(true, for: bicycle, key: ListingWrite.ID())
+        #expect(try await service.savedListings() == [
+            SavedListing(listingID: bicycle, savedDate: Samples.now),
+            SavedListing(listingID: flat, savedDate: Samples.hour(1))
+        ])
+
+        try await service.setSaved(false, for: bicycle, key: ListingWrite.ID())
+        try await service.setSaved(false, for: bicycle, key: ListingWrite.ID())
+        #expect(try await service.savedListings().map(\.listingID) == [flat])
+        #expect(await service.requests.first == .setSaved(true, for: bicycle, key: key))
+        #expect(await service.requests.map(\.kind) == [
+            .setSaved, .setSaved, .setSaved, .savedListings, .setSaved, .setSaved, .savedListings
+        ])
+    }
+
+    @Test("A saved listing that has gone stays saved until it's unsaved; one the service doesn't hold can't be saved")
+    func savedListingThatHasGone() async throws {
+        let gone = SavedListing(listingID: .sample("sold-and-gone"), savedDate: Samples.day(-2))
+        let service = InMemoryListingService(
+            account: Samples.buyer, listings: Self.shelf, savedListings: [gone], now: { Samples.now }
+        )
+        #expect(try await service.savedListings() == [gone])
+        await #expect(throws: ListingsError.notFound) {
+            try await service.setSaved(true, for: .sample("no-such-listing"), key: ListingWrite.ID())
+        }
+        try await service.setSaved(false, for: gone.listingID, key: ListingWrite.ID())
+        #expect(try await service.savedListings().isEmpty)
+    }
+
     // MARK: Options
 
     @Test("Options that load on demand are those whose condition holds for the values chosen")
@@ -171,7 +214,12 @@ extension InMemoryListingServiceTests {
 
     // MARK: Parts a backend may not have
 
-    @Test("A backend with only the required calls has no options, packages, offers, saved searches or allowances")
+    @Test(
+        """
+        A backend with only the required calls has no options, packages, offers, saved searches, saved listings or \
+        allowances, and deletes no photos
+        """
+    )
     func optionalPartsAreUnsupported() async {
         let service: any ListingService = CatalogueOnly()
         let key = ListingWrite.ID()
@@ -196,6 +244,13 @@ extension InMemoryListingServiceTests {
         }
         await #expect(throws: ListingsError.unsupported) {
             try await service.redeem(PackageOrder(packageID: .sample("any"), key: key))
+        }
+        await #expect(throws: ListingsError.unsupported) { try await service.savedListings() }
+        await #expect(throws: ListingsError.unsupported) {
+            try await service.setSaved(true, for: Samples.bicycle().id, key: key)
+        }
+        await #expect(throws: ListingsError.unsupported) {
+            try await service.deletePhoto(Listing.Photo(id: Listing.Photo.ID()), key: key)
         }
     }
 }

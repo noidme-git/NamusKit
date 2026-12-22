@@ -32,6 +32,10 @@ import NamusKitCore
 /// - **Search.** It finds live listings whose title and details hold every folded word of the query, in its category
 ///   or one under it, whose attributes, price and place match, in the order the listings were given and made. Pages
 ///   hold `pageSize` listings, and a page mark it didn't give is ``ListingsError/notFound``.
+/// - **Saved listings.** It keeps them in the order they were saved, each dated by its clock, and keeps one whose
+///   listing has gone until it's unsaved; saving a listing it doesn't hold is ``ListingsError/notFound``.
+/// - **Photos.** It keeps each photo uploaded until it's deleted; deleting one it doesn't keep is
+///   ``ListingsError/notFound``.
 ///
 /// To test a failure, ``setError(_:for:)`` a kind of call; to test what happens while calls are slow, ``hold(_:)`` a
 /// kind and ``release(_:)`` it later. As a stand-in for tests and previews it never logs.
@@ -48,6 +52,8 @@ public actor InMemoryListingService: ListingService {
     let storedPackages: [ListingPackage]
     var storedOffers: [ListingOffer]
     var storedSearches: [SavedSearch]
+    var storedSavedListings: [SavedListing]
+    var storedPhotos: Set<Listing.Photo.ID> = []
     var storedAllowances: [Allowance]
     let lifecycle: ListingLifecycle
     let negotiation: ListingOffer.Negotiation
@@ -78,6 +84,7 @@ public actor InMemoryListingService: ListingService {
     ///   - listings: The listings it holds at first.
     ///   - offers: The offers it holds at first.
     ///   - savedSearches: The person's saved searches at first.
+    ///   - savedListings: The person's saved listings at first, in the order they were saved.
     ///   - allowances: The person's allowances at first; none, so listings aren't metered, by default.
     ///   - packages: The packages it sells.
     ///   - loadedOptions: The options of attributes whose options load on demand, by attribute, each offered while
@@ -93,6 +100,7 @@ public actor InMemoryListingService: ListingService {
         listings: [Listing] = [],
         offers: [ListingOffer] = [],
         savedSearches: [SavedSearch] = [],
+        savedListings: [SavedListing] = [],
         allowances: [Allowance] = [],
         packages: [ListingPackage] = [],
         loadedOptions: [ListingAttribute.Key: [ListingAttribute.Option]] = [:],
@@ -107,6 +115,7 @@ public actor InMemoryListingService: ListingService {
         self.listings = listings
         self.storedOffers = offers
         self.storedSearches = savedSearches
+        self.storedSavedListings = savedListings
         self.storedAllowances = allowances
         self.storedPackages = packages
         self.storedOptions = loadedOptions

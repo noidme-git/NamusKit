@@ -220,6 +220,16 @@ struct CodableTests {
         #expect(try Self.roundTrip(inRegion) == inRegion)
     }
 
+    @Test("A saved listing comes back as it was, the listing's identifier as a bare string")
+    func savedListings() throws {
+        let saved = SavedListing(listingID: .sample("bike-1"), savedDate: Samples.day(-2))
+        #expect(try Self.roundTrip(saved) == saved)
+        let object = try #require(
+            try JSONSerialization.jsonObject(with: JSONEncoder().encode(saved)) as? [String: Any]
+        )
+        #expect(object["listingID"] as? String == "bike-1")
+    }
+
     @Test("A draft, with the backend's refusal, comes back as it was")
     func drafts() throws {
         let draft = ListingDraft(

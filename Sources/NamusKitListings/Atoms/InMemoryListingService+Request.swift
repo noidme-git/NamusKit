@@ -23,10 +23,14 @@ extension InMemoryListingService {
         case offers(page: String?)
         /// ``InMemoryListingService/savedSearches()``.
         case savedSearches
+        /// ``InMemoryListingService/savedListings()``.
+        case savedListings
         /// ``InMemoryListingService/allowances()``.
         case allowances
         /// ``InMemoryListingService/upload(_:key:)`` of a photo.
         case upload(Listing.Photo.ID, key: ListingWrite.ID)
+        /// ``InMemoryListingService/deletePhoto(_:key:)`` of a photo.
+        case deletePhoto(Listing.Photo.ID, key: ListingWrite.ID)
         /// ``InMemoryListingService/create(in:_:key:)`` in a category.
         case create(in: ListingCategory.ID, key: ListingWrite.ID)
         /// ``InMemoryListingService/update(_:in:to:baseRevision:key:)`` of a listing, from a revision.
@@ -43,6 +47,8 @@ extension InMemoryListingService {
         case deleteSearch(SavedSearch.ID, key: ListingWrite.ID)
         /// ``InMemoryListingService/markViewed(_:at:key:)`` of a search.
         case markViewed(SavedSearch.ID, key: ListingWrite.ID)
+        /// ``InMemoryListingService/setSaved(_:for:key:)``, saving a listing or unsaving it.
+        case setSaved(Bool, for: Listing.ID, key: ListingWrite.ID)
         /// ``InMemoryListingService/report(_:key:)`` of a listing.
         case report(Listing.ID, key: ListingWrite.ID)
         /// ``InMemoryListingService/redeem(_:)`` of a package, under the order's key.
@@ -59,8 +65,10 @@ extension InMemoryListingService {
             case .ownListings: .ownListings
             case .offers: .offers
             case .savedSearches: .savedSearches
+            case .savedListings: .savedListings
             case .allowances: .allowances
             case .upload: .upload
+            case .deletePhoto: .deletePhoto
             case .create: .create
             case .update: .update
             case .apply: .apply
@@ -69,6 +77,7 @@ extension InMemoryListingService {
             case .save: .save
             case .deleteSearch: .deleteSearch
             case .markViewed: .markViewed
+            case .setSaved: .setSaved
             case .report: .report
             case .redeem: .redeem
             }
@@ -77,12 +86,13 @@ extension InMemoryListingService {
         /// The change's key; nil for a call that reads.
         public var key: ListingWrite.ID? {
             switch self {
-            case .upload(_, let key), .create(_, let key), .update(_, _, let key), .apply(_, _, let key),
-                 .delete(_, let key), .send(_, let key), .save(_, let key), .deleteSearch(_, let key),
-                 .markViewed(_, let key), .report(_, let key), .redeem(_, let key):
+            case .upload(_, let key), .deletePhoto(_, let key), .create(_, let key), .update(_, _, let key),
+                 .apply(_, _, let key), .delete(_, let key), .send(_, let key), .save(_, let key),
+                 .deleteSearch(_, let key), .markViewed(_, let key), .setSaved(_, _, let key), .report(_, let key),
+                 .redeem(_, let key):
                 key
             case .categories, .options, .packages, .search, .listing, .ownListings, .offers, .savedSearches,
-                 .allowances:
+                 .savedListings, .allowances:
                 nil
             }
         }
@@ -109,10 +119,14 @@ extension InMemoryListingService.Request {
         case offers
         /// ``InMemoryListingService/savedSearches()``.
         case savedSearches
+        /// ``InMemoryListingService/savedListings()``.
+        case savedListings
         /// ``InMemoryListingService/allowances()``.
         case allowances
         /// ``InMemoryListingService/upload(_:key:)``.
         case upload
+        /// ``InMemoryListingService/deletePhoto(_:key:)``.
+        case deletePhoto
         /// ``InMemoryListingService/create(in:_:key:)``.
         case create
         /// ``InMemoryListingService/update(_:in:to:baseRevision:key:)``.
@@ -129,6 +143,8 @@ extension InMemoryListingService.Request {
         case deleteSearch
         /// ``InMemoryListingService/markViewed(_:at:key:)``.
         case markViewed
+        /// ``InMemoryListingService/setSaved(_:for:key:)``.
+        case setSaved
         /// ``InMemoryListingService/report(_:key:)``.
         case report
         /// ``InMemoryListingService/redeem(_:)``.

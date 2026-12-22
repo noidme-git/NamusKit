@@ -159,6 +159,27 @@ struct InMemoryListingServiceTests {
         }
     }
 
+    // MARK: Photos
+
+    @Test("A photo removed after its upload is deleted once, and one the service doesn't keep isn't found")
+    func deletePhoto() async throws {
+        let service = Self.service()
+        let upload = Listing.Photo.Upload(
+            id: Listing.Photo.ID(), data: Data([0xFF, 0xD8, 0xFF]), contentType: "image/jpeg"
+        )
+        let photo = try await service.upload(upload, key: ListingWrite.ID())
+        let key = ListingWrite.ID()
+        try await service.deletePhoto(photo, key: key)
+        try await service.deletePhoto(photo, key: key)
+        await #expect(throws: ListingsError.notFound) {
+            try await service.deletePhoto(photo, key: ListingWrite.ID())
+        }
+        await #expect(throws: ListingsError.notFound) {
+            try await service.deletePhoto(Listing.Photo(id: Listing.Photo.ID()), key: ListingWrite.ID())
+        }
+        #expect(await service.requests[1...2] == [.deletePhoto(photo.id, key: key), .deletePhoto(photo.id, key: key)])
+    }
+
     // MARK: Scripting
 
     @Test("A call fails as set for its kind, other kinds still work, and it works again once the error is cleared")

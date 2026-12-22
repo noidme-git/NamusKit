@@ -18,9 +18,10 @@ import Foundation
 /// whether an edit against an older one is refused with ``ListingsError/conflict`` or the newest edit simply wins is
 /// the adapter's to say.
 ///
-/// **Parts a backend may not have.** Attribute options loaded on demand, packages, offers, saved searches, reports,
-/// allowances and redeeming a package have default implementations that throw ``ListingsError/unsupported``, which
-/// means "this marketplace has none": the part stays empty, and no error is shown.
+/// **Parts a backend may not have.** Attribute options loaded on demand, packages, offers, saved searches, saved
+/// listings, reports, allowances, redeeming a package and deleting a photo have default implementations that throw
+/// ``ListingsError/unsupported``, which means "this marketplace has none": the part stays empty, and no error is
+/// shown.
 public protocol ListingService: Sendable {
     // MARK: The catalogue
 
@@ -70,6 +71,9 @@ public protocol ListingService: Sendable {
     /// The searches the person saved.
     func savedSearches() async throws(ListingsError) -> [SavedSearch]
 
+    /// The listings the person saved, each with when they saved it, those that have gone included.
+    func savedListings() async throws(ListingsError) -> [SavedListing]
+
     /// The person's allowances, as the backend counts them now.
     func allowances() async throws(ListingsError) -> [Allowance]
 
@@ -82,6 +86,13 @@ public protocol ListingService: Sendable {
     ///   - key: The change's key, which the backend applies once.
     /// - Returns: The photo as the backend keeps it, with where it's kept.
     func upload(_ photo: Listing.Photo.Upload, key: ListingWrite.ID) async throws(ListingsError) -> Listing.Photo
+
+    /// Deletes a photo kept for a listing that no listing shows, such as one removed from a draft after its upload.
+    ///
+    /// - Parameters:
+    ///   - photo: The photo as ``upload(_:key:)`` gave it back.
+    ///   - key: The change's key, which the backend applies once.
+    func deletePhoto(_ photo: Listing.Photo, key: ListingWrite.ID) async throws(ListingsError)
 
     /// Publishes a new listing in `category`, as the person submits it, using one of their allowances when the
     /// marketplace meters listings.
@@ -173,6 +184,16 @@ public protocol ListingService: Sendable {
     func markViewed(_ id: SavedSearch.ID, at date: Date, key: ListingWrite.ID) async throws(ListingsError)
         -> SavedSearch
 
+    /// Saves a listing in the person's saved listings, dated as the backend applies the change, or unsaves it.
+    ///
+    /// Saving a listing already saved keeps the date it was saved, and unsaving one that isn't saved changes nothing.
+    ///
+    /// - Parameters:
+    ///   - isSaved: Whether the listing is to be saved.
+    ///   - id: The listing.
+    ///   - key: The change's key, which the backend applies once.
+    func setSaved(_ isSaved: Bool, for id: Listing.ID, key: ListingWrite.ID) async throws(ListingsError)
+
     /// Reports a listing to the marketplace's moderators.
     ///
     /// - Parameters:
@@ -212,8 +233,18 @@ extension ListingService {
         throw .unsupported
     }
 
+    /// Throws ``ListingsError/unsupported``: the marketplace keeps no saved listings.
+    public func savedListings() async throws(ListingsError) -> [SavedListing] {
+        throw .unsupported
+    }
+
     /// Throws ``ListingsError/unsupported``: the marketplace meters nothing.
     public func allowances() async throws(ListingsError) -> [Allowance] {
+        throw .unsupported
+    }
+
+    /// Throws ``ListingsError/unsupported``: the marketplace deletes no photos it keeps.
+    public func deletePhoto(_ photo: Listing.Photo, key: ListingWrite.ID) async throws(ListingsError) {
         throw .unsupported
     }
 
@@ -235,6 +266,11 @@ extension ListingService {
     /// Throws ``ListingsError/unsupported``: the marketplace keeps no saved searches.
     public func markViewed(_ id: SavedSearch.ID, at date: Date, key: ListingWrite.ID) async throws(ListingsError)
         -> SavedSearch {
+        throw .unsupported
+    }
+
+    /// Throws ``ListingsError/unsupported``: the marketplace keeps no saved listings.
+    public func setSaved(_ isSaved: Bool, for id: Listing.ID, key: ListingWrite.ID) async throws(ListingsError) {
         throw .unsupported
     }
 

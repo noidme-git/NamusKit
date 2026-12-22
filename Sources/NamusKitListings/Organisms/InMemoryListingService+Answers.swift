@@ -79,6 +79,12 @@ extension InMemoryListingService {
         return storedSearches
     }
 
+    /// The account's saved listings, in the order they were saved.
+    public func savedListings() async throws(ListingsError) -> [SavedListing] {
+        try await arrive(.savedListings)
+        return storedSavedListings
+    }
+
     /// The account's allowances, with the uses it counted.
     public func allowances() async throws(ListingsError) -> [Allowance] {
         try await arrive(.allowances)
@@ -93,7 +99,19 @@ extension InMemoryListingService {
         key: ListingWrite.ID
     ) async throws(ListingsError) -> Listing.Photo {
         try await change(.upload(photo.id, key: key)) { () throws(ListingsError) in
-            Listing.Photo(id: photo.id, url: URL(string: "https://photos.invalid")?.appending(path: photo.id.rawValue))
+            storedPhotos.insert(photo.id)
+            return Listing.Photo(
+                id: photo.id, url: URL(string: "https://photos.invalid")?.appending(path: photo.id.rawValue)
+            )
+        }
+    }
+
+    /// Deletes a photo it keeps.
+    ///
+    /// - Throws: ``ListingsError/notFound`` for a photo it doesn't keep.
+    public func deletePhoto(_ photo: Listing.Photo, key: ListingWrite.ID) async throws(ListingsError) {
+        try await change(.deletePhoto(photo.id, key: key)) { () throws(ListingsError) in
+            guard storedPhotos.remove(photo.id) != nil else { throw .notFound }
         }
     }
 
@@ -211,6 +229,24 @@ extension InMemoryListingService {
             storedSearches[index].lastViewedDate = date
             storedSearches[index].newListingCount = 0
             return storedSearches[index]
+        }
+    }
+
+    /// Saves the listing, dated by its clock, or unsaves it.
+    ///
+    /// - Throws: ``ListingsError/notFound`` for saving a listing it doesn't hold and hasn't saved.
+    public func setSaved(_ isSaved: Bool, for id: Listing.ID, key: ListingWrite.ID) async throws(ListingsError) {
+        try await change(.setSaved(isSaved, for: id, key: key)) { () throws(ListingsError) in
+            let index = storedSavedListings.firstIndex { $0.listingID == id }
+            switch (isSaved, index) {
+            case (true, nil):
+                guard listings.contains(where: { $0.id == id }) else { throw .notFound }
+                storedSavedListings.append(SavedListing(listingID: id, savedDate: now()))
+            case (false, let index?):
+                storedSavedListings.remove(at: index)
+            case (true, _?), (false, nil):
+                break
+            }
         }
     }
 

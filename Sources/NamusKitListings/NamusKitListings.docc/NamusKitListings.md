@@ -2,14 +2,14 @@
 
 Listings for any marketplace, such as things for sale, homes to rent, jobs and services: a listing's life and its
 moves, category schemas and their checks, offers between a buyer and a seller, allowances and packages, and saved
-searches, with no views and no words of its own, over any backend.
+listings and searches, with no views and no words of its own, over any backend.
 
 ## Overview
 
 The values here are a marketplace's, whatever backend holds it: a ``Listing`` with what its owner wrote, its
 ``ListingContent``; the ``ListingCategory`` it's in, whose ``ListingSchema`` says what its listings hold; a
 ``ListingOffer`` and its rounds; the ``Allowance``s and ``ListingPackage``s that meter what a person may post; and the
-``SavedSearch``es a person keeps. The backend is the authority on each of them: the kit's rules let an app show what's
+``SavedListing``s and ``SavedSearch``es a person keeps. The backend is the authority on each of them: the kit's rules let an app show what's
 allowed, and what's wrong, before the person tries. A listing a paid placement lifts is an ad, and
 ``Listing/isSponsored(at:)`` is the one rule that says so, with no switch to show it without the sponsored mark.
 
@@ -84,8 +84,9 @@ An adapter that keeps listings on Nostr relays follows these rules:
 - ``ListingPackage``
 - ``PackageOrder``
 
-### Saved searches
+### Saved listings and searches
 
+- ``SavedListing``
 - ``ListingQuery``
 - ``ListingResults``
 - ``SavedSearch``
