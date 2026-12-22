@@ -26,10 +26,6 @@ struct ClockUseTests {
     static let systemClockUsers: [String: String] = [
         "NamusKitAI/Organisms/OnDeviceModel.swift":
             "the system model's adapter: it dates a refusal's retry from the system's clock, and takes no now yet",
-        "NamusKitCalls/Organisms/CallKitSystem.swift":
-            "CallKit glue: it holds an Accept until shortly before CallKit's own timeout date, and takes no clock yet",
-        "NamusKitCalls/Organisms/CallKitSystem+Delegate.swift":
-            "CallKit glue: held calls come off hold a moment after the device's other call ends; it takes no clock yet",
         "NamusKitCore/Molecules/Log.swift":
             "the disabled log, which writes nothing, so never dates an entry",
         "NamusKitNotifications/Organisms/SystemNotificationScheduler.swift":

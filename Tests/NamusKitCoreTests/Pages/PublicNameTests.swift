@@ -12,9 +12,7 @@ struct PublicNameTests {
     static let renamesInProgress: [String: Set<String>] = [
         // The app kit's capability and the language's: the language's gets a role name of its own, held with the
         // language.
-        "Capability": ["NamusKitApp", "NamusKitLanguage"],
-        // Messaging's, against Swift Testing's.
-        "Attachment": ["NamusKitMessaging"]
+        "Capability": ["NamusKitApp", "NamusKitLanguage"]
     ]
 
     /// Every kit's public types, read from the package's sources.
