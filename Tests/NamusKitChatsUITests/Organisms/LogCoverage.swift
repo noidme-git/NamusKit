@@ -62,7 +62,8 @@ enum LogCoverage {
     /// The organisms, by their files, that don't log, and why.
     static let silentOrganisms: [String: String] = [
         "Organisms/MessagingInboxService.swift": "Passes each call to Messaging, whose store and messenger log it.",
-        "Organisms/IndexMessageSearch.swift": "Passes each search to NamusKitSearch's index, which logs it."
+        "Organisms/IndexMessageSearch.swift": "Passes each search to NamusKitSearch's index, which logs it.",
+        "Organisms/MessageStore+MessageHistory.swift": "The store's own reads, which its log writes."
     ]
 
     /// The public types that don't log, and why.
