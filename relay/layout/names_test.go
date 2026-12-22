@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // The names rules. The public tree names no app, host or brand: the test reads a word list from the file the
@@ -223,14 +225,7 @@ func TestNameRules(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			root := t.TempDir()
-			file := filepath.Join(root, filepath.FromSlash(test.file))
-			if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(file, []byte(test.contents), 0o644); err != nil {
-				t.Fatal(err)
-			}
+			root := testkit.TempDir(t, map[string]string{test.file: test.contents})
 			roots := []string{filepath.Join(root, "relay"), filepath.Join(root, "relay-vectors")}
 			got, err := nameProblems(roots, test.words)
 			if err != nil {
@@ -244,18 +239,13 @@ func TestNameRules(t *testing.T) {
 }
 
 func TestNamesList(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "names")
-	if err := os.WriteFile(file, []byte("# app names\n\n  SampleApp \nsample.example\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	words, err := readNamesList(file)
+	list := testkit.TempDir(t, map[string]string{"names": "# app names\n\n  SampleApp \nsample.example\n",
+		"empty": "# only a comment\n"})
+	words, err := readNamesList(filepath.Join(list, "names"))
 	if err != nil || !slices.Equal(words, []string{"sampleapp", "sample.example"}) {
 		t.Errorf("got %v, %v", words, err)
 	}
-	if err := os.WriteFile(file, []byte("# only a comment\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := readNamesList(file); err == nil {
+	if _, err := readNamesList(filepath.Join(list, "empty")); err == nil {
 		t.Error("took a list with no words")
 	}
 }
