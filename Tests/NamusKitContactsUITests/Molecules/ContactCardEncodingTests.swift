@@ -59,7 +59,8 @@ struct ContactCardEncodingTests {
     }
 
     @Test("Damaged bytes are refused", arguments: [
-        "empty", "cut short", "no identity", "a bad identity", "a field twice", "a name not UTF-8", "too long"
+        "empty", "cut short", "no identity", "a bad identity", "a field twice", "an unknown field twice",
+        "a name not UTF-8", "too long"
     ])
     func malformed(_ damage: String) throws {
         let identity = TLVRecord(tag: 1, value: ada.rawRepresentation)
@@ -69,6 +70,8 @@ struct ContactCardEncodingTests {
         case "no identity": try bytes([TLVRecord(tag: 2, value: Data("Ada".utf8))])
         case "a bad identity": try bytes([TLVRecord(tag: 1, value: Data([1, 2, 3]))])
         case "a field twice": try bytes([identity, identity])
+        case "an unknown field twice":
+            try bytes([identity, TLVRecord(tag: 99, value: Data()), TLVRecord(tag: 99, value: Data())])
         case "a name not UTF-8": try bytes([identity, TLVRecord(tag: 2, value: Data([0xFF, 0xFE]))])
         default: try bytes([identity, TLVRecord(tag: 3, value: Data(count: ContactCard.maximumEncodedLength))])
         }

@@ -4,7 +4,8 @@ import NamusKitIdentity
 import NamusKitWire
 
 /// A card's bytes: a format version, then the contact's public identity, name and app data as TLV records, each tag
-/// and length in LEB128. A reader skips fields it doesn't know, so a later version can add some.
+/// and length in LEB128, read by NamusKitWire's ``TLVFields``. Each tag appears at most once; a reader skips fields it
+/// doesn't know, so a later version can add some.
 extension ContactCard {
     /// The versions of the card's format.
     enum Version: UInt8 {
@@ -25,22 +26,22 @@ extension ContactCard {
     static let maximumNameLength = 1_024
 
     private static let envelope = EnvelopeFormat<Version>()
-    private static let records = TLVFormat(tagEncoding: .leb128, lengthPrefix: .leb128)
 
     /// The card's bytes, for the app to send in a message or show as a QR code of its own. Read them back with
     /// ``init(rawRepresentation:)``.
     public var rawRepresentation: Data {
-        var fields = [TLVRecord(tag: Field.publicIdentity.rawValue, value: publicIdentity.rawRepresentation)]
+        var fields = TLVFieldWriter()
+        fields.append(Field.publicIdentity.rawValue, publicIdentity.rawRepresentation)
         if let name = profile.name {
-            fields.append(TLVRecord(tag: Field.name.rawValue, value: Data(name.utf8)))
+            fields.append(Field.name.rawValue, name)
         }
         if let appData = profile.appData {
-            fields.append(TLVRecord(tag: Field.appData.rawValue, value: appData))
+            fields.append(Field.appData.rawValue, appData)
         }
         do {
-            return try Self.envelope.encode(Self.records.encode(fields), version: .first)
+            return try Self.envelope.encode(fields.encoded(), version: .first)
         } catch {
-            // A one-byte version, and LEB128 tags and lengths, fit any record a Data can hold.
+            // A one-byte version fits any payload a Data can hold.
             preconditionFailure("A card always encodes")
         }
     }
@@ -54,32 +55,23 @@ extension ContactCard {
     ///   them.
     public init(rawRepresentation: some DataProtocol) throws(ContactsUIError) {
         guard rawRepresentation.count <= Self.maximumEncodedLength else { throw .malformedCard }
-        let records: [TLVRecord]
+        let payload: Data
         do {
-            guard case .known(.first, let payload) = try Self.envelope.decode(rawRepresentation) else {
+            guard case .known(.first, let known) = try Self.envelope.decode(rawRepresentation) else {
                 throw ContactsUIError.unsupportedVersion
             }
-            records = try Self.records.decode(payload)
+            payload = known
         } catch {
             throw error as? ContactsUIError ?? .malformedCard
         }
-        var fields: [UInt64: Data] = [:]
-        for record in records {
-            guard fields.updateValue(record.value, forKey: record.tag) == nil else { throw .malformedCard }
-        }
-        guard let identityBytes = fields[Field.publicIdentity.rawValue],
+        let fields = try TLVFields(decoding: payload, repeats: .never, malformed: ContactsUIError.malformedCard)
+        guard let identityBytes = try fields.data(Field.publicIdentity.rawValue),
               let publicIdentity = try? PublicIdentity(rawRepresentation: identityBytes) else {
             throw .malformedCard
         }
-        let name: String?
-        if let nameBytes = fields[Field.name.rawValue] {
-            guard nameBytes.count <= Self.maximumNameLength,
-                  let text = String(validating: nameBytes, as: UTF8.self) else { throw .malformedCard }
-            name = text
-        } else {
-            name = nil
-        }
-        guard let profile = try? Profile(name: name, appData: fields[Field.appData.rawValue]) else {
+        let name = try fields.string(Field.name.rawValue, maximumByteCount: Self.maximumNameLength)
+        let appData = try fields.data(Field.appData.rawValue)
+        guard let profile = try? Profile(name: name, appData: appData) else {
             throw .malformedCard
         }
         self.init(publicIdentity: publicIdentity, profile: profile)
