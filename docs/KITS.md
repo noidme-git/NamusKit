@@ -44,7 +44,7 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 11 | NamusKitMessaging | Domain | conversations, messages, receipts, history storage | 3 |
 | 12 | NamusKitContacts | Domain | contacts, requests, invites by link or QR | 3 |
 | 13 | NamusKitGroups | Domain | group membership and group keys with epochs | 4 |
-| 14 | NamusKitMedia | Domain | photos, videos and voice notes: pick, compress, thumbnail, send, receive | 3 |
+| 14 | NamusKitMedia | Domain | photos, videos and voice notes, with no interface: prepare (compress, thumbnail, strip metadata), describe, and chunk and reassemble for transfer | 3 |
 | 15 | NamusKitCalls | Domain | call states, CallKit and PushKit glue, ringing | 4 |
 | 16 | NamusKitNotifications | Domain | local notifications, categories and actions, push registration | 2 |
 | 17 | NamusKitSearch | Domain | an on-device full-text index | 2 |
