@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 @testable import NamusKitMedia
@@ -113,5 +114,29 @@ struct VideoTranscoderFileTests {
         }
         let leftovers = try Self.leftovers(in: directory)
         #expect(leftovers == ["source.mp4"])
+    }
+
+    @Test("A video its transform shrinks as it plays is checked at the size its frames are decoded")
+    func refusesVideoShrunkAsItPlays() async throws {
+        let directory = try TemporaryDirectory()
+        let source = directory.file("source.mp4")
+        try await Fixtures.writeVideo(
+            to: source, width: 160, height: 120, frameCount: 10,
+            transform: CGAffineTransform(scaleX: 0.5, y: 0.5)
+        )
+        #expect(try await VideoDetails(contentsOf: source).pixelSize == PixelSize(width: 80, height: 60))
+        let limited = VideoTranscoder(limits: DecodingLimits(maximumDimension: 100, maximumPixelCount: 100_000))
+
+        await #expect(throws: MediaError.exceedsDecodingLimits) {
+            try await limited.transcode(source, to: directory.file("out.mp4")).output
+        }
+        await #expect(throws: MediaError.exceedsDecodingLimits) {
+            try await limited.posterFrame(of: source)
+        }
+        let leftovers = try Self.leftovers(in: directory)
+        #expect(leftovers == ["source.mp4"])
+
+        let atTheLimits = VideoTranscoder(limits: DecodingLimits(maximumDimension: 160, maximumPixelCount: 160 * 120))
+        _ = try await atTheLimits.posterFrame(of: source)
     }
 }

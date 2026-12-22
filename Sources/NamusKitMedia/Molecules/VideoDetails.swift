@@ -63,13 +63,17 @@ struct VideoTracks {
     let naturalSize: CGSize
     /// The rotation the picture plays with.
     let transform: CGAffineTransform
+    /// The largest picture a decoder works at, which the ``DecodingLimits`` are checked against.
+    let decodedSize: PixelSize
 
     init(_ asset: AVURLAsset) async throws(MediaError) {
         do {
             guard let video = try await asset.loadTracks(withMediaType: .video).first else {
                 throw MediaError.unreadable
             }
-            let (naturalSize, transform) = try await video.load(.naturalSize, .preferredTransform)
+            let (naturalSize, transform, formats) = try await video.load(
+                .naturalSize, .preferredTransform, .formatDescriptions
+            )
             let time = try await asset.load(.duration)
             guard naturalSize.width > 0, naturalSize.height > 0, time.isNumeric else { throw MediaError.unreadable }
             self.asset = asset
@@ -77,6 +81,7 @@ struct VideoTracks {
             self.audio = try await asset.loadTracks(withMediaType: .audio).first
             self.naturalSize = naturalSize
             self.transform = transform
+            self.decodedSize = Self.decodedSize(of: naturalSize, formats: formats)
             self.duration = .seconds(max(0, time.seconds))
         } catch let error as MediaError {
             throw error
@@ -85,14 +90,32 @@ struct VideoTracks {
         }
     }
 
-    /// Checks the picture's size against `limits` before any frame is decoded.
+    /// Checks the size the frames are decoded at against `limits` before any frame is decoded.
     ///
     /// - Throws: ``MediaError/exceedsDecodingLimits`` when it's past them.
     func check(_ limits: DecodingLimits) throws(MediaError) {
-        guard limits.allows(uprightSize) else { throw .exceedsDecodingLimits }
+        guard limits.allows(decodedSize) else { throw .exceedsDecodingLimits }
     }
 
-    /// The picture's size as it plays.
+    /// The largest picture a decoder works at for a track stored at `naturalSize` in `formats`: on each side, the
+    /// larger of the stored size and the frames as coded, in any of the formats.
+    ///
+    /// The transform plays no part. It can scale the picture as well as turn it, but only as it's shown: the reader
+    /// and the image generator decode every frame whole first. A side too large for an `Int` counts as the largest
+    /// one, which no limits allow.
+    static func decodedSize(of naturalSize: CGSize, formats: [CMFormatDescription]) -> PixelSize {
+        var width = Int(exactly: naturalSize.width.rounded(.up)) ?? .max
+        var height = Int(exactly: naturalSize.height.rounded(.up)) ?? .max
+        for format in formats where CMFormatDescriptionGetMediaType(format) == kCMMediaType_Video {
+            let coded = CMVideoFormatDescriptionGetDimensions(format)
+            width = max(width, Int(coded.width))
+            height = max(height, Int(coded.height))
+        }
+        return PixelSize(width: width, height: height)
+    }
+
+    /// The picture's size as it plays, which ``VideoDetails`` reports; the limits are checked against
+    /// ``decodedSize``.
     var uprightSize: PixelSize {
         let turned = CGRect(origin: .zero, size: naturalSize).applying(transform)
         return PixelSize(width: Int(abs(turned.width).rounded()), height: Int(abs(turned.height).rounded()))
