@@ -1,0 +1,45 @@
+# NamusKit's checks on GitHub's hosted runners: on every push to main and every pull request, once a week, and on
+# demand. The workflow may only read the repository, uses no secret, keeps nothing between runs, and checks out without
+# keeping a credential; each action is pinned to a commit, with its tag beside it. Tools/ci/test_workflow.py checks it.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tools:
+    name: Tools
+    # The Python checks need no Mac, so they run on the free Linux runner and leave the macOS runners to Swift.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The tools' own tests
+        run: |
+          python3 --version
+          python3 -I -B -m unittest discover -s Tools/publish-guard -p 'test_*.py'
+          python3 -I -B -m unittest discover -s Tools/release-gate -p 'test_*.py'
+          python3 -I -B -m unittest discover -s Tools/docs -p 'test_*.py'
+          python3 -I -B -m unittest discover -s Tools/ci -p 'test_*.py'
+      - name: No tracked file names a person or a machine
+        run: python3 -I -B Tools/publish-guard/guard.py tree --checkout .
+      - name: Every word is in every language, and reviewed
+        run: python3 -I -B Tools/release-gate/catalogs.py .

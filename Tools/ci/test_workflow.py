@@ -1,0 +1,181 @@
+"""Tests of .github/workflows/ci.yml, the checks GitHub's hosted runners make on the public repository: what keeps it
+safe to run on anyone's pull request, and what each job runs, on which runner. The workflow is read as text, as block
+style YAML, with no YAML parser. Run by CI with the other tools' tests:
+python3 -I -B -m unittest discover -s Tools/ci -p 'test_*.py'."""
+
+from __future__ import annotations
+
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+
+
+def indentation(line: str) -> int:
+    return len(line) - len(line.lstrip(" "))
+
+
+def meaningful(lines: list[str]) -> list[str]:
+    """`lines` without blank lines and lines that are only a comment."""
+    return [line for line in lines if line.strip() and not line.lstrip().startswith("#")]
+
+
+def mapping(lines: list[str]) -> dict[str, list[str]]:
+    """A block style mapping: each key at the block's own indentation, with its own line and the lines beneath it."""
+    lines = meaningful(lines)
+    margin = min((indentation(line) for line in lines), default=0)
+    found: dict[str, list[str]] = {}
+    for line in lines:
+        if indentation(line) == margin:
+            key = line.strip().split(":", 1)[0]
+            found[key] = [line]
+        elif found:
+            found[key].append(line)
+    return found
+
+
+def sequence(lines: list[str]) -> list[list[str]]:
+    """A block style sequence's items, each as the lines of a mapping, its dash turned to a space."""
+    lines = meaningful(lines)
+    margin = min((indentation(line) for line in lines), default=0)
+    items: list[list[str]] = []
+    for line in lines:
+        if indentation(line) == margin and line.lstrip().startswith("- "):
+            items.append([line.replace("- ", "  ", 1)])
+        elif items:
+            items[-1].append(line)
+    return items
+
+
+def value(entry: list[str] | None) -> str:
+    """What follows a key on its own line, without a comment; empty for a missing key."""
+    return re.sub(r"\s+#.*$", "", entry[0].split(":", 1)[1]).strip() if entry else ""
+
+
+def beneath(entry: list[str]) -> dict[str, list[str]]:
+    """The mapping beneath a key."""
+    return mapping(entry[1:])
+
+
+def script(step: dict[str, list[str]]) -> list[str]:
+    """A step's commands, one a line, a line that ends in a backslash joined to the next."""
+    entry = step.get("run")
+    if entry is None:
+        return []
+    lines = [line.strip() for line in entry[1:]] if value(entry) in ("|", "|-") else [value(entry)]
+    commands, continued = [], ""
+    for line in lines:
+        if line.endswith("\\"):
+            continued += line[:-1].strip() + " "
+        else:
+            commands.append(continued + line)
+            continued = ""
+    return commands
+
+
+class Workflow:
+    """The workflow file, read into its top-level keys, its jobs and their steps."""
+
+    def __init__(self, text: str):
+        self.text = text
+        self.top = mapping(text.splitlines())
+        self.jobs = {name: beneath(entry) for name, entry in beneath(self.top["jobs"]).items()}
+
+    def steps(self, job: str) -> list[dict[str, list[str]]]:
+        return [mapping(item) for item in sequence(self.jobs[job]["steps"][1:])]
+
+    def commands(self, job: str) -> list[str]:
+        return [command for step in self.steps(job) for command in script(step)]
+
+
+class WorkflowTestCase(unittest.TestCase):
+    def setUp(self):
+        self.workflow = Workflow(WORKFLOW.read_text(encoding="utf-8"))
+
+
+class SafetyTests(WorkflowTestCase):
+    """What lets the workflow run on anyone's pull request: it can only read the repository, holds no secret, keeps
+    nothing between runs, and runs only what its pinned actions and the repository's own files say."""
+
+    def test_it_runs_on_pushes_to_main_pull_requests_once_a_week_and_on_demand(self):
+        triggers = beneath(self.workflow.top["on"])
+        self.assertEqual(sorted(triggers), ["pull_request", "push", "schedule", "workflow_dispatch"])
+        self.assertEqual(value(beneath(triggers["push"]).get("branches")), "[main]")
+        schedule = [mapping(item) for item in sequence(triggers["schedule"][1:])]
+        self.assertEqual(len(schedule), 1)
+        self.assertRegex(value(schedule[0].get("cron")), r'^"\d+ \d+ \* \* [0-6]"$')
+
+    def test_it_may_only_read_the_repository(self):
+        self.assertEqual({key: value(entry) for key, entry in beneath(self.workflow.top["permissions"]).items()},
+                         {"contents": "read"})
+        for name, job in self.workflow.jobs.items():
+            self.assertNotIn("permissions", job, name)
+
+    def test_a_newer_run_for_the_same_ref_cancels_the_older(self):
+        concurrency = beneath(self.workflow.top["concurrency"])
+        self.assertIn("${{ github.ref }}", value(concurrency.get("group")))
+        self.assertEqual(value(concurrency.get("cancel-in-progress")), "true")
+
+    def test_every_step_stops_at_its_first_failing_command(self):
+        # GitHub runs a step named as bash with -e and -o pipefail; one that names no shell, without pipefail.
+        self.assertEqual(value(beneath(beneath(self.workflow.top["defaults"])["run"]).get("shell")), "bash")
+
+    def test_every_job_has_a_time_limit(self):
+        self.assertTrue(self.workflow.jobs)
+        for name, job in self.workflow.jobs.items():
+            self.assertRegex(value(job.get("timeout-minutes")), r"^\d+$", name)
+
+    def test_every_job_starts_with_a_checkout_that_keeps_no_credentials(self):
+        for name in self.workflow.jobs:
+            steps = self.workflow.steps(name)
+            self.assertTrue(steps, name)
+            for index, step in enumerate(steps):
+                checkout = value(step.get("uses")).startswith("actions/checkout@")
+                self.assertEqual(checkout, index == 0, f"{name}, step {index + 1}")
+                if checkout:
+                    self.assertEqual(value(beneath(step["with"]).get("persist-credentials")), "false", name)
+
+    def test_every_action_is_pinned_to_a_commit_with_its_tag_beside_it(self):
+        uses = re.findall(r"^\s*(?:- )?uses:\s*(.*)$", self.workflow.text, re.MULTILINE)
+        self.assertTrue(uses)
+        for action in uses:
+            self.assertRegex(action, r"^[\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+(\.\d+)*$")
+
+    def test_no_command_holds_an_expression_a_pull_request_could_fill(self):
+        # GitHub writes an expression's value into the script before the shell reads it, so text from a pull request,
+        # such as its branch's name, would run as a command. A step reads such values from its environment instead.
+        for name in self.workflow.jobs:
+            for command in self.workflow.commands(name):
+                self.assertNotIn("${{", command, name)
+
+    def test_it_holds_no_secret_cache_pull_request_target_or_private_path(self):
+        for forbidden in ["secrets.", "pull_request_target", "actions/cache", "/Users/", "/home/"]:
+            self.assertNotIn(forbidden, self.workflow.text)
+        for cache in re.findall(r"^\s*cache:\s*(\S*)", self.workflow.text, re.MULTILINE):
+            self.assertEqual(cache, "false")
+
+
+class ToolsJobTests(WorkflowTestCase):
+    """The Python checks run on the free Linux runner, which leaves the macOS runners for Swift."""
+
+    def test_it_runs_on_the_free_linux_runner(self):
+        self.assertEqual(value(self.workflow.jobs["tools"].get("runs-on")), "ubuntu-latest")
+
+    def test_it_runs_the_tests_of_every_tool_folder_that_has_them(self):
+        folders = sorted({path.parent.name for path in ROOT.glob("Tools/*/test_*.py")})
+        self.assertLessEqual({"ci", "docs", "publish-guard", "release-gate"}, set(folders))
+        commands = self.workflow.commands("tools")
+        for folder in folders:
+            self.assertIn(f"python3 -I -B -m unittest discover -s Tools/{folder} -p 'test_*.py'", commands)
+
+    def test_it_checks_every_tracked_file_and_then_every_word(self):
+        commands = self.workflow.commands("tools")
+        checks = ["python3 -I -B Tools/publish-guard/guard.py tree --checkout .",
+                  "python3 -I -B Tools/release-gate/catalogs.py ."]
+        self.assertEqual([command for command in commands if command in checks], checks)
+
+
+if __name__ == "__main__":
+    unittest.main()
