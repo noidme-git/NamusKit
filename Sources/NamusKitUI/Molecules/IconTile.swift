@@ -143,7 +143,7 @@ extension IconTile.Sizing {
     var textSizes: ClosedRange<DynamicTypeSize> {
         switch self {
         case .textStyle: IconTileMetrics.textSizes
-        case .side: IconMetrics.anyTextSize
+        case .side: .xSmall ... .accessibility5
         }
     }
 }

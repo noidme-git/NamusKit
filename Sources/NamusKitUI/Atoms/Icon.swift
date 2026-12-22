@@ -254,7 +254,6 @@ public struct Icon: View {
         let textStyle = sizingTextStyle
         IconFace(glyph: glyph, color: coloring.color(in: theme.palette), fitsFrame: fitsFrame)
             .font(textStyle.map(theme.typography.font) ?? surroundingFont)
-            .dynamicTypeSize(IconMetrics.anyTextSize)
             .viewAccessibility(accessibility)
     }
 }
