@@ -1,18 +1,19 @@
 import Foundation
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitPurchases
 
 @Suite("Listening for purchases")
 struct ListeningTests {
-    let clock = ManualClock(Sample.start)
+    let clock = ManualClock(startDate: Sample.start)
     let recorder = EventRecorder()
 
     func makeCenter(_ marketplace: InMemoryMarketplace) -> PurchaseCenter {
-        PurchaseCenter(marketplace: marketplace, clock: clock, now: clock.closure, handle: recorder.closure)
+        PurchaseCenter(marketplace: marketplace, clock: clock, now: { clock.date }, handle: recorder.closure)
     }
 
     @Test func startingTwiceListensOnce() async {
-        let marketplace = InMemoryMarketplace(now: clock.closure)
+        let marketplace = InMemoryMarketplace(now: { clock.date })
         let center = makeCenter(marketplace)
 
         await center.start()
@@ -22,7 +23,7 @@ struct ListeningTests {
     }
 
     @Test func startingAgainAfterStoppingListensAgain() async {
-        let marketplace = InMemoryMarketplace(now: clock.closure)
+        let marketplace = InMemoryMarketplace(now: { clock.date })
         let center = makeCenter(marketplace)
 
         await center.start()
@@ -35,7 +36,7 @@ struct ListeningTests {
     @Test func startDeliversAndFinishesVerifiedUnfinishedPurchases() async {
         let left = Sample.purchase(4, of: Sample.coins)
         let tampered = Sample.purchase(5, of: Sample.coins)
-        let marketplace = InMemoryMarketplace(unfinished: [.verified(left), .unverified(tampered)], now: clock.closure)
+        let marketplace = InMemoryMarketplace(unfinished: [.verified(left), .unverified(tampered)], now: { clock.date })
         let center = makeCenter(marketplace)
 
         await center.start()
@@ -47,7 +48,7 @@ struct ListeningTests {
 
     @Test func startReadsTheEntitlements() async {
         let owned = Sample.purchase(1)
-        let marketplace = InMemoryMarketplace(entitlements: [.verified(owned)], now: clock.closure)
+        let marketplace = InMemoryMarketplace(entitlements: [.verified(owned)], now: { clock.date })
         let center = makeCenter(marketplace)
         #expect(await center.entitlements.isEmpty)
 
@@ -57,7 +58,7 @@ struct ListeningTests {
     }
 
     @Test func stoppingWhileStartWaitsForTheMarketplaceDoesntListen() async {
-        let marketplace = InMemoryMarketplace(now: clock.closure)
+        let marketplace = InMemoryMarketplace(now: { clock.date })
         let center = makeCenter(marketplace)
         await marketplace.hold(.updates)
         let starting = Task { await center.start() }
@@ -74,7 +75,7 @@ struct ListeningTests {
     }
 
     @Test func purchasesSentAfterStoppingAreNotHandled() async {
-        let marketplace = InMemoryMarketplace(now: clock.closure)
+        let marketplace = InMemoryMarketplace(now: { clock.date })
         let center = makeCenter(marketplace)
         await center.start()
         #expect(await marketplace.listenerCount == 1)
@@ -90,7 +91,7 @@ struct ListeningTests {
 
     @Test func aPurchaseReportedBothUnfinishedAndAsAnUpdateIsDeliveredOnce() async {
         let left = Sample.purchase(4, of: Sample.coins)
-        let marketplace = InMemoryMarketplace(unfinished: [.verified(left)], now: clock.closure)
+        let marketplace = InMemoryMarketplace(unfinished: [.verified(left)], now: { clock.date })
         let center = makeCenter(marketplace)
         await center.start()
 
@@ -103,7 +104,7 @@ struct ListeningTests {
     }
 
     @Test func anUnverifiedUpdateIsIgnored() async {
-        let marketplace = InMemoryMarketplace(now: clock.closure)
+        let marketplace = InMemoryMarketplace(now: { clock.date })
         let center = makeCenter(marketplace)
         await center.start()
 
@@ -119,7 +120,7 @@ struct ListeningTests {
 
     @Test func aRefundEndsTheEntitlementAndIsSentAsARevocation() async {
         let owned = Sample.purchase(1)
-        let marketplace = InMemoryMarketplace(entitlements: [.verified(owned)], now: clock.closure)
+        let marketplace = InMemoryMarketplace(entitlements: [.verified(owned)], now: { clock.date })
         let center = makeCenter(marketplace)
         await center.start()
         #expect(await center.entitlements.contains(Sample.lifetime.id))
@@ -135,7 +136,7 @@ struct ListeningTests {
     @Test func anUpgradeReplacesTheLowerSubscription() async {
         let expiry = Sample.start.addingTimeInterval(30 * 86_400)
         let monthly = Sample.purchase(1, of: Sample.monthly, expiresAt: expiry)
-        let marketplace = InMemoryMarketplace(entitlements: [.verified(monthly)], now: clock.closure)
+        let marketplace = InMemoryMarketplace(entitlements: [.verified(monthly)], now: { clock.date })
         let center = makeCenter(marketplace)
         await center.start()
 
@@ -149,7 +150,7 @@ struct ListeningTests {
     }
 
     @Test func aRedeemedOfferCodeArrivesAsAPurchase() async throws {
-        let marketplace = InMemoryMarketplace(now: clock.closure)
+        let marketplace = InMemoryMarketplace(now: { clock.date })
         let center = makeCenter(marketplace)
         await center.start()
 
@@ -168,7 +169,7 @@ struct ListeningTests {
     }
 
     @Test func anOfferCodeSheetThatCantBeShownThrows() async {
-        let marketplace = InMemoryMarketplace(now: clock.closure)
+        let marketplace = InMemoryMarketplace(now: { clock.date })
         await marketplace.setError(.unsupported, for: .offerCode)
         let center = makeCenter(marketplace)
 

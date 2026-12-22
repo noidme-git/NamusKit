@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitPurchases
 
@@ -7,15 +8,15 @@ import Testing
 /// beside one shared with them.
 @Suite("Family Sharing")
 struct FamilySharingTests {
-    let clock = ManualClock(Sample.start)
+    let clock = ManualClock(startDate: Sample.start)
     let recorder = EventRecorder()
 
     func makeCenter(_ marketplace: InMemoryMarketplace) -> PurchaseCenter {
-        PurchaseCenter(marketplace: marketplace, clock: clock, now: clock.closure, handle: recorder.closure)
+        PurchaseCenter(marketplace: marketplace, clock: clock, now: { clock.date }, handle: recorder.closure)
     }
 
     @Test func aPurchaseSharedByFamilyArrivesAndEntitles() async {
-        let marketplace = InMemoryMarketplace(now: clock.closure)
+        let marketplace = InMemoryMarketplace(now: { clock.date })
         let center = makeCenter(marketplace)
         await center.start()
 
@@ -28,7 +29,7 @@ struct FamilySharingTests {
     @Test func sharingThatStopsEndsOnlyTheSharedPurchase() async {
         let own = Sample.purchase(1)
         let shared = Sample.purchase(8, purchasedAt: Sample.start + 60, ownership: .familyShared)
-        let marketplace = InMemoryMarketplace(entitlements: [.verified(own), .verified(shared)], now: clock.closure)
+        let marketplace = InMemoryMarketplace(entitlements: [.verified(own), .verified(shared)], now: { clock.date })
         let center = makeCenter(marketplace)
         await center.start()
 
@@ -46,7 +47,7 @@ struct FamilySharingTests {
 
     @Test func sharingThatStopsEndsTheEntitlementWhenThePersonHasNoneOfTheirOwn() async {
         let shared = Sample.purchase(8, ownership: .familyShared)
-        let marketplace = InMemoryMarketplace(entitlements: [.verified(shared)], now: clock.closure)
+        let marketplace = InMemoryMarketplace(entitlements: [.verified(shared)], now: { clock.date })
         let center = makeCenter(marketplace)
         await center.start()
 

@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitPurchases
 
@@ -15,7 +16,7 @@ import Testing
 struct LogCoverageTests {
     let sink = InMemoryLogSink()
     let redactor = Redactor(salt: Data(0..<32))
-    let clock = ManualClock(Sample.start)
+    let clock = ManualClock(startDate: Sample.start)
     let recorder = EventRecorder()
 
     /// The log the center is given: every level, and the test's redactor.
@@ -217,8 +218,8 @@ extension LogCoverageTests {
         _ = await center.entitlementUpdates()
         #expect(await eventually { sink.entries.contains { $0.message == "A stream of entitlements ended: 0 open" } })
         await center.start()
-        await clock.waitForSleepers(1)
-        clock.advance(by: 3_600)
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(3_600))
         let reread = "A subscription period ended: reading the entitlements again"
         #expect(await eventually { sink.entries.contains { $0.message == "The entitlements changed: 0 products" } })
 

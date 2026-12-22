@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitPurchases
 
@@ -239,8 +240,8 @@ struct InMemoryMarketplaceTests {
     }
 
     @Test func aSubscriptionRunsForItsPeriodFromTheClock() async throws {
-        let clock = ManualClock(Sample.start)
-        let marketplace = InMemoryMarketplace(products: Sample.all, now: clock.closure)
+        let clock = ManualClock(startDate: Sample.start)
+        let marketplace = InMemoryMarketplace(products: Sample.all, now: { clock.date })
 
         let response = try await marketplace.purchase(Sample.monthly.id, options: PurchaseOptions())
 
@@ -319,12 +320,12 @@ struct InMemoryMarketplaceTests {
     }
 
     @Test func anExpiredSubscriptionLeavesUnlessInAGracePeriod() async {
-        let clock = ManualClock(Sample.start)
+        let clock = ManualClock(startDate: Sample.start)
         let monthly = Sample.purchase(1, of: Sample.monthly, expiresAt: Sample.start + 60)
-        let marketplace = InMemoryMarketplace(entitlements: [.verified(monthly)], now: clock.closure)
+        let marketplace = InMemoryMarketplace(entitlements: [.verified(monthly)], now: { clock.date })
         #expect(await marketplace.currentEntitlements() == [.verified(monthly)])
 
-        clock.advance(by: 60)
+        clock.advance(by: .seconds(60))
         #expect(await marketplace.currentEntitlements().isEmpty)
 
         await marketplace.setInGracePeriod(true, productID: Sample.monthly.id)

@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitPurchases
 
@@ -36,7 +37,7 @@ extension LogCoverageTests {
             products: [Self.lifetime, Self.monthly],
             entitlements: entitlements,
             unfinished: unfinished,
-            now: clock.closure
+            now: { clock.date }
         )
     }
 
@@ -48,7 +49,7 @@ extension LogCoverageTests {
             marketplace: marketplace,
             log: log,
             clock: clock,
-            now: clock.closure,
+            now: { clock.date },
             handle: handle ?? recorder.closure
         )
     }
