@@ -32,8 +32,9 @@ extension RailSplitTests {
 
     /// At accessibility sizes the split drew a chip row of its own beside the kit's tab strip, which draws a row of
     /// tabs that always keeps one chosen: two owners of one row. Before that, each chip was a toggle that could be
-    /// turned off, which did nothing but write a chip's tap.
-    @Test("At accessibility sizes the chips are a tab strip: activating one chooses it, and the strip writes its place")
+    /// turned off, which did nothing but write a chip's tap. Then the strip wrote a chip's choice under its own
+    /// category, so one split's choice changed category with the text size, and read as a tabbed screen's.
+    @Test("At accessibility sizes the chips are a tab strip: activating one chooses it, written as the split's choice")
     func chipsAreATabStrip() throws {
         let log = ComponentLog()
         let selection = HeldValue("aisle-0")
@@ -42,9 +43,9 @@ extension RailSplitTests {
         #expect(drawn.applied.contains(chosen), "the chosen chip reads as the strip's chosen tab, by the app's words")
         try drawn.activate { $0.value?.spokenEnglish == "3 of 3" && $0.traits.contains(.isButton) }
         #expect(selection.value == "aisle-2")
-        let strip = log.sink.entries.filter { $0.category == TabStripEvents.category }.map(Written.init)
-        #expect(strip == [Written(.info, "chosen index=2")])
-        #expect(log.sink.entries.allSatisfy { $0.category != RailSplitEvents.category }, "written once, by the strip")
+        let own = log.sink.entries.filter { $0.category == RailSplitEvents.category }.map(Written.init)
+        #expect(own == [Written(.info, "chosen index=2")], "the entry a choice in the rail writes")
+        #expect(log.sink.entries.allSatisfy { $0.category != TabStripEvents.category }, "written once, as the split's")
         #expect(log.sink.entries.allSatisfy { $0.category != ChipToggle.category }, "no chip's tap")
         #expect(!drawn.applied.contains(ChipToggle.accessibility(isOn: true)))
         #expect(!drawn.applied.contains(ChipToggle.accessibility(isOn: false)))

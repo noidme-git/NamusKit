@@ -59,17 +59,18 @@ enum TabStripLook {
         isUnderlined ? theme.spacing.medium : theme.spacing.small
     }
 
-    /// Chooses the tab at `index` of `tabs`: writes its place to `events`, then moves `selection` to it. The chosen tab
-    /// stays chosen, writing nothing, as does a place outside `tabs`. Returns whether the choice moved.
+    /// Chooses the tab at `index` of `tabs`: writes its place through `writeChoice`, the log entry of the row's owner,
+    /// then moves `selection` to it. The chosen tab stays chosen, writing nothing, as does a place outside `tabs`.
+    /// Returns whether the choice moved.
     @discardableResult
     static func choose<Item: Hashable>(
         _ index: Int,
         in tabs: [Item],
         selection: Binding<Item>,
-        events: TabStripEvents
+        writeChoice: (_ index: Int) -> Void
     ) -> Bool {
         guard tabs.indices.contains(index), tabs[index] != selection.wrappedValue else { return false }
-        events.chosen(index: index)
+        writeChoice(index)
         selection.wrappedValue = tabs[index]
         return true
     }

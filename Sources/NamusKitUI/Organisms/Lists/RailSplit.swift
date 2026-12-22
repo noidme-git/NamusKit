@@ -34,9 +34,9 @@ import SwiftUI
 /// The rail sits at the leading edge, so on the right in right-to-left languages. Its spacing, surfaces and text come
 /// from the theme, and its placeholders' pictures follow its density and the text size.
 ///
-/// It writes to the log under "ui.rail-split": at info, a person's choice in the rail, with its place, and Try Again;
-/// at warning, a failed pane shown, with the chosen one's place. At accessibility sizes the tab strip writes a choice,
-/// under "ui.tab-strip", with its place. Never an item's words or identifier.
+/// It writes to the log under "ui.rail-split": at info, a person's choice, in the rail or among the chips, with its
+/// place, and Try Again; at warning, a failed pane shown, with the chosen one's place. Never an item's words or
+/// identifier.
 ///
 /// Don't put a scroll view or a `List` in the pane: the pane scrolls itself. Don't use it for a few choices that
 /// filter one list: that's a ``ChipGroup``.
@@ -106,7 +106,7 @@ public struct RailSplit<Item: Identifiable, Entry: View, Pane: View>: View {
         Group {
             if theme.stacksContent {
                 VStack(alignment: .leading, spacing: theme.spacing.small) {
-                    chips
+                    chips(events: events)
                     paneColumn(chosenIndex, events: events)
                 }
             } else {
@@ -161,16 +161,21 @@ public struct RailSplit<Item: Identifiable, Entry: View, Pane: View>: View {
     }
 
     /// The entries as a tab strip's chips over the pane, read before it: the rail at accessibility text sizes. The
-    /// strip writes a person's choice and plays its haptic; the pane they chose then takes VoiceOver's focus, as one
-    /// chosen in the rail does.
-    private var chips: some View {
+    /// strip plays its haptic for a person's choice and writes it as one in the rail is, to `events`; the pane they
+    /// chose then takes VoiceOver's focus, as one chosen in the rail does.
+    private func chips(events: RailSplitEvents) -> some View {
         let chosen = Binding {
             selection.wrappedValue
         } set: { @MainActor id in
             selection.wrappedValue = id
             focusesChosenPane = true
         }
-        return TabStripRow(selection: chosen, tabs: items.map(\.id), spokenTitle: nil) { id in
+        return TabStripRow(
+            selection: chosen,
+            tabs: items.map(\.id),
+            writeChoice: events.chosen,
+            spokenTitle: nil
+        ) { id in
             if let item = items.first(where: { $0.id == id }) {
                 entry(item)
             }

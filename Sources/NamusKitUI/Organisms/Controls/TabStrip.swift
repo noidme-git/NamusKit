@@ -66,31 +66,44 @@ public struct TabStrip<Item: Hashable>: View {
         self.title = title
     }
 
+    @EnvironmentLog private var log
+
     /// The row.
     public var body: some View {
-        TabStripRow(selection: selection, tabs: tabs, style: style, counts: counts, spokenTitle: title, title: title)
+        TabStripRow(
+            selection: selection,
+            tabs: tabs,
+            style: style,
+            counts: counts,
+            writeChoice: TabStripEvents(log: log).chosen,
+            spokenTitle: title,
+            title: title
+        )
     }
 }
 
-/// A tab strip's row: the one owner of how a row of tabs that always keeps one chosen is drawn, read, chosen and
-/// written, for a ``TabStrip``, whose titles are the app's words, and for a ``RailSplit``'s chips at accessibility text
-/// sizes, whose titles are the app's own views, such as a `Label`.
+/// A tab strip's row: the one owner of how a row of tabs that always keeps one chosen is drawn, read and chosen, for a
+/// ``TabStrip``, whose titles are the app's words, and for a ``RailSplit``'s chips at accessibility text sizes, whose
+/// titles are the app's own views, such as a `Label`. Each writes a choice as its own, under its own category.
 struct TabStripRow<Item: Hashable, Title: View>: View {
     private let selection: Binding<Item>
     private let tabs: [Item]
     private let style: TabStrip<Item>.Style
     private let counts: [Item: Int]
+    private let writeChoice: (_ index: Int) -> Void
     private let spokenTitle: ((Item) -> Text)?
     private let title: (Item) -> Title
 
-    /// A row of `tabs` choosing into `selection`, drawn in `style`, each tab's count from `counts` after its `title`.
-    /// A tab is named for VoiceOver and Voice Control by its `spokenTitle`; with none, by the words its title view
-    /// shows, as a button's label names it.
+    /// A row of `tabs` choosing into `selection`, drawn in `style`, each tab's count from `counts` after its `title`,
+    /// each choice a person makes written by its place through `writeChoice`, the owner's own log entry. A tab is
+    /// named for VoiceOver and Voice Control by its `spokenTitle`; with none, by the words its title view shows, as a
+    /// button's label names it.
     init(
         selection: Binding<Item>,
         tabs: [Item],
         style: TabStrip<Item>.Style = .chips,
         counts: [Item: Int] = [:],
+        writeChoice: @escaping (_ index: Int) -> Void,
         spokenTitle: ((Item) -> Text)?,
         @ViewBuilder title: @escaping (Item) -> Title
     ) {
@@ -98,12 +111,12 @@ struct TabStripRow<Item: Hashable, Title: View>: View {
         self.tabs = tabs
         self.style = style
         self.counts = counts
+        self.writeChoice = writeChoice
         self.spokenTitle = spokenTitle
         self.title = title
     }
 
     @Environment(\.resolvedTheme) private var theme
-    @EnvironmentLog private var log
     @Namespace private var line
     @State private var choices = 0
 
@@ -147,7 +160,7 @@ struct TabStripRow<Item: Hashable, Title: View>: View {
 
     /// Chooses the tab at `index`, as a tap or VoiceOver asks.
     private func choose(_ index: Int) {
-        if TabStripLook.choose(index, in: tabs, selection: selection, events: TabStripEvents(log: log)) {
+        if TabStripLook.choose(index, in: tabs, selection: selection, writeChoice: writeChoice) {
             choices += 1
         }
     }
