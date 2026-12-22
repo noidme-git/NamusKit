@@ -1,3 +1,4 @@
+// swiftlint:disable file_length - a parameter, its documentation and its assignment a component: it grows with the kit
 extension Theme.Components {
     /// Creates the overrides of each component; none by default, which keeps the theme's own look.
     ///
