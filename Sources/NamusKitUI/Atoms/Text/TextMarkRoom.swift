@@ -31,6 +31,7 @@ import SwiftUI
 ///   ``PermissionPrompt``, ``PeoplePicker``, ``ShipmentTimeline``, ``ProductCard``, ``RequestRow``,
 ///   ``Shelf``'s and ``RailSplit``'s lines, ``FactList``,
 ///   ``MatchBreakdown``, ``LocationLine``, ``DisclosureRowStyle``, ``PromotionTile``, ``DeliveryPromiseLine``,
+///   ``SearchField``'s accessories' reasons,
 ///   ``RatingPicker``'s words, ``CheckedField``'s answers, ``SheetTemplate``'s header, ``ListingRow``'s
 ///   provider, ``CartRow``'s line of an order and ``LocationCard``'s words.
 struct TextMarkRoom: ViewModifier {

@@ -61,11 +61,38 @@ struct SearchFieldAccessoryTests {
         let reason = Text(verbatim: "Microphone access is off in Settings")
         let field = Self.field([Self.microphone(reason: reason) { runs += 1 }]).log(log.log)
         let drawn = DrawnAccessibility(field)
-        #expect(drawn.applied.contains(SearchFieldLook.reasonAccessibility(reason)))
-        #expect(SearchFieldLook.reasonAccessibility(reason).hint == .given(reason))
+        #expect(drawn.applied.contains(DisabledReasonLook.accessibility(reason)))
         try drawn.activate(named: "Microphone")
         #expect(runs == 0, "a dimmed accessory never runs")
-        #expect(log.written.isEmpty)
+        #expect(log.sink.entries.allSatisfy { $0.category != SearchFieldEvents.category }, "no tap written")
+    }
+
+    /// A dimmed accessory said why only to VoiceOver, as a hint, and to a pointer's tooltip: a touch showed nothing.
+    @Test(
+        "A dimmed accessory's reason shows under the field, as a control's disabled reason does, at every size",
+        arguments: [DynamicTypeSize.large, .accessibility2]
+    )
+    func reasonShowsUnderTheField(size: DynamicTypeSize) throws {
+        func drawn(reason: Text?) throws -> Pixels {
+            let field = Self.field([Self.microphone(reason: reason), Self.camera()])
+                .frame(width: 300)
+                .environment(\.dynamicTypeSize, size)
+            return try ComponentDirection.draw(field, in: .solid, direction: .leftToRight)
+        }
+        let dimmed = try drawn(reason: Text(verbatim: "Microphone access is off in Settings"))
+        let usable = try drawn(reason: nil)
+        #expect(dimmed.height > usable.height, "\(size): \(dimmed.height) against \(usable.height)")
+    }
+
+    @Test("A dimmed accessory's reason is written as a disabled reason shown, at debug, never its words")
+    func reasonWritten() {
+        let log = ComponentLog()
+        let reason = Text(verbatim: "Microphone access is off in Settings")
+        _ = Stage(Self.field([Self.microphone(reason: reason), Self.camera()]).log(log.log))
+        let shown = log.sink.entries.filter { $0.category == DisabledReasonEvents.category }
+        #expect(shown.map(LogCoverageTests.Written.init) == [LogCoverageTests.Written(.debug, "shown")])
+        _ = Stage(Self.field([Self.camera()]).log(log.log))
+        #expect(log.sink.entries.filter { $0.category == DisabledReasonEvents.category }.count == 1, "none usable")
     }
 
     @Test("An accessory the app can use reads no reason")

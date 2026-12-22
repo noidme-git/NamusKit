@@ -31,12 +31,12 @@ import SwiftUI
 ///
 /// Give it the app's buttons, such as a microphone and a camera, as ``Accessory`` values: at most two sit inside its
 /// trailing edge, after the clear button, and move under the field at the accessibility text sizes, so it keeps its
-/// width for the words. One the app can't run now, such as while its permission is denied, is dimmed with the app's
-/// reason. The button form looks like the field and opens the app's search, for a home or results screen's header:
-/// `SearchField("Search products") { isSearching = true }`. Pressed, it dims, and under a keyboard it shows the
-/// theme's focus ring, as every kit control does. Given several prompts, such as the app's suggestions, they take
-/// turns in the empty field, a slow cross-fade apart, and stay on the first while it's focused, under Reduce Motion
-/// and while VoiceOver runs, which reads only the first.
+/// width for the words. One the app can't run now, such as while its permission is denied, is dimmed, with the app's
+/// reason under the field. The button form looks like the field and opens the app's search, for a home or results
+/// screen's header: `SearchField("Search products") { isSearching = true }`. Pressed, it dims, and under a keyboard it
+/// shows the theme's focus ring, as every kit control does. Given several prompts, such as the app's suggestions, they
+/// take turns in the empty field, a slow cross-fade apart, and stay on the first while it's focused, under Reduce
+/// Motion and while VoiceOver runs, which reads only the first.
 ///
 /// VoiceOver reads the field as a search field, by its prompt, with the words typed as its value; the clear button is
 /// "Clear text", which Voice Control also answers to as "Clear". A turning ring reads "In progress", and VoiceOver
@@ -46,15 +46,16 @@ import SwiftUI
 ///
 /// It writes to the log under "ui.search-field": at debug when it gains or loses focus and when the app starts or
 /// stops searching, and at info when a person submits, with how many characters the search has, clears it, taps an
-/// accessory, with its place among them, or opens the search from the button form. Never the words or an
-/// accessory's name.
+/// accessory, with its place among them, or opens the search from the button form. A dimmed accessory's reason is
+/// written as it shows, under "ui.disabled-reason". Never the words, an accessory's name or its reason.
 ///
 /// Don't use it for a field that isn't a search, such as a name: that's a text field with `fieldSurface`. Don't give it
 /// a prompt that's the only label of something else on the screen: the prompt goes when people type.
 ///
 /// - Made of: a `TextField` laid out as a field, an ``Icon`` before it, and an ``IconButton`` to clear it, or a
 ///   `ProgressView` in ``RingProgressViewStyle`` while the app searches; the app's accessories as ``IconButton``s
-///   after it; for the button form, a `Button` showing the ``Icon`` and the prompt on the field's surface.
+///   after it, and their reasons as ``SwiftUI/View/disabledReason(_:)`` writes them; for the button form, a `Button`
+///   showing the ``Icon`` and the prompt on the field's surface.
 /// - Used by: ``FindBar``,
 ///   ``OptionSearchList``, ``PeoplePicker``, and an app's filters, pickers and lists that search a part of a
 ///   screen.
@@ -63,9 +64,8 @@ public struct SearchField: View {
     private let text: Binding<String>
     private let isSubmitting: Bool
     private let appFocus: FocusState<Bool>.Binding?
+    private let accessories: [Accessory]
     private let onSubmit: () -> Void
-    /// The app's buttons inside the trailing edge (``Accessory``); none unless an initialiser takes them.
-    var accessories: [Accessory] = []
     /// What a tap does, for the button form, which opens the app's search; nil for a field people type in.
     var opensSearch: (() -> Void)?
     /// The prompts that take turns while the field is empty; nil for one prompt, which the text field shows.
@@ -79,19 +79,23 @@ public struct SearchField: View {
     ///   - isSubmitting: Whether the app is searching for what was submitted; false by default.
     ///   - isFocused: The app's focus for the field, which puts the keyboard in it when set and says whether it's
     ///     there; nil, the default, for the field's own.
+    ///   - accessories: The app's buttons after the clear button, such as a microphone and a camera; at most two show.
+    ///     None by default.
     ///   - onSubmit: What submitting the words does.
     public init(
         _ promptKey: LocalizedStringKey,
         text: Binding<String>,
         isSubmitting: Bool = false,
         isFocused: FocusState<Bool>.Binding? = nil,
+        accessories: [Accessory] = [],
         onSubmit: @escaping () -> Void = {}
     ) {
         self.init(
-            prompt: Text(promptKey),
+            Text(promptKey),
             text: text,
             isSubmitting: isSubmitting,
             isFocused: isFocused,
+            accessories: accessories,
             onSubmit: onSubmit
         )
     }
@@ -103,13 +107,15 @@ public struct SearchField: View {
         text: Binding<String>,
         isSubmitting: Bool = false,
         isFocused: FocusState<Bool>.Binding? = nil,
+        accessories: [Accessory] = [],
         onSubmit: @escaping () -> Void = {}
     ) {
         self.init(
-            prompt: Text(promptResource),
+            Text(promptResource),
             text: text,
             isSubmitting: isSubmitting,
             isFocused: isFocused,
+            accessories: accessories,
             onSubmit: onSubmit
         )
     }
@@ -121,13 +127,15 @@ public struct SearchField: View {
         text: Binding<String>,
         isSubmitting: Bool = false,
         isFocused: FocusState<Bool>.Binding? = nil,
+        accessories: [Accessory] = [],
         onSubmit: @escaping () -> Void = {}
     ) {
         self.init(
-            prompt: Text(prompt),
+            Text(prompt),
             text: text,
             isSubmitting: isSubmitting,
             isFocused: isFocused,
+            accessories: accessories,
             onSubmit: onSubmit
         )
     }
@@ -140,28 +148,22 @@ public struct SearchField: View {
     ///   - isSubmitting: Whether the app is searching for what was submitted; false by default.
     ///   - isFocused: The app's focus for the field, which puts the keyboard in it when set and says whether it's
     ///     there; nil, the default, for the field's own.
+    ///   - accessories: The app's buttons after the clear button, such as a microphone and a camera; at most two show.
+    ///     None by default.
     ///   - onSubmit: What submitting the words does.
     public init(
         _ prompt: Text,
         text: Binding<String>,
         isSubmitting: Bool = false,
         isFocused: FocusState<Bool>.Binding? = nil,
+        accessories: [Accessory] = [],
         onSubmit: @escaping () -> Void = {}
-    ) {
-        self.init(prompt: prompt, text: text, isSubmitting: isSubmitting, isFocused: isFocused, onSubmit: onSubmit)
-    }
-
-    private init(
-        prompt: Text,
-        text: Binding<String>,
-        isSubmitting: Bool,
-        isFocused: FocusState<Bool>.Binding?,
-        onSubmit: @escaping () -> Void
     ) {
         self.prompt = prompt
         self.text = text
         self.isSubmitting = isSubmitting
         appFocus = isFocused
+        self.accessories = accessories
         self.onSubmit = onSubmit
     }
 
@@ -181,9 +183,8 @@ public struct SearchField: View {
         if let opensSearch {
             SearchFieldButton(prompt: prompt, accessories: accessories, action: opensSearch)
         } else {
-            VStack(alignment: .leading, spacing: theme.spacing.small) {
+            SearchFieldColumn(accessories: accessories) {
                 field
-                SearchFieldAccessories(accessories: accessories, placement: .under)
             }
         }
     }

@@ -30,8 +30,13 @@ extension SearchField {
         accessories: [Accessory] = [],
         onSubmit: @escaping () -> Void = {}
     ) {
-        self.init(SearchFieldLook.spokenPrompt(prompts), text: text, isSubmitting: isSubmitting, onSubmit: onSubmit)
-        self.accessories = accessories
+        self.init(
+            SearchFieldLook.spokenPrompt(prompts),
+            text: text,
+            isSubmitting: isSubmitting,
+            accessories: accessories,
+            onSubmit: onSubmit
+        )
         rotation = SearchFieldRotation(prompts: prompts, interval: interval)
     }
 }

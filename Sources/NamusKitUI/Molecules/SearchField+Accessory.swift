@@ -14,9 +14,10 @@ extension SearchField {
     ///
     /// The field draws each as a borderless ``IconButton`` after its clear button, at most two, each with a symbol of
     /// its own: the field knows them apart by their symbols. While the app can't run one, such as while its permission
-    /// is denied, give the reason in `disabledReason`: the button is dimmed, does nothing, VoiceOver reads the reason
-    /// after its name, and a pointer's tooltip shows it after the name. The field's log writes a tap with the button's
-    /// place among them, never its name.
+    /// is denied, give the reason in `disabledReason`: the button is dimmed and does nothing, and the reason shows
+    /// under the field, as ``SwiftUI/View/disabledReason(_:)`` shows one under a control; VoiceOver reads it after the
+    /// button's name, as its hint, and a pointer's tooltip shows it after the name. The field's log writes a tap with
+    /// the button's place among them, never its name.
     public struct Accessory: Sendable {
         /// The button's name, which VoiceOver reads and Voice Control answers to.
         let title: Text
@@ -70,8 +71,9 @@ extension SearchField {
         /// - Parameters:
         ///   - title: The button's name, for VoiceOver, Voice Control and pointer tooltips.
         ///   - systemImage: The SF Symbol to show.
-        ///   - disabledReason: Why the app can't run it now, such as its permission being denied, which dims it, which
-        ///     VoiceOver reads after its name and which a pointer's tooltip shows; nil, the default, while it can.
+        ///   - disabledReason: Why the app can't run it now, such as its permission being denied, which dims it and
+        ///     shows under the field, which VoiceOver reads after its name and which a pointer's tooltip shows; nil,
+        ///     the default, while it can.
         ///   - perform: What tapping it does.
         public init(
             _ title: Text,
@@ -84,70 +86,6 @@ extension SearchField {
             self.disabledReason = disabledReason
             self.perform = perform
         }
-    }
-
-    /// Creates a search field prompted by a localized string from the app's main bundle, with the app's buttons inside
-    /// its trailing edge.
-    ///
-    /// - Parameters:
-    ///   - promptKey: What the field searches, shown until people type, such as "Search products".
-    ///   - text: The words people type.
-    ///   - isSubmitting: Whether the app is searching for what was submitted; false by default.
-    ///   - accessories: The app's buttons after the clear button, such as a microphone and a camera; at most two show.
-    ///   - onSubmit: What submitting the words does.
-    public init(
-        _ promptKey: LocalizedStringKey,
-        text: Binding<String>,
-        isSubmitting: Bool = false,
-        accessories: [Accessory],
-        onSubmit: @escaping () -> Void = {}
-    ) {
-        self.init(Text(promptKey), text: text, isSubmitting: isSubmitting, accessories: accessories, onSubmit: onSubmit)
-    }
-
-    /// Creates a search field prompted by a localized string resource, with the app's buttons inside its trailing edge.
-    @_disfavoredOverload
-    public init(
-        _ promptResource: LocalizedStringResource,
-        text: Binding<String>,
-        isSubmitting: Bool = false,
-        accessories: [Accessory],
-        onSubmit: @escaping () -> Void = {}
-    ) {
-        self.init(
-            Text(promptResource), text: text, isSubmitting: isSubmitting, accessories: accessories, onSubmit: onSubmit
-        )
-    }
-
-    /// Creates a search field prompted by a string shown as it is, with the app's buttons inside its trailing edge.
-    @_disfavoredOverload
-    public init<Prompt: StringProtocol>(
-        _ prompt: Prompt,
-        text: Binding<String>,
-        isSubmitting: Bool = false,
-        accessories: [Accessory],
-        onSubmit: @escaping () -> Void = {}
-    ) {
-        self.init(Text(prompt), text: text, isSubmitting: isSubmitting, accessories: accessories, onSubmit: onSubmit)
-    }
-
-    /// Creates a search field prompted by a `Text`, with the app's buttons inside its trailing edge.
-    ///
-    /// - Parameters:
-    ///   - prompt: What the field searches, shown until people type.
-    ///   - text: The words people type.
-    ///   - isSubmitting: Whether the app is searching for what was submitted; false by default.
-    ///   - accessories: The app's buttons after the clear button, such as a microphone and a camera; at most two show.
-    ///   - onSubmit: What submitting the words does.
-    public init(
-        _ prompt: Text,
-        text: Binding<String>,
-        isSubmitting: Bool = false,
-        accessories: [Accessory],
-        onSubmit: @escaping () -> Void = {}
-    ) {
-        self.init(prompt, text: text, isSubmitting: isSubmitting, onSubmit: onSubmit)
-        self.accessories = accessories
     }
 }
 
@@ -194,7 +132,54 @@ struct SearchFieldAccessories: View {
                     }
                     .controlSize(.small)
                     .disabled(accessory.disabledReason != nil)
-                    .viewAccessibility(SearchFieldLook.reasonAccessibility(accessory.disabledReason))
+                    .viewAccessibility(DisabledReasonLook.accessibility(accessory.disabledReason))
+                }
+            }
+        }
+    }
+}
+
+/// A search field's column: its line, the field or the button form, then under it the accessories that move there at
+/// the accessibility text sizes, then why any shown accessory is dimmed.
+struct SearchFieldColumn<Line: View>: View {
+    let accessories: [SearchField.Accessory]
+    @ViewBuilder let line: Line
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DisabledReasonLook.spacing(in: theme)) {
+            VStack(alignment: .leading, spacing: theme.spacing.small) {
+                line
+                SearchFieldAccessories(accessories: accessories, placement: .under)
+            }
+            SearchFieldAccessoryReasons(accessories: accessories)
+        }
+    }
+}
+
+/// Why a search field's dimmed accessories can't be run, under the field: each reason as
+/// ``SwiftUI/View/disabledReason(_:)`` writes one, from the leading edge, in the order VoiceOver reads the accessories.
+/// VoiceOver hears each as its accessory's hint, so the words drawn here are skipped. Each reason, as it shows, is
+/// written as a disabled reason's is.
+private struct SearchFieldAccessoryReasons: View {
+    let accessories: [SearchField.Accessory]
+
+    @Environment(\.resolvedTheme) private var theme
+    @EnvironmentLog private var log
+
+    var body: some View {
+        let dimmed = SearchFieldLook.shownAccessories(accessories).filter { $0.disabledReason != nil }
+        if !dimmed.isEmpty {
+            VStack(alignment: .leading, spacing: DisabledReasonLook.spacing(in: theme)) {
+                ForEach(dimmed, id: \.id) { accessory in
+                    if let reason = accessory.disabledReason {
+                        DisabledReasonText(reason)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .onAppear {
+                                DisabledReasonEvents(log: log).shown()
+                            }
+                    }
                 }
             }
         }
@@ -208,12 +193,6 @@ extension SearchFieldLook {
     /// The accessories a field shows of `accessories`: the first two.
     static func shownAccessories(_ accessories: [SearchField.Accessory]) -> [SearchField.Accessory] {
         Array(accessories.prefix(accessoryLimit))
-    }
-
-    /// What VoiceOver hears of an accessory besides its name: why the app can't run it, after the name and "dimmed";
-    /// nothing while it can.
-    static func reasonAccessibility(_ reason: Text?) -> ViewAccessibility {
-        ViewAccessibility(hint: reason.map(ViewAccessibility.Words.given))
     }
 
     /// What a pointer's tooltip shows of an accessory named `title`: its name, then why the app can't run it, where it

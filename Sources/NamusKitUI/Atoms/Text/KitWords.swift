@@ -276,14 +276,16 @@ enum KitWords {
         )
     }
 
-    /// "Search": what a search field in a list people choose from shows until they type.
+    /// "Search": what a search field in a list people choose from shows until they type, and VoiceOver's name for a
+    /// search field's button form.
     static var search: LocalizedStringResource {
         LocalizedStringResource(
             "Search",
             bundle: #bundle,
             comment: """
                 Shown in the search field above a long list people choose from, such as languages, countries or \
-                contacts, until they type.
+                contacts, until they type; and what VoiceOver calls a button drawn as a search field, which opens a \
+                screen's search, before the words the button shows.
                 """
         )
     }

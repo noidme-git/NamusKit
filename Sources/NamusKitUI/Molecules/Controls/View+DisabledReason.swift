@@ -27,7 +27,8 @@ extension View {
     ///
     /// - Made of: SwiftUI's `disabled(_:)`, the reason in the secondary text role, and the hint VoiceOver reads.
     /// - Used by: an app's buttons, in the kit's styles or its own. An ``ActionBar`` says why each of its actions can't
-    ///   be taken the same way, with every reason under the bar.
+    ///   be taken the same way, with every reason under the bar, and a ``SearchField`` why each of its accessories
+    ///   can't, with every reason under the field.
     public func disabledReason(_ reason: Text?) -> some View {
         modifier(DisabledReasonModifier(reason: reason))
     }
