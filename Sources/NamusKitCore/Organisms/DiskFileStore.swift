@@ -112,6 +112,50 @@ public struct DiskFileStore: FileStore {
         log.debug("Saved \(data.count) bytes to \(redacted: path)")
     }
 
+    /// Creates an empty file at `path` unless something is there already, creating the directories on the way: in
+    /// one step, so of two processes creating it at once, one makes it and the other leaves it, and a file another
+    /// process made or wrote to in the meantime is never replaced. The file gets the store's protection class, as a
+    /// save gives it.
+    ///
+    /// - Returns: Whether it made the file: false when there was one already.
+    /// - Throws: ``CoreError/invalidPath(_:)``; ``CoreError/pathConflict(_:)`` when `path` is a directory or runs
+    ///   through a file; or a failure of the store's own, such as ``CoreError/deviceLocked``.
+    @discardableResult
+    package func createEmptyFile(at path: String) throws -> Bool {
+        let isCreated = try reportingFailure(of: .create, at: path) {
+            let names = try StorePath.names(in: path)
+            let url = self.url(for: names)
+            try createDirectories(for: names, path: path)
+            let location = url.path(percentEncoded: false)
+            let descriptor = open(location, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o666)
+            guard descriptor >= 0 else {
+                let number = errno
+                guard number == EEXIST else {
+                    throw Self.coreError(for: POSIXError(POSIXErrorCode(rawValue: number) ?? .EIO), at: url)
+                }
+                if Self.kind(of: url) == .directory {
+                    throw CoreError.pathConflict(path)
+                }
+                return false
+            }
+            close(descriptor)
+            if let protection {
+                do {
+                    try FileManager.default.setAttributes([.protectionKey: protection], ofItemAtPath: location)
+                } catch {
+                    throw Self.coreError(for: error, at: url)
+                }
+            }
+            return true
+        }
+        if isCreated {
+            log.debug("Created an empty file at \(redacted: path)")
+        } else {
+            log.debug("Left the file already at \(redacted: path)")
+        }
+        return isCreated
+    }
+
     /// Removes the file or directory at `path`, with everything in it. Does nothing when there's nothing there.
     public func remove(_ path: String) throws {
         let removed = try reportingFailure(of: .remove, at: path) {
@@ -201,6 +245,7 @@ public struct DiskFileStore: FileStore {
         case resolve = "find the URL of"
         case load
         case save
+        case create
         case remove
         case list
     }

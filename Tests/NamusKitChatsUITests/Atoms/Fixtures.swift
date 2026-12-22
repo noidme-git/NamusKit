@@ -29,7 +29,7 @@ enum Sample {
         id: String? = nil,
         isRead: Bool = false,
         replyingTo reply: Message.ID? = nil,
-        attachments: [Attachment] = [],
+        attachments: [Message.Attachment] = [],
         isDeleted: Bool = false
     ) -> Message {
         Message(

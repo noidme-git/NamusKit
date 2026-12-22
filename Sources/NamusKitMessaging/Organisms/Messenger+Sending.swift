@@ -133,9 +133,8 @@ extension Messenger {
             let deleted = try await updateOwnMessage(id) { message in
                 message.markDeleted()
             }
-            for participant in conversation.participants {
-                await outbox.cancel(id.rawValue, to: participant.destination)
-            }
+            // By the message's own record of whom it went to: someone taken out since has a copy waiting too.
+            await cancelUndelivered(deleted)
             for item in items {
                 await outbox.add(item)
             }
@@ -184,6 +183,8 @@ extension Messenger {
     /// Marks a conversation read up to and including a message, and, as the ``ReceiptPolicy`` allows, tells each
     /// author which of their messages were read.
     ///
+    /// A request tells nobody: its read receipts go when the person accepts it, with ``acceptRequest(_:)``.
+    ///
     /// - Returns: The messages this marked read, oldest first.
     /// - Throws: ``MessagingError/messageNotFound`` when the message isn't in the conversation.
     @discardableResult
@@ -196,6 +197,10 @@ extension Messenger {
             return read
         }
         guard let conversation = try await store.loadConversation(conversationID) else { return read }
+        guard !conversation.isRequest else {
+            log.debug("\(redacted: conversationID) is a request: no read receipt until it's accepted")
+            return read
+        }
         var idsByAuthor: [Fingerprint: [String]] = [:]
         for message in read where !message.isDeleted {
             idsByAuthor[message.author, default: []].append(message.id.rawValue)
@@ -246,13 +251,11 @@ extension Messenger {
         priority: Outbox.Priority,
         expirationDate: Date? = nil
     ) throws -> [Outbox.Item] {
-        guard !recipients.isEmpty else { return [] }
-        let bytes = try event.encoded()
-        return try recipients.map { recipient in
+        try recipients.map { recipient in
             Outbox.Item(
                 id: event.id,
                 destination: recipient.destination,
-                payload: try identity.seal(bytes, to: recipient),
+                payload: try event.sealed(from: identity, to: recipient),
                 priority: priority,
                 expirationDate: expirationDate
             )

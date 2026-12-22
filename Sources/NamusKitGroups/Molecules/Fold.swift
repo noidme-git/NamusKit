@@ -22,6 +22,9 @@ struct Fold: Sendable {
     let appliedIDs: Set<RecordID>
     /// The rotations in effect, by record.
     let rotations: [RecordID: Rotation]
+    /// For each identity no longer a member, the record in effect that took them out: their latest removal, or
+    /// their leave.
+    let departures: [Fingerprint: RecordID]
     /// Whether a record in effect is of a kind this version doesn't know and marks as changing who holds the group's
     /// key: then this version mustn't seal or rotate the key, since its members may not be the group's.
     let requiresNewerVersion: Bool
@@ -38,11 +41,18 @@ struct Fold: Sendable {
     }
 
     /// Creates a fold from what a pass found.
-    private init(roster: Roster, applied: [RecordID], rotations: [RecordID: Rotation], requiresNewerVersion: Bool) {
+    private init(
+        roster: Roster,
+        applied: [RecordID],
+        rotations: [RecordID: Rotation],
+        departures: [Fingerprint: RecordID],
+        requiresNewerVersion: Bool
+    ) {
         self.roster = roster
         self.applied = applied
         appliedIDs = Set(applied)
         self.rotations = rotations
+        self.departures = departures
         self.requiresNewerVersion = requiresNewerVersion
     }
 
@@ -53,6 +63,7 @@ struct Fold: Sendable {
         var applied: [RecordID] = []
         var appliedIDs = Set<RecordID>()
         var rotations: [RecordID: Rotation] = [:]
+        var departures: [Fingerprint: RecordID] = [:]
         var requiresNewerVersion = false
         for (position, record) in records.enumerated() where !search.cancelled.contains(record.id) {
             guard isValid(record, in: roster, history: history) else { continue }
@@ -63,19 +74,33 @@ struct Fold: Sendable {
             roster.apply(record, at: position)
             applied.append(record.id)
             appliedIDs.insert(record.id)
-            if case .rotateKey(let epoch, _) = record.body {
+            switch record.body {
+            case .rotateKey(let epoch, _):
                 rotations[record.id] = Rotation(
                     id: record.id,
                     epoch: epoch,
                     position: position,
                     milliseconds: record.milliseconds
                 )
-            }
-            if case .unknown(let kind) = record.body, Record.Body.isCritical(kind: kind) {
+            case .remove(let target):
+                departures[target] = record.id
+            case .leave:
+                departures[record.author] = record.id
+            case .add(let identity, _):
+                departures[identity.fingerprint] = nil
+            case .unknown(let kind) where Record.Body.isCritical(kind: kind):
                 requiresNewerVersion = true
+            case .create, .promote, .demote, .rename, .unknown:
+                break
             }
         }
-        return Fold(roster: roster, applied: applied, rotations: rotations, requiresNewerVersion: requiresNewerVersion)
+        return Fold(
+            roster: roster,
+            applied: applied,
+            rotations: rotations,
+            departures: departures,
+            requiresNewerVersion: requiresNewerVersion
+        )
     }
 
     /// Applies every record of `history`.

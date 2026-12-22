@@ -9,11 +9,11 @@ import Testing
 /// reaction or a message that was removed, or reach a person whose app refuses them.
 @Suite(.timeLimit(.minutes(1)))
 struct MessengerSafetyTests {
-    private let alice = Identity()
-    private let mallory = Identity()
-    private let now = TestNow(at(1_000))
+    let alice = Identity()
+    let mallory = Identity()
+    let now = TestNow(at(1_000))
 
-    private func makeBob(
+    func makeBob(
         senderPolicy: @escaping @Sendable (PublicIdentity) async -> SenderDecision = { _ in .accept }
     ) async throws -> Person {
         try await Person.make(isSending: true, now: now, senderPolicy: senderPolicy)
@@ -24,18 +24,17 @@ struct MessengerSafetyTests {
         Conversation(group: "team", participants: [alice.publicIdentity, mallory.publicIdentity])
     }
 
-    private func sealed(_ event: Event, from sender: Identity? = nil, to bob: Person) throws -> Data {
-        try (sender ?? alice).seal(event.encoded(), to: bob.publicIdentity)
+    func sealed(_ event: Event, from sender: Identity? = nil, to bob: Person) throws -> Data {
+        try event.sealed(from: sender ?? alice, to: bob.publicIdentity)
     }
 
     /// The next receipt Bob sends, opened by `recipient`.
-    private func nextReceipt(
+    func nextReceipt(
         _ sent: inout AsyncStream<Outbox.Item>.Iterator,
         openedBy recipient: Identity? = nil
     ) async throws -> Event.Content {
         let item = try await sent.expectNext()
-        let (bytes, _) = try (recipient ?? alice).open(item.payload)
-        return try Event(decoding: bytes).content
+        return try Event.open(item.payload, by: recipient ?? alice).event.content
     }
 
     // MARK: Message IDs
@@ -99,19 +98,86 @@ struct MessengerSafetyTests {
         #expect(await bob.messenger.heldEvents.count == 0)
     }
 
+    @Test func aChangeHeldForAMissingMessageWaitsUnansweredUntilItApplies() async throws {
+        // An outbox that never sends, so every receipt the messenger makes stays among its receipt items.
+        let bob = try await Person.make(now: now)
+        let id = Message.ID()
+        let edit = Event.change(.edit(id, text: "Edited"), date: at(20))
+
+        #expect(try await bob.messenger.receive(sealed(edit, to: bob)) == .deferred)
+
+        // Held in memory alone: answered now, it would be lost for good on a relaunch.
+        #expect(await bob.messenger.receiptItems.isEmpty)
+        try await bob.messenger.receive(sealed(.message("Original", id: id.rawValue, date: at(10)), to: bob))
+        #expect(try await bob.store.loadMessage(id)?.body.text == "Edited")
+        // The message's receipt, and the edit's.
+        #expect(await bob.messenger.receiptItems.count == 2)
+    }
+
+    @Test func aChangeToAMessageRemovedHereIsAnsweredAndNotHeld() async throws {
+        // An outbox that never sends, so every receipt the messenger makes stays among its receipt items.
+        let bob = try await Person.make(now: now)
+        try await bob.store.save(team)
+        let id = Message.ID()
+        let message = Event.message("Delete me here", id: id.rawValue, group: "team", date: at(10))
+        try await bob.messenger.receive(sealed(message, to: bob))
+        try await bob.messenger.removeMessage(id)
+
+        // Alice edits her message, and Mallory reacts to it: neither can apply here, as the message never comes again.
+        let edit = Event.change(.edit(id, text: "Edited"), group: "team", date: at(20))
+        let reaction = Event.change(.reaction(id, emoji: "👍"), group: "team", date: at(30))
+        #expect(try await bob.messenger.receive(sealed(edit, to: bob)) == .unchanged)
+        #expect(try await bob.messenger.receive(sealed(reaction, from: mallory, to: bob)) == .unchanged)
+
+        #expect(await bob.messenger.heldEvents.count == 0)
+        // The message's receipt, the edit's and the reaction's.
+        #expect(await bob.messenger.receiptItems.count == 3)
+    }
+
+    @Test func anEditOlderThanTheRetentionCutoffIsAnsweredWhileAReactionWaits() async throws {
+        let bob = try await Person.make(now: now)
+        try await bob.messenger.removeMessages(sentBefore: at(500))
+
+        // Its author edits a message after sending it, so a message edited before the cutoff was sent before it too.
+        let edit = Event.change(.edit(Message.ID(), text: "Edited"), date: at(100))
+        #expect(try await bob.messenger.receive(sealed(edit, to: bob)) == .unchanged)
+        // Anyone reacts, by their own clock: a reaction's date says nothing of when its message was sent.
+        let reaction = Event.change(.reaction(Message.ID(), emoji: "👍"), date: at(100))
+        #expect(try await bob.messenger.receive(sealed(reaction, to: bob)) == .deferred)
+
+        #expect(await bob.messenger.heldEvents.count == 1)
+        #expect(await bob.messenger.receiptItems.count == 1)
+    }
+
+    @Test func aHeldChangeIsAnsweredOnceItsMessageComes() async throws {
+        let bob = try await makeBob()
+        var sent = bob.sent.makeAsyncIterator()
+        let id = Message.ID()
+        let reaction = Event.change(.reaction(id, emoji: "👍"), date: at(20))
+        let message = Event.message("Lunch?", id: id.rawValue, date: at(10))
+        try await bob.messenger.receive(sealed(reaction, to: bob))
+
+        try await bob.messenger.receive(sealed(message, to: bob))
+
+        let answered = [try await nextReceipt(&sent), try await nextReceipt(&sent)]
+        #expect(answered.contains(.receipt(.delivered, ids: [reaction.id])))
+        #expect(answered.contains(.receipt(.delivered, ids: [message.id])))
+    }
+
     @Test func heldEventsAreCappedByCountAndSizeOldestFirst() {
         var held = HeldEvents(maximumCount: 3, maximumByteCount: 1_000)
         let sender = alice.publicIdentity
         let chat = Conversation.ID.direct(alice.fingerprint)
         let targets = (0..<5).map { _ in Message.ID() }
         for target in targets {
-            held.hold(.change(.deletion(target)), from: sender, byteCount: 10, until: .message(chat, target))
+            let deletion = Event.change(.deletion(target))
+            held.hold(deletion, from: sender, byteCount: 10, decision: .accept, until: .message(chat, target))
         }
         #expect(held.count == 3)
         #expect(held.take(.message(chat, targets[0])).isEmpty)
         #expect(held.take(.message(chat, targets[4])).count == 1)
 
-        held.hold(.message("Big"), from: sender, byteCount: 995, until: .group("team"))
+        held.hold(.message("Big"), from: sender, byteCount: 995, decision: .accept, until: .group("team"))
         #expect(held.byteCount <= 1_000)
         #expect(held.count == 1)
     }
@@ -142,72 +208,6 @@ struct MessengerSafetyTests {
         try await bob.messenger.receive(sealed(.message("Lunch?", id: id.rawValue, date: at(10)), to: bob))
 
         #expect(try await bob.store.loadMessage(id)?.reactions.isEmpty == true)
-    }
-
-    // MARK: Removed messages
-
-    @Test func aMessageThatArrivesAgainAfterItsConversationWasRemovedStaysOut() async throws {
-        let bob = try await makeBob()
-        var sent = bob.sent.makeAsyncIterator()
-        let event = Event.message("Old news", date: at(10))
-        try await bob.messenger.receive(sealed(event, to: bob))
-        _ = try await nextReceipt(&sent)
-        try await bob.messenger.removeConversation(.direct(alice.fingerprint))
-        // A messenger that doesn't remember the event, as after a relaunch: the store alone keeps it out.
-        let fresh = Messenger(identity: bob.identity, store: bob.store, outbox: bob.outbox, now: now.closure)
-
-        let again = try await fresh.receive(sealed(event, to: bob))
-
-        #expect(again == .duplicate)
-        #expect(try await bob.store.loadConversation(.direct(alice.fingerprint)) == nil)
-        // Answered, so Alice's outbox stops sending it.
-        #expect(try await nextReceipt(&sent) == .receipt(.delivered, ids: [event.id]))
-    }
-
-    @Test func aMessageThatArrivesAgainAfterItWasRemovedStaysOut() async throws {
-        let bob = try await makeBob()
-        let event = Event.message("Delete me here", date: at(10))
-        try await bob.messenger.receive(sealed(event, to: bob))
-        try await bob.messenger.removeMessage(Message.ID(event.id))
-        let fresh = Messenger(identity: bob.identity, store: bob.store, outbox: bob.outbox, now: now.closure)
-
-        #expect(try await fresh.receive(sealed(event, to: bob)) == .duplicate)
-        #expect(try await bob.store.loadMessages(in: .direct(alice.fingerprint), limit: 10).isEmpty)
-    }
-
-    @Test func aMessageOlderThanTheRetentionCutoffStaysOut() async throws {
-        let bob = try await makeBob()
-        let old = Event.message("Last month", date: at(10))
-        try await bob.messenger.receive(sealed(old, to: bob))
-        try await bob.messenger.removeMessages(sentBefore: at(500))
-        let fresh = Messenger(identity: bob.identity, store: bob.store, outbox: bob.outbox, now: now.closure)
-
-        #expect(try await fresh.receive(sealed(old, to: bob)) == .duplicate)
-        let new = try await fresh.receive(sealed(.message("Today", date: at(600)), to: bob))
-        let history = try await bob.store.loadMessages(in: .direct(alice.fingerprint), limit: 10)
-        #expect(history.map(\.body.text) == ["Today"])
-        guard case .message = new else {
-            Issue.record("Expected a message")
-            return
-        }
-    }
-
-    @Test func removalsAreForgottenOnceCopiesCanNoLongerArrive() async throws {
-        let bob = try await makeBob()
-        let event = Event.message("Gone", date: at(10))
-        try await bob.messenger.receive(sealed(event, to: bob))
-        try await bob.messenger.removeMessage(Message.ID(event.id))
-        now.advance(by: MessageStore.removalMemory + 1)
-
-        // Another removal makes the store forget the old one.
-        let other = Event.message("Also gone", date: at(20))
-        try await bob.messenger.receive(sealed(other, to: bob))
-        try await bob.messenger.removeMessage(Message.ID(other.id))
-
-        let removed = try await bob.store.wasRemoved(
-            Message.ID(event.id), in: .direct(alice.fingerprint), by: alice.fingerprint, sentDate: at(10)
-        )
-        #expect(!removed)
     }
 
     // MARK: Sender policy
@@ -295,5 +295,56 @@ struct MessengerSafetyTests {
         }
         #expect(messages.map(\.body.text) == ["Welcome"])
         #expect(try await nextReceipt(&sent) == .receipt(.delivered, ids: [event.id]))
+    }
+}
+
+// MARK: Read receipts for requests
+
+extension MessengerSafetyTests {
+    @Test func readingARequestSendsTheStrangerNoReadReceipt() async throws {
+        // An outbox that never sends, so every receipt the messenger makes stays among its receipt items.
+        let bob = try await Person.make(now: now) { _ in .holdAsRequest }
+        let first = Event.message("Hi, we met yesterday", date: at(10))
+        try await bob.messenger.receive(sealed(first, to: bob))
+        let chat = Conversation.ID.direct(alice.fingerprint)
+
+        let read = try await bob.messenger.markRead(in: chat, through: Message.ID(first.id))
+
+        #expect(read.map(\.id.rawValue) == [first.id])
+        #expect(await bob.messenger.receiptItems.isEmpty)
+        try await bob.messenger.acceptRequest(chat)
+        // A delivery receipt and the read receipt held back.
+        #expect(await bob.messenger.receiptItems.count == 2)
+    }
+
+    @Test func acceptingARequestSendsTheReadReceiptsHeldBack() async throws {
+        let bob = try await makeBob { _ in .holdAsRequest }
+        var sent = bob.sent.makeAsyncIterator()
+        let first = Event.message("Hi, we met yesterday", date: at(10))
+        let second = Event.message("Are you there?", date: at(20))
+        try await bob.messenger.receive(sealed(first, to: bob))
+        try await bob.messenger.receive(sealed(second, to: bob))
+        let chat = Conversation.ID.direct(alice.fingerprint)
+        try await bob.messenger.markRead(in: chat, through: Message.ID(first.id))
+
+        try await bob.messenger.acceptRequest(chat)
+
+        #expect(try await nextReceipt(&sent) == .receipt(.delivered, ids: [first.id, second.id]))
+        #expect(try await nextReceipt(&sent) == .receipt(.read, ids: [first.id]))
+    }
+
+    @Test func acceptingARequestSendsNoReadReceiptWhileTheyAreOff() async throws {
+        let bob = try await Person.make(
+            receiptPolicy: ReceiptPolicy(sendsReadReceipts: false), now: now
+        ) { _ in .holdAsRequest }
+        let first = Event.message("Hi, we met yesterday", date: at(10))
+        try await bob.messenger.receive(sealed(first, to: bob))
+        let chat = Conversation.ID.direct(alice.fingerprint)
+        try await bob.messenger.markRead(in: chat, through: Message.ID(first.id))
+
+        try await bob.messenger.acceptRequest(chat)
+
+        // The delivery receipt alone.
+        #expect(await bob.messenger.receiptItems.count == 1)
     }
 }

@@ -78,7 +78,7 @@ struct ContactListContent: Sendable {
         let ordering = ContactOrdering(policy: policy)
         let sorted = ordered(by: ordering)
         let presence = self.presence
-        let query = ContactOrdering.query(from: searchText)
+        let query = ordering.query(from: searchText)
         let isShown = { (person: PersonSummary) in query.map { ordering.matches(person, query: $0) } ?? true }
         let blocked = Set(snapshot.blockedIDs)
         func summary(of contact: Contact) -> PersonSummary {

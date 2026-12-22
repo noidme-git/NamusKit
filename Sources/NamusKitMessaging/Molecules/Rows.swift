@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import NamusKitIdentity
 import NamusKitSync
 import SQLite3
@@ -8,12 +9,18 @@ enum Schema {
     /// The version this kit writes, kept in the database's `user_version`.
     static let version: Int64 = 1
 
+    /// What SQLite's failure means to the store: ``CoreError/outOfSpace`` for a full disk, and
+    /// ``MessagingError/storageFailed(code:)`` for the rest.
+    static func error(for failure: SQLiteFailure) -> any Error {
+        failure.primaryCode == SQLITE_FULL ? CoreError.outOfSpace : MessagingError.storageFailed(code: failure.code)
+    }
+
     /// Sets the database up: its settings, then its tables, made or checked.
     ///
     /// - Returns: Whether the tables were made: false for a database that had them already.
     /// - Throws: ``MessagingError/unsupportedVersion`` for a database a newer version of the kit wrote.
     @discardableResult
-    static func prepare(_ database: Database, isFile: Bool) throws -> Bool {
+    static func prepare(_ database: SQLiteDatabase<any Error>, isFile: Bool) throws -> Bool {
         if isFile {
             try database.execute("PRAGMA journal_mode = WAL")
         }
@@ -87,7 +94,7 @@ enum Rows {
     static let conversationColumns = "id, participants, title, is_muted, is_archived, is_request"
     static let conversationColumnCount: Int32 = 6
 
-    static func values(of conversation: Conversation) -> [Database.Value] {
+    static func values(of conversation: Conversation) -> [SQLiteValue] {
         var participants = Data()
         for participant in conversation.participants {
             participants.append(participant.rawRepresentation)
@@ -102,7 +109,7 @@ enum Rows {
         ]
     }
 
-    static func conversation(_ cursor: Database.Cursor) throws -> Conversation {
+    static func conversation(_ cursor: SQLiteRow) throws -> Conversation {
         guard let id = cursor.text(0).flatMap(Conversation.ID.init), let bytes = cursor.blob(1),
               bytes.count.isMultiple(of: participantByteCount)
         else { throw corrupt }
@@ -144,7 +151,7 @@ enum Rows {
         .map { "\($0) = excluded.\($0)" }
         .joined(separator: ", ")
 
-    static func values(of message: Message) -> [Database.Value] {
+    static func values(of message: Message) -> [SQLiteValue] {
         let delivery = message.deliveryStates
             .sorted { $0.key < $1.key }
             .map { participant, state in
@@ -173,13 +180,13 @@ enum Rows {
         ]
     }
 
-    static func message(_ cursor: Database.Cursor) throws -> Message {
+    static func message(_ cursor: SQLiteRow) throws -> Message {
         try message(cursor, from: 0)
     }
 
     /// Reads a message from the columns of ``messageColumns`` that start at `first`, as after a conversation's.
-    static func message(_ cursor: Database.Cursor, from first: Int32) throws -> Message {
-        let cursor = Database.Cursor(cursor, offset: first)
+    static func message(_ cursor: SQLiteRow, from first: Int32) throws -> Message {
+        let cursor = cursor.columns(from: first)
         guard let id = cursor.text(0).flatMap(Message.ID.init(rawValue:)),
               let conversationID = cursor.text(1).flatMap(Conversation.ID.init),
               let author = cursor.blob(2).flatMap({ try? Fingerprint(rawRepresentation: $0) }),
@@ -209,7 +216,7 @@ enum Rows {
                 body: Message.Body(
                     text: cursor.text(5) ?? "",
                     attachments: try RecordList.decode(attachmentBytes).map { data throws(MessagingError) in
-                        try Attachment(encoded: data)
+                        try Message.Attachment(encoded: data)
                     }
                 ),
                 inReplyTo: cursor.text(7).flatMap(Message.ID.init(rawValue:)),

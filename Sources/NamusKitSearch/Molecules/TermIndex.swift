@@ -1,3 +1,5 @@
+import NamusKitCore
+
 /// The index of the documents' keys: FTS5's `terms`, and `indexed_keys`, which keeps exactly what `terms` was given
 /// for each document (see ``IndexSchema``).
 ///
@@ -14,7 +16,7 @@ enum TermIndex {
         title: String,
         body: String,
         keywords: String,
-        in database: Database
+        in database: IndexDatabase
     ) throws(SearchError) {
         let values: [SQLiteValue] = [
             .integer(number),
@@ -27,7 +29,7 @@ enum TermIndex {
     }
 
     /// Takes a document's keys out of the index. Does nothing when the index holds none under its number.
-    static func remove(number: Int64, from database: Database) throws(SearchError) {
+    static func remove(number: Int64, from database: IndexDatabase) throws(SearchError) {
         // FTS5's 'delete' command, given the keys exactly as they were indexed.
         let delete = "INSERT INTO terms (terms, rowid, title, body, keywords) "
             + "SELECT 'delete', number, title, body, keywords FROM indexed_keys WHERE number = ?"
@@ -36,7 +38,7 @@ enum TermIndex {
     }
 
     /// Takes every document's keys out of the index.
-    static func removeAll(from database: Database) throws(SearchError) {
+    static func removeAll(from database: IndexDatabase) throws(SearchError) {
         try database.execute("INSERT INTO terms (terms) VALUES ('delete-all'); DELETE FROM indexed_keys")
     }
 

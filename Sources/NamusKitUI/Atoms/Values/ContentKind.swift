@@ -4,8 +4,8 @@ import SwiftUI
 /// "Photo", "Voice message 0:42", "Location".
 ///
 /// The app decides the kind. With NamusKitMedia, a `MediaKind` of `photo` is ``photo``, `video` is ``video(_:)`` and
-/// `voiceNote` is ``voice(_:)``, with the clip's length when the app has it; a NamusKitMessaging `Attachment` gives
-/// its kind by its content type. Anything the kit has no word for is ``custom(systemImage:title:)``.
+/// `voiceNote` is ``voice(_:)``, with the clip's length when the app has it; a NamusKitMessaging `Message.Attachment`
+/// gives its kind by its content type. Anything the kit has no word for is ``custom(systemImage:title:)``.
 ///
 /// ```swift
 /// let kind: ContentKind = .voice(.seconds(42))

@@ -1,7 +1,9 @@
 import Foundation
+import NamusKitCore
 
-/// The words a section or a setting can be found by, folded for matching: titles and keywords in one line, without
-/// case, accents or character widths.
+/// The words a section or a setting can be found by, folded for matching as NamusKitCore's `TextFolding` folds text
+/// for every kit: titles and keywords in one line, without case, accents or character widths, and with what keyboards
+/// type differently for one word in one form.
 struct SearchText: Sendable {
     /// The folded text searched.
     let text: String
@@ -23,14 +25,16 @@ struct SearchText: Sendable {
         text = section.text + "\n" + Self.folded(resources, locale: locale)
     }
 
-    /// Whether every word is part of the text.
+    /// Whether every word is part of the text, each found as a word typed part-way is.
     func holdsAll(_ words: [String]) -> Bool {
-        words.allSatisfy { text.contains($0) }
+        words.allSatisfy { TextFolding.finds($0, in: text) }
     }
 
     /// The folded words of what a person typed, without the spaces between them.
     static func words(of query: String, locale: Locale) -> [String] {
-        fold(query, locale: locale).split(whereSeparator: { $0.isWhitespace || $0.isNewline }).map(String.init)
+        TextFolding.fold(query, locale: locale)
+            .split(whereSeparator: { $0.isWhitespace || $0.isNewline })
+            .map(String.init)
     }
 
     /// The resources, each in `locale`'s language, folded and on lines of their own.
@@ -38,13 +42,8 @@ struct SearchText: Sendable {
         resources.map { resource in
             var resource = resource
             resource.locale = locale
-            return fold(String(localized: resource), locale: locale)
+            return TextFolding.fold(String(localized: resource), locale: locale)
         }
         .joined(separator: "\n")
-    }
-
-    /// The text without case, accents or character widths.
-    private static func fold(_ text: String, locale: Locale) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: locale)
     }
 }

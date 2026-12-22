@@ -57,7 +57,8 @@ struct EpochKey: Sendable {
 }
 
 /// The keys of a group's epochs a store holds, by the rotation that started each; keys that came before their rotation
-/// did; when the store learned of each rotation in effect; and the identifiers of the keys it dropped.
+/// did; when the store learned of each rotation, and each departure, in effect; and the identifiers of the keys it
+/// dropped.
 ///
 /// The ring only stores: ``HeldGroup/settleKeys(for:retention:at:)`` decides which keys it takes and keeps.
 struct KeyRing: Sendable, Equatable {
@@ -71,7 +72,8 @@ struct KeyRing: Sendable, Equatable {
     /// first.
     private(set) var pending: [EpochKey] = []
 
-    /// When this store learned of each rotation in effect, in milliseconds since 1970 by its own clock.
+    /// When this store learned of each rotation in effect, and of each record in effect that took a member out, in
+    /// milliseconds since 1970 by its own clock.
     private(set) var learned: [RecordID: Int64] = [:]
 
     /// The identifiers of the keys the ring dropped, by rotation, so a delivery played again can't bring one back,
@@ -120,11 +122,11 @@ struct KeyRing: Sendable, Equatable {
         pending = keys
     }
 
-    /// Notes `milliseconds` as when the store learned of each of `rotations` it hadn't, and forgets the others.
-    mutating func learn(_ rotations: some Sequence<RecordID>, at milliseconds: Int64) {
+    /// Notes `milliseconds` as when the store learned of each of `records` it hadn't, and forgets the others.
+    mutating func learn(_ records: some Sequence<RecordID>, at milliseconds: Int64) {
         var learned: [RecordID: Int64] = [:]
-        for rotation in rotations {
-            learned[rotation] = self.learned[rotation] ?? milliseconds
+        for record in records {
+            learned[record] = self.learned[record] ?? milliseconds
         }
         self.learned = learned
     }

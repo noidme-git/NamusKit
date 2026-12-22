@@ -14,12 +14,12 @@ struct SearchMatchingTests {
         InboxRow(id: id, summary: ThreadSummary(id: id.description, title: title), isRequest: isRequest)
     }
 
-    func message(_ text: String, id: String? = nil, files: [NamusKitMessaging.Attachment] = []) -> Message {
+    func message(_ text: String, id: String? = nil, files: [Message.Attachment] = []) -> Message {
         Sample.incoming(text, in: chat, from: Cast.ana, at: 9, id: id, attachments: files)
     }
 
-    func file(_ contentType: String, name: String? = nil) -> NamusKitMessaging.Attachment {
-        NamusKitMessaging.Attachment(reference: "ref", contentType: contentType, name: name)
+    func file(_ contentType: String, name: String? = nil) -> Message.Attachment {
+        Message.Attachment(reference: "ref", contentType: contentType, name: name)
     }
 
     /// A result the index could give: a message's document by default.

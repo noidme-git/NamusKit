@@ -254,8 +254,9 @@ public final class ContactListModel {
 
     private func searchTextChanged(from oldValue: String) {
         guard searchText != oldValue else { return }
-        let isSearching = ContactOrdering.query(from: searchText) != nil
-        if isSearching != (ContactOrdering.query(from: oldValue) != nil) {
+        let ordering = ContactOrdering(policy: policy)
+        let isSearching = ordering.query(from: searchText) != nil
+        if isSearching != (ordering.query(from: oldValue) != nil) {
             log.info("Searching the contacts: \(isSearching)")
         }
         rebuild()

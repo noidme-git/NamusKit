@@ -65,6 +65,41 @@ struct InMemoryLogSinkTests {
         }
         #expect(Set(sink.entries.map(\.message)) == Set((0..<1_000).map { "\($0)" }))
     }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aWaitForAnEntryEndsWhenWorkElsewhereWritesIt() async {
+        let sink = InMemoryLogSink()
+        let queue = DispatchQueue(label: "elsewhere")
+        sink.record(entry("before"))
+
+        async let waited = sink.waitForEntry { $0.message == "done" }
+        queue.async {
+            sink.record(entry("working"))
+            sink.record(entry("done"))
+        }
+
+        #expect(await waited == entry("done"))
+    }
+
+    @Test func aWaitForAnEntryKeptAlreadyEndsAtOnceWithTheOldest() async {
+        let sink = InMemoryLogSink()
+        sink.record(entry("done", level: .debug))
+        sink.record(entry("done", level: .error))
+
+        #expect(await sink.waitForEntry { $0.message == "done" } == entry("done", level: .debug))
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aCancelledWaitEndsWithNothing() async {
+        let sink = InMemoryLogSink()
+        let waiting = Task { await sink.waitForEntry { $0.message == "never" } }
+
+        waiting.cancel()
+
+        #expect(await waiting.value == nil)
+        sink.record(entry("never"))
+        #expect(sink.entries == [entry("never")])
+    }
 }
 
 struct FanOutLogSinkTests {

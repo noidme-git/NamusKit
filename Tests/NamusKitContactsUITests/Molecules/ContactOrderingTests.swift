@@ -141,21 +141,43 @@ struct ContactOrderingTests {
 
     // MARK: Search
 
-    @Test("A search is the text without the spaces around it, or nothing")
+    @Test("A search is the text folded, without the spaces around it, or nothing")
     func query() {
-        #expect(ContactOrdering.query(from: "  ada \n") == "ada")
-        #expect(ContactOrdering.query(from: " \t\n ") == nil)
-        #expect(ContactOrdering.query(from: "") == nil)
+        let list = ordering()
+        #expect(list.query(from: "  Ada \n") == "ada")
+        #expect(list.query(from: " \t\n ") == nil)
+        #expect(list.query(from: "") == nil)
+        #expect(list.query(from: " \u{200D} ") == nil, "Invisible formatting alone is nothing to search for")
+    }
+
+    /// Whether a search of an English list for `text` finds `person`, as the list searches.
+    func finds(_ person: PersonSummary, _ text: String) -> Bool {
+        let list = ordering()
+        return list.query(from: text).map { list.matches(person, query: $0) } ?? true
     }
 
     @Test("A search matches the name shown or the name they gave, ignoring case, accents and width")
     func matching() {
         let emile = PersonSummary(makeContact(Cast.ada, name: "Émile Zola", nickname: "Uncle"))
-        let match = ordering()
-        #expect(match.matches(emile, query: "uncle"))
-        #expect(match.matches(emile, query: "emile"))
-        #expect(match.matches(emile, query: "ZOLA"))
-        #expect(match.matches(emile, query: "ｚｏｌａ"))
-        #expect(match.matches(emile, query: "Ada") == false)
+        #expect(finds(emile, "uncle"))
+        #expect(finds(emile, "emile"))
+        #expect(finds(emile, "ZOLA"))
+        #expect(finds(emile, "ｚｏｌａ"))
+        #expect(finds(emile, "Ada") == false)
+    }
+
+    @Test("A search folds as every kit's does: a nasal either way, digits in any script, no invisible marks")
+    func matchingAsEveryKitFolds() {
+        let joined = PersonSummary(makeContact(Cast.ada, name: "सुरेन्द्र", nickname: "Batch २०२४"))
+        #expect(finds(joined, "सुरेंद्र"))
+        #expect(finds(joined, "सुरेन"), "Typed part-way, before the letter the nasal joins")
+        #expect(finds(joined, "सुरेन्"), "Typed part-way, with the virama")
+        #expect(finds(joined, "2024"))
+        let plain = PersonSummary(makeContact(Cast.ada, name: "सुरेंद्र", nickname: "Batch 2024"))
+        #expect(finds(plain, "सुरेन्द्र"))
+        #expect(finds(plain, "२०२४"))
+        #expect(finds(plain, "सुरेश") == false)
+        let pasted = PersonSummary(makeContact(Cast.ada, name: "Ana\u{200D}bel"))
+        #expect(finds(pasted, "anabel"), "An invisible joiner pasted inside a name")
     }
 }

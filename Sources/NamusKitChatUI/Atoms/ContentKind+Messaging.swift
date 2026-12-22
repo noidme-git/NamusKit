@@ -30,7 +30,7 @@ extension ContentKind {
     /// - Parameters:
     ///   - attachment: The attachment.
     ///   - descriptor: The description of its media, or nil when the app has none.
-    public init(_ attachment: Attachment, descriptor: MediaDescriptor? = nil) {
+    public init(_ attachment: Message.Attachment, descriptor: MediaDescriptor? = nil) {
         let type = MediaType(attachment.contentType)
         switch descriptor?.kind {
         case .photo? where type.isPicture:

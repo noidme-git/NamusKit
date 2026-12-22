@@ -1,6 +1,5 @@
 import Foundation
 import NamusKitCore
-import SQLite3
 
 /// Which file a database is in: the volume, and the file's number on it. A file put in another's place, or made again
 /// after it was deleted, is another file.
@@ -43,12 +42,14 @@ struct IndexFile {
         return FileIdentity(volume: status.st_dev, number: status.st_ino)
     }
 
-    /// Creates the file, empty, which SQLite reads as an empty database. Saved through the store, it gets the store's
-    /// protection class and backup setting, as do the directories on its way. Does nothing for a database in memory.
+    /// Creates the file, empty, which SQLite reads as an empty database, unless there's one already: another process,
+    /// such as an app extension, may have made it, and written documents to it, since this one found none. Created
+    /// through the store, it gets the store's protection class and backup setting, as do the directories on its way.
+    /// Does nothing for a database in memory.
     func create() throws(SearchError) {
         guard case .file(let path, let store) = storage else { return }
         do {
-            try store.save(Data(), to: path)
+            try store.createEmptyFile(at: path)
         } catch {
             throw SearchError(fileStoreError: error)
         }
@@ -56,22 +57,18 @@ struct IndexFile {
 
     /// Opens the database: the file, which must exist, with the store's protection class, which SQLite gives the files
     /// it keeps beside it too; or a new, empty database in memory.
-    func open() throws(SearchError) -> Database {
+    func open() throws(SearchError) -> IndexDatabase {
         switch storage {
         case .inMemory:
-            return try Database(
-                path: ":memory:",
-                flags: SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE,
-                isProtectedWhileLocked: false
-            )
+            return try IndexDatabase(path: ":memory:") { SearchError($0, isProtectedWhileLocked: false) }
         case .file(let path, let store):
-            let flags = SQLITE_OPEN_READWRITE | Self.protectionFlag(for: store.protection)
             let location = try url(of: path, in: store)
-            return try Database(
+            let isProtected = Self.isProtectedWhileLocked(location)
+            return try IndexDatabase(
                 path: location.path(percentEncoded: false),
-                flags: flags,
-                isProtectedWhileLocked: Self.isProtectedWhileLocked(location)
-            )
+                isCreating: false,
+                protection: store.protection
+            ) { SearchError($0, isProtectedWhileLocked: isProtected) }
         }
     }
 
@@ -118,19 +115,6 @@ struct IndexFile {
             return try store.url(for: path)
         } catch {
             throw SearchError(fileStoreError: error)
-        }
-    }
-
-    /// The flag that opens a database with a data protection class, or 0 for the system's choice.
-    static func protectionFlag(for protection: FileProtectionType?) -> Int32 {
-        guard let protection else { return 0 }
-        switch protection {
-        case .complete: return SQLITE_OPEN_FILEPROTECTION_COMPLETE
-        case .completeUnlessOpen: return SQLITE_OPEN_FILEPROTECTION_COMPLETEUNLESSOPEN
-        case .completeUntilFirstUserAuthentication:
-            return SQLITE_OPEN_FILEPROTECTION_COMPLETEUNTILFIRSTUSERAUTHENTICATION
-        case .none: return SQLITE_OPEN_FILEPROTECTION_NONE
-        default: return 0
         }
     }
 }

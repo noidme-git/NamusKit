@@ -253,7 +253,7 @@ extension LogCoverageTests {
         await service.fail(.send, with: MessagingError.tooLarge)
         model.draft = "zebra too large"
         await model.send()
-        let photo = Attachment(reference: "zebra-file", contentType: "image/jpeg", name: "zebra.jpg")
+        let photo = Message.Attachment(reference: "zebra-file", contentType: "image/jpeg", name: "zebra.jpg")
         await model.send([photo], caption: "zebra caption")
 
         let request = Conversation(with: asha.publicIdentity, isRequest: true)

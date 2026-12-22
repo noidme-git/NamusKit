@@ -51,7 +51,7 @@ extension MessageStore {
     /// - Returns: Each removed message's ID and conversation, as stored, in history order.
     private func removeRows(sentBefore date: Date, in conversationID: Conversation.ID?) throws -> [(String, String)] {
         let cutoff = date.millisecondsSince1970
-        let filter = conversationID.map { Database.Value.text($0.description) } ?? .null
+        let filter = conversationID.map { SQLiteValue.text($0.description) } ?? .null
         return try database.transaction {
             let rows = try database.query(
                 """

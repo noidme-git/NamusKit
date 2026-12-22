@@ -46,7 +46,7 @@ public actor SearchIndex {
 
     /// An open database, and the file it was opened from.
     private struct Connection {
-        let database: Database
+        let database: IndexDatabase
         /// The file it was opened from, or nil when that was gone by the time it was open.
         let file: FileIdentity?
     }
@@ -276,7 +276,7 @@ public actor SearchIndex {
     @discardableResult
     private func withDatabase<Value>(
         creatingFile: Bool,
-        _ work: (Database) throws(SearchError) -> Value
+        _ work: (IndexDatabase) throws(SearchError) -> Value
     ) throws(SearchError) -> Value? {
         do throws(SearchError) {
             do throws(SearchError) {
@@ -295,7 +295,7 @@ public actor SearchIndex {
 
     /// Runs `work` with the database in the index's file. Nil when the index has no file and `creatingFile` is false.
     private func run<Value>(
-        _ work: (Database) throws(SearchError) -> Value,
+        _ work: (IndexDatabase) throws(SearchError) -> Value,
         creatingFile: Bool
     ) throws(SearchError) -> Value? {
         guard let database = try openDatabase(creatingFile: creatingFile) else { return nil }
@@ -304,7 +304,7 @@ public actor SearchIndex {
 
     /// The database in the index's file, opened first if it isn't, or if the file it was opened from was deleted or
     /// replaced since. Nil when the index has no file and `creatingFile` is false.
-    private func openDatabase(creatingFile: Bool) throws(SearchError) -> Database? {
+    private func openDatabase(creatingFile: Bool) throws(SearchError) -> IndexDatabase? {
         let current = try file.identity()
         if let connection {
             if let current, connection.file == current {

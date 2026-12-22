@@ -49,7 +49,7 @@ struct MessageItemTests {
         var message = outgoing(
             "",
             state: .read,
-            attachments: [Attachment(reference: "p", contentType: "image/jpeg")],
+            attachments: [Message.Attachment(reference: "p", contentType: "image/jpeg")],
             inReplyTo: id("original"),
             editedAt: 5,
             reactions: [reaction("😂", by: asha)]
@@ -79,7 +79,7 @@ struct MessageItemTests {
 
     @Test("Attachments show with their descriptions from the media directory")
     func attachments() throws {
-        let clip = Attachment(reference: "clip", contentType: "audio/mp4")
+        let clip = Message.Attachment(reference: "clip", contentType: "audio/mp4")
         let media = TestMedia(descriptors: ["clip": try descriptor(.voiceNote, duration: .seconds(4))])
         let item = MessageItem(incoming("", attachments: [clip]), people: people, media: media)
         #expect(item.attachments.map(\.kind) == [.voice(.seconds(4))])

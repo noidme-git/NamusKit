@@ -24,7 +24,8 @@ public struct Delivery: Sendable, Hashable {
 /// A message of a group, opened: what was sent, by whom, under which epoch's key.
 ///
 /// ``GroupStore/open(_:)`` returns it only after checking the sender's signature and that the sender held the epoch's
-/// key. The sender may have left the group since: a message can arrive late.
+/// key. The sender may have left the group since, a short while ago: a message can arrive late (see
+/// ``GroupStore/Limits/formerMemberGrace``).
 public struct GroupMessage: Sendable, Hashable {
     /// The group it was sent to.
     public let groupID: GroupID

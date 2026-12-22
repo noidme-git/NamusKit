@@ -9,7 +9,7 @@ A ``Conversation`` is with one person, keyed by their fingerprint from NamusKitI
 group, keyed by the group's identifier. Whatever transport carries a message to or from a person, it lands in the
 one conversation with them.
 
-A ``Message`` holds its author, its sent date, a ``Message/Body`` of text and ``Attachment``s by reference, the
+A ``Message`` holds its author, its sent date, a ``Message/Body`` of text and ``Message/Attachment``s by reference, the
 message it replies to, whether it was edited or deleted, its ``Reaction``s, and, for a message sent from here, each
 participant's `DeliveryState` from NamusKitSync.
 
@@ -20,16 +20,23 @@ conversation, its author and its ID, so someone reusing another author's ID neve
 
 A ``Messenger`` sends and receives:
 
-- **Going out.** It seals each message, edit, deletion or reaction to each participant with NamusKitIdentity and adds
-  one item per participant to an `Outbox` from NamusKitSync. An item's destination is the participant's fingerprint
+- **Going out.** It seals each message, edit, deletion or reaction to each participant with NamusKitIdentity, with
+  the associated data `messaging-event-v1`, so it never opens as another kind of sealed data, and adds one item per
+  participant to an `Outbox` from NamusKitSync. An item's destination is the participant's fingerprint
   in hexadecimal. The outbox's updates move each participant's delivery state on.
 - **Coming in.** ``Messenger/receive(_:)`` opens what a transport delivered, which proves who sent it, asks the app's
   sender policy whether to accept, hold as a request, or refuse the sender (``SenderDecision``), decodes it with
-  NamusKitWire, drops copies, and answers with a delivery receipt. A message removed from the device, or older than
-  its retention, stays out when a copy arrives again.
-- **Receipts.** Delivery and read receipts count only from the participants a message went to. Repeated, late and
-  out-of-order receipts and outbox updates are merged, so a delivered or read message never goes back. A
-  ``ReceiptPolicy`` says whether this device sends read receipts.
+  NamusKitWire, drops copies, and answers with a delivery receipt once it's taken in: what waits for a message or a
+  group that hasn't come yet waits unanswered, in memory. Should this device forget it, as on a relaunch, it comes
+  again only if its sender's outbox sends it again: when it went over a link that doesn't keep what it accepts, or
+  when that outbox sets a redelivery delay, as Getting started does. A message removed from the device, or older
+  than its retention, stays out when a copy arrives again, and so does one sent more than 30 days before it arrives:
+  the store remembers removals that long, so it can't tell such a message from one it removed. That one isn't
+  answered, so a sender whose clock is far behind sees it fail.
+- **Receipts.** Delivery and read receipts count only from the participants a message went to, and someone taken out
+  of a group stops counting for the messages that haven't reached everyone. Repeated, late and out-of-order receipts
+  and outbox updates are merged, so a delivered or read message never goes back. A ``ReceiptPolicy`` says whether
+  this device sends read receipts; a request sends none until it's accepted.
 
 Give both the app's NamusKitCore `Log` to see what happens: the messenger writes what it sends, receives and decides
 under "messaging", and the store what it reads, keeps and removes under "messaging.store". Conversations, messages
@@ -57,7 +64,10 @@ let outbox = Outbox(
     store: DiskFileStore(
         directory: .applicationSupportDirectory.appending(path: "Outbox"),
         protection: .completeUntilFirstUserAuthentication
-    )
+    ),
+    // An item the server took that no delivery receipt answers within a day goes once more, so what a recipient
+    // held unanswered and then forgot, as across a relaunch, comes again.
+    policy: Outbox.Policy(redeliveryDelay: .seconds(86_400))
 )
 let messenger = Messenger(
     identity: identity,
@@ -127,7 +137,7 @@ for await change in await store.updates() {
 ### Messages
 
 - ``Message``
-- ``Attachment``
+- ``Message/Attachment``
 - ``Reaction``
 
 ### History

@@ -18,7 +18,8 @@ import NamusKitSync
 ///   and drops copies that arrive twice. It answers what arrived with a delivery receipt, and
 ///   ``markRead(in:through:)`` sends read receipts as the ``ReceiptPolicy`` allows.
 /// - **Receipts.** Receipts count only from the participants a message went to, and are merged with the outbox's
-///   updates so that repeated, late and out-of-order ones never take a message back.
+///   updates so that repeated, late and out-of-order ones never take a message back. Someone taken out of a group
+///   stops counting for the messages that haven't reached everyone: their copies leave the outbox.
 ///
 /// ```swift
 /// let messenger = Messenger(identity: identity, store: store, outbox: outbox, log: log) { sender in
@@ -49,14 +50,19 @@ public actor Messenger {
         /// An edit, a deletion or a reaction changed this message.
         case change(Message)
         /// Kept until what it needs arrives: a change to a message that hasn't come yet, or something for a group the
-        /// store doesn't hold, or doesn't list its sender in, yet. A group's events wait unanswered, so the sender's
-        /// outbox may send them again; save the group's conversation before its messages are due.
+        /// store doesn't hold, or doesn't list its sender in, yet. It waits unanswered, and in memory alone, and it's
+        /// answered once it's taken in. Should this device forget it, as on a relaunch, it comes again only if the
+        /// sender's outbox sends it again: when it went over a link that doesn't keep what it accepts, or when that
+        /// outbox's policy sets a redelivery delay (NamusKitSync's `Outbox.Policy.redeliveryDelay`). Save a group's
+        /// conversation before its messages are due.
         case deferred
         /// Receipts moved these messages on; empty when none of them changed what a message shows.
         case receipts([Message])
-        /// A copy of something received already, or of a message removed from this device since.
+        /// A copy of something received already, or of a message removed from this device since; or a message sent
+        /// too long ago to tell from such a copy, which isn't answered, so its sender sees it fail.
         case duplicate
-        /// A change that's no newer than what the message shows already.
+        /// A change that's no newer than what the message shows already, or to a message removed from this device or
+        /// kept out of it, which never comes.
         case unchanged
         /// The sender policy refuses the sender: nothing was kept, and nothing answered.
         case refused
@@ -130,8 +136,9 @@ public actor Messenger {
     // MARK: Running
 
     /// Starts following the outbox, so each participant's delivery state follows it, and the store, so events held
-    /// for a group are taken in once its conversation is saved; and hands the outbox again any message the last run
-    /// stored but didn't get to add to it. Calling it again does nothing.
+    /// for a group are taken in once its conversation is saved, and someone taken out of a group no longer holds back
+    /// the messages that haven't reached everyone; and hands the outbox again any message the last run stored but
+    /// didn't get to add to it. Calling it again does nothing.
     public func start() async {
         guard !isStarted else {
             log.debug("Following the outbox already: the start does nothing")
@@ -156,9 +163,7 @@ public actor Messenger {
             Task { [weak self] in
                 for await change in changes {
                     guard let self else { return }
-                    if case .conversationSaved(let conversation) = change, let group = conversation.group {
-                        await self.releaseHeldEvents(for: group)
-                    }
+                    await self.apply(change)
                 }
             }
         ]
@@ -204,28 +209,37 @@ public actor Messenger {
     }
 
     /// Accepts a conversation someone the app didn't know started: it's no longer a request, and the messages that
-    /// arrived in it are answered with delivery receipts now. Does nothing for a conversation that isn't a request.
+    /// arrived in it are answered with delivery receipts now, and those read already with read receipts, as the
+    /// ``ReceiptPolicy`` allows. Does nothing for a conversation that isn't a request.
     ///
     /// - Throws: ``MessagingError/conversationNotFound`` when the store holds no such conversation.
     public func acceptRequest(_ id: Conversation.ID) async throws {
         let accepted = try await log.recordingFailure(to: "accept the request in", id) {
-            () async throws -> (conversation: Conversation, ids: [Message.ID])? in
-            guard var conversation = try await store.loadConversation(id) else {
-                throw MessagingError.conversationNotFound
+            () async throws -> (conversation: Conversation, incoming: MessageStore.IncomingIDs)? in
+            let accepted = try await store.updateConversation(id) { conversation -> Conversation? in
+                guard conversation.isRequest else { return nil }
+                conversation.isRequest = false
+                return conversation
             }
-            guard conversation.isRequest else { return nil }
-            conversation.isRequest = false
-            try await store.save(conversation)
-            let ids = try await store.loadIncomingMessageIDs(in: id)
-            return (conversation, ids)
+            guard let accepted else { return nil }
+            return (accepted, try await store.loadIncomingMessageIDs(in: id))
         }
-        guard let (conversation, ids) = accepted else {
+        guard let (conversation, incoming) = accepted else {
             log.debug("Conversation \(redacted: id) isn't a request: nothing to accept")
             return
         }
-        log.info("Accepted the request in \(redacted: id): answering \(ids.count) messages")
-        guard let person = conversation.participants.first, !ids.isEmpty else { return }
-        await sendReceipt(.delivered, for: ids.map(\.rawValue), to: person)
+        log.info("""
+            Accepted the request in \(redacted: id): answering \(incoming.all.count) messages, \
+            \(incoming.read.count) read
+            """)
+        guard let person = conversation.participants.first, !incoming.all.isEmpty else { return }
+        await sendReceipt(.delivered, for: incoming.all.map(\.rawValue), to: person)
+        guard !incoming.read.isEmpty else { return }
+        guard receiptPolicy.sendsReadReceipts else {
+            log.debug("Read receipts are off: none sent for the request's messages read")
+            return
+        }
+        await sendReceipt(.read, for: incoming.read.map(\.rawValue), to: person)
     }
 
     /// Removes a conversation and its messages from this device, and takes the messages that haven't reached

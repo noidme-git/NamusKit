@@ -101,7 +101,7 @@ extension ConversationModel {
     /// - Parameters:
     ///   - attachments: The files, by reference: the app keeps the files themselves.
     ///   - caption: Words to send with them; none by default.
-    public func send(_ attachments: [Attachment], caption: String = "") async {
+    public func send(_ attachments: [Message.Attachment], caption: String = "") async {
         let body = Message.Body(text: caption.trimmingCharacters(in: .whitespacesAndNewlines), attachments: attachments)
         await send(body, fromDraft: false)
     }

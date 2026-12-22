@@ -1,11 +1,14 @@
 import Foundation
+import NamusKitIdentity
 import NamusKitSync
 import NamusKitWire
 
 /// What one device sends another about a conversation: a message, a change to one, or receipts.
 ///
-/// It travels sealed to its recipient with NamusKitIdentity, so its sender is proven by the sealing, not written in
-/// it. Its bytes are a NamusKitWire envelope, version 1, whose payload is TLV records with LEB128 tags and lengths:
+/// It travels sealed to its recipient with NamusKitIdentity, with the associated data `messaging-event-v1`, so its
+/// sender is proven by the sealing, not written in it, and an event never opens as another kind of sealed data, nor
+/// another kind as an event. Its bytes are a NamusKitWire envelope, version 1, whose payload is TLV records with LEB128
+/// tags and lengths:
 ///
 /// | Tag | Field | Value |
 /// |---|---|---|
@@ -56,10 +59,54 @@ struct Event: Sendable, Equatable {
         }
     }
 
+    /// Whether only the author of the message it changes sends it: an edit or a deletion, which they make after the
+    /// message, by the same clock, so its date is no earlier than the message's.
+    var isAuthorsChange: Bool {
+        switch content {
+        case .edit, .deletion: true
+        case .message, .reaction, .receipt, .unknown: false
+        }
+    }
+
     /// Whether the recipient sends a delivery receipt for it: for everything but receipts.
     var isAcknowledged: Bool {
         if case .receipt = content { return false }
         return true
+    }
+}
+
+// MARK: Sealing
+
+extension Event {
+    /// The associated data every event is sealed with: this kind of sealed data's own label.
+    static let associatedData = Data("messaging-event-v1".utf8)
+
+    /// The event sealed from `sender` to `recipient`, as a transport carries it.
+    ///
+    /// - Throws: ``MessagingError/tooLarge`` when its bytes would be more than a reader takes, and NamusKitIdentity's
+    ///   `IdentityError` if CryptoKit can't sign or seal, which isn't expected.
+    func sealed(from sender: Identity, to recipient: PublicIdentity) throws -> Data {
+        try sender.seal(encoded(), to: recipient, authenticating: Self.associatedData)
+    }
+
+    /// An event opened from the data sealed to a device.
+    struct Opened {
+        /// The event.
+        let event: Event
+        /// The identity that sealed it.
+        let sender: PublicIdentity
+        /// The size of the event's bytes.
+        let byteCount: Int
+    }
+
+    /// Opens data sealed to `identity` and reads the event in it.
+    ///
+    /// - Throws: NamusKitIdentity's `IdentityError` when the data doesn't open, as when it was sealed to someone else
+    ///   or isn't an event; ``MessagingError/unsupportedVersion`` or ``MessagingError/malformedPayload`` when what it
+    ///   holds can't be read.
+    static func open(_ sealedData: Data, by identity: Identity) throws -> Opened {
+        let (bytes, sender) = try identity.open(sealedData, authenticating: associatedData)
+        return Opened(event: try Event(decoding: bytes), sender: sender, byteCount: bytes.count)
     }
 }
 
@@ -217,9 +264,9 @@ extension Event {
     private static func message(in reader: RecordReader) throws(MessagingError) -> Content {
         let encodedAttachments = reader.all(Tag.attachment)
         guard encodedAttachments.count <= maximumAttachmentCount else { throw .malformedPayload }
-        var attachments: [Attachment] = []
+        var attachments: [Message.Attachment] = []
         for encoded in encodedAttachments {
-            attachments.append(try Attachment(encoded: encoded))
+            attachments.append(try Message.Attachment(encoded: encoded))
         }
         let body = Message.Body(text: try reader.string(Tag.text) ?? "", attachments: attachments)
         guard !body.isEmpty else { throw .malformedPayload }

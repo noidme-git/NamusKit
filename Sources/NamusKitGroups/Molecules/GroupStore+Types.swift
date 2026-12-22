@@ -12,6 +12,12 @@ extension GroupStore {
         /// by default.
         public var previousEpochLifetime: Duration
 
+        /// How long a message from someone who left or was taken out still opens once this store learns they're out,
+        /// by its own clock: long enough for a message they sent before to arrive late, as when the removal and the
+        /// message reach a device together, and no longer, so one they make later, under a key they kept, doesn't
+        /// open. One hour by default.
+        public var formerMemberGrace: Duration
+
         /// The most changes a group keeps waiting for the changes they follow. Past it, new ones go and those waiting
         /// stay. 1,000 by default.
         public var maximumPendingChanges: Int
@@ -28,12 +34,14 @@ extension GroupStore {
         public init(
             maximumPreviousEpochs: Int = 3,
             previousEpochLifetime: Duration = .seconds(7 * 24 * 60 * 60),
+            formerMemberGrace: Duration = .seconds(60 * 60),
             maximumPendingChanges: Int = 1_000,
             maximumPendingChangeBytes: Int = 1_048_576,
             maximumPendingKeys: Int = 64
         ) {
             self.maximumPreviousEpochs = max(0, maximumPreviousEpochs)
             self.previousEpochLifetime = max(.zero, previousEpochLifetime)
+            self.formerMemberGrace = max(.zero, formerMemberGrace)
             self.maximumPendingChanges = max(0, maximumPendingChanges)
             self.maximumPendingChangeBytes = max(0, maximumPendingChangeBytes)
             self.maximumPendingKeys = max(0, maximumPendingKeys)
@@ -45,6 +53,11 @@ extension GroupStore {
                 maximumPreviousEpochs: max(0, maximumPreviousEpochs),
                 previousEpochLifetimeMilliseconds: max(0, Self.milliseconds(in: previousEpochLifetime))
             )
+        }
+
+        /// How long a former member's message still opens, in whole milliseconds.
+        var formerMemberGraceMilliseconds: Int64 {
+            max(0, Self.milliseconds(in: formerMemberGrace))
         }
 
         /// How many records may wait, by these limits.

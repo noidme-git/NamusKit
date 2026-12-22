@@ -31,6 +31,20 @@ struct SearchIndexFileTests {
         }
     }
 
+    @Test func creatingTheFileLateLeavesTheDocumentsAnotherIndexSavedThere() async throws {
+        try await withStore { store in
+            let storage = SearchIndex.Storage.file(path: "search/index.sqlite", files: store)
+            let index = SearchIndex(storage: storage)
+            try await index.save(message("a", "the north gate"))
+
+            // Another process, such as an app extension, found no file a moment before, and creates it now.
+            try IndexFile(storage: storage).create()
+
+            #expect(try await index.ids(for: "gate") == ["a"])
+            #expect(try await SearchIndex(storage: storage).ids(for: "gate") == ["a"])
+        }
+    }
+
     @Test func theFileHasTheStoresProtectionAndStaysOutOfBackups() async throws {
         try await withStore(protection: .completeUntilFirstUserAuthentication, isExcludedFromBackup: true) { store in
             let index = SearchIndex(storage: .file(path: "search/index.sqlite", files: store))

@@ -47,21 +47,22 @@ struct SearchErrorTests {
         (Code.error, 0, .unexpected(domain: "SQLite", code: 1))
     ])
     func sqliteCodesSayWhatWentWrong(code: Int32, systemErrorNumber: Int32, expected: SearchError) {
-        let error = SearchError(sqliteCode: code, systemErrorNumber: systemErrorNumber, isProtectedWhileLocked: true)
+        let failure = SQLiteFailure(code: code, systemErrorNumber: systemErrorNumber)
+        let error = SearchError(failure, isProtectedWhileLocked: true)
         #expect(error == expected)
     }
 
     @Test(arguments: [Code.ioErrorRead, Code.cantOpen, Code.ioError])
     func aRefusalDataProtectionCantExplainIsntALockedDevice(code: Int32) {
         // Such as a file locked against changes, a sandbox, or any refusal on the Mac: no unlock helps.
-        let error = SearchError(sqliteCode: code, systemErrorNumber: EPERM, isProtectedWhileLocked: false)
+        let error = SearchError(SQLiteFailure(code: code, systemErrorNumber: EPERM), isProtectedWhileLocked: false)
         #expect(error == .permissionDenied)
     }
 
     @Test(arguments: [Code.ioErrorVnode, Code.readOnlyDatabaseMoved])
     func aMovedFileIsReportedAsMovedWhateverTheSystemSaid(code: Int32) {
         // A system error number left over from another call must not turn it into "locked".
-        let error = SearchError(sqliteCode: code, systemErrorNumber: EPERM, isProtectedWhileLocked: true)
+        let error = SearchError(SQLiteFailure(code: code, systemErrorNumber: EPERM), isProtectedWhileLocked: true)
         #expect(error == .unexpected(domain: "SQLite", code: Int(code)))
         #expect(error.isMovedFile)
     }

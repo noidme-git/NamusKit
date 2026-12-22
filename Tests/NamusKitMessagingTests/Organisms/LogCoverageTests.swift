@@ -73,6 +73,24 @@ extension LogCoverageTests {
         expectNothingPersonal()
     }
 
+    @Test func aStoreLogsAChangeToAConversationAndOneThatLeavesItAsItWas() async throws {
+        let store = try MessageStore(location: .inMemory, now: now.closure, log: log)
+        let chat = Conversation(with: Identity().publicIdentity)
+        try await store.save(chat)
+        try await store.updateConversation(chat.id) { conversation in
+            conversation.title = "zebra"
+            conversation.isMuted = true
+        }
+        try await store.updateConversation(chat.id) { $0.isMuted = true }
+
+        let category = "messaging.store"
+        expectEntry(.debug, category, """
+            Updated conversation \(token(chat.id)): 1 participants, muted true, archived false, a request false
+            """)
+        expectEntry(.debug, category, "The change left conversation \(token(chat.id)) as it was: nothing saved")
+        expectNothingPersonal()
+    }
+
     @Test func aStoreLogsWhatItRemoves() async throws {
         let store = try MessageStore(location: .inMemory, now: now.closure, log: log)
         let person = Identity().publicIdentity
@@ -97,7 +115,8 @@ extension LogCoverageTests {
         let messageToken = token(message.id)
         expectEntry(.info, category, "Removed message \(messageToken) from \(chatToken)")
         expectEntry(.debug, category, "Held no message \(messageToken): nothing removed")
-        expectEntry(.debug, category, "Message \(messageToken) was removed here, or is past retention: it stays out")
+        let staysOut = "was removed here, past retention or too old to tell: it stays out"
+        expectEntry(.debug, category, "Message \(messageToken) \(staysOut)")
         expectEntry(.info, category, "Removed 1 messages of \(chatToken) by retention")
         expectEntry(.info, category, "Removed 0 messages of 0 conversations by retention")
         expectEntry(.info, category, "Removed conversation \(chatToken) and its 0 messages")
@@ -114,10 +133,11 @@ extension LogCoverageTests {
         _ = await lists.next()
         _ = await store.updates()
         _ = await store.updates(in: chat.id)
-        #expect(await eventually { sink.entries.contains { $0.message == "A stream of changes ended: 0 open" } })
+        // Streams end on the store's own queue, after the test let them go.
+        await sink.waitForEntry { $0.message == "A stream of changes ended: 0 open" }
         try await store.save(chat)
         #expect(await lists.next()?.count == 1)
-        #expect(await eventually { sink.entries.contains { $0.message.hasPrefix("Sent the list of conversations") } })
+        await sink.waitForEntry { $0.message.hasPrefix("Sent the list of conversations") }
 
         let category = "messaging.store"
         expectEntry(.debug, category, "Started a stream of the list of conversations: 1 open")
@@ -140,6 +160,9 @@ extension LogCoverageTests {
         await #expect(throws: MessagingError.invalidConversation) { try await store.save(invalid) }
         await #expect(throws: MessagingError.conversationNotFound) { try await store.add(stray) }
         await #expect(throws: MessagingError.conversationNotFound) { try await store.save(stray) }
+        await #expect(throws: MessagingError.conversationNotFound) {
+            try await store.updateConversation(elsewhere) { $0.isMuted = true }
+        }
         await #expect(throws: MessagingError.messageNotFound) {
             try await store.loadMessages(in: chat.id, before: unknown, limit: 10)
         }
@@ -155,6 +178,9 @@ extension LogCoverageTests {
             """)
         expectEntry(.warning, category, "Couldn't add message \(token(stray.id)): MessagingError.conversationNotFound")
         expectEntry(.warning, category, "Couldn't save message \(token(stray.id)): MessagingError.conversationNotFound")
+        expectEntry(.warning, category, """
+            Couldn't update conversation \(token(elsewhere)): MessagingError.conversationNotFound
+            """)
         expectEntry(.warning, category, "Couldn't load a page of \(token(chat.id)): MessagingError.messageNotFound")
         expectEntry(.warning, category, """
             Couldn't mark as read the messages of \(token(chat.id)): MessagingError.messageNotFound
@@ -196,7 +222,6 @@ enum LogCoverage {
         "Conversation": "A value whose title is personal: logged only by its identifier, redacted.",
         "ConversationSummary": "A value: the store logs how many it lists.",
         "Message": "A value whose text is personal: logged only by its identifier, redacted.",
-        "Attachment": "A value whose reference is the app's: the messenger logs how many a message carries.",
         "Reaction": "A value whose emoji is personal: never logged.",
         "ReceiptPolicy": "A value: the messenger logs it as a notice when the app changes it.",
         "SenderDecision": "A value: the messenger logs what it does with each decision.",

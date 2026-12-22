@@ -112,11 +112,31 @@ extension MessageStore {
         )
     }
 
-    /// The IDs of the incoming messages in a conversation, oldest first.
-    func loadIncomingMessageIDs(in conversationID: Conversation.ID) throws -> [Message.ID] {
-        try database.query(
-            "SELECT id FROM messages WHERE conversation_id = ? AND is_outgoing = 0 ORDER BY sent_ms, seq",
+    /// The IDs of a conversation's incoming messages, and of those among them read and not deleted, oldest first.
+    struct IncomingIDs {
+        /// Every incoming message's ID.
+        var all: [Message.ID] = []
+        /// The IDs of the incoming messages that are read and not deleted.
+        var read: [Message.ID] = []
+    }
+
+    /// The IDs of the incoming messages in a conversation, and of those read and not deleted, oldest first.
+    func loadIncomingMessageIDs(in conversationID: Conversation.ID) throws -> IncomingIDs {
+        let rows = try database.query(
+            """
+            SELECT id, is_read AND NOT is_deleted FROM messages WHERE conversation_id = ? AND is_outgoing = 0
+            ORDER BY sent_ms, seq
+            """,
             [.text(conversationID.description)]
-        ) { Message.ID(rawValue: $0.text(0) ?? "") }.compactMap { $0 }
+        ) { (id: Message.ID(rawValue: $0.text(0) ?? ""), isRead: $0.integer(1) != 0) }
+        var incoming = IncomingIDs()
+        for row in rows {
+            guard let id = row.id else { continue }
+            incoming.all.append(id)
+            if row.isRead {
+                incoming.read.append(id)
+            }
+        }
+        return incoming
     }
 }

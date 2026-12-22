@@ -28,7 +28,8 @@ import NamusKitSync
 /// History is ordered by each message's ``Message/sentDate``, and messages sent at the same moment by the order they
 /// were added. Pages come oldest first. A ``Messenger`` adds what it sends and receives; an app can also save and
 /// load messages directly, as to import history. A message removed from the store stays out: a copy that arrives
-/// again later, or one older than the retention cutoff, isn't added back. For a data wipe, add the store's step with
+/// again later, or one older than the retention cutoff, isn't added back, and nor is a message sent more than 30 days
+/// before it's added, which the store couldn't tell from one it removed. For a data wipe, add the store's step with
 /// ``register(into:)``.
 public actor MessageStore {
     /// Where a store keeps its database.
@@ -40,12 +41,16 @@ public actor MessageStore {
         /// first unlock after a restart, which lets messages arrive in the background; ``FileProtectionType/complete``
         /// is stricter, and nil leaves the files as their directory makes them. Keep the file out of backups if the
         /// app's privacy promises call for it.
+        ///
+        /// An app and its extensions may each open a store on the same file, such as one in an app group's
+        /// container: SQLite's locks keep their writes apart, and a call waits up to two seconds for another's write
+        /// before it throws ``MessagingError/storageFailed(code:)`` with SQLite's busy code.
         case file(URL, protection: FileProtectionType? = .completeUntilFirstUserAuthentication)
         /// In memory, gone when the store is released: for tests and previews.
         case inMemory
     }
 
-    let database: Database
+    let database: SQLiteDatabase<any Error>
     let log: Log
     let now: @Sendable () -> Date
     /// A name for the store's step in a data wipe, unique to its file.
@@ -60,7 +65,8 @@ public actor MessageStore {
     var isSummaryRefreshScheduled = false
 
     /// How long the store remembers a message it removed, so a copy that arrives again stays out: longer than a
-    /// sender's outbox keeps trying, and than servers keep what they hold for a device.
+    /// sender's outbox keeps trying, and than servers keep what they hold for a device. It's also how old a message
+    /// ``add(_:)`` takes at most, as the store can't tell an older one from one it removed and forgot.
     static let removalMemory: TimeInterval = 30 * 86_400
 
     /// The executor the store's work runs on: a serial queue of its own.
@@ -88,10 +94,10 @@ public actor MessageStore {
             switch location {
             case .file(let url, let protection):
                 let path = url.standardizedFileURL.path(percentEncoded: false)
-                database = try Database(path: path, protection: protection)
+                database = try SQLiteDatabase(path: path, protection: protection, failure: Schema.error(for:))
                 wipeID = "messages:\(path)"
             case .inMemory:
-                database = try Database(path: ":memory:")
+                database = try SQLiteDatabase(path: ":memory:", failure: Schema.error(for:))
                 wipeID = "messages:memory:\(UUID().uuidString)"
             }
             let isNew = try Schema.prepare(database, isFile: location != .inMemory)
@@ -102,130 +108,15 @@ public actor MessageStore {
         }
     }
 
-    // MARK: Conversations
-
-    /// Adds a conversation, or saves changes to one the store holds, such as its title, participants or flags.
-    ///
-    /// - Throws: ``MessagingError/invalidConversation`` for a conversation that isn't well formed: one with a person
-    ///   must hold exactly that person, and a group's needs a valid identifier, no participant twice, and can't be a
-    ///   request.
-    public func save(_ conversation: Conversation) throws {
-        try log.recordingFailure(to: "save conversation", conversation.id) {
-            guard conversation.isValid else { throw MessagingError.invalidConversation }
-            try database.run(
-                """
-                INSERT INTO conversations (\(Rows.conversationColumns)) VALUES (?, ?, ?, ?, ?, ?)
-                ON CONFLICT(id) DO UPDATE SET participants = excluded.participants, title = excluded.title,
-                    is_muted = excluded.is_muted, is_archived = excluded.is_archived, is_request = excluded.is_request
-                """,
-                Rows.values(of: conversation)
-            )
-        }
-        log.debug("""
-            Saved conversation \(redacted: conversation.id): \(conversation.participants.count) participants, muted \
-            \(conversation.isMuted), archived \(conversation.isArchived), a request \(conversation.isRequest)
-            """)
-        publish([.conversationSaved(conversation)])
-    }
-
-    /// The conversation with `id`, or nil when the store holds none.
-    public func loadConversation(_ id: Conversation.ID) throws -> Conversation? {
-        let conversation = try log.recordingFailure(to: "load conversation", id) {
-            try database.query(
-                "SELECT \(Rows.conversationColumns) FROM conversations WHERE id = ?",
-                [.text(id.description)],
-                Rows.conversation
-            ).first
-        }
-        log.debug("Loaded conversation \(redacted: id): found \(conversation != nil)")
-        return conversation
-    }
-
-    /// Every conversation as a list shows it, the most recently active first: by the sent date of each one's latest
-    /// message, then those without messages, the most recently added first.
-    ///
-    /// - Parameter includingArchived: Whether to list archived conversations too; true by default.
-    public func loadSummaries(includingArchived: Bool = true) throws -> [ConversationSummary] {
-        let summaries = try log.recordingFailure(to: "list conversations") {
-            try querySummaries(includingArchived: includingArchived)
-        }
-        log.debug("Listed \(summaries.count) conversations, archived ones too \(includingArchived)")
-        return summaries
-    }
-
-    /// Every conversation as a list shows it, read in one query.
-    private func querySummaries(includingArchived: Bool) throws -> [ConversationSummary] {
-        // One query: each conversation's latest message comes from the history index, its unread count from the
-        // index of unread messages.
-        let conversationColumns = Rows.conversationColumns
-            .split(separator: ",")
-            .map { "c.\($0.trimmingCharacters(in: .whitespaces))" }
-            .joined(separator: ", ")
-        let messageColumns = Rows.messageColumns
-            .split(separator: ",")
-            .map { "m.\($0.trimmingCharacters(in: .whitespacesAndNewlines))" }
-            .joined(separator: ", ")
-        return try database.query(
-            """
-            SELECT \(conversationColumns),
-                (SELECT count(*) FROM messages u WHERE u.conversation_id = c.id
-                    AND u.is_outgoing = 0 AND u.is_read = 0 AND u.is_deleted = 0),
-                \(messageColumns)
-            FROM conversations c
-            LEFT JOIN messages m ON m.seq = (
-                SELECT l.seq FROM messages l WHERE l.conversation_id = c.id ORDER BY l.sent_ms DESC, l.seq DESC LIMIT 1
-            )
-            WHERE ? OR c.is_archived = 0
-            ORDER BY m.seq IS NULL, m.sent_ms DESC, c.rowid DESC
-            """,
-            [.integer(includingArchived ? 1 : 0)]
-        ) { cursor in
-            let unreadColumn = Rows.conversationColumnCount
-            let messageColumn = unreadColumn + 1
-            return ConversationSummary(
-                conversation: try Rows.conversation(cursor),
-                lastMessage: cursor.isNull(messageColumn) ? nil : try Rows.message(cursor, from: messageColumn),
-                unreadCount: Int(cursor.integer(unreadColumn))
-            )
-        }
-    }
-
-    /// Removes a conversation and every message in it. Does nothing when the store holds none with `id`.
-    ///
-    /// Its messages stay out: copies of them that arrive again aren't added back. The outbox is left alone, so
-    /// messages sent from here that haven't reached everyone still go; ``Messenger/removeConversation(_:)`` takes
-    /// those out too.
-    public func removeConversation(_ id: Conversation.ID) throws {
-        let removed = try log.recordingFailure(to: "remove conversation", id) {
-            try database.transaction {
-                let ids = try remember(removalsWhere: "conversation_id = ?", [.text(id.description)])
-                try database.run("DELETE FROM messages WHERE conversation_id = ?", [.text(id.description)])
-                try database.run("DELETE FROM conversations WHERE id = ?", [.text(id.description)])
-                return (ids.map(\.id), database.changeCount > 0)
-            }
-        }
-        if removed.1 {
-            log.info("Removed conversation \(redacted: id) and its \(removed.0.count) messages")
-        } else {
-            log.debug("Held no conversation \(redacted: id): removed \(removed.0.count) messages")
-        }
-        var changes: [Change] = []
-        if !removed.0.isEmpty {
-            changes.append(.messagesRemoved(removed.0, from: id))
-        }
-        if removed.1 {
-            changes.append(.conversationRemoved(id))
-        }
-        publish(changes)
-    }
-
     // MARK: Messages
 
     /// Adds a message, unless the store holds it already, or removed it: a copy that arrived twice, or after its
-    /// message was removed or fell to retention, is dropped.
+    /// message was removed or fell to retention, is dropped. So is a message sent more than 30 days ago: the store
+    /// remembers removals that long, so it can't tell an older one from a copy of one it removed. To import older
+    /// history, use ``save(_:)-(Message)``.
     ///
     /// - Returns: Whether the message was added: false when the store holds one with its conversation, author and ID
-    ///   already, or removed it.
+    ///   already, removed it, or it's too old to tell.
     /// - Throws: ``MessagingError/conversationNotFound`` when the store holds no conversation for it.
     @discardableResult
     public func add(_ message: Message) throws -> Bool {
@@ -233,8 +124,11 @@ public actor MessageStore {
         let conversationID = message.conversationID
         let isAdded = try log.recordingFailure(to: "add message", id) {
             try requireConversation(conversationID)
-            guard try !wasRemoved(message) else {
-                log.debug("Message \(redacted: id) was removed here, or is past retention: it stays out")
+            let exclusion = try exclusion(
+                of: id, in: conversationID, by: message.author, sentNoLaterThan: message.sentDate
+            )
+            guard exclusion == nil else {
+                log.debug("Message \(redacted: id) was removed here, past retention or too old to tell: it stays out")
                 return false
             }
             try database.run(

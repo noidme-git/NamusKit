@@ -76,7 +76,7 @@ extension OptionSearchListTests {
         #expect(folded.folded(["Marāthi"], at: 3, in: Self.locale) == ["marathi"])
         for (position, words) in terms.enumerated() {
             let once = folded.folded(words, at: position, in: Self.locale)
-            #expect(once == words.map { SearchQuery.fold($0, locale: Self.locale) })
+            #expect(once == words.map { TextFolding.fold($0, locale: Self.locale) })
         }
         let kept = FoldedSearchTerms(terms: [["Hindi"]], folded: [["kept"]], locale: Self.locale)
         let hindi = [FilterFacet.Option(id: "hindi", title: Text(verbatim: "Hindi"), searchTerms: ["Hindi"])]
@@ -87,7 +87,7 @@ extension OptionSearchListTests {
         #expect(kept.folded(["Hindi"], at: 1, in: Self.locale) == ["hindi"], "at another place: folded now")
         let turkish = Locale(identifier: "tr_TR")
         #expect(
-            kept.folded(["Hindi"], at: 0, in: turkish) == [SearchQuery.fold("Hindi", locale: turkish)],
+            kept.folded(["Hindi"], at: 0, in: turkish) == [TextFolding.fold("Hindi", locale: turkish)],
             "in another language: folded in it"
         )
         for query in ["", "TAM", "हिन्", "marathi", "kon ni", "zz"] {

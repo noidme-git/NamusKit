@@ -4,8 +4,11 @@ import Foundation
 /// wherever an app shows it.
 ///
 /// Names come from other people's records, so they're untrusted text. Cleaning keeps every script's letters and emoji,
-/// and removes only what shows as nothing or changes how the text around it reads. Every device cleans the same way,
-/// so members see the same name.
+/// and removes only what shows as nothing or changes how the text around it reads. It reads the system's Unicode
+/// data (composition, character kinds, emoji, where one character ends), so devices whose systems share a Unicode
+/// version clean a name the same way. A character newer than a device's Unicode data can be kept, dropped or counted
+/// differently there, so members may see such a name differently. A record's signature covers the name as its author
+/// sent it, never as a device cleaned it, so this changes only what's shown.
 enum GroupName {
     /// The most characters a name keeps.
     static let maximumCharacterCount = GroupState.maximumNameLength

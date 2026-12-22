@@ -7,7 +7,7 @@ import Testing
 /// Which actions each kind of message allows, and when the edit and deletion windows close.
 struct MessageActionPolicyTests {
     let policy = MessageActionPolicy()
-    let photo = Attachment(reference: "p", contentType: "image/jpeg")
+    let photo = Message.Attachment(reference: "p", contentType: "image/jpeg")
 
     @Test("Someone else's message can be replied to, reacted to, copied, forwarded and removed")
     func incomingMessage() {

@@ -1,8 +1,9 @@
 import Foundation
+import NamusKitCore
 
 /// What a person typed to find something in a list the kit searches, such as ``OptionSearchList``'s options or
-/// ``PeoplePicker``'s people: its words, without case, accents or character widths, so "marathi" finds "Marāthi" and
-/// "ＴＡＭ" finds "Tamil".
+/// ``PeoplePicker``'s people: its words, folded as NamusKitCore's `TextFolding` folds text for every kit, so "marathi"
+/// finds "Marāthi", "ＴＡＭ" finds "Tamil", "हिंदी" finds "हिन्दी" and "2024" finds "२०२४", as a search index does.
 ///
 /// A thing is found when its own words, such as its name in two scripts, hold every word typed, each anywhere in
 /// any of them. Words are matched character code by character code rather than letter by letter, so a word typed
@@ -17,7 +18,7 @@ struct SearchQuery: Sendable, Equatable {
     /// The query for `text`, folded as `locale`'s language folds it.
     init(_ text: String, locale: Locale) {
         self.locale = locale
-        words = Self.fold(text, locale: locale)
+        words = TextFolding.fold(text, locale: locale)
             .split(whereSeparator: { $0.isWhitespace || $0.isNewline })
             .map(String.init)
     }
@@ -31,7 +32,7 @@ struct SearchQuery: Sendable, Equatable {
     /// something is, for a thing without words of its own.
     func finds(_ terms: [String]) -> Bool {
         guard isSearching else { return true }
-        return finds(folded: terms.map { Self.fold($0, locale: locale) })
+        return finds(folded: terms.map { TextFolding.fold($0, locale: locale) })
     }
 
     /// Whether a thing whose words, already folded in this query's language, are `folded` is found: as
@@ -39,14 +40,8 @@ struct SearchQuery: Sendable, Equatable {
     func finds(folded: [String]) -> Bool {
         guard isSearching else { return true }
         return words.allSatisfy { word in
-            folded.contains { $0.unicodeScalars.firstRange(of: word.unicodeScalars) != nil }
+            folded.contains { TextFolding.finds(word, in: $0) }
         }
-    }
-
-    /// `text` without case, accents or character widths, as `locale`'s language folds it: the one fold, for what's
-    /// typed and for the words it's matched against.
-    static func fold(_ text: String, locale: Locale) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: locale)
     }
 }
 
@@ -74,7 +69,7 @@ struct FoldedSearchTerms: Sendable {
     init(_ terms: [[String]], locale: Locale) {
         self.init(
             terms: terms,
-            folded: terms.map { words in words.map { SearchQuery.fold($0, locale: locale) } },
+            folded: terms.map { words in words.map { TextFolding.fold($0, locale: locale) } },
             locale: locale
         )
     }
@@ -90,7 +85,7 @@ struct FoldedSearchTerms: Sendable {
     /// words at that place in that language; else folded now.
     func folded(_ words: [String], at position: Int, in locale: Locale) -> [String] {
         guard locale == self.locale, terms.indices.contains(position), terms[position] == words else {
-            return words.map { SearchQuery.fold($0, locale: locale) }
+            return words.map { TextFolding.fold($0, locale: locale) }
         }
         return folded[position]
     }

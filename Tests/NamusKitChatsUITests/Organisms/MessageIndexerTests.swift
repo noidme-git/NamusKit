@@ -118,7 +118,8 @@ struct MessageIndexerTests {
     }
 
     @Test func startsAtOnceFollowTheStoreOnceAndIndexEachChangeOnce() async throws {
-        let store = try MessageStore(location: .inMemory, log: world.log)
+        let clock = world.clock
+        let store = try MessageStore(location: .inMemory, now: { clock.date }, log: world.log)
         let chat = Conversation(with: Cast.ana)
         try await store.save(chat)
         let indexer = MessageIndexer(store: store, index: world.index, log: world.log)
