@@ -94,8 +94,6 @@ public struct MediaViewer<Video: View>: View {
     @EnvironmentLog private var log
     /// Whether a person left the bars showing: a tap on the media hides them and shows them again.
     @State private var isChromeShown = true
-    /// The items whose photos are zoomed in, as their pages say: the one showing among them stops the paging.
-    @State private var zoomedItems: Set<MediaViewerItem.ID> = []
     /// Which item's caption shows whole, so the next item's starts cut.
     @State private var captions = MediaViewerCaptionExpansion()
     /// The items a person moved to with a tap on a small picture, which the selection haptic follows.
@@ -116,7 +114,6 @@ public struct MediaViewer<Video: View>: View {
         let current = items.indices.contains(index) ? items[index] : nil
         let playsVideo = Video.self != EmptyView.self
         let showing = current.map { MediaViewerLook.content(of: $0.media, playsVideo: playsVideo) } ?? .picture
-        let isZoomed = MediaViewerLook.isZoomed(current?.id, among: zoomedItems)
         let offered = current.map { MediaViewerLook.offered(actions, on: $0.access) } ?? []
         let thumbnails = showsThumbnails && pages.places.count > 1 ? pages.places.map { items[$0].media } : []
         VStack(spacing: 0) {
@@ -137,8 +134,7 @@ public struct MediaViewer<Video: View>: View {
                     MediaViewerLook.toggleChrome($isChromeShown, assistiveTechnologyRuns: assistive, events: events)
                 }
             }
-            .scrollDisabled(!MediaViewerLook.pagesMove(isZoomed: isZoomed, showing: showing))
-            .onPreferenceChange(ZoomedItemsKey.self) { zoomedItems = $0 }
+            .scrollDisabled(!MediaViewerLook.pagesMove(showing: showing))
             .frame(maxHeight: .infinity)
             if showsChrome, let current, current.caption != nil || !offered.isEmpty || !thumbnails.isEmpty {
                 MediaViewerBottomBar(
@@ -225,9 +221,6 @@ struct MediaViewerPage<Video: View>: View {
     /// Hides the bars or shows them again.
     let tap: () -> Void
 
-    /// Whether the page's photo is zoomed in, as the photo says.
-    @State private var isZoomed = false
-
     var body: some View {
         Group {
             switch MediaViewerLook.content(of: item.media, playsVideo: playsVideo) {
@@ -241,19 +234,6 @@ struct MediaViewerPage<Video: View>: View {
         }
         .contentShape(.rect)
         .onTapGesture(perform: tap)
-        .onZoomChange { isZoomed = $0 }
-        // Told by its item, so the viewer stops paging for the page showing alone, never for one zoomed out of view.
-        .preference(key: ZoomedItemsKey.self, value: isZoomed ? [item.id] : [])
-    }
-}
-
-/// The items whose photos are zoomed in, as their pages in a ``MediaViewer`` say, each by its item: so the viewer
-/// stops paging for the page showing alone, never for one still zoomed beside it, out of view.
-struct ZoomedItemsKey: PreferenceKey {
-    static let defaultValue: Set<MediaViewerItem.ID> = []
-
-    static func reduce(value: inout Set<MediaViewerItem.ID>, nextValue: () -> Set<MediaViewerItem.ID>) {
-        value.formUnion(nextValue())
     }
 }
 

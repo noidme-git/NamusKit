@@ -86,7 +86,6 @@ struct MediaSampleView: View {
             controls(.failed)
         case .zoomableImage:
             ZoomableImage(Self.photo) {}
-                .onZoomChange { _ in }
                 .frame(width: Self.width, height: Self.width * 4 / 3)
         case .productGallery:
             ProductGallery(Self.galleryItems, selection: .constant(0)) { _ in } onOpenModel: { _ in }
