@@ -169,11 +169,9 @@ struct ProductSearchPage: View {
                 description: Text(verbatim: "Check the spelling, or try a shorter word.")
             )
         }
-        .searchField(SearchField(
-            String("Search for products"),
-            text: $search.query,
-            accessories: Self.accessories(for: search)
-        ))
+        .searchField { text in
+            SearchField(String("Search for products"), text: text, accessories: Self.accessories(for: search))
+        }
         .navigationTitle(Text(verbatim: "Search"))
         .navigationDestination(item: $opened) { id in
             ProductDetailPage(state: .variants, product: SampleShop.product(id))
