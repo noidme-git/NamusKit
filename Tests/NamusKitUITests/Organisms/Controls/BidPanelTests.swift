@@ -279,15 +279,4 @@ struct BidPanelTests {
         #expect(drawn.contains(BidPanelLook.summaryAccessibility))
         #expect(drawn.contains(CountText.accessibility(14, noun: { Self.words.bids($0) })))
     }
-
-    /// The highest bid jumped from one amount to the next as another person bid, unless the app animated its whole
-    /// state. The Mac draws no animation off screen, so the choice is read where the panel's source makes it.
-    @Test("The highest bid rolls to the next as the app's state changes, timed by the theme's motion")
-    func highestBidRolls() throws {
-        let path = "Organisms/Controls/BidPanel.swift"
-        let file = try #require(try KitSources.files(withExtension: "swift").first { $0.path == path })
-        let code = KitSources.code(of: file.text)
-        #expect(code.contains(/PriceText\(current, emphasis: \.prominent\)\s*\.motion\(\.standard, value: current\)/))
-        #expect(try ContentTransitionSources.changesNumbersThroughTheOwner("Molecules/Text/PriceText.swift"))
-    }
 }

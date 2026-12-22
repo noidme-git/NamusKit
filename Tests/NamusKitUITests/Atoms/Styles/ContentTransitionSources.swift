@@ -2,7 +2,8 @@ import Testing
 
 /// Where the kit's sources set a view's content transition, read as text, since the Mac draws no animation off screen:
 /// the theme's motion (`motionSymbolSwap()`, `motionNumberChange(_:rolls:)`) is the one place a symbol swap or a number
-/// change is decided, and any other file that sets a content transition decides one of its own. The kit-wide rule and a part's check of its own file both read it here.
+/// change is decided, and any other file that sets a content transition decides one of its own. The kit-wide rule and
+/// a part's check of its own file both read it here.
 enum ContentTransitionSources {
     /// The motion owner's file, the one place a content transition is set.
     static let owner = "Atoms/Styles/View+MotionSymbolSwap.swift"
