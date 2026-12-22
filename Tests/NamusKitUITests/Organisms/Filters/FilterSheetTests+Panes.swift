@@ -51,12 +51,16 @@ extension FilterSheetTests {
         #expect(FilterSheetLook.openFacet(nil, in: []) == nil)
     }
 
-    @Test("A facet in the rail reads its name, then how many are chosen in it: Brand, 2 chosen")
+    /// Voice Control named a facet with choices made by its count too, "Brand, 2 chosen", so "Tap Brand", the name
+    /// shown, stopped working once anything in Brand was chosen.
+    @Test("A facet in the rail reads its name, then how many are chosen in it; Voice Control answers to the name")
     func railWords() {
         let chosen = FilterSheetLook.railEntryAccessibility(title: Text(verbatim: "Brand"), chosenCount: 2)
         #expect(AccessibilityWords(chosen).label == "Brand, 2 chosen")
+        #expect(AccessibilityWords(chosen).inputLabels == ["Brand"], "the name alone, as the rail shows it")
         let none = FilterSheetLook.railEntryAccessibility(title: Text(verbatim: "Brand"), chosenCount: 0)
         #expect(AccessibilityWords(none).label == "Brand")
+        #expect(AccessibilityWords(none).inputLabels.isEmpty, "its label is the name already")
     }
 
     /// The sheet showed its facets one under another whatever the app asked for.

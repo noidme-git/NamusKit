@@ -70,10 +70,15 @@ enum FilterSheetLook {
     }
 
     /// What VoiceOver hears of a facet's entry in the rail, as one element: its `title`, then how many of its choices
-    /// are made, "Brand, 2 chosen", where any are.
+    /// are made, "Brand, 2 chosen", where any are. Voice Control answers to the `title` alone, as the rail shows it and
+    /// people say it, as a chip group's counted chips do.
     static func railEntryAccessibility(title: Text, chosenCount: Int) -> ViewAccessibility {
         let counted = chosenCount > 0 ? SpokenList.joined([title, Text(KitWords.chosen(chosenCount))]) : nil
-        return ViewAccessibility(element: .ignoringParts, label: .words(.given(counted ?? title)))
+        return ViewAccessibility(
+            element: .ignoringParts,
+            label: .words(.given(counted ?? title)),
+            inputLabels: counted == nil ? [] : [.given(title)]
+        )
     }
 
     /// The sheet opened with the app's count at `count`, or it changed to it: written, with a warning where the choice
