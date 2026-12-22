@@ -238,10 +238,9 @@ public final class SystemLocationSource: LocationSource {
     public var monitoredRegions: [String: MonitoredRegion] {
         get async {
             let monitor = await monitors.monitor()
-            let kept = await monitor.regions
             var regions: [String: MonitoredRegion] = [:]
-            for identifier in kept.keys.sorted() {
-                guard let region = kept[identifier] ?? nil else {
+            for (identifier, region) in await monitor.regions.sorted(by: { $0.key < $1.key }) {
+                guard let region else {
                     log.warning("Left out \(redacted: identifier): the system doesn't watch it as a circle")
                     continue
                 }
