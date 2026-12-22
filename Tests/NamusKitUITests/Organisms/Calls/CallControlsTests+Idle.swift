@@ -44,6 +44,27 @@ extension CallControlsTests {
         #expect(!CallControlsLook.showsAgain(isShown: nil, assistiveTechnologyRuns: true))
     }
 
+    /// The controls read VoiceOver and Switch Control themselves, not the kit's one probe, so only those settings,
+    /// never the probe, held them on screen.
+    @Test("Drawn where VoiceOver or Switch Control runs, they start no wait to hide, and hidden ones show again")
+    func assistiveTechnologyDrawn() async {
+        func controls(isShown: HeldValue<Bool>, clock: ManualClock) -> some View {
+            CallControls(Self.video, backdrop: .media, isShown: isShown.binding) { _ in }
+                .frame(width: 390)
+                .environment(\.viewClock, ViewClock(clock))
+                .environment(\.assistiveTechnologyOverride, true)
+        }
+        let clock = ManualClock()
+        let shown = Stage(controls(isShown: HeldValue(true), clock: clock))
+        await settle()
+        withExtendedLifetime(shown) {
+            #expect(clock.sleeperCount == 0, "no wait to hide them")
+        }
+        let hidden = HeldValue(false)
+        _ = Stage(controls(isShown: hidden, clock: ManualClock()))
+        #expect(hidden.value, "shown again")
+    }
+
     @Test("Keyboard focus on a tile, or the speaker shown as the audio menu, which may be open, holds them on screen")
     func held() async {
         #expect(!Self.waits(isChoosing: true))

@@ -3,8 +3,8 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// Which items a media viewer's pages hold and how its selection follows them, what keys its bottom bar's parts, and
-/// a gallery's small pictures full screen.
+/// Which items a media viewer's pages hold and how its selection follows them, a viewer with none left, what keys its
+/// bottom bar's parts, and a gallery's small pictures full screen.
 extension MediaViewerTests {
     @Test("The pages' selection follows the item's place among the app's items both ways, past a view-once item")
     func pageSelection() {
@@ -22,6 +22,20 @@ extension MediaViewerTests {
         // Out of range either way: the nearest end.
         #expect(pages.place(of: 9) == 2)
         #expect(pages.page(showing: -3) == 0)
+    }
+
+    /// The top bar showed only with an item, so a viewer whose last item went, deleted for everyone or a view-once
+    /// photo used up, drew nothing but its background: no way out but VoiceOver's escape.
+    @Test("With nothing left to show, the X button alone still closes it")
+    func nothingToShow() throws {
+        var closed = 0
+        let log = ComponentLog()
+        let viewer = MediaViewer([], selection: .constant(0)) { closed += 1 }
+        let drawn = DrawnAccessibility(viewer.frame(width: 390, height: 700).log(log.log))
+        try drawn.activate(named: "Close")
+        #expect(closed == 1)
+        #expect(log.written.contains(LogCoverageTests.Written(.notice, "dismissed reason=closeButton")))
+        #expect(!drawn.applied.contains(MediaViewerLook.detailsAccessibility), "no item, so no author or date")
     }
 
     /// The bottom bar's buttons were keyed by their position among those offered, so an item that offered fewer moved

@@ -36,8 +36,8 @@ public struct GalleryItem: Sendable, Hashable, Identifiable {
         /// A video, with its length where the app has it.
         case video(length: Duration?)
         /// An item a person turns round by dragging, through the app's photos of it taken a few degrees apart all the
-        /// way round, in order; 36 or fewer, as a ``Turntable`` keeps each decoded. `label` names it for VoiceOver,
-        /// on its tile and as it turns, such as "360-degree view".
+        /// way round, in order; a ``Turntable`` turns through 36 at most, as it keeps each decoded. `label` names it
+        /// for VoiceOver, on its tile and as it turns, such as "360-degree view".
         case turntable(frames: [ImageReference], label: Text)
         /// A 3D model of the item, which the app opens in its own viewer, such as AR Quick Look, to place it in the
         /// person's room. `label` names it for VoiceOver, such as "View in your room". Leave it out where the device

@@ -156,11 +156,14 @@ struct StoryViewerTests {
         #expect(Look.touch(on: .trailing, moved: short, held: .zero, direction: .leftToRight) == .nothing)
     }
 
-    @Test("It's paused while a finger is down or VoiceOver or Switch Control runs, and tells the app each change")
+    /// A person typing a reply under someone's last item lost it: the item played out, the app moved on to the next
+    /// person, and the footer, each story's own, went with the half-typed reply and the keyboard.
+    @Test("It's paused while a finger is down, a reply is typed, or VoiceOver or Switch Control runs; the app hears it")
     func pauses() {
-        #expect(Look.isPaused(isHeld: true, isAssistiveTechnologyRunning: false))
-        #expect(Look.isPaused(isHeld: false, isAssistiveTechnologyRunning: true))
-        #expect(!Look.isPaused(isHeld: false, isAssistiveTechnologyRunning: false))
+        #expect(Look.isPaused(isHeld: true, isFooterFocused: false, isAssistiveTechnologyRunning: false))
+        #expect(Look.isPaused(isHeld: false, isFooterFocused: true, isAssistiveTechnologyRunning: false))
+        #expect(Look.isPaused(isHeld: false, isFooterFocused: false, isAssistiveTechnologyRunning: true))
+        #expect(!Look.isPaused(isHeld: false, isFooterFocused: false, isAssistiveTechnologyRunning: false))
         #expect(Look.reportsPause(from: false, to: true))
         #expect(Look.reportsPause(from: true, to: false))
         #expect(Look.reportsPause(from: true, to: true), "the first report, paused from the start")

@@ -162,6 +162,7 @@ public struct VoiceClipPlayer: View {
         .viewAccessibility(accessibility) { (action: VoiceClipPlayerLook.Action) in
             perform(action)
         }
+        .holdsControls()
         .haptic(.selection, trigger: rate.wrappedValue)
         .onChange(of: state) { previous, state in
             stateChanged(from: previous, to: state)

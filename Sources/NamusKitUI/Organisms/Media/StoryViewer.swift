@@ -7,9 +7,10 @@ import SwiftUI
 /// The app gives the stories, as ``Story`` values, the position showing, which moves both ways, and how far the item
 /// showing has played, from 0 to 1, and draws each item itself. The viewer keeps no clock, so the playing is the
 /// app's: it starts the progress again from 0 whenever the position changes, whoever moved it; it holds the progress
-/// while `onPauseChange` says the viewer is paused, as a finger is down on the item or VoiceOver or Switch Control
-/// runs, and plays on after; and as an item plays to its end, it moves on with ``Story/Position/next(in:)``, the step
-/// a tap takes, and closes the viewer itself where that's nil, after the last item.
+/// while `onPauseChange` says the viewer is paused, as a finger is down on the item, focus is in the footer, such as
+/// on its reply field, or VoiceOver or Switch Control runs, and plays on after; and as an item plays to its end, it
+/// moves on with ``Story/Position/next(in:)``, the step a tap takes, and closes the viewer itself where that's nil,
+/// after the last item.
 ///
 /// A tap on the item's trailing half moves on to the next item, and past a person's last item to the next person's
 /// first; a tap on its leading half goes back; a swipe toward the leading edge goes to the next person's first item,
@@ -41,8 +42,9 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// - States: an item partly played, its bar filling to the app's progress; paused, while a finger is down or VoiceOver
-///   or Switch Control runs; a story's first, middle and last item; no story with items, the X button alone.
+/// - States: an item partly played, its bar filling to the app's progress; paused, while a finger is down, focus is in
+///   the footer, or VoiceOver or Switch Control runs; a story's first, middle and last item; no story with items, the
+///   X button alone.
 /// - Interactions: a tap on either half, a hold, a swipe across and a swipe down on the item; a tap or a drag on the
 ///   item bars, as a ``PageIndicator``'s; the X button; VoiceOver's escape and the item's Next and Previous actions.
 ///   Nothing moves in the kit's own motion: the item and the story change at once, and the app's content changes as it
@@ -95,8 +97,8 @@ public struct StoryViewer<Content: View, Footer: View>: View {
     ///     shows or the words on a colour: VoiceOver reads the item as one element, by that label.
     ///   - footer: What goes under a story's items, such as the app's reply field. It starts afresh for each story,
     ///     so nothing typed under one person's item stays under the next person's.
-    ///   - onPauseChange: Called with true while nothing should move on, as a finger holds the item or VoiceOver or
-    ///     Switch Control runs, and with false once it may play on.
+    ///   - onPauseChange: Called with true while nothing should move on, as a finger holds the item, a person types a
+    ///     reply in the footer, or VoiceOver or Switch Control runs, and with false once it may play on.
     ///   - onDismiss: Closes the viewer, once a person taps its X button, swipes down, uses VoiceOver's escape or moves
     ///     on past the last item.
     public init(
@@ -126,10 +128,17 @@ public struct StoryViewer<Content: View, Footer: View>: View {
     /// Whether a finger is down on the item: it turns false whenever a touch ends, also where the system took it and
     /// `onEnded` never runs.
     @GestureState private var touchIsDown = false
+    /// Whether focus is in the footer, such as on the reply field a person types in.
+    @FocusedValue(\.storyFooterHoldsFocus) private var footerHoldsFocus
 
-    /// Whether nothing should move on: while a finger is down on the item or VoiceOver or Switch Control runs.
+    /// Whether nothing should move on: while a finger is down on the item, focus is in the footer, or VoiceOver or
+    /// Switch Control runs.
     private var isPaused: Bool {
-        StoryViewerLook.isPaused(isHeld: touchIsDown, isAssistiveTechnologyRunning: isAssistiveTechnologyRunning)
+        StoryViewerLook.isPaused(
+            isHeld: touchIsDown,
+            isFooterFocused: footerHoldsFocus == true,
+            isAssistiveTechnologyRunning: isAssistiveTechnologyRunning
+        )
     }
 
     /// The bars, the item and the footer.
@@ -163,6 +172,8 @@ public struct StoryViewer<Content: View, Footer: View>: View {
                     footer(story)
                         // Each story's its own, so nothing typed under one person's item stays under the next's.
                         .id(story.id)
+                        // While a person types in it, the item holds, so the story doesn't move on from under them.
+                        .focusedValue(\.storyFooterHoldsFocus, true)
                         .padding(metrics.padding)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .surface(.bar, extendingInto: .bottom)
@@ -293,6 +304,11 @@ extension StoryViewer where Footer == EmptyView {
             onDismiss: onDismiss
         )
     }
+}
+
+extension FocusedValues {
+    /// Whether focus is in a ``StoryViewer``'s footer, such as on its reply field: true there, and nil elsewhere.
+    @Entry var storyFooterHoldsFocus: Bool?
 }
 
 /// The viewer's top bar: the item bars, then the person's face, name and when the item was posted, and the X button;

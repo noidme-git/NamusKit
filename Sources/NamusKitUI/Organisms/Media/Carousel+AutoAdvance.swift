@@ -7,7 +7,8 @@ enum CarouselAdvance: Hashable, Sendable {
     case playing
     /// A person stopped them, and they stay where the person left them until Play.
     case stopped(CarouselStop)
-    /// A setting holds them still: Reduce Motion, or VoiceOver, which would lose its place as they move.
+    /// A setting holds them still: Reduce Motion, or VoiceOver or Switch Control, which would lose its place as they
+    /// move.
     case still
 }
 
@@ -34,17 +35,17 @@ struct CarouselTimer: Hashable {
 extension CarouselLook {
     /// Whether pages that move on by themselves each `interval`, where it's given and longer than nothing, among
     /// `count` pages, move on now: nil where they never do, without an interval or with fewer than two pages. A setting
-    /// holds them still first, `reducesMotion` or `isVoiceOverRunning`, so nothing a person did starts them then; then
-    /// a person's `stop`; otherwise they move on.
+    /// holds them still first, `reducesMotion` or `isAssistiveTechnologyRunning` (VoiceOver or Switch Control), so
+    /// nothing a person did starts them then; then a person's `stop`; otherwise they move on.
     static func advance(
         interval: Duration?,
         count: Int,
         stop: CarouselStop?,
         reducesMotion: Bool,
-        isVoiceOverRunning: Bool
+        isAssistiveTechnologyRunning: Bool
     ) -> CarouselAdvance? {
         guard let interval, interval > .zero, count > 1 else { return nil }
-        if reducesMotion || isVoiceOverRunning {
+        if reducesMotion || isAssistiveTechnologyRunning {
             return .still
         }
         return stop.map(CarouselAdvance.stopped) ?? .playing

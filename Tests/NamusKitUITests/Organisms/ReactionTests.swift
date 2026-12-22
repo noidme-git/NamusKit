@@ -110,6 +110,22 @@ struct ReactionTests {
         #expect(applied.contains { $0.inputLabels.first?.spokenEnglish == "More reactions" })
     }
 
+    /// The choices were known by their place in the row, so a choice the app moved took another's button, with the
+    /// keyboard's focus or VoiceOver's on it. Known by the reaction, a reaction given twice would share one identity.
+    @Test("A reaction the app gives twice, the same emoji or the same symbol, is offered once, where it first comes")
+    func repeatedChoices() {
+        let like = ReactionSummary.Content.symbol(systemImage: "hand.thumbsup", title: Text(verbatim: "Like"))
+        let love = ReactionSummary.Content.symbol(systemImage: "hand.thumbsup", title: Text(verbatim: "Love"))
+        let picker = ReactionPicker([.emoji("👍"), like, .emoji("😂"), .emoji("👍"), love], selection: .constant(nil)) {}
+        let applied = AppliedAccessibilityReading.values(in: picker)
+        let thumbs = ReactionPickerLook.accessibility(of: .emoji("👍"), isChosen: false)
+        #expect(applied.filter { $0 == thumbs }.count == 1)
+        #expect(applied.contains(ReactionPickerLook.accessibility(of: like, isChosen: false)))
+        let loveShown = applied.contains(ReactionPickerLook.accessibility(of: love, isChosen: false))
+        #expect(!loveShown, "one symbol, one reaction")
+        #expect(applied.contains(ReactionPickerLook.accessibility(of: .emoji("😂"), isChosen: false)))
+    }
+
     @Test("With keyboard focus a reaction draws the theme's focus ring; without it, none")
     func focusRing() throws {
         func ringPixels(isFocused: Bool) throws -> Int {

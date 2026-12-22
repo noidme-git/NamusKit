@@ -10,10 +10,13 @@ import SwiftUI
 /// finger stops, with no momentum. The 360° symbol in its corner says it turns, on the theme's surface over media so
 /// it shows on any photo. Where a frame fails to load, the first frame shows alone, as a loaded image, with no symbol.
 /// It takes the space it's given, the frames fitted inside it; the app sizes it, such as in a ``ProductGallery``'s
-/// viewer.
+/// viewer. Once its frames turn, a new size, such as when the viewer's bars come and go or the screen rotates, keeps
+/// them turning: a smaller one loads nothing, and a larger one loads them again, sharper, behind the frames in hand,
+/// which stay if that load fails.
 ///
-/// Every frame is kept in memory decoded, at the size it's drawn, so it turns without waiting: a square frame as wide
-/// as a phone takes several megabytes, and 36 of them a couple of hundred. Pass 36 frames or fewer.
+/// It turns through 36 frames at most, as each is kept in memory decoded, at the largest size it's been drawn, so it
+/// turns without waiting: a square frame as wide as a phone takes several megabytes, and 36 of them a couple of
+/// hundred. Given more, it turns through 36 of them, one every 10°, spread evenly round the item from the first.
 ///
 /// ```swift
 /// Turntable(frames: product.turntableFrames, label: Text("360-degree view of the shoe"))
@@ -28,9 +31,10 @@ import SwiftUI
 /// they're never mirrored; the symbol sits in the trailing corner, so it moves to the other side in right-to-left
 /// languages.
 ///
-/// It writes to the log under "ui.turntable", at debug its frames loaded, by the band of their count, and at info a
-/// turn, once for each drag and each swipe. Never the frames, nor the app's words. Each frame's load is written as a
-/// loaded image's is, under "ui.loaded-image".
+/// It writes to the log under "ui.turntable", at debug its frames loaded, by the band of their count, after a warning
+/// with the band of the app's where it gave more than it turns through, and at info a turn, once for each drag and
+/// each swipe. Never the frames, nor the app's words. Each frame's load is written as a loaded image's is, under
+/// "ui.loaded-image".
 ///
 /// Don't use it for a gallery of different photos: that's a ``ProductGallery`` or a ``Carousel``.
 ///
@@ -45,8 +49,8 @@ public struct Turntable: View {
     /// Creates a turntable of the app's frames.
     ///
     /// - Parameters:
-    ///   - frames: The app's photos of the item, taken a few degrees apart in order all the way round; 36 or fewer, as
-    ///     each is kept decoded at the size it's drawn.
+    ///   - frames: The app's photos of the item, taken a few degrees apart in order all the way round. It turns
+    ///     through 36 at most, as each is kept decoded at the size it's drawn: of more, 36 spread evenly round.
     ///   - label: VoiceOver's name for the view, such as "360-degree view of the shoe".
     public init(frames: [ImageReference], label: Text) {
         self.frames = frames
@@ -60,6 +64,8 @@ public struct Turntable: View {
     @Environment(\.locale) private var locale
     @EnvironmentLog private var log
     @State private var load = TurntableLoad.loading(loaded: 0)
+    /// What the last load that ended asked for, the frames in hand among them: nothing loads again for it.
+    @State private var settled: TurntableRequest?
     /// The frame showing.
     @State private var index = 0
     /// The frame a drag started on, while one goes on.
@@ -70,18 +76,19 @@ public struct Turntable: View {
         let events = TurntableEvents(log: log)
         GeometryReader { proxy in
             let size = proxy.size
-            let request = TurntableRequest(
-                frames: frames,
-                pixelSize: LoadedImageRequest.pixelSize(size, scale: displayScale)
+            // Keyed on the frames: a size the frames in hand cover loads nothing.
+            let wanted = TurntableLook.wanted(
+                TurntableRequest(frames: frames, pixelSize: LoadedImageRequest.pixelSize(size, scale: displayScale)),
+                settled: settled
             )
             // One stack in every state, which holds the load's task. Each state in it is a view of its own kind, as
             // VoiceOver reads it, adjustable only once the frames turn. Hung on them, the task went with each as the
             // ring gave way to the frames, so the frames, once loaded, started loading again.
             ZStack {
-                content(size: size, events: events)
+                content(turning: wanted.frames, size: size, events: events)
             }
-            .task(id: request) {
-                await start(request, events: events)
+            .task(id: wanted) {
+                await start(wanted, events: events)
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -94,18 +101,19 @@ public struct Turntable: View {
         }
     }
 
-    /// The turntable as its load stands, `size` large, read by VoiceOver as one element named by the app: the ring
-    /// while the frames load; the frame showing, adjustable, once they turn; the first frame alone after a failure.
+    /// The turntable of the frames it turns through, `turning`, as its load stands, `size` large, read by VoiceOver as
+    /// one element named by the app: the ring while the frames load; the frame showing, adjustable, once they turn; the
+    /// first frame alone after a failure.
     @ViewBuilder
-    private func content(size: CGSize, events: TurntableEvents) -> some View {
+    private func content(turning: [ImageReference], size: CGSize, events: TurntableEvents) -> some View {
         let angle = TurntableLook.angleWords(
-            degrees: TurntableLook.degrees(of: index, count: frames.count),
+            degrees: TurntableLook.degrees(of: index, count: turning.count),
             locale: locale
         )
         let accessibility = TurntableLook.accessibility(label: label, load: load, angle: angle)
         switch load {
         case .loading(let loaded):
-            ProgressView(value: Double(loaded), total: Double(max(frames.count, 1)))
+            ProgressView(value: Double(loaded), total: Double(max(turning.count, 1)))
                 .progressViewStyle(RingProgressViewStyle())
                 .frame(width: size.width, height: size.height)
                 .viewAccessibility(accessibility)
@@ -120,7 +128,7 @@ public struct Turntable: View {
                     index = TurntableLook.adjusted(index, by: action, count: images.count, events: events)
                 }
         case .failed:
-            LoadedImage(frames.first, contentMode: .fit, failure: .placeholder)
+            LoadedImage(turning.first, contentMode: .fit, failure: .placeholder)
                 .frame(width: size.width, height: size.height)
                 .viewAccessibility(accessibility)
         }
@@ -143,21 +151,28 @@ public struct Turntable: View {
             }
     }
 
-    /// Loads the frames `request` asks for, from the first again, showing how many have come.
+    /// Loads the frames `request` asks for, unless the last load that ended asked for it too: from the first again,
+    /// showing how many have come, or, for the frames in hand at a new size, behind them as they turn.
     private func start(_ request: TurntableRequest, events: TurntableEvents) async {
+        guard request != settled else { return }
         guard let loader else {
             load = .failed
+            settled = request
             return
         }
-        load = .loading(loaded: 0)
-        let loaded = await TurntableLook.loadFrames(request, loader: loader, clock: clock, events: events) { count in
-            load = .loading(loaded: count)
+        load = TurntableLook.starting(load, for: request, after: settled)
+        let outcome = await TurntableLook.loadFrames(request, loader: loader, clock: clock, events: events) { count in
+            // The ring counts the frames as they come; frames already turning show no ring.
+            if case .loading = load {
+                load = .loading(loaded: count)
+            }
         }
-        guard !Task.isCancelled, let loaded else { return }
-        if case .ready(let images) = loaded {
+        guard !Task.isCancelled, let outcome else { return }
+        load = TurntableLook.finished(outcome, showing: load)
+        settled = request
+        if case .ready(let images) = load {
             index = min(index, images.count - 1)
         }
-        load = loaded
     }
 }
 

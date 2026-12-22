@@ -38,7 +38,8 @@ public struct ReactionPicker: View {
     /// Creates a reaction picker.
     ///
     /// - Parameters:
-    ///   - choices: The quick reactions, in the order they show.
+    ///   - choices: The quick reactions, in the order they show, each once, where it first comes: a reaction is its
+    ///     emoji, or its symbol, whatever its words.
     ///   - selection: The person's reaction: one of the choices, or nil for none.
     ///   - onMore: What "+" does, such as showing every emoji.
     public init(
@@ -46,7 +47,7 @@ public struct ReactionPicker: View {
         selection: Binding<ReactionSummary.Content?>,
         onMore: @escaping () -> Void
     ) {
-        self.choices = choices
+        self.choices = choices.uniqued(by: \.id)
         self.selection = selection
         self.onMore = onMore
     }
@@ -58,7 +59,7 @@ public struct ReactionPicker: View {
     public var body: some View {
         let tokens = theme.components.reactionPicker
         HStack(spacing: tokens.spacing(in: theme)) {
-            ForEach(Array(choices.enumerated()), id: \.offset) { index, choice in
+            ForEach(Array(choices.enumerated()), id: \.element.id) { index, choice in
                 let isChosen = selection.wrappedValue == choice
                 Button {
                     Self.choose(choice, at: index, in: selection, events: ReactionPickerEvents(log: log))

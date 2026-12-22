@@ -136,6 +136,7 @@ private struct LocationCardFace: View {
         let spoken = self.lines(spoken: true).map(\.text)
         let details = LocationCardLook.details(sharer: sharer?.name, address: place.address, lines: spoken)
         let accessibility = LocationCardLook.accessibility(name: place.name, details: details)
+        let showsStop = LocationCardLook.showsStop(phase, canStop: onStop != nil)
         VStack(alignment: .leading, spacing: spacing) {
             Button(action: open) {
                 card(lines: lines, spacing: spacing)
@@ -144,7 +145,7 @@ private struct LocationCardFace: View {
             .viewAccessibility(accessibility) { (_: LocationCardLook.Action) in
                 open()
             }
-            if LocationCardLook.showsStop(phase, canStop: onStop != nil), let onStop {
+            if showsStop, let onStop {
                 Button {
                     LocationCardLook.stop(events: events, onStop: onStop)
                 } label: {
@@ -154,6 +155,7 @@ private struct LocationCardFace: View {
                 .buttonStyle(TextButtonStyle(tone: .danger))
             }
         }
+        .holdsControls(showsStop)
         .onAppear {
             events.appeared(phase)
         }

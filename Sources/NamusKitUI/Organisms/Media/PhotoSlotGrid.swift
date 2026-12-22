@@ -16,8 +16,9 @@ import SwiftUI
 /// VoiceOver's actions, takes a photo out at once, without asking first; so that one tap never loses a photo for good,
 /// keep the photos as they were and offer Undo, such as a ``Toast`` with an Undo action that puts them back, and delete
 /// what the app saved of the photo only once that Undo has gone. A photo dragged from one grid is taken only by that
-/// grid. The app's help, such as what the photos should show, goes under the grid, in the role a form field's help
-/// takes; a grid that must have a photo marks each slot that adds with a form field's required mark.
+/// grid, and no other app sees the drag. The app's help, such as what the photos should show, goes under the grid, in
+/// the role a form field's help takes; a grid that must have a photo marks each slot that adds with a form field's
+/// required mark.
 ///
 /// ```swift
 /// PhotoSlotGrid($draft.photos, maximum: 6, offersConcealing: true) {
@@ -258,22 +259,22 @@ public struct PhotoSlotGrid: View {
                 .viewAccessibility(accessibility) { (action: PhotoSlotGridLook.Action) in
                     perform(action, on: photo.id, events: events)
                 }
-                .draggable(PhotoSlotGridLook.dragItem(at: index, scope: dragScope))
-                .dropDestination(for: String.self) { items, _ in
+                .draggable(PhotoSlotDrag(scope: dragScope, photoID: photo.id))
+                .dropDestination(for: PhotoSlotDrag.self) { drags, _ in
                     // Whether it moved a photo is for the grid's tests; the drop's session needs no answer.
-                    _ = PhotoSlotGridLook.drop(items, scope: dragScope, onto: index, photos: $photos, events: events)
+                    _ = PhotoSlotGridLook.drop(drags, scope: dragScope, onto: photo.id, photos: $photos, events: events)
                 }
             PhotoSlotMarks(isMain: isMain, isConcealed: photo.isConcealed, kind: photo.kind, padding: metrics.spacing)
                 .allowsHitTesting(false)
-            if photo.upload != .complete {
-                TransferOverlay(
-                    photo.upload,
-                    direction: .upload,
-                    onStart: { perform(.retry, on: photo.id, events: events) },
-                    onCancel: { perform(.remove, on: photo.id, events: events) },
-                    onRetry: { perform(.retry, on: photo.id, events: events) }
-                )
-            }
+            // Always in place, though it draws nothing once the upload is complete: it hears the upload complete,
+            // which it writes, and announces where a person acted on it.
+            TransferOverlay(
+                photo.upload,
+                direction: .upload,
+                onStart: { perform(.retry, on: photo.id, events: events) },
+                onCancel: { perform(.remove, on: photo.id, events: events) },
+                onRetry: { perform(.retry, on: photo.id, events: events) }
+            )
         }
     }
 

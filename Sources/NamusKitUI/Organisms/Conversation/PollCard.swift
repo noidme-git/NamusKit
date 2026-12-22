@@ -133,6 +133,7 @@ public struct PollCard: View {
             }
         }
         .viewAccessibility(PollCardLook.accessibility(question: question))
+        .holdsControls()
         .onChange(of: showsResults, initial: true) { _, shows in
             events.results(shown: shows)
         }

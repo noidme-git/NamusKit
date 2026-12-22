@@ -124,10 +124,11 @@ enum StoryViewerLook {
         return moved.height > 0 ? .dismiss : .nothing
     }
 
-    /// Whether nothing should move on: while a finger is down, `isHeld`, or VoiceOver or Switch Control runs, so
-    /// there's time to hear the item and to reach the footer.
-    static func isPaused(isHeld: Bool, isAssistiveTechnologyRunning: Bool) -> Bool {
-        isHeld || isAssistiveTechnologyRunning
+    /// Whether nothing should move on: while a finger is down, `isHeld`; while focus is in the footer,
+    /// `isFooterFocused`, as a person types a reply there, so the story doesn't move on from under it; or while
+    /// VoiceOver or Switch Control runs, so there's time to hear the item and to reach the footer.
+    static func isPaused(isHeld: Bool, isFooterFocused: Bool, isAssistiveTechnologyRunning: Bool) -> Bool {
+        isHeld || isFooterFocused || isAssistiveTechnologyRunning
     }
 
     /// Whether the viewer tells the app that it's paused or plays again, as that goes from `old` to `new`: each change,

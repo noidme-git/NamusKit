@@ -28,7 +28,7 @@ import SwiftUI
 ///
 /// - States: the bars shown or hidden; a photo fitting or zoomed, which stops the paging so a drag moves the photo; a
 ///   turntable, which stops the paging too, so a drag turns it; a video in the app's player; an open, a protected or a
-///   view-once item.
+///   view-once item; and none left, once the app takes the last away, where the top bar shows its X button alone.
 /// - Interactions: a swipe across the pages; a tap on the media hides the bars and shows them again; a pinch, a double
 ///   tap and a pan on a photo; a swipe down on a photo, the X button or VoiceOver's escape closes it; a tap on a
 ///   gallery's small picture, which plays the theme's selection haptic as it changes the item; the actions' buttons.
@@ -90,13 +90,12 @@ public struct MediaViewer<Video: View>: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
-    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverRunning
-    @Environment(\.accessibilitySwitchControlEnabled) private var isSwitchControlRunning
+    @AssistiveTechnologyRunning private var isAssistiveTechnologyRunning
     @EnvironmentLog private var log
     /// Whether a person left the bars showing: a tap on the media hides them and shows them again.
     @State private var isChromeShown = true
-    /// Whether the photo showing is zoomed in, which stops the paging.
-    @State private var isZoomed = false
+    /// The items whose photos are zoomed in, as their pages say: the one showing among them stops the paging.
+    @State private var zoomedItems: Set<MediaViewerItem.ID> = []
     /// Which item's caption shows whole, so the next item's starts cut.
     @State private var captions = MediaViewerCaptionExpansion()
     /// The items a person moved to with a tap on a small picture, which the selection haptic follows.
@@ -106,17 +105,22 @@ public struct MediaViewer<Video: View>: View {
     public var body: some View {
         let metrics = MediaViewerMetrics(theme.components.mediaViewer, in: theme)
         let events = MediaViewerEvents(log: log)
-        let assistive = isVoiceOverRunning || isSwitchControlRunning
-        let showsChrome = MediaViewerLook.showsChrome(isChromeShown, assistiveTechnologyRuns: assistive)
+        let assistive = isAssistiveTechnologyRunning
+        let showsChrome = MediaViewerLook.showsChrome(
+            isChromeShown,
+            assistiveTechnologyRuns: assistive,
+            isEmpty: items.isEmpty
+        )
         let index = CarouselLook.shown(selection.wrappedValue, count: items.count)
         let pages = MediaViewerPages(items, showing: index)
         let current = items.indices.contains(index) ? items[index] : nil
         let playsVideo = Video.self != EmptyView.self
         let showing = current.map { MediaViewerLook.content(of: $0.media, playsVideo: playsVideo) } ?? .picture
+        let isZoomed = MediaViewerLook.isZoomed(current?.id, among: zoomedItems)
         let offered = current.map { MediaViewerLook.offered(actions, on: $0.access) } ?? []
         let thumbnails = showsThumbnails && pages.places.count > 1 ? pages.places.map { items[$0].media } : []
         VStack(spacing: 0) {
-            if showsChrome, let current {
+            if showsChrome {
                 MediaViewerTopBar(item: current, metrics: metrics) {
                     MediaViewerLook.dismiss(.closeButton, events: events, onDismiss: onDismiss)
                 }
@@ -134,7 +138,7 @@ public struct MediaViewer<Video: View>: View {
                 }
             }
             .scrollDisabled(!MediaViewerLook.pagesMove(isZoomed: isZoomed, showing: showing))
-            .onZoomChange { isZoomed = $0 }
+            .onPreferenceChange(ZoomedItemsKey.self) { zoomedItems = $0 }
             .frame(maxHeight: .infinity)
             if showsChrome, let current, current.caption != nil || !offered.isEmpty || !thumbnails.isEmpty {
                 MediaViewerBottomBar(
@@ -221,6 +225,9 @@ struct MediaViewerPage<Video: View>: View {
     /// Hides the bars or shows them again.
     let tap: () -> Void
 
+    /// Whether the page's photo is zoomed in, as the photo says.
+    @State private var isZoomed = false
+
     var body: some View {
         Group {
             switch MediaViewerLook.content(of: item.media, playsVideo: playsVideo) {
@@ -234,12 +241,26 @@ struct MediaViewerPage<Video: View>: View {
         }
         .contentShape(.rect)
         .onTapGesture(perform: tap)
+        .onZoomChange { isZoomed = $0 }
+        // Told by its item, so the viewer stops paging for the page showing alone, never for one zoomed out of view.
+        .preference(key: ZoomedItemsKey.self, value: isZoomed ? [item.id] : [])
+    }
+}
+
+/// The items whose photos are zoomed in, as their pages in a ``MediaViewer`` say, each by its item: so the viewer
+/// stops paging for the page showing alone, never for one still zoomed beside it, out of view.
+struct ZoomedItemsKey: PreferenceKey {
+    static let defaultValue: Set<MediaViewerItem.ID> = []
+
+    static func reduce(value: inout Set<MediaViewerItem.ID>, nextValue: () -> Set<MediaViewerItem.ID>) {
+        value.formUnion(nextValue())
     }
 }
 
 /// The viewer's top bar: the X button, the item's author and date, and "View once" on a view-once item.
 private struct MediaViewerTopBar: View {
-    let item: MediaViewerItem
+    /// The item showing; nil once none is left, which leaves the X button alone.
+    let item: MediaViewerItem?
     let metrics: MediaViewerMetrics
     let close: () -> Void
 
@@ -248,31 +269,39 @@ private struct MediaViewerTopBar: View {
     var body: some View {
         HStack(spacing: metrics.spacing) {
             IconButton(Text(KitWords.close), systemImage: "xmark", action: close)
-            VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
-                if let author = item.author {
-                    author
-                        .textRole(.headline)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if let date = item.date {
-                    TimestampText(date, style: .relative)
-                        .textRole(.secondary)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .viewAccessibility(MediaViewerLook.detailsAccessibility)
-            if item.access == .viewOnce {
-                HStack(spacing: theme.spacing.xxSmall) {
-                    Icon(systemImage: MediaThumbnailLook.viewOnceSymbol(.unopened), textStyle: .subheadline)
-                    Text(MediaThumbnailLook.viewOnceWords)
-                        .textRole(.secondary)
-                }
-                .viewAccessibility(MediaViewerLook.viewOnceAccessibility)
+            if let item {
+                details(item)
             }
         }
         .padding(metrics.padding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .surface(.bar, extendingInto: .top)
+    }
+
+    /// Who sent `item` and when, and "View once" on a view-once item.
+    @ViewBuilder
+    private func details(_ item: MediaViewerItem) -> some View {
+        VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
+            if let author = item.author {
+                author
+                    .textRole(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let date = item.date {
+                TimestampText(date, style: .relative)
+                    .textRole(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .viewAccessibility(MediaViewerLook.detailsAccessibility)
+        if item.access == .viewOnce {
+            HStack(spacing: theme.spacing.xxSmall) {
+                Icon(systemImage: MediaThumbnailLook.viewOnceSymbol(.unopened), textStyle: .subheadline)
+                Text(MediaThumbnailLook.viewOnceWords)
+                    .textRole(.secondary)
+            }
+            .viewAccessibility(MediaViewerLook.viewOnceAccessibility)
+        }
     }
 }
 

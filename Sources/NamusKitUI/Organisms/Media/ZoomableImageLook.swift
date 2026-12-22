@@ -219,6 +219,14 @@ enum ZoomableImageLook {
         return Array(Set([1, min(doubleTapScale, maximum), maximum])).sorted()
     }
 
+    /// Whether a drag on a fitting picture pulls it down to close, by how it first moved, `translation`: only one that
+    /// moves more up or down than sideways. A sideways one, such as a swipe to the next page that arcs down, never
+    /// pulls, so it can't close a viewer, nor move the picture down and back as the page moves; the drag keeps what
+    /// its first movement decided, as a swipe to reply keeps its own.
+    static func pulls(firstMove translation: CGSize) -> Bool {
+        abs(translation.height) > abs(translation.width)
+    }
+
     /// Whether a fitting picture pulled down `distance` points, heading for `predicted` once let go, closes in a frame
     /// `height` points tall: past a fifth of its height, or flicked past two fifths.
     static func dismisses(distance: CGFloat, predicted: CGFloat, height: CGFloat) -> Bool {

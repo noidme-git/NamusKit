@@ -33,22 +33,29 @@ struct FileCardTests {
         .log(log)
     }
 
-    @Test("The transfer's control shows until the file is on the device, and never after")
-    func transferShows() {
-        #expect(Look.showsTransfer(.notStarted(byteCount: 2_400_000)))
-        #expect(Look.showsTransfer(.waiting))
-        #expect(Look.showsTransfer(.transferring(progress: 0.4)))
-        #expect(Look.showsTransfer(.failed))
-        #expect(Look.showsTransfer(.cancelled))
-        #expect(!Look.showsTransfer(.complete))
+    /// The card keeps the transfer's control in place, so it hears the file arrive: once it draws nothing, it must
+    /// take no room, its space after the file's name included.
+    @Test("On a card the transfer's control takes its space after the file while it draws, and no room once complete")
+    func transferSpace() throws {
+        func width(_ transfer: TransferState, spacing: CGFloat) -> Int? {
+            let nothing = Self.nothing
+            let overlay = TransferOverlay(transfer, onStart: nothing, onCancel: nothing, onRetry: nothing)
+                .drawn(on: .card(spacing: spacing))
+            return OffscreenDrawing.image(of: overlay.theme(.solid), scale: 1)?.width
+        }
+        #expect(width(.complete, spacing: 12) == nil, "no room at all")
+        let control = try #require(width(.failed, spacing: 0))
+        #expect(width(.failed, spacing: 12) == control + 12)
     }
 
     @Test("On a card the transfer's control needs no shade: a tinted button, where over media it floats on the shade")
     func backdrop() {
         #expect(TransferBackdrop.media.buttonStyle == .floating(over: .media))
         #expect(TransferBackdrop.media.isShaded)
-        #expect(TransferBackdrop.card.buttonStyle == .secondary)
-        #expect(!TransferBackdrop.card.isShaded)
+        #expect(TransferBackdrop.media.spacing == 0, "over media it sits on the picture")
+        #expect(TransferBackdrop.card(spacing: 8).buttonStyle == .secondary)
+        #expect(!TransferBackdrop.card(spacing: 8).isShaded)
+        #expect(TransferBackdrop.card(spacing: 8).spacing == 8)
     }
 
     @Test("A tap opens the file through the app, written at info, never its name")

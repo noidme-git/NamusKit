@@ -109,11 +109,11 @@ struct LinkCardTests {
     @Test("A host too long for the card keeps its end, the site it names, and loses its start")
     func hostKeepsItsEnd() throws {
         #expect(LinkCardLook.hostTruncation == .head)
-        let host = "accounts.example-bank.com.session-check.attacker.example"
+        let host = "accounts.bank.example.session-check.attacker.example"
         let shown = try Self.hostOnly(host)
         // What's cut is the start: more before it draws the same, and another end draws differently.
         #expect(!ScriptDrawing.differ(shown, try Self.hostOnly("login." + host)), "the start is cut")
-        let otherSite = try Self.hostOnly("accounts.example-bank.com.session-check.attacker.test")
+        let otherSite = try Self.hostOnly("accounts.bank.example.session-check.attacker.test")
         #expect(ScriptDrawing.differ(shown, otherSite), "the end shows")
     }
 

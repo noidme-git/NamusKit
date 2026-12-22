@@ -60,6 +60,8 @@ enum BubbleLook {
     enum Action: Hashable, Sendable {
         /// Try sending the failed item again.
         case retry
+        /// Answer the item, as the swipe does.
+        case reply
     }
 
     /// The symbol beside the words of a forwarded item.
@@ -110,18 +112,34 @@ enum BubbleLook {
     /// destroys nothing.
     static let retryStyle = IconButton.Style.borderless(.danger)
 
-    /// What VoiceOver hears of a bubble: one element that reads its parts in order, the sender, what it was
-    /// forwarded, the quote, the content, the time and how far it got; with Try Again among its actions where
-    /// `offersRetry`. It's read first in its group, before the Try Again button drawn ahead of it.
-    static func accessibility(offersRetry: Bool) -> ViewAccessibility {
-        ViewAccessibility(
-            element: .combined,
-            actions: offersRetry
-                ? [ViewAccessibility.NamedAction(.kit(KitWords.tryAgain), runs: Action.retry)]
-                : [],
-            sortPriority: 1
-        )
+    /// What VoiceOver hears of a bubble. Where its content has no controls of its own, as words or a photo have none,
+    /// the default, one element that reads its parts in order, the sender, what it was forwarded, the quote, the
+    /// content, the time and how far it got; with Try Again among its actions where `offersRetry`. Where its content
+    /// `holdsControls`, such as a poll or a voice message, a group whose parts are read one at a time, so VoiceOver
+    /// reaches each option, or the player's seek, on its own; the group offers no actions, which go to the time, as
+    /// ``timeAccessibility(offersRetry:offersReply:holdsControls:)`` says. Either way it's read first in its row,
+    /// before the Try Again button drawn ahead of it.
+    static func accessibility(offersRetry: Bool, holdsControls: Bool = false) -> ViewAccessibility {
+        guard !holdsControls else {
+            return ViewAccessibility(element: .container, sortPriority: 1)
+        }
+        return ViewAccessibility(element: .combined, actions: offersRetry ? [retryAction] : [], sortPriority: 1)
     }
+
+    /// What VoiceOver hears of a bubble's time, beyond what the ``TimestampLine`` reads: where the content
+    /// `holdsControls`, so the bubble is a group, the bubble's actions, since VoiceOver offers actions on an element
+    /// and not on a group: Try Again where `offersRetry`, and Reply where `offersReply`. Where the bubble is one
+    /// element it offers them itself, and the time adds nothing.
+    static func timeAccessibility(offersRetry: Bool, offersReply: Bool, holdsControls: Bool) -> ViewAccessibility {
+        guard holdsControls else { return ViewAccessibility() }
+        return ViewAccessibility(actions: (offersRetry ? [retryAction] : []) + (offersReply ? [replyAction] : []))
+    }
+
+    /// Try Again, offered by name.
+    private static let retryAction = ViewAccessibility.NamedAction(.kit(KitWords.tryAgain), runs: Action.retry)
+
+    /// Reply, offered by name.
+    private static let replyAction = ViewAccessibility.NamedAction(.kit(replyWords), runs: Action.reply)
 
     /// What VoiceOver hears of the bubble with what's around it, its Try Again button and its reactions: one group,
     /// so the bubble's priority puts it first among them, never before the items around it.
@@ -135,6 +153,21 @@ enum BubbleLook {
     static func retry(events: BubbleEvents, retry: () -> Void) {
         events.retryTapped()
         retry()
+    }
+
+    /// What a named action does: Try Again runs the app's `onRetry`, and Reply its `onReply`, each written first;
+    /// nothing where the app gave none.
+    static func perform(_ action: Action, events: BubbleEvents, onRetry: (() -> Void)?, onReply: (() -> Void)?) {
+        switch action {
+        case .retry:
+            if let onRetry {
+                retry(events: events, retry: onRetry)
+            }
+        case .reply:
+            if let onReply {
+                reply(source: .accessibilityAction, events: events, reply: onReply)
+            }
+        }
     }
 
     /// What a tap on the quote does: writes it, then runs the app's `open`, such as scrolling to the quoted item.

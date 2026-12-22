@@ -43,7 +43,9 @@ import SwiftUI
 ///
 /// VoiceOver reads the bubble as one element, its parts in order: the sender, "Forwarded", the quote, the content, the
 /// footer, the time and how far it got; Try Again is among its actions where sending failed, and Reply where the app
-/// replies. The Try Again button and the reactions follow as elements of their own, in one group with the bubble, so
+/// replies. Content with controls of its own, such as a poll, a voice message, an album or a file still to download,
+/// keeps them apart: the bubble is then a group whose parts are read one at a time, and the time offers Try Again and
+/// Reply. The Try Again button and the reactions follow as elements of their own, in one group with the bubble, so
 /// the bubble is read first though the button is drawn before it; the button is in danger's colour, and its role is
 /// none, since trying again destroys nothing. Every part mirrors in right-to-left languages, the swipe too, and grows
 /// with Dynamic Type; the bubble takes the width its content needs, up to the width it's given. Its padding and spacing
@@ -141,12 +143,13 @@ public struct Bubble<Content: View>: View {
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
+    /// Whether the content holds controls VoiceOver reaches one at a time, as its parts say, such as a poll's options.
+    @State private var contentHoldsControls = false
 
     /// The bubble, with its reactions under it.
     public var body: some View {
         let events = BubbleEvents(log: log)
         let shape = BubbleShape(side: side, run: run, in: theme)
-        let offersRetry = BubbleLook.offersRetry(status: status, canRetry: onRetry != nil)
         VStack(alignment: side == .trailing ? .trailing : .leading, spacing: theme.spacing.xxSmall) {
             HStack(alignment: .center, spacing: theme.spacing.xSmall) {
                 if offersRetry, let onRetry {
@@ -159,10 +162,11 @@ public struct Bubble<Content: View>: View {
                     }
                 }
                 bubble(shape: shape, events: events)
-                    .viewAccessibility(BubbleLook.accessibility(offersRetry: offersRetry)) { (_: BubbleLook.Action) in
-                        if let onRetry {
-                            BubbleLook.retry(events: events, retry: onRetry)
-                        }
+                    .hearsHeldControls($contentHoldsControls)
+                    .viewAccessibility(
+                        BubbleLook.accessibility(offersRetry: offersRetry, holdsControls: contentHoldsControls)
+                    ) { (action: BubbleLook.Action) in
+                        BubbleLook.perform(action, events: events, onRetry: onRetry, onReply: onReply)
                     }
                     .modifier(BubbleReply(reply: onReply, events: events))
             }
@@ -176,6 +180,11 @@ public struct Bubble<Content: View>: View {
         .onAppear {
             events.appeared(side: side, run: run)
         }
+    }
+
+    /// Whether Try Again is offered: where sending failed and the app can try again.
+    private var offersRetry: Bool {
+        BubbleLook.offersRetry(status: status, canRetry: onRetry != nil)
     }
 
     /// Whether the app gave a footer: as it runs, so one it hasn't got leaves the content framed as without one.
@@ -299,9 +308,18 @@ public struct Bubble<Content: View>: View {
             .clipShape(theme.corners.shape(for: BubbleLook.surface(for: side)))
     }
 
-    /// The time, its marks and how far it got.
-    private func timestamp(onMedia: Bool) -> TimestampLine {
+    /// The time, its marks and how far it got; with the bubble's actions where the content keeps its controls apart.
+    private func timestamp(onMedia: Bool) -> some View {
         TimestampLine(date, status: status, flags: flags, onMedia: onMedia)
+            .viewAccessibility(
+                BubbleLook.timeAccessibility(
+                    offersRetry: offersRetry,
+                    offersReply: onReply != nil,
+                    holdsControls: contentHoldsControls
+                )
+            ) { (action: BubbleLook.Action) in
+                BubbleLook.perform(action, events: BubbleEvents(log: log), onRetry: onRetry, onReply: onReply)
+            }
     }
 }
 
@@ -331,27 +349,6 @@ extension Bubble where Content == EmptyView {
         }
         bubble.isDeleted = true
         return bubble
-    }
-}
-
-/// Swipe to reply and its named action, where the app replies.
-private struct BubbleReply: ViewModifier {
-    let reply: (() -> Void)?
-    let events: BubbleEvents
-
-    func body(content: Content) -> some View {
-        if let reply {
-            content
-                .edgeSwipeAction(
-                    edge: .leading,
-                    systemImage: BubbleLook.replySymbol,
-                    label: Text(BubbleLook.replyWords)
-                ) { source in
-                    BubbleLook.reply(source: source, events: events, reply: reply)
-                }
-        } else {
-            content
-        }
     }
 }
 

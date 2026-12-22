@@ -310,8 +310,8 @@ struct TransferOverlayEvents {
 enum TransferBackdrop: Sendable, Hashable {
     /// A photo or a video: the button floats over media, on the shade.
     case media
-    /// A card's surface: a tinted button, without the shade.
-    case card
+    /// A card's surface, `spacing` after the card's other parts: a tinted button, without the shade.
+    case card(spacing: CGFloat)
 
     /// How the control's button is drawn on this backdrop.
     var buttonStyle: IconButton.Style {
@@ -324,5 +324,15 @@ enum TransferBackdrop: Sendable, Hashable {
     /// Whether the control sits on the theme's shade over media.
     var isShaded: Bool {
         self == .media
+    }
+
+    /// The space before the control while it draws one: a card's spacing after its other parts; none over media,
+    /// where it sits on the picture. Once the transfer is complete the control draws nothing and takes no room, this
+    /// space included.
+    var spacing: CGFloat {
+        switch self {
+        case .media: 0
+        case .card(let spacing): spacing
+        }
     }
 }

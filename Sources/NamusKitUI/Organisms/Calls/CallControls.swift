@@ -202,8 +202,7 @@ public struct CallControls: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.viewClock) private var clock
-    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverRunning
-    @Environment(\.accessibilitySwitchControlEnabled) private var isSwitchControlRunning
+    @AssistiveTechnologyRunning private var isAssistiveTechnologyRunning
     @EnvironmentLog private var log
     /// How many times a person used a control: each use starts the idle time again.
     @State private var uses = 0
@@ -213,11 +212,10 @@ public struct CallControls: View {
     /// The controls.
     public var body: some View {
         let shown = isShown?.wrappedValue ?? true
-        let assistiveTechnologyRuns = isVoiceOverRunning || isSwitchControlRunning
         let wait = IdleWait(
             isShown: isShown?.wrappedValue,
             uses: uses,
-            assistive: assistiveTechnologyRuns,
+            assistive: isAssistiveTechnologyRunning,
             isChoosing: items.contains { CallControlsLook.showsAudioMenu(for: $0, outputs: audioOutputs) },
             isFocused: focusedControl != nil
         )
@@ -234,7 +232,7 @@ public struct CallControls: View {
         .onChange(of: shown) { _, shown in
             CallControlsEvents(log: log).changed(isShown: shown)
         }
-        .onChange(of: assistiveTechnologyRuns, initial: true) { _, runs in
+        .onChange(of: isAssistiveTechnologyRunning, initial: true) { _, runs in
             if CallControlsLook.showsAgain(isShown: isShown?.wrappedValue, assistiveTechnologyRuns: runs) {
                 isShown?.wrappedValue = true
             }
