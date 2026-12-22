@@ -18,11 +18,11 @@ import SwiftUI
 /// Don't use it to group content that a list or form already separates: their rows draw their own lines.
 ///
 /// - Made of: a line in the palette's separator colour, as thick as the theme's separator edge.
-/// - Used by: ``SharedContactCard``, above its actions; ``DataTable``, under each row; ``BidHistoryList``,
-///   ``ChoiceGroup``, ``FactList``, ``MatchBreakdown``, ``OptionSearchList``, ``PeoplePicker``, ``PromotionList``
-///   and ``VerificationList``, between their rows; ``PriceBreakdown``, above its total; the sections the templates
-///   share, between grouped rows, as ``FormTemplate``, ``InfoTemplate`` and ``SettingsTemplate`` draw them, while
-///   ``DetailTemplate`` and
+/// - Used by: ``SharedContactCard``, above its actions; ``DataTable``, under each row; ``ChoiceGroup``, ``FactList``,
+///   ``BidHistoryList``,
+///   ``MatchBreakdown``, ``OptionSearchList``, ``PeoplePicker``, ``PromotionList`` and ``VerificationList``, between
+///   their rows; ``PriceBreakdown``, above its total; the sections the templates share, between grouped rows, as
+///   ``FormTemplate``, ``InfoTemplate`` and ``SettingsTemplate`` draw them, while ``DetailTemplate`` and
 ///   ``SearchTemplate`` draw theirs plain, without it; ``OutcomeTemplate``, between its facts; ``DisclosureRowStyle``,
 ///   under each row; and an app's stacks of rows and sections.
 public struct Separator: View {
