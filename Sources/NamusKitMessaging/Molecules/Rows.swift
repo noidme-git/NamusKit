@@ -121,8 +121,8 @@ enum Rows {
     static let conversationColumns = "id, participants, title, is_muted, is_archived, is_request"
     static let conversationColumnCount: Int32 = 6
 
-    /// A conversation's row. Its `participants` column holds the person of a conversation with one person, and
-    /// nothing for a group's, whose members come from the messenger's membership.
+    /// A conversation's row. Its `participants` column holds the person of a conversation with one person, about a
+    /// subject or not, and nothing for a group's, whose members come from the messenger's membership.
     static func values(of conversation: Conversation) -> [SQLiteValue] {
         [
             .text(conversation.id.description),
@@ -140,11 +140,11 @@ enum Rows {
         guard let id = cursor.text(0).flatMap(Conversation.ID.init) else { throw corrupt }
         var conversation: Conversation
         switch id {
-        case .direct(let fingerprint):
+        case .direct(let fingerprint), .about(_, let fingerprint):
             guard let bytes = cursor.blob(1), let person = try? PublicIdentity(rawRepresentation: bytes),
                   person.fingerprint == fingerprint
             else { throw corrupt }
-            conversation = Conversation(with: person, isRequest: cursor.integer(5) != 0)
+            conversation = Conversation(with: person, about: id.subject, isRequest: cursor.integer(5) != 0)
         case .group(let group):
             conversation = Conversation(group: group)
         }

@@ -281,8 +281,12 @@ extension LogCoverageTests {
         expectEntry(.info, category, """
             Refused \(token(fromRefused.id)) from \(token(refused.fingerprint)), as the sender policy says
             """)
-        expectEntry(.info, category, "Accepted the request in \(token(request)): answering 1 messages")
-        expectEntry(.debug, category, "Conversation \(token(request)) isn't a request: nothing to accept")
+        expectEntry(.info, category, """
+            Accepted the request in \(token(request)), 1 conversations with its person in all: answering 1 messages
+            """)
+        expectEntry(.debug, category, """
+            No conversation with the person of \(token(request)) is a request: nothing to accept
+            """)
         expectEntry(.warning, category, """
             Couldn't accept the request in \(token(missing)): MessagingError.conversationNotFound
             """)

@@ -145,6 +145,7 @@ struct Person {
     ///   - followsOutbox: Whether the messenger starts following the outbox, and the groups' members. A test that
     ///     hands the messenger outbox updates itself doesn't, so the outbox's own updates can't race them.
     ///   - takesPartInGroups: Whether the messenger is made with ``groups``; true by default.
+    ///   - filing: How the messenger files a person's messages; one conversation per person by default.
     ///   - receiptPolicy: The messenger's receipt policy.
     ///   - now: The messenger's and the store's clock.
     ///   - senderPolicy: The messenger's sender policy; everyone is accepted by default.
@@ -152,6 +153,7 @@ struct Person {
         isSending: Bool = false,
         followsOutbox: Bool = true,
         takesPartInGroups: Bool = true,
+        filing: ConversationFiling = .perPerson,
         receiptPolicy: ReceiptPolicy = ReceiptPolicy(),
         now: TestNow = TestNow(),
         senderPolicy: @escaping @Sendable (PublicIdentity) async -> SenderDecision = { _ in .accept }
@@ -170,6 +172,7 @@ struct Person {
             store: store,
             outbox: outbox,
             groups: takesPartInGroups ? groups : nil,
+            filing: filing,
             receiptPolicy: receiptPolicy,
             now: now.closure,
             senderPolicy: senderPolicy
@@ -234,6 +237,13 @@ extension Message.ID {
     }
 }
 
+extension Conversation.Subject {
+    /// A subject a test writes out, which must be a valid one.
+    init(_ text: String) {
+        self.init(rawValue: text)!
+    }
+}
+
 extension Message.Part {
     /// A part a test sends: an offer, in `version` of its format, holding `payload`.
     static func offer(version: Int = 1, _ payload: UInt8...) -> Message.Part {
@@ -263,6 +273,16 @@ extension Event {
     /// A change from a test: an edit, a deletion or a reaction.
     static func change(_ content: Content, group: String? = nil, date: Date = startDate) -> Event {
         Event(id: Message.ID().rawValue, group: group, date: date, content: content)
+    }
+
+    /// An event from a test that names what its conversation with one person is about.
+    static func about(
+        _ subject: Conversation.Subject,
+        _ content: Content,
+        id: String = Message.ID().rawValue,
+        date: Date = startDate
+    ) -> Event {
+        Event(id: id, group: nil, subject: subject, date: date, content: content)
     }
 
     /// A receipt from a test.

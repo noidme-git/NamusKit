@@ -35,17 +35,27 @@ extension Messenger {
         return .receipts(changed)
     }
 
-    /// Answers an event with a delivery receipt, unless it's a receipt itself or it's in a request.
-    func acknowledge(_ event: Event, from sender: PublicIdentity, decision: SenderDecision) async {
-        guard event.isAcknowledged else { return }
-        if event.group == nil {
-            let conversation = try? await store.loadConversation(.direct(sender.fingerprint))
+    /// Answers an event with a delivery receipt, unless it's a receipt itself, or the conversation it's filed in,
+    /// `conversationID`, is a request: as its sender policy holds the sender, when the store doesn't hold it.
+    ///
+    /// - Returns: Whether it answered.
+    @discardableResult
+    func acknowledge(
+        _ event: Event,
+        from sender: PublicIdentity,
+        decision: SenderDecision,
+        in conversationID: Conversation.ID
+    ) async -> Bool {
+        guard event.isAcknowledged else { return false }
+        if conversationID.kind == .direct {
+            let conversation = try? await store.loadConversation(conversationID)
             let isRequest = conversation.map(\.isRequest) ?? (decision != .accept)
             guard !isRequest else {
                 log.debug("Not answering \(redacted: event.id): the conversation is a request")
-                return
+                return false
             }
         }
         await sendReceipt(.delivered, for: [event.id], to: sender)
+        return true
     }
 }

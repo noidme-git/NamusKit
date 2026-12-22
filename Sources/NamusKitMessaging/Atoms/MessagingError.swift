@@ -12,7 +12,8 @@ public enum MessagingError: Error, Equatable, Sendable {
     /// The store holds no message with that ID.
     case messageNotFound
     /// The conversation isn't well formed: a group's needs an identifier of 1 to 128 bytes and can't be a request. Or
-    /// it's a group's, and the ``Messenger`` was made without a ``GroupMembership``, so takes part in no group.
+    /// it's a group's, and the ``Messenger`` was made without a ``GroupMembership``, so takes part in no group. Or
+    /// it's about a subject, and the ``Messenger`` files per person (``ConversationFiling/perPerson``).
     case invalidConversation
     /// The message has nothing to send: no text beyond white space and no attachment, or a part without text to stand
     /// for it.

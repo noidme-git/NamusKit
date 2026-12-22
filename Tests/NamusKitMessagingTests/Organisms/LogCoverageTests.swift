@@ -233,6 +233,7 @@ enum LogCoverage {
         "SenderDecision": "A value: the messenger logs what it does with each decision.",
         "MessagingError": "A value: the error this kit throws, which the store and the messenger log by its case.",
         "GroupMembership": "A protocol: the messenger logs what it does with each group it reads, redacted.",
-        "GroupStoreMembership": "Reads NamusKitGroups' store, which logs what it can't read under its own category."
+        "GroupStoreMembership": "Reads NamusKitGroups' store, which logs what it can't read under its own category.",
+        "ConversationFiling": "A value: the messenger logs, as a flag, whether what it starts is about a subject."
     ]
 }

@@ -9,7 +9,8 @@ import NamusKitSync
 ///
 /// - **One conversation per person.** Everything to or from a person lands in the conversation keyed by their
 ///   fingerprint, whichever transport carried it. A message from someone new starts that conversation, as the app's
-///   sender policy allows (see ``SenderDecision``).
+///   sender policy allows (see ``SenderDecision``). A messenger made to file by subject keeps a thread with them for
+///   each ``Conversation/Subject`` too (see ``ConversationFiling``).
 /// - **Going out.** Each message, edit, deletion or reaction is sealed with NamusKitIdentity to each recipient: the
 ///   conversation's person, or the group's members but this device, as the ``GroupMembership`` says now. It's added
 ///   to the ``NamusKitSync/Outbox`` as one item per recipient, whose destination is their fingerprint in hexadecimal,
@@ -79,6 +80,8 @@ public actor Messenger {
     let store: MessageStore
     let outbox: Outbox
     let groups: (any GroupMembership)?
+    /// How what a person sends is filed: in one conversation with them, or by subject.
+    let filing: ConversationFiling
     let senderPolicy: @Sendable (PublicIdentity) async -> SenderDecision
     let now: @Sendable () -> Date
     let log: Log
@@ -109,6 +112,8 @@ public actor Messenger {
     ///     whose other items don't use the recipients' fingerprints as destinations.
     ///   - groups: Who is in each group, which the messenger follows from ``start()``; nil, the default, for a
     ///     messenger that takes part in no group, which turns down what arrives for one.
+    ///   - filing: How what a person sends is filed: in one conversation with them, the default, or in a thread for
+    ///     each subject it names.
     ///   - receiptPolicy: Which receipts are sent; read receipts on by default.
     ///   - now: The clock messages and receipts are dated by.
     ///   - log: Where the messenger writes what it sends, receives and decides, under "messaging", with identifiers
@@ -120,6 +125,7 @@ public actor Messenger {
         store: MessageStore,
         outbox: Outbox,
         groups: (any GroupMembership)? = nil,
+        filing: ConversationFiling = .perPerson,
         receiptPolicy: ReceiptPolicy = ReceiptPolicy(),
         now: @escaping @Sendable () -> Date = { Date() },
         log: Log = .disabled,
@@ -129,6 +135,7 @@ public actor Messenger {
         self.store = store
         self.outbox = outbox
         self.groups = groups
+        self.filing = filing
         self.receiptPolicy = receiptPolicy
         self.senderPolicy = senderPolicy
         self.now = now
@@ -226,108 +233,6 @@ public actor Messenger {
             \(policy.isReciprocal)
             """)
     }
-
-    // MARK: Conversations
-
-    /// The conversation with `person`, added to the store if it isn't there yet.
-    public func conversation(with person: PublicIdentity) async throws -> Conversation {
-        let (conversation, isNew) = try await store.loadOrAdd(Conversation(with: person))
-        if isNew {
-            log.info("Started the conversation with \(redacted: person.fingerprint)")
-        }
-        return conversation
-    }
-
-    /// Accepts a conversation someone the app didn't know started: it's no longer a request, and the messages that
-    /// arrived in it are answered with delivery receipts now, and those read already with read receipts, as the
-    /// ``ReceiptPolicy`` allows. Does nothing for a conversation that isn't a request.
-    ///
-    /// - Throws: ``MessagingError/conversationNotFound`` when the store holds no such conversation.
-    public func acceptRequest(_ id: Conversation.ID) async throws {
-        let accepted = try await log.recordingFailure(to: "accept the request in", id) {
-            () async throws -> (conversation: Conversation, incoming: MessageStore.IncomingIDs)? in
-            let accepted = try await store.updateConversation(id) { conversation -> Conversation? in
-                guard conversation.isRequest else { return nil }
-                conversation.isRequest = false
-                return conversation
-            }
-            guard let accepted else { return nil }
-            return (accepted, try await store.loadIncomingMessageIDs(in: id))
-        }
-        guard let (conversation, incoming) = accepted else {
-            log.debug("Conversation \(redacted: id) isn't a request: nothing to accept")
-            return
-        }
-        log.info("""
-            Accepted the request in \(redacted: id): answering \(incoming.all.count) messages, \
-            \(incoming.read.count) read
-            """)
-        guard let person = conversation.person, !incoming.all.isEmpty else { return }
-        await sendReceipt(.delivered, for: incoming.all.map(\.rawValue), to: person)
-        guard !incoming.read.isEmpty else { return }
-        guard receiptPolicy.sendsReadReceipts else {
-            log.debug("Read receipts are off: none sent for the request's messages read")
-            return
-        }
-        await sendReceipt(.read, for: incoming.read.map(\.rawValue), to: person)
-    }
-
-    /// Removes a conversation and its messages from this device, and takes the messages that haven't reached
-    /// everyone out of the outbox. Others keep their copies, and copies that arrive again stay out.
-    public func removeConversation(_ id: Conversation.ID) async throws {
-        let undeliveredCount = try await log.recordingFailure(to: "remove conversation", id) {
-            let undelivered = try await store.loadUndeliveredMessages(in: id)
-            for message in undelivered {
-                await cancelUndelivered(message)
-            }
-            try await store.removeConversation(id)
-            heldEvents.removeAll(in: id)
-            return undelivered.count
-        }
-        log.info("Removed conversation \(redacted: id), taking \(undeliveredCount) messages out of the outbox")
-    }
-
-    /// Removes the message with `key` from this device, and, for one sent from here, takes it out of the outbox for
-    /// those it hasn't reached. Others keep their copies; to delete a message for everyone, use ``delete(_:)``.
-    public func removeMessage(_ key: Message.Key) async throws {
-        let heldCount = try await log.recordingFailure(to: "remove message", key.id) { () async throws -> Int? in
-            guard let message = try await store.loadMessage(key) else { return nil }
-            await cancelUndelivered(message)
-            try await store.removeMessage(message)
-            return heldEvents.take(.message(key.conversationID, key.id)).count
-        }
-        guard let heldCount else {
-            log.debug("Held no message \(redacted: key.id): nothing removed")
-            return
-        }
-        log.info("Removed message \(redacted: key.id) from this device, and \(heldCount) changes held for it")
-    }
-
-    /// Removes every message this device took in before `date`, in one conversation or in all of them, as for a
-    /// setting that keeps messages for some days, or to clear a conversation; messages sent from here that haven't
-    /// reached everyone leave the outbox too.
-    ///
-    /// It goes by when each message arrived, or was sent from here, its ``Message/receivedDate``: one that arrives
-    /// late is kept as long as one that came on time, and one that arrives after `date` is taken in and answered. A
-    /// copy of a message removed here stays out when it comes again.
-    ///
-    /// - Parameters:
-    ///   - date: Messages taken in before it are removed.
-    ///   - conversationID: The conversation, or nil, the default, for every conversation.
-    /// - Returns: How many messages were removed.
-    @discardableResult
-    public func removeMessages(before date: Date, in conversationID: Conversation.ID? = nil) async throws -> Int {
-        let (count, undeliveredCount) = try await log.recordingFailure(to: "remove messages by retention") {
-            let undelivered = try await store.loadUndeliveredMessages(in: conversationID, receivedBefore: date)
-            for message in undelivered {
-                await cancelUndelivered(message)
-            }
-            let count = try await store.removeMessages(before: date, in: conversationID)
-            return (count, undelivered.count)
-        }
-        log.info("Removed \(count) messages by retention, taking \(undeliveredCount) out of the outbox")
-        return count
-    }
 }
 
 struct ItemKey: Hashable, Sendable {
@@ -374,7 +279,13 @@ extension Messenger.Arrival {
 extension Event {
     /// An event with a fresh ID in the conversation with `conversationID`: a change to a message.
     init(in conversationID: Conversation.ID, date: Date, content: Content) {
-        self.init(id: Message.ID().rawValue, group: Self.group(of: conversationID), date: date, content: content)
+        self.init(
+            id: Message.ID().rawValue,
+            group: Self.group(of: conversationID),
+            subject: conversationID.subject,
+            date: date,
+            content: content
+        )
     }
 
     /// The event that carries `message`.
@@ -382,6 +293,7 @@ extension Event {
         self.init(
             id: message.id.rawValue,
             group: Self.group(of: message.conversationID),
+            subject: message.conversationID.subject,
             date: message.sentDate,
             content: .message(message.body, inReplyTo: message.inReplyTo)
         )

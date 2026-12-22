@@ -109,6 +109,11 @@ struct HeldEvents {
         return slots.values.sorted { $0.sequence < $1.sequence }
     }
 
+    /// The events kept for any of `waits`, oldest first, which are forgotten.
+    mutating func take(_ waits: [Wait]) -> [Entry] {
+        waits.flatMap { take($0) }.sorted { $0.sequence < $1.sequence }
+    }
+
     /// Forgets the changes kept for messages of `conversationID`, as when it's removed.
     mutating func removeAll(in conversationID: Conversation.ID) {
         for wait in entries.keys {

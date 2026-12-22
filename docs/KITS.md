@@ -43,7 +43,7 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 8 | NamusKitTor | Network | a private network route through Tor, for API and Realtime | 3 |
 | 9 | NamusKitRTC | Network | WebRTC helpers: peer connections, ICE ordering, codecs, audio session | 3 |
 | 10 | NamusKitSync | Network | an outbox: send once, retry, acknowledge, route across transports | 2 |
-| 11 | NamusKitMessaging | Domain | conversations, messages, receipts, history storage; a group's members from NamusKitGroups, or the app's own `GroupMembership` | 3 |
+| 11 | NamusKitMessaging | Domain | conversations with a person, a group, or a person about a subject; messages, with parts an app defines; receipts, history storage; a group's members from NamusKitGroups, or the app's own `GroupMembership` | 3 |
 | 12 | NamusKitContacts | Domain | contacts, requests, invites by link or QR | 3 |
 | 13 | NamusKitGroups | Domain | group membership and group keys with epochs | 4 |
 | 14 | NamusKitMedia | Domain | photos, videos and voice notes, with no interface: prepare (compress, thumbnail, strip metadata), describe, and chunk and reassemble for transfer | 3 |

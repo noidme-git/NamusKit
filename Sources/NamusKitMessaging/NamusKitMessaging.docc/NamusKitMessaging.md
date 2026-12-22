@@ -7,7 +7,8 @@ reactions, and delivery and read receipts merged into the delivery state each me
 
 A ``Conversation`` is with one person, keyed by their fingerprint from NamusKitIdentity, or among the members of a
 group, keyed by the group's identifier. Whatever transport carries a message to or from a person, it lands in the
-one conversation with them. A group's members aren't kept with its conversation: the messenger reads them from a
+one conversation with them, or, for an app that files by subject, in the thread with them about what it names, as
+Subjects, below, shows. A group's members aren't kept with its conversation: the messenger reads them from a
 ``GroupMembership``, the app's one owner of who is in each group, as Groups, below, shows.
 
 A ``Message`` holds its author, its sent date, a ``Message/Body`` of text, ``Message/Attachment``s by reference and a
@@ -157,6 +158,27 @@ grace after they leave, so what they sent before is still taken in. Anything els
 until its members change. Nothing is kept or answered for a group this device left, or by a messenger made without a
 membership. An app that keeps its groups some other way conforms its own type to ``GroupMembership``.
 
+## Subjects
+
+An app that talks with one person about many things, such as the items a buyer asks a seller about, makes its
+messenger file by subject. Each ``Conversation/Subject`` is the app's own identifier, of 1 to 128 bytes, and only the
+identifier travels: the app shows what it names its own way. A thread is keyed by the person and the subject, and
+everything about nothing in particular stays in the conversation with them.
+
+```swift
+let messenger = Messenger(identity: identity, store: store, outbox: outbox, filing: .perSubject, log: log)
+let thread = try await messenger.conversation(with: seller, about: Conversation.Subject(rawValue: item.id)!)
+try await messenger.send(Message.Body(text: "Is it still for sale?"), in: thread.id)
+
+let threads = try await store.loadConversations(with: seller.fingerprint)
+```
+
+Messages, edits, deletions and reactions in a thread name its subject; receipts don't, as they count wherever their
+messages are. A messenger that files per person, the default, files everything a person sends in the one
+conversation with them, whatever it names. What an earlier version of this kit sends names no subject: a change goes
+where the message it changes is, and a reply where the message it answers is, among the sender's conversations
+alone. A request is about a person: ``Messenger/acceptRequest(_:)`` accepts every request conversation with them.
+
 ## Parts
 
 A message can carry one ``Message/Part`` that the app defines, such as an offer: a kind the app names, the version of
@@ -180,6 +202,8 @@ reactions, retention, removal and unread counts treat a message with a part as a
 ### Conversations
 
 - ``Conversation``
+- ``Conversation/Subject``
+- ``ConversationFiling``
 - ``ConversationSummary``
 
 ### Groups

@@ -22,6 +22,7 @@ import NamusKitWire
 /// | 8 | emoji | UTF-8: a reaction; absent when a reaction is taken back |
 /// | 9 | receipt | varint: 1 delivered, 2 read |
 /// | 10 | acknowledged | UTF-8, repeated: the IDs of the events a receipt is for |
+/// | 11 | subject | UTF-8: what a conversation with one person is about; absent otherwise, and unread beside a group |
 /// | 12 | part | records: kind (1), version (2), payload (3); a message's or an edit's part, the text its fallback |
 ///
 /// Readers skip tags they don't know, and report a kind they don't know as ``Content/unknown``, so later versions
@@ -47,6 +48,9 @@ struct Event: Sendable, Equatable {
     var id: String
     /// The group's ID, or nil in a conversation with one person.
     var group: String?
+    /// What its conversation with one person is about, or nil: for one about nothing in particular, a group's, and
+    /// receipts, which count wherever their messages are.
+    var subject: Conversation.Subject?
     /// When the sender sent it, by their clock.
     var date: Date
     /// What it says.
@@ -130,6 +134,7 @@ extension Event {
         static let emoji: UInt64 = 8
         static let receipt: UInt64 = 9
         static let acknowledged: UInt64 = 10
+        static let subject: UInt64 = 11
         static let part: UInt64 = 12
     }
 
@@ -160,6 +165,9 @@ extension Event {
         writer.append(Tag.id, id)
         if let group {
             writer.append(Tag.group, group)
+        }
+        if let subject {
+            writer.append(Tag.subject, subject.rawValue)
         }
         writer.append(Tag.date, date)
         Self.write(content, to: &writer)
@@ -242,8 +250,12 @@ extension Event {
         else { throw .malformedPayload }
         let group = try reader.string(Tag.group)
         if let group, !Conversation.ID.isValidGroupID(group) { throw .malformedPayload }
+        // Not even read beside a group, so a later version can give groups subjects of their own.
+        let subject = try group == nil ? Self.subject(in: reader) : nil
 
-        self.init(id: id, group: group, date: date, content: try Self.content(of: kind, in: reader))
+        self.init(
+            id: id, group: group, subject: subject, date: date, content: try Self.content(of: kind, in: reader)
+        )
     }
 
     /// What an event of `kind` says, read from its records.
@@ -307,6 +319,16 @@ extension Event {
             ids.append(acknowledged)
         }
         return .receipt(receipt, ids: ids)
+    }
+
+    /// What an event's conversation with one person is about, or nil when it names nothing.
+    ///
+    /// - Throws: ``MessagingError/malformedPayload`` when it isn't a subject's 1 to 128 bytes of UTF-8.
+    private static func subject(in reader: RecordReader) throws(MessagingError) -> Conversation.Subject? {
+        try reader.string(Tag.subject).map { text throws(MessagingError) in
+            guard let subject = Conversation.Subject(rawValue: text) else { throw .malformedPayload }
+            return subject
+        }
     }
 
     /// The part a message or an edit carries, or nil when it carries none.

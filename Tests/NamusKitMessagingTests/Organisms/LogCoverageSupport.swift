@@ -12,6 +12,7 @@ extension LogCoverageTests {
         isSending: Bool = false,
         followsOutbox: Bool = false,
         takesPartInGroups: Bool = true,
+        filing: ConversationFiling = .perPerson,
         receiptPolicy: ReceiptPolicy = ReceiptPolicy(),
         senderPolicy: @escaping @Sendable (PublicIdentity) async -> SenderDecision = { _ in .accept }
     ) async throws -> Person {
@@ -29,6 +30,7 @@ extension LogCoverageTests {
             store: store,
             outbox: outbox,
             groups: takesPartInGroups ? groups : nil,
+            filing: filing,
             receiptPolicy: receiptPolicy,
             now: now.closure,
             log: log,

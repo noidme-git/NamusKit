@@ -27,6 +27,19 @@ extension MessageStore {
         ).first
     }
 
+    /// The conversation in `scope` that holds a message with `id`, or nil when none does: a person's own
+    /// conversation first, then this device's own message, then the one stored first.
+    func conversationID(holding id: Message.ID, in scope: MessageScope) throws -> Conversation.ID? {
+        let condition = scope.condition(on: "conversation_id")
+        return try database.query(
+            """
+            SELECT conversation_id FROM messages WHERE id = ? AND \(condition.sql)
+            ORDER BY conversation_id <> ?, is_outgoing DESC, seq LIMIT 1
+            """,
+            [.text(id.rawValue)] + condition.values + [.text(scope.firstConversationID.description)]
+        ) { $0.text(0).flatMap(Conversation.ID.init) }.first ?? nil
+    }
+
     /// Changes the message with `id`, in `conversationID` and by `author` when they're given, with `change`, which
     /// says whether it changed anything, and saves it if so.
     ///

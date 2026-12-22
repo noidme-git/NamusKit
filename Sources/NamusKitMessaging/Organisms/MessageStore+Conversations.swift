@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitIdentity
 
 extension MessageStore {
     // MARK: Conversations
@@ -30,6 +31,24 @@ extension MessageStore {
         }
         log.debug("Loaded conversation \(redacted: id): found \(conversation != nil)")
         return conversation
+    }
+
+    /// The conversations with the person whose fingerprint is `person`: the one with them first, then the threads
+    /// with them about a subject, in the order of their subjects' bytes.
+    ///
+    /// The threads' IDs share a prefix, so they're read as a range of the conversations' primary key.
+    public func loadConversations(with person: Fingerprint) throws -> [Conversation] {
+        let scope = MessageScope.person(person)
+        let condition = scope.condition(on: "id")
+        let conversations = try log.recordingFailure(to: "load the conversations with", person) {
+            try database.query(
+                "SELECT \(Rows.conversationColumns) FROM conversations WHERE \(condition.sql) ORDER BY id <> ?, id",
+                condition.values + [.text(scope.firstConversationID.description)],
+                Rows.conversation
+            )
+        }
+        log.debug("Loaded \(conversations.count) conversations with \(redacted: person)")
+        return conversations
     }
 
     /// Changes the conversation with `id` as the store holds it now, and saves it if `change` changed anything, in one

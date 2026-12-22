@@ -338,7 +338,7 @@ extension Messenger {
     ///   and ``MessagingError/invalidConversation`` for a group, when the messenger takes part in none.
     func requireRecipients(in id: Conversation.ID) async throws -> [PublicIdentity] {
         switch id {
-        case .direct:
+        case .direct, .about:
             // A stored conversation with a person always holds them.
             return try await requireConversation(id).person.map { [$0] } ?? []
         case .group(let group):

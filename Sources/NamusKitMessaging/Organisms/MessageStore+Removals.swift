@@ -18,7 +18,7 @@ extension MessageStore {
         case pastRetention
     }
 
-    /// What keeps out the message `author` sent with `id` in `conversationID`, arriving now, or nil when nothing does.
+    /// What keeps out the message `author` sent with `id` in `scope`, arriving now, or nil when nothing does.
     ///
     /// The store remembers a removal for ``removalMemory`` after it, and a message is removed after it was sent, so it
     /// can tell only for a message sent since then: one sent earlier may have been removed and forgotten, such as a
@@ -26,37 +26,41 @@ extension MessageStore {
     /// message is: a copy of one removed here.
     ///
     /// - Parameters:
+    ///   - scope: Its conversation, or every conversation with a person, when only they are known.
     ///   - author: Who wrote it, or nil when only its ID is known, as for the message a reaction names: then the
     ///     removal of any author's message with the ID counts.
     ///   - sentDate: When it was sent, or a date it can't have been sent after, as its author's change to it shows;
     ///     nil when not even that is known: then whether it was sent too long ago doesn't count.
     func exclusion(
         of id: Message.ID,
-        in conversationID: Conversation.ID,
+        in scope: MessageScope,
         by author: Fingerprint?,
         sentNoLaterThan sentDate: Date?
     ) throws -> Exclusion? {
+        let conversations = scope.condition(on: "conversation_id")
         let removed = try database.integer(
             """
             SELECT 1 FROM removed_messages
-            WHERE conversation_id = ?1 AND (?2 IS NULL OR author = ?2) AND id = ?3 LIMIT 1
+            WHERE \(conversations.sql) AND (? IS NULL OR author = ?) AND id = ? LIMIT 1
             """,
-            [
-                .text(conversationID.description),
-                author.map { .blob($0.rawRepresentation) } ?? .null,
-                .text(id.rawValue)
-            ]
+            conversations.values + [authorValue(author), authorValue(author), .text(id.rawValue)]
         )
         guard removed == nil else { return .removed }
         if let sentDate, sentDate < now().addingTimeInterval(-Self.removalMemory) {
             return .tooOld
         }
+        let scopes = scope.condition(on: "scope")
         let keptSince = try database.integer(
-            "SELECT kept_since_ms FROM retention WHERE scope IN ('', ?) ORDER BY kept_since_ms DESC LIMIT 1",
-            [.text(conversationID.description)]
+            "SELECT kept_since_ms FROM retention WHERE scope = '' OR \(scopes.sql) ORDER BY kept_since_ms DESC LIMIT 1",
+            scopes.values
         )
         guard let keptSince, now().millisecondsSince1970 < keptSince else { return nil }
         return .pastRetention
+    }
+
+    /// `author` as a value to bind, or NULL for none.
+    private func authorValue(_ author: Fingerprint?) -> SQLiteValue {
+        author.map { .blob($0.rawRepresentation) } ?? .null
     }
 
     /// Removes `message`, and remembers that it did.
