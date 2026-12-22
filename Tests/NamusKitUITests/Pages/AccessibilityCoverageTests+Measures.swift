@@ -158,8 +158,8 @@ extension AccessibilityCoverageTests {
         }
     }
 
-    /// What VoiceOver gets from a camera's controls: each part its own, in the order laid out, Close, Flash with its
-    /// mode, the time recorded, the captures, then the shutter, read as a camera's, and Flip.
+    /// What VoiceOver gets from a camera's controls: each part its own, in the order laid out, Close, the time recorded
+    /// while a video records, Flash with its mode, the captures, then the shutter, read as a camera's, and Flip.
     private static func captureReading(isRecording: Bool) -> Reading {
         .control(
             name: ShutterButtonLook.accessibility(isRecording: isRecording, isEnabled: true),
