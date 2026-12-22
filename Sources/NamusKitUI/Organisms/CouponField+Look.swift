@@ -115,7 +115,7 @@ enum CouponFieldLook {
         } catch {
             guard !AwaitedWork.wasCancelled(error) else { return false }
             events.applyFailed(error)
-            announcer.announce(SpokenTitle.resource(failedWords).resolved(in: locale))
+            announcer.announce(failedWords, in: locale)
             return true
         }
     }
@@ -145,7 +145,7 @@ enum CouponFieldLook {
             return false
         }
         guard message == nil else { return true }
-        announcer.announce(SpokenTitle.resource(words).resolved(in: locale))
+        announcer.announce(words, in: locale)
         return false
     }
 

@@ -260,9 +260,7 @@ enum StepProgressLook {
         events: StepProgressEvents
     ) {
         events.focusChanged(to: focus)
-        var words = place(focus.index + 1, of: count, status: focus.status)
-        words.locale = locale
-        announcer.announce(String(localized: words))
+        announcer.announce(place(focus.index + 1, of: count, status: focus.status), in: locale)
     }
 }
 

@@ -313,13 +313,12 @@ enum StatusTimelineLook {
         events: StatusTimelineEvents
     ) {
         events.latestChanged(to: latest)
-        var words = LocalizedStringResource(
+        let words = LocalizedStringResource(
             "Status updated",
             bundle: #bundle,
             comment: "What VoiceOver says when an order's or a request's history, on screen, reaches a new step."
         )
-        words.locale = locale
-        announcer.announce(String(localized: words))
+        announcer.announce(words, in: locale)
     }
 }
 

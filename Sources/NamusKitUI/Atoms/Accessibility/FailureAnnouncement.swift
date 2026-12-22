@@ -11,25 +11,21 @@ enum FailureAnnouncement {
     /// system's unless a test puts its own.
     @MainActor
     static func announce(in locale: Locale, through announcer: Announcer) {
-        var words = KitWords.couldNotDoThat
-        words.locale = locale
-        announcer.announce(String(localized: words))
+        announcer.announce(KitWords.couldNotDoThat, in: locale)
     }
 
     /// Announces "Couldn't load" in `locale` through `announcer`, the environment's: once, as what a view shows fails
     /// to load while people are on the screen, where the view shows the app's line or Try Again rather than the words.
     @MainActor
     static func announceLoadFailed(in locale: Locale, through announcer: Announcer) {
-        announcer.announce(SpokenTitle.resource(KitWords.couldNotLoad).resolved(in: locale))
+        announcer.announce(KitWords.couldNotLoad, in: locale)
     }
 
     /// Announces "Still couldn't load" in `locale` through `announcer`, the environment's: once, as loading again
     /// fails after a person chose Try Again, so they hear how what they asked for went.
     @MainActor
     static func announceRetryFailed(in locale: Locale, through announcer: Announcer) {
-        var words = stillFailedWords
-        words.locale = locale
-        announcer.announce(String(localized: words))
+        announcer.announce(stillFailedWords, in: locale)
     }
 
     /// "Still couldn't load": what VoiceOver announces when trying again fails.

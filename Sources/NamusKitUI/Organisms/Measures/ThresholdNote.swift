@@ -122,12 +122,7 @@ enum ThresholdNoteLook {
     /// What VoiceOver announces when the threshold is reached: the app's sentence where the kit can read it, or its
     /// own "Reached".
     static func announcement(_ spoken: SpokenTitle?, in locale: Locale) -> String {
-        if let spoken {
-            return spoken.resolved(in: locale)
-        }
-        var words = reached
-        words.locale = locale
-        return String(localized: words)
+        (spoken ?? .resource(reached)).resolved(in: locale)
     }
 
     /// The threshold was reached, or no longer is: written to `events`, and announced through `announcer` when it's

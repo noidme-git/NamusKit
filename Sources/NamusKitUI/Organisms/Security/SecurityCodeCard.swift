@@ -196,7 +196,7 @@ enum SecurityCodeCardLook {
     ) {
         pasteboard.copy(code)
         events.copied()
-        announcer.announce(SpokenTitle.resource(CopyableTextLook.copiedWords).resolved(in: locale))
+        announcer.announce(CopyableTextLook.copiedWords, in: locale)
     }
 
     /// The code's status changed while the card showed: announced, in `locale`, as "Marked as verified" as it becomes
@@ -204,7 +204,7 @@ enum SecurityCodeCardLook {
     @MainActor
     static func statusChanged(to status: SecurityCodeCard.Status, locale: Locale, announcer: Announcer) {
         guard let words = announcement(for: status) else { return }
-        announcer.announce(SpokenTitle.resource(words).resolved(in: locale))
+        announcer.announce(words, in: locale)
     }
 
     /// What VoiceOver announces as the code's status becomes `status` while the card shows.

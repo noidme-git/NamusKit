@@ -207,9 +207,8 @@ enum FindBarLook {
     @MainActor
     @discardableResult
     static func announce(_ position: Position, locale: Locale, announcer: Announcer) -> Bool {
-        guard var words = spokenWords(position) else { return false }
-        words.locale = locale
-        announcer.announce(String(localized: words))
+        guard let words = spokenWords(position) else { return false }
+        announcer.announce(words, in: locale)
         return true
     }
 }

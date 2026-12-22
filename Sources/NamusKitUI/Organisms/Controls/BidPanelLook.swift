@@ -127,7 +127,7 @@ enum BidPanelLook {
     ) {
         events.standingChanged(standing)
         guard let standing else { return }
-        announcer.announce(SpokenTitle.resource(words.standing(standing)).resolved(in: locale))
+        announcer.announce(words.standing(standing), in: locale)
     }
 
     /// The reserve changed to `reserve`: written to `events`, and the app's `words` for it announced in `locale`
@@ -141,7 +141,7 @@ enum BidPanelLook {
         events: BidPanelEvents
     ) {
         events.reserveChanged(reserve)
-        announcer.announce(SpokenTitle.resource(words.reserve(reserve)).resolved(in: locale))
+        announcer.announce(words.reserve(reserve), in: locale)
     }
 
     /// What confirming `bid` in `state` at `now` does: writes it to `events` and gives the bid to place, while it can

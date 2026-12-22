@@ -128,9 +128,8 @@ enum RequestActionBarLook {
     /// doesn't say so.
     @MainActor
     static func announceDone(_ action: RequestAction, locale: Locale, announcer: Announcer) {
-        guard var words = doneWords(action) else { return }
-        words.locale = locale
-        announcer.announce(String(localized: words))
+        guard let words = doneWords(action) else { return }
+        announcer.announce(words, in: locale)
     }
 
     /// Where the request stands changed to `status`: written to `events`, and announced in `locale` through
@@ -143,9 +142,8 @@ enum RequestActionBarLook {
         announcer: Announcer
     ) {
         events.status(status)
-        guard var words = status.words else { return }
-        words.locale = locale
-        announcer.announce(String(localized: words))
+        guard let words = status.words else { return }
+        announcer.announce(words, in: locale)
     }
 }
 

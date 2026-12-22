@@ -350,14 +350,14 @@ enum NumberPadLook {
         guard isLocked || wasLocked else { return }
         events.lockChanged(isLocked: isLocked)
         let words = isLocked ? tooManyAttemptsWords : tryAgainNowWords
-        announcer.announce(SpokenTitle.resource(words).resolved(in: locale))
+        announcer.announce(words, in: locale)
     }
 
     /// The app refused the code: written to `events`, and announced in `locale` through `announcer`.
     @MainActor
     static func rejected(events: NumberPadEvents, locale: Locale, announcer: Announcer) {
         events.rejected()
-        announcer.announce(SpokenTitle.resource(notAcceptedWords).resolved(in: locale))
+        announcer.announce(notAcceptedWords, in: locale)
     }
 
     /// What VoiceOver hears of the dots: "Passcode", with how many digits are entered of how many as its value.

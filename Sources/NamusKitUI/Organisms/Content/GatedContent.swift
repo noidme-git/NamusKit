@@ -277,9 +277,7 @@ enum GatedContentLook {
     /// it from the change of what the content shows.
     @MainActor
     static func stateChanged(to state: GateState, locale: Locale, announcer: Announcer) {
-        var words = announcement(for: state)
-        words.locale = locale
-        announcer.announce(String(localized: words))
+        announcer.announce(announcement(for: state), in: locale)
     }
 }
 

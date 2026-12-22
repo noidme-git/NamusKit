@@ -111,9 +111,7 @@ enum CompletionListLook {
     @MainActor
     static func announce(from old: Int, to new: Int, locale: Locale, announcer: Announcer) {
         guard new != old, new > 0 else { return }
-        var words = countWords(new)
-        words.locale = locale
-        announcer.announce(String(localized: words))
+        announcer.announce(countWords(new), in: locale)
     }
 }
 
