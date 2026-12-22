@@ -13,9 +13,9 @@ The kits take their time and storage through Core's seams: a `some Clock<Duratio
 without the keychain or the disk. It depends on NamusKitCore and nothing else, so a test target links it without
 building the kits above.
 
-- **Clocks.** ``ManualClock`` moves only when the test moves it, and tells the test when code has started waiting.
-  ``ImmediateClock`` ends every sleep at once and records how long it asked for. Both stand for a ``ManualClock/date``
-  too, for the `now` closures that date entries and records.
+- **Clocks.** ``ManualClock`` moves only when the test moves it, and tells the test when code has started waiting, how
+  many sleeps have started and how long each has left. ``ImmediateClock`` ends every sleep at once and records how long
+  it asked for. Both stand for a ``ManualClock/date`` too, for the `now` closures that date entries and records.
 - **Stores that fail.** ``FaultInjectingSecretStore`` and ``FaultInjectingFileStore`` keep data in another store and
   fail the operations a test picks, with the error it picks, as a keychain or disk does while the device is locked or
   full. They count every call.

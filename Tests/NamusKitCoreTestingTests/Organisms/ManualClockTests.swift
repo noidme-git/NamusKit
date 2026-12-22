@@ -145,6 +145,57 @@ import Testing
         await wait.value
         #expect(clock.sleeperCount == 0)
     }
+
+    @Test func everySleepThatHadToWaitIsCountedTheEndedOnesToo() async throws {
+        let clock = ManualClock()
+        try await clock.sleep(for: .zero)
+        #expect(clock.startedSleepCount == 0)
+
+        let first = Task { try await clock.sleep(for: .seconds(1)) }
+        await clock.waitForStartedSleeps(count: 1)
+        clock.advance(by: .seconds(1))
+        try await first.value
+        #expect(clock.sleeperCount == 0)
+        #expect(clock.startedSleepCount == 1)
+    }
+
+    @Test func waitingForStartedSleepsSeesANewSleepThatLooksLikeOneThatEnded() async throws {
+        let clock = ManualClock()
+        let first = Task { try await clock.sleep(for: .seconds(1)) }
+        await clock.waitForStartedSleeps(count: 1)
+        let second = Task {
+            try await first.value
+            try await clock.sleep(for: .seconds(1))
+        }
+        clock.advance(by: .seconds(1))
+        // One sleep waits before and after: only the count of those started tells the second has begun.
+        await clock.waitForStartedSleeps(count: 2)
+        #expect(clock.nextDeadline == TestInstant(offset: .seconds(2)))
+        clock.advance(by: .seconds(1))
+        try await second.value
+    }
+
+    @Test func waitingForStartedSleepsEndsWhenTheWaitingTaskIsCancelled() async {
+        let clock = ManualClock()
+        let wait = Task { await clock.waitForStartedSleeps(count: 1) }
+        wait.cancel()
+        await wait.value
+        #expect(clock.startedSleepCount == 0)
+    }
+
+    @Test func theTimeEachWaitingSleepHasLeftComesShortestFirst() async throws {
+        let clock = ManualClock()
+        #expect(clock.pendingWaits == [])
+        let long = Task { try await clock.sleep(for: .seconds(10)) }
+        let short = Task { try await clock.sleep(for: .seconds(3)) }
+        await clock.waitForSleepers(count: 2)
+        #expect(clock.pendingWaits == [.seconds(3), .seconds(10)])
+
+        clock.advance(by: .seconds(3))
+        try await short.value
+        #expect(clock.pendingWaits == [.seconds(7)])
+        long.cancel()
+    }
 }
 
 @Suite struct TestInstantTests {
