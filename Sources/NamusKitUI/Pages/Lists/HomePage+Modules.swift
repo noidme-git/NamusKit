@@ -2,9 +2,6 @@ import SwiftUI
 
 /// One of the shop's offers in the home's hero: what it's for, which VoiceOver reads, and the landing it opens.
 struct HomeBanner: Identifiable, Equatable {
-    /// The width of a banner's art for each point of its height, as the shop draws its banners.
-    static let aspectRatio: CGFloat = 2
-
     /// The banner's identifier.
     let id: String
     /// What it's for, as its art says it.
@@ -92,7 +89,7 @@ struct HomeModuleView: View {
                     open(.landing(banner.landing))
                 } label: {
                     LoadedImage(banner.image)
-                        .aspectRatio(HomeBanner.aspectRatio, contentMode: .fit)
+                        .aspectRatio(SampleShop.bannerAspectRatio, contentMode: .fit)
                 }
                 .buttonStyle(.cardSurface)
             }

@@ -256,16 +256,13 @@ struct LandingPage: View {
 
 /// A landing's art across its top, in the theme's large corners, read by what it's for.
 private struct LandingArt: View {
-    /// The art's width for each point of its height, as the shop draws its banners.
-    static let aspectRatio: CGFloat = 2
-
     let art: ImageReference
 
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
         LoadedImage(art)
-            .aspectRatio(Self.aspectRatio, contentMode: .fit)
+            .aspectRatio(SampleShop.bannerAspectRatio, contentMode: .fit)
             .clipShape(.rect(cornerRadius: theme.corners.large))
     }
 }
