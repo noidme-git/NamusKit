@@ -31,7 +31,7 @@ extension Avatar {
     ///
     /// It returns a ``DecoratedAvatar``, so a ring and an edit button can be added to the same avatar.
     ///
-    /// - Made of: an ``Avatar``, an ``IndicatorDot`` and a cut-out in the colour of the surface around it.
+    /// - Made of: an ``Avatar``, an ``IndicatorDot`` and a ``CutOut`` in the colour of the surface around it.
     /// - Used by: an app's conversation rows, contact lists, profile cards and chat headers.
     ///
     /// - Parameter presence: Whether the person is around, as the app may show it.
@@ -63,12 +63,6 @@ enum AvatarPresenceLook {
     /// avatar's edge, or less where that would take the dot past the edge: never past it.
     static func guide(dotLength: CGFloat, centreInset: CGFloat) -> CGFloat {
         dotLength / 2 + max(centreInset, dotLength / 2)
-    }
-
-    /// The width of the cut-out that parts the dot from the picture: the theme's emphasized edge, which is at least
-    /// thin.
-    static func cutOutWidth(_ borders: Theme.Borders) -> Theme.BorderWidth {
-        borders.emphasized
     }
 
     /// What VoiceOver hears of `presence` after the avatar's name: "Online" while the dot shows, else nothing.
