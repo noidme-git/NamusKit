@@ -57,7 +57,7 @@ struct ThreadSummaryTests {
         #expect(thread.subject == nil, "a conversation is with someone, and about nothing, unless the app says")
     }
 
-    @Test("A subject keeps its title, photo and price; without them it has none, and it tells summaries apart")
+    @Test("A subject keeps its title, photo and price: one price, a range or a period; without them it has none")
     func subject() throws {
         let photo = ImageReference(id: "bike")
         let rent = Pricing(amount: 15_000, currencyCode: "INR", period: .month)
@@ -65,14 +65,19 @@ struct ThreadSummaryTests {
         #expect(subject.title == Text(verbatim: "Road bike, 21 gears"))
         #expect(subject.image == photo)
         #expect(subject.price == rent)
+        #expect(subject.price?.period == .month && subject.price?.single == nil, "a price per period isn't one price")
         let bare = ThreadSummary.Subject(Text(verbatim: "Road bike"))
         #expect(bare.image == nil && bare.price == nil)
+        let bike = Price(amount: 12_500, currencyCode: "INR")
+        let once = ThreadSummary.Subject(Text(verbatim: "Road bike"), price: Pricing(bike))
+        #expect(once.price?.single == bike, "one price, paid once")
         let range = try #require(Pricing(
             price: Price(amount: 800, currencyCode: "INR"),
             highestPrice: Price(amount: 500, currencyCode: "INR")
         ))
         let ranged = ThreadSummary.Subject(Text(verbatim: "Repair"), price: range)
         #expect(ranged.price?.price == Price(amount: 500, currencyCode: "INR"), "a range keeps its lowest first")
+        #expect(ranged.price?.highestPrice == Price(amount: 800, currencyCode: "INR"))
         let about = ThreadSummary(id: "thread", title: "A", subject: subject)
         #expect(about.subject == subject)
         #expect(about != ThreadSummary(id: "thread", title: "A", subject: bare))

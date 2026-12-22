@@ -143,11 +143,12 @@ extension ThreadRowTests {
     }
 
     @Test(
-        "The subject's title starts after the picture, at the leading edge, in every theme",
+        "The subject's title starts after the picture, at the leading edge, its price after it, in every theme",
         arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func subjectLeading(family: Theme.Family, direction: LayoutDirection) throws {
-        let thread = Self.about(.init(ComponentDirection.probe(ComponentDirection.red), image: Self.bike))
+        let title = ComponentDirection.probe(ComponentDirection.red)
+        let thread = Self.about(.init(title, image: Self.bike, price: Self.bikePrice))
         try ComponentDirection.expect(
             ComponentDirection.red,
             isLeading: true,
