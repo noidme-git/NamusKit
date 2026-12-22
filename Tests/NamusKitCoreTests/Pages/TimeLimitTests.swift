@@ -59,7 +59,8 @@ struct TimeLimitTests {
         "NamusKitUITests": [
             "ActionTileImageTests", "AutoplayDeviceChangeTests", "AutoplayDeviceSettingsTests", "AutoplayTests",
             "AvatarPhotoTests", "AwaitedWorkTests", "BidPanelTests", "BubbleTests", "BundlePickerTests",
-            "CallControlsTests", "CallTemplateTests", "CardStackTests", "CarouselAutoAdvanceTests", "CartRowTests",
+            "CallControlsTests", "CallOrganismTests", "CallTemplateTests", "CardStackTests", "CarouselAutoAdvanceTests",
+            "CartRowTests",
             "ChatComposerTests", "CheckedFieldTests", "ChoiceGroupExpansionTests", "CollectionCardTests",
             "ContentMoleculeTests", "ContrastRequirementTests", "ConversationTemplateTests", "CooldownButtonTests",
             "CopyableTextTests", "CouponFieldTests", "DeleteAccountPageTests", "DeliveryCheckTests",
@@ -75,7 +76,7 @@ struct TimeLimitTests {
             "SendButtonTests", "ShareCodeTemplateTests", "SheetTemplateTests", "ShelfTests", "ShipmentTimelineTests",
             "ShopBannerArtTests", "ShutterButtonGestureTests", "SignInTemplateTests", "SwatchPickerTests",
             "TemplateFrameTests", "TemplatePagerTests", "ThreadRowTests", "ThumbnailStripTests", "ToastTests",
-            "TurntableTests", "ZoomableImageLetterboxTests", "ZoomableImageTests"
+            "TurntableTests", "VoiceClipPlayerTests", "ZoomableImageLetterboxTests", "ZoomableImageTests"
         ],
         "NamusKitWireTests": ["JSONParsingTests"]
     ]
