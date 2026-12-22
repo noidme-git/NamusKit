@@ -91,7 +91,7 @@ public final class AppModel {
     @ObservationIgnored var sceneDelivery: Task<Void, Never>?
     @ObservationIgnored var isStopRequested = false
     /// The stops under way of modules whose start ended, without failing, after the model stopped waiting for it: a new
-    /// start of the module, and shutdown, wait for them.
+    /// start of the module waits for its own, and shutdown for all of them, those that begin while it runs too.
     @ObservationIgnored var lateStops: [ModuleID: Task<Void, Never>] = [:]
 
     /// Creates the model: works out the start-up order, collects the modules' registrations, and reads the routes.

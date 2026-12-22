@@ -270,11 +270,8 @@ extension AppModel {
         phase = .stopping
         // No change is delivered from here on: the one on its way ends, within its time limit, before a module stops.
         await sceneDelivery?.value
-        let lateStarts = lateStops.values
-        lateStops = [:]
-        for lateStop in lateStarts {
-            await lateStop.value
-        }
+        // A late stop under way now ends before anything its module needs stops.
+        await waitForLateStops()
         let stopping = Array(started.reversed())
         log.info("shutdown began: \(stopping.count) modules to stop")
         let began = stopwatch.elapsed
@@ -287,12 +284,22 @@ extension AppModel {
             statuses[id] = .stopped
         }
         started = []
+        // A start that ended late while the modules stopped has its stop under way only now: the app stops after it.
+        await waitForLateStops()
         if pendingRoute != nil {
             pendingRoute = nil
             routeLog.notice("dropped the route waiting for start-up: the app stopped")
         }
         phase = .stopped
         log.info("shutdown ended in \(stopwatch.elapsed - began)")
+    }
+
+    /// Waits for each stop under way after a late start, those that begin while it waits too, until none is left.
+    private func waitForLateStops() async {
+        while let lateStop = lateStops.popFirst() {
+            log.debug("waiting for \(public: lateStop.key) to stop after its late start before the app stops")
+            await lateStop.value.value
+        }
     }
 
     /// Stops one module within its time limit, and logs how it went.

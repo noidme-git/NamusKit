@@ -73,4 +73,27 @@ extension LogCoverageTests {
         expectEntry(.debug, "app.lifecycle", "waiting for stubborn to stop after its late start before starting it")
         expectNothingPersonal()
     }
+
+    @Test("A shutdown writes that it waits for the stop after a late start")
+    func shutdownAfterALateStart() async throws {
+        let gate = Gate()
+        let stopped = Gate()
+        let model = AppModel(
+            modules: [module("stubborn", body: { _ in
+                await gate.waitIgnoringCancellation()
+            }, stopBody: { stopped.open() })],
+            timeouts: ModuleTimeouts(start: .seconds(1)),
+            clock: clock,
+            log: log
+        )
+        let startup = Task { await model.start() }
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(1))
+        await startup.value
+        gate.open()
+        try await stopped.wait()
+        await model.stop()
+        expectEntry(.debug, "app.lifecycle", "waiting for stubborn to stop after its late start before the app stops")
+        expectNothingPersonal()
+    }
 }
