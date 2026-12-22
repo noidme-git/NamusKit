@@ -24,7 +24,9 @@ SWIFT="xcrun swift" Tools/release-gate/run.sh   # with Xcode's toolchain
 ```
 
 It runs its own tests, then fails while any word in any kit's String Catalog (`Sources/<Kit>/Resources/*.xcstrings`)
-is in a state other than "translated", such as "needs_review", or is missing from a language the catalogue ships.
+is missing from a language the package ships, or is in a state other than "translated", such as "needs_review". The
+package ships every language any catalogue has: one kit's words show on the same screens as another's, so a kit in
+fewer languages would read in English among words in the person's language.
 The everyday tests accept words awaiting review, so a kit can grow before a speaker has read its words; a release
 can't, since those words are what VoiceOver says. A native speaker reviews each language and marks each word
 "translated" in Xcode's String Catalog editor.
