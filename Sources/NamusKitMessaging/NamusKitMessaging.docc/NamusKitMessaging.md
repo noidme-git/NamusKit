@@ -25,11 +25,13 @@ A ``Messenger`` sends and receives:
   in hexadecimal. The outbox's updates move each participant's delivery state on.
 - **Coming in.** ``Messenger/receive(_:)`` opens what a transport delivered, which proves who sent it, asks the app's
   sender policy whether to accept, hold as a request, or refuse the sender (``SenderDecision``), decodes it with
-  NamusKitWire, drops copies, and answers with a delivery receipt. A message removed from the device, or older than
-  its retention, stays out when a copy arrives again.
-- **Receipts.** Delivery and read receipts count only from the participants a message went to. Repeated, late and
-  out-of-order receipts and outbox updates are merged, so a delivered or read message never goes back. A
-  ``ReceiptPolicy`` says whether this device sends read receipts.
+  NamusKitWire, drops copies, and answers with a delivery receipt once it's taken in: what waits for a message or a
+  group that hasn't come yet waits unanswered, so its sender sends it again if this device forgets it. A message
+  removed from the device, or older than its retention, stays out when a copy arrives again.
+- **Receipts.** Delivery and read receipts count only from the participants a message went to, and someone taken out
+  of a group stops counting for the messages that haven't reached everyone. Repeated, late and out-of-order receipts
+  and outbox updates are merged, so a delivered or read message never goes back. A ``ReceiptPolicy`` says whether
+  this device sends read receipts; a request sends none until it's accepted.
 
 Give both the app's NamusKitCore `Log` to see what happens: the messenger writes what it sends, receives and decides
 under "messaging", and the store what it reads, keeps and removes under "messaging.store". Conversations, messages
