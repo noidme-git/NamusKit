@@ -63,4 +63,15 @@ struct GlassSurfaceTests {
         #expect(GlassSurface.Rendering.glass(isClear: true, dimming: 0.35).dimming == 0.35)
         #expect(GlassSurface.Rendering.solid.dimming == 0)
     }
+
+    /// Worked out from WCAG's luminance, each target with the palettes' margin: white over white under black at 54%
+    /// reads 4.61:1 and at 53% 4.42:1; at 66% 7.23:1 and at 65% 7.00:1; at 43% 3.15:1 and at 42% 3.03:1.
+    @Test("White needs the brightest picture dimmed 54% to read as text, 66% as enhanced text, 43% as a mark")
+    func dimmingForWhite() {
+        #expect(GlassSurface.dimming(forWhiteReaching: .text) == 0.54)
+        #expect(GlassSurface.dimming(forWhiteReaching: .enhancedText) == 0.66)
+        #expect(GlassSurface.dimming(forWhiteReaching: .nonText) == 0.43)
+        #expect(GlassSurface.brightestPicture(dimmedBy: 0) == .white)
+        #expect(GlassSurface.brightestPicture(dimmedBy: 1) == .black)
+    }
 }
