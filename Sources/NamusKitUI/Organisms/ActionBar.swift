@@ -93,39 +93,43 @@ public struct ActionBar<Summary: View, Primary: View>: View {
     /// The bar.
     public var body: some View {
         let metrics = ActionBarMetrics(theme.components.actionBar, in: theme)
-        let hasSummary = Summary.self != EmptyView.self
         let leadingReasons = ActionBarReason.leading(leading)
         let reasons = ActionBarReason.buttons(secondary: secondary, primary: primary?.action)
-        ActionBarLayout(
-            spacing: metrics.spacing,
-            reasonSpacing: DisabledReasonLook.spacing(in: theme),
-            stacks: theme.stacksContent,
-            leadingCanShowInline: ActionBarLook.showsLeadingInline(leading)
-        ) {
-            if !leading.isEmpty {
-                leadingSlot
-                    .actionBarPart(.leading)
-            }
-            if hasSummary {
-                summaryView
-                    .actionBarPart(.summary)
-            }
-            if let secondary {
-                ActionBarButton(action: secondary, kind: .secondary, isLoading: false, fills: !hasSummary)
-                    .viewAccessibility(DisabledReasonLook.accessibility(secondary.disabledReason))
-                    .actionBarPart(.secondary)
-            }
-            if let primary {
-                primaryView(primary, fills: !hasSummary)
-                    .actionBarPart(.primary)
-            }
-            if !leadingReasons.isEmpty {
-                ActionBarReasonList(leadingReasons)
-                    .actionBarPart(.leadingReasons)
-            }
-            if !reasons.isEmpty {
-                ActionBarReasonList(reasons)
-                    .actionBarPart(.reasons)
+        // The summary told by what it holds, so one the app fills with an `if` that's false leaves the buttons the
+        // bar's width, as none does; with no branch, so the buttons keep their state as it fills and empties.
+        SlotReader(summary) { summaryParts in
+            let hasSummary = !summaryParts.isEmpty
+            ActionBarLayout(
+                spacing: metrics.spacing,
+                reasonSpacing: DisabledReasonLook.spacing(in: theme),
+                stacks: theme.stacksContent,
+                leadingCanShowInline: ActionBarLook.showsLeadingInline(leading)
+            ) {
+                if !leading.isEmpty {
+                    leadingSlot
+                        .actionBarPart(.leading)
+                }
+                if hasSummary {
+                    summaryView
+                        .actionBarPart(.summary)
+                }
+                if let secondary {
+                    ActionBarButton(action: secondary, kind: .secondary, isLoading: false, fills: !hasSummary)
+                        .viewAccessibility(DisabledReasonLook.accessibility(secondary.disabledReason))
+                        .actionBarPart(.secondary)
+                }
+                if let primary {
+                    primaryView(primary, fills: !hasSummary)
+                        .actionBarPart(.primary)
+                }
+                if !leadingReasons.isEmpty {
+                    ActionBarReasonList(leadingReasons)
+                        .actionBarPart(.leadingReasons)
+                }
+                if !reasons.isEmpty {
+                    ActionBarReasonList(reasons)
+                        .actionBarPart(.reasons)
+                }
             }
         }
         .padding(.vertical, metrics.padding.vertical)

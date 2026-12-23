@@ -100,22 +100,26 @@ public struct SafetyMenu<More: View>: View {
     /// The menu's button.
     public var body: some View {
         let events = SafetyMenuEvents(log: log)
-        OverflowMenuButton {
-            more
-            if More.self != EmptyView.self {
-                Divider()
-            }
-            ForEach(SafetyMenuLook.actions(canBlock: block != nil), id: \.self) { action in
-                Button(role: action == .block ? .destructive : nil) {
-                    choose(action, events: events)
-                } label: {
-                    Label {
-                        Text(SafetyMenuLook.title(of: action))
-                    } icon: {
-                        Image(systemName: SafetyMenuLook.systemImage(of: action))
-                    }
+        // The app's actions told by what they hold, so a divider parts them from the kit's only where there are some,
+        // not where the app filled them with an `if` that's false.
+        SlotReader(more) { moreParts in
+            OverflowMenuButton {
+                more
+                if !moreParts.isEmpty {
+                    Divider()
                 }
-                .disabled(!SafetyMenuLook.isEnabled(action, in: state))
+                ForEach(SafetyMenuLook.actions(canBlock: block != nil), id: \.self) { action in
+                    Button(role: action == .block ? .destructive : nil) {
+                        choose(action, events: events)
+                    } label: {
+                        Label {
+                            Text(SafetyMenuLook.title(of: action))
+                        } icon: {
+                            Image(systemName: SafetyMenuLook.systemImage(of: action))
+                        }
+                    }
+                    .disabled(!SafetyMenuLook.isEnabled(action, in: state))
+                }
             }
         }
         .reportSheet(isPresented: $state.isReporting, question: reportQuestion, reasons: reasons) { reasonID, details in

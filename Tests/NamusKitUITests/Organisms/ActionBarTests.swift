@@ -119,6 +119,32 @@ struct ActionBarTests {
         )
     }
 
+    /// The bar told its summary by its type: one filled with an `if` that's false still counted, so its buttons kept
+    /// their own widths beside an empty summary rather than sharing the bar's.
+    @Test("A summary the app fills with nothing, as an `if` that's false, leaves the buttons the bar's width")
+    func unfilledSummary() throws {
+        let showsTotal = false
+        let primary = BarAction(String("Buy now")) {}
+        let secondary = BarAction(String("Add to cart")) {}
+        let unfilled = ActionBar(primary: primary, secondary: secondary) {
+            if showsTotal {
+                Text(verbatim: "₹499")
+            }
+        }
+        let none = ActionBar(primary: primary, secondary: secondary)
+        let filled = ActionBar(primary: primary, secondary: secondary) {
+            Text(verbatim: "₹499")
+        }
+        let unsummarised = try Self.drawn(none)
+        #expect(!unsummarised.matches(try Self.drawn(filled)), "a summary of the app's takes the buttons' room")
+        #expect(try Self.drawn(unfilled).matches(unsummarised))
+    }
+
+    /// `bar` drawn as wide as a phone, in the solid family.
+    private static func drawn(_ bar: some View) throws -> Pixels {
+        try ComponentDirection.draw(bar.frame(width: 390), in: .solid, direction: .leftToRight)
+    }
+
     @Test("An action that can't be taken yet is disabled on its own, while the other stays live")
     func actionDisabled() {
         let waiting = BarAction(String("Place order"), isEnabled: false) {}
