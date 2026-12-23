@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 
 /// The kit's own words, from its String Catalog.
@@ -8,6 +9,16 @@ enum Words {
             "You",
             bundle: #bundle,
             comment: "The author of the person's own last message in a group's inbox row: You: See you at 8."
+        )
+    }
+
+    /// "N others", the last part of the title of a group without a name past its first four members' names: Ana,
+    /// Ben, Cleo, Dev and 2 others. Its catalogue entry varies by plural: "1 other".
+    static func others(_ count: Int) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "\(count) others",
+            bundle: #bundle,
+            comment: "After an unnamed group's first four names, how many more: Ana, Ben, Cleo, Dev and 2 others."
         )
     }
 

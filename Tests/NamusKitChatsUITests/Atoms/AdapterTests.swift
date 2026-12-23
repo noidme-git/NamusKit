@@ -54,6 +54,28 @@ struct AdapterTests {
         #expect(members == ["Ana", "Ben"].formatted(.list(type: .and)))
     }
 
+    @Test func aGroupOfUpToFourIsCalledByEveryMember() {
+        var directory = directory
+        directory.addContact(Cast.cleo, named: "Cleo")
+        directory.addContact(Cast.dev, named: "Dev")
+        let crew = Sample.group("crew")
+        directory.groups[crew.id] = InboxGroup(members: [Cast.ana, Cast.ben, Cast.cleo, Cast.dev])
+        let title = ConversationTitle.title(of: crew, directory: directory, locale: Locale(identifier: "en_US"))
+        #expect(title == "Ana, Ben, Cleo, and Dev")
+    }
+
+    @Test func pastFourNamesAGroupsTitleEndsWithHowManyOthers() {
+        var directory = directory
+        directory.addContact(Cast.cleo, named: "Cleo")
+        directory.addContact(Cast.dev, named: "Dev")
+        let crew = Sample.group("crew")
+        let everyone = [Cast.ana, Cast.ben, Cast.cleo, Cast.dev, Cast.eve, Cast.fay]
+        directory.groups[crew.id] = InboxGroup(members: everyone)
+        let title = ConversationTitle.title(of: crew, directory: directory, locale: Locale(identifier: "en_US"))
+        #expect(title == "Ana, Ben, Cleo, Dev, and 2 others")
+        #expect(!title.contains(TestDirectory.strangerName(Cast.eve)))
+    }
+
     @Test func aGroupNobodyNamedOrDescribedIsUntitled() {
         #expect(ConversationTitle.title(of: Sample.group("lost"), directory: directory) == "")
     }

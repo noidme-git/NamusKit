@@ -3,16 +3,21 @@ import NamusKitChatUI
 
 /// The name a row shows for a conversation.
 enum ConversationTitle {
-    /// The most members a group without a name is called by.
+    /// The most members a group without a name is called by; past them, its title says how many others it has.
     static let maximumNamedMembers = 4
 
-    /// The conversation's name.
+    /// The conversation's name, in `locale`.
     ///
     /// - A conversation with one person, whatever it's about: its own title, else the name the directory vouches for
     ///   the person; never a name they gave themselves.
-    /// - A group's: the group's name from the directory, else the conversation's own title, else its members' names,
-    ///   the first few of them.
-    static func title(of conversation: ConversationRecord, directory: any InboxDirectory) -> String {
+    /// - A group's: the group's name from the directory, else the conversation's own title, else its members' names:
+    ///   every one of up to four, and past four the first four and how many others, "Ana, Ben, Cleo, Dev and 2
+    ///   others", in the locale's way of listing.
+    static func title(
+        of conversation: ConversationRecord,
+        directory: any InboxDirectory,
+        locale: Locale = .autoupdatingCurrent
+    ) -> String {
         switch conversation.kind {
         case .direct:
             if let title = nonBlank(conversation.title) {
@@ -24,10 +29,15 @@ enum ConversationTitle {
             if let name = nonBlank(group?.name) ?? nonBlank(conversation.title) {
                 return name
             }
-            let names = (group?.members ?? [])
-                .prefix(maximumNamedMembers)
-                .map { directory.person($0).name }
-            return names.formatted(.list(type: .and))
+            let members = group?.members ?? []
+            var names = members.prefix(maximumNamedMembers).map { directory.person($0).name }
+            let othersCount = members.count - names.count
+            if othersCount > 0 {
+                var others = Words.others(othersCount)
+                others.locale = locale
+                names.append(String(localized: others))
+            }
+            return names.formatted(.list(type: .and).locale(locale))
         }
     }
 
