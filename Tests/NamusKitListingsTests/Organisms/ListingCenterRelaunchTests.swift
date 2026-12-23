@@ -103,6 +103,38 @@ struct ListingCenterRelaunchTests {
         ])
     }
 
+    @Test("A change the backend took but the app closed before applying is sent again by the next launch, applied once")
+    func acceptedButNotAppliedSentAgain() async throws {
+        let fixture = CenterFixture()
+        var first: ListingCenter? = fixture.relaunched()
+        try await first?.start()
+        await first?.refresh()
+        var draft = try #require(await first?.makeDraft(in: Samples.bicycles))
+        draft.content = CenterFixture.content
+        try await first?.saveDraft(draft)
+        await fixture.service.hold(.create)
+        let write = try #require(try await first?.submit(draft.id))
+        #expect(await eventually { await fixture.service.requests.contains { $0.kind == .create } })
+        await first?.stop()
+        weak var closed = first
+        first = nil
+        #expect(await eventually { closed == nil })
+        let saves = fixture.store.callCount(of: .save)
+        await fixture.service.release(.create)
+        // The outbox keeps the change as the backend took it; nothing applies the answer.
+        #expect(await eventually { fixture.store.callCount(of: .save) > saves })
+
+        let relaunched = fixture.relaunched()
+        try await relaunched.start()
+        #expect(await relaunched.outcome(of: write) == .applied)
+        #expect(await fixture.service.requests.filter { $0.kind == .create } == [
+            .create(in: Samples.bicycles, key: write), .create(in: Samples.bicycles, key: write)
+        ])
+        #expect(await fixture.service.listings.count == 1)
+        #expect(await relaunched.snapshot.ownListings.count == 1)
+        #expect(await relaunched.snapshot.drafts.isEmpty)
+    }
+
     @Test("A relaunch uploads only the photos left, and the submit that waits for them goes once they're uploaded")
     func uploadsResumed() async throws {
         let fixture = CenterFixture()
