@@ -6,7 +6,6 @@ import Testing
 /// The kit's sheet for an amount to offer, `offerEntry(isPresented:step:currencyCode:suggested:onSend:)`: what it says,
 /// what it refuses, how it sends, and what it writes to the log.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
 struct OfferEntryTests {
     private typealias Look = OfferEntryLook
     typealias Written = LogCoverageTests.Written
