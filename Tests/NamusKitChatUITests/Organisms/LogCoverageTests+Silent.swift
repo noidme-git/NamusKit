@@ -72,7 +72,10 @@ enum LogCoverage {
         "ConversationError": "An error: the model logs each refusal as a warning, naming the action, as it reports it.",
         "MessageAction": "A value: the model logs an action it carries out, or turns down.",
         "RunPolicy": "Pure value code that decides runs while the timeline is laid out; nothing to recover from.",
-        "MessageActionPolicy": "Pure value code: the model logs what it allows, and every action it turns down."
+        "MessageActionPolicy": "Pure value code: the model logs what it allows, and every action it turns down.",
+        "OfferProgress": """
+            Pure value code that folds offer steps: the model logs each step it ignores, by its kind and why alone.
+            """
     ]
 
     /// The members of types that log which write nothing, and why.
