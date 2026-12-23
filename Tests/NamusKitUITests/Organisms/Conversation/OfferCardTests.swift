@@ -223,4 +223,26 @@ struct OfferCardTests {
         }
         #expect(steps == [.counter])
     }
+
+    // MARK: Tokens
+
+    @Test("The space between its parts comes from the offer card tokens, over the theme's extra-small space")
+    func tokens() {
+        let theme = ResolvedTheme(theme: .solid, settings: .standard)
+        #expect(OfferCardSpacing(OfferCardTokens(), in: theme).spacing == theme.spacing.xSmall)
+        let custom = OfferCardSpacing(OfferCardTokens(spacing: 6), in: theme)
+        #expect(custom.spacing == TokenSafety.length((6 * theme.density.scale).rounded()))
+        #expect(OfferCardTokens(spacing: 4).overridden(by: OfferCardTokens()).spacing == 4)
+        #expect(OfferCardTokens(spacing: 4).overridden(by: OfferCardTokens(spacing: 8)).spacing == 8)
+    }
+
+    @Test("A part of the app gives its offer cards their own space, over the theme's components")
+    func tokensFromTheEnvironment() {
+        var environment = EnvironmentValues()
+        environment.theme = Theme(components: Theme.Components(offerCard: OfferCardTokens(spacing: 2)))
+        #expect(environment.resolvedTheme.components.offerCard == OfferCardTokens(spacing: 2))
+        environment.componentOverrides = Theme.Components(offerCard: OfferCardTokens(spacing: 10))
+        #expect(environment.resolvedTheme.components.offerCard == OfferCardTokens(spacing: 10))
+        #expect(environment.componentOverrides.overriddenNames == ["offerCard"])
+    }
 }

@@ -209,3 +209,15 @@ struct OfferCardEvents {
         log.debug("shown state=\(name: state) isFromYou=\(isFromYou)")
     }
 }
+
+/// The space between an offer card's parts where it's drawn: the offer card tokens over the theme's, at the density
+/// there.
+struct OfferCardSpacing: Hashable {
+    /// The space between the caption, the amount, the state line and the answers.
+    let spacing: CGFloat
+
+    /// The spacing of a card with `tokens` in `theme`.
+    init(_ tokens: OfferCardTokens, in theme: ResolvedTheme) {
+        spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.xSmall)
+    }
+}

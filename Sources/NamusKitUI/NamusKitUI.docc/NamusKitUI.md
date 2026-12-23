@@ -306,6 +306,7 @@ it's made of and what uses it.
 - ``FileCardTokens``
 - ``MediaMosaicTokens``
 - ``PollCardTokens``
+- ``OfferCardTokens``
 - ``LocationCardTokens``
 - ``AnswerCardTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``

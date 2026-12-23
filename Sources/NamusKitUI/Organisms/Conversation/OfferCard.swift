@@ -34,6 +34,7 @@ import SwiftUI
 ///
 /// It writes to the log under "ui.offer-card": at info each answer chosen, by its step; at debug the state it shows,
 /// with whose step it is, as it appears and as that changes. Never the amount, the subject or the offer's identifier.
+/// The space between its parts comes from ``OfferCardTokens``.
 ///
 /// Don't use it to work out the offer: pass the state, the side and the answers the app's rules give.
 ///
@@ -59,10 +60,11 @@ public struct OfferCard: View {
 
     /// The card.
     public var body: some View {
+        let spacing = OfferCardSpacing(theme.components.offerCard, in: theme).spacing
         let events = OfferCardEvents(log: log)
         let answers = OfferCardLook.answers(for: offer)
-        VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
-            VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
+        VStack(alignment: .leading, spacing: spacing) {
+            VStack(alignment: .leading, spacing: spacing) {
                 OfferCardLook.caption(of: offer)
                     .textRole(.caption)
                     .fixedSize(horizontal: false, vertical: true)
