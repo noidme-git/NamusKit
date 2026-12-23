@@ -1,70 +1,71 @@
-import NamusKitMessaging
-
-/// What a conversation screen reads and does: its history, a stream of its changes, and the actions people take on
-/// its messages, in NamusKitMessaging's own terms.
+/// What a conversation screen reads and does, in the app's own identifiers: a conversation's history, a stream of its
+/// changes, and the actions people take on its messages.
 ///
-/// ``MessengerConversationService`` is the one an app uses, over NamusKitMessaging's `Messenger` and `MessageStore`;
-/// its requirements are theirs, with the same names and meanings. Implement it yourself to show a conversation kept
-/// somewhere else, such as a seller chat on a server, or to script one for tests and previews.
+/// Implement it over wherever the app keeps its conversations: a messaging kit on the device, a server of its own, or a
+/// script for tests and previews. Each message is a ``MessageRecord`` named by its ``MessageRecord/Key``, and every
+/// action on one takes its key, so a message another author sent with the same identifier is never acted on in its
+/// place.
 ///
 /// A ``ConversationModel`` shows what ``updates(in:)`` reports, not what its actions return, so the stream must report
-/// every change to the conversation in the order it happened, those its own actions make included, as
-/// `MessageStore.updates(in:)` does.
+/// every change to the conversation in the order it happened, those its own actions make included. What a call throws
+/// reaches the screen as it is, in ``ConversationFailure/error``.
 public protocol ConversationService: Sendable {
     /// The conversation with `id`, or nil when there's none.
-    func loadConversation(_ id: Conversation.ID) async throws -> Conversation?
+    func loadConversation(_ id: ConversationRecord.ID) async throws -> ConversationRecord?
 
-    /// A page of a conversation's history, oldest first: the latest messages, or those just before `message`.
+    /// A page of a conversation's history, in history order: its latest messages, or those just before `message`.
     ///
-    /// - Throws: `MessagingError.messageNotFound` when `message` isn't in the conversation.
-    func loadMessages(in conversationID: Conversation.ID, before message: Message.ID?, limit: Int) async throws
-        -> [Message]
+    /// - Throws: An error of the service's own when `message` isn't in the conversation.
+    func loadMessages(in conversationID: ConversationRecord.ID, before message: MessageRecord.Key?, limit: Int)
+        async throws -> [MessageRecord]
 
-    /// The messages with these identifiers, in any conversation, in history order: for the messages replies quote.
-    func loadMessages(_ ids: [Message.ID]) async throws -> [Message]
+    /// The messages of a conversation with these identifiers, whoever wrote them, in history order: for the messages
+    /// replies quote, which name them by identifier alone.
+    func loadMessages(_ ids: [MessageRecord.ID], in conversationID: ConversationRecord.ID) async throws
+        -> [MessageRecord]
 
     /// How many messages from others in the conversation haven't been read, not counting deleted ones.
-    func unreadCount(in conversationID: Conversation.ID) async throws -> Int
+    func unreadCount(in conversationID: ConversationRecord.ID) async throws -> Int
 
-    /// A stream of the changes to one conversation from now on, in the order they happen: its messages saved and
-    /// removed, the conversation saved and removed, and everything removed.
-    func updates(in conversationID: Conversation.ID) async -> AsyncStream<MessageStore.Change>
+    /// A stream of the changes to one conversation from now on, in the order they happen.
+    func updates(in conversationID: ConversationRecord.ID) async -> AsyncStream<ConversationRecord.Change>
 
-    /// Sends a message to everyone in a conversation, replying to `inReplyTo` if it isn't nil.
+    /// Sends a message to everyone in a conversation, replying to the message with identifier `inReplyTo` if it isn't
+    /// nil.
     ///
-    /// - Returns: The message as stored.
+    /// - Returns: The message as kept.
     @discardableResult
-    func send(_ body: Message.Body, in conversationID: Conversation.ID, inReplyTo: Message.ID?) async throws
-        -> Message
+    func send(_ body: MessageRecord.Body, in conversationID: ConversationRecord.ID, inReplyTo: MessageRecord.ID?)
+        async throws -> MessageRecord
 
-    /// Sends a message again to the participants it failed to reach.
-    func resend(_ id: Message.ID) async throws
+    /// Sends a message again to those it failed to reach.
+    func resend(_ message: MessageRecord.Key) async throws
 
     /// Changes the words of a message the person sent, for everyone.
     ///
-    /// - Returns: The message as stored.
+    /// - Returns: The message as kept.
     @discardableResult
-    func edit(_ id: Message.ID, text: String) async throws -> Message
+    func edit(_ message: MessageRecord.Key, text: String) async throws -> MessageRecord
 
     /// Deletes a message the person sent, for everyone.
     ///
-    /// - Returns: The message as stored.
+    /// - Returns: The message as kept.
     @discardableResult
-    func delete(_ id: Message.ID) async throws -> Message
+    func delete(_ message: MessageRecord.Key) async throws -> MessageRecord
 
     /// Removes a message from this device alone.
-    func removeMessage(_ id: Message.ID) async throws
+    func removeMessage(_ message: MessageRecord.Key) async throws
 
     /// Sets the person's reaction to a message, or takes it back for nil.
     ///
-    /// - Returns: The message as stored.
+    /// - Returns: The message as kept.
     @discardableResult
-    func react(to id: Message.ID, with emoji: String?) async throws -> Message
+    func react(to message: MessageRecord.Key, with emoji: String?) async throws -> MessageRecord
 
-    /// Marks the messages from others read, up to and including `message`, and sends read receipts as the app's
-    /// policy allows.
+    /// Marks the messages from others in the message's conversation read, up to and including it, and sends read
+    /// receipts as the app's policy allows.
     ///
     /// - Returns: The messages this marked read.
     @discardableResult
-    func markRead(in conversationID: Conversation.ID, through message: Message.ID) async throws -> [Message]
+    func markRead(through message: MessageRecord.Key) async throws -> [MessageRecord]
 }

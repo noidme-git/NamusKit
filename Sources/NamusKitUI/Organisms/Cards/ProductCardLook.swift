@@ -56,8 +56,9 @@ enum ProductCardLook {
         let more: Int
     }
 
-    /// What the card offers, in order: saving or unsaving where the app gives `isSaved`, adding where it `canAdd`, the
-    /// cart's steps while the `cart` holds some, and why it shows where it `explains`.
+    /// What the card offers in its menu, in order: saving or unsaving where the app gives `isSaved`, adding where it
+    /// `canAdd`, the cart's steps while the `cart` holds some, and why it shows where it `explains`. VoiceOver's
+    /// actions are the same but adding, which the plus offers as a button of its own.
     static func offers(isSaved: Bool?, canAdd: Bool, explains: Bool, cart: CartQuantity? = nil) -> [Action] {
         var offers: [Action] = []
         if let isSaved {
@@ -87,8 +88,9 @@ enum ProductCardLook {
 
     /// What VoiceOver hears of the card besides its words, which its button reads, its photo's among them: "Saved" as
     /// its value while the product `isSaved`, then "In cart" and how many while the cart holds some, `quantity`; the
-    /// `offers` as actions by name, then "Try Again" once the photo, as `photo` reads it, failed to load, then the
-    /// app's `menuItems` by their titles.
+    /// `offers` as actions by name, but adding, which the plus does as a button of its own, read by its name, so it's
+    /// offered once; then "Try Again" once the photo, as `photo` reads it, failed to load, then the app's `menuItems`
+    /// by their titles.
     static func accessibility(
         offers: [Action],
         isSaved: Bool?,
@@ -98,7 +100,8 @@ enum ProductCardLook {
     ) -> ViewAccessibility {
         ViewAccessibility(
             value: value(isSaved: isSaved, quantity: quantity),
-            actions: offers.map { ViewAccessibility.NamedAction(.kit(name(of: $0)), runs: Choice.own($0)) }
+            actions: offers.filter { $0 != .add }
+                .map { ViewAccessibility.NamedAction(.kit(name(of: $0)), runs: Choice.own($0)) }
                 + (photo?.actions(retry: Choice.own(.retry)) ?? [])
                 + menuItems.map { ViewAccessibility.NamedAction(.given($0.title), runs: Choice.menuItem($0.id)) }
         )

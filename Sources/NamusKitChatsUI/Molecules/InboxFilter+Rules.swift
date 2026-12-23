@@ -1,4 +1,4 @@
-import NamusKitMessaging
+import NamusKitChatUI
 
 extension InboxFilter {
     /// Whether the filter shows `row`.
@@ -6,13 +6,13 @@ extension InboxFilter {
     /// - Parameters:
     ///   - row: A row of the inbox.
     ///   - folder: The conversations in the folder a ``folder(_:)`` filter shows; ignored by the other filters.
-    func includes(_ row: InboxRow, folder: Set<Conversation.ID> = []) -> Bool {
+    func includes(_ row: InboxRow, folder: Set<ConversationRecord.ID> = []) -> Bool {
         switch self {
         case .archived:
             return row.isArchived && !row.isRequest
         case .requests:
             return row.isRequest
-        case .all, .unread, .groups, .contacts, .folder:
+        case .all, .unread, .groups, .contacts, .folder, .custom:
             guard !row.isArchived, !row.isRequest else { return false }
         }
         switch self {
@@ -20,6 +20,7 @@ extension InboxFilter {
         case .groups: return row.isGroup
         case .contacts: return row.isContact
         case .folder: return folder.contains(row.id)
+        case .custom(_, _, let matches): return matches(row)
         case .all, .archived, .requests: return true
         }
     }

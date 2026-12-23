@@ -51,14 +51,14 @@ import SwiftUI
 /// How it lays out comes from `productCardStyle(_:)`: a tile with its photo across the top in a grid, with one note, a
 /// row with a square photo at the leading edge in a list, with up to three, or a small tile with only the name and the
 /// price in a row. VoiceOver reads the card as one button, its words in the order shown, then "Saved" while it is and
-/// "In cart" and how many while the cart holds some, with its actions by name: "Save" or "Unsave", "Add to cart", or
-/// the stepper's "Increase quantity", "Decrease quantity" and "Remove", each announcing what the cart holds after it,
-/// "In cart, 3" or "Removed from cart", "Why am I seeing this ad?", "Try Again" once its photo failed to load, as
-/// every control a photo is drawn in offers, then the app's items by their titles. The app's accessory is an element
-/// of its own, read after the card. The words wrap at every text size, a list card stacks its photo over its words at
-/// accessibility sizes, and every part starts at the leading edge, so it mirrors in right-to-left languages. It looks
-/// the way ``ProductCardTokens`` and the theme say: its spacing and padding, its photo's shape, how many colours show
-/// and the heart's tone.
+/// "In cart" and how many while the cart holds some, with its actions by name: "Save" or "Unsave", or the stepper's
+/// "Increase quantity", "Decrease quantity" and "Remove", each announcing what the cart holds after it, "In cart, 3" or
+/// "Removed from cart", "Why am I seeing this ad?", "Try Again" once its photo failed to load, as every control a photo
+/// is drawn in offers, then the app's items by their titles. The plus, named "Add to cart", and the app's accessory
+/// are elements of their own, read after the card; the plus reads "In progress" while the cart updates. The
+/// words wrap at every text size, a list card stacks its photo over its words at accessibility sizes, and every part
+/// starts at the leading edge, so it mirrors in right-to-left languages. It looks the way ``ProductCardTokens`` and the
+/// theme say: its spacing and padding, its photo's shape, how many colours show and the heart's tone.
 ///
 /// It writes to the log under "ui.product-card": at debug, that it appeared, with the product's identifier redacted;
 /// at info, a person opening it, with its identifier redacted, saving or unsaving it, adding it, changing how many the

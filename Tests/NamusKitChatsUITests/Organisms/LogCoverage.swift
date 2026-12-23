@@ -44,7 +44,7 @@ extension LogCoverageTests {
     @Test("Every public type either logs or is listed with the reason it doesn't")
     func everyPublicTypeIsAccountedFor() throws {
         let declared = try PublicTypes.declared(inKit: "NamusKitChatsUI")
-        let logging: Set = ["InboxModel", "MessageIndexer"]
+        let logging: Set = ["InboxModel"]
         #expect(declared == logging.union(LogCoverage.silentTypes.keys))
     }
 }
@@ -55,15 +55,12 @@ enum LogCoverage {
     /// The source files, relative to the kit's sources, of the types that log, and the categories each writes under.
     static let categories: [String: [String]] = [
         "Organisms/InboxModel.swift": ["chats-ui", "chats-ui.search"],
-        "Organisms/PreferenceStore.swift": ["chats-ui.preferences"],
-        "Organisms/MessageIndexer.swift": ["chats-ui.indexer"]
+        "Organisms/PreferenceStore.swift": ["chats-ui.preferences"]
     ]
 
     /// The organisms, by their files, that don't log, and why.
     static let silentOrganisms: [String: String] = [
-        "Organisms/MessagingInboxService.swift": "Passes each call to Messaging, whose store and messenger log it.",
-        "Organisms/IndexMessageSearch.swift": "Passes each search to NamusKitSearch's index, which logs it.",
-        "Organisms/MessageStore+MessageHistory.swift": "The store's own reads, which its log writes."
+        "Organisms/IndexMessageSearch.swift": "Passes each search to NamusKitSearch's index, which logs it."
     ]
 
     /// The public types that don't log, and why.
@@ -76,6 +73,14 @@ enum LogCoverage {
         "MessagePreview": "Pure value code from a message, whose words are personal: never logged.",
         "InboxSearchResults": "A value: the model logs how many conversations and messages a search found.",
         "ConversationMatch": "A value of what a search found, whose name is personal.",
-        "MessageMatch": "A value of what a search found, whose words are personal."
+        "MessageMatch": "A value of what a search found, whose words are personal.",
+        "InboxService": "The app's seam: the app's service logs its own work; the model logs each call's failure.",
+        "InboxDirectory": "The app's seam, read as the rows are made, whose names are personal: never logged.",
+        "InboxPerson": "A value of how a person shows, whose name is personal: never logged.",
+        "InboxGroup": "A value of how a group shows, whose name and members are personal: never logged.",
+        "MessageSearch": "The app's seam: the app's search logs its own work; the model logs a failed search.",
+        "MessageSearchResult": "A value of what a search found, whose words are personal.",
+        "MessageDocument": "Pure value code from a message, whose words are personal: never logged.",
+        "IndexMessageSearch": "Passes each search to NamusKitSearch's index, which logs it."
     ]
 }

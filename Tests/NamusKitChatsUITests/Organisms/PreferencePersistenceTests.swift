@@ -1,8 +1,7 @@
 import Foundation
+import NamusKitChatUI
 import NamusKitCore
-import NamusKitIdentity
-import NamusKitMessaging
-import NamusKitTesting
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitChatsUI
 
@@ -10,11 +9,7 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct PreferencePersistenceTests {
-    let world: World
-
-    init() throws {
-        world = try World()
-    }
+    let world = World()
 
     /// The preferences the file holds now.
     func saved(in files: any FileStore, at path: String = "inbox") throws -> InboxPreferences? {
@@ -22,9 +17,9 @@ struct PreferencePersistenceTests {
     }
 
     @Test func aFileThatCantBeReadIsNeverWrittenOverAndItsPinsComeBackWithTheChangesMadeMeanwhile() async throws {
-        let ana = try await world.direct(with: Cast.ana)
-        let ben = try await world.direct(with: Cast.ben)
-        let cleo = try await world.direct(with: Cast.cleo)
+        let ana = world.direct(with: Cast.ana)
+        let ben = world.direct(with: Cast.ben)
+        let cleo = world.direct(with: Cast.cleo)
         var before = InboxPreferences()
         before.pin(ana.id)
         before.pin(ben.id)
@@ -49,10 +44,10 @@ struct PreferencePersistenceTests {
     }
 
     @Test func pinsMadeWhileTheFileCantBeReadJoinThoseItHoldsUpToTheLimitTheLatestFirst() async throws {
-        let ana = try await world.direct(with: Cast.ana)
-        let ben = try await world.direct(with: Cast.ben)
-        let cleo = try await world.direct(with: Cast.cleo)
-        let dev = try await world.direct(with: Cast.dev)
+        let ana = world.direct(with: Cast.ana)
+        let ben = world.direct(with: Cast.ben)
+        let cleo = world.direct(with: Cast.cleo)
+        let dev = world.direct(with: Cast.dev)
         var before = InboxPreferences()
         before.pin(ana.id)
         before.pin(ben.id)
@@ -73,7 +68,7 @@ struct PreferencePersistenceTests {
     }
 
     @Test func anActionAfterTheFileCanBeReadSavesEvenWhileAnEarlierReadIsUnderWay() async throws {
-        let ana = try await world.direct(with: Cast.ana)
+        let ana = world.direct(with: Cast.ana)
         let files = FaultInjectingFileStore()
         files.fail([.load], with: CoreError.deviceLocked)
         let inbox = world.inbox(files: files)
@@ -88,7 +83,7 @@ struct PreferencePersistenceTests {
     }
 
     @Test func aFileANewerVersionWroteIsLeftAsItIs() async throws {
-        let ana = try await world.direct(with: Cast.ana)
+        let ana = world.direct(with: Cast.ana)
         let newer = Data([99]) + Data(#"{"future":true}"#.utf8)
         let files = InMemoryFileStore()
         try files.save(newer, to: "inbox")
@@ -100,7 +95,7 @@ struct PreferencePersistenceTests {
     }
 
     @Test func aFileThatHoldsSomethingElseIsReplaced() async throws {
-        let ana = try await world.direct(with: Cast.ana)
+        let ana = world.direct(with: Cast.ana)
         let files = InMemoryFileStore()
         try files.save(Data([1]) + Data("garbage".utf8), to: "inbox")
         let inbox = world.inbox(files: files)
@@ -110,7 +105,7 @@ struct PreferencePersistenceTests {
     }
 
     @Test func aSaveThatFailsIsMadeAgainWithTheNextChange() async throws {
-        let ana = try await world.direct(with: Cast.ana)
+        let ana = world.direct(with: Cast.ana)
         let files = FaultInjectingFileStore()
         let inbox = world.inbox(files: files)
         await inbox.start()
@@ -160,7 +155,7 @@ struct PreferencePersistenceTests {
     }
 
     @Test func aDataWipeForgetsThePreferencesHereAndInTheFile() async throws {
-        let ana = try await world.direct(with: Cast.ana)
+        let ana = world.direct(with: Cast.ana)
         let inbox = world.inbox()
         await inbox.start()
         try await inbox.pin(ana.id)

@@ -14,7 +14,8 @@ import SwiftUI
 public struct ThreadRowTokens: Sendable, Hashable {
     /// The space between the picture and the words, and between the parts of each line. Nil: the theme's medium space.
     public var spacing: CGFloat?
-    /// The picture's size. Nil: ``Avatar/Size/large``.
+    /// The picture's size: the avatar's, or the square a subject's photo and the avatar share. Nil:
+    /// ``Avatar/Size/large``.
     public var avatarSize: Avatar.Size?
 
     /// Creates conversation row tokens; each value left out keeps the theme's.

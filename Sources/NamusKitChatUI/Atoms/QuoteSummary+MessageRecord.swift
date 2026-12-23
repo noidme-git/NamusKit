@@ -1,5 +1,4 @@
 import Foundation
-import NamusKitMessaging
 import NamusKitUI
 import SwiftUI
 
@@ -13,14 +12,14 @@ extension QuoteSummary {
     /// thumbnail's, for the app's image loader.
     ///
     /// ```swift
-    /// let quote = QuoteSummary(original, author: people.author(original.author))
+    /// let quote = QuoteSummary(original, author: people.author(original.key.author))
     /// ```
     ///
     /// - Parameters:
     ///   - message: The message quoted.
     ///   - author: Who wrote it, as the app shows them.
     ///   - media: Where the app keeps the descriptions of attachments' media, or nil.
-    public init(_ message: Message, author: AuthorSummary, media: (any MediaDirectory)? = nil) {
+    public init(_ message: MessageRecord, author: AuthorSummary, media: (any MediaDirectory)? = nil) {
         let kind = ContentKind(message, media: media)
         var thumbnail: ImageReference?
         if !message.isDeleted, let first = message.body.attachments.first {
