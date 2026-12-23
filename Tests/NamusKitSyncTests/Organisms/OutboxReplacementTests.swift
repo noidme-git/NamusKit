@@ -172,4 +172,50 @@ struct OutboxReplacementTests {
 
         #expect(server.sentIDs == expectedOrder)
     }
+
+    // MARK: Relaunches
+
+    /// A store holding `v1`, saved by an outbox that couldn't send it.
+    private func storeWithAQueuedVersion() async throws -> InMemoryFileStore {
+        let store = InMemoryFileStore()
+        let server = FakeTransport()
+        server.setReachable(false)
+        let earlier = makeOutbox([server], store: store)
+        try await earlier.start()
+        await earlier.add(version("v1"))
+        await earlier.settle()
+        await earlier.stop()
+        return store
+    }
+
+    @Test func aRelaunchedOutboxReplacesASavedItemByItsKey() async throws {
+        let store = try await storeWithAQueuedVersion()
+        let server = FakeTransport()
+        server.setReachable(false)
+        let outbox = makeOutbox([server], store: store)
+        try await outbox.start()
+
+        await outbox.add(version("v2"))
+        await outbox.settle()
+        server.setReachable(true)
+        await outbox.retry()
+        await outbox.settle()
+
+        #expect(server.sentIDs == ["v2"])
+        #expect(try savedNames(in: store) == [EntryFiles.name(for: Key(destination: "ana", id: "v2"))])
+    }
+
+    @Test func anItemAddedBeforeTheSavedOnesLoadReplacesThemOnceTheyDo() async throws {
+        let store = try await storeWithAQueuedVersion()
+        let server = FakeTransport()
+        let outbox = makeOutbox([server], store: store)
+
+        await outbox.add(version("v2"))
+        try await outbox.start()
+        await outbox.settle()
+
+        #expect(server.sentIDs == ["v2"])
+        #expect(await outbox.state(of: "v1", to: "ana") == nil)
+        #expect(try savedNames(in: store) == [EntryFiles.name(for: Key(destination: "ana", id: "v2"))])
+    }
 }

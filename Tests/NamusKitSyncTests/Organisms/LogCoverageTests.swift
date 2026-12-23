@@ -229,7 +229,7 @@ struct LogCoverageTests {
     @Test func savedItemsTheOutboxCantTakeInAreLogged() async throws {
         let store = InMemoryFileStore()
         try store.save(Data([0x01, 0x05]), to: "\(outboxDirectory)/damaged")
-        try store.save(Data([0x02, 0xAA, 0xBB]), to: "\(outboxDirectory)/newer")
+        try store.save(Data([0x03, 0xAA, 0xBB]), to: "\(outboxDirectory)/newer")
         let earlier = makeOutbox([FakeTransport()], store: store)
         await earlier.add(Self.message)
         await earlier.add(item("other-alice", to: "alice"))
@@ -239,7 +239,7 @@ struct LogCoverageTests {
 
         expectEntry(.debug, "\(id) for \(alice) goes on from where an earlier run left it, queued")
         expectEntry(.warning, "Removed a saved item that can't be read:")
-        expectEntry(.notice, "Kept a saved item of version 2, newer than this outbox reads")
+        expectEntry(.notice, "Kept a saved item of version 3, newer than this outbox reads")
         expectEntry(.info, "Loaded 1 saved items")
         expectNothingPersonal()
     }
