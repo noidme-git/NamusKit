@@ -1,6 +1,7 @@
 package push
 
 import (
+	"slices"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/config"
@@ -87,4 +88,69 @@ func (s *Scope) UnmarshalText(text []byte) error {
 		return nil
 	}
 	return BadScope
+}
+
+// check checks the limits, at their JSON path: each bucket's name, scope and numbers; each class's name and the
+// buckets it takes from; and that every bucket is taken from.
+func (l ClassLimits) check(c *checker, at string) {
+	var buckets []string
+	for index, bucket := range l.Buckets {
+		path := at + ".buckets" + item(index)
+		c.name(path+".name", bucket.Name)
+		if c.unique(path+".name", bucket.Name, buckets) {
+			buckets = append(buckets, bucket.Name)
+		}
+		if bucket.Scope == "" {
+			c.refuse(path+".scope", Missing)
+		}
+		if bucket.Burst < 1 {
+			c.refuse(path+".burst", BadCount)
+		}
+		if bucket.Refill < 1 {
+			c.refuse(path+".refill", BadCount)
+		}
+		if time.Duration(bucket.Per) <= 0 {
+			c.refuse(path+".per", BadSpan)
+		}
+	}
+	var classes []string
+	for index, limit := range l.Classes {
+		path := at + ".classes" + item(index)
+		c.name(path+".class", limit.Class)
+		if c.unique(path+".class", limit.Class, classes) {
+			classes = append(classes, limit.Class)
+		}
+		if len(limit.Buckets) == 0 {
+			c.refuse(path+".buckets", Missing)
+		}
+		for step, name := range limit.Buckets {
+			switch {
+			case !slices.Contains(buckets, name):
+				c.refuse(path+".buckets"+item(step), UnknownBucket)
+			case slices.Contains(limit.Buckets[:step], name):
+				c.refuse(path+".buckets"+item(step), Repeated)
+			}
+		}
+	}
+	for index, bucket := range l.Buckets {
+		if bucket.Name != "" && !slices.ContainsFunc(l.Classes, func(limit ClassLimit) bool {
+			return slices.Contains(limit.Buckets, bucket.Name)
+		}) {
+			c.refuse(at+".buckets"+item(index), UnusedBucket)
+		}
+	}
+}
+
+// checkClasses refuses, with UnknownClass, a class the limits give that none of the templates has.
+func (l ClassLimits) checkClasses(c *checker, at string, templates []Template) {
+	for index, limit := range l.Classes {
+		if limit.Class != "" && !slices.ContainsFunc(templates, func(t Template) bool { return t.Class == limit.Class }) {
+			c.refuse(at+".classes"+item(index)+".class", UnknownClass)
+		}
+	}
+}
+
+// classLimit is the index of a class's ClassLimit, or -1 when the limits don't give it.
+func (l ClassLimits) classLimit(class string) int {
+	return slices.IndexFunc(l.Classes, func(limit ClassLimit) bool { return limit.Class == class })
 }
