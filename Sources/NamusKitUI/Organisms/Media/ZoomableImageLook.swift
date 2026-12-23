@@ -176,6 +176,11 @@ enum ZoomableImageLook {
         case retry
     }
 
+    /// How much of the picture must show in the scroll view it's in to count as in view: a hundredth, so it goes back
+    /// to fitting only once it has all but gone, a sliver at the edge as a page slides away, never while a person can
+    /// see it.
+    static let inViewThreshold = 0.01
+
     /// The magnification a double tap zooms to, where the most allows it: twice.
     static let doubleTapScale: CGFloat = 2
 
@@ -267,7 +272,7 @@ enum ZoomableImageLook {
 }
 
 /// What a zoomable image writes to the log, under "ui.zoomable-image": that it showed and how it closed, the zooms
-/// people make, by band, and a zoom put back to fitting as its page left view. Never the picture or its exact
+/// people make, by band, and a zoom put back to fitting once it had gone from view. Never the picture or its exact
 /// magnification.
 struct ZoomableImageEvents {
     private let log: Log
@@ -285,7 +290,7 @@ struct ZoomableImageEvents {
         log.notice("shown")
     }
 
-    /// The picture went back to fitting from a zoom, or from a pull down, once its page left view.
+    /// The picture went back to fitting from a zoom, or from a pull down, once it had gone from view.
     func fittedOutOfView() {
         log.debug("fitted reason=leftView")
     }

@@ -34,8 +34,8 @@ import SwiftUI
 /// - Interactions: a swipe across the pages; a tap, a drag or the arrow keys on the indicator, which mirror in
 ///   right-to-left languages, where the first page is on the right; Pause and Play, where it moves on by itself. While
 ///   the page in view holds a ``ZoomableImage`` zoomed in, a swipe doesn't page, so a drag moves the photo, and the
-///   indicator still moves on. Once the scroll comes to rest on another page, the photo it left is back at fitting,
-///   off screen, so a person who comes back to it finds it whole.
+///   indicator still moves on. A photo the scroll leaves zoomed keeps its zoom as it goes, and fits again once it has
+///   gone from view, so a person who comes back to it finds it whole.
 ///
 /// VoiceOver reads the carousel as a group named by its title: the Pause or Play button first, where there's one, then
 /// the current page alone, then the indicator, "Page, 2 of 6", which a swipe up or down moves to the next page or the
@@ -152,7 +152,7 @@ public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Dat
     /// The page the scroll last came to rest on, and whether a person is moving it. Seeded once, as `position` is.
     @State private var scroll: CarouselScroll
     /// The pages whose photos are zoomed in, by their identity, as they tell: the one in view among them stops the
-    /// paging, so a drag moves its photo. Another is the one the scroll is leaving, until it rests off it.
+    /// paging, so a drag moves its photo. Another is the one the scroll is leaving, until it has gone from view.
     @State private var zoomedPages: Set<Data.Element.ID> = []
 
     /// The pages and the indicator.
@@ -181,10 +181,7 @@ public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Dat
                         page(element)
                             .containerRelativeFrame(.horizontal)
                             .viewAccessibility(CarouselLook.pageAccessibility(isCurrent: index == shown))
-                            .modifier(CarouselPageZoom(
-                                id: element.id,
-                                isInView: CarouselLook.isInView(index, shown: shown, settledPage: scroll.settledPage)
-                            ))
+                            .modifier(CarouselPageZoom(id: element.id))
                     }
                 }
                 .scrollTargetLayout()

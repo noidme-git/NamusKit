@@ -1,71 +1,70 @@
+#if os(macOS)
 import NamusKitCore
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// A photo on a pager's page, told whether its page is in view: one zoomed in whose page leaves view is back at fitting
-/// when a person comes back to it; one still in view keeps its zoom.
+/// A photo in a scroll view, zoomed in: once it has gone from view it's back at fitting, so a person who scrolls back
+/// finds it whole; while any of it still shows, it keeps its zoom.
 extension ZoomableImageTests {
-    /// A photo zoomed in, moved away from and come back to kept its zoom for as long as its pager kept the page, so
-    /// whether a person found it whole hung on the pager's lazy stack.
-    @Test(
-        "A zoomed picture told its page left view is back at fitting, and still fits once the page is back in view",
-        .timeLimit(.minutes(1))
-    )
-    func leavingViewFits() async throws {
-        let log = ComponentLog()
-        let drawn = DrawnAccessibility(Self.page(inView: true, log: log.log))
-        try drawn.adjust(.increment)
-        #expect(await Self.zoom(in: drawn, untilItReads: "200%") == "200%", "zoomed in, its page in view")
-        drawn.show(Self.page(inView: false, log: log.log))
-        #expect(await Self.zoom(in: drawn, untilItReads: "100%") == "100%", "its page left view: back at fitting")
-        drawn.show(Self.page(inView: true, log: log.log))
-        #expect(await Self.zoom(in: drawn, untilItReads: "100%") == "100%", "come back to, it shows whole")
-        let own = log.sink.entries.filter { $0.category == ZoomableImageEvents.category }
-        let fitted = LogCoverageTests.Written(.debug, "fitted reason=leftView")
-        #expect(own.map(LogCoverageTests.Written.init).last == fitted, "written once it put the zoom back")
+    /// A photo zoomed in, scrolled away from and come back to kept its zoom wherever its scroll view kept it, so
+    /// whether a person found it whole hung on a pager's lazy stack.
+    @Test("A zoomed picture scrolled wholly out of view is back at fitting, so it shows whole when scrolled back to")
+    func goneFromViewFits() throws {
+        let offset = HeldValue<CGFloat>(0)
+        let photos = ZoomingWindow(size: ScrolledPhotos.size) { ScrolledPhotos(halfSteps: $0, offset: offset) }
+        defer { photos.close() }
+        try photos.zoomIn("one")
+        photos.selection.index = 2
+        photos.settle { photos.restsAndFits.contains(ZoomingWindow.fitted) }
+        #expect(photos.restsAndFits == [ZoomingWindow.fitted], "written once, as it went")
+        photos.selection.index = 0
+        photos.settle { offset.value == 0 && photos.zoom(of: "one") == "100%" }
+        #expect(photos.zoom(of: "one") == "100%", "scrolled back to, it shows whole")
+        #expect(!photos.isZoomed)
     }
 
-    @Test(
-        "A zoomed picture whose page stays in view keeps its zoom; one already fitting writes nothing as it leaves",
-        .timeLimit(.minutes(1))
-    )
-    func stayingInViewKeepsZoom() async throws {
-        let log = ComponentLog()
-        let drawn = DrawnAccessibility(Self.page(inView: true, log: log.log))
-        try drawn.adjust(.increment)
-        #expect(await Self.zoom(in: drawn, untilItReads: "200%") == "200%")
-        // The pager draws its pages again as it moves, telling the page in view so each time: as many drawings as any
-        // change takes to show, so one that put the zoom back would.
-        drawn.show(Self.page(inView: true, log: log.log))
-        #expect(await Self.zoom(in: drawn, untilItReads: "100%") == "200%", "still in view: it keeps its zoom")
-        try drawn.adjust(.decrement)
-        #expect(await Self.zoom(in: drawn, untilItReads: "100%") == "100%")
-        drawn.show(Self.page(inView: false, log: log.log))
-        #expect(await Self.zoom(in: drawn, untilItReads: "100%") == "100%")
-        let own = log.sink.entries.filter { $0.category == ZoomableImageEvents.category }
-        #expect(!own.map(\.message).contains("fitted reason=leftView"), "nothing to put back: it already fits")
-    }
-
-    /// The photo on a page `inView` or not, as its pager tells it, writing to `log`.
-    private static func page(inView: Bool, log: Log) -> some View {
-        ZoomableImage(photo)
-            .frame(width: 300, height: 400)
-            .environment(\.isPageInView, inView)
-            .log(log)
-    }
-
-    /// How far the drawn picture is zoomed, as VoiceOver reads its value, "100%" fitting, once it reads `expected` or
-    /// the drawings any change takes to show have passed: a change of its own state shows once the drawing after it
-    /// settles, as on a screen's next update.
-    private static func zoom(in drawn: DrawnAccessibility, untilItReads expected: String) async -> String? {
-        func zoom() -> String? {
-            drawn.applied.first { $0.adjustment != nil }.flatMap { AccessibilityWords($0).value }
-        }
-        for _ in 0..<20 where zoom() != expected {
-            await Task.yield()
-            drawn.redraw()
-        }
-        return zoom()
+    @Test("A zoomed picture half out of view keeps its zoom, as a person still sees it")
+    func partlyInViewKeepsZoom() throws {
+        let offset = HeldValue<CGFloat>(0)
+        let photos = ZoomingWindow(size: ScrolledPhotos.size) { ScrolledPhotos(halfSteps: $0, offset: offset) }
+        defer { photos.close() }
+        try photos.zoomIn("one")
+        photos.selection.index = 1
+        photos.settle { offset.value == ScrolledPhotos.size.width / 2 }
+        try #require(offset.value == ScrolledPhotos.size.width / 2, "half of it scrolled out")
+        photos.settle()
+        #expect(photos.zoom(of: "one") == "200%", "it keeps its zoom")
+        #expect(photos.restsAndFits.isEmpty, "nothing put back")
     }
 }
+
+/// Two photos, "one" and "two", side by side in a bare scroll view as wide as one, scrolled half a photo for each of
+/// `halfSteps`, at once, telling `offset` how far it has scrolled.
+private struct ScrolledPhotos: View {
+    /// How large the scroll view and each photo are.
+    static let size = CGSize(width: 300, height: 400)
+
+    @Binding var halfSteps: Int
+    let offset: HeldValue<CGFloat>
+    @State private var position = ScrollPosition()
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 0) {
+                ForEach(["one", "two"], id: \.self) { label in
+                    ZoomableImage(ImageReference(id: label, accessibilityLabel: Text(verbatim: label)))
+                        .frame(width: Self.size.width, height: Self.size.height)
+                }
+            }
+        }
+        .scrollPosition($position)
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, scrolled in
+            offset.value = scrolled
+        }
+        .onChange(of: halfSteps) { _, steps in
+            position.scrollTo(x: CGFloat(steps) * Self.size.width / 2)
+        }
+    }
+}
+#endif

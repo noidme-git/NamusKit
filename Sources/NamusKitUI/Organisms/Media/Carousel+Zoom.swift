@@ -1,20 +1,17 @@
 import SwiftUI
 
-/// A carousel's page and its zoom: it tells the page whether it's in view, so a ``ZoomableImage`` on it goes back to
-/// fitting once it's off screen, and tells the carousel by the page's identity whether that photo is zoomed in, passing
-/// no zoom of its own on: the carousel tells the views around it its page in view's alone.
+/// A carousel's page, which tells the carousel by its identity whether a ``ZoomableImage`` in it is zoomed in, and
+/// passes no zoom of its own on: the carousel tells the views around it its page in view's alone. It doesn't hang on
+/// which page is in view, which a lazy stack's pages don't hear change.
 struct CarouselPageZoom<ID: Hashable>: ViewModifier {
     /// The page's identity.
     let id: ID
-    /// Whether the page is in view, as ``CarouselLook/isInView(_:shown:settledPage:)`` says.
-    let isInView: Bool
 
     /// Whether the page's photo is zoomed in, as the photo says.
     @State private var isZoomed = false
 
     func body(content: Content) -> some View {
         content
-            .environment(\.isPageInView, isInView)
             .onPreferenceChange(ZoomedKey.self) { isZoomed = $0 }
             .transformPreference(ZoomedKey.self) { $0 = false }
             .preference(key: CarouselZoomedPagesKey<ID>.self, value: isZoomed ? [id] : [])
@@ -34,17 +31,9 @@ struct CarouselZoomedPagesKey<ID: Hashable>: PreferenceKey {
 
 extension CarouselLook {
     /// Whether a carousel stops its paging: while the page in view, `shown` among `ids`, is among the `zoomed`, so a
-    /// drag moves its photo. The page the scroll is leaving stays zoomed until it comes to rest off it, and stops
-    /// nothing, so a swipe on the page it moves to pages; at rest, no other page is zoomed, as each fits again once
-    /// it's off screen, and a page come back to pages until a person zooms it again.
+    /// drag moves its photo. The page the scroll is leaving keeps its zoom until it has gone from view, and stops
+    /// nothing, so a swipe on the page it moves to pages; one come back to fits, and pages until a person zooms it.
     static func stopsPaging<ID: Hashable>(shown: Int, in ids: [ID], zoomed: Set<ID>) -> Bool {
         ids.indices.contains(shown) && zoomed.contains(ids[shown])
-    }
-
-    /// Whether the page at `page` is in view: the selection's page, `shown`, and the one the scroll last came to rest
-    /// on, `settledPage`, which stays on screen while the scroll moves from it to the selection's. A page that's
-    /// neither is off screen, so its photo goes back to fitting unseen; one the scroll passes on its way already fits.
-    static func isInView(_ page: Int, shown: Int, settledPage: Int) -> Bool {
-        page == shown || page == settledPage
     }
 }

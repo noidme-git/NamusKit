@@ -6,8 +6,8 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// A carousel's paging and its pages' zoom: the page in view, zoomed in, stops the paging; a page the scroll leaves is
-/// back at fitting once the scroll comes to rest off it, so a person who comes back finds the photo whole.
+/// A carousel's paging and its pages' zoom: the page in view, zoomed in, stops the paging; a photo the scroll leaves is
+/// back at fitting once it has gone from view, so a person who comes back finds it whole.
 extension CarouselTests {
     /// The rule, by the pages' identities and nothing else: the selection's page decides, so a page still zoomed as
     /// the scroll moves off it never stops a swipe on the page it moves to, and one come back to, at fit, pages.
@@ -18,20 +18,6 @@ extension CarouselTests {
         #expect(!CarouselLook.stopsPaging(shown: 1, in: ids, zoomed: ["one"]), "to photo 2; photo 1 zoomed as it goes")
         #expect(!CarouselLook.stopsPaging(shown: 0, in: ids, zoomed: []), "back on photo 1, which comes back at fit")
         #expect(!CarouselLook.stopsPaging(shown: 2, in: ids, zoomed: ["one", "two"]), "no page in view")
-    }
-
-    /// A photo put back to fitting as soon as the selection left it snapped whole on screen, before the scroll moved
-    /// it away: the only way off a zoomed photo is the app's move, the indicator or a small picture, since the photo
-    /// stops a swipe.
-    @Test("A page is in view while it's the selection's or the one the scroll rests on, so it fits again off screen")
-    func pagesInView() {
-        #expect(CarouselLook.isInView(0, shown: 0, settledPage: 0), "at rest on photo 1")
-        #expect(!CarouselLook.isInView(1, shown: 0, settledPage: 0))
-        // The app moves to photo 3: photo 1 slides out as photo 3 slides in, and photo 2 passes by, already fitting.
-        #expect(CarouselLook.isInView(0, shown: 2, settledPage: 0), "photo 1, still on screen as the scroll leaves it")
-        #expect(CarouselLook.isInView(2, shown: 2, settledPage: 0))
-        #expect(!CarouselLook.isInView(1, shown: 2, settledPage: 0))
-        #expect(!CarouselLook.isInView(0, shown: 2, settledPage: 2), "at rest on photo 3: photo 1 is off screen")
     }
 
     #if os(macOS)
@@ -54,15 +40,18 @@ extension CarouselTests {
 
     /// A person zoomed photo 1, moved to photo 2 with the indicator and came back: photo 1 was still zoomed wherever
     /// the lazy stack had kept its page, and whole only where the stack had let it go.
-    @Test("A photo left zoomed fits again once the carousel rests on another page, so it comes back whole")
+    ///
+    /// The only way off a zoomed photo is the app's move, the indicator or a small picture, since the photo stops a
+    /// swipe, and that scroll moves while the photo still shows: it fits again once it has gone from view, off screen.
+    @Test("A photo left zoomed fits again once it has gone from view, so it comes back whole")
     func comingBackAtFit() throws {
         let photos = ZoomingWindow(size: CGSize(width: 390, height: 500)) { CarouselTests.twoPhotos($0) }
         defer { photos.close() }
         let first = CarouselTests.photoIDs[0]
         try photos.zoomIn(first)
         photos.selection.index = 1
-        photos.settle { photos.hasSettled(on: 1) }
-        #expect(photos.hasSettled(on: 1), "the scroll came to rest on photo 2")
+        photos.settle { photos.hasSettled(on: 1) && photos.restsAndFits.contains(ZoomingWindow.fitted) }
+        #expect(photos.restsAndFits.contains(ZoomingWindow.fitted), "photo 1, gone from view, fits again")
         photos.selection.index = 0
         photos.settle { photos.hasSettled(on: 0) && photos.zoom(of: first) == "100%" }
         #expect(photos.zoom(of: first) == "100%", "photo 1 comes back whole")
@@ -142,18 +131,34 @@ final class ZoomingWindow {
         try #require(isZoomed, "the photo zoomed in")
     }
 
+    /// What a photo writes as it goes back to fitting once it has gone from view.
+    static let fitted = "fitted reason=leftView"
+
+    /// The carousel's rests and its photos put back to fitting once gone from view, as they wrote them, in turn, such
+    /// as ``fitted`` and "settled page=1".
+    var restsAndFits: [String] {
+        log.sink.entries.compactMap { entry in
+            switch entry.category {
+            case CarouselEvents.category where entry.message.hasPrefix("settled page="): entry.message
+            case ZoomableImageEvents.category where entry.message == Self.fitted: entry.message
+            default: nil
+            }
+        }
+    }
+
     /// Whether the carousel last came to rest on `page`, as it writes.
     func hasSettled(on page: Int) -> Bool {
-        let settled = log.sink.entries.last { entry in
-            entry.category == CarouselEvents.category && entry.message.hasPrefix("settled page=")
-        }
-        return settled?.message == "settled page=\(page)"
+        restsAndFits.last { $0.hasPrefix("settled page=") } == "settled page=\(page)"
     }
 
     /// Turns the window's run loop until `isDone`: each wait is for what must happen, so it may take far longer than
-    /// it needs under load, and ends once it holds.
-    func settle(until isDone: () -> Bool) {
-        window.settle(turns: WindowedView.turnsUntilDone, until: isDone)
+    /// it needs under load, and ends once it holds. Without `isDone`, the settle window: a wait for what mustn't.
+    func settle(until isDone: (() -> Bool)? = nil) {
+        if let isDone {
+            window.settle(turns: WindowedView.turnsUntilDone, until: isDone)
+        } else {
+            window.settle()
+        }
     }
 
     /// Takes the pages out of their window.

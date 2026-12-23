@@ -16,8 +16,9 @@ import SwiftUI
 /// ```
 ///
 /// In a ``Carousel``'s pages, a photo zoomed in stops the paging while its page is in view, so a drag moves the photo.
-/// Once the carousel comes to rest on another page, the photo is back at fitting, without motion as it's off screen,
-/// so a person who comes back to it finds it whole.
+/// Once it has gone from view in the scroll view it's in, as a page does when the carousel moves to another, it's back
+/// at fitting, without motion, as it's off screen, so a person who comes back to it finds it whole; while any of it
+/// still shows, it keeps its zoom.
 ///
 /// ```swift
 /// Carousel("Photos", photos, selection: $shown) { photo in
@@ -47,8 +48,8 @@ import SwiftUI
 /// It writes to the log under "ui.zoomable-image": at notice, that it showed and how a person closed it, a swipe,
 /// VoiceOver's escape or the Escape key; at info, a zoom a person made that changed its band (fitting, up to twice, up
 /// to four times, or more), and how, a pinch, a double tap, VoiceOver or a key; at debug, the band each pinch settled
-/// in, and a zoom put back to fitting once its page left view. Its image writes its own loads, and a person asking to
-/// try again. Never the picture or its exact magnification.
+/// in, and a zoom put back to fitting once it had gone from view. Its image writes its own loads, and a person asking
+/// to try again. Never the picture or its exact magnification.
 ///
 /// Don't use it for a thumbnail in a list or a conversation: that's ``MediaThumbnail``, which opens the viewer this
 /// sits in.
@@ -75,8 +76,6 @@ public struct ZoomableImage: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.imageLoader) private var loader
-    /// Whether its page is in view, as the pager it's on tells: once it isn't, the picture goes back to fitting.
-    @Environment(\.isPageInView) private var isPageInView
     @EnvironmentLog private var log
     @State private var zoom = ZoomGeometry.fit
     /// Where the picture's load is, as the picture reports it.
@@ -162,7 +161,9 @@ public struct ZoomableImage: View {
         .onChange(of: isDragging) { _, isDragging in
             if !isDragging { endDrag(predicted: .zero, height: 0) }
         }
-        .onChange(of: isPageInView) { _, isInView in
+        // Heard by the picture itself as it goes, while it's still laid out: a page a lazy stack lets go off screen
+        // hears no change pushed to it after, so a pager couldn't tell it.
+        .onScrollVisibilityChange(threshold: ZoomableImageLook.inViewThreshold) { isInView in
             if !isInView { fitOutOfView() }
         }
         .onPreferenceChange(LoadedPictureSizeKey.self) { pictureSize = $0 }
@@ -241,8 +242,9 @@ public struct ZoomableImage: View {
         }
     }
 
-    /// Puts the picture back to fitting once its page left view, without motion, as it's off screen: so a person who
-    /// comes back to it finds it whole. Written where it was zoomed or pulled; a fitting one has nothing to put back.
+    /// Puts the picture back to fitting once it has gone from view, without motion, as it's off screen: so a person
+    /// who comes back to it finds it whole. Written where it was zoomed or pulled; a fitting one has nothing to put
+    /// back.
     private func fitOutOfView() {
         guard zoom != .fit else { return }
         var still = Transaction()
@@ -295,13 +297,6 @@ struct ZoomedKey: PreferenceKey {
     static func reduce(value: inout Bool, nextValue: () -> Bool) {
         value = value || nextValue()
     }
-}
-
-extension EnvironmentValues {
-    /// Whether the page a view is on is in view, as the pager it's on tells its pages, such as a ``Carousel``: true
-    /// outside any pager. A ``ZoomableImage`` whose page leaves view goes back to fitting, so a person who comes back
-    /// finds the photo whole.
-    @Entry var isPageInView = true
 }
 
 /// A pinch or a drag in progress on a zoomable image: what it last moved by, so each change moves the picture by the
