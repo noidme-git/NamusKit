@@ -42,4 +42,14 @@ const (
 	UnlimitedClass strict.Problem = "a class the limits don't give"
 	// UnknownClass is a class the limits give that no template has.
 	UnknownClass strict.Problem = "a class no template has"
+	// BadTopic is a topic that isn't an app's bundle ID, such as a wake's topic, which a profile never gives.
+	BadTopic strict.Problem = `not a topic: a bundle ID of ASCII letters, digits and "-" joined by dots, not ending in .voip`
+	// BadEnvironment is an environment APNs doesn't have.
+	BadEnvironment strict.Problem = "not an environment: production or development"
+	// BadAppleID is a team or key ID that isn't one of Apple's.
+	BadAppleID strict.Problem = "not one of Apple's IDs: ten upper-case ASCII letters and digits"
+	// BadFlagBit is a pass flag's bit that isn't one bit of a byte.
+	BadFlagBit strict.Problem = "not a flag's bit: 1, 2, 4, 8, 16, 32, 64 or 128"
+	// UnusedFlag is a pass flag no template of the profile's set needs.
+	UnusedFlag strict.Problem = "a flag no template of the set needs"
 )
