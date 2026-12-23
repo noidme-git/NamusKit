@@ -38,6 +38,31 @@ struct OutboxReplacementTests {
         #expect(await outbox.state(of: "v2", to: "ana") == .accepted)
     }
 
+    @Test func aReplacedItemLeavesAsACancelledOneDoesOnceWithNoUpdate() async throws {
+        let store = InMemoryFileStore()
+        let server = FakeTransport()
+        server.setReachable(false)
+        let outbox = makeOutbox([server], store: store)
+        var updates = await outbox.updates().makeAsyncIterator()
+        try await outbox.start()
+
+        await outbox.add(version("v1"))
+        await outbox.settle()
+        await outbox.add(version("v2"))
+        await outbox.settle()
+        server.setReachable(true)
+        await outbox.retry()
+        await outbox.settle()
+        await outbox.acknowledge("v2", from: "ana", as: .delivered)
+
+        #expect(await updates.next(5) == [
+            update("v1", .queued), update("v2", .queued), update("v2", .sending), update("v2", .accepted),
+            update("v2", .delivered)
+        ])
+        #expect(await outbox.state(of: "v1", to: "ana") == nil)
+        #expect(try savedNames(in: store).isEmpty)
+    }
+
     @Test func anItemBeingSentFinishesFirstAndTheNewerVersionGoesAfterIt() async throws {
         let server = FakeTransport()
         server.hold()
@@ -90,5 +115,61 @@ struct OutboxReplacementTests {
 
         #expect(server.sentIDs == ["v1", "v2"])
         #expect(await outbox.state(of: "v1", to: "ana") == .accepted)
+    }
+
+    // MARK: Scope
+
+    @Test func theSameKeyForAnotherDestinationReplacesNothing() async throws {
+        let server = FakeTransport()
+        server.setReachable(false)
+        let outbox = makeOutbox([server])
+        try await outbox.start()
+
+        await outbox.add(version("v1", to: "ana"))
+        await outbox.add(version("v2", to: "bo"))
+        await outbox.settle()
+        server.setReachable(true)
+        await outbox.retry()
+        await outbox.settle()
+
+        #expect(Set(server.sent.map { "\($0.id) for \($0.destination)" }) == ["v1 for ana", "v2 for bo"])
+    }
+
+    @Test(arguments: [(nil, nil), ("post", nil), (nil, "post"), ("post", "other")] as [(String?, String?)])
+    func itemsWithoutTheSameKeyReplaceNothing(firstKey: String?, secondKey: String?) async throws {
+        let server = FakeTransport()
+        server.setReachable(false)
+        let outbox = makeOutbox([server])
+        try await outbox.start()
+
+        await outbox.add(version("v1", of: firstKey))
+        await outbox.add(version("v2", of: secondKey))
+        await outbox.settle()
+        server.setReachable(true)
+        await outbox.retry()
+        await outbox.settle()
+
+        #expect(server.sentIDs == ["v1", "v2"])
+    }
+
+    @Test(arguments: [(Outbox.Priority.normal, ["other", "v2"]), (.high, ["v2", "other"])])
+    func theNewerVersionIsQueuedAsANewItemAtItsOwnPriority(
+        priority: Outbox.Priority,
+        expectedOrder: [String]
+    ) async throws {
+        let server = FakeTransport()
+        server.setReachable(false)
+        let outbox = makeOutbox([server])
+        try await outbox.start()
+
+        await outbox.add(version("v1"))
+        await outbox.add(item("other"))
+        await outbox.add(version("v2", priority: priority))
+        await outbox.settle()
+        server.setReachable(true)
+        await outbox.retry()
+        await outbox.settle()
+
+        #expect(server.sentIDs == expectedOrder)
     }
 }
