@@ -62,8 +62,9 @@ struct ProductCardWords: View {
         .textMarkRoom()
     }
 
-    /// The price, the stock where it isn't plainly in stock, "In cart" while the product is there, then the app's
-    /// delivery promise, in its compact form, and the app's notes, as many as the style keeps room for.
+    /// The price, one price with the price it sold at before, a range or a price per period, the stock where it isn't
+    /// plainly in stock, "In cart" while the product is there, then the app's delivery promise, in its compact form,
+    /// and the app's notes, as many as the style keeps room for.
     @ViewBuilder
     private var purchase: some View {
         if let price = product.price {

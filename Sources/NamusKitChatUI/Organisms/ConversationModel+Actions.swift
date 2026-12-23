@@ -83,7 +83,8 @@ extension ConversationModel {
     /// message's new words when editing.
     ///
     /// The composer empties at once. If the message can't be sent, the draft and the reply come back, unless the
-    /// person has started typing something else, and ``failure`` says why. An empty draft sends nothing, and the
+    /// person has started typing something else, and ``failure`` says why: ``ConversationError/notOpen`` while the
+    /// conversation isn't open. An empty draft sends nothing, and the
     /// unread line goes once the person sends. If the edit is turned down, as when its window closed while the person
     /// typed, the composer keeps the new words and goes on editing, with a ``failure``.
     public func send() async {
@@ -107,8 +108,8 @@ extension ConversationModel {
         await send(body, fromDraft: false)
     }
 
-    /// Sends a part the app defines, such as an offer, with `text` as its fallback: what an app that doesn't know the
-    /// part's kind or version shows. It goes as a reply when replying, and the draft stays as it is.
+    /// Sends a part the app defines, such as a shared item, with `text` as its fallback: what an app that doesn't know
+    /// the part's kind or version shows. It goes as a reply when replying, and the draft stays as it is.
     ///
     /// A part needs fallback words: with `text` blank, nothing is sent. Its message offers no edit, since the composer
     /// edits words alone.
@@ -125,24 +126,31 @@ extension ConversationModel {
         await send(MessageRecord.Body(text: fallback, part: part), fromDraft: false)
     }
 
-    /// Sends `body`, emptying the draft when it came from it.
-    private func send(_ body: MessageRecord.Body, fromDraft: Bool) async {
+    /// Sends `body`, emptying the draft when it came from it, and as a reply when replying, unless `asReply` is
+    /// false, which leaves the reply in the composer.
+    ///
+    /// - Returns: The message as the service kept it, or the failure the model now keeps; nil when there was nothing
+    ///   to send.
+    @discardableResult
+    func send(
+        _ body: MessageRecord.Body,
+        fromDraft: Bool,
+        asReply: Bool = true
+    ) async -> SendOutcome? {
         guard phase == .ready, let conversation else {
             log.warning("Not open: nothing sent")
-            return
+            return .failed(report(.send, ConversationError.notOpen))
         }
         guard actionPolicy.allowsSending(in: conversation) else {
             log.warning("Conversation \(redacted: conversationID) is a request: accept it before sending")
-            report(.send, ConversationError.requestNotAccepted)
-            return
+            return .failed(report(.send, ConversationError.requestNotAccepted))
         }
         guard !body.isEmpty else {
             log.warning("Nothing to send: the message is empty")
-            return
+            return nil
         }
-        let mode = composerMode
         var replyTo: MessageRecord.Key?
-        if case .reply(let key, _) = mode {
+        if asReply, case .reply(let key, _) = composerMode {
             replyTo = key
             composerMode = .newMessage
         }
@@ -157,8 +165,10 @@ extension ConversationModel {
             let sent = try await service.send(body, in: conversationID, inReplyTo: replyTo?.id)
             log.info("""
                 Sent \(redacted: sent.key) in \(redacted: conversationID): \(body.attachments.count) attachments, a \
-                part \(body.part != nil), a reply \(replyTo != nil)
+                part \(body.part != nil), an offer step \(public: body.offer?.step.logName ?? "none"), a reply \
+                \(replyTo != nil)
                 """)
+            return .sent(sent)
         } catch {
             log.error("Couldn't send a message in \(redacted: conversationID): \(error)")
             if fromDraft, draft.isEmpty {
@@ -167,7 +177,7 @@ extension ConversationModel {
             if let replyTo, composerMode == .newMessage, let original = message(replyTo) {
                 composerMode = .reply(replyTo, quote: composerQuote(of: original))
             }
-            report(.send, error)
+            return .failed(report(.send, error))
         }
     }
 
@@ -287,6 +297,19 @@ extension ConversationModel {
             return nil
         }
         return message
+    }
+}
+
+/// What a send came to.
+enum SendOutcome {
+    /// The service kept the message, as it's given here.
+    case sent(MessageRecord)
+    /// It wasn't sent, and the model keeps this failure.
+    case failed(ConversationFailure)
+
+    /// The failure, or nil for a message the service kept.
+    var failure: ConversationFailure? {
+        if case .failed(let failure) = self { failure } else { nil }
     }
 }
 

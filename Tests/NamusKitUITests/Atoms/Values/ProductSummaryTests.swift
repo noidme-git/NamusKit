@@ -17,6 +17,27 @@ struct ProductSummaryTests {
         #expect(Self.product(price: 1_000, originalPrice: 999).discountFraction == nil)
     }
 
+    @Test("A product priced as a range, or per period, shows no discount: there's no one price to measure it to")
+    func discountOnlyForOnePricePaidOnce() throws {
+        let original = Price(amount: 999, currencyCode: "INR")
+        let range = try #require(Pricing(
+            price: Price(amount: 499, currencyCode: "INR"),
+            highestPrice: Price(amount: 899, currencyCode: "INR")
+        ))
+        let monthly = Pricing(amount: 499, currencyCode: "INR", period: .month)
+        for pricing in [range, monthly] {
+            let product = ProductSummary(
+                id: "product-1",
+                title: Text(verbatim: "Product"),
+                price: pricing,
+                originalPrice: original,
+                isSponsored: false
+            )
+            #expect(product.discountFraction == nil, "\(pricing)")
+            #expect(product.price == pricing, "kept as the app gave it")
+        }
+    }
+
     @Test("A product is in stock, with no highlights, swatches or rating, unless the app says otherwise")
     func defaults() {
         let product = Self.product(price: 499, originalPrice: nil)
@@ -41,7 +62,7 @@ struct ProductSummaryTests {
         let product = ProductSummary(
             id: "product-1",
             title: Text(verbatim: "Product"),
-            price: Price(amount: 499, currencyCode: "INR"),
+            price: Pricing(amount: 499, currencyCode: "INR"),
             notes: [offer, wrapped],
             delivery: delivery,
             isSponsored: false
@@ -70,7 +91,7 @@ struct ProductSummaryTests {
         ProductSummary(
             id: "product-1",
             title: Text(verbatim: "Product"),
-            price: price.map { Price(amount: Decimal($0), currencyCode: "INR") },
+            price: price.map { Pricing(amount: Decimal($0), currencyCode: "INR") },
             originalPrice: originalPrice.map { Price(amount: Decimal($0), currencyCode: "INR") },
             isSponsored: false
         )

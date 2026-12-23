@@ -128,7 +128,7 @@ extension ProductCardTests {
         let product = ProductSummary(
             id: "p",
             title: Text(verbatim: "Shirt"),
-            price: Price(amount: 499, currencyCode: "INR"),
+            price: Pricing(amount: 499, currencyCode: "INR"),
             isSponsored: false
         )
         for (quantity, control) in [(0, accent.fill), (2, accent.text)] {
@@ -159,7 +159,7 @@ extension ProductCardTests {
         let product = ProductSummary(
             id: "s",
             title: Text(verbatim: sample.title),
-            price: Price(amount: 499, currencyCode: "INR"),
+            price: Pricing(amount: 499, currencyCode: "INR"),
             isSponsored: false
         )
         let card = ProductCard(

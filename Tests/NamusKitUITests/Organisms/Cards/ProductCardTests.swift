@@ -13,7 +13,7 @@ struct ProductCardTests {
         title: Text(verbatim: "Cotton shirt"),
         subtitle: Text(verbatim: "Indigo"),
         image: ImageReference(id: "shirt-front"),
-        price: Price(amount: 499, currencyCode: "INR"),
+        price: Pricing(amount: 499, currencyCode: "INR"),
         originalPrice: Price(amount: 999, currencyCode: "INR"),
         rating: RatingSummary(average: 4.3, count: 1_204),
         highlights: [Highlight(Text(verbatim: "Bestseller"))],
