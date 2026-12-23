@@ -55,11 +55,7 @@ enum InstallmentPlanPickerLook {
         var words: LocalizedStringResource
         switch cadence(of: plan) {
         case .monthly:
-            words = LocalizedStringResource(
-                "\(amount, format: style) a month",
-                bundle: #bundle,
-                comment: "What each payment of a monthly installment plan is, such as ₹1,250 a month."
-            )
+            words = KitWords.amountEachPeriod(style.format(amount), .month)
         case .every(let interval):
             words = LocalizedStringResource(
                 "\(amount, format: style) every \(intervalWords(interval, locale: locale))",
@@ -93,11 +89,7 @@ enum InstallmentPlanPickerLook {
 
     /// "15% a year": a plan's yearly interest rate, given as a fraction, in `locale`.
     static func rateWords(_ rate: Decimal, locale: Locale) -> LocalizedStringResource {
-        var words = LocalizedStringResource(
-            "\(rate, format: .percent.locale(locale)) a year",
-            bundle: #bundle,
-            comment: "The yearly interest rate of a plan to pay in installments, such as 15% a year."
-        )
+        var words = KitWords.amountEachPeriod(rate.formatted(.percent.locale(locale)), .year)
         words.locale = locale
         return words
     }

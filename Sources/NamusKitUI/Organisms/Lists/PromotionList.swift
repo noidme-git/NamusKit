@@ -41,8 +41,8 @@ import SwiftUI
 /// Apply or its Remove, each named by its word and the offer, then View terms. Show all moves VoiceOver to the first
 /// offer it reveals, View terms to the terms, and an Apply or Remove that went through to its offer, since the button
 /// went with it. Apply and Remove give "In progress" as their value while the app works, announced once as they start,
-/// and a failure is announced once. The list awaits the app's work in a task of its own, so leaving it cancels the
-/// wait: an Apply that ends after that is neither written nor announced. Every part starts at the leading edge, so it
+/// and a failure is announced once. The app's work runs to its end even where the list goes first, as when the person
+/// goes back, and the list tells how it went only while it's there. Every part starts at the leading edge, so it
 /// mirrors in right-to-left languages, and wraps at every text size. The space around and between the offers comes from
 /// ``PromotionListTokens``.
 ///
@@ -75,8 +75,9 @@ public struct PromotionList: View {
     ///   - endedTitle: The title of the closed section that holds the offers used or expired, such as "Used and
     ///     expired"; nil, the default, shows them last, open.
     ///   - applyTitle: Apply's words where the app has its own, such as "Clip"; nil, the default, for "Apply".
-    ///   - onApply: How the app applies an offer that can be used, by its identifier; throw to say it couldn't. It
-    ///     runs in the list's task, which leaving the list cancels. Nil, the default, shows no Apply.
+    ///   - onApply: How the app applies an offer that can be used, by its identifier; throw to say it couldn't, or
+    ///     `CancellationError` where the app stopped it itself, which isn't a failure. It runs to its end even where
+    ///     the list goes first. Nil, the default, shows no Apply.
     ///   - onRemove: How the app takes an offer in use off the order, by its identifier. Nil, the default, shows no
     ///     Remove.
     public init(
@@ -152,8 +153,9 @@ public struct PromotionList: View {
     ///   - endedTitle: The title of the closed section that holds the offers used or expired; nil, the default, shows
     ///     them last, open.
     ///   - applyTitle: Apply's words where the app has its own; nil, the default, for "Apply".
-    ///   - onApply: How the app applies an offer that can be used; throw to say it couldn't. It runs in the list's
-    ///     task, which leaving the list cancels. Nil, the default, shows no Apply.
+    ///   - onApply: How the app applies an offer that can be used; throw to say it couldn't, or `CancellationError`
+    ///     where the app stopped it itself, which isn't a failure. It runs to its end even where the list goes first.
+    ///     Nil, the default, shows no Apply.
     ///   - onRemove: How the app takes an offer in use off the order. Nil, the default, shows no Remove.
     public init(
         _ title: Text,
@@ -180,6 +182,8 @@ public struct PromotionList: View {
     @State private var openedTerms: Set<Promotion.ID> = []
     /// Which offer the app works on, and which failed.
     @State private var work = PromotionListWork()
+    /// The app's work on that offer, or ended and not yet told; nil while it works on none.
+    @State private var running: Task<AwaitedWork.Ending, Never>?
     /// The part VoiceOver is moved to: the first offer Show all revealed, the terms View terms opened, or an offer
     /// whose Apply or Remove went through, whose button went with it.
     @AccessibilityFocusState private var focused: PromotionListFocus?
@@ -222,8 +226,8 @@ public struct PromotionList: View {
         .onChange(of: promotions) { old, new in
             work.promotionsChanged(from: old, to: new)
         }
-        .task(id: work.pending) {
-            await perform(work.pending)
+        .onOutcome(of: $running) { ending in
+            ended(ending)
         }
     }
 
@@ -329,22 +333,29 @@ public struct PromotionList: View {
         }
     }
 
-    /// Starts `action` on the offer `id` through the app, as it works on no other, and announces "In progress": the
-    /// list's task then awaits it (``perform(_:)``).
+    /// Starts `action` on the offer `id` through the app, as it works on no other, and announces "In progress": to its
+    /// end, whatever becomes of the list (``AwaitedWork/start(_:)``).
     private func start(_ action: PromotionListAction, of id: Promotion.ID, events: PromotionListEvents) {
-        guard PromotionListLook.start(action, of: id, in: promotions, work: &work, events: events) else { return }
+        guard PromotionListLook.start(action, of: id, in: promotions, work: &work, events: events),
+              let pending = work.pending
+        else { return }
         InProgressAnnouncement.announce(in: locale, through: announcer)
+        running = AwaitedWork.start { [actions] in
+            await actions.perform(pending, events: events)
+        }
     }
 
-    /// Awaits `pending` through the app, in the list's task, so leaving the list cancels the wait. Once it went,
-    /// VoiceOver moves to the offer, whose button went with it; a failure is said under the offer's words and
-    /// announced; a cancelled wait does neither.
-    private func perform(_ pending: PromotionListWork.Pending?) async {
-        guard let pending else { return }
-        let outcome = await actions.perform(pending, events: PromotionListEvents(log: log))
-        work.end(outcome)
-        switch outcome {
-        case .went: focused = .offer(pending.id)
+    /// The app's work on an offer ended as `ending` says, told while the list is there: once it went, VoiceOver moves
+    /// to the offer, whose button went with it; a failure is said under the offer's words and announced; work the app
+    /// cancelled itself does neither.
+    private func ended(_ ending: AwaitedWork.Ending) {
+        let offer = work.working
+        work.end(ending)
+        switch ending {
+        case .went:
+            if let offer {
+                focused = .offer(offer)
+            }
         case .failed: FailureAnnouncement.announce(in: locale, through: announcer)
         case .cancelled: break
         }

@@ -68,6 +68,27 @@ struct SuggestionChipsTests {
         ])
     }
 
+    /// The chips were known by their places: as smart replies changed after a message, VoiceOver's focus stayed on a
+    /// place whose words had changed, with no change to tell of it.
+    @Test("Each chip is known by its suggestion, not its place: one that stays keeps its identity as others change")
+    func chipIdentity() {
+        func chips(_ replies: [String]) -> [SuggestionChip] {
+            SuggestionChipsLook.chips(replies.map { Text(verbatim: $0) })
+        }
+        let before = chips(Self.replies).map(\.id)
+        let after = chips(["Can you do less?", "Where can we meet?", "Sounds good"])
+        #expect(after.prefix(2).map(\.id) == Array(before.suffix(2)), "the two that stay keep theirs, one place on")
+        #expect(after.map(\.place) == [0, 1, 2], "choosing one tells its place now")
+        #expect(!before.contains(after[2].id), "a new suggestion is a new chip")
+        let next = chips(["Sounds good", "Not today", "Call me later"]).map(\.id)
+        #expect(Set(next).isDisjoint(with: before), "all new suggestions, all new chips, even as many as before")
+        let twice = chips(["Yes", "No", "Yes"]).map(\.id)
+        #expect(Set(twice).count == 3, "the same words twice are two chips")
+        #expect(chips(["No", "Yes", "Yes"]).map(\.id).last == twice.last, "the second Yes stays the second")
+        let drawn = AppliedAccessibilityReading.values(in: SuggestionChips(["Yes", "Yes"]) { _ in })
+        #expect(drawn.filter { $0 == ButtonChromeLook.labelAccessibility }.count == 2, "both drawn")
+    }
+
     @Test(
         "The first suggestion sits at the leading edge, in every theme and both directions",
         arguments: Theme.Family.allCases, ComponentDirection.directions

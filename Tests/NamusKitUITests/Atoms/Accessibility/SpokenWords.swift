@@ -73,8 +73,15 @@ extension Text {
     /// them. Underscored SwiftUI API; see above.
     @MainActor
     var spokenWords: String {
+        words(in: Locale(identifier: "en_IN"))
+    }
+
+    /// The words this text shows and VoiceOver says in `locale`: the kit's words in its language where the build
+    /// compiled them, and numbers written as it writes them, in its digits. Underscored SwiftUI API; see above.
+    @MainActor
+    func words(in locale: Locale) -> String {
         var environment = EnvironmentValues()
-        environment.locale = Locale(identifier: "en_IN")
+        environment.locale = locale
         environment.calendar = Calendar(identifier: .gregorian)
         environment.timeZone = TimeZone(identifier: "UTC") ?? .gmt
         return _resolveText(in: environment)

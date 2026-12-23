@@ -119,9 +119,9 @@ public struct FacetSection: View {
                     FacetSectionLook.span($selection, facet: facet, bounds: bounds, step: step, format: format)
                 ),
                 bounds: FacetSectionLook.double(bounds.lowerBound)...FacetSectionLook.double(bounds.upperBound),
-                step: step.map(FacetSectionLook.double) ?? 0,
-                format: FacetValueStyle(format),
-                spokenFormat: FacetValueStyle(format, reading: .spoken),
+                step: FacetSectionLook.sliderStep(step, format: format),
+                format: NumberFormat.Style(format),
+                spokenFormat: NumberFormat.Style(format).spoken,
                 showsTitle: false,
                 onAdjusted: { FacetSectionEvents(log: log).changed(facetID: facet.id) }
             )

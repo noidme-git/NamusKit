@@ -88,6 +88,27 @@ struct CartRowTests {
         #expect(CartRowLook.priceChange(of: line) == nil, "no price to compare")
     }
 
+    /// The raw amounts were compared: a line added at 19.99 that came through a `Double`, 19.98999999999999488, read
+    /// "Price went up from ₹19.99" beside a price of ₹19.99 written exactly.
+    @Test("A price that came through a Double hasn't changed from the same price written exactly; a real change shows")
+    func priceChangeFromDouble() throws {
+        let exact = Price(amount: try #require(Decimal(string: "19.99")), currencyCode: "INR")
+        let throughDouble = Price(amount: Decimal(19.99), currencyCode: "INR")
+        var line = Self.shirt
+        line.price = exact
+        line.previousPrice = throughDouble
+        #expect(CartRowLook.priceChange(of: line) == nil, "added through a Double")
+        line.price = throughDouble
+        line.previousPrice = exact
+        #expect(CartRowLook.priceChange(of: line) == nil, "priced through a Double")
+        let lower = Price(amount: Decimal(17.49), currencyCode: "INR")
+        line.previousPrice = lower
+        #expect(CartRowLook.priceChange(of: line) == .rose(from: lower))
+        line.price = lower
+        line.previousPrice = throughDouble
+        #expect(CartRowLook.priceChange(of: line) == .dropped(from: throughDouble))
+    }
+
     @Test("VoiceOver reads the row as a group, its words as one element with no actions, and the price change in words")
     func accessibilityWords() throws {
         #expect(CartRowLook.rowAccessibility.element == .container)

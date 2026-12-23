@@ -32,11 +32,11 @@ public struct FilterFacet: Sendable, Equatable, Identifiable {
         case options([Option], allowsMultiple: Bool, isSearchable: Bool = false)
         /// A span of numbers inside the bounds given, moved in steps of `step` from the lower bound and read as
         /// `format` says. With no step, a person's span is kept to what its values show: money to its currency's
-        /// minor units, and any other number to a hundredth of the range.
+        /// minor units, a year to whole years, and any other number to a hundredth of the range.
         ///
         /// The numbers are `Decimal`s, so a step of 0.1 or an amount of money stays exact: a chosen span is snapped
         /// onto the steps, and the app runs its query on the same numbers the person saw.
-        case range(ClosedRange<Decimal>, step: Decimal? = nil, format: RangeFormat = .number)
+        case range(ClosedRange<Decimal>, step: Decimal? = nil, format: NumberFormat = .number)
         /// On or off, such as "Pay on delivery" or "Verified profiles only".
         case toggle
         /// A least rating, from 1 to `maximum`, such as "4 stars and up".
@@ -102,23 +102,6 @@ public struct FilterFacet: Sendable, Equatable, Identifiable {
             self.group = group
             self.mark = mark
         }
-    }
-
-    /// What the numbers of a range are, so the views read them in the person's locale.
-    public enum RangeFormat: Sendable, Hashable {
-        /// Plain numbers, such as ages: "18–30".
-        case number
-        /// Amounts of money in a currency, an ISO 4217 code: "₹500–₹2,000".
-        ///
-        /// The bounds, the step and the span chosen are in the currency's main unit: 500 is ₹500, 0.5 is 50 paise.
-        /// Give a step of the currency's minor unit or a multiple of it; with no step, a person's span is kept to the
-        /// minor unit, ₹2,049.49.
-        case currency(code: String)
-        /// Fractions shown as percentages: 0.1 reads "10%".
-        case percent
-        /// Lengths in `unit`, shown in the units the person's locale uses for `usage`: heights in centimetres or in
-        /// feet and inches, distances in kilometres or miles.
-        case length(UnitLength, usage: MeasurementFormatUnitUsage<UnitLength> = .general)
     }
 
     /// The facet's identifier, unique among the facets shown together. The kit's logs write it only redacted.

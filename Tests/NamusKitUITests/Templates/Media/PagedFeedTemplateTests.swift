@@ -50,16 +50,20 @@ struct PagedFeedTemplateTests {
         ])
     }
 
-    @Test("A named action runs the app's action with its identifier, and nothing once the page no longer offers it")
+    /// A named action ran the app's action and wrote nothing, where every other kit menu writes the item chosen.
+    @Test("A named action runs the app's action by its identifier, written at info by its place; one gone, nothing")
     func runsActions() {
         let ran = RanActions()
+        let log = ComponentLog()
+        let events = PagedFeedTemplateEvents(log: log.log)
         let actions = [
             MenuAction(id: "like", Text(verbatim: "Like")) { ran.ids.append("like") },
             MenuAction(id: "share", Text(verbatim: "Share")) { ran.ids.append("share") }
         ]
-        PagedFeedTemplateLook.run("share", in: actions)
-        PagedFeedTemplateLook.run("gone", in: actions)
+        PagedFeedTemplateLook.run("share", in: actions, events: events)
+        PagedFeedTemplateLook.run("gone", in: actions, events: events)
         #expect(ran.ids == ["share"])
+        #expect(log.written == [LogCoverageTests.Written(.info, "menuItemChosen index=1")])
     }
 
     @Test("It writes the page at debug, and the pinned sheet opened and the sound turned off or on at info")

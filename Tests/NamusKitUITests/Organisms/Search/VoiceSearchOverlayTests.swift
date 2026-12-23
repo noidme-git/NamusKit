@@ -106,7 +106,7 @@ struct VoiceSearchOverlayTests {
             MenuAction(id: "en", String("English (India)")) { actions.run("en") },
             MenuAction(id: "hi", String("Hindi")) { actions.run("hi") }
         ]
-        Look.chooseLanguage(languages[1], in: languages, events: events)
+        Look.chooseLanguage("hi", in: languages, events: events)
         #expect(actions.ran == ["stop", "cancel", "retry", "hi"])
         #expect(log.written == [
             Written(.info, "stopped"),
@@ -114,6 +114,17 @@ struct VoiceSearchOverlayTests {
             Written(.info, "retried"),
             Written(.info, "languageChosen index=1")
         ])
+    }
+
+    /// The menu ran the language it was handed, and wrote nothing, even where the app's languages no longer held it.
+    @Test("A language the app's languages no longer hold runs nothing, and nothing is written")
+    func languageGone() {
+        let log = ComponentLog()
+        let actions = VoiceSearchActions()
+        let languages = [MenuAction(id: "en", String("English (India)")) { actions.run("en") }]
+        Look.chooseLanguage("hi", in: languages, events: VoiceSearchOverlayEvents(log: log.log))
+        #expect(actions.ran.isEmpty)
+        #expect(log.written.isEmpty)
     }
 
     @Test("Drawn, VoiceOver's escape cancels, as Close does; Close and Stop are named, Stop by the app's words")

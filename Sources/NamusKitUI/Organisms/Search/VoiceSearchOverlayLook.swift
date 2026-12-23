@@ -75,13 +75,11 @@ enum VoiceSearchOverlayLook {
         action()
     }
 
-    /// What choosing the app's language `item` among `items` does: writes its place to `events`, then runs it.
+    /// What choosing the app's language `id` among `items` does: writes its place to `events`, then runs it; nothing
+    /// where the items no longer hold it, so languages that changed never run one in place of another.
     @MainActor
-    static func chooseLanguage(_ item: MenuAction, in items: [MenuAction], events: VoiceSearchOverlayEvents) {
-        if let index = items.firstIndex(where: { $0.id == item.id }) {
-            events.languageChosen(index: index)
-        }
-        item.perform()
+    static func chooseLanguage(_ id: MenuAction.ID, in items: [MenuAction], events: VoiceSearchOverlayEvents) {
+        items.run(id) { events.languageChosen(index: $0) }
     }
 
     /// What VoiceOver hears of the overlay as a whole: its parts keep their own words, and escape, its two-finger

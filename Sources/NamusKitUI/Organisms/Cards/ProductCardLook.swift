@@ -207,9 +207,7 @@ enum ProductCardLook {
     /// where the menu no longer holds it, so a menu whose items changed never runs one in place of another.
     @MainActor
     static func run(menuItem id: MenuAction.ID, in menuItems: [MenuAction], events: ProductCardEvents) {
-        guard let index = menuItems.firstIndex(where: { $0.id == id }) else { return }
-        events.menuItemChosen(index: index)
-        menuItems[index].perform()
+        menuItems.run(id) { events.menuItemChosen(index: $0) }
     }
 
     /// `isSaved`, as the save toggle on the card changes it: each change a person makes is written to `events` before

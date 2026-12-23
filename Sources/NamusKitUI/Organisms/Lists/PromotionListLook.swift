@@ -178,18 +178,6 @@ enum PromotionListLook {
         return Date.FormatStyle(locale: locale, calendar: zoned, timeZone: timeZone).day().month(.abbreviated)
     }
 
-    /// "Valid till 31 Dec": the last day an offer can be used, as the app gives it, written in `style`.
-    static func validTillWords(_ date: Date, style: Date.FormatStyle) -> LocalizedStringResource {
-        LocalizedStringResource(
-            "Valid till \(date, format: style)",
-            bundle: #bundle,
-            comment: """
-                Under an offer on a purchase, such as a coupon or a bank card discount: the last day it can be used, \
-                such as Valid till 31 Dec.
-                """
-        )
-    }
-
     /// "Used": the badge on an offer the person used already, as far as it may be used. Keyed: an adjective about the
     /// offer, which other languages may make agree with it.
     static var usedWords: LocalizedStringResource {

@@ -8,8 +8,6 @@ extension CartRowLook {
     /// in place of another.
     @MainActor
     static func runAction(_ id: MenuAction.ID, in actions: [MenuAction], lineID: String, events: CartRowEvents) {
-        guard let index = actions.firstIndex(where: { $0.id == id }) else { return }
-        events.actionTapped(index: index, id: lineID)
-        actions[index].perform()
+        actions.run(id) { events.actionTapped(index: $0, id: lineID) }
     }
 }

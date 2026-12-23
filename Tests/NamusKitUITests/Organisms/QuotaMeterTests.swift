@@ -49,7 +49,13 @@ struct QuotaMeterTests {
         #expect(meter.element == .ignoringParts)
         #expect(meter.spokenGivenLabel == "Highlights")
         #expect(meter.englishValue == "3 of 5 left")
-        #expect(QuotaMeterLook.renewalAccessibility.englishLabel == "Renews in")
+        let clock = QuotaMeterLook.renewalAccessibility(
+            .renewsIn(Date.now),
+            calendar: Calendar(identifier: .gregorian),
+            timeZone: .gmt,
+            locale: Self.english
+        )
+        #expect(clock.englishLabel == "Renews in")
     }
 
     @Test("As drawn with a renewal, the meter applies its reading and relabels the countdown")

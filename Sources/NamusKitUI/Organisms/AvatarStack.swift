@@ -24,7 +24,7 @@ import SwiftUI
 /// Don't use it to show one person: that's an ``Avatar``. Don't use it for a count with no faces: that's a
 /// ``CountText``.
 ///
-/// - Made of: ``Avatar``s, each over a cut-out in a surface's colour, and a ``Badge`` counting the rest.
+/// - Made of: ``Avatar``s, each with a ``CutOut`` in a surface's colour, and a ``Badge`` counting the rest.
 /// - Used by: ``CelebrationOverlay``'s faces,
 ///   ``PollCard``'s voters, and an app's likes, group headers, event attendees and "also viewed" rows.
 public struct AvatarStack: View {
@@ -85,7 +85,6 @@ public struct AvatarStack: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
-    @Environment(\.displayScale) private var displayScale
     @TextScale(relativeTo: .body) private var textScale
 
     /// The stack.
@@ -94,23 +93,16 @@ public struct AvatarStack: View {
         let layout = AvatarStackLayout(count: avatars.count, maximum: maximum, total: total)
         let shown = Array(avatars.prefix(layout.shown))
         let diameter = shown.first?.size.diameter(density: theme.density, textScale: textScale) ?? 0
-        let cutOut = AvatarStackLook.cutOutWidth(theme.borders).points(displayScale: displayScale)
-        let cutOutSurface = SurfaceRequest(role: AvatarStackLook.cutOutSurface(on: surface, tokens: tokens))
+        let cutOutSurface = AvatarStackLook.cutOutSurface(on: surface, tokens: tokens)
         HStack(spacing: -AvatarStackLook.overlap(tokens, diameter: diameter)) {
             ForEach(shown.indices, id: \.self) { index in
                 shown[index]
-                    .padding(cutOut)
-                    .background {
-                        Color.clear.surface(cutOutSurface, in: SurfaceShape.circle)
-                    }
+                    .cutOut(on: cutOutSurface, in: .circle)
                     .zIndex(Double(shown.count - index))
             }
             if layout.overflow > 0 {
                 Badge(AvatarStackLook.overflowText(layout.overflow), tone: tokens.overflowTone ?? .accent)
-                    .padding(cutOut)
-                    .background {
-                        Color.clear.surface(cutOutSurface, in: SurfaceShape.capsule)
-                    }
+                    .cutOut(on: cutOutSurface, in: .capsule)
             }
         }
         .viewAccessibility(AvatarStackLook.accessibility(
@@ -155,12 +147,6 @@ enum AvatarStackLook {
     /// it, else the tokens', else the screen's background.
     static func cutOutSurface(on surface: SurfaceRole?, tokens: AvatarStackTokens) -> SurfaceRole {
         surface ?? tokens.cutOutSurface ?? .background
-    }
-
-    /// The width of the cut-out around each face: the theme's emphasized edge, which is at least thin, as the presence
-    /// dot's is.
-    static func cutOutWidth(_ borders: Theme.Borders) -> Theme.BorderWidth {
-        borders.emphasized
     }
 
     /// The count of the people not shown, with a plus: "+3", in the locale's digits.

@@ -169,7 +169,7 @@ public struct VoiceSearchOverlay<Denied: View>: View {
                 Menu {
                     ForEach(languages) { item in
                         MenuActionButton(item: item) {
-                            VoiceSearchOverlayLook.chooseLanguage(item, in: languages, events: events)
+                            VoiceSearchOverlayLook.chooseLanguage(item.id, in: languages, events: events)
                         }
                     }
                 } label: {

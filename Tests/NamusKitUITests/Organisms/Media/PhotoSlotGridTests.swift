@@ -26,7 +26,7 @@ struct PhotoSlotGridTests {
             .frame(width: 360)
     }
 
-    @Test("The photos come first, then the one slot that adds, then empty slots up to the most there may be")
+    @Test("The photos come first, then the one slot that adds, then, for six or fewer, empty slots up to the most")
     func slots() {
         #expect(Look.slots(count: 2, maximum: 6) == [.photo(0), .photo(1), .add([.photo]), .empty, .empty, .empty])
         #expect(Look.slots(count: 0, maximum: 3) == [.add([.photo]), .empty, .empty])
@@ -34,6 +34,21 @@ struct PhotoSlotGridTests {
         #expect(Look.slots(count: 4, maximum: 3).count == 4, "photos past the most still show")
         #expect(Look.slots(count: 0, maximum: 0).isEmpty)
         #expect(Look.emptyPlaces(in: Look.slots(count: 2, maximum: 6)) == [3, 4, 5], "known by their places")
+    }
+
+    /// A maximum of 20 drew 17 empty frames past the slot that adds: a page of nothing to scroll past.
+    @Test("A grid whose most is past two standard rows ends at the slot that adds; six or fewer keeps its empty slots")
+    func largeMaximum() {
+        #expect(Look.slots(count: 2, maximum: 20) == [.photo(0), .photo(1), .add([.photo])])
+        #expect(Look.slots(count: 2, maximum: 20, adding: [.photo, .video])
+            == [.photo(0), .photo(1), .add([.photo]), .add([.video])], "a slot per kind, and no empty one")
+        #expect(Look.slots(count: 0, maximum: 7) == [.add([.photo])])
+        #expect(Look.slots(count: 4, maximum: 6)
+            == [.photo(0), .photo(1), .photo(2), .photo(3), .add([.photo]), .empty])
+        #expect(Look.showsEmptySlots(maximum: 6))
+        #expect(!Look.showsEmptySlots(maximum: 7))
+        #expect(Look.showsEmptySlots(maximum: 1))
+        #expect(Look.showsEmptySlots(maximum: 0))
     }
 
     @Test("Each photo offers what applies where it stands: the first is the main one, the last can't move later")
@@ -194,7 +209,8 @@ struct PhotoSlotGridTests {
         #expect(first.actions.map(\.name) == [.kit(Look.words(of: .remove))])
         let photos = HeldValue(Self.photos)
         let grid = DrawnAccessibility(Self.grid(photos))
-        #expect(grid.applied.contains(Look.addAccessibility([.photo], isRequired: false)), "the slot that adds")
+        let add = Look.addAccessibility([.photo], isRequired: false, placesLeft: 3)
+        #expect(grid.applied.contains(add), "the slot that adds, with the three places left")
         let middle = Look.photoAccessibility(
             index: 1,
             count: 3,
@@ -205,6 +221,46 @@ struct PhotoSlotGridTests {
         #expect(grid.applied.contains(middle))
         try grid.performAction(named: "Make Main Photo")
         #expect(photos.value.first?.id == "hills", "the first photo offering it, the second, became the main one")
+    }
+
+    /// The slot that adds said nothing of how many more fit, so past two rows, where the empty frames stop, people
+    /// found the most only as the slot went (owner item 39).
+    @Test("The slot that adds counts the places left, under its symbol and as its value; with no most it counts none")
+    func placesLeft() {
+        #expect(Look.placesLeft(count: 2, maximum: 14) == 12)
+        #expect(Look.placesLeft(count: 0, maximum: 6) == 6)
+        #expect(Look.placesLeft(count: 7, maximum: 6) == 0, "photos past the most leave none")
+        #expect(Look.placesLeft(count: 2, maximum: .max) == nil, "a grid that takes any number has no count")
+        let twelve = Look.addAccessibility([.photo], isRequired: false, placesLeft: 12)
+        #expect(AccessibilityWords(twelve).label == "Add Photo", "its name stays")
+        #expect(AccessibilityWords(twelve).value == "12 left")
+        #expect(Look.addAccessibility([.photo], isRequired: false, placesLeft: nil).value == nil)
+        let photos = Array(Self.photos.prefix(2))
+        let drawn = AppliedAccessibilityReading.values(
+            in: PhotoSlotGrid(.constant(photos), maximum: 14, onAdd: {}, onRetry: { _ in }).frame(width: 360)
+        )
+        #expect(drawn.contains(twelve))
+        let anyNumber = AppliedAccessibilityReading.values(
+            in: PhotoSlotGrid(.constant(photos), maximum: .max, onAdd: {}, onRetry: { _ in }).frame(width: 360)
+        )
+        #expect(anyNumber.contains(Look.addAccessibility([.photo], isRequired: false, placesLeft: nil)))
+        #expect(!anyNumber.map(AccessibilityWords.init).contains { $0.value?.hasSuffix(" left") == true })
+    }
+
+    @Test(
+        "A slot that adds with its count draws whole in every theme, from the leading edge in either direction",
+        arguments: Theme.Family.allCases, ComponentDirection.directions
+    )
+    func placesLeftDraws(family: Theme.Family, direction: LayoutDirection) throws {
+        try ComponentDirection.expectDraws(
+            PhotoSlotGrid(.constant(Array(Self.photos.prefix(2))), maximum: 14, onAdd: {}, onRetry: { _ in })
+                .frame(width: 360)
+                .padding(20),
+            width: 400,
+            height: 200,
+            family: family,
+            direction: direction
+        )
     }
 
     @Test("Its columns, shape and spacing come from the photo slot grid tokens; one column at accessibility sizes")

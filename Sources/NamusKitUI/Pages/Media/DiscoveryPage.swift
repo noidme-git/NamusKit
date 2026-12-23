@@ -213,8 +213,8 @@ struct DiscoveryDeck: Equatable {
 
     /// `quota` with `change` more left: unlimited stays so.
     private static func adding(_ change: Int, to quota: Quota) -> Quota {
-        guard case .limited(let remaining, let total, let renewalDate) = quota else { return quota }
-        return .limited(remaining: remaining + change, total: total, renewalDate: renewalDate)
+        guard case .limited(let remaining, let total, let renewalDate, let endDate) = quota else { return quota }
+        return .limited(remaining: remaining + change, total: total, renewalDate: renewalDate, endDate: endDate)
     }
 }
 

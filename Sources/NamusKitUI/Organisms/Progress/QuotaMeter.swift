@@ -1,26 +1,32 @@
 import NamusKitCore
 import SwiftUI
 
-/// An allowance and what's left of it: "3 of 5 left", "12 of 30 left", "Unlimited", with when it renews.
+/// An allowance and what's left of it: "3 of 5 left", "12 of 30 left", "Unlimited", with when it renews or ends.
 ///
 /// The app's noun says what's counted, such as "Highlights" or "Contacts you can view". Where the allowance has a
 /// total, a bar shows the share left, with the count beside it; without one, the count alone; an unlimited allowance
 /// says so, with no bar. Once none are left the bar and the words take the warning's tone, and the words say "None
-/// left", so it shows by more than colour. Where the app gives a renewal date, a line under it counts down to it,
-/// "Renews in 3:59:12", as a ``CountdownText`` does. The kit shows only the app's own numbers: it never counts down an
-/// allowance by itself, never makes up a shortage, and shows a renewal only at the date the app gives. The bar's
-/// tones come from ``QuotaMeterTokens``. The noun starts, and the count ends, the theme's smallest spacing in from the
-/// meter's sides, grown with the text, as ``TextMarkRoom`` keeps: a Devanagari word's headline can reach past the
-/// start of its line. The bar's gauge keeps that room itself; the meter keeps it around the words it draws on its own.
+/// left", so it shows by more than colour. Where the app gives a renewal date, a line under it says the day it
+/// renews, "Renews on 5 Jan", with the year where it isn't this year's; in its last week, the days left, "Renews in 5
+/// days"; and in its last day counts down to it, "Renews in 3:59:12", as a ``CountdownText`` does. Where the app gives
+/// an end date instead, such as a package's last day, or one that comes before the renewal, the line says "Valid till
+/// 5 Jan". The kit shows only the app's own numbers: it never counts down an allowance by itself, never makes up a
+/// shortage, and shows a renewal or an end only at the date the app gives. The bar's tones come from
+/// ``QuotaMeterTokens``. The noun starts, and the count ends, the theme's smallest spacing in from the meter's sides,
+/// grown with the text, as ``TextMarkRoom`` keeps: a Devanagari word's headline can reach past the start of its line.
+/// The bar's gauge keeps that room itself; the meter keeps it around the words it draws on its own.
 ///
 /// ```swift
 /// QuotaMeter(.limited(remaining: 3, total: 5, renewalDate: highlights.renewal), noun: Text("Highlights"))
+/// QuotaMeter(.limited(remaining: 2, total: 5, endDate: package.lastDay), noun: Text("Boosts"))
 /// QuotaMeter(.limited(remaining: 12), noun: Text("Contacts you can view"))
 /// QuotaMeter(.unlimited, noun: Text("Likes"))
 /// ```
 ///
 /// VoiceOver reads the allowance as one element, the noun with what's left as its value, "Highlights, 3 of 5 left",
-/// and the renewal after it as "Renews in" with the time left in words, "4 hours, 12 minutes". It isn't a control.
+/// and the line after it as one element, its day read in full, "Renews on Tuesday, 5 January 2027" or "Valid till
+/// Tuesday, 5 January 2027"; in the last week, the days left, "Renews in 5 days"; in the last day, "Renews in" with the
+/// time left in words, "4 hours, 12 minutes". It isn't a control.
 ///
 /// It writes to the log under "ui.quota-meter", at debug, which band of the allowance it shows as it appears and as
 /// that changes, `some`, `none` or `unlimited`, and at warning when it shows none left. Never the noun, the counts or
@@ -29,7 +35,9 @@ import SwiftUI
 /// Don't use it to hurry people into buying more: show the real numbers, and say what renews them.
 ///
 /// - Made of: the noun in a text role, a `Gauge` with ``CapacityGaugeStyle`` whose value's label counts what's left,
-///   and a ``CountdownText`` to the renewal. What's left is the kit's own phrase, "3 of 5 left", rather than a
+///   and the renewal's or the end's day, or the days left, in a text role, or a ``CountdownText`` to the renewal in its
+///   last day. What's
+///   left is the kit's own phrase, "3 of 5 left", rather than a
 ///   ``CountText``: a part of a total is two numbers in one string of the kit's catalogue, which each language orders
 ///   as it reads them, and ``CountText`` writes one count with the app's noun.
 /// - Used by: an app's likes and highlights, contact views, boosts and other allowances.
@@ -100,30 +108,13 @@ public struct QuotaMeter: View {
                 }
             }
             .viewAccessibility(QuotaMeterLook.accessibility(quota, noun: noun))
-            if case .limited(_, _, let renewal?) = quota {
-                QuotaMeterRenewal(date: renewal)
+            if case .limited(_, _, let renewalDate, let endDate) = quota, renewalDate != nil || endDate != nil {
+                QuotaMeterRenewal(renewalDate: renewalDate, endDate: endDate)
                     .textMarkRoom(.horizontal)
             }
         }
         .textMarkRoom(.bottom)
         .logsShowing(band, as: QuotaMeterEvents.self)
-    }
-}
-
-/// The line under a meter that counts down to its renewal: "Renews in", then the time left.
-private struct QuotaMeterRenewal: View {
-    let date: Date
-
-    @Environment(\.resolvedTheme) private var theme
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: theme.spacing.xxSmall) {
-            Text(QuotaMeterLook.renewsInWords)
-                .textRole(.footnote)
-                .viewAccessibility(.hidden)
-            CountdownText(until: date, endedText: Text(QuotaMeterLook.renewingWords), warningBelow: .zero)
-                .viewAccessibility(QuotaMeterLook.renewalAccessibility)
-        }
     }
 }
 
@@ -140,7 +131,7 @@ enum QuotaMeterLook {
         switch quota {
         case .unlimited:
             return KitWords.unlimited
-        case .limited(_, let total, _):
+        case .limited(_, let total, _, _):
             guard let remaining = quota.shownRemaining, remaining > 0 else { return noneLeftWords }
             if let total, total > 0 {
                 return leftWords(remaining, of: total)
@@ -167,12 +158,6 @@ enum QuotaMeterLook {
         ViewAccessibility(element: .ignoringParts, label: .words(.given(noun)), value: .kit(countWords(quota)))
     }
 
-    /// What VoiceOver hears of the renewal: "Renews in", in place of the countdown's own "Time left", with its time
-    /// left as the value.
-    static var renewalAccessibility: ViewAccessibility {
-        ViewAccessibility(label: .words(.kit(renewsInWords)))
-    }
-
     /// "3 of 5 left": how many are left of an allowance that renews at a total.
     static func leftWords(_ count: Int, of total: Int) -> LocalizedStringResource {
         LocalizedStringResource(
@@ -194,30 +179,6 @@ enum QuotaMeterLook {
             comment: """
                 Beside an allowance such as likes or contacts a person may view, and read by VoiceOver: all of it is \
                 used until it renews.
-                """
-        )
-    }
-
-    /// "Renews in".
-    static var renewsInWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Renews in",
-            bundle: #bundle,
-            comment: """
-                Before a countdown under an allowance such as likes, and VoiceOver's name for that countdown: the time \
-                left until the allowance renews, such as Renews in 3:59:12.
-                """
-        )
-    }
-
-    /// "Renewing": what the countdown shows once its time has run out, until the app gives the renewed allowance.
-    static var renewingWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Renewing",
-            bundle: #bundle,
-            comment: """
-                Shown in place of the countdown under an allowance such as likes once its time has run out, while the \
-                app renews it.
                 """
         )
     }
@@ -264,6 +225,10 @@ struct QuotaMeterEvents: ShowingEvents {
             QuotaMeter(
                 .limited(remaining: 3, total: 5, renewalDate: .now.addingTimeInterval(4 * 3_600)),
                 noun: String("Highlights")
+            )
+            QuotaMeter(
+                .limited(remaining: 2, total: 5, renewalDate: .now.addingTimeInterval(30 * 86_400)),
+                noun: String("Boosts")
             )
             QuotaMeter(.limited(remaining: 0, total: 30), noun: String("Contacts you can view"))
             QuotaMeter(.limited(remaining: 12), noun: String("Boosts"))

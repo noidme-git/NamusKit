@@ -1,20 +1,25 @@
 import SwiftUI
 
 /// The amount to pay, in the person's locale, with the unit price after it when there's one: "₹1,00,000",
-/// "₹249 ₹99/100 g". An amount of zero reads "Free", unless the app asks for the amount.
+/// "₹249 ₹99/100 g"; or how something is priced, a range or a price per period: "₹500 – ₹800", "₹15,000/month". An
+/// amount of zero reads "Free", unless the app asks for the amount; an end of a range, or an amount paid each period,
+/// reads as the amount.
 ///
 /// The amount is formatted, never worked out: the view shows the ``Price`` it's given, grouped and with the currency
 /// symbol of the environment's locale, so ₹100000 reads "₹1,00,000" in India. A whole amount shows no minor units
 /// (₹499, $5); any other shows the currency's minor units (₹499.50) and every further digit it has (₹0.995, as a
 /// unit price can be), so a price written exactly is never rounded. An amount that came through a `Double` shows the
-/// digits it was written with: `Decimal(19.99)` is 19.98999999999999488, and shows as $19.99. VoiceOver reads the
-/// currency's full name, such as "499 Indian rupees". The view only draws, and writes nothing to the log.
+/// digits it was written with: `Decimal(19.99)` is 19.98999999999999488, and shows as $19.99. A range shows its two
+/// ends, lowest first, with the dash a range takes between them, and a period follows the amount or the range.
+/// VoiceOver reads the currency's full name, such as "499 Indian rupees", and a range and a period in the kit's words,
+/// such as "From 500 Indian rupees to 800 Indian rupees a month". The view only draws, and writes nothing to the log.
 ///
 /// ```swift
 /// PriceText(product.price)
 /// PriceText(product.price, emphasis: .prominent)
 /// PriceText(pack.price, unitPrice: PriceText.UnitPrice(pack.pricePer100Grams, per: Text("100 g")))
 /// PriceText(wallet.balance, zero: .amount)                     // ₹0, where "Free" would be wrong
+/// PriceText(Pricing(amount: 15_000, currencyCode: "INR", period: .month)) // ₹15,000/month
 /// ```
 ///
 /// Don't use it to work out a price, such as a total or a discount: give it the amount the app worked out.
@@ -71,7 +76,7 @@ public struct PriceText: View {
         }
     }
 
-    private let price: Price
+    private let pricing: Pricing
     private let emphasis: Emphasis
     private let unitPrice: UnitPrice?
     private let zero: Zero
@@ -85,10 +90,26 @@ public struct PriceText: View {
     ///   - unitPrice: The price of one unit, shown after it; none by default.
     ///   - zero: What an amount of zero reads: "Free" by default, or the amount.
     public init(_ price: Price, emphasis: Emphasis = .regular, unitPrice: UnitPrice? = nil, zero: Zero = .free) {
-        self.price = price
+        self.pricing = Pricing(price)
         self.emphasis = emphasis
         self.unitPrice = unitPrice
         self.zero = zero
+    }
+
+    /// Creates the text of how something is priced: one price, or a range, paid once or per period.
+    ///
+    /// A range shows its two ends, lowest first, "₹500 – ₹800"; a period follows the amount or the range,
+    /// "₹15,000/month"; and each is written as an amount, never "Free". One price paid once shows as
+    /// ``init(_:emphasis:unitPrice:zero:)`` shows a price.
+    ///
+    /// - Parameters:
+    ///   - pricing: How it's priced.
+    ///   - emphasis: How much the price stands out; regular by default.
+    public init(_ pricing: Pricing, emphasis: Emphasis = .regular) {
+        self.pricing = pricing
+        self.emphasis = emphasis
+        self.unitPrice = nil
+        self.zero = .free
     }
 
     /// Creates the text of a price whose amount is drawn in `amountTone`'s text colour, as a price label draws a deal;
@@ -122,16 +143,15 @@ public struct PriceText: View {
     static let accessibility = ViewAccessibility(element: .combined)
 
     @ViewBuilder private var amount: some View {
-        if PriceFormat.showsFree(price, zero: zero) {
+        if let price = pricing.single, PriceFormat.showsFree(price, zero: zero) {
             PriceFormat.free
                 .foregroundStyle(theme.palette.success.text)
                 .textRole(emphasis.role)
         } else {
-            let shown = PriceFormat.shownAmount(of: price)
-            Text(shown, format: PriceFormat.shownStyle(for: price))
+            PriceFormat.pricingText(pricing)
                 .monospacedDigit()
                 .textLook(TextLook(emphasis.role, coloring: amountTone.map { .tone($0) }))
-                .viewAccessibility(PriceFormat.amountAccessibility(price))
+                .viewAccessibility(PriceFormat.pricingAccessibility(pricing))
         }
     }
 }
@@ -145,14 +165,18 @@ enum PriceFormat {
         Price.settled(price.amount)
     }
 
-    /// The style the shown amount is written in: the currency's symbol, grouped as the locale groups numbers, with no
-    /// minor units for a whole amount, and otherwise the currency's minor units and as many more digits as the amount
-    /// has, so it's never rounded. SwiftUI gives it the environment's locale.
+    /// The style the shown amount is written in: the currency's symbol, grouped as the locale groups numbers, with the
+    /// digits ``fractionLength(of:)`` gives. SwiftUI gives it the environment's locale.
     static func shownStyle(for price: Price) -> Decimal.FormatStyle.Currency {
-        let style = Decimal.FormatStyle.Currency(code: price.currencyCode)
+        Decimal.FormatStyle.Currency(code: price.currencyCode).precision(.fractionLength(fractionLength(of: price)))
+    }
+
+    /// How many digits after the decimal point `price` is written with: none for a whole amount, and otherwise the
+    /// currency's minor units, or as many more as the amount has, so it's never rounded: 0 for ₹2,000, 2 for ₹499.50,
+    /// 3 for ₹0.995. The one owner of money's digits, for every amount the kit writes.
+    static func fractionLength(of price: Price) -> Int {
         let digits = fractionDigits(of: shownAmount(of: price))
-        guard digits > 0 else { return style.precision(.fractionLength(0)) }
-        return digits > minorUnits(of: price.currencyCode) ? style.precision(.fractionLength(digits)) : style
+        return digits == 0 ? 0 : max(digits, minorUnits(of: price.currencyCode))
     }
 
     /// The style VoiceOver reads the shown amount in: the same digits, with the currency's full name, such as
@@ -228,17 +252,15 @@ enum PriceFormat {
         )
     }
 
-    /// What VoiceOver hears of a range of prices: "From 499 Indian rupees to 899 Indian rupees".
+    /// What VoiceOver hears of a range of prices, in the kit's words for a range
+    /// (``KitWords/spokenRange(_:format:_:format:)``), each end as every price is read: "From 499 Indian rupees to
+    /// 899 Indian rupees".
     static func rangeAccessibility(from lowest: Price, to highest: Price) -> ViewAccessibility {
-        let (low, lowStyle) = (shownAmount(of: lowest), spokenStyle(for: lowest))
-        let (high, highStyle) = (shownAmount(of: highest), spokenStyle(for: highest))
-        return ViewAccessibility(label: .words(.kit(LocalizedStringResource(
-            "From \(low, format: lowStyle) to \(high, format: highStyle)",
-            bundle: #bundle,
-            comment: """
-                VoiceOver's reading of a range of prices, lowest first, such as a product's before its size or colour \
-                is chosen: From 499 rupees to 899 rupees.
-                """
+        ViewAccessibility(label: .words(.kit(KitWords.spokenRange(
+            shownAmount(of: lowest),
+            format: spokenStyle(for: lowest),
+            shownAmount(of: highest),
+            format: spokenStyle(for: highest)
         ))))
     }
 
