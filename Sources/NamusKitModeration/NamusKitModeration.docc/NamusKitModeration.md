@@ -16,6 +16,16 @@ person can type it back in any case, with I and L read as 1 and O as 0. The oper
 the ticket through its ``ReportTicket/State``s, and its ``ModerationDecision`` says what it did, why, and the
 ``ModerationDecision/Appeal`` it offers.
 
+The operator's ``ReportCatalogue`` lists its reasons, what each asks of the person, and the ``ResponseClock`` its
+reports run on. It's untrusted input, so ``ReportCatalogue/validated(requiring:limits:)`` checks it against its rules,
+its ``ReportCatalogue/Limits`` and the reasons the app requires, and the app falls back to a catalogue of its own when
+it's refused. ``ReportCatalogue/reasons(for:)`` gives the reasons for a kind of subject: the pinned ones first, then
+the rest and their groups, in the operator's order.
+
+What an operator says about content comes as values too: a ``ContentLabel`` on a subject, a ``ContentWarning`` an app
+asks before showing, and a ``DenyList`` that denies a subject by its own identifier, by who made it, or by where it
+sits.
+
 This kit is about content and reports. NamusKitSafety is about a person's own safety (SOS, check-ins and reminders),
 and the two share no types.
 
@@ -49,6 +59,17 @@ writes an identifier only redacted, never a report's words.
 - ``ModerationDecision/Outcome``
 - ``ModerationDecision/Appeal``
 
+### Labels and deny lists
+
+- ``ContentLabel``
+- ``ContentWarning``
+- ``DenyList``
+
 ### The catalogue
 
 - ``ReportCatalogue``
+- ``ReportCatalogue/Reason``
+- ``ReportCatalogue/Group``
+- ``ReportCatalogue/Contact``
+- ``ReportCatalogue/Limits``
+- ``ResponseClock``
