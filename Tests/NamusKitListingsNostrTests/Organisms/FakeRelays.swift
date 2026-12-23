@@ -7,7 +7,7 @@ import Synchronization
 
 /// Relays in memory, as ``NostrListingService`` uses them: each keeps what it accepts, every version of it, and serves
 /// what matches a read, newest first, leaving out what its author's deletions name (NIP-09). Each answers OK unless a
-/// test queued another answer, and a refused event isn't kept.
+/// test queued another answer, and a refused event isn't kept; a read fails only as a test said.
 actor FakeRelays: ListingRelays {
     /// The app's relay.
     static let app = URL(string: "wss://relay.example.com")!
@@ -24,10 +24,17 @@ actor FakeRelays: ListingRelays {
     private var answers: [URL: [PublishOutcome]] = [:]
     /// Every read's filters, in order.
     private(set) var reads: [[Filter]] = []
+    /// The error the reads `refusing` picks throw, as a relay that closes them.
+    private var readRefusal: (error: ListingsError, refusing: @Sendable ([Filter]) -> Bool)?
 
     /// Queues the relay's answers to the next events it's sent.
     func answer(_ relay: URL, _ outcomes: PublishOutcome...) {
         answers[relay, default: []] += outcomes
+    }
+
+    /// Makes each read whose filters `refusing` picks throw `error`, as a relay that closes it.
+    func refuseReads(with error: ListingsError, where refusing: @escaping @Sendable ([Filter]) -> Bool) {
+        readRefusal = (error, refusing)
     }
 
     /// Makes the relay one nothing reaches.
@@ -62,6 +69,9 @@ actor FakeRelays: ListingRelays {
 
     func events(matching filters: [Filter], on urls: Set<URL>) async throws(ListingsError) -> [Event] {
         reads.append(filters)
+        if let readRefusal, readRefusal.refusing(filters) {
+            throw readRefusal.error
+        }
         var found: [Event.ID: Event] = [:]
         for url in urls {
             let shown = Self.undeleted(stored[url] ?? [])

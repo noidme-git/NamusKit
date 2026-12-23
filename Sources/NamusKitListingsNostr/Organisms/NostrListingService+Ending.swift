@@ -84,7 +84,7 @@ extension NostrListingService {
     /// isn't written over: `recorded`, when given, is the one to send.
     ///
     /// - Throws: As the app's relay answers; ``ListingsError/serverUnavailable`` while another relay that might take
-    ///   the deletion when it's sent again hasn't; and the photo host's failure, as ``deletePhotos(_:)`` gives it,
+    ///   the deletion when it's sent again hasn't; and the photo host's failure, as ``deletePhotos(_:of:)`` gives it,
     ///   while a photo is left: each sent again when the change is. When the app's relay refuses the deletion for
     ///   good, it's forgotten with its photos, so the next attempt signs one afresh.
     func sendDeletion(
@@ -96,7 +96,7 @@ extension NostrListingService {
         var gone: Set<URL> = []
         var photoFailure: ListingsError?
         if refusal == nil, !record.photos.isEmpty {
-            (gone, photoFailure) = await deletePhotos(record.photos)
+            (gone, photoFailure) = await deletePhotos(record.photos, of: address)
         }
         let reloaded = loadRecord(of: address)
         var current = reloaded ?? record
@@ -161,18 +161,41 @@ extension NostrListingService {
         return (done, refusal)
     }
 
-    /// Deletes each of `photos` from the photo host, one after another, each with an authorization of its own, and
-    /// gives those that are gone and the failure that leaves the rest for the change's next attempt. A photo that
-    /// isn't a blob on one of the photo hosts, or that the host refuses to delete for good, is left to the host's own
-    /// clean-up, so it counts as gone; so does every photo when the service has no photo host now.
-    func deletePhotos(_ photos: Set<URL>) async -> (gone: Set<URL>, failure: ListingsError?) {
+    /// Deletes each of `photos`, the deleted listing's at `address`, from the photo host, one after another, each with
+    /// an authorization of its own, and gives those that are gone and the failure that leaves the rest for the change's
+    /// next attempt. A photo whose blob another of the person's listings on the app's relay shows stays on the host,
+    /// and counts as gone; while those listings can't be read for now, every photo stays for the next attempt. A photo
+    /// that isn't a blob on one of the photo hosts, or that the host refuses to delete for good, is left to the host's
+    /// own clean-up, so it counts as gone; so does every photo when the service has no photo host now, or when the
+    /// app's relay won't let the person's listings be read.
+    func deletePhotos(
+        _ photos: Set<URL>,
+        of address: EventAddress
+    ) async -> (gone: Set<URL>, failure: ListingsError?) {
         guard let client = self.photos else {
             log.notice("No photo host to delete \(photos.count) photo(s) from: they're left to it")
             return (photos, nil)
         }
+        let shown: Set<URL>
+        do throws(ListingsError) {
+            shown = try await blobsShown(besides: address, on: client)
+        } catch {
+            guard error.isRetryable else {
+                log.warning("The person's listings can't be read, so their photos are left to the photo host: \(error)")
+                return (photos, nil)
+            }
+            log.warning("The person's listings can't be read now, so the photos of \(redacted: address.tagValue) wait")
+            return ([], error)
+        }
         var gone: Set<URL> = []
+        var kept = 0
         var failure: ListingsError?
         for url in photos.sorted(by: { $0.absoluteString < $1.absoluteString }) {
+            if let blob = client.canonicalURL(of: url), shown.contains(blob) {
+                kept += 1
+                gone.insert(url)
+                continue
+            }
             do throws(APIError) {
                 try await client.delete(url, signedBy: signer)
                 gone.insert(url)
@@ -186,7 +209,31 @@ extension NostrListingService {
                 }
             }
         }
+        if kept > 0 {
+            log.info("\(kept) photo(s) of the listing \(redacted: address.tagValue) stay: another listing shows them")
+        }
         return (gone, failure)
+    }
+
+    /// The canonical URLs of the blobs on `client`'s hosts that the person's listings on the app's relay show, besides
+    /// the listing at `address`.
+    ///
+    /// - Throws: The relay's refusal of the read.
+    private func blobsShown(
+        besides address: EventAddress,
+        on client: BlossomClient
+    ) async throws(ListingsError) -> Set<URL> {
+        let filter = Filter(authors: [signer.publicKey], kinds: [codec.format.kind])
+        let events = try await relays.events(matching: [filter], on: [configuration.relay])
+        var shown: Set<URL> = []
+        for event in events where filter.matches(event) && event.address != address {
+            for photo in codec.listing(from: event)?.content.photos ?? [] {
+                if let blob = photo.url.flatMap(client.canonicalURL(of:)) {
+                    shown.insert(blob)
+                }
+            }
+        }
+        return shown
     }
 
     /// The host of a relay's URL, the only part of it the log shows.

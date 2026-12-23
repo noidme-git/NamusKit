@@ -195,6 +195,18 @@ struct BlossomClientTests {
         #expect(elsewhere.requests.isEmpty)
     }
 
+    // MARK: Addresses
+
+    @Test func aBlobsCanonicalURLIsItsServerAndHashWhateverItsExtension() {
+        let canonical = server.baseURL.appending(path: Self.hash)
+        let elsewhere = StubServer(responses: [])
+
+        #expect(client.canonicalURL(of: server.baseURL.appending(path: "\(Self.hash).jpg")) == canonical)
+        #expect(client.canonicalURL(of: canonical) == canonical)
+        #expect(client.canonicalURL(of: server.baseURL.appending(path: "photo.jpg")) == nil)
+        #expect(client.canonicalURL(of: elsewhere.baseURL.appending(path: Self.hash)) == nil)
+    }
+
     // MARK: Deleting
 
     @Test func aDeleteIsSignedForThatBlob() async throws {

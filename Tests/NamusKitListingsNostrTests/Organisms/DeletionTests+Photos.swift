@@ -8,7 +8,7 @@ import Synchronization
 import Testing
 
 /// A deleted listing's photos leave the photo host once the app's relay has taken its deletion, each with its own
-/// authorization; a sold listing keeps them.
+/// authorization, unless another of the person's listings shows the same blob; a sold listing keeps them.
 extension DeletionTests {
     /// The SHA-256 of "other": a second blob's address.
     static let otherHash = "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa"
@@ -92,6 +92,36 @@ extension DeletionTests {
         await #expect(throws: ListingsError.notFound) {
             try await service(photos: photoHost(host)).delete(id, key: .sample("delete-2"))
         }
+    }
+
+    @Test func aPhotoAnotherOfThePersonsListingsShowsStaysOnThePhotoHost() async throws {
+        let host = StubServer { _ in .status(200) }
+        let id = try await created(contentWithPhotos(on: host))
+        var second = Samples.content(details: "A second bicycle.")
+        second.photos = [Listing.Photo(id: .sample("photo-3"), url: host.baseURL.appending(path: Self.otherHash))]
+        _ = try await service().create(in: Samples.bicycles, second, key: .sample("write-2"))
+
+        try await service(photos: photoHost(host)).delete(id, key: .sample("delete-1"))
+
+        #expect(try deletions(at: host) == [Samples.blobHash: "delete"])
+        await #expect(throws: ListingsError.notFound) {
+            try await service(photos: photoHost(host)).delete(id, key: .sample("delete-1"))
+        }
+    }
+
+    @Test func whileThePersonsOtherListingsCantBeReadADeletedListingsPhotosStay() async throws {
+        let host = StubServer { _ in .status(200) }
+        let id = try await created(contentWithPhotos(on: host))
+        await relays.refuseReads(with: .serverUnavailable) { filters in
+            filters.contains { $0.kinds == [30402] && $0.tags["d"] == nil }
+        }
+
+        await #expect(throws: ListingsError.serverUnavailable) {
+            try await service(photos: photoHost(host)).delete(id, key: .sample("delete-1"))
+        }
+
+        #expect(host.requests.isEmpty)
+        #expect(await relays.sentEvents(to: FakeRelays.app).map(\.kind) == [30402, .deletion])
     }
 
     @Test func aSoldListingKeepsItsPhotosForTheSoldCopy() async throws {

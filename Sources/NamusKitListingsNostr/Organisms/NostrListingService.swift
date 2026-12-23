@@ -47,7 +47,8 @@ import NamusKitNostr
 /// shows it is deleted with an authorization of its own. Once the app's relay has taken a deleted listing's deletion,
 /// its photos are deleted from the photo host the same way, so copies on relays that ignore deletions lose them too;
 /// while one is left, the change fails as the host's failure says, and sending it again deletes only what's left. A
-/// sold listing keeps its photos for its sold copy.
+/// photo whose blob another of the person's listings on the app's relay shows stays. A sold listing keeps its photos
+/// for its sold copy.
 ///
 /// **Moderation.** The newest label (NIP-32) the app's moderators signed about a listing is its
 /// ``Listing/moderation``, and a listing they rejected or removed is in that state, whatever its owner published.

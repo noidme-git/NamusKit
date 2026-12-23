@@ -148,6 +148,14 @@ public struct BlossomClient: Sendable {
         return data
     }
 
+    /// The URL that names the blob at `url` as ``upload(_:contentType:to:signedBy:)`` gives it: its server and its
+    /// hash, without an extension. Two URLs name one blob when their canonical URLs are equal.
+    ///
+    /// - Returns: Nil when `url` isn't a blob's address on one of ``servers``.
+    public func canonicalURL(of url: URL) -> URL? {
+        blobAddress(url).map { $0.server.appending(path: $0.hash) }
+    }
+
     /// Deletes the blob at `url` from its server. A blob the server no longer has (404) counts as deleted.
     ///
     /// - Parameters:

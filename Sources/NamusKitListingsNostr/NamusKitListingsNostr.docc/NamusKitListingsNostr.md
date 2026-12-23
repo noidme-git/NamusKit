@@ -76,7 +76,9 @@ Each photo goes to the first of the `BlossomClient`'s hosts as the person adds i
 signed for that one upload; the client reaches no host it doesn't list. A photo removed before any listing shows it is
 deleted with an authorization of its own. Once the app's relay has taken a deleted listing's deletion, its photos are
 deleted too, so the copies on relays that ignore deletions lose them; while one is left, the change fails as the
-host's failure says, and sending it again deletes only what's left. A sold listing keeps its photos for its sold copy.
+host's failure says, and sending it again deletes only what's left. A photo host keeps one blob for the same bytes, so a
+photo whose blob another of the person's listings on the app's relay shows stays, and while those listings can't be
+read the photos wait for the change's next attempt. A sold listing keeps its photos for its sold copy.
 A photo is public by its hash from its upload until it's deleted, a draft's included.
 
 ### Saved listings
