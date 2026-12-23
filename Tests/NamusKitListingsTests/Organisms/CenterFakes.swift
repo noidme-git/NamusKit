@@ -152,3 +152,66 @@ actor LateReads: ListingService {
         try await base.redeem(order)
     }
 }
+
+/// A store in memory whose first listing of one directory waits until ``open()``, as a slow disk keeps its caller
+/// waiting, so a test can act while a caller waits on the store. The wait ends by itself after 30 seconds, so a test
+/// that fails first can't hold it for ever.
+///
+/// The store's calls are synchronous, as a disk's are, so the wait holds the caller's thread: use it for one caller
+/// at a time.
+final class GatedFileStore: FileStore {
+    private struct Gate {
+        var isArmed = true
+        var isHolding = false
+    }
+
+    private let base = InMemoryFileStore()
+    private let directory: String
+    private let gate = Mutex(Gate())
+    private let opening = DispatchSemaphore(value: 0)
+
+    /// A store whose first listing of `directory` waits until ``open()``.
+    init(holding directory: String) {
+        self.directory = directory
+    }
+
+    /// Whether a caller waits on the listing now.
+    var isHolding: Bool {
+        gate.withLock { $0.isHolding }
+    }
+
+    /// Lets the caller waiting on the listing go on.
+    func open() {
+        opening.signal()
+    }
+
+    func contentsOfDirectory(at path: String) throws -> [String] {
+        let holds = gate.withLock { gate in
+            guard gate.isArmed, path == directory else { return false }
+            gate.isArmed = false
+            gate.isHolding = true
+            return true
+        }
+        if holds {
+            _ = opening.wait(timeout: .now() + .seconds(30))
+            gate.withLock { $0.isHolding = false }
+        }
+        return try base.contentsOfDirectory(at: path)
+    }
+
+    func load(_ path: String) throws -> Data? {
+        try base.load(path)
+    }
+
+    func save(_ data: Data, to path: String) throws {
+        try base.save(data, to: path)
+    }
+
+    func remove(_ path: String) throws {
+        try base.remove(path)
+    }
+
+    func removeAll() throws {
+        try base.removeAll()
+    }
+}

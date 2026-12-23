@@ -242,17 +242,26 @@ public actor ListingCenter {
             log.debug("Asked to start while started: nothing to do")
             return
         }
-        let kept: Kept?
         do {
-            kept = isLoaded ? nil : try loadKept()
             try await outbox.start()
         } catch {
             log.error("Couldn't start: the files can't be read now: \(error)")
             throw error
         }
-        // Another start, or a data wipe, may have come first while the outbox started: what they did stands.
-        let isTakingKept = kept != nil && !isLoaded
-        if let kept, isTakingKept {
+        // Read only now, with no wait before taking what's read: a call made while the outbox started kept its
+        // files, so they're read too, and nothing it did is written over. Another start, or a data wipe, may have
+        // come first: what they did stands.
+        let kept: Kept?
+        do {
+            kept = isLoaded ? nil : try loadKept()
+        } catch {
+            log.error("Couldn't start: the files can't be read now: \(error)")
+            if !isStarted {
+                await outbox.stop()
+            }
+            throw error
+        }
+        if let kept {
             isLoaded = true
             current = kept.snapshot
             confirmedSavedListings = kept.savedListings
@@ -261,7 +270,7 @@ public actor ListingCenter {
         }
         followAnswers()
         await followOutbox()
-        if isTakingKept {
+        if kept != nil {
             await sendAgain(current.writes)
         }
         guard !isStarted else { return }

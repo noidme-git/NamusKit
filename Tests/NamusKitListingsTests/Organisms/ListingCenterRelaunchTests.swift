@@ -135,6 +135,23 @@ struct ListingCenterRelaunchTests {
         #expect(await relaunched.snapshot.drafts.isEmpty)
     }
 
+    @Test("A draft made while start waits on the store is kept, not written over by what start read")
+    func draftMadeWhileStarting() async throws {
+        let gate = GatedFileStore(holding: "listings/outbox")
+        let fixture = CenterFixture(store: FaultInjectingFileStore(gate))
+        let center = fixture.center
+        async let started: Void = center.start()
+        #expect(await eventually { gate.isHolding })
+        let draft = await center.makeDraft(in: Samples.bicycles)
+        gate.open()
+        try await started
+
+        #expect(await center.snapshot.drafts.map(\.id) == [draft.id])
+        let relaunched = fixture.relaunched()
+        try await relaunched.start()
+        #expect(await relaunched.snapshot.drafts.map(\.id) == [draft.id])
+    }
+
     @Test("A relaunch uploads only the photos left, and the submit that waits for them goes once they're uploaded")
     func uploadsResumed() async throws {
         let fixture = CenterFixture()
