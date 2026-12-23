@@ -2,9 +2,9 @@ package nostr
 
 import "github.com/noidme-git/NamusKit/relay/strict"
 
-// The problems this package finds, beside strict's own. Each is a strict.Problem: ParseEvent gives them in a
-// strict.Errors, at the path of the value that breaks the rule, and Verify returns them as they are, so errors.Is
-// finds them.
+// The problems this package finds, beside strict's own. Each is a strict.Problem: ParseEvent and ParseFilter give
+// them in a strict.Errors, at the path of the value that breaks the rule, and Verify returns them as they are, so
+// errors.Is finds them.
 const (
 	// NoValue is a key an event must give that it leaves out, or gives as null.
 	NoValue strict.Problem = "no value"
