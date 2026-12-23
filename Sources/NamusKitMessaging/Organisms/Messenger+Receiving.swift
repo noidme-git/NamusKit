@@ -108,12 +108,15 @@ extension Messenger {
                 return try await receiveMessage(
                     event, body: body, inReplyTo: inReplyTo, from: sender, decision: decision
                 )
-            case .edit, .deletion, .reaction:
+            case .edit(let target, _, _), .deletion(let target), .reaction(let target, _):
                 // Answered as it applies: one held for its message waits unanswered until then.
-                return try await receiveChange(event, from: sender, byteCount: byteCount, decision: decision)
+                return try await receiveChange(
+                    event, of: target, from: sender, byteCount: byteCount, decision: decision
+                )
             case .receipt, .unknown:
-                let named = namedConversationID(for: event, from: sender.fingerprint)
-                await answer(event, from: sender, decision: decision, in: named)
+                // Filed as anything else is, so nothing for a group is answered unless the group admits its sender.
+                let filedIn = try await admittedConversationID(for: event, from: sender)
+                await answer(event, from: sender, decision: decision, in: filedIn)
                 return .unknown
             }
         } catch is WaitingForGroup {
@@ -208,25 +211,21 @@ extension Messenger {
 
     // MARK: Changes
 
-    /// Takes in an edit, a deletion or a reaction, and answers it once it applies. One for a message that hasn't
-    /// come yet is held unanswered, so that should this device forget it, as on a relaunch or past the limits on
-    /// what's held, its sender's outbox can send it again, when ``Arrival/deferred`` says; it's answered when the
-    /// message comes and it applies. One for a message the store removed or keeps out never applies, as the message
-    /// never comes: it's answered, so its sender's outbox stops sending it, and dropped.
+    /// Takes in an edit, a deletion or a reaction of the message with `target`, and answers it once it applies. One
+    /// for a message that hasn't come yet is held unanswered, so that should this device forget it, as on a relaunch
+    /// or past the limits on what's held, its sender's outbox can send it again, when ``Arrival/deferred`` says; it's
+    /// answered when the message comes and it applies. One for a message the store removed or keeps out never
+    /// applies, as the message never comes: it's answered, so its sender's outbox stops sending it, and dropped.
     ///
     /// - Throws: ``MessagingError/notEditable`` for an edit or a deletion of a message the sender didn't write, or an
     ///   edit of a step of an offer or into one, answered all the same, since it can never apply.
     private func receiveChange(
         _ event: Event,
+        of target: Message.ID,
         from sender: PublicIdentity,
         byteCount: Int,
         decision: SenderDecision
     ) async throws -> Arrival {
-        guard let target = event.target else {
-            let named = namedConversationID(for: event, from: sender.fingerprint)
-            await answer(event, from: sender, decision: decision, in: named)
-            return .unknown
-        }
         let filedIn = try await admittedConversationID(for: event, from: sender)
         // One that names no subject finds its message in a subject's thread too.
         let scope = lookupScope(filedIn: filedIn)

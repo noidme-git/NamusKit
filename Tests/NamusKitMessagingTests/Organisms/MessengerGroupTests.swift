@@ -136,6 +136,27 @@ struct MessengerGroupTests {
         #expect(try await bob.store.loadConversation(.group("team")) == nil)
     }
 
+    @Test func unknownKindForAGroupAnsweredOnlyWhenAdmitted() async throws {
+        // An outbox that never sends, so every receipt the messenger makes stays among its receipt items.
+        let bob = try await Person.make(now: now) { _ in .holdAsRequest }
+        let stranger = Identity()
+        bob.groups.set([Identity().publicIdentity], of: "team")
+        let forTeam = Event(id: "future-1", group: "team", date: now.now, content: .unknown(kind: 99))
+        let forUnheld = Event(id: "future-2", group: "unheld", date: now.now, content: .unknown(kind: 99))
+
+        let team = try await bob.messenger.receive(forTeam.sealed(from: stranger, to: bob.publicIdentity))
+        let unheld = try await bob.messenger.receive(forUnheld.sealed(from: stranger, to: bob.publicIdentity))
+
+        #expect(team == .refused)
+        #expect(unheld == .deferred)
+        #expect(await bob.messenger.receiptItems.isEmpty)
+        // A member's is answered.
+        bob.join("crew", with: [stranger.publicIdentity])
+        let forCrew = Event(id: "future-3", group: "crew", date: now.now, content: .unknown(kind: 99))
+        #expect(try await bob.messenger.receive(forCrew.sealed(from: stranger, to: bob.publicIdentity)) == .unknown)
+        #expect(await bob.messenger.receiptItems.count == 1)
+    }
+
     @Test func aMessengerWithoutMembershipTakesPartInNoGroup() async throws {
         let bob = try await Person.make(takesPartInGroups: false, now: now)
         let ana = Identity()
