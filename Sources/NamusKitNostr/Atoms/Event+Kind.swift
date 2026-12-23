@@ -50,6 +50,9 @@ extension Event {
         public static let directMessageRelays: Kind = 10050
         /// 22242: a client's response to a relay's challenge, presenting the key that signs it (NIP-42).
         public static let challengeResponse: Kind = 22242
+        /// 24242: an authorization for a Blossom server to take or delete one blob, by the key that signs it
+        /// (BUD-01).
+        public static let blobAuthorization: Kind = 24242
 
         /// Whether a relay keeps only the newest event of this kind for each author: 0, 3 and 10000–19999.
         public var isReplaceable: Bool {

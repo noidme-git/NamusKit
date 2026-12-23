@@ -79,7 +79,10 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   relays on the Realtime kit's connections that restore subscriptions on every new socket and answer NIP-42
   challenges (what a relay refused for want of credentials is sent again once it accepts a key, within one
   deadline), relay pools that publish to the relays you choose and merge subscriptions, typed publish outcomes with
-  the relay's reason for a refusal, NIP-44 encryption and NIP-59 gift wraps for private messages.
+  the relay's reason for a refusal, NIP-44 encryption and NIP-59 gift wraps for private messages, addressable
+  events' addresses and NIP-09 deletions, a signer seam, and a Blossom client over the API kit that keeps blobs such as
+  photos under their SHA-256, asks before it uploads, checks what it fetches against its address, and signs a short
+  kind-24242 authorization for each upload and deletion.
 - **NamusKitMesh** (Network): a Bluetooth LE mesh: nearby devices link in both roles at once, announce their public
   identity from the Identity kit with a little data of the app's own, and relay packets for each other until a hop
   limit runs out, so a message reaches devices out of range of its sender. Announces and messages are signed and
