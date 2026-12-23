@@ -29,9 +29,11 @@ func sniff(data []byte) Type {
 	return ""
 }
 
-// layout is what walking an image's structure finds: where the image ends.
+// layout is what walking an image's structure finds: where the image ends, and whether it holds anything the
+// server doesn't keep.
 type layout struct {
-	end int
+	end   int
+	extra bool
 }
 
 // format is how the server reads one image type: walking its structure, reading its size, and decoding it whole.
@@ -60,6 +62,9 @@ func (r Rules) checkImage(data []byte) (Type, error) {
 	shape, ok := codec.walk(data)
 	if !ok {
 		return "", Corrupt
+	}
+	if shape.extra {
+		return "", WithMetadata
 	}
 	if shape.end < len(data) {
 		return "", Trailing
@@ -90,13 +95,24 @@ const (
 	markerRST7 = 0xD7 // the last restart marker
 )
 
+// The JPEG markers of the application segments and the comment.
+const (
+	markerAPP0  = 0xE0 // JFIF, kept
+	markerAPP2  = 0xE2 // an ICC profile, kept; FlashPix and MPF, refused
+	markerAPP14 = 0xEE // Adobe's colour transform, kept
+	markerAPP15 = 0xEF
+	markerCOM   = 0xFE
+)
+
 // walkJPEG walks a JPEG from its SOI marker to its EOI marker, segment by segment and through the entropy-coded
-// data after each scan's header, and finds where the image ends. It reports false for a JPEG that breaks off, or
-// that breaks the format's structure on the way.
+// data after each scan's header, and finds where the image ends and whether a segment the server doesn't keep
+// (see keptSegment) is on the way. It reports false for a JPEG that breaks off, or that breaks the format's
+// structure on the way.
 func walkJPEG(data []byte) (layout, bool) {
 	if !bytes.HasPrefix(data, []byte(jpegStart[:2])) {
 		return layout{}, false
 	}
+	var found layout
 	at := 2
 	for {
 		// A marker is 0xFF and a code, after any number of 0xFF bytes that fill.
@@ -113,7 +129,8 @@ func walkJPEG(data []byte) (layout, bool) {
 		at++
 		switch {
 		case code == markerEOI:
-			return layout{end: at}, true
+			found.end = at
+			return found, true
 		case code == 0x00 || code == markerSOI:
 			return layout{}, false
 		case code == markerTEM || code >= markerRST0 && code <= markerRST7:
@@ -126,6 +143,9 @@ func walkJPEG(data []byte) (layout, bool) {
 		if length < 2 || at+length > len(data) {
 			return layout{}, false
 		}
+		if !keptSegment(code, data[at+2:at+length]) {
+			found.extra = true
+		}
 		at += length
 		if code == markerSOS {
 			var ok bool
@@ -134,6 +154,22 @@ func walkJPEG(data []byte) (layout, bool) {
 			}
 		}
 	}
+}
+
+// keptSegment reports whether the server keeps a JPEG segment with the code and payload given: every segment that
+// draws the picture, and of the application segments and the comment only APP0 (JFIF), an APP2 that holds an ICC
+// profile and APP14 (Adobe's colour transform). APP1 (Exif and XMP), APP13 (IPTC) and COM are metadata, and every
+// other application segment may carry anything.
+func keptSegment(code byte, payload []byte) bool {
+	switch {
+	case code == markerAPP0 || code == markerAPP14:
+		return true
+	case code == markerAPP2:
+		return bytes.HasPrefix(payload, []byte("ICC_PROFILE\x00"))
+	case code >= markerAPP0 && code <= markerAPP15 || code == markerCOM:
+		return false
+	}
+	return true
 }
 
 // skipEntropyData finds the marker that ends a scan's entropy-coded data, which starts at at. In that data, 0xFF is
@@ -153,12 +189,13 @@ func skipEntropyData(data []byte, at int) (int, bool) {
 }
 
 // walkPNG walks a PNG from its signature to its IEND chunk, chunk by chunk, checking each chunk's CRC, and finds
-// where the image ends. It reports false for a PNG that breaks off, or that breaks the format's structure on the
-// way.
+// where the image ends and whether a chunk the server doesn't keep (see keptChunk) is on the way. It reports false
+// for a PNG that breaks off, or that breaks the format's structure on the way.
 func walkPNG(data []byte) (layout, bool) {
 	if !bytes.HasPrefix(data, []byte(pngSignature)) {
 		return layout{}, false
 	}
+	var found layout
 	at := len(pngSignature)
 	for first := true; ; first = false {
 		// A chunk is its data's length, its type, its data and a CRC of its type and data.
@@ -176,10 +213,26 @@ func walkPNG(data []byte) (layout, bool) {
 			return layout{}, false
 		}
 		if string(kind) == "IEND" {
-			return layout{end: end}, true
+			found.end = end
+			return found, true
+		}
+		if !keptChunk(string(kind)) {
+			found.extra = true
 		}
 		at = end
 	}
+}
+
+// keptChunk reports whether the server keeps a PNG chunk of the type given: the critical chunks, and the ancillary
+// ones that say how to show the picture's colours, transparency and density. eXIf, tEXt, zTXt, iTXt and tIME are
+// metadata, and every other chunk, an animation's and private ones among them, may carry anything.
+func keptChunk(kind string) bool {
+	switch kind {
+	case "IHDR", "PLTE", "IDAT", "IEND", "tRNS", "cHRM", "gAMA", "iCCP", "sBIT", "sRGB", "cICP", "mDCV", "cLLI",
+		"bKGD", "pHYs":
+		return true
+	}
+	return false
 }
 
 // isChunkType reports whether a chunk's type is four ASCII letters, as PNG requires.

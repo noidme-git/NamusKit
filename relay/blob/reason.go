@@ -22,6 +22,10 @@ const (
 	// TooManyPixels is an image with more pixels than its namespace's maxPixels, such as a small file that would
 	// decode to gigabytes.
 	TooManyPixels Reason = "blob.pixels"
+	// WithMetadata is an image that carries metadata, or other data beside its picture and its colours: Exif, XMP,
+	// IPTC, a comment, text or a time. A blob's address is its hash, so the server can't strip it and keep the
+	// address: the uploader strips it first.
+	WithMetadata Reason = "blob.metadata"
 )
 
 // Words are the server's words for the reason, in English, for the X-Reason header.
@@ -41,6 +45,8 @@ func (r Reason) Words() string {
 		return "the image is wider or taller than this server takes"
 	case TooManyPixels:
 		return "the image has more pixels than this server takes"
+	case WithMetadata:
+		return "the image carries metadata: remove it before uploading"
 	}
 	return "the blob is refused"
 }
