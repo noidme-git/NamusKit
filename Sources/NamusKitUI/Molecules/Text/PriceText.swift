@@ -33,6 +33,7 @@ import SwiftUI
 ///   ``BundlePicker``'s rows,
 ///   ``ChipGroup``'s option prices,
 ///   ``ThreadRow``'s subject,
+///   ``OfferCard``'s amount,
 ///   and an app's prices.
 public struct PriceText: View {
     /// How much a price stands out.
@@ -260,18 +261,6 @@ enum PriceFormat {
             Text(shownAmount(of: lowest), format: shownStyle(for: lowest)),
             Text(shownAmount(of: highest), format: shownStyle(for: highest))
         )
-    }
-
-    /// What VoiceOver hears of a range of prices, in the kit's words for a range
-    /// (``KitWords/spokenRange(_:format:_:format:)``), each end as every price is read: "From 499 Indian rupees to
-    /// 899 Indian rupees".
-    static func rangeAccessibility(from lowest: Price, to highest: Price) -> ViewAccessibility {
-        ViewAccessibility(label: .words(.kit(KitWords.spokenRange(
-            shownAmount(of: lowest),
-            format: spokenStyle(for: lowest),
-            shownAmount(of: highest),
-            format: spokenStyle(for: highest)
-        ))))
     }
 
     /// "Free", for an amount of zero.
