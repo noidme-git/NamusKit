@@ -49,8 +49,15 @@ import NamusKitNostr
 /// that needs no more than 49 cells; the rest of the query, its words, attributes, price and distance, is matched on
 /// the device, so a page may hold fewer listings than it read. Results are in the query's order within each page.
 ///
-/// Offers, saved searches, saved listings, reports, allowances and packages are unsupported: their parts of the
-/// marketplace stay empty.
+/// **Saved listings.** The person's saved listings are their private bookmark list (NIP-51, kind 10003) on the app's
+/// relay: each listing's address in an `a` tag, with the date it was saved as the tag's fourth field, sealed to their
+/// own key through the signer, so the relay and everyone else see a list but not what's in it. Each change reads the
+/// newest list and writes one dated after it, keeping what the list holds beside the kit's listings, such as notes
+/// another app saved; a list that doesn't open is never replaced. One list holds about 450 listings, as much as a
+/// NIP-44 payload seals; past that a save is ``ListingsError/limitReached``.
+///
+/// Offers, saved searches, reports, allowances and packages are unsupported: their parts of the marketplace stay
+/// empty.
 public actor NostrListingService: ListingService {
     /// Where the service publishes and reads listings, whose answers it trusts, and how it pages.
     public struct Configuration: Sendable, Hashable {
@@ -109,6 +116,10 @@ public actor NostrListingService: ListingService {
     let log: Log
     /// The event signed for each of the latest changes, so a change sent again sends the same event.
     var signedChanges = SignedChanges(capacity: NostrListingService.maximumSignedChanges)
+    /// Whether a change to the saved listings is under way: the others wait their turn, in order, so each reads the
+    /// list the one before it wrote.
+    var isChangingSavedListings = false
+    var waitingSavedListingChanges: [CheckedContinuation<Void, Never>] = []
 
     /// How many changes' events the service remembers.
     static let maximumSignedChanges = 256

@@ -175,6 +175,8 @@ extension NostrListingService {
         /// With the app's relay, to the mirrors and every relay recorded for the listing: a sold listing, which every
         /// relay that may have it must show as sold.
         case everywhere
+        /// Nowhere: the person's own list, which only the app's relay keeps.
+        case never
     }
 
     /// The listing `id`, which must be the signer's: as it's read, as its owner last published it, and that event.
