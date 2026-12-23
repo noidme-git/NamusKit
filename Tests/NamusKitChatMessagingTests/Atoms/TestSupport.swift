@@ -66,9 +66,9 @@ struct Chats {
         offerKind: Message.Part.Kind = Message.Offer.defaultKind,
         log: Log = .disabled
     ) throws {
-        let now = now.closure
-        store = try MessageStore(location: .inMemory, now: now, log: log)
-        let outbox = Outbox(transports: [], store: InMemoryFileStore(), now: now)
+        let date = self.now.closure
+        store = try MessageStore(location: .inMemory, now: date, log: log)
+        let outbox = Outbox(transports: [], store: InMemoryFileStore(), now: date)
         messenger = Messenger(
             identity: Cast.you,
             store: store,
@@ -76,7 +76,7 @@ struct Chats {
             groups: groups,
             filing: filing,
             offerKind: offerKind,
-            now: now,
+            now: date,
             log: log
         )
         self.offerKind = offerKind

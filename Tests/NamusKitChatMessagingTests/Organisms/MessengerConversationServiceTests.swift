@@ -4,6 +4,7 @@ import NamusKitChatUI
 import NamusKitCore
 import NamusKitCoreTesting
 import NamusKitMessaging
+import NamusKitSync
 import NamusKitUI
 import Testing
 

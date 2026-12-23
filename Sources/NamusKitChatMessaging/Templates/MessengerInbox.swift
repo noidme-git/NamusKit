@@ -91,9 +91,8 @@ public final class MessengerInbox {
         offerKind: Message.Part.Kind = Message.Offer.defaultKind,
         verifications: @escaping @Sendable (Contact) -> [VerificationKind] = { _ in [] },
         highlight: @escaping @Sendable (PersonID) -> Highlight? = { _ in nil },
-        subject: @escaping @Sendable (ConversationRecord.Subject, ConversationRecord.ID) -> ThreadSummary.Subject? = {
-            _, _ in nil
-        },
+        subject: @escaping @Sendable (ConversationRecord.Subject, ConversationRecord.ID) -> ThreadSummary.Subject? =
+            { _, _ in nil },
         clock: some Clock<Duration> = ContinuousClock(),
         now: @escaping @Sendable () -> Date = { Date() },
         preview: @escaping @Sendable (MessageRecord) -> MessagePreview = MessagePreview.init,
@@ -104,7 +103,7 @@ public final class MessengerInbox {
         model = InboxModel(
             service: service,
             directory: ContactsInboxDirectory(marks: marks),
-            search: search.map(IndexMessageSearch.init),
+            search: search.map { IndexMessageSearch(index: $0) },
             files: files,
             path: path,
             policy: policy,
