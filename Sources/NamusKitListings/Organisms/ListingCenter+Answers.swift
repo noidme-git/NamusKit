@@ -32,10 +32,9 @@ extension ListingCenter {
     private func handle(_ event: ServiceTransport.Event) async {
         switch event {
         case .started(let id):
-            guard let index = current.writes.firstIndex(where: { $0.id == id }),
-                  current.writes[index].state == .waiting else { return }
-            current.writes[index].state = .sending
-            publish()
+            mark(id, as: .sending, from: .waiting)
+        case .waiting(let id):
+            mark(id, as: .waiting, from: .sending)
         case .answered(let id, _, _) where !current.writes.contains(where: { $0.id == id }):
             transport.letGo(id)
             log.debug("Dropped the answer to the change \(redacted: id), which the centre no longer holds")
@@ -140,6 +139,14 @@ extension ListingCenter {
     }
 
     // MARK: Helpers
+
+    /// Moves the change `id` to `state` and publishes, while it's in `previous`.
+    private func mark(_ id: ListingWrite.ID, as state: ListingWrite.State, from previous: ListingWrite.State) {
+        guard let index = current.writes.firstIndex(where: { $0.id == id }), current.writes[index].state == previous
+        else { return }
+        current.writes[index].state = state
+        publish()
+    }
 
     /// Notes on the draft `id` that the backend refused it.
     private func refuse(_ id: ListingDraft.ID, with error: ListingsError) {

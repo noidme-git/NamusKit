@@ -7,8 +7,9 @@ import Synchronization
 /// a call to the ``ListingService``, under the write's key, reading a photo's bytes from the centre's files to upload
 /// it.
 ///
-/// It keeps what it accepts, as the backend does, and tells the centre through its ``Event`` stream when a call starts
-/// and what the backend answered, so the centre applies the answer and the outbox only sends. A backend's answer comes
+/// It keeps what it accepts, as the backend does, and tells the centre through its ``Event`` stream when a call starts,
+/// when it didn't get through, and what the backend answered, so the centre applies the answer and the outbox only
+/// sends. A backend's answer comes
 /// back to the outbox as:
 ///
 /// - done: `.accepted`;
@@ -27,6 +28,9 @@ final class ServiceTransport: Outbox.Transport {
     enum Event: Sendable {
         /// The call for the write started.
         case started(ListingWrite.ID)
+        /// The call for the write didn't get through, as when the backend can't be reached or slows the device down:
+        /// it waits to be tried again.
+        case waiting(ListingWrite.ID)
         /// The backend answered the write, which went to `destination`.
         case answered(ListingWrite.ID, destination: String, Result<Answer, ListingsError>)
     }
@@ -135,12 +139,18 @@ final class ServiceTransport: Outbox.Transport {
             return outcome(of: error, for: request, id: id, destination: item.destination)
         } catch {
             log.error("Couldn't read the bytes of the \(public: request.kindName) \(redacted: id): \(error)")
-            letGo(id)
+            wait(id)
             return .unavailable
         }
     }
 
     // MARK: Helpers
+
+    /// Lets go of a write whose call didn't get through, and tells the centre it waits to be tried again.
+    private func wait(_ id: ListingWrite.ID) {
+        letGo(id)
+        continuation.yield(.waiting(id))
+    }
 
     /// What the outbox does after the backend answered `request` with `error`, told to the centre when it's final.
     private func outcome(
@@ -152,11 +162,11 @@ final class ServiceTransport: Outbox.Transport {
         switch error {
         case .rateLimited(let retryAfter):
             log.warning("Sent the \(public: request.kindName) \(redacted: id): \(error), so it waits")
-            letGo(id)
+            wait(id)
             return .rateLimited(retryAfter: retryAfter)
         case .networkUnavailable, .serverUnavailable, .unauthorized:
             log.warning("Sent the \(public: request.kindName) \(redacted: id): \(error), so it's tried again")
-            letGo(id)
+            wait(id)
             return .unavailable
         default:
             log.warning("Sent the \(public: request.kindName) \(redacted: id): refused, \(error)")

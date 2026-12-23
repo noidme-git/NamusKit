@@ -10,7 +10,7 @@ import Testing
 struct ListingCenterWritesTests {
     // MARK: Sending
 
-    @Test("Offline, a change keeps sending, and is applied once when the backend is back and the backoff passes")
+    @Test("Offline, a change waits, and is applied once when the backend is back and the backoff passes")
     func offline() async throws {
         let fixture = CenterFixture()
         try await fixture.start()
@@ -19,7 +19,7 @@ struct ListingCenterWritesTests {
         let write = try await fixture.center.submit(draft.id)
         #expect(await eventually { await fixture.service.requests.count { $0.kind == .create } == 1 })
         #expect(await eventually { fixture.clock.pendingWaits.first.map { $0 <= .seconds(1) } ?? false })
-        #expect(await fixture.center.snapshot.write(for: .draft(draft.id))?.state == .sending)
+        #expect(await eventually { await fixture.center.snapshot.write(for: .draft(draft.id))?.state == .waiting })
 
         await fixture.service.setError(nil, for: .create)
         fixture.clock.advance(by: .seconds(1))
@@ -27,6 +27,22 @@ struct ListingCenterWritesTests {
         #expect(await fixture.service.requests.count { $0.kind == .create } == 2)
         #expect(await fixture.service.listings.count == 1)
         #expect(await fixture.center.snapshot.ownListings.count == 1)
+    }
+
+    @Test("A change the backend slows down waits out the time it asks, then is applied")
+    func rateLimited() async throws {
+        let fixture = CenterFixture()
+        try await fixture.start()
+        await fixture.service.setError(.rateLimited(retryAfter: .seconds(30)), for: .create)
+        let draft = try await fixture.draft()
+        let write = try await fixture.center.submit(draft.id)
+        #expect(await eventually { fixture.clock.pendingWaits.contains(.seconds(30)) })
+        #expect(await eventually { await fixture.center.snapshot.write(for: .draft(draft.id))?.state == .waiting })
+
+        await fixture.service.setError(nil, for: .create)
+        fixture.clock.advance(by: .seconds(30))
+        #expect(await fixture.center.outcome(of: write) == .applied)
+        #expect(await fixture.service.requests.count { $0.kind == .create } == 2)
     }
 
     @Test("A change the backend refuses fails, a refused draft keeps the reason, and editing it clears the reason")
