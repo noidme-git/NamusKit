@@ -35,11 +35,12 @@ The kit's ``InMemoryListingService`` is an adapter for tests and previews.
 
 ### An adapter over Nostr
 
-An adapter that keeps listings on Nostr relays follows these rules:
+An adapter that keeps listings on Nostr relays, such as NamusKitListingsNostr's, follows these rules:
 
-- **Listings.** A listing is an addressable event, such as a classified listing of NIP-99, and its photos are kept on
-  a Blossom server, prepared before they're uploaded. People find listings by geohash tags at several lengths, whose
-  cells are NamusKitPlaces' `Geohash`.
+- **Listings.** A listing is an addressable event, such as a classified listing of NIP-99, and its identifier is the
+  event's address, `<kind>:<owner's key>:<d>`, so only its owner can publish it. Its photos are kept on a Blossom
+  server, prepared before they're uploaded. People find listings by geohash tags at several lengths, whose cells are
+  NamusKitPlaces' `Geohash`.
 - **Once each.** An event's identifier is its key on the relays: the adapter signs one event for each
   ``ListingWrite/ID`` and sends that same event again, and a relay's `duplicate:` answer means the change is done.
 - **No compare and swap.** Of two versions of a listing, the one with the newer `created_at` wins, so the adapter's
@@ -47,8 +48,8 @@ An adapter that keeps listings on Nostr relays follows these rules:
 - **Time and endings.** A NIP-40 expiration gives ``Listing/expirationDate``. A sold or closed listing carries a
   `status` tag, and a listing its owner deletes goes with a NIP-09 deletion, sent to every relay it was posted to.
 - **Moderation and limits.** The relay's answers map onto the kit's: `rate-limited:` is
-  ``ListingsError/rateLimited(retryAfter:)``, `restricted:` a listing held for review or refused, and the relay's
-  labels and notes about a listing are its ``ModerationDecision``. Allowances follow the relay's write policy; an
+  ``ListingsError/rateLimited(retryAfter:)``, `restricted:` a listing held for review or refused, and the newest label
+  (NIP-32) the app's moderators signed about a listing is its ``ModerationDecision``. Allowances follow the relay's write policy; an
   adapter with none to report leaves ``ListingService/allowances()`` unsupported.
 
 ## Topics
