@@ -169,8 +169,9 @@ extension LogCoverageTests {
 }
 
 extension LogCoverageTests {
-    /// Draws a ``ReportForm`` and returns what it writes as it shows. Sending is async, so its tests drive the seam its
-    /// button calls: the tap, sending, sent, details missing and a failure.
+    /// Draws a ``ReportForm`` and returns what it writes as it shows, then closes the sheet `reportSheet` presents it
+    /// in by its close button, through the seam the sheet calls, before anything was sent. Sending is async, so its
+    /// tests drive the seam its button calls: the tap, sending, sent, details missing and a failure.
     static func driveReportForm(_ log: Log) -> [Written] {
         let reasons = [ReportForm.Reason(id: appText, title: Text(verbatim: appText))]
         _ = Stage(
@@ -178,7 +179,10 @@ extension LogCoverageTests {
                 .frame(width: 360, height: 640)
                 .log(log)
         )
-        return [Written(.notice, "shown reasons=1")]
+        var sheet = ReportSheetState()
+        sheet.closing = .closeButton
+        ReportSheetLook.closed(&sheet, events: ReportFormEvents(log: log))
+        return [Written(.notice, "shown reasons=1"), Written(.info, "closed source=closeButton report=notSent")]
     }
 
     /// Draws a ``RailSplit`` whose items are identified with the app's text, with the chosen one's pane failed, then
