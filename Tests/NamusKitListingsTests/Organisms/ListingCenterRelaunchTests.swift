@@ -116,7 +116,7 @@ struct ListingCenterRelaunchTests {
         let write = try #require(try await first?.submit(draft.id))
         #expect(await eventually { await fixture.service.requests.contains { $0.kind == .create } })
         await first?.stop()
-        weak var closed = first
+        weak let closed = first
         first = nil
         #expect(await eventually { closed == nil })
         let saves = fixture.store.callCount(of: .save)

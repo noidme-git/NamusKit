@@ -212,6 +212,6 @@ final class GatedFileStore: FileStore {
     }
 
     func removeAll() throws {
-        try base.removeAll()
+        base.removeAll()
     }
 }
