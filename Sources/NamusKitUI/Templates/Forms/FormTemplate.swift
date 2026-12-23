@@ -18,7 +18,8 @@ import SwiftUI
 ///   dismissed, doesn't cut it short. Until it ends, the bar, Cancel and the fields are disabled, and the sheet can't
 ///   be swiped away, so the save must end: give one that waits on the network a timeout. A save that worked hides the
 ///   summary until people try again.
-/// - A save that throws leaves the form as it was, with a banner that says so; people can save again.
+/// - A save that throws leaves the form as it was, with a banner that says so; people can save again. A
+///   `CancellationError` the app throws where it stopped the save itself isn't a failure: the form says nothing.
 /// - Leaving: where the form was pushed or presented, Cancel takes the place of the back button. With unsaved
 ///   changes it asks first, Discard Changes or Keep Editing, and the sheet can't be swiped away.
 ///
@@ -51,10 +52,9 @@ import SwiftUI
 /// save that threw, with the error's type and case. Never a field's name or words, what was typed or the error's
 /// description.
 ///
-/// - Made of: the template frame, a scroll view of the summary and the grouped sections on the theme's card surface,
-///   the summary on a card with a danger edge, its lines in ``TextButtonStyle``, a ``Banner`` when a save fails, a
-///   confirmation dialog on Cancel, ``SkeletonBlock``s while loading, and the theme's background surface and standard
-///   motion.
+/// - Made of: the template frame, a scroll view of the templates' summary of what to fix and the grouped sections on
+///   the theme's card surface, a ``Banner`` when a save fails, a confirmation dialog on Cancel, ``SkeletonBlock``s
+///   while loading, and the theme's background surface and standard motion.
 /// - Used by: an app's profile, address, sign-up and report forms.
 public struct FormTemplate<Field: Hashable, Sections: View, Bar: View, Failure: View>: View {
     private let focus: FocusState<Field?>.Binding
@@ -85,9 +85,10 @@ public struct FormTemplate<Field: Hashable, Sections: View, Bar: View, Failure: 
     ///   - bar: The pinned bar at the bottom, built with the proxy that saves, which draws its own surface, as an
     ///     ``ActionBar`` does.
     ///   - failure: What shows when the form's content failed to load. Nothing by default.
-    ///   - save: The app's save, which Save runs once there are no problems; a throw shows that it failed. It must
-    ///     end, as the bar, Cancel and the fields wait for it: give a save that waits on the network a timeout. Last,
-    ///     so it follows the views as a trailing closure.
+    ///   - save: The app's save, which Save runs once there are no problems; a throw shows that it failed, but a
+    ///     `CancellationError` where the app stopped it itself isn't a failure. It must end, as the bar, Cancel and
+    ///     the fields wait for it: give a save that waits on the network a timeout. Last, so it follows the views as a
+    ///     trailing closure.
     public init(
         focus: FocusState<Field?>.Binding,
         fields: [Field],
@@ -133,15 +134,11 @@ public struct FormTemplate<Field: Hashable, Sections: View, Bar: View, Failure: 
                             isPresented: $saving.hasFailed
                         )
                         .id(FormTemplateLook.Anchor.top)
-                        if FormTemplateLook.showsSummary(
-                            triedToSave: saving.triedToSave,
-                            problemCount: problems.count
+                        if TemplateProblemsLook.shows(
+                            saving.tries,
+                            fieldCount: TemplateProblemsLook.fieldCount(of: problems)
                         ) {
-                            FormTemplateSummary(
-                                problems: problems,
-                                fieldCount: FormTemplateLook.fieldCount(of: problems),
-                                isFocused: $isSummaryFocused
-                            ) { field in
+                            TemplateProblemSummary(problems: problems, isFocused: $isSummaryFocused) { field in
                                 show(field, with: reader)
                             }
                         }
@@ -174,12 +171,7 @@ public struct FormTemplate<Field: Hashable, Sections: View, Bar: View, Failure: 
                     reader.scrollTo(FormTemplateLook.Anchor.top, anchor: .top)
                 }
             }
-            .onChange(of: saving.refusals) {
-                // Asked once the summary is drawn, in the update that showed it, so VoiceOver has it to move to.
-                if isVoiceOverOn {
-                    isSummaryFocused = true
-                }
-            }
+            .focusesProblemSummary(after: saving.tries.refusals, $isSummaryFocused)
         }
         .navigationBarBackButtonHidden(isPresented)
         .interactiveDismissDisabled(FormTemplateLook.holdsSheet(hasChanges: hasChanges, isSaving: saving.isSaving))
@@ -221,11 +213,11 @@ public struct FormTemplate<Field: Hashable, Sections: View, Bar: View, Failure: 
     private func startSaving(with reader: ScrollViewProxy) {
         let start = FormTemplateLook.save(
             $saving,
-            problemCount: FormTemplateLook.fieldCount(of: problems),
+            problemCount: TemplateProblemsLook.fieldCount(of: problems),
             events: FormTemplateEvents(log: log),
             save: save
         )
-        if start == .refused, !isVoiceOverOn, let field = problems.first?.field {
+        if start == .refused, !isVoiceOverOn, let field = TemplateProblemsLook.firstField(of: problems) {
             show(field, with: reader)
         }
     }
@@ -242,10 +234,7 @@ public struct FormTemplate<Field: Hashable, Sections: View, Bar: View, Failure: 
 
     /// Gives `field` the focus and scrolls it into view, in the theme's motion.
     private func show(_ field: Field, with reader: ScrollViewProxy) {
-        focus.wrappedValue = field
-        withAnimation(theme.motion.animation(.standard)) {
-            reader.scrollTo(field)
-        }
+        TemplateProblemsLook.show(field, focus: focus, in: reader, animation: theme.motion.animation(.standard))
     }
 
     /// Cancel: leaves at once, or with unsaved changes asks first.
@@ -254,42 +243,6 @@ public struct FormTemplate<Field: Hashable, Sections: View, Bar: View, Failure: 
         case .asks: isAskingToLeave = true
         case .leaves: dismiss()
         }
-    }
-}
-
-/// The summary of what to fix, at the top of a form people tried to save: how many fields are in error, as a heading,
-/// then a line for each, its name and its first problem, one button that takes people to the field, on a card with a
-/// danger edge.
-private struct FormTemplateSummary<Field: Hashable>: View {
-    let problems: [FormProblem<Field>]
-    let fieldCount: Int
-    let isFocused: AccessibilityFocusState<Bool>.Binding
-    let show: @MainActor (Field) -> Void
-
-    @Environment(\.resolvedTheme) private var theme
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: theme.spacing.small) {
-            Label {
-                Text(FormTemplateLook.problemsWords(fieldCount))
-            } icon: {
-                Icon(systemImage: "exclamationmark.triangle.fill", coloring: .danger)
-            }
-            .textRole(.danger)
-            .viewAccessibility(FormTemplateLook.summaryHeading)
-            .accessibilityFocused(isFocused)
-            ForEach(FormTemplateLook.summaryLines(problems), id: \.field) { problem in
-                Button {
-                    show(problem.field)
-                } label: {
-                    FormTemplateLook.lineWords(problem)
-                }
-                .buttonStyle(TextButtonStyle(tone: .danger))
-            }
-        }
-        .padding(theme.spacing.medium)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .surface(.card, isInvalid: true)
     }
 }
 
@@ -314,58 +267,5 @@ public struct FormProxy {
     /// there; while a save runs, does nothing.
     public func save() {
         start()
-    }
-}
-
-/// A field in error, its name, and what's wrong with it, in the app's words: a line of a ``FormTemplate``'s summary,
-/// which says the name, then the message, as in "Email: Enter an email address like name@example.com", and takes
-/// people to the field.
-///
-/// The name lets people and VoiceOver tell the lines apart, since a field's own message, such as "Required", often
-/// doesn't name it. Give the name people see on the field, such as its label. The template never writes it to the
-/// log.
-///
-/// It holds a ``ValidationMessage``, which isn't `Sendable`: make problems where the form is drawn, on the main actor.
-public struct FormProblem<Field: Hashable> {
-    /// The field in error.
-    public let field: Field
-
-    /// The field's name as people see it, such as its label.
-    public let name: Text
-
-    /// What's wrong with the field and how to put it right.
-    public let message: ValidationMessage
-
-    /// A problem with `field`, called `name`, as `message` says.
-    ///
-    /// - Parameters:
-    ///   - field: The field in error.
-    ///   - name: The field's name as people see it, such as its label: "Email".
-    ///   - message: What's wrong with the field and how to put it right, such as the message shown under it.
-    public init(_ field: Field, name: Text, _ message: ValidationMessage) {
-        self.field = field
-        self.name = name
-        self.message = message
-    }
-}
-
-extension View {
-    /// Marks this view as `field` of a ``FormTemplate``: it has the keyboard's focus while `focus` is `field`, and the
-    /// form scrolls to it when it moves the focus there.
-    ///
-    /// ```swift
-    /// FormField("Email", text: $email)
-    ///     .formField(ProfileField.email, focus: $focus)
-    /// ```
-    ///
-    /// - Parameters:
-    ///   - field: Which of the form's fields this is.
-    ///   - focus: The form's focus, the same the form was given.
-    ///
-    /// - Made of: SwiftUI's `focused(_:equals:)` and `id(_:)`.
-    /// - Used by: an app's fields in a ``FormTemplate``, such as ``FormField``s and pickers.
-    public func formField<Field: Hashable>(_ field: Field, focus: FocusState<Field?>.Binding) -> some View {
-        focused(focus, equals: field)
-            .id(field)
     }
 }

@@ -39,6 +39,8 @@ struct LogCoverageTests {
         writers.formUnion([.theme, .gallery])
         // The pages' shell draws a page in the gallery's previews, around the samples, and isn't one either.
         writers.insert(.page)
+        // The preview menu has no gallery sample yet: the samples batch adds one, with its duty, and drops this line.
+        writers.insert(.previewMenu)
         #expect(writers == Set(LoggedComponent.allCases))
         #expect(silent == Set(SilentComponent.allCases))
         for component in SilentComponent.allCases {
@@ -182,8 +184,11 @@ struct LogCoverageTests {
             Written(.notice, "changed kind=empty description=false actions=true"),
             Written(.notice, "disappeared"),
             Written(.notice, "appeared kind=failure description=true actions=true"),
+            Written(.notice, "disappeared"),
             Written(.notice, "appeared kind=empty description=false actions=false"),
-            Written(.notice, "appeared kind=empty description=false actions=false")
+            Written(.notice, "disappeared"),
+            Written(.notice, "appeared kind=empty description=false actions=false"),
+            Written(.notice, "disappeared")
         ]
     }
 
@@ -268,6 +273,7 @@ extension LogCoverageTests {
         case .typingIndicator: driveTypingIndicator(log)
         case .reactionStrip: driveReactionStrip(log)
         case .reactionPicker: driveReactionPicker(log)
+        case .previewMenu: drivePreviewMenu(log)
         case .voiceClipPlayer: driveVoiceClipPlayer(log)
         case .transferOverlay: driveTransferOverlay(log)
         case .sendButton: driveSendButton(log)

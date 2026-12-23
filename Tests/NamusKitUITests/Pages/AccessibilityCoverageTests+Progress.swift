@@ -367,7 +367,7 @@ extension AccessibilityCoverageTests {
             .element(ActionBarLook.summaryAccessibility)
         case .actionBarLoading:
             .control(
-                name: ActionBarLook.buttonAccessibility(isLoading: true),
+                name: ButtonLoadingLook.accessibility(isLoading: true),
                 target: ButtonChromeLook.labelAccessibility
             )
         case .actionBarDisabledReason:

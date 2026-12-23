@@ -205,13 +205,13 @@ public struct Banner<Actions: View>: View {
         spokenTitle != nil
     }
 
-    /// What the log may say about the banner, announcing as `announces` says: its tone, which parts it has, and when
-    /// it announces itself.
-    func summary(announces: BannerAnnouncement) -> BannerSummary {
+    /// What the log may say about the banner, announcing as `announces` says, where the app's actions hold something
+    /// (`holdsActions`): its tone, which parts it has, and when it announces itself.
+    func summary(announces: BannerAnnouncement, holdsActions: Bool) -> BannerSummary {
         BannerSummary(
             tone: tone,
             hasMessage: message != nil,
-            hasActions: Actions.self != EmptyView.self,
+            hasActions: holdsActions,
             isClosable: isPresented != nil,
             announces: announces
         )
@@ -220,33 +220,44 @@ public struct Banner<Actions: View>: View {
     /// The banner, or nothing while it isn't presented.
     public var body: some View {
         if isPresented?.wrappedValue ?? true {
-            let layout = theme.sideBySideLayout(
-                alignment: .firstTextBaseline,
-                spacing: theme.spacing.small,
-                stackedSpacing: theme.spacing.small
-            )
-            layout {
-                if let systemImage {
-                    Icon(systemImage: systemImage, coloring: .tone(tone))
-                }
-                VStack(alignment: .leading, spacing: theme.spacing.small) {
-                    BannerWords(title: title, message: message)
-                        .accessibilityFocused($isReadingWords)
-                    actions
-                        .buttonStyle(TextButtonStyle(tone: tone))
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if let isPresented {
-                    BannerCloseButton(isPresented: isPresented, tone: tone)
-                }
+            // The app's actions told by what they hold, so actions filled with an `if` that's false are logged as none.
+            SlotReader(actions) { actionParts in
+                banner
+                    .logsShowing(
+                        summary(announces: announcement, holdsActions: !actionParts.isEmpty),
+                        as: BannerEvents.self
+                    )
             }
-            .padding(theme.spacing.medium)
-            .surface(style.surface(tone: tone), in: style.shape(corners: theme.corners))
-            .viewAccessibility(Self.accessibility)
-            .logsShowing(summary(announces: announcement), as: BannerEvents.self)
             .onAppear(perform: appeared)
             .onDisappear { presentation.disappeared(isPresented: isPresented?.wrappedValue ?? true) }
         }
+    }
+
+    /// The banner on its surface: its symbol, its words over the app's actions, and its close button.
+    private var banner: some View {
+        let layout = theme.sideBySideLayout(
+            alignment: .firstTextBaseline,
+            spacing: theme.spacing.small,
+            stackedSpacing: theme.spacing.small
+        )
+        return layout {
+            if let systemImage {
+                Icon(systemImage: systemImage, coloring: .tone(tone))
+            }
+            VStack(alignment: .leading, spacing: theme.spacing.small) {
+                BannerWords(title: title, message: message)
+                    .accessibilityFocused($isReadingWords)
+                actions
+                    .buttonStyle(TextButtonStyle(tone: tone))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let isPresented {
+                BannerCloseButton(isPresented: isPresented, tone: tone)
+            }
+        }
+        .padding(theme.spacing.medium)
+        .surface(style.surface(tone: tone), in: style.shape(corners: theme.corners))
+        .viewAccessibility(Self.accessibility)
     }
 
     /// Announces the banner if it was just presented, or shown for the first time where the app asks for that: by

@@ -131,6 +131,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case reactionStrip
     /// ``ReactionPicker``: a reaction chosen or taken back, and "+".
     case reactionPicker
+    /// `previewMenu(isPresented:actions:)`: shown, closed with how, and each action chosen, by its place.
+    case previewMenu
     /// ``VoiceClipPlayer``: play, pause, seeks, speeds, and each change of state.
     case voiceClipPlayer
     /// ``TransferOverlay``: each tap, and each change of state.
@@ -473,6 +475,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .typingIndicator: TypingIndicatorEvents.category
         case .reactionStrip: ReactionStripEvents.category
         case .reactionPicker: ReactionPickerEvents.category
+        case .previewMenu: PreviewMenuEvents.category
         case .voiceClipPlayer: VoiceClipPlayerEvents.category
         case .transferOverlay: TransferOverlayEvents.category
         case .sendButton: SendButtonEvents.category

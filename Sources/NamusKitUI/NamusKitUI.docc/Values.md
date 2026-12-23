@@ -30,8 +30,8 @@ by the app's for its custom ones. A ``ReactionSummary`` is the one value keyed b
 symbol's name, so an item's reactions each show a different one; the logs never write it.
 
 Words shown together in one place, such as a profile's tags or a delivery's notes, are arrays of `Text` in the order
-they're shown, and a short highlight on a card, a product's "Bestseller" or a profile's "Liked you", is one
-``Highlight`` for both. NamusKitSearch's `HighlightedText.highlights` share only the word: they're the parts of a text
+they're shown, and a short highlight on a card or after a name, a product's "Bestseller", a profile's "Liked you" or a
+seller's "Top rated", is one ``Highlight`` for all of them. NamusKitSearch's `HighlightedText.highlights` share only the word: they're the parts of a text
 that matched a search, as ranges, and have nothing to do with a ``Highlight``. A value for search results takes those
 ranges under another name.
 
@@ -39,8 +39,11 @@ ranges under another name.
 
 A list of conversations takes one ``ThreadSummary`` for each row, and a list of calls one ``CallSummary``: plain
 `Equatable` values the app makes again when anything in them changes, presence and composing included, so one
-person typing redraws one row, not the list. What a person does to a conversation from its row comes back to the app
-as a ``ThreadAction``, the one that applied when they chose it. A ``Presence`` says whether someone is around in the same words on a
+person typing redraws one row, not the list. The checks and the one status shown after the other person's name are the
+summary's ``VerificationKind``s and ``Highlight``. A conversation about something, such as a listing, a booking or an
+order, names it in its summary's ``ThreadSummary/Subject``: its title, photo and ``Pricing``. What a person does to a
+conversation from its row comes back to the app as a ``ThreadAction``, the one that applied when they chose it. A
+``Presence`` says whether someone is around in the same words on a
 profile, a conversation's title and a row. A sent item's marks show its ``DeliveryStatus``; its bubble joins its
 neighbours by its ``RunPosition``, which the app works out from what breaks a run. Under an item, the app passes its
 tallies as ``ReactionSummary`` and ``PollOption`` values; above a reply, a ``QuoteSummary``; and a ``ContentKind``
@@ -183,6 +186,7 @@ they change.
 ### Conversations
 
 - ``ThreadSummary``
+- ``ThreadSummary/Subject``
 - ``ThreadAction``
 - ``DeliveryStatus``
 - ``RunPosition``
@@ -198,6 +202,7 @@ they change.
 - ``TransferState``
 - ``RecordingPhase``
 - ``FlashMode``
+- ``CaptureMode``
 - ``GalleryItem``
 - ``MediaViewerItem``
 - ``Story``
