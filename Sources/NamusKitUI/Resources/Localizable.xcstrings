@@ -7167,7 +7167,7 @@
       }
     },
     "In progress" : {
-      "comment" : "VoiceOver's value for a progress ring whose task can't say how far it has gone yet.",
+      "comment" : "VoiceOver's value for a control waiting on the app, such as a button whose action is running, announced once as the wait starts, and for a progress ring whose task can't say how far it has gone yet.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7921,7 +7921,7 @@
       }
     },
     "More actions" : {
-      "comment" : "What VoiceOver calls the button with an ellipsis at the start of a bar along the bottom of a screen, which opens a menu of the actions the bar has no room to show, such as Store and Chat.",
+      "comment" : "What VoiceOver and Voice Control call a button with an ellipsis that opens a menu of more actions, such as Edit and Delete on a row, or the actions a bar along the bottom of a screen has no room to show.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10105,7 +10105,7 @@
       }
     },
     "Record video" : {
-      "comment" : "An action on a camera's shutter button, offered by VoiceOver and Voice Control in place of holding the button: it starts recording a video, which goes on until the button is activated again.",
+      "comment" : "An action on a camera's shutter button, offered by VoiceOver and Voice Control in place of holding the button, and the button's name when the camera is set to video: it starts recording a video, which goes on until the button is activated again.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14230,6 +14230,93 @@
         }
       }
     },
+    "capture-mode.name" : {
+      "comment" : "VoiceOver's name for the choice under a camera's shutter between taking photos and recording videos.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera mode"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कैमरा मोड"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கேமரா பயன்முறை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కెమెరా మోడ్"
+          }
+        }
+      }
+    },
+    "capture-mode.photo" : {
+      "comment" : "A camera's mode, under its shutter, beside Video: a tap on the shutter takes a photo. A noun, short enough for half of a narrow control.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "फ़ोटो"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "புகைப்படம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఫోటో"
+          }
+        }
+      }
+    },
+    "capture-mode.video" : {
+      "comment" : "A camera's mode, under its shutter, beside Photo: a tap on the shutter starts a video and the next tap stops it. A noun, short enough for half of a narrow control.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "वीडियो"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வீடியோ"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వీడియో"
+          }
+        }
+      }
+    },
     "cart-line.remove" : {
       "comment" : "The name of a button and an action that take a line out of a cart, or out of the list saved for later: a quantity stepper's trash button at the lowest quantity, and a cart row's Remove button, which VoiceOver also offers as an action.",
       "localizations" : {
@@ -15217,7 +15304,7 @@
       }
     },
     "form-template.problem %@ %@" : {
-      "comment" : "A line of the list at the top of a form people tried to save, of what they still need to fix: the field's name, then what's wrong with it, such as Email: Enter an email address like name@example.com.",
+      "comment" : "A line of the list at the top of a form people tried to save, or of a step of a task they tried to go on from, of what they still need to fix: the field's name, then what's wrong with it, such as Email: Enter an email address like name@example.com.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -15246,7 +15333,7 @@
       }
     },
     "form-template.problems %lld" : {
-      "comment" : "The heading of a list at the top of a form people tried to save, of the fields they still need to fix: how many there are, such as 2 fields to fix.",
+      "comment" : "The heading of a list at the top of a form people tried to save, or of a step of a task they tried to go on from, of the fields they still need to fix: how many there are, such as 2 fields to fix.",
       "localizations" : {
         "en" : {
           "variations" : {
