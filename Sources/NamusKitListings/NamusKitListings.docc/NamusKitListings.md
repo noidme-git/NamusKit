@@ -14,7 +14,8 @@ let an app show what's allowed, and what's wrong, before the person tries. A lis
 and ``Listing/isSponsored(at:)`` is the one rule that says so, with no switch to show it without the sponsored mark.
 
 Every word a person sees comes from the backend, such as category, attribute and option titles and the moderators'
-reasons, or from the app, such as field names, state names and what each problem means. So the kit ships no strings.
+reasons, or from the app, such as field names, state names and what each problem means. So the kit ships no strings:
+NamusKitListingsUI's `ListingWords` has default words for those, which an app replaces as it likes.
 Identifiers are checked where they come in, people are NamusKitCore's `PersonID`s, and code that logs writes an
 identifier only redacted, never a title, an amount or a place.
 
@@ -71,6 +72,7 @@ An adapter that keeps listings on Nostr relays follows these rules:
 
 - ``ListingCenter``
 - ``ListingsSnapshot``
+- <doc:GettingStarted>
 - <doc:DataFormats>
 
 ### Listings

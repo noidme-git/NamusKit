@@ -26,11 +26,120 @@ The mappings are extensions of NamusKitUI's values, so nothing is copied, and ea
 
 Words the backend gives, such as an attribute's title or an option's, are shown as they are, never looked up in a
 catalogue. Numbers, money, measures, lists and dates go through format styles, so they come out in the person's
-digits and units. The words the backend doesn't give come from the app, in one ``ListingWords``.
+digits and units. The words the backend doesn't give, such as a listing's states, the owner's moves and what each
+problem says, are in one ``ListingWords``: ``ListingWords/standard`` has them in every language the kits ship, and an
+app replaces any group of them, such as calling a paused listing "Reserved":
+
+```swift
+var words = ListingWords.standard
+words.state = { state, outcome in
+    state == .paused ? "Reserved" : ListingWords.standard.state(state, outcome)
+}
+```
 
 ``ListingDraftModel`` is the brains of the posting form: a draft the ``NamusKitListings/ListingCenter`` keeps, its
 fields as bindings, the options each choice offers, and the problems the centre finds, shown once the person left a
-field or tried to submit.
+field or tried to submit. ``SavedListingsModel`` binds each card's heart to the person's saved listings.
+
+## Which part draws each piece
+
+| Piece | NamusKitUI's part | From |
+|---|---|---|
+| A listing in results, a grid or a shelf | `ProductCard` in a `GridTemplate` or a `Shelf` | ``NamusKitUI/ProductSummary/init(_:at:subtitle:notes:highlights:)``, ``SavedListingsModel/isSaved(_:)`` |
+| The owner's listings by state | `TabStrip` with counts; `ProductCard` with the state as a `Highlight` and the moves in its menu | `ownListingCounts(at:lifecycle:)`, `ownerMoves(for:)`, ``ListingWords/state``, ``ListingWords/move`` |
+| A listing's page | `ProductGallery`, `PriceLabel`, `FactList`, `ExpandableText`, `LocationCard` | ``NamusKitUI/Fact`` from each attribute's value |
+| Choosing a category | `CategoryBrowserTemplate`, `CategoryTile` | `CategoryTree` |
+| The posting form | `StepFlowTemplate` or `FormTemplate`, with the field for each attribute's kind, `PhotoSlotGrid` and `LocationPicker` | ``ListingDraftModel`` |
+| Filters and sorting | `FilterSheet`, `FilterBar`'s quick chips, `SortMenu` | ``NamusKitUI/FilterFacet``, ``NamusKitUI/FilterSelection`` |
+| Saved searches | `ListRow` with a `Badge` of new listings; the alerts in a menu | `SavedSearch`, ``ListingWords/alerts`` |
+| Allowances | `QuotaMeter` | ``NamusKitUI/Quota`` |
+| Offers in lists | `RequestRow`, `RequestActionBar` | ``NamusKitUI/RequestStatus``, ``NamusKitUI/RequestAction`` |
+| A conversation about a listing | the chat row's subject | ``NamusKitUI/ThreadSummary/Subject`` |
+| Reporting a listing | `reportSheet(item:)` from the listing's `OverflowMenu` | ``ListingWords/reportReasons`` |
+
+## A field for each kind of attribute
+
+A category's schema says what its listings hold, so the form asks for its attributes in one switch, from an
+attribute's kind to the part that takes it. Each attribute is labelled by its title as the backend gives it:
+
+```swift
+@ViewBuilder
+func field(for attribute: ListingAttribute, in model: ListingDraftModel, currencyCode: String) -> some View {
+    let key = attribute.key
+    let field = ListingField.attribute(key)
+    let error = model.error(for: field)
+    let isRequired = model.isRequired(field)
+    switch attribute.kind {
+    case .text(_, let isMultiline):
+        FormField(attribute.title, text: model.text(field), error: error, limit: model.limit(for: field),
+                  isRequired: isRequired, axis: isMultiline ? .vertical : .horizontal)
+    case .number(_, _, let measure):
+        FormField(attribute.title, value: model.amount(key), format: NumberFormat(measure),
+                  error: error, isRequired: isRequired)
+    case .money:
+        FormField(attribute.title, value: model.amount(key), format: .currency(code: currencyCode),
+                  error: error, isRequired: isRequired)
+    case .choice(let choice) where choice.allowsMultiple:
+        ChipGroup(attribute.title, options: model.options(for: key), selection: model.choices(key),
+                  limit: model.limit(for: field))
+    case .choice:
+        FormField(Text(verbatim: attribute.title), selection: model.choice(key), options: model.options(for: key),
+                  placeholder: Text("Choose"), error: error, isRequired: isRequired)
+    case .flag:
+        Toggle(attribute.title, isOn: model.flag(key))
+    case .date:
+        DateField(attribute.title, date: model.date(key), error: error)  // the app's date field
+    }
+}
+```
+
+A choice with many options, such as a model among hundreds, reads better as an `OptionSearchList`, searched and
+indexed by the options' groups.
+
+## The posting form in steps
+
+Give each step its fields, and `StepFlowTemplate` its problems, so a step people can't leave says what to fix and
+takes them to it:
+
+```swift
+struct PostListingFlow: View {
+    @State private var model: ListingDraftModel
+    @State private var step = 0
+    @FocusState private var focus: ListingField?
+
+    var body: some View {
+        let fields = Self.steps[step]
+        let problems = model.problems(in: fields)
+        StepFlowTemplate(step: $step, count: Self.steps.count, canContinue: problems.isEmpty,
+                         focus: $focus, problems: problems) {
+            PostListingStep(model: model, fields: fields, focus: $focus)
+        } bar: { flow in
+            if flow.isLast {
+                ActionBar(primary: BarAction("Publish") { flow.finish { Task { await model.submit() } } })
+            } else {
+                ActionBar(primary: BarAction("Continue") { flow.next() })
+            }
+        }
+        .onDisappear { Task { await model.flush() } }
+    }
+}
+```
+
+The model keeps the draft a moment after each change, so the person can leave and come back. A field's error shows
+once they leave it, with `fieldDidEndEditing(_:)`, or try to go on; a submit with problems sends nothing and shows
+them all.
+
+## Saved listings
+
+A card's heart is a binding from ``SavedListingsModel``. It fills at once, and goes back by itself when the change
+couldn't be made, which the model says once, for a toast:
+
+```swift
+ProductCard(ProductSummary(listing, at: now), isSaved: saved.isSaved(listing.id)) { open(listing) }
+    .toast(item: $saved.failure) { failure in Toast(failure.message) }
+```
+
+A saved listing that has gone shows as unavailable while `snapshot.isAvailable(_:at:lifecycle:)` is false.
 
 ## Reporting a listing
 
@@ -47,14 +156,15 @@ OverflowMenu(items: [
     item: $reporting,
     title: Text("Report listing"),
     question: Text("Why are you reporting this listing?"),
-    reasons: reasons
+    reasons: words.reportReasons
 ) { listing, reasonID, details in
     _ = try await center.report(ListingReport(listingID: listing.id, reasonID: reasonID, details: details))
 }
 ```
 
 Each ``NamusKitUI/ReportForm/Reason``'s identifier is the ``NamusKitListings/ListingReport/reasonID`` the backend
-receives, and a reason that needs words, such as "Something else", has `requiresDetails`. The centre queues the report
+receives, and a reason that needs words, such as "Something else", has `requiresDetails`. The sheet's title and
+question are the app's. The centre queues the report
 and sends it once, so the sheet says it went as soon as it's queued.
 
 ## Topics
@@ -81,5 +191,12 @@ and sends it once, so the sheet says it went as soon as it's queued.
 ### The posting form
 
 - ``ListingDraftModel``
-- ``ListingWords``
 - ``NamusKitUI/ValidationMessage``
+
+### Saved listings
+
+- ``SavedListingsModel``
+
+### Words
+
+- ``ListingWords``
