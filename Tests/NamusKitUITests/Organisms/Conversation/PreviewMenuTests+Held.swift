@@ -32,6 +32,34 @@ extension PreviewMenuTests {
         #expect(PreviewMenuLook.scaleAnchor(.init(view: .zero, item: .zero)) == .center)
     }
 
+    /// The item's frame is read in the held view's own space and set on the screen by the view's frame there, which
+    /// holds only while that space isn't mirrored: a right-to-left screen must find the item where it's drawn.
+    @Test(
+        "The item a view marks is read where it's drawn on the screen, in either layout direction",
+        arguments: LayoutDirection.allCases
+    )
+    func itemWhereDrawn(direction: LayoutDirection) throws {
+        let found = HeldValue<PreviewMenuLook.Held?>(nil)
+        let drawnAt = HeldValue<CGRect?>(nil)
+        let row = HStack(spacing: 0) {
+            Color.clear
+                .frame(width: 100, height: 40)
+            Color.gray
+                .frame(width: 60, height: 40)
+                .previewMenuItem()
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { drawnAt.value = $0 }
+            Color.clear
+                .frame(width: 230, height: 40)
+        }
+        .readsPreviewMenuHeld { found.value = $0 }
+        .padding(.leading, 10)
+        .environment(\.layoutDirection, direction)
+        _ = ImageRenderer(content: row).cgImage
+        let held = try #require(found.value)
+        #expect(held.item == drawnAt.value)
+        #expect(held.view.width == 390)
+    }
+
     /// The menu took the frame of the whole view it was put on, and a bubble fills its row's width: the person's own
     /// message, on the right, had its reactions and actions lined up with the screen's left edge.
     @Test(
