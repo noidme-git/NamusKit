@@ -4,8 +4,8 @@ import NamusKitCore
 import NamusKitCoreTesting
 import NamusKitUI
 
-/// A model over `service` for the test's people, in UTC and US English, dated by `now`, its composing and offers
-/// timed on `clock`.
+/// A model over `service` for the test's people, in UTC and `locale`, US English by default, dated by `now`, its
+/// composing and offers timed on `clock`.
 @MainActor
 func makeModel(
     _ service: ScriptedConversationService,
@@ -16,6 +16,7 @@ func makeModel(
         $0.responses(for: $1)
     },
     composingTimeout: Duration = .seconds(7),
+    locale: Locale = testLocale,
     clock: ManualClock = ManualClock(),
     now: @escaping @Sendable () -> Date = { at(1_000) },
     log: Log = .disabled
@@ -29,7 +30,7 @@ func makeModel(
         offerPolicy: offerPolicy,
         composingTimeout: composingTimeout,
         calendar: utc,
-        locale: testLocale,
+        locale: locale,
         clock: clock,
         now: now,
         log: log

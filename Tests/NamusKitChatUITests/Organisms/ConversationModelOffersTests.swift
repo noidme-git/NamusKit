@@ -20,19 +20,22 @@ struct ConversationModelOffersTests {
         }
     }
 
-    /// The sentence a step is sent with, in the tests' locale.
-    func sentence(_ step: OfferSummary.Step, _ amount: Decimal? = nil) -> String? {
+    /// A locale unlike the tests' and any likely host's, which groups thousands with a full stop.
+    let germanLocale = Locale(identifier: "de_DE")
+
+    /// The sentence a step is sent with, in `locale`, the tests' by default.
+    func sentence(_ step: OfferSummary.Step, _ amount: Decimal? = nil, in locale: Locale = testLocale) -> String? {
         OfferSummary.fallbackText(
             for: step,
             price: amount.map { Price(amount: $0, currencyCode: "INR") },
-            locale: testLocale
+            locale: locale
         )
     }
 
     @Test("Making an offer sends its step under a new identifier, its words the sentence in the person's locale")
     func makeOffer() async throws {
         let service = ScriptedConversationService()
-        let model = makeModel(service)
+        let model = makeModel(service, locale: germanLocale)
         await model.start()
         let subject = try #require(ConversationRecord.Subject(rawValue: "item-9"))
         await model.makeOffer(amount: 4_500, currencyCode: "INR", subject: subject, expirationDate: at(90_000))
@@ -42,9 +45,9 @@ struct ConversationModelOffersTests {
         #expect(sent.0.currencyCode == "INR")
         #expect(sent.0.subject == subject)
         #expect(sent.0.expirationDate == at(90_000))
-        #expect(sent.1 == sentence(.make, 4_500))
-        #expect(sent.1.hasPrefix("Offered "))
-        #expect(sent.1.contains("4,500"))
+        #expect(sent.1 == sentence(.make, 4_500, in: germanLocale))
+        #expect(sent.1.contains("4.500"))
+        #expect(!sent.1.contains("4,500"))
         #expect(model.failure == nil)
         #expect(await eventually { model.timeline.messageItems.last?.offer?.responses == [.withdraw] })
         #expect(model.timeline.messageItems.last?.offer?.isFromYou == true)
