@@ -118,6 +118,17 @@ struct ThemeEnvironmentTests {
         #expect(resolved.stacksContent)
     }
 
+    /// The theme read Increase Contrast, Reduce Transparency, Reduce Motion, Differentiate Without Color and Dynamic
+    /// Type, but never Button Shapes, so text and borderless icon buttons showed no shape with it on.
+    @Test("With Button Shapes on, the resolved theme an app reads gives everything people act on an edge")
+    func resolvedButtonShapes() throws {
+        let probe = Probe()
+        render(ProbeView(probe: probe).theme(.glass).environment(\._accessibilityShowButtonShapes, true))
+        let resolved = try #require(probe.resolved)
+        #expect(resolved.theme.borders.interactive == .none)
+        #expect(resolved.borders.interactive >= .thin)
+    }
+
     @Test("With no setting on, the resolved theme an app reads is the theme as made")
     func resolvedDefaults() throws {
         let probe = Probe()

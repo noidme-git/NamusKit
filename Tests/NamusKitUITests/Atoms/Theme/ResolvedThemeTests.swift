@@ -37,6 +37,24 @@ struct ResolvedThemeTests {
     }
 
     @Test(
+        "Button Shapes gives everything people act on an edge, and marks the controls drawn without a shape",
+        arguments: Theme.Family.allCases
+    )
+    func buttonShapes(family: Theme.Family) {
+        let theme = family.theme
+        #expect(!Self.resolved(theme, .standard).borders.marksBorderlessControls)
+        let borders = Self.resolved(theme, AccessibilityPreferences(showsButtonShapes: true)).borders
+        #expect(borders.interactive >= .thin)
+        #expect(borders.interactive >= theme.borders.interactive, "never thinner than the theme's own")
+        #expect(borders.marksBorderlessControls)
+        for role in SurfaceRole.allCases where role.isInteractive {
+            #expect(borders.width(for: role, isInteractive: false) >= .thin, "\(role)")
+        }
+        #expect(borders.width(for: .card, isInteractive: true) >= .thin)
+        #expect(borders.outlinesSelection == theme.borders.outlinesSelection, "only Increase Contrast outlines it")
+    }
+
+    @Test(
         "Text reads at AAA with Increase Contrast, or where the theme's palettes are made for it; else at AA",
         arguments: Theme.Family.allCases
     )
@@ -58,6 +76,22 @@ struct ResolvedThemeTests {
             appearance.isDark ? increased.palette(for: appearance) : generated.palette(for: appearance)
         }
         #expect(mixed.textContrast == .text)
+    }
+
+    /// The resolved theme restated the rule that text needs 7:1 with Increase Contrast beside its owner, so the scrim
+    /// behind white words, which reads it, would have kept the old rule had the owner's changed.
+    @Test(
+        "Text needs 4.5:1, or 7:1 with Increase Contrast, by one rule the theme and the resolved theme both read",
+        arguments: Theme.Family.allCases
+    )
+    func textContrastHasOneOwner(family: Theme.Family) {
+        #expect(ContrastRequirement.text(at: .standard) == .text)
+        #expect(ContrastRequirement.text(at: .increased) == .enhancedText)
+        for appearance in Appearance.allCases {
+            #expect(ContrastRequirement.text(in: appearance) == ContrastRequirement.text(at: appearance.contrast))
+            let resolved = Self.resolved(family.theme, AccessibilityPreferences(contrast: appearance.contrast))
+            #expect(resolved.textContrast == family.theme.textContrast(in: appearance), "\(family), \(appearance)")
+        }
     }
 
     @Test("Increase Contrast turns clear glass regular, and gives a solid chip an edge")

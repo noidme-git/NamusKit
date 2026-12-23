@@ -47,7 +47,7 @@ extension Theme {
     /// colours.
     ///
     /// Controls over the app's own content stay on regular glass, whose label follows what's behind it: clear glass
-    /// keeps its label white, which reads only over media dark enough for its dimming.
+    /// keeps its label white over the dimming it lays beneath, which belongs over photos and video.
     public static let immersive = Theme.immersive(brand: .standard)
 
     /// The immersive family in `brand`'s colours and type.

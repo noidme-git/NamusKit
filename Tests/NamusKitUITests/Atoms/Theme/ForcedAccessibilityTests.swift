@@ -32,6 +32,17 @@ struct ForcedAccessibilityTests {
         #expect(Appearance(environment) == Appearance(colorScheme: .dark, contrast: .increased))
     }
 
+    @Test("Button Shapes forced on reads as on, and the theme's edges answer it")
+    func forcedButtonShapes() {
+        var environment = EnvironmentValues()
+        #expect(!AccessibilityPreferences(environment).showsButtonShapes)
+        environment.forcedAccessibility = .showsButtonShapes
+        let settings = AccessibilityPreferences(environment)
+        #expect(settings.showsButtonShapes)
+        #expect(!settings.increasesContrast && !settings.differentiatesWithoutColor)
+        #expect(environment.resolvedTheme.borders.marksBorderlessControls)
+    }
+
     @Test("Forced further down adds to what's forced further up, and the theme below answers both")
     func forcingAdds() throws {
         let probe = ResolvedThemeProbe()

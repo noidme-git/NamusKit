@@ -12,7 +12,8 @@ import SwiftUI
 ///
 /// The words are in the control-label look at the subheadline size, in the tone's text colour, which reads on every
 /// surface; a destructive role draws them in danger. Disabled, they turn to the secondary text colour, as every
-/// borderless kit button does. Pressed, they dim without settling. The button shows the theme's focus ring in its small
+/// borderless kit button does. With Button Shapes on, a line in their colour runs under them, so they show they're a
+/// button by more than colour. Pressed, they dim without settling. The button shows the theme's focus ring in its small
 /// controls' shape, takes taps over at least ``HitArea/minimumSize`` in each direction, and wraps its words rather than
 /// cutting them short.
 ///

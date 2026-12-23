@@ -1,3 +1,5 @@
+import SwiftUI
+
 /// The least contrast a foreground needs against its background, as a WCAG 2.2 ratio.
 ///
 /// The named requirements are WCAG's success criteria: ``text`` and ``largeText`` are 1.4.3 (level AA),
@@ -58,10 +60,16 @@ public struct ContrastRequirement: Sendable, Hashable, Comparable, ExpressibleBy
 }
 
 extension ContrastRequirement {
-    /// What text needs in `appearance`: ``text``, 4.5:1, or ``enhancedText``, 7:1, with Increase Contrast. The one
-    /// place the kit raises text for Increase Contrast.
+    /// What text needs at `contrast`: ``text``, 4.5:1, or ``enhancedText``, 7:1, with Increase Contrast. The one
+    /// place the kit raises text for Increase Contrast: a palette's appearance and the settings a theme is resolved
+    /// for both read it.
+    static func text(at contrast: ColorSchemeContrast) -> ContrastRequirement {
+        contrast == .increased ? .enhancedText : .text
+    }
+
+    /// What text needs in `appearance`, at its contrast (``text(at:)``).
     static func text(in appearance: Appearance) -> ContrastRequirement {
-        appearance.isIncreasedContrast ? .enhancedText : .text
+        text(at: appearance.contrast)
     }
 
     /// What marks that aren't words and the edges of controls need in `appearance`: ``nonText``, 3:1, or

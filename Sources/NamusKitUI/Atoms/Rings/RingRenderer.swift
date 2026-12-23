@@ -143,6 +143,9 @@ struct RingValueLabel<Label: View>: View {
     let side: CGFloat
     /// The value's words.
     let label: Label
+    /// Their colour: the palette's main text colour by default, or the colour of what the ring is drawn on, as a
+    /// progress ring on a tone's fill sets it.
+    var coloring: TextLook.Coloring = .primary
 
     /// What VoiceOver hears of the value inside a ring: nothing, since the ring's element reads its value.
     nonisolated static var accessibility: ViewAccessibility {
@@ -154,7 +157,7 @@ struct RingValueLabel<Label: View>: View {
         ViewThatFits {
             ShrinkingLayout(minimumScale: RingMetrics.minimumLabelScale) {
                 label
-                    .textLook(TextLook(.label, textStyle: .caption, usesMonospacedDigits: true, coloring: .primary))
+                    .textLook(TextLook(.label, textStyle: .caption, usesMonospacedDigits: true, coloring: coloring))
                     .lineLimit(1)
                     .minimumScaleFactor(RingMetrics.minimumLabelScale)
             }

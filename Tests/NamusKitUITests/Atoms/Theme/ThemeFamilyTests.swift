@@ -48,7 +48,7 @@ struct ThemeFamilyTests {
         }
     }
 
-    /// Clear glass keeps its label white over a 35% dim: over the app's own light content that reads at about 2.4:1.
+    /// Clear glass keeps its label white over its dimming, which belongs over photos and video, not the app's content.
     @Test("Clear glass appears only over media, in every family", arguments: Theme.Family.allCases)
     func clearGlassOverMedia(family: Theme.Family) {
         for role in SurfaceRole.allCases {

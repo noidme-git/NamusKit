@@ -11,6 +11,8 @@ struct AccessibilityPreferences: Hashable, Sendable {
     var reducesMotion = false
     /// Whether Differentiate Without Color is on.
     var differentiatesWithoutColor = false
+    /// Whether Button Shapes (Show Borders) is on.
+    var showsButtonShapes = false
     /// The text size people chose.
     var dynamicTypeSize: DynamicTypeSize = .large
 
@@ -40,6 +42,7 @@ extension AccessibilityPreferences {
             reducesMotion: environment.accessibilityReduceMotion || forced.contains(.reducesMotion),
             differentiatesWithoutColor: environment.accessibilityDifferentiateWithoutColor
                 || forced.contains(.differentiatesWithoutColor),
+            showsButtonShapes: environment.accessibilityShowBorders || forced.contains(.showsButtonShapes),
             dynamicTypeSize: environment.dynamicTypeSize
         )
     }
@@ -70,6 +73,8 @@ extension AccessibilityPreferences {
 /// - Reduce Motion: the ``Theme/MotionStyle/reduced`` motion, and views that come and go fade.
 /// - Differentiate Without Color: selection and highlights outlined as well as coloured, and the states the kit's
 ///   views show by colour, such as a countdown ending soon or an invalid field, marked by a symbol too.
+/// - Button Shapes (Show Borders): at least a thin edge on everything people act on, and the controls drawn without a
+///   shape marked: an edge round a borderless icon button, a line under a text button's words.
 /// - Dynamic Type: a compact density turns regular at accessibility sizes, and layouts stack.
 ///
 /// The theme as the app made it, before any setting, is ``theme``, and `\.theme` in the environment.
@@ -181,17 +186,18 @@ public struct ResolvedTheme: Equatable, Sendable {
         motion.pulsePeriod.map { Theme.MotionStyle.Pulse(period: $0, minimumOpacity: opacities.pulseFloor) }
     }
 
-    /// The theme's edges, with Increase Contrast and Differentiate Without Color applied: at least a thin edge on
-    /// everything people act on, and selection outlined.
+    /// The theme's edges, with Increase Contrast, Differentiate Without Color and Button Shapes applied: at least a
+    /// thin edge on everything people act on, and selection outlined.
     public var borders: Theme.Borders {
         theme.borders.resolved(for: settings)
     }
 
-    /// The contrast text reads at here: AAA (7:1) with Increase Contrast, or where the theme's palettes are made for
-    /// it, as the high-contrast family's are; else AA (4.5:1). Text the kit draws on what isn't the palette's, such as
-    /// white over a picture, is made to read at it too.
+    /// The contrast text reads at here: what text needs at the contrast here (``ContrastRequirement/text(at:)``), AAA
+    /// (7:1) with Increase Contrast, or more where the theme's palettes are made for it, as the high-contrast family's
+    /// are; else AA (4.5:1). Text the kit draws on what isn't the palette's, such as white over a picture, is made to
+    /// read at it too.
     var textContrast: ContrastRequirement {
-        settings.increasesContrast ? .enhancedText : theme.textContrast
+        max(ContrastRequirement.text(at: settings.contrast), theme.textContrast)
     }
 
     /// The colours of the person `seed` picks, such as a stable identifier: their quiet surface, such as an avatar's

@@ -33,8 +33,10 @@ extension Theme {
     /// tone's text colour, which ``Theme/verify(overrides:)`` checks reads on every surface. Increase Contrast gives
     /// everything people act on and every separator at least a thin edge, and outlines selection. Differentiate
     /// Without Color outlines selection, and a surface whose tint marks a state, such as a chip in a tone, in that
-    /// tone. Liquid Glass draws its own edge, so it takes only the focused, invalid and selected ones, and those that
-    /// mark a state.
+    /// tone. Button Shapes (Show Borders) gives everything people act on at least a thin edge, and marks the controls
+    /// drawn without a shape: a borderless icon button takes the edge round its shape, and a text button a line under
+    /// its words. Liquid Glass draws its own edge, so it takes only the focused, invalid and selected ones, and those
+    /// that mark a state.
     public struct Borders: Sendable, Hashable {
         private var widths: RoleValues<BorderWidth>
         /// The least edge of anything people act on: buttons, fields, chips, floating controls, and surfaces marked
@@ -53,6 +55,9 @@ extension Theme {
         /// Whether a surface whose tint marks a state, such as a chip in a tone, draws an edge in that tone: only with
         /// Differentiate Without Color on.
         private(set) var outlinesTintedStates = false
+        /// Whether a control drawn without a shape of its own shows it's a control: a borderless icon button by the
+        /// ``interactive`` edge round its shape, a text button by a line under its words. Only with Button Shapes on.
+        private(set) var marksBorderlessControls = false
         /// How thick a ``Separator`` is.
         public var separator: BorderWidth
 
@@ -115,7 +120,8 @@ extension Theme {
         }
 
         /// The edge of `role` at rest, or `resting` where a component's tokens give one, at least ``interactive``
-        /// when people act on it: the floor no override drops below, which Increase Contrast raises to thin.
+        /// when people act on it: the floor no override drops below, which Increase Contrast and Button Shapes raise to
+        /// thin.
         func width(for role: SurfaceRole, isInteractive: Bool, resting: BorderWidth? = nil) -> BorderWidth {
             let width = resting ?? widths[role]
             return isInteractive || role.isInteractive ? max(width, interactive) : width
@@ -140,6 +146,10 @@ extension Theme {
             if settings.differentiatesWithoutColor {
                 borders.outlinesSelection = true
                 borders.outlinesTintedStates = true
+            }
+            if settings.showsButtonShapes {
+                borders.interactive = max(borders.interactive, .thin)
+                borders.marksBorderlessControls = true
             }
             return borders
         }
