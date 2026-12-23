@@ -31,7 +31,8 @@ struct CarouselZoomedPagesKey<ID: Hashable>: PreferenceKey {
 
 extension CarouselLook {
     /// Whether a carousel stops its paging: while the page in view, `shown` among `ids`, is among the `zoomed`, so a
-    /// drag moves its photo; a page left zoomed beside it, as the scroll keeps one, stops nothing.
+    /// drag moves its photo. The page the scroll is leaving keeps its zoom until it has gone from view, and stops
+    /// nothing, so a swipe on the page it moves to pages; one come back to fits, and pages until a person zooms it.
     static func stopsPaging<ID: Hashable>(shown: Int, in ids: [ID], zoomed: Set<ID>) -> Bool {
         ids.indices.contains(shown) && zoomed.contains(ids[shown])
     }

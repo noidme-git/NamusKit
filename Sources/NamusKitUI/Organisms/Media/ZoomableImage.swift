@@ -15,8 +15,10 @@ import SwiftUI
 /// .ignoresSafeArea()
 /// ```
 ///
-/// In a ``Carousel``'s pages, a photo zoomed in stops the paging while its page is in view, so a drag moves the photo;
-/// one left zoomed beside the page in view stops nothing.
+/// In a ``Carousel``'s pages, a photo zoomed in stops the paging while its page is in view, so a drag moves the photo.
+/// Once it has gone from view in the scroll view it's in, as a page does when the carousel moves to another, it's back
+/// at fitting, without motion, as it's off screen, so a person who comes back to it finds it whole; while any of it
+/// still shows, it keeps its zoom.
 ///
 /// ```swift
 /// Carousel("Photos", photos, selection: $shown) { photo in
@@ -46,7 +48,8 @@ import SwiftUI
 /// It writes to the log under "ui.zoomable-image": at notice, that it showed and how a person closed it, a swipe,
 /// VoiceOver's escape or the Escape key; at info, a zoom a person made that changed its band (fitting, up to twice, up
 /// to four times, or more), and how, a pinch, a double tap, VoiceOver or a key; at debug, the band each pinch settled
-/// in. Its image writes its own loads, and a person asking to try again. Never the picture or its exact magnification.
+/// in, and a zoom put back to fitting once it had gone from view. Its image writes its own loads, and a person asking
+/// to try again. Never the picture or its exact magnification.
 ///
 /// Don't use it for a thumbnail in a list or a conversation: that's ``MediaThumbnail``, which opens the viewer this
 /// sits in.
@@ -158,6 +161,13 @@ public struct ZoomableImage: View {
         .onChange(of: isDragging) { _, isDragging in
             if !isDragging { endDrag(predicted: .zero, height: 0) }
         }
+        // Measured by the picture itself as it goes, while it's still laid out: a page a lazy stack lets go off
+        // screen hears no change pushed to it after, so a pager couldn't tell it.
+        .onGeometryChange(for: Bool.self) { proxy in
+            ZoomableImageLook.isInView(proxy.size, within: proxy.bounds(of: .scrollView))
+        } action: { isInView in
+            if !isInView { fitOutOfView() }
+        }
         .onPreferenceChange(LoadedPictureSizeKey.self) { pictureSize = $0 }
     }
 
@@ -232,6 +242,17 @@ public struct ZoomableImage: View {
         } else {
             withAnimation(theme.motion.animation(.quick)) { zoom = .fit }
         }
+    }
+
+    /// Puts the picture back to fitting once it has gone from view, without motion, as it's off screen: so a person
+    /// who comes back to it finds it whole. Written where it was zoomed or pulled; a fitting one has nothing to put
+    /// back.
+    private func fitOutOfView() {
+        guard zoom != .fit else { return }
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { zoom = .fit }
+        ZoomableImageEvents(log: log).fittedOutOfView()
     }
 
     /// Zooms to twice the size around `anchor`, or back to fitting, in the theme's motion.
