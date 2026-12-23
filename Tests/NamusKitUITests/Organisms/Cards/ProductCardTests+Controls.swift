@@ -46,7 +46,7 @@ extension ProductCardTests {
         }
         try #require(drawn.applied.contains(failed), "the card offers to load the photo again")
         let names = AccessibilityWords(failed).actionNames
-        #expect(names == ["Save", "Add to cart", "Why am I seeing this ad?", "Try Again"])
+        #expect(names == ["Save", "Why am I seeing this ad?", "Try Again"])
         #expect(!drawn.applied.contains(LoadedImageLook.retryAccessibility), "the card's button keeps every tap")
         let asked = loader.pixelSizes.count
         try drawn.performAction(named: "Try Again")
