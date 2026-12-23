@@ -89,6 +89,24 @@ struct OfferProgressTests {
         ])
     }
 
+    @Test("The person's own step that failed to send counts for nothing until it's sent again, as on the other phone")
+    func failedOwnStep() throws {
+        let make = offerStep(.make, 500, by: asha, at: 0)
+        var counter = offerStep(.counter, 450, by: you, at: 10)
+        counter.status = .failed
+        let progress = OfferProgress([make, counter], at: at(20))
+        let offer = try #require(progress.negotiation(firstOffer))
+        #expect(offer.bidder == asha.id)
+        #expect(offer.amount == 500)
+        #expect(offer.counterparty == nil)
+        #expect(offer.responses(for: you.id) == [.accept, .counter, .decline])
+        #expect(progress.summary(of: make, for: you.id)?.state == .open)
+        #expect(progress.summary(of: counter, for: you.id) == nil)
+        #expect(progress.ignored.isEmpty)
+        counter.status = .pending
+        #expect(OfferProgress([make, counter], at: at(20)).negotiation(firstOffer)?.bidder == you.id)
+    }
+
     @Test("In a group, once someone answers an offer, only its two sides take steps")
     func twoSides() throws {
         let third = offerStep(.accept, 450, by: ravi, id: "third", at: 20, in: team.id)
