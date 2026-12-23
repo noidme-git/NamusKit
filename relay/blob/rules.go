@@ -44,13 +44,13 @@ func (t Type) isImage() bool {
 	return t == JPEG || t == PNG
 }
 
-// MetadataRule says what a namespace does with a blob's metadata.
+// MetadataRule says what a namespace does with a blob's metadata. The types set it: images refuse metadata, and
+// sealed bytes ignore it. Rules may say so, and rules that don't say mean their types' rule.
 type MetadataRule string
 
 // The metadata rules.
 const (
-	// RefuseMetadata refuses an image that carries metadata. It is what images always do, and what rules that
-	// don't say mean.
+	// RefuseMetadata refuses an image that carries metadata. It applies to images alone.
 	RefuseMetadata MetadataRule = "refuse"
 	// IgnoreMetadata takes sealed bytes without looking for metadata, which the server can't read in them. It
 	// applies to Sealed alone.
@@ -86,8 +86,8 @@ const (
 	BadMetadataRule strict.Problem = `not a metadata rule: "refuse" or "ignore"`
 	// MetadataIgnoredForImages is images whose rules ignore metadata: only sealed bytes, which can't be read, may.
 	MetadataIgnoredForImages strict.Problem = `"ignore" is for application/octet-stream alone: images refuse metadata`
-	// MetadataReadForSealed is sealed bytes whose rules don't say "ignore": the server never reads them, so it can't
-	// refuse their metadata.
+	// MetadataReadForSealed is sealed bytes whose rules say "refuse": the server never reads them, so it can't refuse
+	// their metadata.
 	MetadataReadForSealed strict.Problem = `application/octet-stream is never read: its metadata rule is "ignore"`
 )
 
@@ -102,12 +102,13 @@ type Rules struct {
 	MaxPixels int64 `json:"maxPixels"`
 	// MaxSide is the longest an image's width or height may be, in pixels. Images only.
 	MaxSide int64 `json:"maxSide"`
-	// Metadata is what the namespace does with metadata: images refuse it, and sealed bytes ignore it.
+	// Metadata is what the namespace does with metadata: images refuse it, and sealed bytes ignore it. Unset, it is
+	// the types' rule.
 	Metadata MetadataRule `json:"metadata"`
 }
 
 // Validate reports whether the rules are whole: types that are images or Sealed alone, each once, a MaxBytes, for
-// images a MaxPixels and a MaxSide, and a Metadata rule that ignores metadata for Sealed and refuses it for images.
+// images a MaxPixels and a MaxSide, and no Metadata rule but the types': "ignore" for Sealed, "refuse" for images.
 // Its error is a strict.Errors, with paths into the rules as a JSON document.
 func (r Rules) Validate() error {
 	var refusals strict.Errors
@@ -149,7 +150,7 @@ func (r Rules) Validate() error {
 	switch {
 	case r.Metadata != "" && r.Metadata != RefuseMetadata && r.Metadata != IgnoreMetadata:
 		refuse("$.metadata", BadMetadataRule)
-	case r.sealed() && r.Metadata != IgnoreMetadata:
+	case r.sealed() && r.Metadata == RefuseMetadata:
 		refuse("$.metadata", MetadataReadForSealed)
 	case !r.sealed() && r.Metadata == IgnoreMetadata:
 		refuse("$.metadata", MetadataIgnoredForImages)
