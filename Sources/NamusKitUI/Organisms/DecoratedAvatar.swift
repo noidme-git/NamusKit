@@ -25,7 +25,7 @@ import SwiftUI
 /// Don't build one yourself: start from an ``Avatar``.
 ///
 /// - Made of: an ``Avatar``, with its photo from `\.imageLoader`, a ``SegmentedRing`` or a progress ring, an
-///   ``IndicatorDot`` and an ``IconButton``.
+///   ``IndicatorDot`` with its ``CutOut``, and an ``IconButton``.
 /// - Used by: `photo(_:)`, `presence(_:)`, `ring(_:)` and `editable(action:)` on ``Avatar``, and an app's conversation
 ///   rows, update lists, profile cards and profile editors.
 public struct DecoratedAvatar: View {
@@ -199,12 +199,8 @@ public struct DecoratedAvatar: View {
     /// the avatar's frame.
     private func dot(centredAt inset: CGFloat) -> some View {
         let tokens = theme.components.avatarPresence
-        let cutOut = AvatarPresenceLook.cutOutWidth(theme.borders).points(displayScale: displayScale)
         return IndicatorDot(tone: tokens.tone ?? .success, size: AvatarPresenceLook.dotSize(for: avatar.size))
-            .padding(cutOut)
-            .background {
-                Color.clear.surface(SurfaceRequest(role: tokens.cutOutSurface ?? .background), in: SurfaceShape.circle)
-            }
+            .cutOut(on: tokens.cutOutSurface ?? .background, in: .circle)
             .alignmentGuide(.trailing) { dot in
                 AvatarPresenceLook.guide(dotLength: dot.width, centreInset: inset)
             }

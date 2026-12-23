@@ -86,3 +86,15 @@ public struct MenuAction: Identifiable, Sendable {
         self.perform = perform
     }
 }
+
+extension Array where Element == MenuAction {
+    /// Runs the item with the identifier `id`, once `chosen` has written its place among them; nothing, and nothing
+    /// written, where they no longer hold it, so a menu whose items changed never runs one in place of another. The one
+    /// place a component runs one of the app's items, whatever its log calls the choice.
+    @MainActor
+    func run(_ id: MenuAction.ID, chosen: (Int) -> Void) {
+        guard let index = firstIndex(where: { $0.id == id }) else { return }
+        chosen(index)
+        self[index].perform()
+    }
+}

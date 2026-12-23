@@ -77,13 +77,13 @@ struct FacetSectionTests {
         span.wrappedValue = 0...2_049.489_795_918_367_2
         let paise = try #require(Decimal(string: "2049.49"))
         #expect(selection.value.choice(for: rupees) == .range(0...paise))
-        let shown = FacetValueStyle(.currency(code: "INR")).locale(Locale(identifier: "en_IN"))
+        let shown = NumberFormat.Style(.currency(code: "INR")).locale(Locale(identifier: "en_IN"))
         #expect(shown.format(span.wrappedValue.upperBound) == "₹2,049.49")
         func stored(
             _ value: Double,
             in bounds: ClosedRange<Decimal>,
             step: Decimal? = nil,
-            format: FilterFacet.RangeFormat
+            format: NumberFormat
         ) -> Decimal {
             FacetSectionLook.stored(value, bounds: bounds, step: step, format: format)
         }
@@ -91,10 +91,27 @@ struct FacetSectionTests {
         #expect(stored(2_049.49, in: 0...5_000, format: .number) == 2_050, "a hundredth of the range is 50")
         #expect(stored(0.489_8, in: 0...1, format: .percent) == Decimal(string: "0.49"))
         #expect(stored(140.7, in: 140...200, format: .number) == Decimal(string: "140.6"), "a hundredth from 140")
+        #expect(stored(2_015.4, in: 1_990...2_026, format: .year) == 2_015, "a year is whole, as it shows")
+        #expect(stored(2_015.6, in: 1_990...2_026, format: .year) == 2_016)
+        #expect(stored(1_200.7, in: 0...5_000, format: .area(.squareFeet)) == 1_200, "a hundredth of the range is 50")
         #expect(
             stored(2_049.49, in: 0...5_000, step: 100, format: .currency(code: "INR")) == paise,
             "on a facet with steps, the selection fits it"
         )
+    }
+
+    /// A range of years with no step moved a hundredth of its track at each swipe, 0.36 of a year from 1990 to 2026,
+    /// which its whole years then kept where it was, so VoiceOver and the arrow keys never moved it.
+    @Test("A range of whole numbers with no step moves a whole number at a time; any other, a hundredth of its track")
+    func sliderStep() {
+        #expect(FacetSectionLook.sliderStep(nil, format: .year) == 1)
+        #expect(FacetSectionLook.sliderStep(nil, format: .number) == 0)
+        #expect(FacetSectionLook.sliderStep(0, format: .currency(code: "INR")) == 0)
+        #expect(FacetSectionLook.sliderStep(5, format: .year) == 5)
+        #expect(FacetSectionLook.sliderStep(Decimal(string: "0.5"), format: .number) == 0.5)
+        let years = SliderScale(bounds: 1_990...2_026, step: FacetSectionLook.sliderStep(nil, format: .year))
+        let moved = years.value(2_015, movedBy: 1)
+        #expect(FacetSectionLook.stored(moved, bounds: 1_990...2_026, step: nil, format: .year) == 2_016)
     }
 
     /// The binding a range facet's slider moves, as the section makes it from the facet's own bounds, step and format.
@@ -247,18 +264,6 @@ struct FacetSectionTests {
 
 /// Its numbers and words in each language, and its drawing in each direction, script and theme.
 extension FacetSectionTests {
-    @Test("A range's values read as its facet says, in the reader's locale", arguments: [
-        (FilterFacet.RangeFormat.number, 2_000.0, "en_US", "2,000"),
-        (.currency(code: "INR"), 500, "en_IN", "₹500"),
-        (.currency(code: "INR"), 499.5, "en_IN", "₹499.50"),
-        (.currency(code: "INR"), 100_000, "en_IN", "₹1,00,000"),
-        (.percent, 0.1, "en_US", "10%"),
-        (.length(.centimeters, usage: .asProvided), 170, "en_US", "170 cm")
-    ])
-    func values(format: FilterFacet.RangeFormat, value: Double, locale: String, written: String) {
-        #expect(FacetValueStyle(format).locale(Locale(identifier: locale)).format(value) == written)
-    }
-
     @Test(
         "A least rating, for one and for five, reads in each language",
         .enabled(if: BuiltStrings.areChecked, "Only builds that compile String Catalogs ship translations"),

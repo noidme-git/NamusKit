@@ -191,20 +191,6 @@ enum KitWords {
         )
     }
 
-    /// "₹1,000 – ₹5,000": two values with the dash a range takes between them, `lower` first, as a range slider shows
-    /// its values and a price label a range of prices.
-    static func range(_ lower: Text, _ upper: Text) -> Text {
-        Text(
-            "\(lower) – \(upper)",
-            bundle: #bundle,
-            comment: """
-                Two values with a dash between them, lower first: a range slider's values over its track, such as \
-                ₹1,000 – ₹5,000; and a price label's range of prices before a size or colour is chosen, such as \
-                ₹499 – ₹899.
-                """
-        )
-    }
-
     /// "Mute", keyed as the kit's shared word: the action that silences something, such as a video's sound or a
     /// conversation's notifications. A call's microphone has its own word, keyed as the call controls', so the
     /// English alone is never a key of its own.

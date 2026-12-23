@@ -39,9 +39,10 @@ import SwiftUI
 /// VoiceOver reads each page as one element: the app's label, with the app's actions offered by their names, so give
 /// them the names of the overlay's buttons; a three-finger swipe pages. The pause and the mute stay buttons of their
 /// own, Pause or Play and Mute or Unmute. The template writes to the log under "ui.paged-feed-template": at notice
-/// when it appears and goes; at debug each page it settles on, by its place from 0; at info the pinned sheet opened,
-/// by the item's place, and the sound turned off or on. Never an item, its words or its actions. The buttons write
-/// their own taps, as an ``IconButton`` does.
+/// when it appears and goes; at debug each page it settles on, by its place from 0; at info a page's action chosen
+/// through VoiceOver, by its place among the page's actions, the pinned sheet opened, by the item's place, and the
+/// sound turned off or on. Never an item, its words or its actions' words or identifiers. The buttons write their own
+/// taps, as an ``IconButton`` does.
 ///
 /// Don't use it for media people swipe through side by side, which take a ``MediaViewer``, or for cards they sort,
 /// which take a ``DiscoveryTemplate``.
@@ -276,7 +277,7 @@ private struct PagedFeedPages<Item: Identifiable, Page: View, Overlay: View>: Vi
 
 /// One page of a feed: the app's page edge to edge, gated by autoplay, under the app's overlay at its foot, on the
 /// theme's legibility scrim, which reaches the page's edges; one element to VoiceOver, read by the app's label and
-/// offering the app's actions by their names.
+/// offering the app's actions by their names, each written to the feed's log by its place as it's chosen.
 ///
 /// The page lies under the screen's safe area, `safeArea`, as the feed's scroll view lays it: the overlay keeps the
 /// screen's margin from where the safe area ends, at the sides and at the foot, so a phone held sideways never puts the
@@ -293,6 +294,7 @@ struct PagedFeedPage<Page: View, Overlay: View>: View {
     @ViewBuilder let overlay: Overlay
 
     @Environment(\.resolvedTheme) private var theme
+    @EnvironmentLog private var log
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -309,7 +311,7 @@ struct PagedFeedPage<Page: View, Overlay: View>: View {
         }
         .autoplaysWhenVisible($mayPlay)
         .viewAccessibility(PagedFeedTemplateLook.page(label: label, actions: actions)) { (id: String) in
-            PagedFeedTemplateLook.run(id, in: actions)
+            PagedFeedTemplateLook.run(id, in: actions, events: PagedFeedTemplateEvents(log: log))
         }
     }
 }
@@ -332,67 +334,5 @@ private extension Optional where Wrapped: Hashable {
     var pagedFeedSheet: PagedFeedSheet<Wrapped>? {
         get { map(PagedFeedSheet.init) }
         set { self = newValue?.id }
-    }
-}
-
-/// A paged feed's rules and what VoiceOver hears of a page: pure value code, which writes nothing to the log.
-enum PagedFeedTemplateLook {
-    /// The place, from 0, of the page showing at `id` among `ids`: the first before people page, nil in an empty feed
-    /// or for an item the feed no longer holds.
-    static func index<ID: Hashable>(of id: ID?, in ids: [ID]) -> Int? {
-        guard let id else {
-            return ids.isEmpty ? nil : 0
-        }
-        return ids.firstIndex(of: id)
-    }
-
-    /// The fixed playback button's state: Pause while the page's video may play, Play while it may not.
-    static func playback(mayPlay: Bool) -> PlaybackState {
-        mayPlay ? .playing : .paused
-    }
-
-    /// What VoiceOver hears of a page: one element, the app's `label`, offering the app's `actions` by their names.
-    static func page(label: Text, actions: [MenuAction]) -> ViewAccessibility {
-        ViewAccessibility(
-            element: .ignoringParts,
-            label: .words(.given(label)),
-            actions: actions.map { ViewAccessibility.NamedAction(.given($0.title), runs: $0.id) }
-        )
-    }
-
-    /// Runs the action of `actions` with the identifier `id`, and nothing where the page no longer offers it, so a
-    /// page whose actions changed never runs one in place of another.
-    @MainActor
-    static func run(_ id: String, in actions: [MenuAction]) {
-        actions.first { $0.id == id }?.perform()
-    }
-}
-
-/// What a paged feed writes to the log, under "ui.paged-feed-template": the entries every template writes, each page
-/// it settles on, the pinned sheet opened, and the sound turned off or on.
-struct PagedFeedTemplateEvents: TemplateEvents {
-    /// The category its entries carry.
-    static let category = "ui.paged-feed-template"
-
-    let log: Log
-
-    /// Events written to `log`, under the paged feed's category.
-    init(log: Log) {
-        self.log = log.component(Self.category)
-    }
-
-    /// The feed settled on the page at `index`, from 0.
-    func page(_ index: Int) {
-        log.debug("page index=\(index)")
-    }
-
-    /// The app opened the pinned sheet of the item at `index`, from 0.
-    func pinnedOpened(_ index: Int) {
-        log.info("pinnedOpened index=\(index)")
-    }
-
-    /// A person turned the sound off, `isOn` true, or on again.
-    func muted(_ isOn: Bool) {
-        log.info("muted isOn=\(isOn)")
     }
 }

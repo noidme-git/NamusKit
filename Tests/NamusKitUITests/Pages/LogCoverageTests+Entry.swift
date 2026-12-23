@@ -111,7 +111,7 @@ extension LogCoverageTests {
         VoiceSearchOverlayLook.stop(events: events) {}
         VoiceSearchOverlayLook.cancel(events: events) {}
         VoiceSearchOverlayLook.retry(events: events) {}
-        VoiceSearchOverlayLook.chooseLanguage(languages[0], in: languages, events: events)
+        VoiceSearchOverlayLook.chooseLanguage(languages[0].id, in: languages, events: events)
         return [
             Written(.debug, "phase name=hearing"),
             Written(.debug, "phase name=denied"),
