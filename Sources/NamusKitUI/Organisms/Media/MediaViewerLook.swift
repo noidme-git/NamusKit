@@ -98,18 +98,12 @@ enum MediaViewerLook {
         return .picture
     }
 
-    /// Whether the item showing, `current`, is zoomed in, among the `zoomed` items whose pages say so: a page out of
-    /// view that's still zoomed, such as the one a small picture's tap moved on from, stops nothing.
-    static func isZoomed(_ current: MediaViewerItem.ID?, among zoomed: Set<MediaViewerItem.ID>) -> Bool {
-        current.map(zoomed.contains) ?? false
-    }
-
-    /// Whether a swipe moves between the pages while one `showing` this is in view: not over a photo zoomed in, where a
-    /// drag moves the photo, nor over a turntable, where a drag turns it; the small pictures, the indicator and the X
-    /// button still move on.
-    static func pagesMove(isZoomed: Bool, showing: Content) -> Bool {
+    /// Whether a swipe moves between the pages while one `showing` this is in view: not over a turntable, where a drag
+    /// turns it; the small pictures, the indicator and the X button still move on. A photo zoomed in stops them too,
+    /// as the ``Carousel`` they're in stops for its page in view.
+    static func pagesMove(showing: Content) -> Bool {
         if case .turntable = showing { return false }
-        return !isZoomed
+        return true
     }
 
     /// Whether the bars show: as a person left them; always while VoiceOver or Switch Control runs, which need them on

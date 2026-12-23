@@ -13,7 +13,7 @@ extension StoryViewerTests {
 
     /// A viewer whose footer writes down each story it appears for.
     static func viewer(_ record: Record, footers: Footers) -> some View {
-        StoryViewer(stories, position: record.binding, progress: 0.4) { _, item in
+        StoryViewer(stories, position: record.binding) { _, item in
             Text(verbatim: item.id)
         } footer: { story in
             Text(verbatim: "Reply")
