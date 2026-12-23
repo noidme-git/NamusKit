@@ -1,34 +1,35 @@
 import Foundation
-import NamusKitContacts
+import NamusKitChatUI
 import NamusKitCore
-import NamusKitGroups
-import NamusKitMessaging
-import NamusKitSearch
 import NamusKitUI
 import Observation
 import SwiftUI
 
-/// The model behind an inbox screen: the person's conversations as rows, kept up to date from the message store,
-/// their contacts and their groups, with filters, search, and the actions a row offers.
+/// The model behind an inbox screen: the person's conversations as rows, kept up to date from the app's service and
+/// named through its directory, with filters, search, and the actions a row offers.
 ///
-/// - **Live.** ``start()`` lists the conversations and follows the stores from then on: a message that arrives, a
-///   contact renamed or a group renamed changes the rows it touches. Each row is an ``InboxRow`` with the
-///   ``NamusKitUI/ThreadSummary`` NamusKitUI's inbox views show.
+/// - **Live.** ``start()`` lists the conversations and follows the service from then on: a message that arrives
+///   changes the rows it touches, and so does a new ``directory`` the app sets when a name, a picture or a block
+///   changes. Each row is an ``InboxRow`` with the ``NamusKitUI/ThreadSummary`` NamusKitUI's inbox views show.
 /// - **Filters.** ``filter`` picks what ``rows`` holds: the main list, its unread conversations, groups, contacts,
-///   one of the person's ``folders``, the archive or the requests (see ``InboxFilter``).
+///   one of the app's ``customFilters``, one of the person's ``folders``, the archive or the requests (see
+///   ``InboxFilter``).
 /// - **Search.** Set ``searchText`` and ``searchResults`` fills with the conversations whose names match at once, and
-///   with the messages whose words match once the person stops typing, from a search index a ``MessageIndexer``
-///   feeds.
-/// - **Actions.** Pin, mute, archive, mark read or unread, remove, and folders. Muting, archiving and reading change
-///   the conversation in the message store, so other screens see them too; pins, unread marks and folders are kept by
-///   the model in a file of their own.
+///   with the messages whose words match once the person stops typing, from the app's ``MessageSearch``.
+/// - **Actions.** Pin, mute, archive, mark read or unread, remove, and folders. Muting, archiving and reading go
+///   through the service, so other screens see them too; pins, unread marks and folders are kept by the model in a
+///   file of their own. A conversation is muted for a while or until it's unmuted, and so is a person, with every
+///   conversation with them; a muted row offers Unmute, and shows unmuted once a timed mute ends.
+///
+/// It speaks in the app's own identifiers: NamusKitChatUI's `ConversationRecord` and `MessageRecord`, the same records
+/// the conversation screens read, and NamusKitCore's `PersonID`.
 ///
 /// ```swift
 /// struct InboxScreen: View {
 ///     @State private var inbox: InboxModel
 ///
-///     init(store: MessageStore, messenger: Messenger, files: any FileStore, log: Log) {
-///         _inbox = State(initialValue: InboxModel(store: store, messenger: messenger, files: files, log: log))
+///     init(service: some InboxService, directory: some InboxDirectory, files: any FileStore, log: Log) {
+///         _inbox = State(initialValue: InboxModel(service: service, directory: directory, files: files, log: log))
 ///     }
 ///
 ///     var body: some View {
@@ -41,16 +42,13 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// A group's conversation is matched with its group through `groupID`: by default, the conversation of a group is
-/// `Conversation(group: state.id.description, …)`.
-///
 /// Tell the model what only the app knows: who is around or composing with ``setPresence(_:for:)``, words left in a
 /// conversation's composer with ``setDraft(_:for:)``, and which conversation is open through ``selection``, which
 /// takes off the person's unread mark.
 ///
 /// The model logs what it does under "chats-ui", searches under "chats-ui.search" and its file under
 /// "chats-ui.preferences": conversations only redacted, and never a name, a message's words, a draft, a folder's name
-/// or what was searched for.
+/// or what was searched for, nor an app's filter's ID or title.
 @MainActor
 @Observable
 public final class InboxModel {
@@ -62,24 +60,44 @@ public final class InboxModel {
 
     /// Which conversations ``rows`` holds; ``InboxFilter/all`` at first.
     ///
-    /// It never shows a folder that isn't there: set to one, or showing one that's removed, it gives way to
-    /// ``InboxFilter/all``.
+    /// It never shows a folder that isn't there, or an app's filter that isn't among ``customFilters``: set to one, or
+    /// showing one that goes, it gives way to ``InboxFilter/all``.
     public var filter: InboxFilter = .all {
         didSet { filterChanged(from: oldValue) }
+    }
+
+    /// The app's own filters: on the filter bar after the kit's and before the person's folders; none by default.
+    ///
+    /// Only ``InboxFilter/custom(id:title:matches:)`` filters count, the first of each ID. Set them again when what
+    /// they match on changes: the rows are filtered again, and a filter shown that's gone gives way to
+    /// ``InboxFilter/all``.
+    ///
+    /// ```swift
+    /// inbox.customFilters = [
+    ///     .custom(id: "selling", title: Text("Selling"), matches: { $0.subject.map(listings.isMine) ?? false })
+    /// ]
+    /// ```
+    public var customFilters: [InboxFilter] {
+        get { appFilters }
+        set {
+            appFilters = Self.appFilters(in: newValue)
+            customFiltersChanged()
+        }
     }
 
     /// The person's folders, in the order they made them.
     public internal(set) var folders: [InboxFolder] = []
 
     /// How many conversations an app's tab or icon counts: those of the main list that are unread or marked unread
-    /// and aren't muted, and any muted or archived group with an unread reply to one of the person's messages.
+    /// and aren't muted, by their own mute or their person's, and any muted or archived group with an unread reply to
+    /// one of the person's messages. A muted conversation keeps its own count on its row.
     public internal(set) var badgeCount = 0
 
     /// The conversation open now, for a list's selection and for opening one from elsewhere, such as a notification;
     /// nil while none is.
     ///
     /// Opening a conversation takes off the person's unread mark. Reading its messages is the conversation screen's.
-    public var selection: Conversation.ID? {
+    public var selection: ConversationRecord.ID? {
         didSet { selectionChanged(from: oldValue) }
     }
 
@@ -100,29 +118,40 @@ public final class InboxModel {
     /// The choices the app made about its inbox.
     public let policy: InboxPolicy
 
+    /// How the app names the people, groups and subjects of its conversations: a snapshot. Set a new one when a name,
+    /// a picture, a contact, a block, a group or a subject changes; the rows and what a search matches are made again.
+    public var directory: any InboxDirectory {
+        get { content.directory }
+        set {
+            content.directory = newValue
+            directoryChanged()
+        }
+    }
+
     /// Every row, whatever the filter, in order.
     var allRows: [InboxRow] = []
+    /// The app's own filters, as ``customFilters`` keeps them.
+    var appFilters: [InboxFilter] = []
 
     // MARK: Dependencies
 
     let service: any InboxService
-    let contacts: ContactStore?
-    let groups: GroupStore?
     let search: (any MessageSearch)?
     let preferenceStore: PreferenceStore
     let path: String
     let stopwatch: Stopwatch
-    let making: InboxContent.Making
+    let now: @Sendable () -> Date
+    let preview: @Sendable (MessageRecord) -> MessagePreview
     let log: Log
     let searchLog: Log
 
     // MARK: Inputs and work under way
 
     /// What the rows are made from.
-    @ObservationIgnored var content = InboxContent()
+    @ObservationIgnored var content: InboxContent
     /// Which group conversations have an unread reply to the person.
     @ObservationIgnored var replies = ReplyTracker()
-    /// Whether the message store's list was read, so preferences can be matched with the conversations that exist.
+    /// Whether the service's list was read, so preferences can be matched with the conversations that exist.
     @ObservationIgnored var hasSummaries = false
     /// Whether the preferences file was read, or a data wipe emptied it.
     @ObservationIgnored var preferencesAreLoaded = false
@@ -139,91 +168,51 @@ public final class InboxModel {
     @ObservationIgnored var isStarted = false
     /// Counts starts and stops, so work a start began stops once the model stops, or starts again.
     @ObservationIgnored var runID = 0
-    @ObservationIgnored var isFollowingContacts = false
-    @ObservationIgnored var isFollowingGroups = false
     @ObservationIgnored var followTasks: [Task<Void, Never>] = []
     @ObservationIgnored var searchTask: Task<Void, Never>?
-    /// How many group conversations matched no group when the rows were last made.
+    /// The wait for the soonest end of a timed mute, which shows its conversation unmuted then.
+    @ObservationIgnored var muteEndWait: (end: Date, task: Task<Void, Never>)?
+    /// How many group conversations had no group in the directory when the rows were last made.
     @ObservationIgnored var unmatchedGroupCount = 0
 
     /// Creates a model. It reads nothing until ``start()``.
     ///
     /// - Parameters:
-    ///   - store: Where the conversations and their messages are kept.
-    ///   - messenger: The messenger that sends from the store, if the app has one. Through it, marking a conversation
-    ///     read sends read receipts as its `ReceiptPolicy` allows, and removing a conversation also takes its
-    ///     undelivered messages out of the outbox. Without one, the store marks and removes, no receipt goes for
-    ///     messages marked read here, ever, and messages waiting in the outbox still go.
-    ///   - contacts: The person's contacts, for people's names, the contacts filter and who is blocked; none by
-    ///     default, when rows name people by their fingerprints.
-    ///   - groups: The person's groups, for their names; none by default, when rows name a group by its
-    ///     conversation's title or its members.
-    ///   - index: The search index a ``MessageIndexer`` keeps, for searching messages; none by default, when search
-    ///     finds conversations only.
+    ///   - service: Where the conversations are listed, and what muting, archiving, reading and removing go through.
+    ///   - directory: How the app names the people, groups and subjects of its conversations; set a new one on
+    ///     ``directory`` when it changes.
+    ///   - search: Where messages are found by their words, such as an ``IndexMessageSearch``; none by default, when
+    ///     search finds conversations by their names only.
     ///   - files: Where the person's pins, unread marks and folders are kept, such as a `DiskFileStore` with data
     ///     protection: they name conversations.
     ///   - path: The file they're kept in, within `files`; `"inbox"` by default.
-    ///   - policy: The pin limit, whether blocked people show, and how search behaves.
-    ///   - clock: The clock that waits for the person to stop typing. Tests pass one they move by hand.
+    ///   - policy: The filters offered, the pin limit, whether blocked people show, and how search behaves.
+    ///   - clock: The clock that waits for the person to stop typing, and for a timed mute to end. Tests pass one they
+    ///     move by hand.
+    ///   - now: The date by the app's clock, which says whether a mute has ended. Tests pass their clock's.
     ///   - preview: How a row shows a message; ``MessagePreview/init(_:)`` by default. Called for each row's last
     ///     message whenever the rows are made, so keep it quick.
-    ///   - image: The picture of a conversation, for the app's image loader; none by default, when rows show initials.
-    ///   - groupID: The group whose name a group's conversation shows; by default, the group whose identifier's text
-    ///     is the conversation's key, as for `Conversation(group: state.id.description, …)`.
     ///   - log: Where the model writes what it does; nothing by default.
-    public convenience init(
-        store: MessageStore,
-        messenger: Messenger? = nil,
-        contacts: ContactStore? = nil,
-        groups: GroupStore? = nil,
-        index: SearchIndex? = nil,
-        files: any FileStore,
-        path: String = "inbox",
-        policy: InboxPolicy = InboxPolicy(),
-        clock: some Clock<Duration> = ContinuousClock(),
-        preview: @escaping @Sendable (Message) -> MessagePreview = MessagePreview.init,
-        image: @escaping @Sendable (Conversation.ID) -> ImageReference? = { _ in nil },
-        groupID: @escaping @Sendable (Conversation.ID) -> GroupID? = { id in
-            guard case .group(let key) = id else { return nil }
-            return try? GroupID(hexEncoded: key)
-        },
-        log: Log = .disabled
-    ) {
-        self.init(
-            service: MessagingInboxService(store: store, messenger: messenger),
-            contacts: contacts,
-            groups: groups,
-            search: index.map { IndexMessageSearch(index: $0) },
-            files: files,
-            path: path,
-            policy: policy,
-            clock: clock,
-            making: InboxContent.Making(preview: preview, image: image, groupID: groupID),
-            log: log
-        )
-    }
-
-    /// Creates a model on a service of its own, as tests do to make it fail or wait on command.
-    init(
+    public init(
         service: any InboxService,
-        contacts: ContactStore? = nil,
-        groups: GroupStore? = nil,
+        directory: any InboxDirectory,
         search: (any MessageSearch)? = nil,
         files: any FileStore,
         path: String = "inbox",
         policy: InboxPolicy = InboxPolicy(),
-        clock: some Clock<Duration>,
-        making: InboxContent.Making,
-        log: Log
+        clock: some Clock<Duration> = ContinuousClock(),
+        now: @escaping @Sendable () -> Date = { Date() },
+        preview: @escaping @Sendable (MessageRecord) -> MessagePreview = MessagePreview.init,
+        log: Log = .disabled
     ) {
         self.service = service
-        self.contacts = contacts
-        self.groups = groups
         self.search = search
         self.path = path
         self.policy = policy
         stopwatch = Stopwatch(clock)
-        self.making = making
+        self.now = now
+        self.preview = preview
+        content = InboxContent(directory: directory)
         var log = log
         log.category = "chats-ui"
         self.log = log
@@ -238,11 +227,12 @@ public final class InboxModel {
             task.cancel()
         }
         searchTask?.cancel()
+        muteEndWait?.task.cancel()
     }
 
     // MARK: Running
 
-    /// Lists the conversations, then follows the stores until ``stop()``, or until the model goes. Returns once the
+    /// Lists the conversations, then follows the service until ``stop()``, or until the model goes. Returns once the
     /// first list is in (see ``hasLoaded``). Calling it again while it runs does nothing, and a start that a stop
     /// overtakes follows nothing.
     ///
@@ -250,7 +240,7 @@ public final class InboxModel {
     /// model keeps following.
     public func start() async {
         guard !isStarted else {
-            log.debug("Following the stores already: the start does nothing")
+            log.debug("Following the service already: the start does nothing")
             return
         }
         isStarted = true
@@ -269,27 +259,25 @@ public final class InboxModel {
         }
         hasLoaded = true
         await followSummaries(run)
-        await followContacts(run)
-        await followGroups(run)
     }
 
-    /// Stops following the stores, and stops the search. The rows stay as they are; ``start()`` follows the stores
+    /// Stops following the service, and stops the search. The rows stay as they are; ``start()`` follows the service
     /// again.
     public func stop() {
         guard isStarted else {
-            log.debug("Not following the stores: the stop does nothing")
+            log.debug("Not following the service: the stop does nothing")
             return
         }
         isStarted = false
         runID &+= 1
-        isFollowingContacts = false
-        isFollowingGroups = false
         for task in followTasks {
             task.cancel()
         }
         followTasks = []
         searchTask?.cancel()
         searchTask = nil
+        muteEndWait?.task.cancel()
+        muteEndWait = nil
         isSearchingMessages = false
         log.info("Stopped the inbox")
     }
@@ -306,30 +294,33 @@ public final class InboxModel {
 
     // MARK: Filters
 
-    /// The filters a filter bar offers: all, unread, contacts when the model has the person's contacts, and groups,
-    /// then the person's folders. The archive and the requests open from rows of their own, with
-    /// ``rows(matching:)``.
+    /// The filters a filter bar offers: the kit's, as the policy's ``InboxPolicy/standardFilters`` give them, then
+    /// the app's ``customFilters``, then the person's folders. The archive and the requests open from rows of their
+    /// own, with ``rows(matching:)``.
     public var filters: [InboxFilter] {
-        let standard: [InboxFilter] = contacts == nil ? [.all, .unread, .groups] : [.all, .unread, .contacts, .groups]
-        return standard + folders.map { .folder($0.id) }
+        policy.standardFilters + appFilters + folders.map { .folder($0.id) }
     }
 
-    /// The name a filter bar shows for `filter`: the kit's word for a standard filter, and the person's own name for
-    /// a folder.
+    /// The name a filter bar shows for `filter`: the kit's word for a standard filter, the app's title for one of its
+    /// own, and the person's own name for a folder.
     public func title(for filter: InboxFilter) -> Text {
         if let title = Words.title(of: filter) {
             return title
         }
-        guard case .folder(let id) = filter, let folder = folders.first(where: { $0.id == id }) else {
+        switch filter {
+        case .custom(_, let title, _):
+            return title
+        case .folder(let id):
+            return folders.first { $0.id == id }.map { Text(verbatim: $0.name) } ?? Text(verbatim: "")
+        case .all, .unread, .groups, .contacts, .archived, .requests:
             return Text(verbatim: "")
         }
-        return Text(verbatim: folder.name)
     }
 
     /// The conversations `filter` shows, in the inbox's order, whatever ``filter`` is now: for the archive's row and
     /// its screen, the requests', or a count on a filter's chip.
     public func rows(matching filter: InboxFilter) -> [InboxRow] {
-        var folder: Set<Conversation.ID> = []
+        var folder: Set<ConversationRecord.ID> = []
         if case .folder(let id) = filter {
             folder = Set(folders.first { $0.id == id }?.conversations ?? [])
         }
@@ -346,11 +337,17 @@ public final class InboxModel {
             showRows()
             return
         }
+        if case .custom = filter, !appFilters.contains(filter) {
+            log.notice("Asked to show a filter of the app's own that isn't set: showing all")
+            filter = .all
+            showRows()
+            return
+        }
         log.notice("Showing the \(public: filter.logName) filter")
         showRows()
     }
 
-    private func selectionChanged(from oldValue: Conversation.ID?) {
+    private func selectionChanged(from oldValue: ConversationRecord.ID?) {
         guard selection != oldValue else { return }
         guard let selection else {
             log.debug("Closed the open conversation")
@@ -360,6 +357,43 @@ public final class InboxModel {
         guard mayHold({ $0.unreadMarks.contains(selection) }) else { return }
         log.debug("Took off the unread mark of \(redacted: selection), as it opened")
         changePreferences { $0.setUnreadMark(false, for: selection) }
+        Task { await self.savePreferences() }
+    }
+
+    /// Filters the rows again by the app's new filters. The filter shown, if it's one of theirs, takes the new rule of
+    /// its ID, or gives way to all when it's gone.
+    private func customFiltersChanged() {
+        log.debug("The app set \(appFilters.count) filters of its own")
+        if case .custom = filter {
+            if let current = appFilters.first(where: { $0 == filter }) {
+                filter = current
+            } else {
+                log.notice("The filter shown, one of the app's own, is gone: showing all")
+                filter = .all
+            }
+        }
+        showRows()
+    }
+
+    /// The filters of `filters` an app may set as its own: each ``InboxFilter/custom(id:title:matches:)`` filter, the
+    /// first of each ID.
+    private static func appFilters(in filters: [InboxFilter]) -> [InboxFilter] {
+        var kept: [InboxFilter] = []
+        for filter in filters where !kept.contains(filter) {
+            if case .custom = filter {
+                kept.append(filter)
+            }
+        }
+        return kept
+    }
+
+    /// Names the rows again through the new directory. Someone blocked or unblocked changes what the main list shows,
+    /// so the pins' rules apply again, and a change they make is saved.
+    private func directoryChanged() {
+        log.debug("The directory changed")
+        reconcilePreferences()
+        rebuild()
+        guard needsSave else { return }
         Task { await self.savePreferences() }
     }
 }

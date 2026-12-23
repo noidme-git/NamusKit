@@ -1,8 +1,7 @@
 import Foundation
 import NamusKitChatUI
 import NamusKitCore
-import NamusKitMessaging
-import NamusKitTesting
+import NamusKitCoreTesting
 import Testing
 
 // MARK: - Reading and typing
@@ -15,17 +14,17 @@ extension LogCoverageTests {
             zebraIncoming("c", at: 3, isRead: false)
         ])
         let model = loggedModel(service)
-        await model.markRead(through: zid("a"))
+        await model.markRead(through: zkey("a"))
         await model.start()
-        await model.markRead(through: zid("nowhere"))
+        await model.markRead(through: zkey("nowhere"))
         await service.hold(.markRead)
-        let marking = Task { await model.markRead(through: zid("a")) }
+        let marking = Task { await model.markRead(through: zkey("a")) }
         #expect(await eventually { await service.heldCount(.markRead) == 1 })
-        await model.markRead(through: zid("b"))
+        await model.markRead(through: zkey("b"))
         await service.release(.markRead)
         await marking.value
         await service.fail(.markRead, with: ScriptedError())
-        await model.markRead(through: zid("c"))
+        await model.markRead(through: zkey("c"))
 
         let empty = loggedModel(ScriptedConversationService())
         await empty.start()
@@ -33,8 +32,8 @@ extension LogCoverageTests {
 
         let chatToken = token(chat.id)
         expectEntry(.debug, "Not open: nothing marked read")
-        expectEntry(.debug, "Nothing unread through \(token(zid("nowhere"))): no read mark")
-        expectEntry(.debug, "A read mark is on its way: the next goes through \(token(zid("b")))")
+        expectEntry(.debug, "Nothing unread through \(token(zkey("nowhere"))): no read mark")
+        expectEntry(.debug, "A read mark is on its way: the next goes through \(token(zkey("b")))")
         expectEntry(.info, "Marked 1 messages of \(chatToken) read")
         expectEntry(.error, "Couldn't mark messages of \(chatToken) read: ScriptedError")
         expectEntry(.debug, "No messages: nothing marked read")
@@ -46,18 +45,18 @@ extension LogCoverageTests {
         let service = ScriptedConversationService()
         let model = loggedModel(service, clock: clock)
         await model.start()
-        model.updateComposing(.text, by: asha.fingerprint)
-        model.updateComposing(.audio, by: asha.fingerprint)
-        model.updateComposing(nil, by: asha.fingerprint)
-        model.updateComposing(.media, by: asha.fingerprint)
+        model.updateComposing(.text, by: asha.id)
+        model.updateComposing(.audio, by: asha.id)
+        model.updateComposing(nil, by: asha.id)
+        model.updateComposing(.media, by: asha.id)
         await service.deliver(zebraIncoming("done", at: 1))
         #expect(await eventually { model.composingAuthors.isEmpty })
-        model.updateComposing(.text, by: ravi.fingerprint)
+        model.updateComposing(.text, by: ravi.id)
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(7))
         #expect(await eventually { model.composingAuthors.isEmpty })
 
-        let ashaToken = token(asha.fingerprint)
+        let ashaToken = token(asha.id)
         expectEntry(.debug, "\(ashaToken) started composing text")
         expectEntry(.debug, "\(ashaToken) is composing audio now")
         expectEntry(.debug, "\(ashaToken) stopped composing: they stopped")

@@ -1,6 +1,5 @@
 import NamusKitChatUI
 import NamusKitMedia
-import NamusKitMessaging
 import NamusKitUI
 import Testing
 
@@ -34,22 +33,22 @@ struct ContentKindTests {
         ]
     )
     func contentTypes(contentType: String, kind: ContentKind) {
-        #expect(ContentKind(Message.Attachment(reference: "file", contentType: contentType)) == kind)
+        #expect(ContentKind(MessageRecord.Attachment(reference: "file", contentType: contentType)) == kind)
     }
 
     @Test("Audio without a file name is a voice clip, and with one a sound file")
     func audioByFileName() {
-        #expect(ContentKind(Message.Attachment(reference: "file", contentType: "audio/mp4")) == .voice(nil))
-        let unnamed = Message.Attachment(reference: "file", contentType: "audio/mp4", name: " \n")
+        #expect(ContentKind(MessageRecord.Attachment(reference: "file", contentType: "audio/mp4")) == .voice(nil))
+        let unnamed = MessageRecord.Attachment(reference: "file", contentType: "audio/mp4", name: " \n")
         #expect(ContentKind(unnamed) == .voice(nil))
-        let song = Message.Attachment(reference: "file", contentType: "audio/mpeg", name: "Song.mp3")
+        let song = MessageRecord.Attachment(reference: "file", contentType: "audio/mpeg", name: "Song.mp3")
         #expect(ContentKind(song) == .audio)
     }
 
     @Test("A file name changes nothing but audio's kind")
     func fileNameElsewhere() {
         let named = { (type: String) in
-            ContentKind(Message.Attachment(reference: "file", contentType: type, name: "file"))
+            ContentKind(MessageRecord.Attachment(reference: "file", contentType: type, name: "file"))
         }
         #expect(named("image/jpeg") == .photo)
         #expect(named("video/mp4") == .video(nil))
@@ -59,14 +58,14 @@ struct ContentKindTests {
 
     @Test("A description that agrees with the content type decides, with its length")
     func descriptorDecides() throws {
-        let clip = Message.Attachment(reference: "file", contentType: "audio/mp4", name: "Clip.m4a")
+        let clip = MessageRecord.Attachment(reference: "file", contentType: "audio/mp4", name: "Clip.m4a")
         let voice = try descriptor(.voiceNote, duration: .seconds(42))
         #expect(ContentKind(clip, descriptor: voice) == .voice(.seconds(42)))
         #expect(ContentKind(clip, descriptor: try descriptor(.voiceNote)) == .voice(nil))
-        let movie = Message.Attachment(reference: "file", contentType: "video/quicktime")
+        let movie = MessageRecord.Attachment(reference: "file", contentType: "video/quicktime")
         let video = try descriptor(.video, duration: .milliseconds(1_500))
         #expect(ContentKind(movie, descriptor: video) == .video(.milliseconds(1_500)))
-        let picture = Message.Attachment(reference: "file", contentType: "image/heic")
+        let picture = MessageRecord.Attachment(reference: "file", contentType: "image/heic")
         #expect(ContentKind(picture, descriptor: try descriptor(.photo)) == .photo)
     }
 
@@ -85,21 +84,21 @@ struct ContentKindTests {
         ]
     )
     func mismatchedDescriptor(contentType: String, kind: MediaKind, expected: ContentKind) throws {
-        let file = Message.Attachment(reference: "file", contentType: contentType)
+        let file = MessageRecord.Attachment(reference: "file", contentType: contentType)
         #expect(ContentKind(file, descriptor: try descriptor(kind, duration: .seconds(3))) == expected)
     }
 
     @Test("A kind an app added leaves it to the content type")
     func customKindFallsBack() throws {
         let sticker = MediaKind(rawValue: 200)
-        let file = Message.Attachment(reference: "file", contentType: "image/webp")
+        let file = MessageRecord.Attachment(reference: "file", contentType: "image/webp")
         #expect(ContentKind(file, descriptor: try descriptor(sticker)) == .photo)
     }
 
     @Test("A message's kind is its first attachment's, words alone are text, and a deleted one is deleted")
     func messageKind() throws {
-        let photo = Message.Attachment(reference: "photo", contentType: "image/jpeg")
-        let voice = Message.Attachment(reference: "voice", contentType: "audio/mp4")
+        let photo = MessageRecord.Attachment(reference: "photo", contentType: "image/jpeg")
+        let voice = MessageRecord.Attachment(reference: "voice", contentType: "audio/mp4")
         #expect(ContentKind(incoming("Hello")) == .text)
         #expect(ContentKind(incoming("", attachments: [photo, voice])) == .photo)
         #expect(ContentKind(incoming("A caption", attachments: [voice])) == .voice(nil))

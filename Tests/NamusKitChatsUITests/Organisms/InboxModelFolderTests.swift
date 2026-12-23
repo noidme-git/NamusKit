@@ -1,22 +1,17 @@
 import Foundation
+import NamusKitChatUI
 import NamusKitChatsUI
-import NamusKitIdentity
-import NamusKitMessaging
 import Testing
 
 /// The person's folders: made, renamed, filled, emptied and removed.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct InboxModelFolderTests {
-    let world: World
-
-    init() throws {
-        world = try World()
-    }
+    let world = World()
 
     @Test func aFolderIsMadeWithItsNameCleanedAndEachConversationOnce() async throws {
-        let ana = try await world.direct(with: Cast.ana)
-        let ben = try await world.direct(with: Cast.ben)
+        let ana = world.direct(with: Cast.ana)
+        let ben = world.direct(with: Cast.ben)
         let inbox = world.inbox()
         await inbox.start()
 
@@ -43,9 +38,9 @@ struct InboxModelFolderTests {
     }
 
     @Test func aFolderIsRenamedFilledAndEmptied() async throws {
-        let ana = try await world.direct(with: Cast.ana)
-        let ben = try await world.direct(with: Cast.ben)
-        let cleo = try await world.direct(with: Cast.cleo)
+        let ana = world.direct(with: Cast.ana)
+        let ben = world.direct(with: Cast.ben)
+        let cleo = world.direct(with: Cast.cleo)
         let inbox = world.inbox()
         await inbox.start()
         let folder = try await inbox.createFolder(named: "Work", with: [ana.id])
@@ -78,19 +73,19 @@ struct InboxModelFolderTests {
     }
 
     @Test func removingAFolderLeavesItsConversations() async throws {
-        let ana = try await world.direct(with: Cast.ana)
+        let ana = world.direct(with: Cast.ana)
         let inbox = world.inbox()
         await inbox.start()
         let folder = try await inbox.createFolder(named: "Family", with: [ana.id])
         try await inbox.removeFolder(folder.id)
         #expect(inbox.folders.isEmpty)
         #expect(inbox.rows.map(\.id) == [ana.id])
-        #expect(try await world.store.loadConversation(ana.id) != nil)
+        #expect(world.store.conversation(ana.id) != nil)
     }
 
     @Test func aFolderShowsOnlyConversationsOfTheMainList() async throws {
-        let ana = try await world.direct(with: Cast.ana)
-        let ben = try await world.direct(with: Cast.ben)
+        let ana = world.direct(with: Cast.ana)
+        let ben = world.direct(with: Cast.ben)
         let inbox = world.inbox()
         await inbox.start()
         let folder = try await inbox.createFolder(named: "Family", with: [ana.id, ben.id])

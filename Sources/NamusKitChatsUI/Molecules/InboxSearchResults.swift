@@ -1,5 +1,5 @@
 import Foundation
-import NamusKitMessaging
+import NamusKitChatUI
 import NamusKitSearch
 
 /// What an inbox found for what the person typed: conversations whose names match, then messages whose words do.
@@ -63,23 +63,15 @@ public struct ConversationMatch: Sendable, Equatable, Identifiable {
     }
 
     /// The conversation's ID.
-    public var id: Conversation.ID {
+    public var id: ConversationRecord.ID {
         row.id
     }
 }
 
 /// A message whose words match a search.
 public struct MessageMatch: Sendable, Equatable, Identifiable {
-    /// What identifies a match: its message, in its conversation.
-    public struct ID: Sendable, Hashable {
-        /// The conversation the message is in.
-        public var conversationID: Conversation.ID
-        /// The message.
-        public var messageID: Message.ID
-    }
-
-    /// The message.
-    private let messageID: Message.ID
+    /// The message, by its conversation, author and identifier: open the conversation `id.conversationID` at it.
+    public let id: MessageRecord.Key
     /// The row of the conversation the message is in, for its name and picture.
     public var row: InboxRow
     /// A part of the message's words on one line, with the parts that match marked.
@@ -90,20 +82,15 @@ public struct MessageMatch: Sendable, Equatable, Identifiable {
     /// Creates a match, for SwiftUI previews and tests.
     ///
     /// - Parameters:
-    ///   - messageID: The message's ID.
+    ///   - id: The message's key.
     ///   - row: The row of its conversation.
     ///   - snippet: A part of its words, with the parts that match marked.
     ///   - date: When it was sent.
-    public init(messageID: Message.ID, row: InboxRow, snippet: HighlightedText, date: Date) {
-        self.messageID = messageID
+    public init(id: MessageRecord.Key, row: InboxRow, snippet: HighlightedText, date: Date) {
+        self.id = id
         self.row = row
         self.snippet = snippet
         self.date = date
-    }
-
-    /// The message's ID, in its conversation: open the conversation `id.conversationID` at `id.messageID`.
-    public var id: ID {
-        ID(conversationID: row.id, messageID: messageID)
     }
 }
 
@@ -117,20 +104,21 @@ enum SearchMatching {
         }
     }
 
-    /// The messages the index found, each with the row of its conversation, in the index's order. A result that isn't
-    /// a message's document, or whose conversation has no row or is a request, is left out.
-    static func messages(in results: [SearchResult], rows: [Conversation.ID: InboxRow]) -> [MessageMatch] {
+    /// The messages the search found, each with the row of its conversation, in the search's order. A message whose
+    /// conversation has no row, or is a request, is left out.
+    static func messages(
+        in results: [MessageSearchResult],
+        rows: [ConversationRecord.ID: InboxRow]
+    ) -> [MessageMatch] {
         results.compactMap { result in
-            guard let ids = MessageDocument.ids(of: result), let row = rows[ids.conversation], !row.isRequest else {
-                return nil
-            }
-            return MessageMatch(messageID: ids.message, row: row, snippet: result.snippet, date: result.date)
+            guard let row = rows[result.key.conversationID], !row.isRequest else { return nil }
+            return MessageMatch(id: result.key, row: row, snippet: result.snippet, date: result.date)
         }
     }
 
     /// `matches` with each one's row as `rows` hold it now; a match whose row is gone, or is a request now, is left
     /// out.
-    static func refreshed(_ matches: [MessageMatch], rows: [Conversation.ID: InboxRow]) -> [MessageMatch] {
+    static func refreshed(_ matches: [MessageMatch], rows: [ConversationRecord.ID: InboxRow]) -> [MessageMatch] {
         matches.compactMap { match in
             guard let row = rows[match.row.id], !row.isRequest else { return nil }
             var refreshed = match

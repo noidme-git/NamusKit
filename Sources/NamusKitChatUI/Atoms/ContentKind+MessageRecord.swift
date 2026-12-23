@@ -1,6 +1,5 @@
 import Foundation
 import NamusKitMedia
-import NamusKitMessaging
 import NamusKitUI
 
 extension ContentKind {
@@ -31,7 +30,7 @@ extension ContentKind {
     /// - Parameters:
     ///   - attachment: The attachment.
     ///   - descriptor: The description of its media, or nil when the app has none.
-    public init(_ attachment: Message.Attachment, descriptor: MediaDescriptor? = nil) {
+    public init(_ attachment: MessageRecord.Attachment, descriptor: MediaDescriptor? = nil) {
         let type = MediaType(attachment.contentType)
         switch descriptor?.kind {
         case .photo? where type.isPicture:
@@ -52,10 +51,15 @@ extension ContentKind {
     /// - Parameters:
     ///   - message: The message.
     ///   - media: Where the app keeps the descriptions of attachments' media, or nil.
-    public init(_ message: Message, media: (any MediaDirectory)? = nil) {
-        if message.isDeleted {
+    public init(_ message: MessageRecord, media: (any MediaDirectory)? = nil) {
+        self.init(isDeleted: message.isDeleted, firstAttachment: message.body.attachments.first, media: media)
+    }
+
+    /// The kind of a message that's deleted or not, and carries `first` as its first attachment, or none.
+    init(isDeleted: Bool, firstAttachment first: MessageRecord.Attachment?, media: (any MediaDirectory)?) {
+        if isDeleted {
             self = .deleted
-        } else if let first = message.body.attachments.first {
+        } else if let first {
             self.init(first, descriptor: media?.descriptor(for: first))
         } else {
             self = .text
