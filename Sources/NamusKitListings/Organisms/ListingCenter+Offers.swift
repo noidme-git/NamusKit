@@ -41,8 +41,10 @@ extension ListingCenter {
     /// makes: the centre works out the offer's state from the steps, through the policy's ``Policy/negotiation``, so
     /// both sides that see the same steps see the same offer.
     ///
-    /// Pass the step's own date, as the conversation's signed message gives it, not the date it arrived. A step taken
-    /// already, as when a message comes twice, gives back the offer as it stands.
+    /// Pass the step's own date, as the conversation's signed message gives it, not the date it arrived. An answer
+    /// dated before the offer's last change is refused, on both sides alike. The date is the signer's word, so drop a
+    /// step whose signed date is far from when the conversation got it. A step taken already, as when a message
+    /// comes twice, gives back the offer as it stands.
     ///
     /// - Parameters:
     ///   - step: The make or the answer.
@@ -50,8 +52,9 @@ extension ListingCenter {
     ///   - date: When they took it.
     /// - Returns: The offer as the step leaves it.
     /// - Throws: ``ListingsError/notFound`` for an answer to an offer the centre doesn't hold,
-    ///   ``ListingsError/notAllowed`` for an offer the person has no part in, what the negotiation says the step
-    ///   breaks, and the backend's error when the listing has to be read and can't be.
+    ///   ``ListingsError/notAllowed`` for an offer the person has no part in or an answer dated before the offer's
+    ///   last change, what the negotiation says the step breaks, and the backend's error when the listing has to be
+    ///   read and can't be.
     @discardableResult
     public func receive(
         _ step: ListingOffer.Step,
@@ -71,6 +74,10 @@ extension ListingCenter {
         if let kept, kept.hasTaken(step, by: person, at: date) {
             log.debug("The offer \(redacted: step.offerID) has the step already: nothing to do")
             return kept
+        }
+        if case .respond = step, let kept, date < kept.modificationDate {
+            log.warning("A step of the offer \(redacted: step.offerID) from a conversation predates its last change")
+            throw .notAllowed
         }
         let offer: ListingOffer
         do throws(ListingsError) {

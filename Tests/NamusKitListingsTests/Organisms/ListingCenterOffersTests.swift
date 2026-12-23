@@ -80,6 +80,18 @@ struct ListingCenterOffersTests {
         #expect(await fixture.center.snapshot.offers == [made])
     }
 
+    @Test("An answer dated before the offer's last change is refused, so a late signature can't take a past turn")
+    func answerDatedBeforeLastChange() async throws {
+        let fixture = CenterFixture(listings: [Samples.bicycle()])
+        try await fixture.start()
+        try await fixture.center.receive(Self.make, from: Samples.buyer, at: Samples.hour(-3))
+        let countered = try await fixture.center.receive(Self.counter, from: Samples.seller, at: Samples.hour(-1))
+        await #expect(throws: ListingsError.notAllowed) {
+            try await fixture.center.receive(Self.accept, from: Samples.buyer, at: Samples.hour(-2))
+        }
+        #expect(await fixture.center.snapshot.offers == [countered])
+    }
+
     @Test("An offer the person has no part in is refused")
     func notTheirs() async throws {
         let fixture = CenterFixture(account: Samples.stranger, listings: [Samples.bicycle()])
