@@ -16,7 +16,8 @@ extension View {
     /// view that reads what it holds as one element, such as a ``Bubble``, keeps them apart. A part inside that holds
     /// some still says so where this one doesn't.
     ///
-    /// - Used by: ``PollCard``, ``VoiceClipPlayer``, ``MediaMosaic`` and ``SharedContactCard``; ``TransferOverlay``
+    /// - Used by: ``PollCard``, ``VoiceClipPlayer``, ``MediaMosaic``, ``SharedContactCard`` and, while it offers
+    ///   answers, ``OfferCard``; ``TransferOverlay``
     ///   while it draws its button, beside the file's or the picture's own; and ``LocationCard`` while it offers Stop
     ///   sharing.
     func holdsControls(_ holds: Bool = true) -> some View {

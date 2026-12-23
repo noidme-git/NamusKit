@@ -33,6 +33,7 @@ import SwiftUI
 ///   ``BundlePicker``'s rows,
 ///   ``ChipGroup``'s option prices,
 ///   ``ThreadRow``'s subject,
+///   ``OfferCard``'s amount,
 ///   and an app's prices.
 public struct PriceText: View {
     /// How much a price stands out.

@@ -628,6 +628,7 @@ it's made of and what uses it.
 - ``BubbleStyle``
 - ``FileCard``
 - ``PollCard``
+- ``OfferCard``
 - ``LocationCard``
 
 ### Organisms: media
