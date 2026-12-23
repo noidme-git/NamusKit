@@ -16,6 +16,9 @@ extension ListingOffer {
     ///   latest amount (``ListingsError/invalidAmount``), and one past the most rounds is
     ///   ``ListingsError/limitReached``.
     /// - The side whose round is the latest may withdraw.
+    /// - An answer dated more than ``clockTolerance`` before the offer's last change is ``ListingsError/notAllowed``,
+    ///   and none is offered then: a late signature can't take a past turn, and two phones whose clocks differ by
+    ///   less take the same answers.
     /// - A step on an offer past its expiration date is ``ListingsError/expired``, and any other step is
     ///   ``ListingsError/notAllowed``. A make for an offer already there is ``ListingsError/duplicate``, and an
     ///   answer to an offer that isn't there is ``ListingsError/notFound``.
@@ -36,6 +39,10 @@ extension ListingOffer {
         public var openOffersPerBuyer: Int?
         /// Whether offers may be made only where the owner said the price is open to them.
         public var requiresNegotiablePrice: Bool
+        /// How far apart two phones' clocks may be: an answer dated up to this long before the offer's last change is
+        /// taken, as the other side's clock may run ahead; one dated earlier is ``ListingsError/notAllowed``. Zero
+        /// takes only an answer dated at or after the last change.
+        public var clockTolerance: Duration
 
         /// Creates the rules for offers.
         ///
@@ -46,20 +53,23 @@ extension ListingOffer {
         ///   - openOffersPerBuyer: The most open offers one buyer may have on one listing; one by default, nil for no
         ///     limit.
         ///   - requiresNegotiablePrice: Whether offers need a price open to them; true by default.
+        ///   - clockTolerance: How long before the offer's last change an answer may be dated; 5 minutes by default.
         public init(
             answerWindow: Duration? = nil,
             maximumRounds: Int? = nil,
             openOffersPerBuyer: Int? = 1,
-            requiresNegotiablePrice: Bool = true
+            requiresNegotiablePrice: Bool = true,
+            clockTolerance: Duration = .seconds(5 * 60)
         ) {
             self.answerWindow = answerWindow
             self.maximumRounds = maximumRounds
             self.openOffersPerBuyer = openOffersPerBuyer
             self.requiresNegotiablePrice = requiresNegotiablePrice
+            self.clockTolerance = clockTolerance
         }
 
         /// A common marketplace's rules: no time limit and no limit on rounds, one open offer a buyer on a listing,
-        /// and offers only on a price open to them.
+        /// offers only on a price open to them, and clocks taken to differ by up to 5 minutes.
         public static let standard = Negotiation()
 
         /// Whether `buyer` may make an offer on `listing` at `date`, whatever its amount: the listing is live,
@@ -79,9 +89,10 @@ extension ListingOffer {
 
         /// The answers `person` may give to `offer` at `date`, in the order ``ListingOffer/Response/Kind`` lists
         /// them: counter, while a round is left, accept and decline on their turn; withdraw on their own round; none
-        /// for someone not in it, or once it's closed.
+        /// for someone not in it, once it's closed, or more than ``clockTolerance`` before its last change.
         public func responses(to offer: ListingOffer, by person: PersonID, at date: Date) -> [Response.Kind] {
-            guard let side = offer.side(of: person), let turn = offer.turn(at: date) else { return [] }
+            guard let side = offer.side(of: person), let turn = offer.turn(at: date),
+                  isAnswerable(offer, at: date) else { return [] }
             guard side == turn else { return [.withdraw] }
             return hasRoundLeft(after: offer) ? [.counter, .accept, .decline] : [.accept, .decline]
         }
@@ -143,7 +154,9 @@ extension ListingOffer {
             listing: Listing,
             at date: Date
         ) throws(ListingsError) -> ListingOffer {
-            guard offer.listingID == listing.id, let side = offer.side(of: person) else { throw .notAllowed }
+            guard offer.listingID == listing.id, let side = offer.side(of: person), isAnswerable(offer, at: date) else {
+                throw .notAllowed
+            }
             if offer.state(at: date) == .expired {
                 throw .expired
             }
@@ -203,6 +216,12 @@ extension ListingOffer {
                 offer.listingID == listing.id && offer.buyer == buyer && offer.isOpen(at: date)
             }
             return open.count >= openOffersPerBuyer
+        }
+
+        /// Whether an answer dated `date` may answer `offer`: it's no more than ``clockTolerance`` before the offer's
+        /// last change, as the clock of the side that made the change may run ahead.
+        private func isAnswerable(_ offer: ListingOffer, at date: Date) -> Bool {
+            date >= offer.modificationDate.addingTimeInterval(-clockTolerance.timeInterval)
         }
 
         /// Whether `offer` may have another round.

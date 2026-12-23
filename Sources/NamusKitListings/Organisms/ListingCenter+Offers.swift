@@ -22,7 +22,8 @@ extension ListingCenter {
     ///
     /// - Returns: The change's key.
     /// - Throws: ``ListingsError/notFound`` for an offer the centre doesn't hold, and what the policy's
-    ///   ``Policy/negotiation`` says the answer breaks, once the answers on their way land.
+    ///   ``Policy/negotiation`` says the answer breaks, at the device's date, once the answers on their way land, as
+    ///   an answer dated too long before the offer's last change.
     public func respond(
         to id: ListingOffer.ID,
         with response: ListingOffer.Response
@@ -42,7 +43,8 @@ extension ListingCenter {
     /// both sides that see the same steps see the same offer.
     ///
     /// Pass the step's own date, as the conversation's signed message gives it, not the date it arrived. An answer
-    /// dated before the offer's last change is refused, on both sides alike. The date is the signer's word, so drop a
+    /// dated more than the negotiation's ``ListingOffer/Negotiation/clockTolerance`` before the offer's last change
+    /// is refused, as ``respond(to:with:)`` refuses it on the other side. The date is the signer's word, so drop a
     /// step whose signed date is far from when the conversation got it. A step taken already, as when a message
     /// comes twice, gives back the offer as it stands.
     ///
@@ -52,9 +54,9 @@ extension ListingCenter {
     ///   - date: When they took it.
     /// - Returns: The offer as the step leaves it.
     /// - Throws: ``ListingsError/notFound`` for an answer to an offer the centre doesn't hold,
-    ///   ``ListingsError/notAllowed`` for an offer the person has no part in or an answer dated before the offer's
-    ///   last change, what the negotiation says the step breaks, and the backend's error when the listing has to be
-    ///   read and can't be.
+    ///   ``ListingsError/notAllowed`` for an offer the person has no part in, what the negotiation says the step
+    ///   breaks, as an answer dated too long before the offer's last change, and the backend's error when the listing
+    ///   has to be read and can't be.
     @discardableResult
     public func receive(
         _ step: ListingOffer.Step,
@@ -74,10 +76,6 @@ extension ListingCenter {
         if let kept, kept.hasTaken(step, by: person, at: date) {
             log.debug("The offer \(redacted: step.offerID) has the step already: nothing to do")
             return kept
-        }
-        if case .respond = step, let kept, date < kept.modificationDate {
-            log.warning("A step of the offer \(redacted: step.offerID) from a conversation predates its last change")
-            throw .notAllowed
         }
         let offer: ListingOffer
         do throws(ListingsError) {
