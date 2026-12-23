@@ -95,7 +95,8 @@ enum OfferCardLook {
                 bundle: #bundle,
                 comment: """
                     Small words over an amount in a conversation, when it answers another person's offer with another \
-                    amount; and the title of the sheet where the person enters that amount. A noun.
+                    amount; and the name of the field, at the top of the sheet, where the person enters that amount. A \
+                    noun.
                     """
             )
         }
@@ -104,7 +105,7 @@ enum OfferCardLook {
             bundle: #bundle,
             comment: """
                 Small words over an amount one person offers another in a conversation, such as for an item for sale; \
-                and the title of the sheet where the person enters an amount to offer. A noun.
+                and the name of the field, at the top of the sheet, where the person enters an amount to offer. A noun.
                 """
         )
     }

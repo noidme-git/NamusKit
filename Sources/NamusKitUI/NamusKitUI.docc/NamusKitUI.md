@@ -630,6 +630,7 @@ it's made of and what uses it.
 - ``FileCard``
 - ``PollCard``
 - ``OfferCard``
+- ``SwiftUI/View/offerEntry(isPresented:step:currencyCode:suggested:onSend:)``
 - ``LocationCard``
 
 ### Organisms: media

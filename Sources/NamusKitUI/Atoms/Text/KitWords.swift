@@ -83,12 +83,16 @@ enum KitWords {
         )
     }
 
-    /// "Send": the name of a button or an action that sends a message, a recording or a file.
+    /// "Send": the name of a button or an action that sends a message, a recording, a file, or an amount offered in a
+    /// conversation.
     static var send: LocalizedStringResource {
         LocalizedStringResource(
             "Send",
             bundle: #bundle,
-            comment: "The name of a button or an action that sends a message, a recording or a file."
+            comment: """
+                The name of a button or an action that sends a message, a recording or a file; and the button in the \
+                sheet where a person enters an amount to offer another person in a conversation, which sends it.
+                """
         )
     }
 
