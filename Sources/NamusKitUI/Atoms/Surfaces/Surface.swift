@@ -67,6 +67,7 @@ extension View {
     ///   ``SearchField``, ``SecurityCodeCard``, ``ShipmentTimeline``, ``ShutterButton``, ``SuggestionChips``,
     ///   ``SwatchPicker``, ``SwipeStamp``, ``ThemePicker``,
     ///   ``TabStrip``,
+    ///   ``ThreadRow``'s ring round the avatar on a subject's photo,
     ///   ``ThumbnailStrip``,
     ///   ``TimestampLine``, ``TipCardStyle``, ``Toast``, ``TransferOverlay``, ``TypingIndicator``,
     ///   ``VerificationList``, ``VoiceClipPlayer``,

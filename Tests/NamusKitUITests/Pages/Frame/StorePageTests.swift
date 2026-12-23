@@ -84,6 +84,14 @@ struct StorePageTests {
         #expect(lines(nil).isEmpty)
     }
 
+    /// The store's tabs were the theme's chips; the store's sections read as underlined tabs, whose line ``TabStrip``
+    /// slides, and holds still under Reduce Motion, as its own tests check.
+    @Test("The store's tabs are underlined", arguments: StoreState.allCases)
+    func underlinedTabs(state: StoreState) {
+        let styles = PageChecks.stored(TabStrip<StoreSection>.Style.self, in: StorePage(state: state).body)
+        #expect(styles == [.underline])
+    }
+
     @Test("An empty store has no items, categories or reviews, so each tab says so")
     func empty() {
         let store = Store(.empty)
