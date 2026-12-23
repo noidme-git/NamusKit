@@ -1,0 +1,98 @@
+import Foundation
+import NamusKitCore
+import Testing
+
+/// The latest version of each thing: the newest date wins, equal dates keep the lowest ID, and what arrives late or
+/// twice changes nothing.
+struct LatestVersionsTests {
+    /// The moment every update here arrives at, unless a test says otherwise.
+    static let now = Date(timeIntervalSince1970: 1_000)
+
+    @Test("A newer version of a thing replaces the one there")
+    func newerVersionReplaces() {
+        var latest = LatestVersions<Note>()
+        let first = Note("a", id: 2, at: 10)
+        let second = Note("a", id: 1, at: 20)
+        #expect(latest.apply(.version(first), at: Self.now) == [.added(first)])
+        #expect(latest.apply(.version(second), at: Self.now) == [.replaced(old: first, new: second)])
+        #expect(latest.versions == [second])
+        #expect(latest.version(for: "a") == second)
+    }
+
+    @Test("An older version that arrives later changes nothing, and nor does a replay of it")
+    func olderVersionIgnored() {
+        var latest = LatestVersions<Note>()
+        let newer = Note("a", id: 1, at: 20)
+        let older = Note("a", id: 2, at: 10)
+        _ = latest.apply(.version(newer), at: Self.now)
+        #expect(latest.apply(.version(older), at: Self.now) == [])
+        #expect(latest.apply(.version(older), at: Self.now) == [])
+        #expect(latest.versions == [newer])
+    }
+
+    @Test("Of two versions with one date, the one with the lower ID wins, whichever arrives first")
+    func equalDatesKeepLowerID() {
+        let lower = Note("a", id: 3, at: 10)
+        let higher = Note("a", id: 5, at: 10)
+
+        var higherFirst = LatestVersions<Note>()
+        _ = higherFirst.apply(.version(higher), at: Self.now)
+        #expect(higherFirst.apply(.version(lower), at: Self.now) == [.replaced(old: higher, new: lower)])
+
+        var lowerFirst = LatestVersions<Note>()
+        _ = lowerFirst.apply(.version(lower), at: Self.now)
+        #expect(lowerFirst.apply(.version(higher), at: Self.now) == [])
+
+        #expect(higherFirst.versions == [lower])
+        #expect(lowerFirst.versions == [lower])
+    }
+
+    @Test("A version that's already there is ignored")
+    func duplicateIgnored() {
+        var latest = LatestVersions<Note>()
+        let note = Note("a", id: 1, at: 10)
+        _ = latest.apply(.version(note), at: Self.now)
+        #expect(latest.apply(.version(note), at: Self.now) == [])
+        #expect(latest.versions == [note])
+    }
+
+    @Test("The versions run newest first, and equal dates by the lower ID")
+    func versionsNewestFirst() {
+        var latest = LatestVersions<Note>()
+        let notes = [
+            Note("a", id: 4, at: 10), Note("b", id: 9, at: 30), Note("c", id: 7, at: 20), Note("d", id: 2, at: 20)
+        ]
+        for note in notes {
+            _ = latest.apply(.version(note), at: Self.now)
+        }
+        #expect(latest.versions.map(\.key) == ["b", "d", "c", "a"])
+        #expect(latest.version(for: "e") == nil)
+    }
+}
+
+/// A thing with versions, keyed by a name of its own: a note one author keeps editing.
+struct Note: Versioned, Hashable {
+    var key: String
+    var id: Int
+    var author: String
+    var date: Date
+    var expirationDate: Date?
+
+    /// A note dated `seconds` after 1970, by `author`, until `expiry` seconds after 1970 if given.
+    init(
+        _ key: String, id: Int, at seconds: TimeInterval,
+        by author: String = "author", until expiry: TimeInterval? = nil
+    ) {
+        self.key = key
+        self.id = id
+        self.author = author
+        date = Date(timeIntervalSince1970: seconds)
+        expirationDate = expiry.map(Date.init(timeIntervalSince1970:))
+    }
+
+    var versionKey: String { key }
+    var versionID: Int { id }
+    var versionAuthor: String { author }
+    var versionDate: Date { date }
+    var versionExpirationDate: Date? { expirationDate }
+}
