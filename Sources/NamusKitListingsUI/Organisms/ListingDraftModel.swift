@@ -24,7 +24,16 @@ import SwiftUI
 ///   waits for its photos and sends it once. With problems it sends nothing: every problem then shows.
 /// - **Photos.** ``addPhoto(_:contentType:caption:)`` adds one after the others, through the centre, which starts its
 ///   upload at once. ``photos`` gives them to a `PhotoSlotGrid`, whose reordering and removing write through: the
-///   first is the cover.
+///   first is the cover. Each shows its upload as the centre reports it, waiting, on its way or failed, until the
+///   backend keeps it; the grid's Try Again calls ``retryUpload(of:)``.
+///
+/// ```swift
+/// PhotoSlotGrid(model.photos, maximum: model.limit(for: .photos) ?? .max) {
+///     isPickingPhoto = true
+/// } onRetry: { id in
+///     model.retryUpload(of: id)
+/// }
+/// ```
 ///
 /// ```swift
 /// struct PostListingScreen: View {
@@ -42,17 +51,17 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// It logs under "listings-ui.draft": at info a photo added and a submit sent; at debug the draft kept and the
-/// options loaded; at warning a submit refused for problems, with how many, and options that couldn't load; at error
-/// a draft that couldn't be kept and a submit that failed, by the error's kind. Identifiers are redacted; never a
-/// value the person gave.
+/// It logs under "listings-ui.draft": at info a photo added, a photo's upload tried again and a submit sent; at debug
+/// the draft kept and the options loaded; at warning a submit refused for problems, with how many, options that
+/// couldn't load and an upload that couldn't be tried again; at error a draft that couldn't be kept and a submit that
+/// failed, by the error's kind. Identifiers are redacted; never a value the person gave.
 @MainActor
 @Observable
 public final class ListingDraftModel {
     // MARK: What the form shows
 
     /// The draft as the person has written it so far.
-    public private(set) var draft: ListingDraft
+    public internal(set) var draft: ListingDraft
 
     /// Why the last submit failed for something other than the draft's problems, such as a draft already being sent;
     /// nil once a submit goes, and while none failed.
@@ -70,17 +79,24 @@ public final class ListingDraftModel {
     /// The options loaded for each choice whose options load, for the values last asked.
     private var loadedOptions: [ListingAttribute.Key: [ListingAttribute.Option]] = [:]
 
+    /// How far the upload of each photo with no address has got, as the centre last reported it; a photo it reports
+    /// nothing for is waiting.
+    var uploads: [Listing.Photo.ID: TransferState] = [:]
+
+    /// The photos whose upload the person asked to try again, shown as waiting until the centre has it.
+    var retrying: Set<Listing.Photo.ID> = []
+
     // MARK: What it works with
 
-    @ObservationIgnored private let center: ListingCenter
+    @ObservationIgnored let center: ListingCenter
     @ObservationIgnored private let categories: CategoryTree
     @ObservationIgnored let currencyCode: String
     @ObservationIgnored private let words: ListingWords
     @ObservationIgnored private let autosaveDelay: Duration
     @ObservationIgnored let timeZone: TimeZone
     @ObservationIgnored private let stopwatch: Stopwatch
-    @ObservationIgnored private let log: Log
-    @ObservationIgnored private let tasks = OwnedTasks<TaskKey>()
+    @ObservationIgnored let log: Log
+    @ObservationIgnored let tasks = OwnedTasks<TaskKey>()
     /// Whether the draft has changes the centre hasn't kept.
     @ObservationIgnored private var hasUnsavedChanges = false
     /// What each choice whose options load was last asked for, loaded or on its way.
@@ -124,6 +140,9 @@ public final class ListingDraftModel {
         self.log = log
         checkProblems()
         loadOptions()
+        tasks.follow(.uploads, center.snapshots(), log: log) { [weak self] snapshot in
+            self?.showUploads(in: snapshot)
+        }
     }
 
     // MARK: What's asked
@@ -251,29 +270,6 @@ public final class ListingDraftModel {
         }
     }
 
-    /// Adds a photo after the draft's others, through the centre, which keeps its bytes and starts its upload.
-    ///
-    /// Prepare the bytes first, as NamusKitMedia's `PhotoProcessor` does, so they carry no metadata.
-    ///
-    /// - Parameters:
-    ///   - data: The encoded image.
-    ///   - contentType: Its media type, such as "image/jpeg".
-    ///   - caption: What VoiceOver reads for it; nil for the listing's title.
-    /// - Throws: The centre's error, such as ``NamusKitListings/ListingsError/invalid(_:)`` for a photo over its size.
-    public func addPhoto(_ data: Data, contentType: String, caption: String? = nil) async throws(ListingsError) {
-        await flush()
-        let photo: Listing.Photo
-        do throws(ListingsError) {
-            photo = try await center.addPhoto(data, contentType: contentType, caption: caption, to: draft.id)
-        } catch {
-            log.warning("Couldn't add a photo to the draft \(redacted: draft.id): \(error)")
-            throw error
-        }
-        draft.content.photos.append(photo)
-        log.info("Added a photo to the draft \(redacted: draft.id)")
-        checkProblems()
-    }
-
     // MARK: Changes
 
     /// Makes `change` to the draft: kept after the autosave's delay, checked, and the options that depend on it loaded
@@ -316,7 +312,7 @@ public final class ListingDraftModel {
     }
 
     /// Checks the draft again, on its own task, so the newest change's check is the one that lands.
-    private func checkProblems() {
+    func checkProblems() {
         tasks.run(.check, Task { [weak self] in
             await self?.check()
         })
@@ -380,13 +376,17 @@ public final class ListingDraftModel {
 
 extension ListingDraftModel {
     /// The model's tasks, each replaced by the next of its kind.
-    private enum TaskKey: Hashable, Sendable {
+    enum TaskKey: Hashable, Sendable {
         /// Keeping the draft after the autosave's delay.
         case autosave
         /// Checking the draft's problems.
         case check
         /// Loading the options of a choice.
         case options(ListingAttribute.Key)
+        /// Following the centre's snapshots for the photos' uploads.
+        case uploads
+        /// Trying a photo's upload again.
+        case retry(Listing.Photo.ID)
     }
 
     /// What a choice's options were asked for: the category and the values they depend on.

@@ -6,10 +6,11 @@ import NamusKitListingsUI
 import Testing
 
 /// The draft model writes to the log it's given, under "listings-ui.draft", at the level docs/KITS.md sets: keeping
-/// the draft and the options loaded at debug, a photo added and a submit sent at info, a submit refused for problems
-/// and options that couldn't load at warning, and a submit that failed at error; with the draft's identifier redacted,
-/// and never a value the person gave. The saved hearts' model writes under "listings-ui.saved": a heart a person
-/// changed at info, one that couldn't change at warning. The mappings are pure value code and write nothing.
+/// the draft and the options loaded at debug, a photo added, an upload tried again and a submit sent at info, a submit
+/// refused for problems, options that couldn't load and an upload that couldn't be tried again at warning, and a
+/// submit that failed at error; with the draft's identifier redacted, and never a value the person gave. The saved
+/// hearts' model writes under "listings-ui.saved": a heart a person changed at info, one that couldn't change at
+/// warning. The mappings are pure value code and write nothing.
 ///
 /// It drives the models over a started centre and the in-memory service, so it sits with the organisms.
 @MainActor
@@ -74,6 +75,27 @@ struct LogCoverageTests {
         expectEntry(.error, category, "Couldn't submit the draft \(draft): ")
 
         expectNothingPersonal(identifiers: [model.draft.id.rawValue])
+    }
+
+    @Test("Trying a photo's upload again logs at info, and one the centre can't try at warning, the draft redacted")
+    func uploadRetry() async throws {
+        let fixture = try await DraftFixture.make(log: log)
+        let model = fixture.model
+        let category = "listings-ui.draft"
+        let draft = redactor.redact(model.draft.id)
+        await fixture.service.setError(.notAllowed, for: .upload)
+        try await model.addPhoto(Data([1]), contentType: "image/jpeg")
+        let photo = try #require(model.photos.wrappedValue.first)
+        #expect(await eventually { model.photos.wrappedValue.first?.upload == .failed })
+
+        await fixture.center.discardDraft(model.draft.id)
+        model.retryUpload(of: photo.id)
+        expectEntry(.info, category, "Trying a photo's upload again for the draft \(draft)")
+        #expect(await eventually {
+            sink.entries.contains { $0.category == category && $0.message.hasPrefix("Couldn't try") }
+        })
+        expectEntry(.warning, category, "Couldn't try a photo's upload again: ")
+        expectNothingPersonal(identifiers: [model.draft.id.rawValue, photo.id])
     }
 
     @Test("A heart a person changed logs at info, and one that couldn't change at warning, the listing redacted")

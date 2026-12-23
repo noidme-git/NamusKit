@@ -148,8 +148,10 @@ extension ListingDraftModel {
 
     /// The draft's photos, the cover first, for a `PhotoSlotGrid`: each found by its identifier, its image loaded
     /// through the app's loader by that identifier, as the centre's `photoData(_:)` gives the bytes, and read by its
-    /// caption or the title. One uploaded shows as complete, and one on its way as waiting. Reordering and removing
-    /// write through; photos are added with ``addPhoto(_:contentType:caption:)``.
+    /// caption or the title. Each shows its upload as the centre reports it: waiting, on its way, or failed, for the
+    /// grid's Try Again to call ``retryUpload(of:)``, and complete once the backend keeps it. Reordering and removing
+    /// write through, and a photo removed has its upload stopped; photos are added with
+    /// ``addPhoto(_:contentType:caption:)``.
     public var photos: Binding<[PhotoSlotGrid.Photo]> {
         Binding(
             get: {
@@ -160,7 +162,7 @@ extension ListingDraftModel {
                             id: photo.id.rawValue,
                             accessibilityLabel: Text(verbatim: photo.caption ?? self.draft.content.title)
                         ),
-                        upload: photo.url == nil ? .waiting : .complete
+                        upload: self.upload(of: photo)
                     )
                 }
             },
