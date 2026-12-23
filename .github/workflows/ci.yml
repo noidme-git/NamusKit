@@ -44,10 +44,10 @@ jobs:
       - name: Every word is in every language, and reviewed
         run: python3 -I -B Tools/release-gate/catalogs.py .
 
-  go:
-    name: Go
-    # The relay module, the Go code in relay/, once the repository has it. A job's own condition comes before the
-    # checkout and can't look for a file, so each step after the checkout does: until then, the job only checks out.
+  relay:
+    name: Relay
+    # The relay module, the Go code in relay/, with the Go its go.mod names. Its commands run from the repository's
+    # root, where go.work uses the module, so ./relay/... names every package in it.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -55,16 +55,13 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        if: hashFiles('relay/go.mod') != ''
         with:
-          go-version: "1.26"
+          go-version-file: relay/go.mod
           cache: false
-      - name: Vet and test the relay module
-        if: hashFiles('relay/go.mod') != ''
-        working-directory: relay
-        run: |
-          go vet ./...
-          go test ./...
+      - name: Vet
+        run: go vet ./relay/...
+      - name: Test, with the race detector
+        run: go test -race ./relay/...
 
   mac:
     name: macOS

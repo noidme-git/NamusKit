@@ -234,29 +234,50 @@ class ToolsJobTests(WorkflowTestCase):
         self.assertEqual([command for command in commands if command in checks], checks)
 
 
-class GoJobTests(WorkflowTestCase):
-    """The relay module, the Go code in relay/, is vetted and tested with Go 1.26 on the free Linux runner. Until the
-    repository has it, the job only checks out: each later step's condition looks for relay/go.mod. A job's own
-    condition comes before the checkout, and GitHub refuses the whole workflow if it calls hashFiles."""
+class RelayJobTests(WorkflowTestCase):
+    """The relay module, the Go code in relay/, is checked on the free Linux runner with the Go its go.mod names. Its
+    commands run from the repository's root, where go.work uses the module, so ./relay/... names every package in it.
+    Each check fails on a workflow without the relay job (RelayJobCopyTests)."""
 
-    def test_it_runs_on_the_free_linux_runner(self):
-        self.assertEqual(value(self.workflow.jobs["go"].get("runs-on")), "ubuntu-latest")
+    def relay(self) -> dict[str, list[str]]:
+        """The relay job, failing the check when the workflow has none."""
+        self.assertIn("relay", self.workflow.jobs)
+        return self.workflow.jobs["relay"]
 
-    def test_each_step_after_the_checkout_runs_only_once_the_module_is_there(self):
-        self.assertNotIn("hashFiles", " ".join(self.workflow.jobs["go"].get("if", [])))
-        steps = self.workflow.steps("go")[1:]
-        self.assertTrue(steps)
-        for number, step in enumerate(steps, start=2):
-            self.assertEqual(value(step.get("if")), "hashFiles('relay/go.mod') != ''", f"step {number}")
+    def test_it_runs_on_the_free_linux_runner_with_a_time_limit_and_only_the_workflows_read_permission(self):
+        job = self.relay()
+        self.assertEqual(value(job.get("runs-on")), "ubuntu-latest")
+        self.assertRegex(value(job.get("timeout-minutes")), r"^\d+$")
+        self.assertNotIn("permissions", job)
+        self.assertEqual({key: value(entry) for key, entry in beneath(self.workflow.top["permissions"]).items()},
+                         {"contents": "read"})
 
-    def test_it_sets_up_go_1_26_keeping_no_cache_then_vets_and_tests_every_package_in_relay(self):
-        setup, *rest = self.workflow.steps("go")[1:]
-        self.assertTrue(value(setup.get("uses")).startswith("actions/setup-go@"))
-        # setup-go caches the modules it downloads unless told not to. The version is quoted: a number 1.20 is 1.2.
+    def test_it_checks_out_keeping_no_credentials_then_sets_up_the_go_relay_go_mod_names_keeping_no_cache(self):
+        self.relay()
+        checkout, setup, *_ = self.workflow.steps("relay")
+        self.assertRegex(value(checkout.get("uses")), r"^actions/checkout@[0-9a-f]{40}$")
+        self.assertEqual(value(beneath(checkout["with"]).get("persist-credentials")), "false")
+        self.assertRegex(value(setup.get("uses")), r"^actions/setup-go@[0-9a-f]{40}$")
+        # setup-go caches the modules it downloads unless told not to.
         self.assertEqual({key: value(entry) for key, entry in beneath(setup["with"]).items()},
-                         {"go-version": '"1.26"', "cache": "false"})
-        self.assertEqual([value(step.get("working-directory")) for step in rest], ["relay"] * len(rest))
-        self.assertEqual(self.workflow.commands("go"), ["go vet ./...", "go test ./..."])
+                         {"go-version-file": "relay/go.mod", "cache": "false"})
+
+    def test_it_vets_then_tests_every_package_in_relay_with_the_race_detector_from_the_root(self):
+        self.relay()
+        expected = ["go vet ./relay/...", "go test -race ./relay/..."]
+        self.assertEqual([command for command in self.workflow.commands("relay") if command in expected], expected)
+        for step in self.workflow.steps("relay"):
+            self.assertNotIn("working-directory", step)
+
+    def test_it_is_the_one_job_that_sets_up_go(self):
+        self.relay()
+        setting_up_go = [
+            name
+            for name in self.workflow.jobs
+            for step in self.workflow.steps(name)
+            if value(step.get("uses")).startswith("actions/setup-go@")
+        ]
+        self.assertEqual(setting_up_go, ["relay"])
 
 
 class MacJobTests(WorkflowTestCase):
