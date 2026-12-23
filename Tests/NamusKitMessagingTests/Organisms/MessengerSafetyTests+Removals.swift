@@ -107,6 +107,18 @@ extension MessengerSafetyTests {
         #expect(try await bob.store.loadConversation(.direct(alice.fingerprint)) == nil)
     }
 
+    @Test func messageSentAfterFutureCutoffIsKept() async throws {
+        let bob = try await makeBob()
+        let chat = try await bob.messenger.conversation(with: alice.publicIdentity)
+        // As an app clears a chat: everything before a date that hasn't come yet.
+        try await bob.messenger.removeMessages(before: .distantFuture, in: chat.id)
+
+        let sent = try await bob.messenger.send(Message.Body(text: "Starting afresh"), in: chat.id)
+
+        #expect(try await bob.store.loadMessage(sent.key) != nil)
+        #expect(try await bob.store.loadMessages(in: chat.id, limit: 10).map(\.body.text) == ["Starting afresh"])
+    }
+
     @Test func removalsAreForgottenOnceCopiesCanNoLongerArrive() async throws {
         let bob = try await makeBob()
         let event = Event.message("Gone", date: at(10))

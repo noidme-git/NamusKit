@@ -11,8 +11,8 @@ extension MessageStore {
     /// It goes by each message's ``Message/receivedDate``, so a message that arrives late, as from someone who was
     /// offline, is kept as long as one that came on time. The store remembers each message it removes, so a copy that
     /// arrives again stays out, and the cutoff: a message that arrives before it, which happens only when `date` is
-    /// later than now, isn't added. The outbox is left alone, so messages sent from here that haven't reached
-    /// everyone still go; ``Messenger/removeMessages(before:in:)`` takes those out too.
+    /// later than now, isn't added, though one this device sends is. The outbox is left alone, so messages sent from
+    /// here that haven't reached everyone still go; ``Messenger/removeMessages(before:in:)`` takes those out too.
     ///
     /// ```swift
     /// let cutoff = Calendar.current.date(byAdding: .day, value: -30, to: .now)!

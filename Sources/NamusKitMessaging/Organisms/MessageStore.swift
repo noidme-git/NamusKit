@@ -121,7 +121,9 @@ public actor MessageStore {
     /// Adds a message, unless the store holds it already, or removed it: a copy that arrived twice, or after its
     /// message was removed, is dropped. So is a message sent more than 30 days ago: the store remembers removals that
     /// long, so it can't tell an older one from a copy of one it removed. To import older history, use
-    /// ``save(_:)-(Message)``.
+    /// ``save(_:)-(Message)``. An incoming message is dropped too when it arrives before a retention cutoff set later
+    /// than now (see ``removeMessages(before:in:)``); an outgoing one is kept whatever the cutoff, as it doesn't
+    /// arrive.
     ///
     /// The store files the message as it adds it, by its own clock, whatever dates the message holds: its
     /// ``Message/receivedDate`` is now, and its ``Message/historyDate`` is its sent date, or now if that's later, but
@@ -129,7 +131,7 @@ public actor MessageStore {
     /// behind still comes after those before it.
     ///
     /// - Returns: The message as added, with the dates it's filed by; nil when the store holds one with its
-    ///   conversation, author and ID already, removed it, or it's too old to tell.
+    ///   conversation, author and ID already, removed it, it's too old to tell, or it arrives before a cutoff.
     /// - Throws: ``MessagingError/conversationNotFound`` when the store holds no conversation for it.
     @discardableResult
     public func add(_ message: Message) throws -> Message? {
@@ -140,7 +142,9 @@ public actor MessageStore {
             let exclusion = try exclusion(
                 of: id, in: .conversation(conversationID), by: message.author, sentNoLaterThan: message.sentDate
             )
-            guard exclusion == nil else {
+            // A retention cutoff keeps out what arrives before it, not what this device sends.
+            let isKeptOut = exclusion != nil && !(exclusion == .pastRetention && message.direction == .outgoing)
+            guard !isKeptOut else {
                 log.debug("Message \(redacted: id) was removed here, past retention or too old to tell: it stays out")
                 return nil
             }
