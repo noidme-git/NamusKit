@@ -5,7 +5,7 @@ import Testing
 /// A prepared photo says which metadata it kept, so a ``PhotoHost`` can tell a photo stripped of everything from one
 /// that still says where it was taken. The tests prepare photos with ``PhotoProcessor``, so they sit with the
 /// organisms.
-@Suite("Prepared photos record how they were prepared")
+@Suite("Prepared photos record how they were prepared", .timeLimit(.minutes(1)))
 struct PreparedPhotoTests {
     let processor = PhotoProcessor()
 

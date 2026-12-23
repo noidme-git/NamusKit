@@ -5,7 +5,7 @@ import Testing
 /// Every ``PhotoHost`` makes the seam's one check first, ``PhotoHost/checkPublishable(_:)``, so a photo that still
 /// says where it was taken, or anything else about its camera, never reaches a host's work. The photos are prepared
 /// by ``PhotoProcessor`` from one that carries a place, a camera and a caption, so the tests sit with the organisms.
-@Suite("A photo host refuses a photo that keeps metadata")
+@Suite("A photo host refuses a photo that keeps metadata", .timeLimit(.minutes(1)))
 struct PhotoHostRefusalTests {
     let processor = PhotoProcessor()
 
