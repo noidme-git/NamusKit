@@ -23,10 +23,10 @@ struct ReturnRequest: Equatable {
     static let pickupFee: Decimal = 49
     /// The reasons a person can give, in the menu's order: the last is a change of mind, which costs the pickup fee.
     static let reasons = [
-        FormField.Option(id: "doesNotFit", title: Text(verbatim: "Doesn't fit")),
-        FormField.Option(id: "notAsDescribed", title: Text(verbatim: "Not as described")),
-        FormField.Option(id: "damaged", title: Text(verbatim: "Arrived damaged")),
-        FormField.Option(id: "changedMind", title: Text(verbatim: "Changed my mind"))
+        FilterFacet.Option(id: "doesNotFit", title: Text(verbatim: "Doesn't fit")),
+        FilterFacet.Option(id: "notAsDescribed", title: Text(verbatim: "Not as described")),
+        FilterFacet.Option(id: "damaged", title: Text(verbatim: "Arrived damaged")),
+        FilterFacet.Option(id: "changedMind", title: Text(verbatim: "Changed my mind"))
     ]
     /// The lines sold as final sale, which can't be returned.
     static let finalSale: Set<String> = ["p08"]
@@ -116,7 +116,7 @@ struct ReturnRequest: Equatable {
     }
 
     /// The reason given.
-    var reason: FormField.Option? {
+    var reason: FilterFacet.Option? {
         Self.reasons.first { $0.id == reasonID }
     }
 

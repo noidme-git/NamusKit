@@ -38,9 +38,9 @@ struct FormSampleView: View {
     static let arrival = Date(timeIntervalSince1970: 1_796_000_000)...Date(timeIntervalSince1970: 1_796_172_800)
     /// Why an order goes back: the menu field's options.
     static let returnReasons = [
-        FormField.Option(id: "late", title: Text(verbatim: "Arrived late")),
-        FormField.Option(id: "damaged", title: Text(verbatim: "Arrived damaged")),
-        FormField.Option(id: "wrong", title: Text(verbatim: "Wrong item"))
+        FilterFacet.Option(id: "late", title: Text(verbatim: "Arrived late")),
+        FilterFacet.Option(id: "damaged", title: Text(verbatim: "Arrived damaged")),
+        FilterFacet.Option(id: "wrong", title: Text(verbatim: "Wrong item"))
     ]
 
     var body: some View {

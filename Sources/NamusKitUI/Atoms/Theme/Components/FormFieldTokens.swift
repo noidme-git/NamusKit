@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Values that change how form fields look: the roles of their label, of the help, error and counter under the input,
 /// and of the words beside typed digits, such as a currency's symbol or a unit; and the space between those parts.
-/// ``FormField`` draws with them; its input's surface is the theme's ``SurfaceRole/field``.
+/// ``FormField`` and ``LabelledInput`` draw with them; a form field's input's surface is the theme's
+/// ``SurfaceRole/field``.
 ///
 /// Every value is optional: nil keeps the theme's own. The space is in points at the regular density, before the
 /// theme's density scales it. An error is always drawn in the danger role, with its symbol, so it never changes with
