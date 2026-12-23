@@ -18,6 +18,7 @@ extension ListingCenter {
     ) async -> [ListingsSnapshot.Part: ListingsError] {
         let service = service
         let limit = policy.cachedListingLimit
+        let wipes = wipeCount
         let results = await withTaskGroup(of: (ListingsSnapshot.Part, Result<Fetched, ListingsError>).self) { group in
             for part in parts {
                 group.addTask { (part, await Fetched.read(part, from: service, limit: limit)) }
@@ -27,6 +28,10 @@ extension ListingCenter {
                 results[part] = result
             }
             return results
+        }
+        guard wipeCount == wipes else {
+            log.debug("Dropped a refresh begun before a data wipe")
+            return [:]
         }
         let date = now()
         var errors: [ListingsSnapshot.Part: ListingsError] = [:]
@@ -60,14 +65,19 @@ extension ListingCenter {
     ///
     /// - Throws: The backend's error, such as ``ListingsError/notFound`` when there's no such listing.
     public func listing(_ id: Listing.ID) async throws(ListingsError) -> Listing {
+        let wipes = wipeCount
         let listing: Listing
         do throws(ListingsError) {
             listing = try await service.listing(id)
         } catch {
-            if error == .notFound {
+            if error == .notFound, wipeCount == wipes {
                 noteMissing(id)
             }
             throw error
+        }
+        guard wipeCount == wipes else {
+            log.debug("Kept nothing of a listing read begun before a data wipe")
+            return listing
         }
         noteFound(id)
         if listing.owner == account {

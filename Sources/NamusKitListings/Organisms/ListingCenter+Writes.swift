@@ -186,8 +186,9 @@ extension ListingCenter {
         })
     }
 
-    /// Starts following the outbox, for the changes it gives up on by itself.
+    /// Starts following the outbox, for the changes it gives up on by itself, unless the centre follows it already.
     func followOutbox() async {
+        guard tasks.task(for: .outboxUpdates) == nil else { return }
         let updates = await outbox.updates()
         tasks.run(.outboxUpdates, Task { [weak self] in
             for await update in updates {
@@ -196,7 +197,8 @@ extension ListingCenter {
         })
     }
 
-    /// Applies what the transport tells of a change.
+    /// Applies what the transport tells of a change. The answer to a change the centre no longer holds, one made before
+    /// a data wipe, is dropped.
     private func handle(_ event: ServiceTransport.Event) async {
         switch event {
         case .started(let id):
@@ -204,6 +206,9 @@ extension ListingCenter {
                   current.writes[index].state == .waiting else { return }
             current.writes[index].state = .sending
             publish()
+        case .answered(let id, _, _) where !current.writes.contains(where: { $0.id == id }):
+            transport.letGo(id)
+            log.debug("Dropped the answer to the change \(redacted: id), which the centre no longer holds")
         case .answered(let id, let destination, .success(let answer)):
             await apply(answer, of: id, destination: destination)
             transport.letGo(id)

@@ -23,10 +23,12 @@ struct CenterFixture {
     let clock: ManualClock
     let store: FaultInjectingFileStore
     let service: InMemoryListingService
-    let policy: ListingCenter.Policy
     let center: ListingCenter
+    /// Makes a centre over the fixture's service, store, policy, clock and log.
+    private let makeCenter: @Sendable () -> ListingCenter
 
-    /// A fixture whose service holds `listings`, `offers`, `savedSearches` and `savedListings`, for `account`.
+    /// A fixture whose service holds `listings`, `offers`, `savedSearches` and `savedListings`, for `account`, whose
+    /// centre writes to `log`.
     init(
         account: PersonID = Samples.seller,
         listings: [Listing] = [],
@@ -34,14 +36,14 @@ struct CenterFixture {
         savedSearches: [SavedSearch] = [],
         savedListings: [SavedListing] = [],
         policy: ListingCenter.Policy = .standard,
-        store: FaultInjectingFileStore = FaultInjectingFileStore()
+        store: FaultInjectingFileStore = FaultInjectingFileStore(),
+        log: Log = .disabled
     ) {
         let clock = ManualClock(startDate: Samples.now)
         self.account = account
         self.clock = clock
         self.store = store
-        self.policy = policy
-        service = InMemoryListingService(
+        let service = InMemoryListingService(
             account: account,
             categories: [Self.sports, Self.bicycles],
             listings: listings,
@@ -50,12 +52,27 @@ struct CenterFixture {
             savedListings: savedListings,
             now: { clock.date }
         )
-        center = Self.center(service: service, account: account, store: store, policy: policy, clock: clock)
+        self.service = service
+        let makeCenter: @Sendable () -> ListingCenter = {
+            ListingCenter(
+                service: service,
+                account: account,
+                store: store,
+                locale: Locale(identifier: "en_US_POSIX"),
+                timeZone: .gmt,
+                policy: policy,
+                clock: clock,
+                now: { clock.date },
+                log: log
+            )
+        }
+        self.makeCenter = makeCenter
+        center = makeCenter()
     }
 
-    /// Another centre over the same service, store and clock, as after a relaunch.
+    /// Another centre over the same service, store, policy, clock and log, as after a relaunch.
     func relaunched() -> ListingCenter {
-        Self.center(service: service, account: account, store: store, policy: policy, clock: clock)
+        makeCenter()
     }
 
     /// Starts the centre and reads every part from the service.
@@ -70,25 +87,6 @@ struct CenterFixture {
         draft.content = content
         try await center.saveDraft(draft)
         return try #require(await center.snapshot.drafts.first { $0.id == draft.id })
-    }
-
-    private static func center(
-        service: InMemoryListingService,
-        account: PersonID,
-        store: FaultInjectingFileStore,
-        policy: ListingCenter.Policy,
-        clock: ManualClock
-    ) -> ListingCenter {
-        ListingCenter(
-            service: service,
-            account: account,
-            store: store,
-            locale: Locale(identifier: "en_US_POSIX"),
-            timeZone: .gmt,
-            policy: policy,
-            clock: clock,
-            now: { clock.date }
-        )
     }
 }
 

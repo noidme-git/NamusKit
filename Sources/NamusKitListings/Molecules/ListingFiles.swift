@@ -130,6 +130,11 @@ struct ListingFiles: Sendable {
         try store.remove(path(of: folder, name))
     }
 
+    /// Removes the directory, with every file in it, those of other versions and the outbox's among them.
+    func removeAll() throws {
+        try store.remove(directory)
+    }
+
     /// `value` as a file or an outbox payload holds it: the envelope's current version, then the value as JSON.
     static func encode(_ value: some Encodable) throws -> Data {
         try format.encode(JSONEncoder().encode(value), version: .newest)

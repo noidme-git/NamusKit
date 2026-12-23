@@ -52,6 +52,10 @@ import NamusKitSync
 /// - **Files.** What it keeps lives under its directory of the store. A file in a version newer than this kit
 ///   reads is left as it is, and one it can't read is removed. ``start()`` throws the store's error, as before the
 ///   first unlock, and starts nothing.
+/// - **Data wipe.** ``register(into:)`` adds the step that erases everything it holds, ``removeAll()``: the changes on
+///   their way are never sent, and nothing that comes back from before the wipe is kept.
+/// - **Changes as they happen.** ``snapshots()`` streams the snapshot now and each change after it, never the same
+///   snapshot twice in a row.
 ///
 /// Start never calls the backend: call ``refresh(_:)`` when the person signs in, when the app comes to the
 /// foreground, and on a push.
@@ -143,7 +147,7 @@ public actor ListingCenter {
     /// What the centre holds now; ``publish()`` hands it to readers.
     var current = ListingsSnapshot.empty
     var isStarted = false
-    /// Whether the files have been read, once, by a start.
+    /// Whether the files have been read, once, by a start, or are no longer to be read, after a data wipe.
     var isLoaded = false
     /// The files left as they are because they're in a newer version, which the centre doesn't write over.
     var heldBack = HeldBack()
@@ -152,6 +156,8 @@ public actor ListingCenter {
     /// The listings saved as the backend confirmed them, or as the device keeps them when the backend keeps none, the
     /// latest saved first; the snapshot shows them with the saves and unsaves on their way applied.
     var confirmedSavedListings: [SavedListing] = []
+    /// How many times what the centre holds was erased, so a read begun before ``removeAll()`` keeps nothing after it.
+    var wipeCount = 0
 
     /// Creates a centre. It reads nothing until ``start()``.
     ///
@@ -220,25 +226,26 @@ public actor ListingCenter {
             log.debug("Asked to start while started: nothing to do")
             return
         }
-        if isLoaded {
+        let kept: Kept?
+        do {
+            kept = isLoaded ? nil : try loadKept()
             try await outbox.start()
-        } else {
-            let kept: Kept
-            do {
-                kept = try loadKept()
-                try await outbox.start()
-            } catch {
-                log.error("Couldn't start: the files can't be read now: \(error)")
-                throw error
-            }
-            guard !isLoaded else { return }
+        } catch {
+            log.error("Couldn't start: the files can't be read now: \(error)")
+            throw error
+        }
+        // Another start, or a data wipe, may have come first while the outbox started: what they did stands.
+        let isTakingKept = kept != nil && !isLoaded
+        if let kept, isTakingKept {
             isLoaded = true
             current = kept.snapshot
             confirmedSavedListings = kept.savedListings
             heldBack = kept.heldBack
-            followAnswers()
-            await followOutbox()
-            await sendAgain(kept.snapshot.writes)
+        }
+        followAnswers()
+        await followOutbox()
+        if isTakingKept {
+            await sendAgain(current.writes)
         }
         guard !isStarted else { return }
         isStarted = true
