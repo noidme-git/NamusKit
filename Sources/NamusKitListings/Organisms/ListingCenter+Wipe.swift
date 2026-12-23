@@ -19,6 +19,7 @@ extension ListingCenter {
         current = .empty
         confirmedSavedListings = []
         alertRecords = [:]
+        loadedOptions.removeAll()
         keptBack = []
         appliedWrites = []
         heldBack = HeldBack()

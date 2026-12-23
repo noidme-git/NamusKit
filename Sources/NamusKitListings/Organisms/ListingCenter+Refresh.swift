@@ -148,6 +148,7 @@ extension ListingCenter {
         switch fetched {
         case .categories(let tree):
             current.categories = tree
+            loadedOptions.removeAll()
         case .packages(let packages):
             current.packages = packages
         case .ownListings(let listings):

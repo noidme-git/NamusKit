@@ -51,6 +51,10 @@ import NamusKitSync
 ///   ``ListingsError/unsupported``, leaves them to the device, which keeps them alone.
 /// - **Offers.** Listings owns an offer's state: each step goes through the policy's ``Policy/negotiation``, whether
 ///   the person takes it or it reaches them from a conversation, through ``receive(_:from:at:)``.
+/// - **What a draft is offered.** ``options(for:in:given:)`` gives an attribute's options for the values chosen, those
+///   the backend loads kept in memory for a while. ``allowanceChoice(for:in:regionCode:)`` says which allowance a
+///   listing would use, in the policy's ``Policy/allowanceOrder``, with the listings on their way taken off, and
+///   ``redeem(_:)`` keeps what a package bought at once.
 /// - **Files.** What it keeps lives under its directory of the store, as <doc:DataFormats> gives it. A file in a
 ///   version newer than this kit reads is left as it is, and one it can't read is removed. ``start()`` throws the
 ///   store's error, as before the first unlock, and starts nothing.
@@ -68,7 +72,7 @@ public actor ListingCenter {
         public var lifecycle: ListingLifecycle
         /// The rules for offers.
         public var negotiation: ListingOffer.Negotiation
-        /// The order allowances are taken in.
+        /// The order allowances are taken in, for ``ListingCenter/allowanceChoice(for:in:regionCode:)``.
         public var allowanceOrder: AllowanceLedger.Order
         /// How long a change may wait to be done before it fails as ``ListingsError/expired``. Keep it no longer
         /// than the backend keeps a change's key.
@@ -174,6 +178,8 @@ public actor ListingCenter {
     /// How many times each part of the snapshot changed in this run, by an answer, a step, time or a refresh, so a
     /// refresh that read a part before a change landed doesn't write over the change.
     var partChanges: [ListingsSnapshot.Part: Int] = [:]
+    /// The options of attributes loaded from the backend lately, until the catalogue is refreshed.
+    var loadedOptions = LoadedOptions()
 
     /// Creates a centre. It reads nothing until ``start()``.
     ///

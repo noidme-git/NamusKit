@@ -177,6 +177,9 @@ extension LogCoverageTests {
         await #expect(throws: ListingsError.self) {
             try await fixture.center.receive(counter, from: Samples.stranger, at: Samples.now)
         }
+        await #expect(throws: ListingsError.notAllowed) {
+            try await fixture.center.receive(.respond(offer.id, .accept), from: Samples.buyer, at: Samples.hour(-1))
+        }
         await fixture.service.setError(.notAllowed, for: .setSaved)
         let save = try await fixture.center.setSaved(true, for: listing.id)
         #expect(await fixture.center.outcome(of: save) == .failed(.notAllowed))
@@ -194,6 +197,7 @@ extension LogCoverageTests {
         expectEntry(.info, category, "The offer \(token(offer.id)) is countered after a step from a conversation")
         expectEntry(.debug, category, "The offer \(token(offer.id)) has the step already: nothing to do")
         expectEntry(.warning, category, "A step of the offer \(token(offer.id)) from a conversation was refused")
+        expectEntry(.warning, category, "A step of the offer \(token(offer.id)) from a conversation predates its last")
         expectEntry(.warning, category, "The saved listing \(token(save)) failed")
         expectEntry(.info, category, "Time moved 1 listings and 0 offers, and ended 0 allowances")
         expectEntry(.debug, category, "Added the step that removes everything to the registry")
@@ -227,6 +231,45 @@ extension LogCoverageTests {
         expectEntry(.warning, category, "Couldn't check the saved search \(token(search.id)) for new listings")
         expectEntry(.debug, category, "The saved search \(token(search.id)) has no new listings")
         expectEntry(.info, category, "The saved search \(token(search.id)) has 1 new listings")
+        expectNothingPersonal()
+    }
+}
+
+// MARK: - The catalogue, packages and refreshes
+
+extension LogCoverageTests {
+    @Test("Options, a package redeemed and a refresh read again log counts and the order's key, never a payment proof")
+    func catalogueAndPackages() async throws {
+        let pack = ListingCenterCatalogueTests.listingsPack
+        let fixture = CenterFixture(packages: [pack], readsLate: true, log: log)
+        try await fixture.start()
+        let center = fixture.center
+        let road: [ListingAttribute.Key: AttributeValue] = [BicycleSchema.kind: .choice(["road"])]
+        _ = try await center.options(for: BicycleSchema.model, in: Samples.bicycles, given: road)
+        await fixture.service.setError(.serverUnavailable, for: .options)
+        await #expect(throws: ListingsError.serverUnavailable) {
+            try await center.options(for: BicycleSchema.model, in: Samples.bicycles, given: [:])
+        }
+        let order = PackageOrder(packageID: pack.id, paymentProof: "zebra-proof", key: ListingWrite.ID())
+        _ = try await center.redeem(order)
+        await fixture.service.setError(.notAllowed, for: .redeem)
+        await #expect(throws: ListingsError.notAllowed) { try await center.redeem(order) }
+
+        let draft = try await fixture.draft(Personal.content)
+        await fixture.late.delayReads()
+        async let refreshed = center.refresh([.ownListings])
+        #expect(await eventually { await fixture.late.waitingCount == 1 })
+        let write = try await center.submit(draft.id)
+        #expect(await center.outcome(of: write) == .applied)
+        await fixture.late.deliver()
+        #expect(await refreshed.isEmpty)
+
+        let category = "listings"
+        expectEntry(.debug, category, "Loaded 0 options of an attribute")
+        expectEntry(.warning, category, "Couldn't load the options of an attribute")
+        expectEntry(.info, category, "Redeemed the package order \(token(order.key)): 1 allowances")
+        expectEntry(.warning, category, "Couldn't redeem the package order \(token(order.key))")
+        expectEntry(.debug, category, "The ownListings changed while read: reading them again")
         expectNothingPersonal()
     }
 }

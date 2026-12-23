@@ -30,14 +30,17 @@ struct CenterFixture {
     /// Makes a centre over the fixture's service, store, policy, clock and log.
     private let makeCenter: @Sendable () -> ListingCenter
 
-    /// A fixture whose service holds `listings`, `offers`, `savedSearches` and `savedListings`, for `account`, whose
-    /// centre writes to `log`, and reaches the service through ``late`` when `readsLate`.
+    /// A fixture whose service holds `listings`, `offers`, `savedSearches`, `savedListings`, `packages` and
+    /// `loadedOptions`, for `account`, whose centre writes to `log`, and reaches the service through ``late`` when
+    /// `readsLate`.
     init(
         account: PersonID = Samples.seller,
         listings: [Listing] = [],
         offers: [ListingOffer] = [],
         savedSearches: [SavedSearch] = [],
         savedListings: [SavedListing] = [],
+        packages: [ListingPackage] = [],
+        loadedOptions: [ListingAttribute.Key: [ListingAttribute.Option]] = [:],
         policy: ListingCenter.Policy = .standard,
         store: FaultInjectingFileStore = FaultInjectingFileStore(),
         readsLate: Bool = false,
@@ -54,6 +57,8 @@ struct CenterFixture {
             offers: offers,
             savedSearches: savedSearches,
             savedListings: savedListings,
+            packages: packages,
+            loadedOptions: loadedOptions,
             now: { clock.date }
         )
         self.service = service
