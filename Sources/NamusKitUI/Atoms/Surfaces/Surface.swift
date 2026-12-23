@@ -60,7 +60,7 @@ extension View {
     ///   ``ProductCard``, ``ProductGallery``, ``PromotionList``, ``QuantityStepper``, ``QuoteBar``, ``RangeSlider``,
     ///   ``RailSplit``'s chips,
     ///   ``RatingBreakdown``, ``ReactionPicker``, ``RecordingBar``, ``RequestActionBar``, ``ReviewRow``,
-    ///   ``SafetyMenu``'s report form,
+    ///   `reportSheet(item:title:question:reasons:report:)`'s sheet,
     ///   ``SheetTemplate``'s sheet,
     ///   ``ListingRow``,
     ///   ``ScanOverlay``,

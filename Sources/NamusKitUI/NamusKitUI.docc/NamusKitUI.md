@@ -413,6 +413,7 @@ it's made of and what uses it.
 - ``FloatingButtonStyle``
 - ``SwiftUI/View/buttonLoading(_:)``
 - ``IconButton``
+- ``OverflowMenu``
 - ``SwiftUI/View/fieldSurface(isFocused:isInvalid:)``
 
 ### Molecules: people, labels and symbols
@@ -565,6 +566,8 @@ it's made of and what uses it.
 - ``PermissionPrompt``
 - ``ReportForm``
 - ``ReportForm/Reason``
+- ``SwiftUI/View/reportSheet(isPresented:title:question:reasons:report:)``
+- ``SwiftUI/View/reportSheet(item:title:question:reasons:report:)``
 - ``AddressForm``
 - ``PostalAddress/Part``
 - ``AddressFormField``
