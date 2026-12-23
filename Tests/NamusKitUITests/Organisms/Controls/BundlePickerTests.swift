@@ -18,7 +18,7 @@ struct BundlePickerTests {
             id: id,
             title: Text(verbatim: name),
             image: ImageReference(id: id, accessibilityLabel: Text(verbatim: name)),
-            price: Price(amount: rupees, currencyCode: "INR"),
+            price: Pricing(amount: rupees, currencyCode: "INR"),
             stock: stock,
             isSponsored: false
         )
