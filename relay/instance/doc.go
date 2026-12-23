@@ -7,6 +7,9 @@
 // wherever it stands, then checks what the format asks of each part. It returns every refusal at once, each at its
 // JSON path, and never repeats a value: a refused value may be a secret.
 //
+// Authorize is the check every deploy step makes first: a deploy runs only with a reference to where its OK is
+// written, a note and its line or a date and the words; a dry run needs none.
+//
 // An instance belongs to its operator, and so do the files it names: the format and a neutral sample are public,
 // an operator's own instance files are not.
 //
