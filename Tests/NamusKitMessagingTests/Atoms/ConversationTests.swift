@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitGroups
 import NamusKitIdentity
 import Testing
 @testable import NamusKitMessaging
@@ -10,14 +11,14 @@ struct ConversationTests {
 
         #expect(conversation.id == .direct(person.fingerprint))
         #expect(conversation.kind == .direct)
-        #expect(conversation.participants == [person])
+        #expect(conversation.person == person)
         #expect(conversation.isValid)
     }
 
     @Test func twoConversationsWithOnePersonHaveOneID() {
         let person = Identity().publicIdentity
 
-        #expect(Conversation(with: person, title: "Ana").id == Conversation(with: person, isMuted: true).id)
+        #expect(Conversation(with: person, title: "Ana").id == Conversation(with: person, isArchived: true).id)
     }
 
     @Test(arguments: [
@@ -34,30 +35,33 @@ struct ConversationTests {
         #expect(Conversation.ID(text) == nil)
     }
 
-    @Test func aConversationWithAPersonHoldsExactlyThatPerson() {
-        var conversation = Conversation(with: Identity().publicIdentity)
-        conversation.participants = [Identity().publicIdentity]
-        #expect(!conversation.isValid)
+    @Test func aGroupsConversationHoldsNoPersonAndIsNeverARequest() {
+        var group = Conversation(group: "g", title: "Team")
 
-        conversation.participants = []
-        #expect(!conversation.isValid)
+        #expect(group.person == nil)
+        #expect(group.kind == .group)
+        #expect(group.isValid)
+        group.isRequest = true
+        #expect(!group.isValid)
+        #expect(!Conversation(group: "").isValid)
     }
 
-    @Test func aGroupHasNoParticipantTwice() {
-        let member = Identity().publicIdentity
-        #expect(!Conversation(group: "g", participants: [member, member]).isValid)
-        #expect(Conversation(group: "g", participants: [member]).isValid)
-        #expect(Conversation(group: "g", participants: []).isValid)
-        #expect(!Conversation(group: "", participants: [member]).isValid)
+    @Test func aGroupsConversationIsNamedByItsGroupID() throws {
+        let id = try GroupID(rawRepresentation: Data(repeating: 0xAB, count: 32))
+        let conversationID = Conversation.ID(group: id)
+
+        #expect(conversationID == .group(String(repeating: "ab", count: 32)))
+        #expect(conversationID.groupID == id)
     }
 
-    @Test func aParticipantIsFoundByFingerprint() {
-        let ana = Identity().publicIdentity
-        let ben = Identity().publicIdentity
-        let group = Conversation(group: "g", participants: [ana, ben])
-
-        #expect(group.participant(ben.fingerprint) == ben)
-        #expect(group.participant(Identity().fingerprint) == nil)
+    @Test(arguments: [
+        Conversation.ID.direct(Identity().fingerprint),
+        .group("team"),
+        .group(String(repeating: "AB", count: 32)),
+        .group(String(repeating: "ab", count: 31))
+    ])
+    func onlyAGroupIDsLowercaseDigitsNameAGroupID(id: Conversation.ID) {
+        #expect(id.groupID == nil)
     }
 }
 
