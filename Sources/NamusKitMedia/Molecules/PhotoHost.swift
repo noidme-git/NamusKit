@@ -3,7 +3,8 @@
 ///
 /// A host takes only a ``PreparedPhoto``, which an app gets only from ``PhotoProcessor``, so nothing straight from a
 /// camera is published; and only one prepared with ``MetadataPolicy/removeAll``, so nothing published says where it
-/// was taken or with what. Every host publishes the thumbnail beside the photo when it has one.
+/// was taken or with what. Every host calls ``checkPublishable(_:)`` first, before any work, and publishes the
+/// thumbnail beside the photo when it has one.
 ///
 /// This kit sends nothing itself: the seam is this protocol, and a host that sends photos over a network lives in a
 /// wiring kit, which an app passes in where photos are published.
@@ -27,4 +28,14 @@ public protocol PhotoHost: Sendable {
     ///   ``MediaError/rateLimited(retryAfter:)`` or ``MediaError/unauthorized`` when the host doesn't take it down;
     ///   and ``MediaError/cancelled``.
     func remove(_ photo: HostedPhoto) async throws(MediaError)
+}
+
+extension PhotoHost {
+    /// The check every host makes first in ``publish(_:)``, before any work: it refuses a photo that keeps any
+    /// metadata, as one prepared with ``MetadataPolicy/removeLocation`` or ``MetadataPolicy/keepAll`` does.
+    ///
+    /// - Throws: ``MediaError/metadataNotRemoved`` unless `photo` was prepared with ``MetadataPolicy/removeAll``.
+    public func checkPublishable(_ photo: PreparedPhoto) throws(MediaError) {
+        guard photo.metadata == .removeAll else { throw .metadataNotRemoved }
+    }
 }
