@@ -31,6 +31,11 @@ const (
 	// ErrBadClose is a close Close can't send: a code no close frame may carry, or a reason over 123 bytes or not
 	// UTF-8.
 	ErrBadClose Error = "ws: a close no frame may carry"
+	// ErrBadURL is a URL Dial doesn't take: a scheme other than ws or wss, user info, a fragment, or no host. The
+	// error that wraps it says which, never repeating the URL.
+	ErrBadURL Error = "ws: not a URL Dial takes"
+	// ErrCleartext is a ws:// URL to anything but a loopback address: cleartext goes no further than the machine.
+	ErrCleartext Error = "ws: ws:// goes only to a loopback address; wss:// goes anywhere"
 )
 
 // Code is a close frame's status code, as RFC 6455 section 7.4 gives them.
