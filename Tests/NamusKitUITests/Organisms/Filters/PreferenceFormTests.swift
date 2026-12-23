@@ -87,16 +87,23 @@ struct PreferenceFormTests {
     @Test("Drawn, a save that fails is told while the form is there: the bar says so, and VoiceOver hears it")
     func failureTold() async throws {
         let heard = HeardAnnouncements()
+        let answer = LoadGate()
         let drawn = DrawnAccessibility(
-            SavedPreferences { throw Offline.noConnection }
-                .environment(\.announcer, Announcer { heard.announce($0) })
-                .frame(width: 360, height: 640)
+            SavedPreferences {
+                await answer.load()
+                throw Offline.noConnection
+            }
+            .environment(\.announcer, Announcer { heard.announce($0) })
+            .frame(width: 360, height: 640)
         )
         let isSave: (ViewAccessibility) -> Bool = { $0.activation?.value(as: ActionBarLook.Action.self) == .tap }
-        // The person moves the age range, then saves.
+        // The person moves the age range, then saves; the save fails once the bar waits on it.
         try drawn.adjust(.increment)
         await Self.settle(drawn)
         try drawn.activate(where: isSave)
+        await Self.settle(drawn)
+        #expect(heard.words.last == "In progress", "the bar waits")
+        answer.open()
         await Self.settle(drawn)
         #expect(heard.words.last == "Couldn't do that. Try again.")
         #expect(heard.words.filter { $0 == "Couldn't do that. Try again." }.count == 1, "once")

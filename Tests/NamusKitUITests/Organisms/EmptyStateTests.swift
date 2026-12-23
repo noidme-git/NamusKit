@@ -19,4 +19,28 @@ struct EmptyStateTests {
         #expect(pixels.count(of: palette.icon, inColumns: 0..<pixels.width) > 0)
         #expect(pixels.count(of: palette.secondaryText, inColumns: 0..<pixels.width) == 0)
     }
+
+    /// It told its actions by their type, so actions the app filled with an `if` that's false were logged as there.
+    @Test("Actions the app fills with nothing, as an `if` that's false, are written as none, as no actions are")
+    func unfilledActions() {
+        let showsRetry = false
+        let log = ComponentLog()
+        _ = Stage(
+            EmptyState(String("No orders yet"), systemImage: "bag") {
+                if showsRetry {
+                    Button(String("Shop now")) {}
+                }
+            }
+            .log(log.log)
+        )
+        _ = Stage(
+            EmptyState(String("No orders yet"), systemImage: "bag") { Button(String("Shop now")) {} }.log(log.log)
+        )
+        #expect(log.sink.entries.filter { $0.category == EmptyStateEvents.category }.map(\.message) == [
+            "appeared kind=empty description=false actions=false",
+            "disappeared",
+            "appeared kind=empty description=false actions=true",
+            "disappeared"
+        ])
+    }
 }

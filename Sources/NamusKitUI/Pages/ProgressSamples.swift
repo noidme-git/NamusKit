@@ -123,7 +123,7 @@ struct ProgressSampleView: View {
         id: "sample-kettle",
         title: Text(verbatim: "Steel kettle, 1.5 L"),
         image: ImageReference(id: "sample-photo", accessibilityLabel: Text(verbatim: "Steel kettle")),
-        price: Price(amount: 899, currencyCode: "INR"),
+        price: Pricing(amount: 899, currencyCode: "INR"),
         originalPrice: Price(amount: 1_799, currencyCode: "INR"),
         stock: .limited(remaining: 3),
         isSponsored: false

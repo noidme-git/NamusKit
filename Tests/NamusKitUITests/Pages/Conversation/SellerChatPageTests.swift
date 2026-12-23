@@ -79,7 +79,7 @@ struct SellerChatPageTests {
         let pinned = SellerChat(.reply, now: now).pinned
         #expect(pinned.id == "p05")
         #expect(pinned.image == ImageReference(id: "p05"))
-        #expect(pinned.price == SampleShop.rupees(2_199))
+        #expect(pinned.price == Pricing(SampleShop.rupees(2_199)))
         #expect(pinned.subtitle == nil)
         #expect(pinned.originalPrice == nil)
         #expect(pinned.rating == nil)

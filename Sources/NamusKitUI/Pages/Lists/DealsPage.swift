@@ -44,7 +44,7 @@ struct SampleDeal: Identifiable, Equatable {
     /// The product as its card shows it on the deal: the deal's price against the product's own, and what's left.
     var summary: ProductSummary {
         var summary = product.summary
-        summary.price = SampleShop.rupees(price)
+        summary.price = Pricing(SampleShop.rupees(price))
         summary.originalPrice = SampleShop.rupees(product.price)
         summary.stock = stock
         return summary

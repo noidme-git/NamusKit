@@ -12,8 +12,9 @@ import SwiftUI
 /// says so in its stock words and can't be chosen; the picker takes it out of `chosen`, as it shows and whenever the
 /// suggestions change, such as when one sells out. After the rows come the app's total and the app's button, such as
 /// "Add 2 to cart": the kit works out neither, so what a person reads is what the app charges. The button runs the
-/// app's `onAdd` and waits on it, its words kept in place under a spinner while the rows wait too; once the app is
-/// done, the picker shows what the app passes then, such as new words for the button.
+/// app's `onAdd` and waits on it, its words kept in place under a spinner while the rows wait too; the add runs to its
+/// end, even where the picker goes first. Once the app is done, the picker shows what the app passes then, such as new
+/// words for the button.
 ///
 /// ```swift
 /// BundlePicker(
@@ -70,8 +71,8 @@ public struct BundlePicker: View {
     ///     one that sold out, and writes nothing of it to the log, so `chosen` always holds what the rows show.
     ///   - total: What the bundle costs, as the app worked it out from `chosen`.
     ///   - actionTitle: The button's words, such as "Add 2 to cart".
-    ///   - onAdd: How the app adds the viewed item and the chosen suggestions; the picker waits on it, and leaving the
-    ///     picker cancels the wait.
+    ///   - onAdd: How the app adds the viewed item and the chosen suggestions; the picker waits on it, and it runs to
+    ///     its end even where the picker goes first.
     public init(
         _ titleKey: LocalizedStringKey,
         item: ProductSummary,
@@ -159,15 +160,15 @@ public struct BundlePicker: View {
     @Environment(\.locale) private var locale
     @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
-    /// Whether the app is adding the bundle.
-    @State private var work = BundlePickerWork()
+    /// The app's `onAdd` adding the bundle, or ended and not yet told; nil while it adds nothing.
+    @State private var adding: Task<Void, Never>?
 
     /// The picker.
     public var body: some View {
         let metrics = BundlePickerMetrics(theme.components.bundlePicker, in: theme)
         let events = BundlePickerEvents(log: log)
         let items = [item] + suggestions
-        let isAdding = work.isAdding
+        let isAdding = adding != nil
         let addAccessibility = BundlePickerLook.addAccessibility(title: actionTitle, isAdding: isAdding)
         VStack(alignment: .leading, spacing: theme.spacing.small) {
             SectionHeader(title)
@@ -197,9 +198,7 @@ public struct BundlePicker: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .surface(.card)
         .viewAccessibility(BundlePickerLook.accessibility(title: title))
-        .task(id: work.pending) {
-            await perform(work.pending)
-        }
+        .onOutcome(of: $adding) { _ in }
         .onChange(of: BundlePickerLook.unchoosable(in: chosen.wrappedValue, among: items), initial: true) { _, out in
             guard !out.isEmpty else { return }
             chosen.wrappedValue.subtract(out)
@@ -227,20 +226,14 @@ public struct BundlePicker: View {
         .disabled(!BundlePickerLook.canChoose(at: index, in: items))
     }
 
-    /// Starts adding the bundle of `items`, as the app adds nothing yet, and announces "In progress": the picker's task
-    /// then awaits the app (``perform(_:)``).
+    /// Starts adding the bundle of `items`, as the app adds nothing yet, and announces "In progress": the app's
+    /// `onAdd` runs on the kit's runner (``AwaitedWork/start(_:)``), to its end even where the picker goes, and the
+    /// button shows the app's words again once it's done.
     private func add(items: [ProductSummary], events: BundlePickerEvents) {
         let count = BundlePickerLook.count(of: items, chosen: chosen.wrappedValue)
-        guard BundlePickerLook.add(work: &work, count: count, events: events) else { return }
+        guard BundlePickerLook.add(count: count, isAdding: adding != nil, events: events) else { return }
+        adding = AwaitedWork.start { [onAdd] in await onAdd() }
         InProgressAnnouncement.announce(in: locale, through: announcer)
-    }
-
-    /// Awaits the app's add, in the picker's task, so leaving the picker cancels the wait; then the button shows the
-    /// app's words again.
-    private func perform(_ pending: Int?) async {
-        guard pending != nil else { return }
-        await onAdd()
-        work.end()
     }
 }
 
@@ -293,7 +286,7 @@ private struct BundlePickerRowWords: View {
             id: id,
             title: Text(verbatim: name),
             image: ImageReference(id: id),
-            price: Price(amount: rupees, currencyCode: "INR"),
+            price: Pricing(amount: rupees, currencyCode: "INR"),
             stock: stock,
             isSponsored: false
         )

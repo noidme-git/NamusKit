@@ -105,8 +105,11 @@ extension DeliveryCheckTests {
     }
 
     /// Change held the field open until a check ended, so a saved address the app switched to after it, with the
-    /// answer it kept, was still hidden behind the field and Check.
-    @Test("Drawn, a saved address the app switches to after Change shows its answer at once; the same code stays open")
+    /// answer it kept, was still hidden behind the field and Check; and once the field closed over another code, the
+    /// Change outlived it, so going back to the changed code hid its kept answer again.
+    @Test(
+        "Drawn, a saved address the app switches to after Change shows its answer at once, and so does the code changed"
+    )
     func savedAddressAfterChange() async throws {
         let heard = HeardAnnouncements()
         let home = "560034", work = "411014"
@@ -134,6 +137,14 @@ extension DeliveryCheckTests {
         await Self.settle(drawn) { drawn.applied.contains(other) }
         #expect(drawn.applied.contains(other), "the saved address's code")
         #expect(drawn.applied.contains(FactRowLook.accessibility), "the answer kept for it")
+        #expect(!drawn.applied.contains(check), "no field and Check")
+        // Back to the code Change was tapped on, with its kept answer: the Change ended as the field closed.
+        page.postalCode = home
+        page.answer = DeliveryCheck.Answer(postalCode: home, estimate: SampleShop.estimate(for: home))
+        let back = DeliveryCheckLook.deliverToAccessibility(home)
+        await Self.settle(drawn) { drawn.applied.contains(back) }
+        #expect(drawn.applied.contains(back), "the first code again, with its kept answer")
+        #expect(drawn.applied.contains(FactRowLook.accessibility), "and its estimate")
         #expect(!drawn.applied.contains(check), "no field and Check")
         #expect(page.checked.isEmpty)
         #expect(heard.words.isEmpty)
@@ -172,7 +183,7 @@ extension DeliveryCheckTests {
         #expect(log.sink.entries.allSatisfy { !$0.message.contains(Self.code) })
     }
 
-    @Test("A check that finishes closes the field and counts; one that stops, thrown or cancelled, only stops")
+    @Test("A check that finishes closes the field and counts; one that stops only stops; a field closing ends a Change")
     func ends() {
         var progress = DeliveryCheckProgress()
         progress.began()
@@ -186,6 +197,10 @@ extension DeliveryCheckTests {
         #expect(!progress.isChecking)
         #expect(progress.changing == nil)
         #expect(progress.finishedChecks == 1)
+        progress.change(Self.code)
+        progress.closed()
+        #expect(progress.changing == nil, "the field closed over another code's answer: the Change is over")
+        #expect(progress.finishedChecks == 1, "no check ended")
     }
 
     @Test("The app's answer shows for the code it's for, trimmed; the field shows without one, checking or changing")

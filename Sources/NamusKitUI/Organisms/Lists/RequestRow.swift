@@ -39,10 +39,10 @@ import SwiftUI
 /// - Interactions: a tap opens it; Accept and Decline; a swipe; confirming or cancelling a decline.
 ///
 /// VoiceOver reads the row as one button, "Unread" first where it's new, then the name and age, what's been checked,
-/// the app's words, where the request stands, when it came, and the warning, with the actions that apply among its
-/// actions; Accept and Decline follow as buttons of their own, which Voice Control answers to by name. It announces an
-/// action that failed. The row mirrors in right-to-left languages, and shows the theme's focus ring under a keyboard.
-/// Its spacing and picture size come from ``RequestRowTokens``.
+/// each kind once, the app's words, where the request stands, when it came, and the warning, with the actions that
+/// apply among its actions; Accept and Decline follow as buttons of their own, which Voice Control answers to by name.
+/// It announces an action that failed. The row mirrors in right-to-left languages, and shows the theme's focus ring
+/// under a keyboard. Its spacing and picture size come from ``RequestRowTokens``.
 ///
 /// It writes to the log under "ui.request-row": at info the row opened, each action tapped by its name, and a decline
 /// confirmed or cancelled; at error an action that failed, by its name and the error's kind; each with the person's
@@ -51,9 +51,9 @@ import SwiftUI
 ///
 /// Don't use it for the request on a person's own profile, where the actions lead: that's a ``RequestActionBar``.
 ///
-/// - Made of: an ``Avatar`` with its photo and presence dot, ``VerificationBadge``s, words in text roles, a
-///   ``TimestampText``, a warning in the ``CaptionLabelStyle``, an ``IndicatorDot``, ``IconButton``s, swipe actions
-///   and a confirmation dialog.
+/// - Made of: an ``Avatar`` with its photo and presence dot, ``VerificationBadge``s after the name, each kind once,
+///   words in text roles, a ``TimestampText``, a warning in the ``CaptionLabelStyle``, an ``IndicatorDot``,
+///   ``IconButton``s, swipe actions and a confirmation dialog.
 /// - Used by: an app's lists of requests received and sent.
 public struct RequestRow: View {
     private let profile: ProfileSummary
@@ -273,9 +273,7 @@ public struct RequestRow: View {
                     profile.nameAndAge
                         .textRole(.headline)
                         .lineLimit(theme.labelLineLimit)
-                    ForEach(profile.verifications, id: \.self) { kind in
-                        VerificationBadge(kind)
-                    }
+                    NameMarks(profile.verifications)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 TimestampText(date, style: .compact)

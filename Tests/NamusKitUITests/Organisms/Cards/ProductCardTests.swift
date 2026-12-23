@@ -13,7 +13,7 @@ struct ProductCardTests {
         title: Text(verbatim: "Cotton shirt"),
         subtitle: Text(verbatim: "Indigo"),
         image: ImageReference(id: "shirt-front"),
-        price: Price(amount: 499, currencyCode: "INR"),
+        price: Pricing(amount: 499, currencyCode: "INR"),
         originalPrice: Price(amount: 999, currencyCode: "INR"),
         rating: RatingSummary(average: 4.3, count: 1_204),
         highlights: [Highlight(Text(verbatim: "Bestseller"))],
@@ -72,10 +72,10 @@ struct ProductCardTests {
         #expect(ProductCardLook.canAdd(stock: stock, isInCart: false, hasAdd: true) == stock.isAvailable)
     }
 
-    @Test("VoiceOver hears the card as one button: \"Saved\" while it is, and its actions by name")
+    @Test("VoiceOver hears the card as one button: \"Saved\" while it is, and its actions by name, but the plus's")
     func accessibilityWords() {
         let unsaved = ProductCardLook.accessibility(offers: [.save, .add, .explain], isSaved: false)
-        #expect(unsaved.actions.map(\.name.spokenEnglish) == ["Save", "Add to cart", "Why am I seeing this ad?"])
+        #expect(unsaved.actions.map(\.name.spokenEnglish) == ["Save", "Why am I seeing this ad?"])
         #expect(unsaved.value == nil)
         let saved = ProductCardLook.accessibility(offers: [.unsave], isSaved: true)
         #expect(saved.actions.map(\.name.spokenEnglish) == ["Unsave"])
@@ -93,7 +93,7 @@ struct ProductCardTests {
         let drawn = DrawnAccessibility(
             Self.card(isSaved: saved, onAdd: { added += 1 }, onExplain: { explained += 1 }).log(log.log)
         )
-        try drawn.performAction(named: "Add to cart")
+        try drawn.activate(named: "Add to cart")
         try drawn.performAction(named: "Save")
         try drawn.performAction(named: "Why am I seeing this ad?")
         #expect(added == 1)
@@ -102,7 +102,7 @@ struct ProductCardTests {
         let own = log.sink.entries.filter { $0.category == ProductCardEvents.category }.map(Written.init)
         #expect(own == [
             Written(.debug, "appeared item=<redacted>"),
-            Written(.info, "quickAdded source=accessibility"),
+            Written(.info, "quickAdded source=control"),
             Written(.info, "saveToggled isOn=true source=accessibility"),
             Written(.info, "explainTapped source=accessibility")
         ])
@@ -112,6 +112,24 @@ struct ProductCardTests {
     func soldOutOffersNoAdding() {
         let drawn = DrawnAccessibility(Self.card(Self.soldOut, isSaved: nil, onExplain: nil))
         #expect(throws: DrawnAccessibility.Missing.self) { try drawn.performAction(named: "Add to cart") }
+        #expect(throws: DrawnAccessibility.Missing.self, "no plus") { try drawn.activate(named: "Add to cart") }
+    }
+
+    /// The plus was hidden from VoiceOver, its add offered only among the card's actions, so Voice Control's "Tap Add
+    /// to cart", its numbers and Full Keyboard Access found no button by the name it shows.
+    @Test("Drawn, the plus is a button of its own, by its name, which Voice Control answers to; no second add")
+    func plusIsItsOwnButton() throws {
+        func hidden(_ view: some View) -> Int {
+            AppliedAccessibilityReading.values(in: view).count(where: \.isHidden)
+        }
+        let name = Text(ProductCardLook.addToCart)
+        let plus = IconButton(name, systemImage: ProductCardLook.addSymbol, style: .primary) {}
+        #expect(hidden(Self.card()) - hidden(Self.card(onAdd: nil)) == hidden(plus), "nothing hides the plus")
+        let drawn = DrawnAccessibility(Self.card())
+        #expect(drawn.applied.contains { $0.inputLabels.map(\.spokenEnglish) == ["Add to cart"] })
+        #expect(throws: DrawnAccessibility.Missing.self, "no second add among the card's actions") {
+            try drawn.performAction(named: "Add to cart")
+        }
     }
 
     @Test("Opening, saving, adding and asking why are written at info; it appears at debug; never its words or id")

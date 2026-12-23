@@ -13,7 +13,8 @@ import SwiftUI
 /// it. The rows sit on one card, divided by separators, and mirror in right-to-left languages. With
 /// ``rowAccessory(_:)``, each row ends in the app's accessory, such as an Edit button, outside the button that chooses
 /// it. With ``expandedContent(_:)``, a chosen row opens the app's content under itself, such as the apps to pay from
-/// or a card's security code, and closes it as another row is chosen.
+/// or a card's security code, and closes it as another row is chosen. Under `labelsHidden()`, as inside a
+/// ``LabelledInput`` or under a heading that names it, it draws no title; VoiceOver names it by its title either way.
 ///
 /// ```swift
 /// ChoiceGroup("Pay with", options: methods, selection: $methodID) { method in
@@ -56,23 +57,18 @@ public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View, Expa
     private let selection: OptionSelection<Option.ID>
     private let disabledReason: (Option) -> Text?
     private let row: (Option) -> Row
-    private let showsTitle: Bool
     /// What follows each option's row, outside its button; nil for nothing.
     private let accessory: ((Option) -> Accessory)?
     /// What opens under each chosen option's row, nil for an option with nothing to open; nil where no row opens.
     private let expansion: ((Option) -> Expansion?)?
 
     /// Creates a group choosing into `selection`.
-    ///
-    /// - Parameter showsTitle: Whether it draws its title above its rows: `false` under a heading that already names
-    ///   it, as a facet's section is. VoiceOver names the group by its title either way.
     init(
         title: Text,
         options: [Option],
         selection: OptionSelection<Option.ID>,
         row: @escaping (Option) -> Row,
-        disabledReason: @escaping (Option) -> Text?,
-        showsTitle: Bool = true
+        disabledReason: @escaping (Option) -> Text?
     ) where Accessory == EmptyView, Expansion == EmptyView {
         self.init(
             title: title,
@@ -80,7 +76,6 @@ public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View, Expa
             selection: selection,
             row: row,
             disabledReason: disabledReason,
-            showsTitle: showsTitle,
             accessory: nil,
             expansion: nil
         )
@@ -94,7 +89,6 @@ public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View, Expa
         selection: OptionSelection<Option.ID>,
         row: @escaping (Option) -> Row,
         disabledReason: @escaping (Option) -> Text?,
-        showsTitle: Bool,
         accessory: ((Option) -> Accessory)?,
         expansion: ((Option) -> Expansion?)?
     ) {
@@ -103,7 +97,6 @@ public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View, Expa
         self.selection = selection
         self.disabledReason = disabledReason
         self.row = row
-        self.showsTitle = showsTitle
         self.accessory = accessory
         self.expansion = expansion
     }
@@ -132,7 +125,6 @@ public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View, Expa
             selection: selection,
             row: row,
             disabledReason: disabledReason,
-            showsTitle: showsTitle,
             accessory: accessory,
             expansion: expansion
         )
@@ -168,13 +160,13 @@ public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View, Expa
             selection: selection,
             row: row,
             disabledReason: disabledReason,
-            showsTitle: showsTitle,
             accessory: accessory,
             expansion: content
         )
     }
 
     @Environment(\.resolvedTheme) private var theme
+    @Environment(\.labelsVisibility) private var labelsVisibility
     @EnvironmentLog private var log
     /// The chosen row whose content VoiceOver reads, once a person's choice opened it.
     @AccessibilityFocusState private var readingContent: Option.ID?
@@ -186,7 +178,7 @@ public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View, Expa
         let metrics = ChoiceGroupMetrics(theme.components.choiceGroup, in: theme)
         let chosen = selection.chosen
         VStack(alignment: .leading, spacing: metrics.spacing) {
-            if showsTitle {
+            if labelsVisibility.showsTitle {
                 title
                     .textRole(.label)
                     .fixedSize(horizontal: false, vertical: true)
@@ -206,6 +198,8 @@ public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View, Expa
             // and only as what's open changes, never the app's views that read the selection.
             .animation(theme.motion.animation(.standard), value: openRows(chosen: chosen))
             .surface(.card)
+            // The rows are the app's, and what opens under them: they keep their labels where the title is hidden.
+            .labelsVisibility(.automatic)
         }
         .viewAccessibility(ChoiceGroupLook.accessibility(title: title))
         .onChange(of: chosen) { _, chosen in

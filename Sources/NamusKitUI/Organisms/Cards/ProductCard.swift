@@ -4,17 +4,17 @@ import SwiftUI
 /// A product on a card, in a grid, a list or a row that scrolls sideways: its photo, its name, what it costs, how it
 /// was rated, the colours it comes in, whether it can be bought, and ways to save it and put it in the cart.
 ///
-/// The card draws the app's ``ProductSummary`` as it is: the price, the original price and the discount between them as
-/// a ``PriceLabel`` shows them, the rating as a ``RatingIndicator``, the stock in words unless it's in stock, the
-/// delivery as a ``DeliveryPromiseLine`` in its compact form and the notes after the price, and a product someone paid
-/// to show always under a ``SponsoredMark``. It works out nothing else, so it never shows a saving, a count, a day or
-/// a highlight the app didn't give. The whole card is one button that opens the product. Given `isSaved`, a heart at
-/// its top trailing corner saves it, filled while it's saved; given `onAdd`, a plus button at its bottom trailing
-/// corner puts it in the cart, while it can be bought and isn't there already, with the theme's success haptic, and
-/// "In cart" shows while it is. Both sit beside the card's button, never in it, in room the card keeps for them as
-/// they grow with the text. The card's menu offers the same, and why a sponsored product shows where the app explains
-/// it, then the app's own `menuItems`, such as "Find similar" or "Hide". A photo that fails to load shows the failed
-/// placeholder, and the card's button keeps every tap.
+/// The card draws the app's ``ProductSummary`` as it is: the price, one price with the original price and the discount
+/// between them, a range or a price per period, as a ``PriceLabel`` shows it, the rating as a ``RatingIndicator``, the
+/// stock in words unless it's in stock, the delivery as a ``DeliveryPromiseLine`` in its compact form and the notes
+/// after the price, and a product someone paid to show always under a ``SponsoredMark``. It works out nothing else, so
+/// it never shows a saving, a count, a day or a highlight the app didn't give. The whole card is one button that opens
+/// the product. Given `isSaved`, a heart at its top trailing corner saves it, filled while it's saved; given `onAdd`, a
+/// plus button at its bottom trailing corner puts it in the cart, while it can be bought and isn't there already, with
+/// the theme's success haptic, and "In cart" shows while it is. Both sit beside the card's button, never in it, in room
+/// the card keeps for them as they grow with the text. The card's menu offers the same, and why a sponsored product
+/// shows where the app explains it, then the app's own `menuItems`, such as "Find similar" or "Hide". A photo that
+/// fails to load shows the failed placeholder, and the card's button keeps every tap.
 ///
 /// Given an `accessory`, one control of the app's, such as a toggle that adds the product to a comparison, the card
 /// draws it under its words, inside its surface and beside its button, never in it, with the plus button at the end of
@@ -51,14 +51,14 @@ import SwiftUI
 /// How it lays out comes from `productCardStyle(_:)`: a tile with its photo across the top in a grid, with one note, a
 /// row with a square photo at the leading edge in a list, with up to three, or a small tile with only the name and the
 /// price in a row. VoiceOver reads the card as one button, its words in the order shown, then "Saved" while it is and
-/// "In cart" and how many while the cart holds some, with its actions by name: "Save" or "Unsave", "Add to cart", or
-/// the stepper's "Increase quantity", "Decrease quantity" and "Remove", each announcing what the cart holds after it,
-/// "In cart, 3" or "Removed from cart", "Why am I seeing this ad?", "Try Again" once its photo failed to load, as
-/// every control a photo is drawn in offers, then the app's items by their titles. The app's accessory is an element
-/// of its own, read after the card. The words wrap at every text size, a list card stacks its photo over its words at
-/// accessibility sizes, and every part starts at the leading edge, so it mirrors in right-to-left languages. It looks
-/// the way ``ProductCardTokens`` and the theme say: its spacing and padding, its photo's shape, how many colours show
-/// and the heart's tone.
+/// "In cart" and how many while the cart holds some, with its actions by name: "Save" or "Unsave", or the stepper's
+/// "Increase quantity", "Decrease quantity" and "Remove", each announcing what the cart holds after it, "In cart, 3" or
+/// "Removed from cart", "Why am I seeing this ad?", "Try Again" once its photo failed to load, as every control a photo
+/// is drawn in offers, then the app's items by their titles. The plus, named "Add to cart", and the app's accessory
+/// are elements of their own, read after the card; the plus reads "In progress" while the cart updates. The
+/// words wrap at every text size, a list card stacks its photo over its words at accessibility sizes, and every part
+/// starts at the leading edge, so it mirrors in right-to-left languages. It looks the way ``ProductCardTokens`` and the
+/// theme say: its spacing and padding, its photo's shape, how many colours show and the heart's tone.
 ///
 /// It writes to the log under "ui.product-card": at debug, that it appeared, with the product's identifier redacted;
 /// at info, a person opening it, with its identifier redacted, saving or unsaving it, adding it, changing how many the
@@ -381,7 +381,7 @@ public struct ProductCard<Accessory: View>: View {
         id: "sku-1",
         title: Text(verbatim: "Cotton shirt"),
         subtitle: Text(verbatim: "Indigo"),
-        price: Price(amount: 499, currencyCode: "INR"),
+        price: Pricing(amount: 499, currencyCode: "INR"),
         originalPrice: Price(amount: 999, currencyCode: "INR"),
         rating: RatingSummary(average: 4.3, count: 1_204),
         highlights: [Highlight(Text(verbatim: "Bestseller"))],

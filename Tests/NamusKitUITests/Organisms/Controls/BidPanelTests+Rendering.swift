@@ -2,7 +2,8 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// The bid panel drawn whole: in every theme and direction, at the largest text size, and in each script.
+/// The bid panel drawn whole: in every theme and direction, at the largest text size, and in each script; and how its
+/// highest bid changes.
 extension BidPanelTests {
     @Test(
         "It draws whole in every theme, in either direction, open and ended",
@@ -62,5 +63,16 @@ extension BidPanelTests {
             textSize: textSize,
             width: ComponentScripts.narrowWidth
         )
+    }
+
+    /// The highest bid jumped from one amount to the next as another person bid, unless the app animated its whole
+    /// state. The Mac draws no animation off screen, so the choice is read where the panel's source makes it.
+    @Test("The highest bid rolls to the next as the app's state changes, timed by the theme's motion")
+    func highestBidRolls() throws {
+        let path = "Organisms/Controls/BidPanel.swift"
+        let file = try #require(try KitSources.files(withExtension: "swift").first { $0.path == path })
+        let code = KitSources.code(of: file.text)
+        #expect(code.contains(/PriceText\(current, emphasis: \.prominent\)\s*\.motion\(\.standard, value: current\)/))
+        #expect(try ContentTransitionSources.changesNumbersThroughTheOwner("Molecules/Text/PriceText.swift"))
     }
 }

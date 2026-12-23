@@ -345,7 +345,7 @@ extension AccessibilityCoverageTests {
         case .priceLabelUnavailable:
             .element(PriceLabel.accessibility(isAvailable: false))
         case .priceLabelRange:
-            .element(PriceFormat.rangeAccessibility(from: DisplaySampleView.price, to: DisplaySampleView.highest))
+            .element(PriceFormat.pricingAccessibility(DisplaySampleView.range))
         case .priceLabelDeal:
             .element(PriceLabel.accessibility(isAvailable: true))
         case .ratingIndicator, .ratingIndicatorCompact:
@@ -367,7 +367,7 @@ extension AccessibilityCoverageTests {
             .element(ActionBarLook.summaryAccessibility)
         case .actionBarLoading:
             .control(
-                name: ActionBarLook.buttonAccessibility(isLoading: true),
+                name: ButtonLoadingLook.accessibility(isLoading: true),
                 target: ButtonChromeLook.labelAccessibility
             )
         case .actionBarDisabledReason:

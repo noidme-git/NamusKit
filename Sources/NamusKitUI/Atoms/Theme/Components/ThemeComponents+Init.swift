@@ -138,6 +138,7 @@ extension Theme.Components {
     ///   - stepMarker: How wide step markers are.
     ///   - filledTrack: How thick the filled track is.
     ///   - bundlePicker: How a bundle picker sizes its strip of photos and spaces them.
+    ///   - offerCard: How an offer's card spaces its parts.
     public init( // swiftlint:disable:this function_body_length - one parameter a component, so it grows with the kit
         chip: ChipTokens = ChipTokens(),
         iconButton: IconButtonTokens = IconButtonTokens(),
@@ -272,7 +273,8 @@ extension Theme.Components {
         watermark: WatermarkTokens = WatermarkTokens(),
         stepMarker: StepMarkerTokens = StepMarkerTokens(),
         filledTrack: FilledTrackTokens = FilledTrackTokens(),
-        bundlePicker: BundlePickerTokens = BundlePickerTokens()
+        bundlePicker: BundlePickerTokens = BundlePickerTokens(),
+        offerCard: OfferCardTokens = OfferCardTokens()
     ) {
         self.chip = chip
         self.iconButton = iconButton
@@ -408,5 +410,6 @@ extension Theme.Components {
         self.stepMarker = stepMarker
         self.filledTrack = filledTrack
         self.bundlePicker = bundlePicker
+        self.offerCard = offerCard
     }
 }

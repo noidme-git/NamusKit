@@ -82,7 +82,7 @@ private final class DrawnRequestBar<Bar: View> {
 
     /// Whether the bar's button waits, reading "In progress", while the app works on its action.
     var waits: Bool {
-        found.performers.contains { $0.accessibility == ActionBarLook.buttonAccessibility(isLoading: true) }
+        found.performers.contains { $0.accessibility == ButtonLoadingLook.accessibility(isLoading: true) }
     }
 
     /// Activates the first button that runs an action of its own, as a double tap with VoiceOver does.

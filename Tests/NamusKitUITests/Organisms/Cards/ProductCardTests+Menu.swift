@@ -23,7 +23,7 @@ extension ProductCardTests {
         let items = Self.menuItems(MenuRuns())
         let plain = ProductCardLook.accessibility(offers: [.save, .add, .explain], isSaved: false, menuItems: items)
         #expect(AccessibilityWords(plain).actionNames == [
-            "Save", "Add to cart", "Why am I seeing this ad?", "Find similar", "Hide"
+            "Save", "Why am I seeing this ad?", "Find similar", "Hide"
         ])
         #expect(plain.actions.last?.action == ViewAccessibility.ActionValue(ProductCardLook.Choice.menuItem("hide")))
         let failed = ProductCardLook.accessibility(
@@ -128,7 +128,7 @@ extension ProductCardTests {
         let product = ProductSummary(
             id: "p",
             title: Text(verbatim: "Shirt"),
-            price: Price(amount: 499, currencyCode: "INR"),
+            price: Pricing(amount: 499, currencyCode: "INR"),
             isSponsored: false
         )
         for (quantity, control) in [(0, accent.fill), (2, accent.text)] {
@@ -159,7 +159,7 @@ extension ProductCardTests {
         let product = ProductSummary(
             id: "s",
             title: Text(verbatim: sample.title),
-            price: Price(amount: 499, currencyCode: "INR"),
+            price: Pricing(amount: 499, currencyCode: "INR"),
             isSponsored: false
         )
         let card = ProductCard(
