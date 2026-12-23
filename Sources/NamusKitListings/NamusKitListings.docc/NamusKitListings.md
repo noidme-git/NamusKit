@@ -9,9 +9,9 @@ listings and searches, with no views and no words of its own, over any backend.
 The values here are a marketplace's, whatever backend holds it: a ``Listing`` with what its owner wrote, its
 ``ListingContent``; the ``ListingCategory`` it's in, whose ``ListingSchema`` says what its listings hold; a
 ``ListingOffer`` and its rounds; the ``Allowance``s and ``ListingPackage``s that meter what a person may post; and the
-``SavedListing``s and ``SavedSearch``es a person keeps. The backend is the authority on each of them: the kit's rules let an app show what's
-allowed, and what's wrong, before the person tries. A listing a paid placement lifts is an ad, and
-``Listing/isSponsored(at:)`` is the one rule that says so, with no switch to show it without the sponsored mark.
+``SavedListing``s and ``SavedSearch``es a person keeps. The backend is the authority on each of them: the kit's rules
+let an app show what's allowed, and what's wrong, before the person tries. A listing a paid placement lifts is an ad,
+and ``Listing/isSponsored(at:)`` is the one rule that says so, with no switch to show it without the sponsored mark.
 
 Every word a person sees comes from the backend, such as category, attribute and option titles and the moderators'
 reasons, or from the app, such as field names, state names and what each problem means. So the kit ships no strings.
@@ -33,6 +33,20 @@ for every adapter:
 
 The kit's ``InMemoryListingService`` is an adapter for tests and previews.
 
+### The centre
+
+An app holds the person's side of the marketplace in one ``ListingCenter``, made when they sign in. It keeps a
+``ListingsSnapshot`` across launches: the catalogue, their own listings and those they looked at, drafts, offers, saved
+searches and listings, and allowances, as the backend confirmed them, with the moves time makes applied on the clock
+it's given. Every change is checked first, then queued in an outbox and sent once, in order, under its key, and tried
+again while the backend can't be reached; ``ListingsSnapshot/writes`` say what's on its way. A draft's photos upload as
+they're added, and a submit waits for those still uploading. A draft's form asks the centre for each attribute's
+options, and which allowance a listing would use; a package bought is redeemed through it. Saving a listing shows at
+once. A backend that keeps no saved listings or searches leaves them to the device. From the app's background refresh,
+``ListingCenter/checkSavedSearches()`` finds the new listings that match each saved search whose alerts are due, as
+``SavedSearchSchedule`` says, for the app to tell the person of in its own words. Its data wipe step erases everything
+it keeps, and <doc:DataFormats> gives the files.
+
 ### An adapter over Nostr
 
 An adapter that keeps listings on Nostr relays follows these rules:
@@ -52,6 +66,12 @@ An adapter that keeps listings on Nostr relays follows these rules:
   adapter with none to report leaves ``ListingService/allowances()`` unsupported.
 
 ## Topics
+
+### Essentials
+
+- ``ListingCenter``
+- ``ListingsSnapshot``
+- <doc:DataFormats>
 
 ### Listings
 
@@ -90,6 +110,8 @@ An adapter that keeps listings on Nostr relays follows these rules:
 - ``ListingQuery``
 - ``ListingResults``
 - ``SavedSearch``
+- ``SavedSearchSchedule``
+- ``SavedSearchAlert``
 
 ### Moderation and reports
 

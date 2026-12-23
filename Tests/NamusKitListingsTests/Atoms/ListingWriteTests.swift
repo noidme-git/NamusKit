@@ -14,6 +14,7 @@ struct ListingWriteTests {
         )
         let content = Samples.bicycle().content
         let closing = Listing.Closing(outcome: .completed, counterparty: Samples.buyer, closedDate: Samples.now)
+        let photo = Listing.Photo(id: .sample("photo-1"), url: URL(string: "https://photos.example/1.jpg"))
         return [
             (.create(draft, in: Samples.bicycles, content), .draft(draft)),
             (.update(listing, in: Samples.bicycles, content, baseRevision: "7", draft: draft), .listing(listing)),
@@ -26,14 +27,18 @@ struct ListingWriteTests {
             (.saveSearch(search), .savedSearch(search.id)),
             (.deleteSearch(search.id), .savedSearch(search.id)),
             (.viewSearch(search.id, at: Samples.now), .savedSearch(search.id)),
+            (.setSaved(true, for: listing), .listing(listing)),
+            (.setSaved(false, for: listing), .listing(listing)),
             (
                 .report(ListingReport(listingID: listing, reasonID: "scam", details: "Asked for a deposit")),
                 .report(listing)
-            )
+            ),
+            (.uploadPhoto(photo.id), .photo(photo.id)),
+            (.deletePhoto(photo), .photo(photo.id))
         ]
     }()
 
-    @Test("A change is about the draft, listing, offer, saved search or reported listing its request names")
+    @Test("A change is about the draft, listing, offer, saved search, reported listing or photo its request names")
     func target() {
         for (request, target) in Self.requests {
             let write = ListingWrite(request: request, creationDate: Samples.now)
