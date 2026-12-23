@@ -374,6 +374,15 @@ class RelayJobTests(WorkflowTestCase):
             self.assertNotRegex(line, r"(?i)\bdocker\b")
             self.assertNotRegex(line, r"\bsecrets\b|\bgithub\.token\b|\bGITHUB_TOKEN\b")
 
+    def test_it_runs_the_names_test_without_its_list_so_only_its_built_in_checks_apply(self):
+        # The list of app and host names stays outside the tree. Without it the names test says so, and still fails on
+        # a private key, a secret key, a path into a home folder or an address outside the documentation ranges.
+        self.relay()
+        self.assertIn('"RELAY_NAMES_FILE"', (ROOT / "relay" / "layout" / "names_test.go").read_text(encoding="utf-8"))
+        self.assertIn("go test -race ./relay/...", self.workflow.commands("relay"))
+        for line in meaningful(self.workflow.text.splitlines()):
+            self.assertNotIn("RELAY_NAMES_FILE", line)
+
 
 class RelayJobCopyTests(unittest.TestCase):
     """The relay job's checks can fail: each fails on a copy of the workflow without the job, so none passes only
@@ -415,6 +424,18 @@ class RelayJobCopyTests(unittest.TestCase):
         for change, copy in broken.items():
             with self.subTest(change), self.assertRaises(AssertionError):
                 self.check("test_it_never_sets_the_harness_tag_starts_docker_or_reads_a_secret", copy)
+
+    def test_a_names_list_given_to_the_relay_job_fails_it(self):
+        broken = {
+            "in a step's environment": with_step(
+                self.text, "relay", "- env:\n    RELAY_NAMES_FILE: names.txt\n  run: go test ./relay/layout/..."),
+            "through GITHUB_ENV": with_step(
+                self.text, "relay", '- run: echo "RELAY_NAMES_FILE=names.txt" >> "$GITHUB_ENV"'),
+            "in the workflow's environment": "env:\n  RELAY_NAMES_FILE: names.txt\n" + self.text,
+        }
+        for change, copy in broken.items():
+            with self.subTest(change), self.assertRaises(AssertionError):
+                self.check("test_it_runs_the_names_test_without_its_list_so_only_its_built_in_checks_apply", copy)
 
 
 class MacJobTests(WorkflowTestCase):
