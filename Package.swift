@@ -46,6 +46,7 @@ let package = Package(
         .library(name: "NamusKitMediaUI", targets: ["NamusKitMediaUI"]),
         .library(name: "NamusKitPlaces", targets: ["NamusKitPlaces"]),
         .library(name: "NamusKitListings", targets: ["NamusKitListings"]),
+        .library(name: "NamusKitListingsNostr", targets: ["NamusKitListingsNostr"]),
         .library(name: "NamusKitSafety", targets: ["NamusKitSafety"]),
     ],
     dependencies: [
@@ -74,6 +75,7 @@ let package = Package(
         .target(name: "NamusKitPurchases", dependencies: ["NamusKitCore"]),
         .target(name: "NamusKitPlaces", dependencies: ["NamusKitCore"]),
         .target(name: "NamusKitListings", dependencies: ["NamusKitCore", "NamusKitPlaces", "NamusKitWire"]),
+        .target(name: "NamusKitListingsNostr", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitAPI", "NamusKitNostr", "NamusKitPlaces", "NamusKitListings"]),
         .target(name: "NamusKitSafety", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitPlaces", "NamusKitNotifications"]),
         .target(name: "NamusKitChatUI", dependencies: ["NamusKitCore", "NamusKitIdentity", "NamusKitSync", "NamusKitUI", "NamusKitMessaging", "NamusKitMedia"]),
         .target(name: "NamusKitChatsUI", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitUI", "NamusKitChatUI", "NamusKitMessaging", "NamusKitContacts", "NamusKitGroups", "NamusKitSearch"], resources: [.process("Resources")]),
@@ -120,6 +122,7 @@ let package = Package(
         .testTarget(name: "NamusKitMediaUITests", dependencies: ["NamusKitMediaUI", "NamusKitCore", "NamusKitUI", "NamusKitMedia", "NamusKitRealtime", "NamusKitTesting"]),
         .testTarget(name: "NamusKitPlacesTests", dependencies: ["NamusKitPlaces", "NamusKitCore", "NamusKitTesting"]),
         .testTarget(name: "NamusKitListingsTests", dependencies: ["NamusKitListings", "NamusKitCore", "NamusKitCoreTesting", "NamusKitPlaces"]),
+        .testTarget(name: "NamusKitListingsNostrTests", dependencies: ["NamusKitListingsNostr", "NamusKitListings", "NamusKitNostr", "NamusKitPlaces", "NamusKitCore", "NamusKitTesting"]),
         .testTarget(name: "NamusKitSafetyTests", dependencies: ["NamusKitSafety", "NamusKitPlaces", "NamusKitNotifications", "NamusKitCore", "NamusKitTesting"]),
         .testTarget(name: "NamusKitTorTests", dependencies: ["NamusKitTor", "NamusKitCore", "NamusKitAPI", "NamusKitTesting"]),
         .testTarget(name: "NamusKitRTCTests", dependencies: ["NamusKitRTC", "NamusKitCore", "NamusKitTesting"]),

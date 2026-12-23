@@ -191,6 +191,13 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   searches to hear of new matches; and a listing's reference that a conversation carries as a typed part. It reaches
   the marketplace only through `ListingService`, a seam neutral of any backend, and ships an in-memory adapter for
   tests and previews. Identifiers are checked where they come in, and people are Core's `PersonID`s.
+- **NamusKitListingsNostr** (Domain): the Listings kit's service seam over Nostr relays, with photos on Blossom
+  hosts: a listing is an addressable event its owner signs (NIP-99's classified listing by default, the kind the
+  app's choice), checked before it's signed, carrying its price and period, its status, a NIP-40 expiry, its
+  category's path and geohash tags at the lengths the app chooses, coarse by default; a change is one signed event,
+  so a relay's `duplicate:` answer means it's done, the newest version wins, `rate-limited:` is a retry and
+  `restricted:` a listing held for review or refused; a deleted listing goes with a NIP-09 deletion, searches by
+  area ask for the cells that cover it, and the app's moderators' labels (NIP-32) become the listing's decisions.
 - **NamusKitUI** (Design): a SwiftUI design system: six switchable theme families (glass, solid, elevated, outlined,
   immersive, high contrast) worked out from a brand (or palettes drawn by hand) whose text reads at WCAG AA on every
   surface, in light and dark and with Increase Contrast; surfaces by role, corners, borders, elevation, density,
