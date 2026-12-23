@@ -1,11 +1,14 @@
+import NamusKitCore
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// An offer's card in a conversation: what it says over and under the amount, and the answers it offers.
+/// An offer's card in a conversation: what it says over and under the amount, the answers it offers, what VoiceOver
+/// reads of it and what it writes to the log.
 @MainActor
 struct OfferCardTests {
     private typealias Look = OfferCardLook
+    typealias Written = LogCoverageTests.Written
 
     /// A step of ₹4,500 at `state`, from the person or the other side, with the answers the app allows.
     static func offer(
@@ -121,5 +124,103 @@ struct OfferCardTests {
             return try ComponentScripts.expectInside(card, textSize: textSize, width: 260).frame.height
         }
         #expect(try height(.accessibility5) > height(.large), "the three answers, one under another")
+    }
+
+    // MARK: Read and written
+
+    /// A step of the offer, and what VoiceOver reads of its words.
+    struct Reading: Sendable, CustomTestStringConvertible {
+        let step: OfferSummary.Step
+        let state: OfferSummary.State
+        let isFromYou: Bool
+        let words: String
+
+        var testDescription: String {
+            "\(step), \(state), \(isFromYou ? "yours" : "theirs")"
+        }
+    }
+
+    @Test(
+        "VoiceOver reads the caption, the amount and where the offer stands as one element, in that order",
+        arguments: [
+            Reading(
+                step: .make,
+                state: .open,
+                isFromYou: true,
+                words: "Offer, 4,500 Indian rupees, Waiting for a reply"
+            ),
+            Reading(step: .counter, state: .open, isFromYou: false, words: "Counteroffer, 4,500 Indian rupees"),
+            Reading(step: .make, state: .accepted, isFromYou: false, words: "Offer, 4,500 Indian rupees, Accepted")
+        ]
+    )
+    func reading(_ expected: Reading) {
+        let offer = Self.offer(expected.step, state: expected.state, isFromYou: expected.isFromYou)
+        let accessibility = Look.accessibility(of: offer)
+        #expect(accessibility.element == .ignoringParts)
+        #expect(AccessibilityWords(accessibility).label == expected.words)
+    }
+
+    @Test("Where the app gives what the offer is about, VoiceOver reads it in place of the caption, as it shows")
+    func readingWithSubject() {
+        let offer = Self.offer(isFromYou: true, subject: Text(verbatim: "Steel kettle"))
+        let words = AccessibilityWords(Look.accessibility(of: offer)).label
+        #expect(words == "Steel kettle, 4,500 Indian rupees, Waiting for a reply")
+    }
+
+    /// The card's words and its answers were read as SwiftUI joined them, with nothing to say what the card is.
+    @Test("Drawn, it's a group: its words one element, then each answer its own button, which answers through the card")
+    func drawn() throws {
+        let log = ComponentLog()
+        var answered: [OfferSummary.Step] = []
+        let offer = Self.offer()
+        let drawn = DrawnAccessibility(OfferCard(offer) { answered.append($0) }.frame(width: 320).log(log.log))
+        #expect(drawn.applied.contains(Look.cardAccessibility))
+        let words = AccessibilityWords(Look.accessibility(of: offer))
+        #expect(drawn.applied.contains { $0.element == .ignoringParts && AccessibilityWords($0) == words })
+        for answer in [Look.Answer.accept, .counter, .decline] {
+            try drawn.activate { $0.activation == ViewAccessibility.ActionValue(answer) }
+        }
+        #expect(answered == [.accept, .counter, .decline])
+        #expect(log.written.filter { $0.level == .info } == [
+            Written(.info, "answered step=accept"),
+            Written(.info, "answered step=counter"),
+            Written(.info, "answered step=decline")
+        ])
+        let ended = DrawnAccessibility(
+            OfferCard(Self.offer(state: .accepted)) { answered.append($0) }.frame(width: 320)
+        )
+        #expect(throws: DrawnAccessibility.Missing.self) { try ended.activate { $0.activation != nil } }
+        #expect(answered.count == 3, "an offer that has ended takes no answers")
+    }
+
+    @Test("It writes the state it shows, as it appears and as it changes, and each answer; never the amount or subject")
+    func logged() {
+        let log = ComponentLog()
+        func card(_ state: OfferSummary.State) -> some View {
+            OfferCard(Self.offer(state: state, subject: Text(verbatim: "Steel kettle"))) { _ in }
+                .frame(width: 320)
+                .log(log.log)
+        }
+        let stage = Stage(card(.open))
+        stage.show(card(.accepted))
+        Look.respond(.withdraw, events: OfferCardEvents(log: log.log)) { _ in }
+        #expect(log.written == [
+            Written(.debug, "shown state=open isFromYou=false"),
+            Written(.debug, "shown state=accepted isFromYou=false"),
+            Written(.info, "answered step=withdraw")
+        ])
+        #expect(!log.written.contains { $0.message.contains("4500") || $0.message.contains("4,500") })
+        #expect(!log.written.contains { $0.message.contains("kettle") })
+    }
+
+    @Test("Each answer runs the app's onRespond with its step once it has written it")
+    func respond() {
+        let log = ComponentLog()
+        var steps: [OfferSummary.Step] = []
+        Look.respond(.counter, events: OfferCardEvents(log: log.log)) { step in
+            #expect(log.written == [Written(.info, "answered step=counter")], "written first")
+            steps.append(step)
+        }
+        #expect(steps == [.counter])
     }
 }

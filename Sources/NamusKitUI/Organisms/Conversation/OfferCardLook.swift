@@ -1,7 +1,8 @@
+import NamusKitCore
 import SwiftUI
 
-/// What an offer's card says over and under its amount, and the answers it offers: pure value code, which its view
-/// draws.
+/// What an offer's card says over and under its amount, the answers it offers, what VoiceOver hears of it, and what an
+/// answer does: pure value code, and the seam its answers go through.
 enum OfferCardLook {
     /// An answer the card offers, as one of its buttons.
     enum Answer: Hashable, CaseIterable {
@@ -53,6 +54,32 @@ enum OfferCardLook {
         guard offer.state == .open else { return [] }
         let turn: [Answer] = offer.isFromYou ? [.withdraw] : [.accept, .counter, .decline]
         return turn.filter { offer.responses.contains($0.step) }
+    }
+
+    /// What VoiceOver hears of the whole card: a group, whose words are one element and whose answers are buttons of
+    /// their own. The group has no label of its own, which VoiceOver would read before the words and so say them twice.
+    static let cardAccessibility = ViewAccessibility(element: .container)
+
+    /// What VoiceOver hears of the card's words: one element, read as they show, the caption, the amount with its
+    /// currency in words, then where the offer stands, a pause between each: "Offer, 4,500 Indian rupees, Waiting for a
+    /// reply"; on the other side's open offer, whose answers follow, "Counteroffer, 4,500 Indian rupees".
+    static func accessibility(of offer: OfferSummary) -> ViewAccessibility {
+        let caption = caption(of: offer)
+        let state = stateWords(of: offer).map { Text($0) }
+        let parts = [caption, PriceFormat.spokenAmount(offer.price), state].compactMap(\.self)
+        return .reading(.given(SpokenList.joined(parts) ?? caption))
+    }
+
+    /// What VoiceOver hears of an answer's button: its words, as a button, its activation answering through the seam
+    /// that writes it.
+    static func answerAccessibility(_ answer: Answer) -> ViewAccessibility {
+        ViewAccessibility(activation: ViewAccessibility.ActionValue(answer))
+    }
+
+    /// What an answer does: writes it, by its step, then runs the app's `onRespond` with that step.
+    static func respond(_ answer: Answer, events: OfferCardEvents, onRespond: (OfferSummary.Step) -> Void) {
+        events.answered(answer.step)
+        onRespond(answer.step)
     }
 
     /// The words over the amount: the app's subject line where it gives one, else what the step is.
@@ -156,4 +183,29 @@ enum OfferCardLook {
             offer. An adjective about the offer, which other languages may make agree with it.
             """
     )
+}
+
+/// What an offer's card writes to the log, under "ui.offer-card": each answer chosen, by its step, and each state the
+/// card shows, with whose step it is. Never the amount, the subject or the offer's identifier.
+struct OfferCardEvents {
+    private let log: Log
+
+    /// The category its entries carry.
+    static let category = "ui.offer-card"
+
+    /// Events written to `log`, under the card's category.
+    init(log: Log) {
+        self.log = log.component(Self.category)
+    }
+
+    /// A person chose the answer that takes `step`.
+    func answered(_ step: OfferSummary.Step) {
+        log.info("answered step=\(name: step)")
+    }
+
+    /// The card shows the offer at `state`, as it appears and as that changes, on the person's own step or the other
+    /// side's.
+    func shown(_ state: OfferSummary.State, isFromYou: Bool) {
+        log.debug("shown state=\(name: state) isFromYou=\(isFromYou)")
+    }
 }

@@ -1,3 +1,4 @@
+import NamusKitCore
 import SwiftUI
 
 /// An offer of an amount, as a conversation shows it: what the step is, the amount, where the offer stands, and the
@@ -27,7 +28,12 @@ import SwiftUI
 /// - Interactions: a tap on an answer.
 ///
 /// Its answers sit side by side under a line, and stack at the accessibility text sizes; every part wraps and grows
-/// with Dynamic Type, and mirrors in right-to-left languages. In a ``Bubble``, the answers stay buttons of their own.
+/// with Dynamic Type, and mirrors in right-to-left languages. VoiceOver reads the card as a group: its words as one
+/// element, as they show, "Offer, 4,500 Indian rupees, Waiting for a reply", then each answer as its own button, which
+/// in a ``Bubble`` stays a button of its own too.
+///
+/// It writes to the log under "ui.offer-card": at info each answer chosen, by its step; at debug the state it shows,
+/// with whose step it is, as it appears and as that changes. Never the amount, the subject or the offer's identifier.
 ///
 /// Don't use it to work out the offer: pass the state, the side and the answers the app's rules give.
 ///
@@ -49,39 +55,51 @@ public struct OfferCard: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
+    @EnvironmentLog private var log
 
     /// The card.
     public var body: some View {
+        let events = OfferCardEvents(log: log)
         let answers = OfferCardLook.answers(for: offer)
         VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
-            OfferCardLook.caption(of: offer)
-                .textRole(.caption)
-                .fixedSize(horizontal: false, vertical: true)
-            PriceText(offer.price, emphasis: .prominent, zero: .amount)
-            if let state = OfferCardLook.stateWords(of: offer) {
-                Text(state)
-                    .textRole(.secondary)
+            VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
+                OfferCardLook.caption(of: offer)
+                    .textRole(.caption)
                     .fixedSize(horizontal: false, vertical: true)
+                PriceText(offer.price, emphasis: .prominent, zero: .amount)
+                if let state = OfferCardLook.stateWords(of: offer) {
+                    Text(state)
+                        .textRole(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
+            .viewAccessibility(OfferCardLook.accessibility(of: offer))
             if !answers.isEmpty {
                 let layout = theme.sideBySideLayout(spacing: theme.spacing.small, stackedSpacing: theme.spacing.xxSmall)
                 Separator()
                 layout {
                     ForEach(answers, id: \.self) { answer in
                         Button {
-                            onRespond(answer.step)
+                            OfferCardLook.respond(answer, events: events, onRespond: onRespond)
                         } label: {
                             Text(answer.title)
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(TextButtonStyle())
+                        .viewAccessibility(OfferCardLook.answerAccessibility(answer)) { (_: OfferCardLook.Answer) in
+                            OfferCardLook.respond(answer, events: events, onRespond: onRespond)
+                        }
                     }
                 }
                 // Room for the marks Tamil and Telugu draw under the line, at the card's last edge.
                 .textMarkRoom(.vertical)
             }
         }
+        .viewAccessibility(OfferCardLook.cardAccessibility)
         .holdsControls(!answers.isEmpty)
+        .onChange(of: offer.state, initial: true) { _, state in
+            events.shown(state, isFromYou: offer.isFromYou)
+        }
     }
 }
 
