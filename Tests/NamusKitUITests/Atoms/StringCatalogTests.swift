@@ -65,6 +65,8 @@ struct StringCatalogTests {
         "This code doesn't apply to this order", "This code has already been used", "Passcode",
         "%lld of %lld digits entered", "Delete digit", "Use Face ID", "Use Touch ID", "Use Optic ID",
         "Passcode not accepted", "Too many attempts", "Try again in", "Try again now",
+        // An allowance's renewal: the day, then the days left in its last week.
+        "Renews on %@", "Renews in %lld days",
         // Batch P2b: measures, sharing, the shutter, the theme picker and allowances.
         "Reached", "All done", "Contact, %@", "Take photo", "Record video", "Stop recording",
         "Recording video", "Video recording stopped", "Appearance", "Units", "%lld rows", "%@, highlighted",
@@ -171,6 +173,8 @@ struct StringCatalogTests {
         // A choice of plans to pay in installments.
         "%lld months", "%lld payments", "%@ a month", "%@ every %@", "%@ a year", "No interest", "Interest",
         "Not available for this purchase",
+        // A price per period, as it shows, and the readings of a price per hour, day or week.
+        "%@/hour", "%@/day", "%@/week", "%@/month", "%@/year", "%@ an hour", "%@ a day", "%@ a week",
         // A row of photos and videos under a heading.
         "See all",
         // A checkbox over several values while some of them are on and some off.
