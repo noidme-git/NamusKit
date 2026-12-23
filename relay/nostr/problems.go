@@ -3,8 +3,8 @@ package nostr
 import "github.com/noidme-git/NamusKit/relay/strict"
 
 // The problems this package finds, beside strict's own. Each is a strict.Problem: ParseEvent and ParseFilter give
-// them in a strict.Errors, at the path of the value that breaks the rule, and Verify and ParseAddress return them as
-// they are, so errors.Is finds them.
+// them in a strict.Errors, at the path of the value that breaks the rule, and the other functions return them as they
+// are, so errors.Is finds them.
 const (
 	// NoValue is a key an event must give that it leaves out, or gives as null.
 	NoValue strict.Problem = "no value"
@@ -25,4 +25,6 @@ const (
 	// NotAddressable is an address no event has: one of a regular or ephemeral kind, or of a replaceable kind with a
 	// d, which a replaceable kind's address leaves empty.
 	NotAddressable strict.Problem = "no event has that address"
+	// BadExpiration is an event that gives more than one expiration date (NIP-40), or one that isn't a date.
+	BadExpiration strict.Problem = "not one expiration date"
 )

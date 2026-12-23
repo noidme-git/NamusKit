@@ -24,14 +24,14 @@ type Address struct {
 // ephemeral kind, or of a replaceable kind with a d.
 func ParseAddress(text string) (Address, error) {
 	kindText, rest, found := strings.Cut(text, ":")
-	if !found || !isKindNumber(kindText) {
+	number, isKind := parseDecimal(kindText, int64(largestKind))
+	if !found || !isKind {
 		return Address{}, NotAnAddress
 	}
 	pubKey, identifier, found := strings.Cut(rest, ":")
 	if !found || !isLowercaseHex(pubKey, 64) {
 		return Address{}, NotAnAddress
 	}
-	number, _ := strconv.Atoi(kindText)
 	address := Address{Kind: Kind(number), PubKey: pubKey, Identifier: identifier}
 	switch address.Kind.Class() {
 	case Addressable:
@@ -50,38 +50,19 @@ func (a Address) String() string {
 }
 
 // Address is the event's address, when its kind is replaceable or addressable: its kind, its author and, for an
-// addressable kind, the value of its first d tag, or nothing when it has none. It returns false for a regular or
-// ephemeral kind, whose events have no address.
+// addressable kind, its first d tag's value, as TagValues reads tags, or nothing when it has none. It returns false
+// for a regular or ephemeral kind, whose events have no address.
 func (e Event) Address() (Address, bool) {
 	address := Address{Kind: e.Kind, PubKey: e.PubKey}
 	switch e.Kind.Class() {
 	case Replaceable:
 		return address, true
 	case Addressable:
-		for _, tag := range e.Tags {
-			if len(tag) > 0 && tag[0] == "d" {
-				if len(tag) > 1 {
-					address.Identifier = tag[1]
-				}
-				break
-			}
+		for tag := range e.tagsNamed("d") {
+			address.Identifier = tag[1]
+			break
 		}
 		return address, true
 	}
 	return Address{}, false
-}
-
-// isKindNumber reports whether text writes a kind as an address does: decimal digits, with no sign and no leading
-// zero, from 0 to 65,535.
-func isKindNumber(text string) bool {
-	if text == "" || len(text) > 5 || len(text) > 1 && text[0] == '0' {
-		return false
-	}
-	for _, c := range []byte(text) {
-		if c < '0' || c > '9' {
-			return false
-		}
-	}
-	number, _ := strconv.Atoi(text)
-	return Kind(number).isValid()
 }

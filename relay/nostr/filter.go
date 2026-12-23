@@ -109,8 +109,8 @@ func ParseFilter(raw []byte) (Filter, error) {
 
 // Matches reports whether event meets every condition the filter gives (NIP-01): its ID, author and kind are among
 // the filter's, its date is from Since to Until, and for each tag condition, one of its tags of that name has one of
-// the values as its first value. Neither Limit nor Search is a condition: a caller that serves search checks it too.
-// Matches reads the event as it is, and doesn't verify it.
+// the values as its first value, as TagValues reads tags. Neither Limit nor Search is a condition: a caller that
+// serves search checks it too. Matches reads the event as it is, and doesn't verify it.
 func (f Filter) Matches(event Event) bool {
 	if f.IDs != nil && !slices.Contains(f.IDs, event.ID) ||
 		f.Authors != nil && !slices.Contains(f.Authors, event.PubKey) ||
@@ -120,13 +120,22 @@ func (f Filter) Matches(event Event) bool {
 		return false
 	}
 	for name, values := range f.Tags {
-		if !slices.ContainsFunc(event.Tags, func(tag []string) bool {
-			return len(tag) > 1 && tag[0] == name && slices.Contains(values, tag[1])
-		}) {
+		if !hasTagValue(event, name, values) {
 			return false
 		}
 	}
 	return true
+}
+
+// hasTagValue reports whether one of the event's tags named name has one of values as its value, as TagValues reads
+// tags.
+func hasTagValue(event Event, name string, values []string) bool {
+	for tag := range event.tagsNamed(name) {
+		if slices.Contains(values, tag[1]) {
+			return true
+		}
+	}
+	return false
 }
 
 // filterShape is the type strict reads a filter into: a field for each key NIP-01 and NIP-50 name and for each tag

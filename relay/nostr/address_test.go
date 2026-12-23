@@ -122,6 +122,8 @@ func TestEventAddress(t *testing.T) {
 			nostr.Address{Kind: 30402, PubKey: samplePubKey}, true},
 		{"an addressable event whose d has no value", event(30402, []string{"d"}),
 			nostr.Address{Kind: 30402, PubKey: samplePubKey}, true},
+		{"a d with no value, then one with, as TagValues reads them", event(30402, []string{"d"}, []string{"d", "x"}),
+			nostr.Address{Kind: 30402, PubKey: samplePubKey, Identifier: "x"}, true},
 		{"a replaceable event, whose d means nothing", event(0, []string{"d", "x"}),
 			nostr.Address{Kind: 0, PubKey: samplePubKey}, true},
 		{"a regular event", event(1, []string{"d", "x"}), nostr.Address{}, false},

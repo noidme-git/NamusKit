@@ -113,9 +113,29 @@ func isLowercaseHex(text string, length int) bool {
 		return false
 	}
 	for _, c := range []byte(text) {
-		if !('0' <= c && c <= '9' || 'a' <= c && c <= 'f') {
+		if _, isDigit := hexValue(c); !isDigit {
 			return false
 		}
 	}
 	return true
+}
+
+// parseDecimal reads text as a whole number from 0 to most, written in decimal with no sign and no leading zero, as
+// Nostr writes numbers in tags; false for any other text.
+func parseDecimal(text string, most int64) (int64, bool) {
+	if text == "" || len(text) > 1 && text[0] == '0' {
+		return 0, false
+	}
+	var number int64
+	for _, c := range []byte(text) {
+		if c < '0' || c > '9' {
+			return 0, false
+		}
+		digit := int64(c - '0')
+		if digit > most || number > (most-digit)/10 {
+			return 0, false
+		}
+		number = number*10 + digit
+	}
+	return number, true
 }
