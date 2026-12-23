@@ -4,7 +4,7 @@ import Testing
 @testable import NamusKitNotifications
 
 /// The push relay's format, checked against a test server written from it: what the kit seals opens there, byte for
-/// byte where the format fixes the bytes.
+/// byte where the format fixes the bytes, and the answers the server seals open only as the answer to their request.
 @Suite("Push envelope")
 struct PushEnvelopeTests {
     let server = TestPushServer(keyIDs: [7])
@@ -83,5 +83,72 @@ struct PushEnvelopeTests {
         let second = try sealed().body
 
         #expect(first[2..<34] != second[2..<34])
+    }
+
+    // MARK: Answers
+
+    let answer = Data(#"{"result":"taken","ts":1767225600}"#.utf8)
+
+    @Test func anAnswerTheTestServerSealsOpens() throws {
+        let request = try sealed()
+        let opened = try server.open(request.body)
+        let sealedAnswer = TestPushServer.sealAnswer(answer, requestID: requestID, answerKey: opened.answerKey)
+
+        #expect(sealedAnswer.count == 256)
+        #expect(request.openAnswer(sealedAnswer) == answer)
+    }
+
+    @Test func anAnswerToAnotherRequestIDDoesntOpen() throws {
+        let request = try sealed()
+        let opened = try server.open(request.body)
+        var otherID = requestID
+        otherID[otherID.startIndex] ^= 0x01
+
+        let sealedAnswer = TestPushServer.sealAnswer(answer, requestID: otherID, answerKey: opened.answerKey)
+
+        #expect(request.openAnswer(sealedAnswer) == nil)
+    }
+
+    @Test("An answer with a changed byte doesn't open", arguments: [0, 11, 12, 100, 239, 240, 255])
+    func anAnswerWithAChangedByteDoesntOpen(index: Int) throws {
+        let request = try sealed()
+        let opened = try server.open(request.body)
+        var sealedAnswer = TestPushServer.sealAnswer(answer, requestID: requestID, answerKey: opened.answerKey)
+        sealedAnswer[sealedAnswer.startIndex + index] ^= 0x01
+
+        #expect(request.openAnswer(sealedAnswer) == nil)
+    }
+
+    @Test("An answer of another size doesn't open", arguments: [0, 255, 257])
+    func anAnswerOfAnotherSizeDoesntOpen(byteCount: Int) throws {
+        let request = try sealed()
+        let opened = try server.open(request.body)
+        let plaintext = Data([0, 2]) + Data("{}".utf8) + Data(count: max(byteCount - 32, 0))
+        let sealedAnswer = TestPushServer
+            .sealAnswer(plaintext: plaintext, requestID: requestID, answerKey: opened.answerKey)
+            .prefix(byteCount)
+
+        #expect(request.openAnswer(Data(sealedAnswer)) == nil)
+    }
+
+    @Test func anAnswerWhosePaddingIsntZerosDoesntOpen() throws {
+        let request = try sealed()
+        let opened = try server.open(request.body)
+        let plaintext = Data([0, 2]) + Data("{}".utf8) + Data(count: 223) + Data([1])
+        let sealedAnswer = TestPushServer
+            .sealAnswer(plaintext: plaintext, requestID: requestID, answerKey: opened.answerKey)
+
+        #expect(sealedAnswer.count == 256)
+        #expect(request.openAnswer(sealedAnswer) == nil)
+    }
+
+    @Test func anAnswerWhoseLengthOverrunsItDoesntOpen() throws {
+        let request = try sealed()
+        let opened = try server.open(request.body)
+        let plaintext = Data([0, 227]) + Data(count: 226)
+        let sealedAnswer = TestPushServer
+            .sealAnswer(plaintext: plaintext, requestID: requestID, answerKey: opened.answerKey)
+
+        #expect(request.openAnswer(sealedAnswer) == nil)
     }
 }

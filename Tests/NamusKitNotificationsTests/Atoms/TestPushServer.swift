@@ -4,10 +4,12 @@ import NamusKitIdentity
 import NamusKitNotifications
 
 /// A push relay's side of the envelope, written from the format, not from the kit's code: it opens the requests the
-/// kit seals, as a relay does.
+/// kit seals and seals answers back, as a relay does.
 ///
 ///     request: version 1 | key ID | encapsulated key (32) | HPKE ciphertext and tag; 6,144 bytes; aad: bytes 0-1
 ///     inside:  length (2, big-endian) | JSON | zeros; 6,094 bytes
+///     answer:  nonce (12) | AES-256-GCM ciphertext and tag; 256 bytes; key: Export(answer label, 32); aad: request ID
+///     inside:  length (2, big-endian) | JSON | zeros; 228 bytes
 struct TestPushServer: Sendable {
     /// Why a body didn't open.
     enum Refusal: Error, Equatable {
@@ -22,6 +24,8 @@ struct TestPushServer: Sendable {
         let plaintext: Data
         /// The JSON inside.
         let json: Data
+        /// The key its answer is sealed with.
+        let answerKey: SymmetricKey
     }
 
     let keys: [UInt8: PrivateAgreementKey]
@@ -57,6 +61,7 @@ struct TestPushServer: Sendable {
         guard bytes[0] == 1 || acceptingAnyVersion else { throw .version }
         guard let key = keys[bytes[1]] else { throw .unknownKey }
         let plaintext: Data
+        let answerKey: SymmetricKey
         do {
             var recipient = try HPKE.Recipient(
                 privateKey: Curve25519.KeyAgreement.PrivateKey(rawRepresentation: key.rawRepresentation),
@@ -65,11 +70,25 @@ struct TestPushServer: Sendable {
                 encapsulatedKey: Data(bytes[2..<34])
             )
             plaintext = try recipient.open(Data(bytes[34...]), authenticating: Data(bytes[0..<2]))
+            answerKey = try recipient.exportSecret(context: labels.answer, outputByteCount: 32)
         } catch {
             throw .authentication
         }
         guard let json = Self.unpad(plaintext) else { throw .padding }
-        return Opened(keyID: bytes[1], plaintext: plaintext, json: json)
+        return Opened(keyID: bytes[1], plaintext: plaintext, json: json, answerKey: answerKey)
+    }
+
+    /// Seals `json` as the answer to the request with `requestID`.
+    static func sealAnswer(_ json: Data, requestID: Data, answerKey: SymmetricKey) -> Data {
+        let length = Data([UInt8(json.count >> 8), UInt8(json.count & 0xFF)])
+        let plaintext = length + json + Data(count: 226 - json.count)
+        return sealAnswer(plaintext: plaintext, requestID: requestID, answerKey: answerKey)
+    }
+
+    /// Seals `plaintext` as it is, padded or not, as the answer to the request with `requestID`.
+    static func sealAnswer(plaintext: Data, requestID: Data, answerKey: SymmetricKey) -> Data {
+        // swiftlint:disable:next force_try
+        try! AES.GCM.seal(plaintext, using: answerKey, authenticating: requestID).combined!
     }
 
     /// The JSON in a padded plaintext, or nil when its length overruns it or anything but zeros follows it.
