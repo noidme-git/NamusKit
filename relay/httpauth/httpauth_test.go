@@ -14,6 +14,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/httpauth"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
+	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
 // The request the credentials below are for, checked at one time with a window that differs on either side.
@@ -189,5 +190,21 @@ func TestVerifyRefuses(t *testing.T) {
 				t.Errorf("Verify returned an event with its refusal")
 			}
 		})
+	}
+}
+
+// A credential nested deeper than strict reads is refused where the nesting passes strict's deepest, before anything
+// past it is read: a header can't make the check's stack or memory grow with its length.
+func TestVerifyStopsAtDeepNesting(t *testing.T) {
+	nested := "Nostr " + base64.StdEncoding.EncodeToString([]byte(strings.Repeat("[", 100_000)))
+	_, err := httpauth.Verify(nested, httpauth.Request{Method: "GET", URL: sampleURL}, window, now)
+	var refusals strict.Errors
+	if !errors.Is(err, httpauth.NotAnEvent) || !errors.As(err, &refusals) || len(refusals) == 0 {
+		t.Fatalf("Verify: got %T, want NotAnEvent with strict's refusals", err)
+	}
+	last := refusals[len(refusals)-1]
+	if want := "$" + strings.Repeat("[0]", 128); last.Problem != strict.TooDeep || last.Path != want {
+		t.Errorf("the last refusal: %s at a path of %d characters; want %s at %d", last.Problem, len(last.Path),
+			strict.TooDeep, len(want))
 	}
 }

@@ -114,6 +114,10 @@ func TestParseEventIsStrict(t *testing.T) {
 			strict.Errors{{Path: "$", Problem: strict.TrailingData}}},
 		{"not an object", `[]`,
 			strict.Errors{{Path: "$", Problem: strict.WrongType}}},
+		{"a value nested past strict's deepest", edited(`"content"`,
+			`"extra":`+strings.Repeat("[", 200)+strings.Repeat("]", 200)+`,"content"`),
+			strict.Errors{{Path: "$.extra", Problem: strict.UnknownKey},
+				{Path: "$.extra" + strings.Repeat("[0]", 127), Problem: strict.TooDeep}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

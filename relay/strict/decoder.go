@@ -15,6 +15,12 @@ import (
 // The longest key, in characters, a path gives whole; a longer one is shortened, so a refusal stays short.
 const longestKeyInPath = 64
 
+// maximumDepth is how many arrays and objects strict reads one inside another, as NamusKitWire's JSON reader does. A
+// value inside that many is read, and an array or an object there is refused with TooDeep. The walk goes one level of
+// the stack deeper for each, and json.Decoder's Token keeps one entry for each with no limit of its own, so this cap
+// is all that bounds them.
+const maximumDepth = 128
+
 // decoder walks one document's tokens against the Go type it's decoded into, and collects every refusal.
 type decoder struct {
 	tokens     *json.Decoder
@@ -93,6 +99,10 @@ func (d *decoder) value(t reflect.Type) bool {
 	}
 	switch token := token.(type) {
 	case json.Delim:
+		if len(d.path) >= maximumDepth {
+			d.refuse(TooDeep)
+			return false
+		}
 		if token == '{' {
 			return d.object(base)
 		}
