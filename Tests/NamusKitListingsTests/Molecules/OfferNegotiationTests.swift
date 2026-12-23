@@ -257,3 +257,40 @@ struct OfferNegotiationTests {
         #expect(try Self.apply(Self.make(400), by: Samples.buyer) == Self.apply(Self.make(400), by: Samples.buyer))
     }
 }
+
+// MARK: - Two clocks
+
+extension OfferNegotiationTests {
+    @Test("""
+        An answer dated before the offer's last change by more than the clock tolerance is refused, and none is \
+        offered then; one within it is taken
+        """)
+    func answerBeforeLastChange() throws {
+        let made = OfferTests.offer()
+        let lastChange = made.modificationDate
+        func accepting(
+            at date: Date,
+            under negotiation: Negotiation = .standard
+        ) throws(ListingsError) -> ListingOffer {
+            try negotiation.applying(
+                Self.respond(.accept), by: Samples.seller, listing: Samples.bicycle(), offer: made, openOffers: [],
+                at: date
+            )
+        }
+        let within = lastChange.addingTimeInterval(-299)
+        let past = lastChange.addingTimeInterval(-301)
+        #expect(try accepting(at: within).state == .accepted)
+        #expect(try accepting(at: within).modificationDate == within)
+        #expect(throws: ListingsError.notAllowed) { try accepting(at: past) }
+        #expect(Negotiation.standard.responses(to: made, by: Samples.seller, at: past).isEmpty)
+        #expect(Negotiation.standard.responses(to: made, by: Samples.buyer, at: past).isEmpty)
+
+        let strict = Negotiation(clockTolerance: .zero)
+        #expect(try accepting(at: lastChange, under: strict).state == .accepted)
+        #expect(throws: ListingsError.notAllowed) {
+            try accepting(at: lastChange.addingTimeInterval(-1), under: strict)
+        }
+        let lenient = Negotiation(clockTolerance: .seconds(3_600))
+        #expect(try accepting(at: past, under: lenient).state == .accepted)
+    }
+}

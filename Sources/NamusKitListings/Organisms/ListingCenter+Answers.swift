@@ -61,7 +61,8 @@ extension ListingCenter {
     }
 
     /// Applies the backend's answer to a change, in an order that leaves the change to be sent again after a crash
-    /// at any step: the snapshot and its file first, then the outbox's receipt, then the change's own file.
+    /// at any step: the snapshot and its file first, then the outbox's receipt, then the change's own file. A listing
+    /// posted or renewed has the allowances read again, since the use it held goes with it.
     private func apply( // swiftlint:disable:this cyclomatic_complexity - one case an answer
         _ answer: ServiceTransport.Answer,
         of id: ListingWrite.ID,
@@ -97,13 +98,16 @@ extension ListingCenter {
             break
         }
         await outbox.acknowledge(id.rawValue, from: destination, as: .delivered)
-        let kind = current.writes.first { $0.id == id }?.request.kindName ?? "change"
+        let request = current.writes.first { $0.id == id }?.request
         forget(id)
         appliedWrites.append(id)
         appliedWrites.removeFirst(max(0, appliedWrites.count - Self.rememberedWriteCount))
         publish()
         removeUnusedPhotos()
-        log.info("Applied the \(public: kind) \(redacted: id)")
+        log.info("Applied the \(public: request?.kindName ?? "change") \(redacted: id)")
+        if let request {
+            readAllowancesAgain(after: request)
+        }
         await sendWritesNoLongerWaiting()
     }
 

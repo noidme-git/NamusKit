@@ -130,6 +130,47 @@ struct ListingCenterCatalogueTests {
         #expect(outside == .available(Self.bought.id, remaining: 5))
     }
 
+    /// A bought allowance for five listings anywhere that ends after ``free``, so the backend uses the free one first.
+    static let boughtLater = Allowance(
+        id: .sample("allowance-bought-later"), purpose: .listings, granted: 5, source: .package(.sample("pack-5")),
+        endDate: Samples.day(20)
+    )
+
+    @Test("A listing posted keeps its use taken off once applied: the allowances are read again", arguments: [
+        ([ListingCenterCatalogueTests.free], AllowanceLedger.Choice.exhausted(renewalDate: nil)),
+        ([ListingCenterCatalogueTests.free, ListingCenterCatalogueTests.boughtLater],
+         .available(ListingCenterCatalogueTests.boughtLater.id, remaining: 5))
+    ])
+    func allowanceReadAgainAfterPost(allowances: [Allowance], next: AllowanceLedger.Choice) async throws {
+        let fixture = CenterFixture()
+        await fixture.service.setAllowances(allowances)
+        try await fixture.start()
+        let center = fixture.center
+        #expect(await center.allowanceChoice(for: .listings, in: Samples.bicycles, regionCode: nil)
+            == .available(Self.free.id, remaining: 1))
+        let reads = await fixture.service.requests.count { $0.kind == .allowances }
+
+        let write = try await center.submit(try await fixture.draft().id)
+        #expect(await center.outcome(of: write) == .applied)
+        #expect(await eventually {
+            await center.allowanceChoice(for: .listings, in: Samples.bicycles, regionCode: nil) == next
+        })
+        #expect(await fixture.service.requests.count { $0.kind == .allowances } == reads + 1)
+    }
+
+    @Test("A listing renewed reads the allowances again once applied, while listings are metered")
+    func allowanceReadAgainAfterRenewal() async throws {
+        let listing = Samples.bicycle(state: .expired)
+        let fixture = CenterFixture(listings: [listing])
+        await fixture.service.setAllowances([Self.free])
+        try await fixture.start()
+        let reads = await fixture.service.requests.count { $0.kind == .allowances }
+
+        let write = try await fixture.center.apply(.renew, to: listing.id)
+        #expect(await fixture.center.outcome(of: write) == .applied)
+        #expect(await eventually { await fixture.service.requests.count { $0.kind == .allowances } == reads + 1 })
+    }
+
     // MARK: Redeeming
 
     static let listingsPack = ListingPackage(

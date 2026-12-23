@@ -36,7 +36,7 @@ that's absent is left out.
 | `cache/own-listings` | the person's own listings, newest first | when refreshed, when one is read, when the backend answers a change to one, and when time moves one |
 | `cache/offers` | the person's offers, the last changed first | when refreshed, when an offer changes, and when one expires |
 | `cache/saved-searches` | the person's saved searches | when refreshed, and when the backend answers a change to one, or the device keeps the change alone |
-| `cache/allowances` | the person's allowances | when refreshed, and when one ends |
+| `cache/allowances` | the person's allowances | when refreshed, read again once the backend applies a new or renewed listing while listings are metered, when a package is redeemed, and when one ends |
 | `cache/saved-listings` | the saved listings, below | when refreshed, when the backend answers a save or an unsave, or the device keeps it alone, and when a saved listing is found gone |
 | `cache/viewed` | other people's listings the person looked at lately, the latest first | when one is read, and when time moves one |
 | `cache/saved-search-alerts` | what each saved search alerted, below | when a check alerts, or lets go of listings now seen, and when it finds a saved search gone |
