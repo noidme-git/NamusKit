@@ -138,8 +138,8 @@ public actor ListingCenter {
         case outboxUpdates
         /// Waiting for the next moment time changes the snapshot.
         case expiry
-        /// Refreshing the allowances once one renews.
-        case renewal
+        /// Reading the allowances again: once one renews, or a listing posted or renewed has used one.
+        case allowances
     }
 
     let service: any ListingService

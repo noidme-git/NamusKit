@@ -80,16 +80,41 @@ struct ListingCenterOffersTests {
         #expect(await fixture.center.snapshot.offers == [made])
     }
 
-    @Test("An answer dated before the offer's last change is refused, so a late signature can't take a past turn")
+    @Test("""
+        An answer dated before the offer's last change by more than two clocks may differ is refused on both sides, \
+        so a late signature can't take a past turn; one just within it is taken on both
+        """)
     func answerDatedBeforeLastChange() async throws {
-        let fixture = CenterFixture(listings: [Samples.bicycle()])
-        try await fixture.start()
-        try await fixture.center.receive(Self.make, from: Samples.buyer, at: Samples.hour(-3))
-        let countered = try await fixture.center.receive(Self.counter, from: Samples.seller, at: Samples.hour(-1))
-        await #expect(throws: ListingsError.notAllowed) {
-            try await fixture.center.receive(Self.accept, from: Samples.buyer, at: Samples.hour(-2))
+        // The seller's phone runs 5 minutes and 1 second ahead of the buyer's: its counter is dated that far after
+        // the buyer's now.
+        let counterDate = Samples.now.addingTimeInterval(301)
+        let seller = CenterFixture(listings: [Samples.bicycle()])
+        let buyer = CenterFixture(account: Samples.buyer, listings: [Samples.bicycle()])
+        for side in [seller, buyer] {
+            try await side.start()
+            try await side.center.receive(Self.make, from: Samples.buyer, at: Samples.hour(-3))
+            try await side.center.receive(Self.counter, from: Samples.seller, at: counterDate)
         }
-        #expect(await fixture.center.snapshot.offers == [countered])
+        let countered = try #require(await seller.center.snapshot.offers.first)
+
+        await #expect(throws: ListingsError.notAllowed) {
+            try await buyer.center.respond(to: Self.offerID, with: .accept)
+        }
+        await #expect(throws: ListingsError.notAllowed) {
+            try await seller.center.receive(Self.accept, from: Samples.buyer, at: Samples.now)
+        }
+        #expect(await seller.center.snapshot.offers == [countered])
+        await #expect(throws: ListingsError.notAllowed) {
+            try await seller.center.receive(Self.accept, from: Samples.buyer, at: Samples.hour(-2))
+        }
+
+        // Two seconds later on the buyer's phone, the accept is 4 minutes 59 seconds before the counter: within.
+        buyer.clock.advance(by: .seconds(2))
+        _ = try await buyer.center.respond(to: Self.offerID, with: .accept)
+        let accepted = try await seller.center.receive(
+            Self.accept, from: Samples.buyer, at: Samples.now.addingTimeInterval(2)
+        )
+        #expect(accepted.state == .accepted)
     }
 
     @Test("An offer the person has no part in is refused")

@@ -49,7 +49,8 @@ extension ListingCenter {
 
     /// What the person would use for `purpose` now, for a listing in `category` in the region `regionCode`: from the
     /// allowances the backend last gave, in the policy's ``Policy/allowanceOrder``, with the uses the listings on
-    /// their way, new or renewed, will take already taken off.
+    /// their way, new or renewed, will take already taken off. Once the backend applies one, the centre reads the
+    /// allowances again, with the use counted.
     ///
     /// It lets a screen show what's left before the person posts. The backend stays the authority, and refuses a
     /// listing over the limit with ``ListingsError/allowanceNeeded(_:)``.
@@ -109,6 +110,26 @@ extension ListingCenter {
             _ = try? await listing(listingID)
         }
         return allowances
+    }
+
+    // MARK: Reading them again
+
+    /// Reads the allowances again once the backend has applied `request`, when it posted or renewed a listing while
+    /// listings are metered: the use it held goes with it, and only the backend knows which allowance it counted.
+    func readAllowancesAgain(after request: ListingWrite.Request) {
+        guard posting(of: request) != nil, current.allowances.contains(where: { $0.purpose == .listings }) else {
+            return
+        }
+        log.debug("A listing posted or renewed used an allowance: reading the allowances again")
+        readAllowancesAgain()
+    }
+
+    /// Reads the allowances again from the backend, as the centre's own work, in place of such a read running
+    /// before it; a change to them that lands meanwhile, such as a package redeemed, isn't written over.
+    func readAllowancesAgain() {
+        tasks.run(.allowances, Task { [weak self] in
+            _ = await self?.refresh([.allowances])
+        })
     }
 
     // MARK: Helpers

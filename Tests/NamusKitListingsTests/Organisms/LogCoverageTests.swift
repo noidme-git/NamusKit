@@ -197,7 +197,6 @@ extension LogCoverageTests {
         expectEntry(.info, category, "The offer \(token(offer.id)) is countered after a step from a conversation")
         expectEntry(.debug, category, "The offer \(token(offer.id)) has the step already: nothing to do")
         expectEntry(.warning, category, "A step of the offer \(token(offer.id)) from a conversation was refused")
-        expectEntry(.warning, category, "A step of the offer \(token(offer.id)) from a conversation predates its last")
         expectEntry(.warning, category, "The saved listing \(token(save)) failed")
         expectEntry(.info, category, "Time moved 1 listings and 0 offers, and ended 0 allowances")
         expectEntry(.debug, category, "Added the step that removes everything to the registry")
@@ -270,6 +269,7 @@ extension LogCoverageTests {
         expectEntry(.info, category, "Redeemed the package order \(token(order.key)): 1 allowances")
         expectEntry(.warning, category, "Couldn't redeem the package order \(token(order.key))")
         expectEntry(.debug, category, "The ownListings changed while read: reading them again")
+        expectEntry(.debug, category, "A listing posted or renewed used an allowance: reading the allowances again")
         expectNothingPersonal()
     }
 }
