@@ -35,6 +35,8 @@ const (
 	UnknownHostname strict.Problem = "a hostname the instance doesn't list"
 	// BadRoutePath is a route's path that isn't "/" and clean path elements.
 	BadRoutePath strict.Problem = `not a route's path: "/" and clean path elements, with no query`
+	// MissingRetention is a store that keeps personal data, given no retention.
+	MissingRetention strict.Problem = "a retention is required: this store keeps personal data"
 	// UnknownModule is a module this format doesn't know.
 	UnknownModule strict.Problem = "not a module: relay, gate, policy, search, blob, push or moderation"
 )

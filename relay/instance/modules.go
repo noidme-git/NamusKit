@@ -48,10 +48,13 @@ func (k *Kind) UnmarshalText(text []byte) error {
 
 // shape is what a module takes in an instance file.
 type shape struct {
-	listens   bool // it takes a port, and may take a route
-	profiled  bool // it takes one profile, for the one app the instance serves
-	shared    bool // it serves apps by namespace, and lists them, each with its profile
-	publishes bool // it is a relay, which may give its NIP-11 document
+	listens    bool // it takes a port, and may take a route
+	profiled   bool // it takes one profile, for the one app the instance serves
+	shared     bool // it serves apps by namespace, and lists them, each with its profile
+	publishes  bool // it is a relay, which may give its NIP-11 document
+	prunes     bool // it stores events, and may delete kinds of them after a while
+	logs       bool // it may keep a connection log
+	keepsCases bool // it keeps case material and evidence, which are personal data
 }
 
 // shape is what the module takes. One relay per app is the recommended deployment, so a module serves the
@@ -59,14 +62,18 @@ type shape struct {
 func (k Kind) shape() shape {
 	switch k {
 	case Relay:
-		return shape{listens: true, publishes: true}
+		return shape{listens: true, publishes: true, prunes: true}
 	case Gate:
-		return shape{listens: true, profiled: true}
+		return shape{listens: true, profiled: true, logs: true}
 	case Search:
 		return shape{listens: true, profiled: true, publishes: true}
-	case Policy, Moderation:
+	case Policy:
 		return shape{profiled: true}
-	case Blob, Push:
+	case Moderation:
+		return shape{profiled: true, keepsCases: true}
+	case Blob:
+		return shape{listens: true, shared: true, logs: true}
+	case Push:
 		return shape{listens: true, shared: true}
 	}
 	return shape{}
@@ -91,6 +98,10 @@ type Module struct {
 	// NIP11 is a relay's NIP-11 document, or nil to leave the relay's own unchanged. The relay and the search relay
 	// take one.
 	NIP11 *NIP11 `json:"nip11"`
+	// ConnectionLog turns on the connection log of the gate or the blob server, which then gives its retention.
+	ConnectionLog bool `json:"connectionLog"`
+	// Retention is how long the module's stores keep what they hold.
+	Retention Retention `json:"retention"`
 }
 
 // App is one app a shared module serves.
@@ -182,6 +193,7 @@ func (m Module) check(c *checker, at string, hostnames []string) {
 	if m.NIP11 != nil && !takes.publishes {
 		c.refuse(at+".nip11", NotTaken)
 	}
+	m.checkRetention(c, at)
 }
 
 // check checks one app of a shared module, given the module's apps before it.
