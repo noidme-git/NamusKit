@@ -27,11 +27,20 @@ struct MessageActionPolicyTests {
 
     @Test("A message with a part offers no edit, which would change its words alone, and everything else as before")
     func partMessagesOfferNoEdit() {
-        var message = outgoing("An offer of 5", status: .delivered)
-        message.body.part = offer
+        var message = outgoing("Item 5", status: .delivered)
+        message.body.part = sharedItem
         let actions = policy.actions(for: message, in: chat, at: at(60))
         #expect(actions == [.reply, .react, .copy, .forward, .info, .delete, .remove])
         #expect(!policy.allows(.edit, for: message, in: chat, at: at(60)))
+    }
+
+    @Test("An offer step offers no edit or delete for everyone, which would rewrite the offer on both sides")
+    func offerStepsOfferNoEditOrDelete() {
+        let make = offerStep(.make, 500, by: you, at: 0)
+        let actions = policy.actions(for: make, in: chat, at: at(60))
+        #expect(actions == [.reply, .react, .copy, .forward, .info, .remove])
+        #expect(!policy.allows(.edit, for: make, in: chat, at: at(60)))
+        #expect(!policy.allows(.delete, for: make, in: chat, at: at(60)))
     }
 
     @Test(

@@ -24,9 +24,13 @@ public struct MessageItem: Sendable, Equatable, Identifiable {
     public var text: String
     /// The files it carries, as its bubble shows them; none once deleted.
     public var attachments: [AttachmentItem]
-    /// The part the app defines that it carries, such as an offer, for the app's view to draw when it knows the part's
-    /// kind and version; ``text`` is its fallback, shown otherwise. Nil for none, and once deleted.
+    /// The part the app defines that it carries, such as a shared item, for the app's view to draw when it knows the
+    /// part's kind and version; ``text`` is its fallback, shown otherwise. Nil for none, and once deleted.
     public var part: MessageRecord.Part?
+    /// The card of the offer step it carries, a make or a counter, for NamusKitUI's `OfferCard`: where the offer
+    /// stands, whether the person took the step, and the answers they may give now. Nil for an answer, which shows as
+    /// its words, for a message with no offer, and once deleted.
+    public var offer: OfferSummary?
     /// The message it replies to, to jump to with ``ConversationModel/loadOlderMessages(through:)`` and find in the
     /// timeline: nil for no reply, and while the message it replies to isn't known, as when it's still being looked up
     /// or isn't on this device.
@@ -57,6 +61,8 @@ public struct MessageItem: Sendable, Equatable, Identifiable {
     ///   - run: Where it sits in its run of messages from one author; alone by default.
     ///   - showsAuthor: Whether its bubble names its author; false by default.
     ///   - original: The message it replies to, when the app has it; none by default.
+    ///   - offer: The card of the offer step it carries, from ``OfferProgress/summary(of:for:policy:)`` over the
+    ///     conversation's messages; none by default. It's dropped for a message with no offer, and once deleted.
     ///   - people: How the app shows the people in the conversation.
     ///   - media: Where the app keeps the descriptions of attachments' media, or nil.
     public init(
@@ -64,6 +70,7 @@ public struct MessageItem: Sendable, Equatable, Identifiable {
         run: RunPosition = .alone,
         showsAuthor: Bool = false,
         quoting original: MessageRecord? = nil,
+        offer: OfferSummary? = nil,
         people: some PeopleDirectory,
         media: (any MediaDirectory)? = nil
     ) {
@@ -76,6 +83,7 @@ public struct MessageItem: Sendable, Equatable, Identifiable {
             ? []
             : message.body.attachments.map { AttachmentItem($0, descriptor: media?.descriptor(for: $0)) }
         part = message.isDeleted ? nil : message.body.part
+        self.offer = message.isDeleted || message.body.offer == nil ? nil : offer
         let original = original.flatMap { Self.repliesTo($0, message) ? $0 : nil }
         inReplyTo = original?.key
         if message.isDeleted || message.inReplyTo == nil {
