@@ -188,6 +188,13 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   searches to hear of new matches; and a listing's reference that a conversation carries as a typed part. It reaches
   the marketplace only through `ListingService`, a seam neutral of any backend, and ships an in-memory adapter for
   tests and previews. Identifiers are checked where they come in, and people are Core's `PersonID`s.
+- **NamusKitModeration** (Domain): reporting and moderation for any app, with no backend and no screens of its own,
+  and apart from NamusKitSafety's SOS and check-ins: what a person reports (a person, an item, a message or a photo
+  or video, with who made it and where it sits); the report itself, with the reason the operator lists, the person's
+  own words, their answers and evidence, bounded so a report can't grow past what a server takes; the ticket it
+  becomes, whose number (R-XXXX-XXXX-XXXX) the phone works out from the report before sending and the operator works
+  out the same, read back whatever the case and with the letters people mistake for digits; and the operator's
+  decision, with its outcome, reasons and the appeal it offers. A person's words and identifiers never reach the log.
 - **NamusKitUI** (Design): a SwiftUI design system: six switchable theme families (glass, solid, elevated, outlined,
   immersive, high contrast) worked out from a brand (or palettes drawn by hand) whose text reads at WCAG AA on every
   surface, in light and dark and with Increase Contrast; surfaces by role, corners, borders, elevation, density,
