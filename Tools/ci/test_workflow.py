@@ -100,6 +100,40 @@ class Workflow:
     def commands(self, job: str) -> list[str]:
         return [command for step in self.steps(job) for command in script(step)]
 
+    def lines(self, job: str) -> list[str]:
+        """Every line of `job`, its key's own and those beneath it, without blank lines and comments."""
+        return meaningful(beneath(self.top["jobs"])[job])
+
+
+def job_span(lines: list[str], job: str) -> tuple[int, int]:
+    """Where `job` sits in a workflow's `lines`: the index of its key's line, and of the line after its last."""
+    start = lines.index(f"  {job}:")
+    after = range(start + 1, len(lines))
+    return start, next((index for index in after if meaningful([lines[index]]) and indentation(lines[index]) <= 2),
+                       len(lines))
+
+
+def without_job(text: str, job: str) -> str:
+    """A copy of the workflow `text` without `job`."""
+    lines = text.splitlines()
+    start, end = job_span(lines, job)
+    return "\n".join(lines[:start] + lines[end:]) + "\n"
+
+
+def with_step(text: str, job: str, step: str) -> str:
+    """A copy of the workflow `text` in which `job`, whose steps are its last key, ends with `step`, a block style
+    sequence item."""
+    lines = text.splitlines()
+    _, end = job_span(lines, job)
+    return "\n".join(lines[:end] + [f"      {line}" for line in step.splitlines()] + lines[end:]) + "\n"
+
+
+def with_job_key(text: str, job: str, entry: str) -> str:
+    """A copy of the workflow `text` in which `job` also has `entry`, a key and the lines beneath it."""
+    lines = text.splitlines()
+    start, _ = job_span(lines, job)
+    return "\n".join(lines[:start + 1] + [f"    {line}" for line in entry.splitlines()] + lines[start + 1:]) + "\n"
+
 
 class ReaderTests(unittest.TestCase):
     """The checks read the workflow in the block style it's written in. A step written another way is refused, so no
@@ -278,6 +312,31 @@ class RelayJobTests(WorkflowTestCase):
             if value(step.get("uses")).startswith("actions/setup-go@")
         ]
         self.assertEqual(setting_up_go, ["relay"])
+
+
+class RelayJobCopyTests(unittest.TestCase):
+    """The relay job's checks can fail: each fails on a copy of the workflow without the job, so none passes only
+    because it found nothing to check. The safety checks above run on the whole workflow, the relay job too, so it
+    keeps every rule the other jobs keep."""
+
+    def setUp(self):
+        self.text = WORKFLOW.read_text(encoding="utf-8")
+
+    @staticmethod
+    def check(name: str, text: str) -> None:
+        """Runs RelayJobTests' check `name` on the workflow `text`."""
+        case = RelayJobTests(name)
+        case.workflow = Workflow(text)
+        getattr(case, name)()
+
+    def test_every_relay_check_fails_on_a_copy_of_the_workflow_without_the_relay_job(self):
+        copy = without_job(self.text, "relay")
+        self.assertEqual(list(Workflow(copy).jobs), [job for job in Workflow(self.text).jobs if job != "relay"])
+        checks = unittest.TestLoader().getTestCaseNames(RelayJobTests)
+        self.assertTrue(checks)
+        for name in checks:
+            with self.subTest(name), self.assertRaises(AssertionError):
+                self.check(name, copy)
 
 
 class MacJobTests(WorkflowTestCase):
