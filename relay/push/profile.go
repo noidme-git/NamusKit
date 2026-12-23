@@ -33,6 +33,8 @@ type AppProfile struct {
 	// Flags lists the pass flags the app's passes may carry, each with its bit. A template is served only when
 	// one of them is its flag.
 	Flags []Flag `json:"flags"`
+	// TurnOn names the templates its set has off that the app serves.
+	TurnOn []string `json:"turnOn"`
 	// Limits are the app's own limits, which replace the template set's, or nil to keep the set's.
 	Limits *ClassLimits `json:"limits"`
 }
@@ -88,7 +90,7 @@ type Flag struct {
 // Pushes is what an app's pushes may be: the templates its profile serves from its set, in the set's order, and the
 // limits that pace them.
 type Pushes struct {
-	// Templates lists the templates served: those whose flag the app's passes may carry.
+	// Templates lists the templates served: those on, or turned on, whose flag the app's passes may carry.
 	Templates []Template
 	// Limits are the profile's own limits, or else the set's.
 	Limits ClassLimits
@@ -157,6 +159,14 @@ func (p AppProfile) check(c *checker, scope config.Scope) {
 			bits = append(bits, flag.Bit)
 		}
 	}
+	var turned []string
+	for index, name := range p.TurnOn {
+		at := "$.turnOn" + item(index)
+		c.name(at, name)
+		if c.unique(at, name, turned) {
+			turned = append(turned, name)
+		}
+	}
 	if p.Limits != nil {
 		p.Limits.check(c, "$.limits")
 	}
@@ -164,8 +174,9 @@ func (p AppProfile) check(c *checker, scope config.Scope) {
 
 // Pushes composes the profile, as ParseAppProfile read it, with the template set its Templates names: the
 // templates it serves, and the limits that pace them. It refuses, with strict.Errors at the profile's JSON paths, a
-// flag no template of the set needs (UnusedFlag), and limits of the profile's own that leave a class it serves
-// unpaced (UnlimitedClass) or give a class none of the set's templates has (UnknownClass).
+// flag no template of the set needs (UnusedFlag), a template to turn on that the set doesn't have (UnknownTemplate)
+// or has on already (NotOff), and limits of the profile's own that leave a class it serves unpaced (UnlimitedClass)
+// or give a class none of the set's templates has (UnknownClass).
 func (p AppProfile) Pushes(set TemplateSet) (Pushes, error) {
 	var c checker
 	for index, flag := range p.Flags {
@@ -173,9 +184,18 @@ func (p AppProfile) Pushes(set TemplateSet) (Pushes, error) {
 			c.refuse("$.flags"+item(index)+".name", UnusedFlag)
 		}
 	}
+	for index, name := range p.TurnOn {
+		switch found := slices.IndexFunc(set.Templates, func(t Template) bool { return t.Name == name }); {
+		case found < 0:
+			c.refuse("$.turnOn"+item(index), UnknownTemplate)
+		case !set.Templates[found].Off:
+			c.refuse("$.turnOn"+item(index), NotOff)
+		}
+	}
 	var served []Template
 	for _, template := range set.Templates {
-		if slices.ContainsFunc(p.Flags, func(f Flag) bool { return f.Name == template.Flag }) {
+		if (!template.Off || slices.Contains(p.TurnOn, template.Name)) &&
+			slices.ContainsFunc(p.Flags, func(f Flag) bool { return f.Name == template.Flag }) {
 			served = append(served, template)
 		}
 	}

@@ -253,3 +253,79 @@ func TestAProfileThatDoesntFitItsSetIsRefused(t *testing.T) {
 		})
 	}
 }
+
+// offNote turns the sample set's note off until an app turns it on.
+const offNote = `"mutableContent": true, "off": true`
+
+func TestAnOffTemplateIsServedOnlyWhenTheProfileTurnsItOn(t *testing.T) {
+	set, err := push.ParseTemplateSet([]byte(strings.Replace(sampleSet, `"mutableContent": true`, offNote, 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name, turnOn string
+		want         []string
+	}{
+		{"left off", ``, []string{"call"}},
+		{"turned on", `,
+ "turnOn": ["note"]`, []string{"call", "note"}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			input := strings.Replace(sampleProfile, `"bit": 2}]`, `"bit": 2}]`+test.turnOn, 1)
+			profile, err := push.ParseAppProfile([]byte(input), profileScope())
+			if err != nil {
+				t.Fatal(err)
+			}
+			pushes, err := profile.Pushes(set)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var names []string
+			for _, template := range pushes.Templates {
+				names = append(names, template.Name)
+			}
+			if !slices.Equal(names, test.want) {
+				t.Errorf("served %v, want %v", names, test.want)
+			}
+		})
+	}
+}
+
+func TestTurningOnWhatIsntOffIsRefused(t *testing.T) {
+	set, err := push.ParseTemplateSet([]byte(strings.Replace(sampleSet, `"mutableContent": true`, offNote, 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name, turnOn string
+		want         strict.Errors
+	}{
+		{"a template the set doesn't have", `["memo"]`, strict.Errors{{Path: "$.turnOn[0]", Problem: push.UnknownTemplate}}},
+		{"a template already on", `["call"]`, strict.Errors{{Path: "$.turnOn[0]", Problem: push.NotOff}}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			input := strings.Replace(sampleProfile, `"bit": 2}]`, `"bit": 2}],
+ "turnOn": `+test.turnOn, 1)
+			profile, err := push.ParseAppProfile([]byte(input), profileScope())
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = profile.Pushes(set)
+			if got := refusals(t, err); !slices.Equal(got, test.want) {
+				t.Errorf("got %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
+func TestATemplateTurnedOnTwiceIsRefused(t *testing.T) {
+	input := strings.Replace(sampleProfile, `"bit": 2}]`, `"bit": 2}],
+ "turnOn": ["note", "note"]`, 1)
+	_, err := push.ParseAppProfile([]byte(input), profileScope())
+	want := strict.Errors{{Path: "$.turnOn[1]", Problem: push.Repeated}}
+	if got := refusals(t, err); !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}

@@ -16,6 +16,8 @@ const (
 	maxID = 64
 	// maxLocKey is the longest loc-key.
 	maxLocKey = 128
+	// apsKey is the payload's key for the provider's own part, which no value may take.
+	apsKey = "aps"
 )
 
 // TemplateSet is the templates an app's pushes may be made from, and the limits that pace them unless the app's
@@ -62,6 +64,41 @@ type Template struct {
 	// MutableContent lets the app's notification extension open the alert before it's shown. Only an alert takes
 	// it.
 	MutableContent bool `json:"mutableContent"`
+	// Values lists the values a request gives that the push carries beside its aps part, each under its key: IDs
+	// and counts, never content.
+	Values []Value `json:"values"`
+	// Off keeps the template from being served unless an app's profile turns it on.
+	Off bool `json:"off"`
+}
+
+// Value is one value a request gives that a push carries beside its aps part, under its own key: an opaque ID, such
+// as which saved search matched, or a count, such as how many new listings did. A value is never text, so no
+// content rides in a push.
+type Value struct {
+	// Key is the payload's key the value goes under: a plain name, never aps.
+	Key string `json:"key"`
+	// Kind is what the value is.
+	Kind ValueKind `json:"kind"`
+}
+
+// ValueKind is what a Value is.
+type ValueKind string
+
+const (
+	// ValueID is an opaque ID: 1 to 64 ASCII letters, digits, "-" and "_".
+	ValueID ValueKind = "id"
+	// ValueCount is a count: a whole number, 0 or more.
+	ValueCount ValueKind = "count"
+)
+
+// UnmarshalText reads a ValueKind, and refuses any other text with BadValueKind.
+func (k *ValueKind) UnmarshalText(text []byte) error {
+	switch kind := ValueKind(text); kind {
+	case ValueID, ValueCount:
+		*k = kind
+		return nil
+	}
+	return BadValueKind
 }
 
 // Interruption is how an alert may interrupt the person: APNs's interruption level. The empty Interruption is the
@@ -224,6 +261,19 @@ func (t Template) check(c *checker, at string) {
 	}
 	if t.Priority != 10 && t.Priority != 5 && t.Priority != 1 {
 		c.refuse(at+".priority", BadPriority)
+	}
+	var keys []string
+	for index, value := range t.Values {
+		path := at + ".values" + item(index)
+		c.name(path+".key", value.Key)
+		if value.Key == apsKey {
+			c.refuse(path+".key", ReservedKey)
+		} else if c.unique(path+".key", value.Key, keys) {
+			keys = append(keys, value.Key)
+		}
+		if value.Kind == "" {
+			c.refuse(path+".kind", Missing)
+		}
 	}
 }
 

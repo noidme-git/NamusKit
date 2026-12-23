@@ -32,6 +32,10 @@ const (
 	BadPriority strict.Problem = "not a priority: 10, 5 or 1"
 	// BadInterruption is an interruption level a template may not give.
 	BadInterruption strict.Problem = "not an interruption level: passive or time-sensitive, or none for active"
+	// ReservedKey is a value's key that the push's own aps part takes.
+	ReservedKey strict.Problem = `a key the push itself takes: "aps"`
+	// BadValueKind is a value's kind that isn't an ID or a count.
+	BadValueKind strict.Problem = "not a value's kind: id or count"
 	// BadScope is a bucket's scope that isn't one this package keeps buckets for.
 	BadScope strict.Problem = "not a scope: pass or device"
 	// BadCount is a bucket's burst or refill that isn't a whole number of 1 or more.
@@ -54,4 +58,8 @@ const (
 	BadFlagBit strict.Problem = "not a flag's bit: 1, 2, 4, 8, 16, 32, 64 or 128"
 	// UnusedFlag is a pass flag no template of the profile's set needs.
 	UnusedFlag strict.Problem = "a flag no template of the set needs"
+	// UnknownTemplate is a template to turn on that the profile's set doesn't have.
+	UnknownTemplate strict.Problem = "a template the set doesn't have"
+	// NotOff is a template to turn on that the profile's set has on already.
+	NotOff strict.Problem = "a template the set has on already"
 )
