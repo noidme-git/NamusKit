@@ -99,11 +99,13 @@ extension NostrListingService {
     }
 
     /// Publishes the listing after the owner's move: paused, live again, closed with how it closed (withdrawn when
-    /// nil), or renewed for the format's lifetime from now.
+    /// nil), or renewed for the format's lifetime from now. A sold listing, closed with a deal, goes as sold to every
+    /// relay that took it and every relay listed now, and then its deletion goes to them all.
     ///
     /// - Throws: ``ListingsError/notFound`` when the relay has no such listing, ``ListingsError/notAllowed`` for
     ///   someone else's or a move the lifecycle doesn't allow now, ``ListingsError/unsupported`` for a submit or an
-    ///   appeal, which go to moderators rather than relays, and as the app's relay answers.
+    ///   appeal, which go to moderators rather than relays, and as the app's relay answers; for a sale,
+    ///   ``ListingsError/serverUnavailable`` while another relay hasn't taken its deletion.
     public func apply(
         _ move: Listing.Move,
         to id: Listing.ID,
@@ -111,7 +113,12 @@ extension NostrListingService {
         key: ListingWrite.ID
     ) async throws(ListingsError) -> Listing {
         if let event = signedChanges[key] {
-            return try await publishListing(event, key: key)
+            return try await publishMove(event, key: key)
+        }
+        if move == .close, let address = codec.address(of: id), address.author == signer.publicKey,
+           let ended = recordedEnding(of: address).flatMap({ codec.listing(from: $0) }), ended.state == .closed {
+            try await sendDeletion(of: address)
+            return ended
         }
         let current = try await own(id)
         let date = now()
@@ -127,6 +134,10 @@ extension NostrListingService {
         case .close:
             listing.state = .closed
             listing.closing = closing ?? Listing.Closing(outcome: .withdrawn, closedDate: date)
+            if listing.closing?.outcome == .completed {
+                let soldExpiry = Self.second(of: date).addingTimeInterval(codec.format.soldLifetime.timeInterval)
+                listing.expirationDate = min(listing.expirationDate ?? soldExpiry, soldExpiry)
+            }
         case .renew:
             listing.state = .live
             listing.expirationDate = Self.second(of: date).addingTimeInterval(codec.format.lifetime.timeInterval)
@@ -134,44 +145,36 @@ extension NostrListingService {
             throw .unsupported
         }
         listing.modificationDate = Self.date(after: current.published, baseRevision: nil, at: date)
-        return try await publishListing(signed(codec.event(for: listing), key: key), key: key)
+        return try await publishMove(signed(codec.event(for: listing), key: key), key: key)
     }
 
-    /// Deletes the listing with a NIP-09 deletion of its address and its latest version, sent to the app's relay and
-    /// every mirror: done when the app's relay takes it.
+    /// Deletes the listing with a NIP-09 deletion of its address and its latest version, sent to every relay that
+    /// took it and every relay listed now: done once each has taken it.
     ///
     /// - Throws: ``ListingsError/notFound`` when the relay has no such listing, ``ListingsError/notAllowed`` for
-    ///   someone else's or one the lifecycle doesn't let its owner delete now, and as the app's relay answers.
+    ///   someone else's or one the lifecycle doesn't let its owner delete now, as the app's relay answers, and
+    ///   ``ListingsError/serverUnavailable`` while another relay hasn't taken the deletion.
     public func delete(_ id: Listing.ID, key: ListingWrite.ID) async throws(ListingsError) {
-        let event: Event
-        if let sent = signedChanges[key] {
-            event = sent
-        } else {
-            let current = try await own(id)
-            guard configuration.lifecycle.canDelete(current.listing, at: now()),
-                  let address = codec.address(of: id) else { throw .notAllowed }
-            let date = max(Self.second(of: now()), current.event.createdAt)
-            let deletion: UnsignedEvent
-            do {
-                deletion = try UnsignedEvent.deletion(
-                    of: [current.event.id], addresses: [address], by: signer.publicKey, createdAt: date
-                )
-            } catch {
-                throw .unexpected
-            }
-            event = try await signed(deletion, key: key)
+        guard let address = codec.address(of: id) else { throw .notFound }
+        guard address.author == signer.publicKey else { throw .notAllowed }
+        if recordedEnding(of: address) != nil {
+            try await sendDeletion(of: address)
+            return
         }
-        _ = try await publish(event, key: key, mirroring: .alongside)
+        let current = try await own(id)
+        guard configuration.lifecycle.canDelete(current.listing, at: now()) else { throw .notAllowed }
+        try await end(address, after: current.event)
     }
 
     // MARK: Working out changes
 
-    /// When a change's event is copied to the mirror relays.
+    /// Where a change's event goes besides the app's relay.
     enum Mirroring {
-        /// Once the app's relay shows it: a listing.
+        /// To the mirror relays once the app's relay shows it: a listing.
         case onceShown
-        /// With the app's relay: a deletion, which every relay that may have the listing must have.
-        case alongside
+        /// With the app's relay, to the mirrors and every relay recorded for the listing: a sold listing, which every
+        /// relay that may have it must show as sold.
+        case everywhere
     }
 
     /// The listing `id`, which must be the signer's: as it's read, as its owner last published it, and that event.
@@ -203,6 +206,21 @@ extension NostrListingService {
         return signed
     }
 
+    /// Publishes a move's event, and gives the listing it publishes: a sold listing to every relay, then its deletion.
+    func publishMove(_ event: Event, key: ListingWrite.ID) async throws(ListingsError) -> Listing {
+        guard let listing = codec.listing(from: event), let address = event.address,
+              listing.state == .closed, listing.closing?.outcome == .completed else {
+            return try await publishListing(event, key: key)
+        }
+        if recordedEnding(of: address) == nil {
+            _ = try await publish(event, key: key, mirroring: .everywhere)
+            try await end(address, after: event)
+        } else {
+            try await sendDeletion(of: address)
+        }
+        return listing
+    }
+
     /// Publishes a listing's event, and gives the listing it publishes: in review when the app's relay holds it.
     func publishListing(_ event: Event, key: ListingWrite.ID) async throws(ListingsError) -> Listing {
         let answer = try await publish(event, key: key, mirroring: .onceShown)
@@ -213,16 +231,20 @@ extension NostrListingService {
         return listing
     }
 
-    /// Publishes a change's event to the app's relay, and the mirrors as `mirroring` says, and gives the app's
-    /// relay's answer. A refusal that won't pass when sent again forgets the change's event, so it's signed afresh.
+    /// Publishes a listing's event to the app's relay, and the others as `mirroring` says, records the relays that
+    /// took it, and gives the app's relay's answer. A refusal that won't pass when sent again forgets the change's
+    /// event, so it's signed afresh.
     func publish(
         _ event: Event,
         key: ListingWrite.ID,
         mirroring: Mirroring
     ) async throws(ListingsError) -> RelayAnswer {
         let relay = configuration.relay
-        let mirrors = configuration.mirrorRelays
-        let outcomes = await relays.publish(event, to: mirroring == .alongside ? mirrors.union([relay]) : [relay])
+        var mirrors = configuration.mirrorRelays
+        if mirroring == .everywhere, let address = event.address {
+            mirrors.formUnion(recordedRelays(of: address).subtracting([relay]))
+        }
+        let outcomes = await relays.publish(event, to: mirroring == .everywhere ? mirrors.union([relay]) : [relay])
         let answer: RelayAnswer
         do throws(ListingsError) {
             answer = try RelayAnswer(outcomes[relay], heldPrefix: configuration.heldReasonPrefix)
@@ -236,9 +258,14 @@ extension NostrListingService {
         }
         let held = answer == .held ? ", held for review" : ""
         log.info("The relay took the change \(redacted: key.rawValue)\(public: held)")
+        var took = Set(outcomes.filter { $0.key != relay && $0.value.isAccepted }.keys).union([relay])
         if mirroring == .onceShown, answer == .done, !mirrors.isEmpty {
-            let copies = await relays.publish(event, to: mirrors).values.filter(\.isAccepted).count
-            log.info("\(copies) of \(mirrors.count) mirror(s) took the change \(redacted: key.rawValue)")
+            let copies = await relays.publish(event, to: mirrors).filter(\.value.isAccepted).keys
+            took.formUnion(copies)
+            log.info("\(copies.count) of \(mirrors.count) mirror(s) took the change \(redacted: key.rawValue)")
+        }
+        if event.kind == codec.format.kind, let address = event.address {
+            record(took, for: address)
         }
         return answer
     }

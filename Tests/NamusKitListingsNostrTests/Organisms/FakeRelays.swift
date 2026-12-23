@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import NamusKitListings
 @testable import NamusKitListingsNostr
 import NamusKitNostr
@@ -12,8 +13,13 @@ actor FakeRelays: ListingRelays {
     static let app = URL(string: "wss://relay.example.com")!
     /// A public relay listings are copied to.
     static let mirror = URL(string: "wss://mirror.example.org")!
+    /// Another public relay, which an app lists later.
+    static let secondMirror = URL(string: "wss://second.example.net/listings")!
 
     private var stored: [URL: [Event]] = [:]
+    /// The relays nothing reaches: they're left out of a publish's answers, as a pool leaves out a relay it has none
+    /// for.
+    private var unreachable: Set<URL> = []
     private var sent: [(relay: URL, event: Event)] = []
     private var answers: [URL: [PublishOutcome]] = [:]
     /// Every read's filters, in order.
@@ -22,6 +28,11 @@ actor FakeRelays: ListingRelays {
     /// Queues the relay's answers to the next events it's sent.
     func answer(_ relay: URL, _ outcomes: PublishOutcome...) {
         answers[relay, default: []] += outcomes
+    }
+
+    /// Makes the relay one nothing reaches.
+    func makeUnreachable(_ relay: URL) {
+        unreachable.insert(relay)
     }
 
     /// Keeps `events` on the relay, as if published earlier.
@@ -36,7 +47,7 @@ actor FakeRelays: ListingRelays {
 
     func publish(_ event: Event, to urls: Set<URL>) async -> [URL: PublishOutcome] {
         var outcomes: [URL: PublishOutcome] = [:]
-        for url in urls.sorted(by: { $0.absoluteString < $1.absoluteString }) {
+        for url in urls.sorted(by: { $0.absoluteString < $1.absoluteString }) where !unreachable.contains(url) {
             sent.append((url, event))
             let outcome = answers[url]?.isEmpty == false
                 ? answers[url, default: []].removeFirst()
@@ -77,6 +88,38 @@ actor FakeRelays: ListingRelays {
                 return deletion.tags(named: "a").contains { $0.value == address.tagValue }
             }
         }
+    }
+}
+
+extension NostrListingService {
+    /// A service over `relays` that signs as the seller, publishes to the app's relay, copies to `mirrors`, and
+    /// keeps its records in `store`.
+    static func testing(
+        relays: FakeRelays,
+        store: InMemoryFileStore,
+        categories: CategoryTree,
+        mirrors: Set<URL> = [FakeRelays.mirror],
+        pageSize: Int = 50,
+        photos: BlossomClient? = nil,
+        signer: any EventSigner = Samples.seller,
+        now: @escaping @Sendable () -> Date,
+        log: Log = .disabled
+    ) -> NostrListingService {
+        NostrListingService(
+            relays: relays,
+            signer: signer,
+            codec: ListingEventCodec(categories: categories),
+            configuration: .init(
+                relay: FakeRelays.app,
+                mirrorRelays: mirrors,
+                moderators: [Samples.moderator.publicKey],
+                pageSize: pageSize
+            ),
+            store: store,
+            photos: photos,
+            now: now,
+            log: log
+        )
     }
 }
 

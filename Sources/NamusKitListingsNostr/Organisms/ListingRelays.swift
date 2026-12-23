@@ -17,15 +17,41 @@ protocol ListingRelays: Sendable {
 }
 
 /// A `RelayPool` as ``ListingRelays``: a read is a subscription that ends with the end of stored events, or once it
-/// holds as many events as its filters ask for at most, so a relay that sends more can't make it hold more.
+/// holds as many events as its filters ask for at most, so a relay that sends more can't make it hold more. An event
+/// for a URL the pool has no relay for goes through a relay the app makes for it, started for that one publish and
+/// stopped after; with none made, the URL is left out.
 struct PoolRelays: ListingRelays {
     /// The most events a read without a limit holds.
     static let maximumUnlimitedEvents = 500
 
     let pool: RelayPool
+    /// Makes a relay for a URL the pool has none for; nil to leave such URLs out.
+    let makeRelay: (@Sendable (URL) -> Relay)?
+
+    init(pool: RelayPool, makeRelay: (@Sendable (URL) -> Relay)? = nil) {
+        self.pool = pool
+        self.makeRelay = makeRelay
+    }
 
     func publish(_ event: Event, to urls: Set<URL>) async -> [URL: PublishOutcome] {
-        await pool.publish(event, to: urls)
+        var outcomes = await pool.publish(event, to: urls)
+        let missing = urls.subtracting(outcomes.keys)
+        guard let makeRelay, !missing.isEmpty else { return outcomes }
+        await withTaskGroup(of: (URL, PublishOutcome).self) { group in
+            for url in missing {
+                let relay = makeRelay(url)
+                group.addTask {
+                    await relay.start()
+                    let outcome = await relay.publish(event)
+                    await relay.stop()
+                    return (url, outcome)
+                }
+            }
+            for await (url, outcome) in group {
+                outcomes[url] = outcome
+            }
+        }
+        return outcomes
     }
 
     func events(matching filters: [Filter], on urls: Set<URL>) async throws(ListingsError) -> [Event] {

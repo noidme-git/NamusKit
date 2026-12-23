@@ -29,9 +29,20 @@ import NamusKitNostr
 /// | the connection failed | ``ListingsError/networkUnavailable`` |
 /// | `restricted:`, `blocked:`, `invalid:`, `pow:` or any other refusal | ``ListingsError/notAllowed`` |
 ///
-/// **Endings and moderation.** A deleted listing goes with a NIP-09 deletion of its address and its latest version,
-/// sent to the app's relay and every mirror. The newest label (NIP-32) the app's moderators signed about a listing is
-/// its ``Listing/moderation``, and a listing they rejected or removed is in that state, whatever its owner published.
+/// **Where each listing went.** The relays that took a version of each of the person's listings are recorded by its
+/// address in the service's file store, so its deletion reaches each of them, even a mirror the app has since dropped,
+/// and goes on after a relaunch.
+///
+/// **Endings.** A deleted listing goes with a NIP-09 deletion of its address and its latest version, with its kind,
+/// sent to every relay recorded for it and every relay listed now. A sold listing first goes to all of them as sold,
+/// with its expiry brought within the format's ``ListingEventFormat/soldLifetime``, so a relay that ignores deletions
+/// shows it sold, and then its deletion goes to them all. The app's relay's answer to a deletion decides it as it
+/// decides any change; while another relay hasn't taken it, the change fails with
+/// ``ListingsError/serverUnavailable``, and sending it again sends the same deletion to those relays alone, even after
+/// a relaunch. A relay nothing reaches, with no relay for it in the pool and none made, is left out.
+///
+/// **Moderation.** The newest label (NIP-32) the app's moderators signed about a listing is its
+/// ``Listing/moderation``, and a listing they rejected or removed is in that state, whatever its owner published.
 ///
 /// **Reads.** Listings are read from the app's relay, newest first, a page at a time. A search asks the relay for the
 /// category and, for an area around a point, the geohash cells that cover it at the longest length the format tags
@@ -92,6 +103,8 @@ public actor NostrListingService: ListingService {
     let codec: ListingEventCodec
     let configuration: Configuration
     let photos: BlossomClient?
+    /// Where each listing went, by its address.
+    let records: RelayRecords
     let now: @Sendable () -> Date
     let log: Log
     /// The event signed for each of the latest changes, so a change sent again sends the same event.
@@ -104,9 +117,14 @@ public actor NostrListingService: ListingService {
     ///
     /// - Parameters:
     ///   - pool: The pool, which has relays at the configuration's URLs.
+    ///   - makeRelay: Makes a relay for a URL the pool has none for, such as a mirror the app has since dropped, for
+    ///     one deletion: the app makes it as it makes the pool's, on its own network route. Nil by default, which
+    ///     sends deletions only to the pool's relays.
     ///   - signer: The person's key, which signs their listings and photo uploads.
     ///   - codec: How listings are written as events, and the marketplace's catalogue.
     ///   - configuration: Where listings are published and read.
+    ///   - store: Where the service records the relays each of the person's listings went to, in its directory
+    ///     "listing-relays", so a deletion reaches them all after a relaunch. Protect it as the app's other records.
     ///   - photos: The Blossom hosts photos are kept on; nil for a marketplace without photos, whose uploads are
     ///     unsupported.
     ///   - now: Today's date, which dates changes and says what's live.
@@ -114,16 +132,18 @@ public actor NostrListingService: ListingService {
     ///     relays' codes and redacted identifiers, never a listing's words, a place or a key.
     public init(
         pool: RelayPool,
+        makeRelay: (@Sendable (URL) -> Relay)? = nil,
         signer: some EventSigner,
         codec: ListingEventCodec,
         configuration: Configuration,
+        store: some FileStore,
         photos: BlossomClient? = nil,
         now: @escaping @Sendable () -> Date = { Date() },
         log: Log = .disabled
     ) {
         self.init(
-            relays: PoolRelays(pool: pool), signer: signer, codec: codec, configuration: configuration,
-            photos: photos, now: now, log: log
+            relays: PoolRelays(pool: pool, makeRelay: makeRelay), signer: signer, codec: codec,
+            configuration: configuration, store: store, photos: photos, now: now, log: log
         )
     }
 
@@ -132,6 +152,7 @@ public actor NostrListingService: ListingService {
         signer: some EventSigner,
         codec: ListingEventCodec,
         configuration: Configuration,
+        store: some FileStore,
         photos: BlossomClient?,
         now: @escaping @Sendable () -> Date,
         log: Log
@@ -140,6 +161,7 @@ public actor NostrListingService: ListingService {
         self.signer = signer
         self.codec = codec
         self.configuration = configuration
+        records = RelayRecords(store: store, directory: "listing-relays")
         self.photos = photos
         self.now = now
         var log = log

@@ -15,6 +15,7 @@ struct NostrListingServiceTests {
     static let key = ListingWrite.ID.sample("write-1")
 
     let relays = FakeRelays()
+    let store = InMemoryFileStore()
     let moment = Moment()
     let categories: CategoryTree
 
@@ -27,6 +28,7 @@ struct NostrListingServiceTests {
     }
 
     func service(
+        mirrors: Set<URL> = [FakeRelays.mirror],
         pageSize: Int = 50,
         photos: BlossomClient? = nil,
         signer: any EventSigner = Samples.seller,
@@ -34,19 +36,9 @@ struct NostrListingServiceTests {
         log: Log = .disabled
     ) -> NostrListingService {
         let moment = moment
-        return NostrListingService(
-            relays: relays,
-            signer: signer,
-            codec: codec,
-            configuration: .init(
-                relay: FakeRelays.app,
-                mirrorRelays: [FakeRelays.mirror],
-                moderators: [Samples.moderator.publicKey],
-                pageSize: pageSize
-            ),
-            photos: photos,
-            now: now ?? { moment.now },
-            log: log
+        return .testing(
+            relays: relays, store: store, categories: categories, mirrors: mirrors, pageSize: pageSize,
+            photos: photos, signer: signer, now: now ?? { moment.now }, log: log
         )
     }
 
@@ -173,6 +165,19 @@ struct NostrListingServiceTests {
         #expect(await relays.sentEvents(to: FakeRelays.mirror).isEmpty)
     }
 
+    @Test func theRelaysThatTookAListingAreRecordedSoItsDeletionReachesThemAfterARelaunch() async throws {
+        await relays.answer(FakeRelays.mirror, .refused(RelayReason("blocked: not here")))
+        let id = try await service(mirrors: [FakeRelays.mirror, FakeRelays.secondMirror])
+            .create(in: Samples.bicycles, Samples.content(), key: Self.key).id
+
+        // The app drops both mirrors, and starts again with the same store.
+        try await service(mirrors: []).delete(id, key: .sample("delete-1"))
+
+        #expect(await relays.sentEvents(to: FakeRelays.secondMirror).map(\.kind) == [30402, .deletion])
+        #expect(await relays.sentEvents(to: FakeRelays.mirror).map(\.kind) == [30402])
+        #expect(await relays.sentEvents(to: FakeRelays.app).map(\.kind) == [30402, .deletion])
+    }
+
     @Test func aListingIsCopiedToTheMirrorsWhoseAnswerDoesntDecideIt() async throws {
         await relays.answer(FakeRelays.mirror, .refused(RelayReason("blocked: not here")))
 
@@ -219,8 +224,8 @@ struct NostrListingServiceTests {
         let closed = try await service.apply(.close, to: id, closing: sold, key: .sample("move-4"))
         #expect(closed.state == .closed)
         #expect(closed.closing?.outcome == .completed)
-        let status = await relays.sentEvents(to: FakeRelays.app).last?.tags(named: "status").first?.value
-        #expect(status == "sold")
+        let soldVersion = await relays.sentEvents(to: FakeRelays.app).last { $0.kind == 30402 }
+        #expect(soldVersion?.tags(named: "status").first?.value == "sold")
     }
 
     @Test func aRenewedListingIsLiveForAnotherLifetime() async throws {

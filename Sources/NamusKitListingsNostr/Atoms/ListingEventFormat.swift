@@ -1,7 +1,7 @@
 import NamusKitNostr
 
 /// How an app writes its listings as Nostr events: their kind, the geohash lengths they're found by, how long one
-/// lasts, the label namespaces, and how large an event may be.
+/// lasts, and once sold, the label namespaces, and how large an event may be.
 ///
 /// Every reader of the app's listings uses the same format: a listing is found only by a reader that asks for its kind
 /// and one of its cells' lengths.
@@ -23,6 +23,10 @@ public struct ListingEventFormat: Sendable, Hashable {
     /// How long a listing lasts once it's posted or renewed, written as its NIP-40 expiry: 30 days by default.
     public let lifetime: Duration
 
+    /// How long a listing lasts at most once it's sold, written as its NIP-40 expiry, so a relay that keeps it after
+    /// its deletion drops it then: 7 days by default.
+    public let soldLifetime: Duration
+
     /// The NIP-32 namespace of the labels a listing carries about itself, such as "negotiable": "listing" by default.
     public let labelNamespace: String
 
@@ -39,6 +43,7 @@ public struct ListingEventFormat: Sendable, Hashable {
     ///   - kind: The listings' kind: an addressable one, from 30000 to 39999; 30402 by default.
     ///   - geohashLengths: The lengths of the cells a listing is tagged with, within 1...12; 3 to 5 by default.
     ///   - lifetime: How long a listing lasts once posted or renewed; 30 days by default.
+    ///   - soldLifetime: How long a listing lasts at most once sold; 7 days by default.
     ///   - labelNamespace: The namespace of a listing's labels about itself.
     ///   - moderationNamespace: The namespace of the moderators' labels.
     ///   - maximumEventBytes: The most bytes a listing's event may take.
@@ -47,6 +52,7 @@ public struct ListingEventFormat: Sendable, Hashable {
         kind: Event.Kind = 30402,
         geohashLengths: ClosedRange<Int> = 3...5,
         lifetime: Duration = .seconds(30 * 86_400),
+        soldLifetime: Duration = .seconds(7 * 86_400),
         labelNamespace: String = "listing",
         moderationNamespace: String = "moderation",
         maximumEventBytes: Int = 32_768
@@ -56,6 +62,7 @@ public struct ListingEventFormat: Sendable, Hashable {
         self.kind = kind
         self.geohashLengths = geohashLengths
         self.lifetime = lifetime
+        self.soldLifetime = soldLifetime
         self.labelNamespace = labelNamespace
         self.moderationNamespace = moderationNamespace
         self.maximumEventBytes = maximumEventBytes
