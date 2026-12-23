@@ -72,7 +72,7 @@ extension LogCoverageTests {
 
     /// Expects the test to have logged, every entry to be under one of the kit's categories, and no message to show a
     /// name the test used, the fingerprint, public identity or private keys of any of `identities`, or any of
-    /// `signingKeys` or its verifying key.
+    /// `signingKeys` or its verifying key. A private key counts as shown in any of its ``storedForms(of:)``.
     func expectNothingPersonal(
         revealing identities: [Identity] = [],
         signingKeys: [SigningKey] = [],
@@ -86,9 +86,9 @@ extension LogCoverageTests {
                 identity.publicIdentity.base64URLEncodedString(),
                 Self.hex(identity.signingKey.rawRepresentation),
                 Self.hex(identity.agreementKey.rawRepresentation)
-            ]
+            ] + Self.storedForms(of: identity)
         } + signingKeys.flatMap { key in
-            [Self.hex(key.rawRepresentation), Self.hex(key.verifyingKey.rawRepresentation)]
+            [Self.hex(key.rawRepresentation), Self.hex(key.verifyingKey.rawRepresentation)] + Self.storedForms(of: key)
         }
         let categories = Set(LogCoverage.categories.values)
         for entry in entries {
@@ -101,6 +101,15 @@ extension LogCoverageTests {
 
     static func hex(_ bytes: Data) -> String {
         bytes.map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The forms a log could show a key's stored bytes in: as a ring keeps them, with the format byte, and without it;
+    /// each as hex, base64 and base64url, without padding.
+    static func storedForms<Key: StoredKey>(of key: Key) -> [String] {
+        [Data([Key.storedFormat]) + key.storedBytes, key.storedBytes].flatMap { bytes in
+            let base64 = bytes.base64EncodedString().trimmingCharacters(in: CharacterSet(charactersIn: "="))
+            return [hex(bytes), base64, base64.replacing("+", with: "-").replacing("/", with: "_")]
+        }
     }
 }
 
