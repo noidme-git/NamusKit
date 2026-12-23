@@ -254,3 +254,30 @@ func TestNewTableRefuses(t *testing.T) {
 		})
 	}
 }
+
+// Several goroutines may take from one table at once, and the burst passes exactly once between them.
+func TestTakeFromManyGoroutines(t *testing.T) {
+	network := key("write", ratelimit.ScopeNetwork64, "a")
+	table, _ := newTable(t, ratelimit.Config{Limits: []ratelimit.Limit{
+		{Class: "write", Scope: ratelimit.ScopeNetwork64, Burst: 500, PerSecond: 3},
+	}})
+	passed := make(chan int)
+	for range 8 {
+		go func() {
+			count := 0
+			for range 100 {
+				if _, ok := table.Take(1, network); ok {
+					count++
+				}
+			}
+			passed <- count
+		}()
+	}
+	total := 0
+	for range 8 {
+		total += <-passed
+	}
+	if total != 500 {
+		t.Fatalf("%d takes of 800 passed, want the burst, 500", total)
+	}
+}
