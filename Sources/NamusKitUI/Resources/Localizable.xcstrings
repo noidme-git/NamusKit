@@ -10105,7 +10105,7 @@
       }
     },
     "Record video" : {
-      "comment" : "An action on a camera's shutter button, offered by VoiceOver and Voice Control in place of holding the button: it starts recording a video, which goes on until the button is activated again.",
+      "comment" : "An action on a camera's shutter button, offered by VoiceOver and Voice Control in place of holding the button, and the button's name when the camera is set to video: it starts recording a video, which goes on until the button is activated again.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14226,6 +14226,93 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "కాల్‌కు తిరిగి వెళ్ళు"
+          }
+        }
+      }
+    },
+    "capture-mode.name" : {
+      "comment" : "VoiceOver's name for the choice under a camera's shutter between taking photos and recording videos.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera mode"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कैमरा मोड"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கேமரா பயன்முறை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కెమెరా మోడ్"
+          }
+        }
+      }
+    },
+    "capture-mode.photo" : {
+      "comment" : "A camera's mode, under its shutter, beside Video: a tap on the shutter takes a photo. A noun, short enough for half of a narrow control.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "फ़ोटो"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "புகைப்படம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఫోటో"
+          }
+        }
+      }
+    },
+    "capture-mode.video" : {
+      "comment" : "A camera's mode, under its shutter, beside Photo: a tap on the shutter starts a video and the next tap stops it. A noun, short enough for half of a narrow control.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "वीडियो"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வீடியோ"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వీడియో"
           }
         }
       }
