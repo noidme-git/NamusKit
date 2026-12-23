@@ -34,8 +34,8 @@ extension View {
     /// It's modal: VoiceOver reads only the menu, a group with its actions as buttons, then "Close" for the dimmed
     /// screen, and its escape closes it. Give the view the same actions as VoiceOver's own, such as a message's Reply
     /// and Delete, so no one needs the long press. It writes to the log under "ui.preview-menu": at notice as it shows
-    /// and how it closed, outside, by an action, by a reaction or by Escape; at info each action chosen, by its place.
-    /// Never the view, an action's words or its identifier.
+    /// and how it closed, outside, by an action, by a reaction or by Escape; at info each action chosen, by its place,
+    /// as it runs once the menu has gone. Never the view, an action's words or its identifier.
     ///
     /// Don't use it for a menu that needs no preview: that's the system's `contextMenu`.
     ///

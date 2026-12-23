@@ -6,8 +6,9 @@ import SwiftUI
 /// held view it marks with `previewMenuItem()`, such as a message in its row (its bubble, Try Again and its reactions),
 /// or the whole view.
 ///
-/// Pure value code but ``choose(_:in:events:)``, which writes the choice to the log first, and
-/// ``reactionSelection(_:chosen:)``, the reactions' binding, which closes the menu once a reaction is set.
+/// Pure value code but ``choose(_:in:events:)``, whose action, run once the menu has gone, writes its place to the
+/// log first, and ``reactionSelection(_:chosen:)``, the reactions' binding, which closes the menu once a reaction is
+/// set.
 enum PreviewMenuLook {
     /// How a preview menu closed.
     enum DismissReason: Hashable, Sendable, CaseIterable {
@@ -190,12 +191,18 @@ enum PreviewMenuLook {
         }
     }
 
-    /// Writes the choice of `id` among `actions` to `events`, by its place; nil where the actions no longer hold it, so
-    /// actions that changed never run one in place of another; else the action, for the menu to run once it's gone.
-    static func choose(_ id: MenuAction.ID, in actions: [MenuAction], events: PreviewMenuEvents) -> MenuAction? {
-        guard let index = actions.firstIndex(where: { $0.id == id }) else { return nil }
-        events.actionChosen(index: index)
-        return actions[index]
+    /// What choosing the action `id` among `actions` runs once the menu has gone: the action, through the one place a
+    /// component runs the app's items (`run(_:chosen:)`), which writes its place to `events` first, never its words or
+    /// identifier; nothing, and nothing written, where the actions no longer hold it, so actions that changed never
+    /// run one in place of another.
+    static func choose(
+        _ id: MenuAction.ID,
+        in actions: [MenuAction],
+        events: PreviewMenuEvents
+    ) -> @MainActor () -> Void {
+        {
+            actions.run(id) { events.actionChosen(index: $0) }
+        }
     }
 
     /// What VoiceOver hears of the menu: a group over the screen, which its escape closes.

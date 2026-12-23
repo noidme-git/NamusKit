@@ -187,12 +187,9 @@ struct PreviewMenuLayer<Preview: View>: View {
         .onGeometryChange(for: CGSize.self) { $0.size } action: { actionsSize = $0 }
     }
 
-    /// Writes the choice of the action `id`, then closes the menu, the action to run once it has gone; nothing where
-    /// the actions no longer hold it.
+    /// Closes the menu for the action `id`, which runs once it has gone, its place written first.
     private func choose(_ id: MenuAction.ID, events: PreviewMenuEvents) {
-        if let chosen = PreviewMenuLook.choose(id, in: actions, events: events) {
-            dismiss(.action, events: events, afterwards: chosen.perform)
-        }
+        dismiss(.action, events: events, afterwards: PreviewMenuLook.choose(id, in: actions, events: events))
     }
 
     /// Closes the menu for `reason`, written first, with `afterwards` to run once it has gone.
