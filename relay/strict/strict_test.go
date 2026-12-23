@@ -384,3 +384,33 @@ func TestDecodeStopsPastTheDeepestNesting(t *testing.T) {
 		})
 	}
 }
+
+// pairs is a list a type of its own reads strictly, as a Nostr event or filter does.
+type pairs struct {
+	values []struct {
+		A int `json:"a"`
+	}
+}
+
+func (p *pairs) UnmarshalJSON(data []byte) error {
+	return strict.Decode(data, &p.values)
+}
+
+// A type that decodes itself through strict gives its refusals with their own paths, which strict puts under the
+// value's path, so a caller learns which part of the value is wrong.
+func TestAValueThatDecodesItselfStrictlyKeepsItsPaths(t *testing.T) {
+	var got struct {
+		Pairs []pairs `json:"pairs"`
+	}
+	err := strict.Decode([]byte(`{"pairs":[[{"a":1}],[{"a":1},{"a":"x","b":2}]]}`), &got)
+	want := strict.Errors{
+		{Path: "$.pairs[1][1].a", Problem: strict.WrongType}, {Path: "$.pairs[1][1].b", Problem: strict.UnknownKey},
+	}
+	var refusals strict.Errors
+	if !errors.As(err, &refusals) || !slices.Equal(refusals, want) {
+		t.Fatalf("got %v, want %v", err, want)
+	}
+	if err := strict.Decode([]byte(`{"pairs":[[{"a":1}],[]]}`), &got); err != nil || len(got.Pairs[0].values) != 1 {
+		t.Errorf("got %+v, %v", got, err)
+	}
+}

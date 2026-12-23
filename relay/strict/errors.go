@@ -35,7 +35,7 @@ const (
 )
 
 // Error renders the problem. A type that decodes itself may return one, or wrap one, to name what's wrong with its
-// value.
+// value; or return an Errors, as one that reads its value with Decode does.
 func (p Problem) Error() string {
 	return string(p)
 }

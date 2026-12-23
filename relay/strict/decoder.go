@@ -261,7 +261,7 @@ func (d *decoder) selfDecoding(t, base reflect.Type) bool {
 	target := reflect.New(base).Interface()
 	if self, isJSON := target.(json.Unmarshaler); isJSON {
 		if err := self.UnmarshalJSON(raw); err != nil {
-			d.refuse(problemOf(err))
+			d.refuseFrom(err)
 		}
 		return true
 	}
@@ -269,17 +269,27 @@ func (d *decoder) selfDecoding(t, base reflect.Type) bool {
 	if json.Unmarshal(raw, &text) != nil {
 		d.refuse(WrongType)
 	} else if err := target.(encoding.TextUnmarshaler).UnmarshalText([]byte(text)); err != nil {
-		d.refuse(problemOf(err))
+		d.refuseFrom(err)
 	}
 	return true
 }
 
-// problemOf is the Problem an error from a type that decodes itself names, or ValueRefused when it names none.
-func problemOf(err error) Problem {
-	if problem, isProblem := errors.AsType[Problem](err); isProblem {
-		return problem
+// refuseFrom records what a type that decodes itself refused: each refusal of an Errors, as a type that reads its
+// value with strict returns, at its own path under the value's; or else the Problem the error names, or ValueRefused
+// when it names none.
+func (d *decoder) refuseFrom(err error) {
+	if refusals, isErrors := errors.AsType[Errors](err); isErrors && len(refusals) > 0 {
+		at := render(d.path)
+		for _, refusal := range refusals {
+			d.refusals = append(d.refusals, Error{Path: at + strings.TrimPrefix(refusal.Path, "$"), Problem: refusal.Problem})
+		}
+		return
 	}
-	return ValueRefused
+	if problem, isProblem := errors.AsType[Problem](err); isProblem {
+		d.refuse(problem)
+		return
+	}
+	d.refuse(ValueRefused)
 }
 
 // keysOf finds a struct type's keys once per document.
