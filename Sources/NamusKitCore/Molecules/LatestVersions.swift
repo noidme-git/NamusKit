@@ -129,10 +129,10 @@ package struct LatestVersions<Version: Versioned>: Sendable {
 
     /// Why a version went.
     package enum Removal: Sendable, Hashable {
-        /// Its author deleted it.
+        /// Its author deleted it, or a newer version of its thing came in already deleted by ID and took it out.
         case deleted
 
-        /// It expired.
+        /// It expired, or a newer version of its thing came in already expired and took it out.
         case expired
 
         /// Newer versions of other things filled the capacity.
