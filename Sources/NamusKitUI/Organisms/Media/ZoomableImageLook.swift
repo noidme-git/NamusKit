@@ -266,8 +266,9 @@ enum ZoomableImageLook {
     private static let percent = FloatingPointFormatStyle<Double>.Percent.percent.precision(.fractionLength(0))
 }
 
-/// What a zoomable image writes to the log, under "ui.zoomable-image": that it showed and how it closed, and the zooms
-/// people make, by band. Never the picture or its exact magnification.
+/// What a zoomable image writes to the log, under "ui.zoomable-image": that it showed and how it closed, the zooms
+/// people make, by band, and a zoom put back to fitting as its page left view. Never the picture or its exact
+/// magnification.
 struct ZoomableImageEvents {
     private let log: Log
 
@@ -282,6 +283,11 @@ struct ZoomableImageEvents {
     /// The picture showed.
     func shown() {
         log.notice("shown")
+    }
+
+    /// The picture went back to fitting from a zoom, or from a pull down, once its page left view.
+    func fittedOutOfView() {
+        log.debug("fitted reason=leftView")
     }
 
     /// A person closed it, by `source`.
