@@ -132,7 +132,7 @@ func (i Instance) check(c *checker) {
 	c.required("$.host.size", i.Host.Size)
 	for index, address := range i.Host.Addresses {
 		if !address.IsValid() {
-			c.refuse("$.host.addresses"+at(index), Missing)
+			c.refuse("$.host.addresses"+item(index), Missing)
 		}
 	}
 	if len(i.Hostnames) == 0 {
@@ -141,17 +141,12 @@ func (i Instance) check(c *checker) {
 	for index, hostname := range i.Hostnames {
 		switch {
 		case !isHostname(hostname):
-			c.refuse("$.hostnames"+at(index), BadHostname)
+			c.refuse("$.hostnames"+item(index), BadHostname)
 		case slices.Contains(i.Hostnames[:index], hostname):
-			c.refuse("$.hostnames"+at(index), Repeated)
+			c.refuse("$.hostnames"+item(index), Repeated)
 		}
 	}
-	if len(i.Modules) == 0 {
-		c.refuse("$.modules", Missing)
-	}
-	for index, module := range i.Modules {
-		module.check(c, "$.modules"+at(index))
-	}
+	i.checkModules(c)
 	if i.Backup != nil {
 		i.checkBackup(c)
 	}
@@ -202,8 +197,8 @@ func (i Instance) checkSecrets(c *checker) {
 	}
 }
 
-// at renders an array's index as a step of a JSON path.
-func at(index int) string {
+// item renders an array's index as a step of a JSON path.
+func item(index int) string {
 	return "[" + strconv.Itoa(index) + "]"
 }
 

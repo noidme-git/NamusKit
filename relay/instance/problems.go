@@ -26,6 +26,15 @@ const (
 	BadTarget strict.Problem = "not a backup target: an https link with no credentials in it, or an absolute, clean folder"
 	// BadKind is a number that isn't an event kind: 0 to 65535.
 	BadKind strict.Problem = "not an event kind: 0 to 65535"
+	// NotTaken is a field the module it's given for doesn't take, such as a port for a module that doesn't
+	// listen.
+	NotTaken strict.Problem = "a field this module doesn't take"
+	// BadPort is a port that isn't 1 to 65535.
+	BadPort strict.Problem = "not a port: 1 to 65535"
+	// UnknownHostname is a route's hostname the instance doesn't list in its hostnames.
+	UnknownHostname strict.Problem = "a hostname the instance doesn't list"
+	// BadRoutePath is a route's path that isn't "/" and clean path elements.
+	BadRoutePath strict.Problem = `not a route's path: "/" and clean path elements, with no query`
 	// UnknownModule is a module this format doesn't know.
 	UnknownModule strict.Problem = "not a module: relay, gate, policy, search, blob, push or moderation"
 )
