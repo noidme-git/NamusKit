@@ -177,8 +177,8 @@ extension ListingDraftModel {
 
     /// A binding to one part of the price, reading `fallback` while there's no price, and writing only once there's
     /// one.
-    private func pricing<Value>(
-        _ part: WritableKeyPath<Listing.Pricing, Value>,
+    private func pricing<Value: Sendable>(
+        _ part: WritableKeyPath<Listing.Pricing, Value> & Sendable,
         default fallback: Value
     ) -> Binding<Value> {
         Binding(

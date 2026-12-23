@@ -66,7 +66,7 @@ extension RequestAction {
                 && negotiation.canMakeOffer(on: listing, by: viewer, openOffers: openOffers, at: date)
             return canSend ? [.send] : []
         }
-        return Set(negotiation.responses(to: offer, by: viewer, at: date).compactMap { response in
+        return Set(negotiation.responses(to: offer, by: viewer, at: date).compactMap { response -> RequestAction? in
             switch response {
             case .accept: .accept
             case .decline: .decline

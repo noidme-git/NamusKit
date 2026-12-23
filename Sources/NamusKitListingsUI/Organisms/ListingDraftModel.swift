@@ -233,7 +233,7 @@ public final class ListingDraftModel {
     ///   then all show, or when the centre can't take it, as ``submitError`` says.
     public func submit() async -> ListingWrite.ID? {
         await flush()
-        do {
+        do throws(ListingsError) {
             let write = try await center.submit(draft.id)
             submitError = nil
             log.info("Submitted the draft \(redacted: draft.id)")
@@ -263,7 +263,7 @@ public final class ListingDraftModel {
     public func addPhoto(_ data: Data, contentType: String, caption: String? = nil) async throws(ListingsError) {
         await flush()
         let photo: Listing.Photo
-        do {
+        do throws(ListingsError) {
             photo = try await center.addPhoto(data, contentType: contentType, caption: caption, to: draft.id)
         } catch {
             log.warning("Couldn't add a photo to the draft \(redacted: draft.id): \(error)")
@@ -342,7 +342,7 @@ public final class ListingDraftModel {
             let given = draft.content.attributes
             askedOptions[key] = asked
             tasks.run(.options(key), Task { [weak self, center] in
-                do {
+                do throws(ListingsError) {
                     let options = try await center.options(for: key, in: category, given: given)
                     guard !Task.isCancelled else { return }
                     self?.loaded(options, for: key, asked: asked)
@@ -390,7 +390,7 @@ extension ListingDraftModel {
     }
 
     /// What a choice's options were asked for: the category and the values they depend on.
-    private struct OptionsQuestion: Equatable {
+    private struct OptionsQuestion: Equatable, Sendable {
         var category: ListingCategory.ID
         var values: [ListingAttribute.Key: AttributeValue]
     }
