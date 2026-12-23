@@ -7921,7 +7921,7 @@
       }
     },
     "More actions" : {
-      "comment" : "What VoiceOver calls the button with an ellipsis at the start of a bar along the bottom of a screen, which opens a menu of the actions the bar has no room to show, such as Store and Chat.",
+      "comment" : "What VoiceOver and Voice Control call a button with an ellipsis that opens a menu of more actions, such as Edit and Delete on a row, or the actions a bar along the bottom of a screen has no room to show.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -15304,7 +15304,7 @@
       }
     },
     "form-template.problem %@ %@" : {
-      "comment" : "A line of the list at the top of a form people tried to save, of what they still need to fix: the field's name, then what's wrong with it, such as Email: Enter an email address like name@example.com.",
+      "comment" : "A line of the list at the top of a form people tried to save, or of a step of a task they tried to go on from, of what they still need to fix: the field's name, then what's wrong with it, such as Email: Enter an email address like name@example.com.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -15333,7 +15333,7 @@
       }
     },
     "form-template.problems %lld" : {
-      "comment" : "The heading of a list at the top of a form people tried to save, of the fields they still need to fix: how many there are, such as 2 fields to fix.",
+      "comment" : "The heading of a list at the top of a form people tried to save, or of a step of a task they tried to go on from, of the fields they still need to fix: how many there are, such as 2 fields to fix.",
       "localizations" : {
         "en" : {
           "variations" : {
