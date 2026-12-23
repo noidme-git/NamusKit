@@ -1,7 +1,6 @@
 import Foundation
 import NamusKitChatUI
-import NamusKitIdentity
-import NamusKitMessaging
+import NamusKitCore
 import NamusKitUI
 import Testing
 
@@ -52,7 +51,7 @@ struct ConversationModelOpeningTests {
         #expect(await service.calls.contains(.loadPage(before: nil, limit: 7)))
         #expect(model.timeline.contains(.unreadDivider(count: 5)))
         let divider = model.timeline.firstIndex { $0.id == .unreadDivider }
-        let firstNew = model.timeline.firstIndex { $0.id == .message(id("new0")) }
+        let firstNew = model.timeline.firstIndex { $0.id == .message(key("new0")) }
         #expect(divider.map { $0 + 1 } == firstNew)
     }
 
@@ -118,7 +117,7 @@ struct ConversationModelOpeningTests {
         ])
         let model = makeModel(service, pageSize: 3)
         await model.start()
-        let quote = QuoteSummary(older, author: TestPeople().author(older.author))
+        let quote = QuoteSummary(older, author: TestPeople().author(older.key.author))
         #expect(model.item("r")?.quote == quote)
         #expect(model.item("r2")?.quote == quote)
         #expect(await service.calls.filter { $0 == .loadMessages([id("older")]) }.count == 1)
@@ -187,7 +186,7 @@ struct ConversationModelOpeningTests {
 
     @Test("The people directory and the media directory show at once when set")
     func directoriesRebuild() async throws {
-        let clip = Message.Attachment(reference: "clip", contentType: "audio/mp4")
+        let clip = MessageRecord.Attachment(reference: "clip", contentType: "audio/mp4")
         let service = ScriptedConversationService(messages: [
             incoming("", id: "a", attachments: [clip], isRead: true, reactions: [reaction("👍", by: asha)])
         ])
@@ -197,7 +196,7 @@ struct ConversationModelOpeningTests {
         model.media = TestMedia(descriptors: ["clip": try descriptor(.voiceNote, duration: .seconds(2))])
         #expect(model.item("a")?.kind == .voice(.seconds(2)))
         var people = TestPeople()
-        people.names[asha.fingerprint] = "Asha K"
+        people.names[asha.id] = "Asha K"
         model.people = AshaIsYou(base: people)
         #expect(model.item("a")?.reactions.first?.includesYou == true)
     }
@@ -206,11 +205,11 @@ struct ConversationModelOpeningTests {
 /// A directory in which Asha is the person viewing.
 private struct AshaIsYou: PeopleDirectory {
     var base: TestPeople
-    var you: Fingerprint {
-        asha.fingerprint
+    var you: PersonID {
+        asha.id
     }
 
-    func author(_ person: Fingerprint) -> AuthorSummary {
+    func author(_ person: PersonID) -> AuthorSummary {
         base.author(person)
     }
 }

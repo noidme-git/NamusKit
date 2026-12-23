@@ -1,10 +1,9 @@
 import Foundation
-import NamusKitMessaging
 import NamusKitUI
 
-/// Lays a conversation's messages out as its timeline: a day's start before its first message, the unread line above
-/// the first unread one, each message joined to its run, its author named where a group's bubble names them, and its
-/// quote resolved.
+/// Lays a conversation's messages out as its timeline: a day's start before its first message, by history date, the
+/// unread line above the first unread one, each message joined to its run, its author named where a group's bubble
+/// names them, and its quote resolved.
 struct TimelineLayout {
     /// When messages run together.
     var runPolicy: RunPolicy
@@ -25,48 +24,61 @@ struct TimelineLayout {
     ///   - quoted: Messages replies may quote, by identifier: those shown and those looked up beyond them.
     ///   - pendingQuotes: Messages still being looked up, whose replies show no quote yet.
     func items(
-        for messages: [Message],
+        for messages: [MessageRecord],
         unreadDivider: UnreadDivider?,
-        quoted: [Message.ID: Message],
-        pendingQuotes: Set<Message.ID>
+        quoted: [MessageRecord.ID: MessageRecord],
+        pendingQuotes: Set<MessageRecord.ID>
     ) -> [TimelineItem] {
         var items: [TimelineItem] = []
         items.reserveCapacity(messages.count + 8)
         for (index, message) in messages.enumerated() {
             let previous = index > messages.startIndex ? messages[index - 1] : nil
             let next = index + 1 < messages.endIndex ? messages[index + 1] : nil
-            let startsDay = previous.map { !calendar.isDate($0.sentDate, inSameDayAs: message.sentDate) } ?? true
+            let startsDay = previous.map { !calendar.isDate($0.historyDate, inSameDayAs: message.historyDate) } ?? true
             if startsDay {
-                items.append(.day(calendar.startOfDay(for: message.sentDate)))
+                items.append(.day(calendar.startOfDay(for: message.historyDate)))
             }
-            let isFirstUnread = unreadDivider?.firstUnread == message.id
+            let isFirstUnread = unreadDivider?.firstUnread == message.key
             if let unreadDivider, isFirstUnread {
                 items.append(.unreadDivider(count: unreadDivider.count))
             }
             let continuesPrevious = !isFirstUnread
                 && previous.map { runPolicy.continues($0, with: message, in: calendar) } == true
             let continuesNext = next.map { next in
-                unreadDivider?.firstUnread != next.id && runPolicy.continues(message, with: next, in: calendar)
+                unreadDivider?.firstUnread != next.key && runPolicy.continues(message, with: next, in: calendar)
             } == true
-            items.append(.message(MessageItem(
+            items.append(.message(item(
                 message,
                 run: RunPosition(continuesPrevious: continuesPrevious, continuesNext: continuesNext),
                 showsAuthor: isGroup && message.direction == .incoming && !continuesPrevious,
-                quote: quote(for: message, quoted: quoted, pending: pendingQuotes),
-                people: people,
-                media: media
+                quoted: quoted,
+                pending: pendingQuotes
             )))
         }
         return items
     }
 
-    /// The quote above `message`: nil for no reply, or while its original is looked up; unavailable when the
-    /// original isn't on this device, or is in another conversation, which a reply can't quote.
-    func quote(for message: Message, quoted: [Message.ID: Message], pending: Set<Message.ID>) -> QuoteSummary? {
-        guard let id = message.inReplyTo, !pending.contains(id) else { return nil }
-        guard let original = quoted[id], original.conversationID == message.conversationID else {
-            return .unavailable
+    /// The bubble of `message`, quoting the message it replies to: no quote while that's looked up, and an
+    /// unavailable one when it isn't on this device, or is in another conversation, which a reply can't quote.
+    func item(
+        _ message: MessageRecord,
+        run: RunPosition,
+        showsAuthor: Bool,
+        quoted: [MessageRecord.ID: MessageRecord],
+        pending: Set<MessageRecord.ID>
+    ) -> MessageItem {
+        let original = message.inReplyTo.flatMap { quoted[$0] }
+        var item = MessageItem(
+            message,
+            run: run,
+            showsAuthor: showsAuthor,
+            quoting: original,
+            people: people,
+            media: media
+        )
+        if let id = message.inReplyTo, pending.contains(id) {
+            item.quote = nil
         }
-        return QuoteSummary(original, author: people.summary(of: original.author), media: media)
+        return item
     }
 }

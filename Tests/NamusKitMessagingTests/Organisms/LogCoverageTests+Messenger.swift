@@ -13,7 +13,10 @@ extension LogCoverageTests {
         let bob = Identity().publicIdentity
         let chat = try await alice.messenger.conversation(with: bob)
         _ = try await alice.messenger.conversation(with: bob)
-        let sent = try await alice.messenger.send(Message.Body(text: "zebra hello"), in: chat.id)
+        // Only whether there's a part is written: never its kind or payload.
+        let kind = try #require(Message.Part.Kind(rawValue: "zebra.offer"))
+        let part = try #require(Message.Part(kind: kind, version: 1, payload: Data("zebra".utf8)))
+        let sent = try await alice.messenger.send(Message.Body(text: "zebra hello", part: part), in: chat.id)
         await #expect(throws: MessagingError.emptyMessage) {
             try await alice.messenger.send(Message.Body(text: " "), in: chat.id)
         }
@@ -21,28 +24,30 @@ extension LogCoverageTests {
         await #expect(throws: MessagingError.conversationNotFound) {
             try await alice.messenger.send(Message.Body(text: "zebra"), in: elsewhere)
         }
-        try await alice.messenger.edit(sent.id, text: "zebra edited")
-        try await alice.messenger.react(to: sent.id, with: "🦓")
-        try await alice.messenger.react(to: sent.id, with: nil)
-        await #expect(throws: MessagingError.invalidReaction) { try await alice.messenger.react(to: sent.id, with: "") }
-        try await alice.messenger.resend(sent.id)
+        try await alice.messenger.edit(sent.key, text: "zebra edited")
+        try await alice.messenger.react(to: sent.key, with: "🦓")
+        try await alice.messenger.react(to: sent.key, with: nil)
+        await #expect(throws: MessagingError.invalidReaction) {
+            try await alice.messenger.react(to: sent.key, with: "")
+        }
+        try await alice.messenger.resend(sent.key)
         await alice.messenger.apply(.failed(.refused), to: sent.id, for: bob.destination)
-        try await alice.messenger.resend(sent.id)
-        try await alice.messenger.delete(sent.id)
-        await #expect(throws: MessagingError.notEditable) { try await alice.messenger.edit(sent.id, text: "zebra") }
+        try await alice.messenger.resend(sent.key)
+        try await alice.messenger.delete(sent.key)
+        await #expect(throws: MessagingError.notEditable) { try await alice.messenger.edit(sent.key, text: "zebra") }
 
         let category = "messaging"
         let message = token(sent.id)
         expectEntry(.info, category, "Started the conversation with \(token(bob.fingerprint))")
         #expect(sink.entries.filter { $0.message.hasPrefix("Started the conversation") }.count == 1)
         expectEntry(.info, category, """
-            Sent \(message) in \(token(chat.id)) to 1 participants, with 0 attachments, a reply false
+            Sent \(message) in \(token(chat.id)) to 1 participants, with 0 attachments, a reply false, a part true
             """)
         expectEntry(.warning, category, "Couldn't send a message in \(token(chat.id)): MessagingError.emptyMessage")
         expectEntry(.warning, category, """
             Couldn't send a message in \(token(elsewhere)): MessagingError.conversationNotFound
             """)
-        expectEntry(.info, category, "Edited \(message), for everyone in \(token(chat.id))")
+        expectEntry(.info, category, "Edited \(message), for everyone in \(token(chat.id)), with a part true")
         expectEntry(.info, category, "Reacted to \(message)")
         expectEntry(.info, category, "Took back the reaction to \(message)")
         expectEntry(.warning, category, "Couldn't react to \(message): MessagingError.invalidReaction")
@@ -61,9 +66,9 @@ extension LogCoverageTests {
         let bob = Identity().publicIdentity
         let chat = try await alice.messenger.conversation(with: bob)
         let sent = try await alice.messenger.send(Message.Body(text: "zebra hello"), in: chat.id)
-        try await alice.messenger.removeMessage(sent.id)
-        try await alice.messenger.removeMessage(sent.id)
-        try await alice.messenger.removeMessages(sentBefore: at(10))
+        try await alice.messenger.removeMessage(sent.key)
+        try await alice.messenger.removeMessage(sent.key)
+        try await alice.messenger.removeMessages(before: at(10))
         try await alice.messenger.removeConversation(chat.id)
 
         let category = "messaging"
@@ -85,9 +90,9 @@ extension LogCoverageTests {
         try await alice.store.save(request)
         try await alice.store.dropMessagesTable()
 
-        await #expect(throws: MessagingError.self) { try await alice.messenger.removeMessage(sent.id) }
+        await #expect(throws: MessagingError.self) { try await alice.messenger.removeMessage(sent.key) }
         await #expect(throws: MessagingError.self) {
-            try await alice.messenger.removeMessages(sentBefore: at(10), in: chat.id)
+            try await alice.messenger.removeMessages(before: at(10), in: chat.id)
         }
         await #expect(throws: MessagingError.self) { try await alice.messenger.removeConversation(chat.id) }
         await #expect(throws: MessagingError.self) { try await alice.messenger.acceptRequest(request.id) }
@@ -124,12 +129,12 @@ extension LogCoverageTests {
 
         let category = "messaging"
         let destination = token(sender.fingerprint.hexEncodedString())
-        expectEntry(.info, category, "Started following the outbox and the store")
+        expectEntry(.info, category, "Started following the outbox, and the groups' members true")
         expectEntry(.debug, category, "Handed the outbox 0 queued messages again")
         expectEntry(.debug, category, "Following the outbox already: the start does nothing")
         expectEntry(.notice, category, "The receipt policy changed: sends read receipts false, reciprocal true")
         #expect(sink.entries.filter { $0.level == .notice }.count == 1)
-        expectEntry(.info, category, "Stopped following the outbox and the store")
+        expectEntry(.info, category, "Stopped following the outbox and the groups' members")
         expectEntry(.debug, category, "Not following the outbox: the stop does nothing")
         expectEntry(.debug, category, "Sent a delivered receipt for 1 messages to \(token(sender.fingerprint))")
         expectEntry(.debug, category, """
@@ -166,7 +171,7 @@ extension LogCoverageTests {
         _ = try await bob.messenger.receive(sealed(read))
         await bob.messenger.setReceiptPolicy(ReceiptPolicy(sendsReadReceipts: false))
         _ = try await bob.messenger.receive(sealed(.receipt(.read, for: [own.id])))
-        try await bob.messenger.markRead(in: .direct(alice.fingerprint), through: later)
+        try await bob.messenger.markRead(through: later.key(in: .direct(alice.fingerprint), by: alice.fingerprint))
 
         let category = "messaging"
         let person = token(alice.fingerprint)
@@ -194,11 +199,20 @@ extension LogCoverageTests {
         let alice = Identity()
         let tooOld = Event.message("zebra", date: startDate.addingTimeInterval(-MessageStore.removalMemory - 1))
         _ = try await bob.messenger.receive(tooOld.sealed(from: alice, to: bob.publicIdentity))
-        try await bob.store.removeMessages(sentBefore: startDate)
-        let pastRetention = Event.message("zebra", date: startDate.addingTimeInterval(-1))
-        _ = try await bob.messenger.receive(pastRetention.sealed(from: alice, to: bob.publicIdentity))
-        let edit = Event.change(.edit(Message.ID(pastRetention.id), text: "zebra"), date: pastRetention.date)
+        // A message removed here, which a copy brings again, and its author's edit of it.
+        let chat = Conversation(with: alice.publicIdentity)
+        try await bob.store.save(chat)
+        let removed = storedMessage("zebra", in: chat.id, author: alice.fingerprint)
+        try await bob.store.add(removed)
+        try await bob.store.removeMessage(removed.key)
+        let copy = Event.message("zebra", id: removed.id.rawValue, date: startDate)
+        _ = try await bob.messenger.receive(copy.sealed(from: alice, to: bob.publicIdentity))
+        let edit = Event.change(.edit(removed.id, text: "zebra"), date: startDate)
         _ = try await bob.messenger.receive(edit.sealed(from: alice, to: bob.publicIdentity))
+        // A retention cutoff an app set later than now keeps out what arrives before it.
+        try await bob.store.removeMessages(before: startDate.addingTimeInterval(60))
+        let early = Event.message("zebra", date: startDate)
+        _ = try await bob.messenger.receive(early.sealed(from: alice, to: bob.publicIdentity))
 
         let category = "messaging"
         let person = token(alice.fingerprint)
@@ -206,9 +220,12 @@ extension LogCoverageTests {
             Turned down \(token(tooOld.id)) from \(person), unanswered: sent too long ago to tell from a copy of a \
             message removed here
             """)
-        expectEntry(.debug, category, "Message \(token(pastRetention.id)) was removed here or is past retention")
+        expectEntry(.debug, category, "Message \(token(removed.id)) was removed here or is past retention")
         expectEntry(.debug, category, """
-            The edit of \(token(pastRetention.id)) from \(person) is for a message kept out here: answered, and dropped
+            The edit of \(token(removed.id)) from \(person) is for a message kept out here: answered, and dropped
+            """)
+        expectEntry(.info, category, """
+            Turned down \(token(early.id)): arrived before its conversation's retention cutoff
             """)
         expectNothingPersonal()
     }
@@ -218,7 +235,7 @@ extension LogCoverageTests {
         let alice = Identity()
         let carol = Identity()
         let team = "zebra-team"
-        try await bob.store.save(Conversation(group: team, participants: [alice.publicIdentity, carol.publicIdentity]))
+        bob.join(team, with: [alice.publicIdentity, carol.publicIdentity])
         let later = Message.ID()
         // Carol edits Alice's message before it arrives: it's held, then turned down once the message shows who wrote
         // it, without costing the message itself.
@@ -264,8 +281,12 @@ extension LogCoverageTests {
         expectEntry(.info, category, """
             Refused \(token(fromRefused.id)) from \(token(refused.fingerprint)), as the sender policy says
             """)
-        expectEntry(.info, category, "Accepted the request in \(token(request)): answering 1 messages")
-        expectEntry(.debug, category, "Conversation \(token(request)) isn't a request: nothing to accept")
+        expectEntry(.info, category, """
+            Accepted the request in \(token(request)), 1 conversations with its person in all: answering 1 messages
+            """)
+        expectEntry(.debug, category, """
+            No conversation with the person of \(token(request)) is a request: nothing to accept
+            """)
         expectEntry(.warning, category, """
             Couldn't accept the request in \(token(missing)): MessagingError.conversationNotFound
             """)
@@ -278,9 +299,9 @@ extension LogCoverageTests {
         let team = "zebra-team"
         let held = Event.message("zebra to all", group: team)
         _ = try await bob.messenger.receive(held.sealed(from: alice, to: bob.publicIdentity))
-        try await bob.store.save(Conversation(group: team, participants: [alice.publicIdentity]))
-        let taken = "Taking in 1 events held for group \(token(team))"
-        await sink.waitForEntry { $0.message == taken }
+        bob.join(team, with: [alice.publicIdentity])
+        let changed = "Group \(token(team)) changed: cancelled 0 items to former members, released 1 held events"
+        await sink.waitForEntry { $0.message == changed }
         // One more event waiting for a group than the messenger keeps: the oldest is forgotten. A group's events wait
         // unanswered, so nothing else piles up meanwhile.
         for _ in 0...1_000 {
@@ -290,14 +311,70 @@ extension LogCoverageTests {
 
         let category = "messaging"
         expectEntry(.debug, category, """
-            Holding \(token(held.id)) from \(token(alice.fingerprint)) until group \(token(team)) lists them
+            Holding \(token(held.id)) from \(token(alice.fingerprint)) until group \(token(team)) admits them
             """)
-        expectEntry(.debug, category, taken)
-        expectEntry(.debug, category, """
-            Checked the 0 messages of \(token(Conversation.ID.group(team))) that haven't reached everyone for those \
-            taken out
-            """)
+        expectEntry(.debug, category, "Taking in 1 events held for group \(token(team))")
+        expectEntry(.info, category, "Started the conversation of group \(token(team))")
+        expectEntry(.info, category, changed)
         expectEntry(.warning, category, "Forgot the 1 oldest events held, to keep within the limits on what's held")
+        expectNothingPersonal()
+    }
+
+    @Test func aMessengerLogsWhatItTurnsDownForTheGroupsItHasNoPartIn() async throws {
+        let bob = try await loggedPerson(isSending: true)
+        let alice = Identity()
+        let team = "zebra-team"
+        bob.join(team, with: [alice.publicIdentity])
+        let sent = try await bob.messenger.send(Message.Body(text: "zebra hi"), in: .group(team))
+        let unread = storedMessage("zebra", in: .group(team), author: alice.fingerprint, sentAt: 1)
+        try await bob.store.add(unread)
+        // Bob is taken out: what Alice sends now is turned down, and nothing Bob sent goes again.
+        bob.groups.set([alice.publicIdentity], of: team)
+        let left = Event.message("zebra after you left", group: team)
+        _ = try await bob.messenger.receive(left.sealed(from: alice, to: bob.publicIdentity))
+        await #expect(throws: MessagingError.notAMember) { try await bob.messenger.resend(sent.key) }
+        try await bob.messenger.markRead(through: unread.key)
+        await bob.messenger.start()
+        let noGroups = try await loggedPerson(takesPartInGroups: false)
+        _ = try await noGroups.messenger.receive(left.sealed(from: alice, to: noGroups.publicIdentity))
+
+        let category = "messaging"
+        let group = token(Conversation.ID.group(team))
+        let person = token(alice.fingerprint)
+        expectEntry(.info, category, "Turned down a group event from \(person): not a member here")
+        expectEntry(.warning, category, "Couldn't send again \(token(sent.id)): MessagingError.notAMember")
+        expectEntry(.warning, category, "No read receipts for \(group): MessagingError.notAMember")
+        expectEntry(.warning, category, """
+            Left the messages of \(group) that haven't reached everyone as they are: MessagingError.notAMember
+            """)
+        expectEntry(.info, category, """
+            Turned down a group event from \(person): this messenger takes part in no group
+            """)
+        expectNothingPersonal()
+    }
+
+    @Test func aMessengerLogsGroupsItCanNotRead() async throws {
+        let identity = Identity()
+        let store = try MessageStore(location: .inMemory, now: now.closure, log: log)
+        let outbox = Outbox(transports: [UnreachableTransport()], store: InMemoryFileStore(), now: now.closure)
+        let messenger = Messenger(
+            identity: identity,
+            store: store,
+            outbox: outbox,
+            groups: UnreadableGroupMembership(),
+            now: now.closure,
+            log: log
+        )
+        await messenger.start()
+        let team = Conversation.ID.group("zebra-team")
+        await #expect(throws: UnreadableGroupMembership.Unreadable.self) {
+            try await messenger.send(Message.Body(text: "zebra"), in: team)
+        }
+
+        let category = "messaging"
+        expectEntry(.error, category, "Couldn't follow the groups' members: UnreadableGroupMembership.Unreadable")
+        expectEntry(.info, category, "Started following the outbox, and the groups' members false")
+        expectEntry(.error, category, "Couldn't send a message in \(token(team)): UnreadableGroupMembership.Unreadable")
         expectNothingPersonal()
     }
 }

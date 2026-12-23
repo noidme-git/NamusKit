@@ -1,6 +1,5 @@
 import Foundation
 import NamusKitChatUI
-import NamusKitMessaging
 import Testing
 
 /// Messages run together by author, direction and day, and, when the policy says, by how long between them.
@@ -44,6 +43,19 @@ struct RunPolicyTests {
         let policy = RunPolicy(maximumGap: .seconds(60))
         #expect(policy.continues(incoming("One", at: 100), with: incoming("Two", at: 70), in: utc))
         #expect(!policy.continues(incoming("One", at: 100), with: incoming("Two", at: 10), in: utc))
+    }
+
+    @Test("Runs go by the messages' place in history, not their authors' clocks")
+    func runsByHistory() {
+        let first = incoming("One", at: 24 * 3_600 + 60)
+        // Sent "the day before" by a clock that ran behind, it came a minute after the first.
+        let second = incoming("Two", at: 60, inHistoryAt: 24 * 3_600 + 120)
+        #expect(policy.continues(first, with: second, in: utc))
+        let gapped = RunPolicy(maximumGap: .seconds(300))
+        #expect(gapped.continues(first, with: second, in: utc))
+        // Sent seventy seconds after the first by its author's clock, it came over fifteen minutes after it.
+        let late = incoming("Three", at: 24 * 3_600 + 130, inHistoryAt: 24 * 3_600 + 1_120)
+        #expect(!gapped.continues(first, with: late, in: utc))
     }
 
     @Test("A deleted message stays in its author's run")
