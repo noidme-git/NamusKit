@@ -7,6 +7,7 @@
 package ratelimit
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -22,9 +23,9 @@ type Class string
 type Scope string
 
 const (
-	// ScopeNetwork64 is a home network: an IPv6 /64, or an IPv4 address.
+	// ScopeNetwork64 is a home network: an IPv6 /64, or an IPv4 address, the home Networks gives.
 	ScopeNetwork64 Scope = "net64"
-	// ScopeNetwork48 is a site's networks: an IPv6 /48, or an IPv4 address.
+	// ScopeNetwork48 is a site's networks: an IPv6 /48, or an IPv4 address, the site Networks gives.
 	ScopeNetwork48 Scope = "net48"
 	// ScopePublicKey is one public key, such as an event's author.
 	ScopePublicKey Scope = "key"
@@ -32,7 +33,8 @@ const (
 	ScopeEveryone Scope = "all"
 )
 
-// Key names one bucket: the class it paces, the scope of its ID, and the ID.
+// Key names one bucket: the class it paces, the scope of its ID, and the ID. A Keyer makes keys whose IDs hold no
+// address or public key in clear.
 type Key struct {
 	Class Class
 	Scope Scope
@@ -40,18 +42,25 @@ type Key struct {
 }
 
 // Limit is the bucket each key of one class and scope gets: Burst tokens at once, then PerSecond more each second,
-// never more than Burst.
+// never more than Burst. MaxWait is the longest a take may wait for this bucket's tokens, which pacing uses: a take
+// that would wait longer is refused. Zero lets no take wait.
 type Limit struct {
 	Class     Class
 	Scope     Scope
 	Burst     int
 	PerSecond float64
+	MaxWait   time.Duration
 }
 
-// Config is a table's limits, one for each class and scope it paces.
+// Config is a table's limits, one for each class and scope it paces, and the most buckets it keeps at once. Zero
+// MaxEntries keeps DefaultMaxEntries. MaxEntries is at least the keys one take names, or that take holds more.
 type Config struct {
-	Limits []Limit
+	Limits     []Limit
+	MaxEntries int
 }
+
+// DefaultMaxEntries is the most buckets a table keeps at once when its config doesn't say.
+const DefaultMaxEntries = 1 << 16
 
 // Never is the wait Take gives for what no wait lets through.
 const Never = time.Duration(math.MaxInt64)
@@ -79,17 +88,24 @@ type bucket struct {
 	at     time.Time
 }
 
-// Table keeps a bucket for each key it meets. Several goroutines may use it at once.
+// Table keeps a bucket for each key it meets, up to its config's MaxEntries. When a new key finds it full, it
+// forgets every full bucket, which a new key's bucket would equal, and then the fullest, keeping the emptiest, until
+// an eighth of its room is free. Several goroutines may use it at once.
 type Table struct {
-	now     func() time.Time
-	limits  map[kind]Limit
-	lock    sync.Mutex
-	buckets map[Key]*bucket
+	now        func() time.Time
+	limits     map[kind]Limit
+	maxEntries int
+	lock       sync.Mutex
+	buckets    map[Key]*bucket
 }
 
 // NewTable makes a table that paces by the config's limits on the clock now. It refuses a limit without a class or
-// a scope, with a burst below 1 or a rate a second that isn't a number above zero, and a class and scope given twice.
+// a scope, with a burst below 1, a rate a second that isn't a number above zero or a MaxWait below zero, a class
+// and scope given twice, and a MaxEntries below zero.
 func NewTable(config Config, now func() time.Time) (*Table, error) {
+	if config.MaxEntries < 0 {
+		return nil, fmt.Errorf("%w: a MaxEntries below zero", ErrConfig)
+	}
 	limits := make(map[kind]Limit, len(config.Limits))
 	for index, limit := range config.Limits {
 		problem := ""
@@ -100,6 +116,8 @@ func NewTable(config Config, now func() time.Time) (*Table, error) {
 			problem = "a burst below 1"
 		case !(limit.PerSecond > 0) || math.IsInf(limit.PerSecond, 1):
 			problem = "a rate a second that isn't a number above zero"
+		case limit.MaxWait < 0:
+			problem = "a MaxWait below zero"
 		}
 		if _, given := limits[kind{limit.Class, limit.Scope}]; given && problem == "" {
 			problem = "a class and scope given before"
@@ -109,12 +127,18 @@ func NewTable(config Config, now func() time.Time) (*Table, error) {
 		}
 		limits[kind{limit.Class, limit.Scope}] = limit
 	}
-	return &Table{now: now, limits: limits, buckets: map[Key]*bucket{}}, nil
+	maxEntries := config.MaxEntries
+	if maxEntries == 0 {
+		maxEntries = DefaultMaxEntries
+	}
+	return &Table{now: now, limits: limits, maxEntries: maxEntries, buckets: map[Key]*bucket{}}, nil
 }
 
-// Take spends cost tokens from the bucket of every key it's given, and passes when each of them holds that many
-// now. When one doesn't, it spends nothing and refuses, with the wait until every bucket holds the cost: the
-// strictest bucket decides. A key given twice pays once. A key's first take finds its bucket full.
+// Take spends cost tokens from the bucket of every key it's given. The wait is how long until every one of those
+// buckets holds the cost: the strictest bucket decides. When the wait is zero, or no longer than the smallest
+// MaxWait of the keys' limits, Take spends the tokens and passes: the taker goes after the wait, and a bucket that
+// lent tokens ahead of time holds fewer than none until it earns them back. Otherwise it spends nothing and refuses,
+// and the wait is the retry hint. A key given twice pays once. A key's first take finds its bucket full.
 //
 // It refuses with the wait Never a cost below 1, a cost over a bucket's burst, a take with no keys, and a key whose
 // class and scope have no limit, so a misspelt class is never left unpaced.
@@ -125,20 +149,29 @@ func (t *Table) Take(cost int, keys ...Key) (wait time.Duration, ok bool) {
 	now := t.now()
 	t.lock.Lock()
 	defer t.lock.Unlock()
+	patience := Never
+	fresh := 0
 	for index, key := range keys {
 		limit, limited := t.limits[kind{key.Class, key.Scope}]
 		if !limited || cost > limit.Burst {
 			return Never, false
 		}
+		patience = min(patience, limit.MaxWait)
 		if slices.Contains(keys[:index], key) {
 			continue
+		}
+		if _, found := t.buckets[key]; !found {
+			fresh++
 		}
 		if lack := float64(cost) - t.level(key, limit, now); lack > 0 {
 			wait = max(wait, untilTokens(lack, limit.PerSecond))
 		}
 	}
-	if wait > 0 {
+	if wait > patience {
 		return wait, false
+	}
+	if len(t.buckets)+fresh > t.maxEntries {
+		t.makeRoom(now, fresh, keys)
 	}
 	for index, key := range keys {
 		if slices.Contains(keys[:index], key) {
@@ -155,7 +188,7 @@ func (t *Table) Take(cost int, keys ...Key) (wait time.Duration, ok bool) {
 			spent.at = now
 		}
 	}
-	return 0, true
+	return wait, true
 }
 
 // Level is the tokens a key's bucket holds now: its burst when the key hasn't taken any, and zero when its class and
@@ -181,6 +214,46 @@ func (t *Table) level(key Key, limit Limit, now time.Time) float64 {
 	}
 	gained := max(0, now.Sub(held.at).Seconds()) * limit.PerSecond
 	return min(float64(limit.Burst), held.tokens+gained)
+}
+
+// makeRoom forgets buckets until fresh more fit with an eighth of the room free: first every full bucket, then the
+// fullest for its burst, and of buckets equally full, the first in the keys' order. It keeps the buckets of the keys
+// a take names. The caller holds the lock.
+func (t *Table) makeRoom(now time.Time, fresh int, keep []Key) {
+	type held struct {
+		key  Key
+		fill float64
+	}
+	var partial []held
+	for key := range t.buckets {
+		if slices.Contains(keep, key) {
+			continue
+		}
+		limit := t.limits[kind{key.Class, key.Scope}]
+		level := t.level(key, limit, now)
+		if level >= float64(limit.Burst) {
+			delete(t.buckets, key)
+			continue
+		}
+		partial = append(partial, held{key, level / float64(limit.Burst)})
+	}
+	target := t.maxEntries - max(fresh, t.maxEntries/8)
+	if len(t.buckets) <= target {
+		return
+	}
+	slices.SortFunc(partial, func(a, b held) int {
+		if a.fill != b.fill {
+			return cmp.Compare(b.fill, a.fill)
+		}
+		return cmp.Or(cmp.Compare(a.key.Class, b.key.Class), cmp.Compare(a.key.Scope, b.key.Scope),
+			cmp.Compare(a.key.ID, b.key.ID))
+	})
+	for _, fullest := range partial {
+		if len(t.buckets) <= target {
+			break
+		}
+		delete(t.buckets, fullest.key)
+	}
 }
 
 // untilTokens is the wait for a bucket that gains perSecond tokens a second to gain lack more, rounded up to the
