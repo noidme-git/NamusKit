@@ -64,6 +64,11 @@ func (c *Conn) next() (Kind, []byte, error) {
 			kind = Kind(h.opcode)
 		}
 		have := len(message)
+		// The limit is checked on the header, so a message over it is refused before a byte of its payload is
+		// read, and nothing read grows past the limit.
+		if h.length > uint64(c.opts.MaxMessage-int64(have)) {
+			return 0, nil, c.fail(MessageTooBig)
+		}
 		message = slices.Grow(message, int(h.length))[:have+int(h.length)]
 		if err := c.readPayload(h, message[have:]); err != nil {
 			return 0, nil, c.lost(err)
