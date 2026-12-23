@@ -72,8 +72,8 @@ public struct Report: Sendable, Hashable, Codable, Identifiable {
 }
 
 extension Report {
-    /// A report's identifier, made on the device: 1 to 128 bytes of UTF-8, compared as it is and never shown. It's coded
-    /// as that text, and the operator works out the report's ticket number from it as the device does.
+    /// A report's identifier, made on the device: 1 to 128 bytes of UTF-8, compared as it is and never shown. It's
+    /// coded as that text, and the operator works out the report's ticket number from it as the device does.
     public struct ID: TextIdentifier, RawRepresentable, Sendable, Hashable, Codable, CodingKeyRepresentable,
         CustomStringConvertible {
         /// The identifier's text.

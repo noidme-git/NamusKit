@@ -5,10 +5,10 @@ decision, with no backend and no screens of its own.
 
 ## Overview
 
-A person reports a ``ReportSubject``: a person, an item, a message or a photo or video, by the identifier the app or
-its server knows it by, with who made it and where it sits when they're known. The ``Report`` names a reason from the
-operator's ``ReportCatalogue``, and carries the person's own words, their ``Report/Answers`` and any ``Evidence``,
-bounded by ``Report/Limits`` so it stays within what an operator takes.
+A person reports a ``ReportSubject``: a person, an item, a message or a photo or video, by its ``ContentID``, the
+identifier the app or its server knows it by, with who made it and where it sits when they're known. The ``Report``
+names a reason from the operator's ``ReportCatalogue``, and carries the person's own words, their ``Report/Answers``
+and any ``Evidence``, bounded by ``Report/Limits`` so it stays within what an operator takes.
 
 Filing a report makes a ``ReportTicket``. Its ``ReportTicket/Number``, such as R-7K2M-9QXD-4HTA, is worked out from
 the report's identifier, so the device shows it before the report is sent and the operator works out the same one; a
@@ -31,6 +31,7 @@ writes an identifier only redacted, never a report's words.
 ### Subjects and reports
 
 - ``ReportSubject``
+- ``ContentID``
 - ``Report``
 - ``Evidence``
 - ``ModerationError``

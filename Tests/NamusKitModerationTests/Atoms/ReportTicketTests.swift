@@ -58,7 +58,8 @@ struct ReportTicketTests {
     @Test("A number is written as its text, and text that isn't one doesn't decode")
     func numberCoding() throws {
         let number = try #require(Number(rawValue: "R-HXPY-SYS5-60XV"))
-        #expect(String(decoding: try JSONEncoder().encode(number), as: UTF8.self) == #""R-HXPY-SYS5-60XV""#)
+        let text = try #require(String(bytes: try JSONEncoder().encode(number), encoding: .utf8))
+        #expect(text == #""R-HXPY-SYS5-60XV""#)
         #expect(try JSONDecoder().decode(Number.self, from: Data(#""r-hxpy-sys5-60xv""#.utf8)) == number)
         #expect(throws: DecodingError.self) { try JSONDecoder().decode(Number.self, from: Data(#""R-1""#.utf8)) }
     }
@@ -114,7 +115,7 @@ struct ReportTicketTests {
     static func ticket() throws -> ReportTicket {
         ReportTicket(
             id: try #require(Report.ID(rawValue: "report-1")),
-            subject: .item(try #require(ReportSubject.ID(rawValue: "item-1")), owner: nil),
+            subject: .item(try #require(ContentID(rawValue: "item-1")), owner: nil),
             reasonID: try #require(ReportCatalogue.Reason.ID(rawValue: "spam")),
             filedDate: Date(timeIntervalSince1970: 1_800_000_000)
         )

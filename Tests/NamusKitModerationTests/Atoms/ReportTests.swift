@@ -81,7 +81,7 @@ struct ReportTests {
         ]
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        let json = String(decoding: try encoder.encode(evidence), as: UTF8.self)
+        let json = try #require(String(bytes: try encoder.encode(evidence), encoding: .utf8))
         let expected = #"[{"message":{"id":"message-1","proof":"AQI="}},"#
             + #"{"media":{"id":"hash-1"}},{"link":{"url":"https://example.com/a"}}]"#
         #expect(json == expected)
@@ -128,7 +128,7 @@ struct ReportTests {
         try #require(URL(string: "https://example.org/\(number)"))
     }
 
-    static func subjectID(_ text: String) throws -> ReportSubject.ID {
-        try #require(ReportSubject.ID(rawValue: text))
+    static func subjectID(_ text: String) throws -> ContentID {
+        try #require(ContentID(rawValue: text))
     }
 }

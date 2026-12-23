@@ -5,22 +5,20 @@ import Testing
 
 /// What a report is about: its identifiers' limits, the four ways to name a subject, and the subject as written.
 struct ReportSubjectTests {
-    typealias ID = ReportSubject.ID
-
     @Test(
-        "A subject's identifier holds 1 to 128 bytes of UTF-8",
+        "A content identifier holds 1 to 128 bytes of UTF-8",
         arguments: ["a", String(repeating: "a", count: 128), String(repeating: "é", count: 64)]
     )
     func identifierWithinItsLimits(_ text: String) throws {
-        #expect(try #require(ID(rawValue: text)).rawValue == text)
+        #expect(try #require(ContentID(rawValue: text)).rawValue == text)
     }
 
     @Test(
-        "A subject's identifier is refused empty or over 128 bytes",
+        "A content identifier is refused empty or over 128 bytes",
         arguments: ["", String(repeating: "a", count: 129), String(repeating: "€", count: 43)]
     )
     func identifierPastItsLimits(_ text: String) {
-        #expect(ID(rawValue: text) == nil)
+        #expect(ContentID(rawValue: text) == nil)
     }
 
     @Test("A person is a subject they own themself, in no context")
@@ -88,7 +86,7 @@ struct ReportSubjectTests {
         let subject = ReportSubject.message(try Self.id("message-1"), in: try Self.id("conversation-1"), author: author)
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        let json = String(decoding: try encoder.encode(subject), as: UTF8.self)
+        let json = try #require(String(bytes: try encoder.encode(subject), encoding: .utf8))
         #expect(json == #"{"context":"conversation-1","kind":"message","owner":"author","subjectID":"message-1"}"#)
         #expect(try JSONDecoder().decode(ReportSubject.self, from: Data(json.utf8)) == subject)
     }
@@ -99,7 +97,7 @@ struct ReportSubjectTests {
         #expect(throws: DecodingError.self) { try JSONDecoder().decode(ReportSubject.self, from: Data(json.utf8)) }
     }
 
-    static func id(_ text: String) throws -> ID {
-        try #require(ID(rawValue: text))
+    static func id(_ text: String) throws -> ContentID {
+        try #require(ContentID(rawValue: text))
     }
 }
