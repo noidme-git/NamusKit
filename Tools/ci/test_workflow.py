@@ -295,7 +295,8 @@ class RelayJobTests(WorkflowTestCase):
 
     def relay(self) -> dict[str, list[str]]:
         """The relay job, failing the check when the workflow has none."""
-        self.assertIn("relay", self.workflow.jobs)
+        if "relay" not in self.workflow.jobs:
+            self.fail(f"no relay job among {sorted(self.workflow.jobs)}")
         return self.workflow.jobs["relay"]
 
     def test_it_runs_on_the_free_linux_runner_with_a_time_limit_and_only_the_workflows_read_permission(self):
@@ -336,6 +337,7 @@ class RelayJobTests(WorkflowTestCase):
     def test_it_reads_go_mod_and_go_sum_and_never_changes_them(self):
         # With -mod=readonly, a command that would need go.mod or go.sum changed fails instead of changing them.
         job = self.relay()
+        self.assertIn("env", job)
         self.assertEqual({key: value(entry) for key, entry in beneath(job["env"]).items()},
                          {"GOFLAGS": "-mod=readonly"})
         setting = [line.strip() for line in self.workflow.lines("relay") if "GOFLAGS" in line or "-mod=" in line]
@@ -419,8 +421,9 @@ class RelayJobCopyTests(unittest.TestCase):
             "the workflow's token": "- env:\n    TOKEN: ${{ github.token }}\n  run: go test ./relay/...",
         }
         broken = {change: with_step(self.text, "relay", step) for change, step in copies.items()}
-        broken["a service container"] = with_job_key(self.text, "relay", "services:\n  strfry:\n    image: example/strfry")
-        broken["a container for the job"] = with_job_key(self.text, "relay", "container: example/go")
+        for change, key in [("a service container", "services:\n  strfry:\n    image: example/strfry"),
+                            ("a container for the job", "container: example/go")]:
+            broken[change] = with_job_key(self.text, "relay", key)
         for change, copy in broken.items():
             with self.subTest(change), self.assertRaises(AssertionError):
                 self.check("test_it_never_sets_the_harness_tag_starts_docker_or_reads_a_secret", copy)
