@@ -124,16 +124,17 @@ func (d *decoder) value(t reflect.Type) bool {
 	return !d.refusals.IsFull()
 }
 
-// object reads an object's keys and values, after its opening brace, for a struct, a map or any value.
+// object reads an object's keys and values, after its opening brace, for a struct, a map with keys encoding/json
+// reads, or any value.
 func (d *decoder) object(base reflect.Type) bool {
 	var keys map[string]reflect.Type
-	var element reflect.Type
+	var element, keyType reflect.Type
 	switch {
 	case base == nil:
 	case base.Kind() == reflect.Struct:
 		keys = d.keysOf(base)
-	case base.Kind() == reflect.Map:
-		element = base.Elem()
+	case base.Kind() == reflect.Map && isMapKey(base.Key()):
+		element, keyType = base.Elem(), base.Key()
 	default:
 		d.refuse(WrongType)
 	}
@@ -151,10 +152,14 @@ func (d *decoder) object(base reflect.Type) bool {
 		refused := d.matching(key)
 		d.path = append(d.path, step{key: key, isKey: true, isWithheld: len(refused) > 0})
 		d.refuseEach(refused)
-		if seen[key] {
+		name := key
+		if keyType != nil && len(refused) == 0 {
+			name = d.mapKey(key, keyType)
+		}
+		if seen[name] {
 			d.refuse(DuplicateKey)
 		}
-		seen[key] = true
+		seen[name] = true
 		field := element
 		if keys != nil {
 			var known bool
@@ -172,6 +177,63 @@ func (d *decoder) object(base reflect.Type) bool {
 	}
 	_, ok := d.token()
 	return ok
+}
+
+// isMapKey reports whether encoding/json reads a map whose keys are of type t: text, an integer, or a type that
+// decodes itself from text.
+func isMapKey(t reflect.Type) bool {
+	return t.Kind() == reflect.String || isSigned(t) || isUnsigned(t) || decodesFromText(t)
+}
+
+// mapKey checks a key at the current place for a map whose keys are of type t, as encoding/json reads it: given to
+// t's own decoder when t decodes itself from text, and else as an integer of t's size, or as text. It returns the key
+// as the map holds it: an integer in decimal, so that 1 and 01 are one key, as encoding/json reads them, and any
+// other key as it is.
+func (d *decoder) mapKey(key string, t reflect.Type) string {
+	switch {
+	case decodesFromText(t):
+		trial := reflect.New(t).Interface()
+		var err error
+		if self, isJSON := trial.(json.Unmarshaler); isJSON {
+			// encoding/json gives a key type that reads JSON the key as JSON text, quoted.
+			quoted, _ := json.Marshal(key)
+			err = self.UnmarshalJSON(quoted)
+		} else {
+			err = trial.(encoding.TextUnmarshaler).UnmarshalText([]byte(key))
+		}
+		if err != nil {
+			d.refuseFrom(err)
+		}
+	case isSigned(t):
+		n, err := strconv.ParseInt(key, 10, t.Bits())
+		if err == nil {
+			return strconv.FormatInt(n, 10)
+		}
+		d.refuse(keyProblem(key, err))
+	case isUnsigned(t):
+		n, err := strconv.ParseUint(key, 10, t.Bits())
+		if err == nil {
+			return strconv.FormatUint(n, 10)
+		}
+		d.refuse(keyProblem(key, err))
+	}
+	return key
+}
+
+// keyProblem says why a key isn't an integer its map holds, as a number value's problem would: BadNumber for a number
+// out of the key type's range, or one with a fraction, an exponent or a sign it can't have, and WrongType for text
+// that isn't a number.
+func keyProblem(key string, err error) Problem {
+	if errors.Is(err, strconv.ErrRange) || isNumber(key) {
+		return BadNumber
+	}
+	return WrongType
+}
+
+// isNumber reports whether text is a number as JSON writes one.
+func isNumber(text string) bool {
+	isDigit := func(c byte) bool { return c >= '0' && c <= '9' }
+	return text != "" && (text[0] == '-' || isDigit(text[0])) && isDigit(text[len(text)-1]) && json.Valid([]byte(text))
 }
 
 // unknown says why a struct has no field for a key: the key names one in another case, or none at all.
@@ -235,12 +297,12 @@ func (d *decoder) number(n json.Number, base reflect.Type) {
 		return
 	}
 	var err error
-	switch base.Kind() {
-	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+	switch {
+	case isSigned(base):
 		_, err = strconv.ParseInt(string(n), 10, base.Bits())
-	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+	case isUnsigned(base):
 		_, err = strconv.ParseUint(string(n), 10, base.Bits())
-	case reflect.Float32, reflect.Float64:
+	case base.Kind() == reflect.Float32 || base.Kind() == reflect.Float64:
 		_, err = strconv.ParseFloat(string(n), base.Bits())
 	default:
 		d.refuse(WrongType)
@@ -315,9 +377,30 @@ func (d *decoder) keysOf(t reflect.Type) map[string]reflect.Type {
 
 // decodesItself reports whether a type decodes its own JSON or text.
 func decodesItself(t reflect.Type) bool {
-	pointer := reflect.PointerTo(t)
-	return pointer.Implements(reflect.TypeFor[json.Unmarshaler]()) ||
-		pointer.Implements(reflect.TypeFor[encoding.TextUnmarshaler]())
+	return reflect.PointerTo(t).Implements(reflect.TypeFor[json.Unmarshaler]()) || decodesFromText(t)
+}
+
+// decodesFromText reports whether a type decodes itself from text: an encoding.TextUnmarshaler.
+func decodesFromText(t reflect.Type) bool {
+	return reflect.PointerTo(t).Implements(reflect.TypeFor[encoding.TextUnmarshaler]())
+}
+
+// isSigned reports whether a type is a signed integer.
+func isSigned(t reflect.Type) bool {
+	switch t.Kind() {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return true
+	}
+	return false
+}
+
+// isUnsigned reports whether a type is an unsigned integer.
+func isUnsigned(t reflect.Type) bool {
+	switch t.Kind() {
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		return true
+	}
+	return false
 }
 
 // isBytes reports whether a type is a byte slice, which encoding/json reads from base64 text.

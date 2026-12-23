@@ -14,15 +14,17 @@ const (
 	// KeyInAnotherCase is a key that names a field only in another case, or with a letter Unicode folds to one of
 	// the field's, such as the Kelvin sign for a k. encoding/json would take it.
 	KeyInAnotherCase Problem = "key in another case"
-	// DuplicateKey is a key given twice in one object, at any depth, even where any key may go.
+	// DuplicateKey is a key given twice in one object, at any depth, even where any key may go; and in a map with
+	// integer keys, one integer given twice, however it's written, as 1 and 01.
 	DuplicateKey Problem = "key given twice"
 	// MissingVersion is a file whose top-level object has no "v", its format's version.
 	MissingVersion Problem = `no "v"`
 	// WrongType is a value of another JSON type than its field holds, such as a string for a number or null for a
-	// string, or an array of another length than its field's.
+	// string, or an array of another length than its field's; an object for a map whose keys encoding/json can't
+	// read; or a key that isn't a number where a map's keys are integers.
 	WrongType Problem = "wrong type"
 	// BadNumber is a number its field can't hold: a fraction or an exponent where an integer belongs, or a number
-	// out of the field's range.
+	// out of the field's range. A map's integer key is checked as a number value is.
 	BadNumber Problem = "number its field can't hold"
 	// ValueRefused is a value its own type refuses: one that decodes itself, or bytes that aren't base64.
 	ValueRefused Problem = "value refused"

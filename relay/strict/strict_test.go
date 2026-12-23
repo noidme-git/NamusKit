@@ -515,6 +515,120 @@ func TestJoinedRefusalPathsStayShort(t *testing.T) {
 	}
 }
 
+// weekday is a day a map's key names by its first three letters, read from text by its own decoder.
+type weekday int
+
+const notADay strict.Problem = "not a day"
+
+func (w *weekday) UnmarshalText(text []byte) error {
+	index := slices.Index([]string{"mon", "tue", "wed", "thu", "fri", "sat", "sun"}, string(text))
+	if index < 0 {
+		return notADay
+	}
+	*w = weekday(index)
+	return nil
+}
+
+// keyed holds maps with each kind of key encoding/json reads, and one it doesn't.
+type keyed struct {
+	Ints     map[int]string     `json:"ints"`
+	Small    map[int8]string    `json:"small"`
+	Unsigned map[uint16]string  `json:"unsigned"`
+	Days     map[weekday]string `json:"days"`
+	Names    map[string]string  `json:"names"`
+	Ratios   map[float64]string `json:"ratios"`
+}
+
+// A map's keys are read as encoding/json reads them: an integer of the key type's size, text its own decoder takes,
+// or any text for a string; and a map with keys of any other type is refused, even empty. Each refusal is at the key's
+// path, and an integer given twice is one key, however it's written.
+func TestDecodeReadsMapKeysAsEncodingJSONDoes(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  strict.Errors // nil: read, as encoding/json reads it
+	}{
+		{"every key encoding/json reads", `{"ints":{"-9":"a","+1":"b"},"small":{"-128":"c","127":"d"},` +
+			`"unsigned":{"65535":"e"},"days":{"mon":"f"},"names":{"1.5":"g"}}`, nil},
+		{"a key that isn't an integer", `{"ints":{"one":"a"}}`,
+			strict.Errors{{Path: "$.ints.one", Problem: strict.WrongType}}},
+		{"a key with a fraction", `{"ints":{"1.5":"a"}}`,
+			strict.Errors{{Path: `$.ints["1.5"]`, Problem: strict.BadNumber}}},
+		{"a key past its type's range", `{"small":{"128":"a"}}`,
+			strict.Errors{{Path: `$.small["128"]`, Problem: strict.BadNumber}}},
+		{"a negative key where keys are unsigned", `{"unsigned":{"-1":"a"}}`,
+			strict.Errors{{Path: `$.unsigned["-1"]`, Problem: strict.BadNumber}}},
+		{"a key its own type refuses", `{"days":{"mon":"a","funday":"b"}}`,
+			strict.Errors{{Path: "$.days.funday", Problem: notADay}}},
+		{"one integer given twice, written two ways", `{"ints":{"1":"a","01":"b"}}`,
+			strict.Errors{{Path: `$.ints["01"]`, Problem: strict.DuplicateKey}}},
+		{"keys of a type encoding/json can't read, even none", `{"ratios":{}}`,
+			strict.Errors{{Path: "$.ratios", Problem: strict.WrongType}}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var got keyed
+			err := strict.Decode([]byte(test.input), &got)
+			if test.want == nil {
+				var want keyed
+				if jsonErr := json.Unmarshal([]byte(test.input), &want); err != nil || jsonErr != nil ||
+					!reflect.DeepEqual(got, want) {
+					t.Errorf("got %+v, %v; want %+v, as encoding/json reads it (%v)", got, err, want, jsonErr)
+				}
+				return
+			}
+			var refusals strict.Errors
+			if !errors.As(err, &refusals) || !slices.Equal(refusals, test.want) {
+				t.Errorf("got %v, want %v", err, test.want)
+			}
+		})
+	}
+	// A key the caller's rules refuse isn't given to its type's decoder, as a value isn't.
+	const hidden strict.Problem = "hidden text"
+	err := strict.Decode([]byte(`{"days":{"hush":"a"}}`), &keyed{},
+		strict.RefuseText(hidden, func(text string) bool { return text == "hush" }))
+	want := strict.Errors{{Path: "$.days[?]", Problem: hidden}}
+	var refusals strict.Errors
+	if !errors.As(err, &refusals) || !slices.Equal(refusals, want) {
+		t.Errorf("a key the caller's rules refuse: got %v, want %v", err, want)
+	}
+}
+
+// pointed is a document whose fields hold values their caller may hold too: a pointer, a map, a slice, and a pointer in
+// a field that takes any value.
+type pointed struct {
+	Note *string        `json:"note"`
+	Sets map[string]int `json:"sets"`
+	List []rule         `json:"list"`
+	Any  any            `json:"any"`
+}
+
+// When encoding/json refuses a document strict's own walk passes, such as one with a key the struct a field already
+// points to doesn't have, the document is refused and nothing is stored: not in v, and not in what its pointers, maps
+// and slices hold, which encoding/json writes into as it goes.
+func TestARefusedDocumentWritesNothingItsFieldsHold(t *testing.T) {
+	note := "before"
+	got := pointed{Note: &note, Sets: map[string]int{"a": 1}, List: []rule{{ID: "before"}},
+		Any: &owner{Owner: "before"}}
+	input := `{"note":"after","sets":{"b":2},"list":[{"id":"after"}],"any":{"owner":"after","x":1}}`
+	err := strict.Decode([]byte(input), &got)
+	want := strict.Errors{{Path: "$", Problem: strict.ValueRefused}}
+	var refusals strict.Errors
+	if !errors.As(err, &refusals) || !slices.Equal(refusals, want) {
+		t.Fatalf("got %v, want %v", err, want)
+	}
+	if note != "before" || *got.Note != "before" || len(got.Sets) != 1 || got.List[0].ID != "before" ||
+		got.Any.(*owner).Owner != "before" {
+		t.Errorf("wrote into what the fields hold: note %q, sets %v, list %+v, any %+v", *got.Note, got.Sets, got.List,
+			got.Any)
+	}
+	if err := strict.Decode([]byte(`{"note":"after","sets":{"b":2}}`), &got); err != nil ||
+		*got.Note != "after" || !reflect.DeepEqual(got.Sets, map[string]int{"a": 1, "b": 2}) ||
+		got.List[0].ID != "before" || got.Any.(*owner).Owner != "before" {
+		t.Errorf("a clean document: got %+v, %v", got, err)
+	}
+}
+
 // pairs is a list a type of its own reads strictly, as a Nostr event or filter does.
 type pairs struct {
 	values []struct {

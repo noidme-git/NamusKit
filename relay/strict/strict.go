@@ -18,6 +18,11 @@
 // repeat the value. A type that reads its value with Decode returns an Errors, and each of its refusals is reported at
 // its own path under the value's.
 //
+// It reads a map's keys as encoding/json does too, each refused at its own path: an integer of the key type's size, as
+// a number value is; text the key type's own decoder takes, as a value that decodes itself is; or any text for a
+// string. A map whose keys are of another type is WrongType, even with no keys, and an integer given twice, however
+// it's written (1 and 01), is DuplicateKey.
+//
 // It reads a document nested 128 arrays and objects deep, as NamusKitWire's JSON reader does, and refuses one nested
 // deeper with TooDeep, reading nothing past that place, so however deeply a document nests, the walk goes no deeper.
 // How long a document may be is its caller's to limit.
@@ -35,8 +40,10 @@ import (
 )
 
 // Decode reads data, one JSON value, into v, which must be a non-nil pointer. When the document breaks a rule, the
-// error is an Errors listing its refusals, and v is unchanged. Fields the document doesn't give keep the values v
-// had. Options add the caller's own rules to strict's.
+// error is an Errors listing its refusals, and v is unchanged, and so is what its fields point to: it decodes into a
+// copy of v whose pointers, maps and slices, in the fields encoding/json sets, are copies too, and stores that copy
+// in v only when nothing was refused. Fields the document doesn't give keep the values v had. Options add the
+// caller's own rules to strict's.
 func Decode(data []byte, v any, options ...Option) error {
 	return decode(data, v, false, options)
 }
@@ -82,6 +89,7 @@ func decode(data []byte, v any, isFile bool, options []Option) error {
 	}
 	decoded := reflect.New(target.Type().Elem())
 	decoded.Elem().Set(target.Elem())
+	unshare(decoded.Elem(), map[shared]reflect.Value{})
 	final := json.NewDecoder(bytes.NewReader(data))
 	final.DisallowUnknownFields()
 	if err := final.Decode(decoded.Interface()); err != nil {
@@ -89,4 +97,80 @@ func decode(data []byte, v any, isFile bool, options []Option) error {
 	}
 	target.Elem().Set(decoded.Elem())
 	return nil
+}
+
+// shared names a pointer, a map or a slice a value holds: by its type and where it points, and a slice by its length
+// too, so that one held in two places, or in itself, is copied once.
+type shared struct {
+	t      reflect.Type
+	at     uintptr
+	length int
+}
+
+// unshare gives v, an addressable copy of a value, copies of its own of the pointers, maps and slices it holds in the
+// fields encoding/json may set, at any depth, so that decoding into v writes into nothing the value it was copied from
+// holds. copies holds what it has copied. A field reflect can't set keeps what it holds: an unexported field, which
+// encoding/json doesn't set either, and the pointer to an unexported embedded struct, whose exported fields
+// encoding/json does set when the pointer isn't nil.
+func unshare(v reflect.Value, copies map[shared]reflect.Value) {
+	switch v.Kind() {
+	case reflect.Struct:
+		for index := range v.NumField() {
+			field := v.Field(index)
+			// An unexported embedded struct can't be set, but encoding/json sets its exported fields.
+			if field.CanSet() || v.Type().Field(index).Anonymous && field.Kind() == reflect.Struct {
+				unshare(field, copies)
+			}
+		}
+	case reflect.Array:
+		for index := range v.Len() {
+			unshare(v.Index(index), copies)
+		}
+	case reflect.Interface:
+		if !v.IsNil() {
+			held := reflect.New(v.Elem().Type()).Elem()
+			held.Set(v.Elem())
+			unshare(held, copies)
+			v.Set(held)
+		}
+	case reflect.Pointer, reflect.Map, reflect.Slice:
+		if !v.IsNil() {
+			v.Set(copied(v, copies))
+		}
+	}
+}
+
+// copied is a copy of v, a pointer, a map or a slice, that holds nothing v holds: a pointer to an unshared copy of
+// v's value; a map of v's entries, whose values encoding/json replaces rather than writes into; or a slice of unshared
+// copies of v's elements, with no room after them, where encoding/json would write.
+func copied(v reflect.Value, copies map[shared]reflect.Value) reflect.Value {
+	key := shared{t: v.Type(), at: v.Pointer()}
+	if v.Kind() == reflect.Slice {
+		key.length = v.Len()
+	}
+	if c, found := copies[key]; found {
+		return c
+	}
+	var c reflect.Value
+	switch v.Kind() {
+	case reflect.Pointer:
+		c = reflect.New(v.Type().Elem())
+		copies[key] = c
+		c.Elem().Set(v.Elem())
+		unshare(c.Elem(), copies)
+	case reflect.Map:
+		c = reflect.MakeMapWithSize(v.Type(), v.Len())
+		copies[key] = c
+		for entries := v.MapRange(); entries.Next(); {
+			c.SetMapIndex(entries.Key(), entries.Value())
+		}
+	default:
+		c = reflect.MakeSlice(v.Type(), v.Len(), v.Len())
+		copies[key] = c
+		reflect.Copy(c, v)
+		for index := range c.Len() {
+			unshare(c.Index(index), copies)
+		}
+	}
+	return c
 }
