@@ -2,8 +2,9 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// The held view and the item in it: a message's bubble in a row as wide as the conversation is what the menu places,
-/// lines up with and lifts, and the rest of the row moves with it.
+/// The held view and the item in it: a message, its bubble, Try Again where sending failed and its reactions, in a
+/// row as wide as the conversation, is what the menu places, lines up with and lifts, and the rest of the row moves
+/// with it.
 extension PreviewMenuTests {
     /// A row of a conversation, 400 wide, and a bubble in its right half.
     static let row = PreviewMenuLook.Held(
@@ -61,14 +62,16 @@ extension PreviewMenuTests {
     }
 
     /// The menu took the frame of the whole view it was put on, and a bubble fills its row's width: the person's own
-    /// message, on the right, had its reactions and actions lined up with the screen's left edge.
+    /// message, on the right, had its reactions and actions lined up with the screen's left edge. Then the item was the
+    /// bubble alone, so the actions, placed under it, covered the reactions under the bubble in the lifted copy.
     @Test(
-        "A bubble's menu is placed by the bubble, not its row, and lines up with the bubble's own edge",
-        arguments: [HorizontalEdge.leading, .trailing]
+        "A bubble's menu is placed by its message, not its row, and lines up with the message's edge",
+        arguments: [HorizontalEdge.leading, .trailing], [false, true]
     )
-    func heldBubble(side: HorizontalEdge) throws {
+    func heldBubble(side: HorizontalEdge, hasReactions: Bool) throws {
         let found = HeldValue<PreviewMenuLook.Held?>(nil)
-        let bubble = Bubble(side: side, date: BubbleTests.moment) {
+        let reactions = hasReactions ? [ReactionSummary(.emoji("👍"), count: 1)] : []
+        let bubble = Bubble(side: side, date: BubbleTests.moment, reactions: reactions) {
             Text(verbatim: "See you at 5")
         }
         .readsPreviewMenuHeld { found.value = $0 }
@@ -78,14 +81,15 @@ extension PreviewMenuTests {
         let held = try #require(found.value)
         #expect(held.view.width == 390, "the row, as wide as the conversation")
         #expect(held.item.width < held.view.width, "the bubble, as wide as its words")
+        #expect(held.item.maxY == held.view.maxY, "the reactions inside the item, so the actions go under them")
         let screen = CGRect(x: 0, y: 0, width: 390, height: 844)
         let placement = PreviewMenuLook.placement(item: held.item, in: screen, above: 0, below: 0)
         #expect(placement.edge == side)
         let actions = PreviewMenuLook.partMinX(width: 200, placement: placement, in: screen)
         if side == .trailing {
-            #expect(actions + 200 == held.item.maxX, "the actions' right edge on the bubble's")
+            #expect(actions + 200 == held.view.maxX, "the actions' right edge on the bubble's, at the row's own")
         } else {
-            #expect(actions == held.item.minX, "the actions' left edge on the bubble's")
+            #expect(actions == held.view.minX, "the actions' left edge on the bubble's, at the row's own")
         }
     }
 }

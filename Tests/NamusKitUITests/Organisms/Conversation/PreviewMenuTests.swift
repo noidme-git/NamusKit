@@ -137,17 +137,21 @@ struct PreviewMenuTests {
         #expect(PreviewMenuLook.actionLook(role: nil).role == .body)
     }
 
-    @Test("A choice is written by its place and handed back to run once the menu has gone; one no longer there, never")
-    func choose() throws {
+    @Test("A choice runs once the menu has gone, its place written first; one no longer there runs and writes nothing")
+    func choose() {
         let log = ComponentLog()
         let runs = HeldValue<[String]>([])
         let actions = Self.actions(runs: runs)
         let events = PreviewMenuEvents(log: log.log)
-        let chosen = try #require(PreviewMenuLook.choose("delete", in: actions, events: events))
-        #expect(chosen.id == "delete")
+        let afterwards = PreviewMenuLook.choose("delete", in: actions, events: events)
         #expect(runs.value.isEmpty, "it runs once the menu has gone")
-        #expect(PreviewMenuLook.choose("forward", in: actions, events: events) == nil)
+        #expect(log.written.isEmpty, "its place is written as it runs")
+        afterwards()
+        #expect(runs.value == ["delete"])
         #expect(log.written == [Written(.info, "actionChosen index=1")])
+        PreviewMenuLook.choose("forward", in: actions, events: events)()
+        #expect(runs.value == ["delete"], "nothing run for an action the menu doesn't hold")
+        #expect(log.written == [Written(.info, "actionChosen index=1")], "and nothing written")
     }
 
     @Test("A reaction chosen, or taken back, sets the person's own, then closes the menu")
@@ -194,7 +198,9 @@ struct PreviewMenuTests {
         #expect(log.written.last == Written(.notice, "dismissed reason=outside"))
     }
 
-    @Test("An action closes the menu, written with its place, and runs once the menu has gone")
+    /// The menu ran its actions on a copy of the kit's runner: it wrote the place as the person chose, then handed the
+    /// action back to run, so its place and its run were apart, the menu's closing between them.
+    @Test("An action closes the menu, and once it has gone runs through the kit's one runner: its place, then the run")
     func action() throws {
         let log = ComponentLog()
         let runs = HeldValue<[String]>([])
@@ -203,13 +209,17 @@ struct PreviewMenuTests {
         let drawn = DrawnAccessibility(Self.layer(actions: actions, closes: closes, log: log.log))
         try drawn.activate { $0 == MenuActionButton.accessibility(actions[1]) }
         #expect(runs.value.isEmpty, "not while the menu shows")
+        #expect(
+            log.written == [Written(.notice, "shown"), Written(.notice, "dismissed reason=action")],
+            "its place is written as it runs, not while the menu shows"
+        )
         let afterwards = try #require(closes.value.first ?? nil)
         afterwards()
         #expect(runs.value == ["delete"])
         #expect(log.written == [
             Written(.notice, "shown"),
-            Written(.info, "actionChosen index=1"),
-            Written(.notice, "dismissed reason=action")
+            Written(.notice, "dismissed reason=action"),
+            Written(.info, "actionChosen index=1")
         ])
     }
 

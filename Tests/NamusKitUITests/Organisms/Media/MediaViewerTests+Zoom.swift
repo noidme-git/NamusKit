@@ -30,11 +30,11 @@ extension MediaViewerTests {
             $0.accessibility.adjustment != nil && $0.accessibility.escape != nil
         })
         photo.perform(try #require(photo.accessibility.adjustment).increment)
-        window.settle { zoomed.value }
+        // Each wait is for what must happen, so it may take far longer than it needs under load: it ends once it holds.
+        window.settle(turns: WindowedView.turnsUntilDone) { zoomed.value }
         #expect(zoomed.value, "the first photo, showing, zoomed in")
         selection.index = 1
-        // The settle window: as long as a scroll view takes to scroll where it's asked, and more.
-        window.settle { !zoomed.value }
+        window.settle(turns: WindowedView.turnsUntilDone) { !zoomed.value }
         #expect(!zoomed.value, "the second photo shows; the first, zoomed beside it, stops nothing")
     }
 }

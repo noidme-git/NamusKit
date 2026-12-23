@@ -60,8 +60,8 @@ extension PreviewMenuTests {
         #expect(runs.value == ["delete"], "once")
         #expect(log.written == [
             Written(.notice, "shown"),
-            Written(.info, "actionChosen index=1"),
-            Written(.notice, "dismissed reason=action")
-        ])
+            Written(.notice, "dismissed reason=action"),
+            Written(.info, "actionChosen index=1")
+        ], "its place written as it runs, once the menu has gone")
     }
 }

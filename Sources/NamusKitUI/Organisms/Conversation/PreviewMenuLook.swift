@@ -3,10 +3,12 @@ import SwiftUI
 
 /// Where a preview menu places the held item's preview, its reactions and its actions, how the item lifts and the
 /// menu opens, how an action looks, what VoiceOver hears of it, and what a choice does. The item is the part of the
-/// held view it marks with `previewMenuItem()`, such as a message's bubble in its row, or the whole view.
+/// held view it marks with `previewMenuItem()`, such as a message in its row (its bubble, Try Again and its reactions),
+/// or the whole view.
 ///
-/// Pure value code but ``choose(_:in:events:)``, which writes the choice to the log first, and
-/// ``reactionSelection(_:chosen:)``, the reactions' binding, which closes the menu once a reaction is set.
+/// Pure value code but ``choose(_:in:events:)``, whose action, run once the menu has gone, writes its place to the
+/// log first, and ``reactionSelection(_:chosen:)``, the reactions' binding, which closes the menu once a reaction is
+/// set.
 enum PreviewMenuLook {
     /// How a preview menu closed.
     enum DismissReason: Hashable, Sendable, CaseIterable {
@@ -27,8 +29,9 @@ enum PreviewMenuLook {
     }
 
     /// Where a held view is: its own frame, which the menu draws again, and the frame of the part of it that's the
-    /// item, which the menu places, lines up with and lifts, such as a message's bubble in a row as wide as the
-    /// conversation; the view's own frame where it marks no part. Both in the same space.
+    /// item, which the menu places, lines up with and lifts, such as a message, its bubble, Try Again and its
+    /// reactions, in a row as wide as the conversation; the view's own frame where it marks no part. Both in the same
+    /// space.
     struct Held: Equatable, Sendable {
         /// The held view's frame.
         let view: CGRect
@@ -188,12 +191,18 @@ enum PreviewMenuLook {
         }
     }
 
-    /// Writes the choice of `id` among `actions` to `events`, by its place; nil where the actions no longer hold it, so
-    /// actions that changed never run one in place of another; else the action, for the menu to run once it's gone.
-    static func choose(_ id: MenuAction.ID, in actions: [MenuAction], events: PreviewMenuEvents) -> MenuAction? {
-        guard let index = actions.firstIndex(where: { $0.id == id }) else { return nil }
-        events.actionChosen(index: index)
-        return actions[index]
+    /// What choosing the action `id` among `actions` runs once the menu has gone: the action, through the one place a
+    /// component runs the app's items (`run(_:chosen:)`), which writes its place to `events` first, never its words or
+    /// identifier; nothing, and nothing written, where the actions no longer hold it, so actions that changed never
+    /// run one in place of another.
+    static func choose(
+        _ id: MenuAction.ID,
+        in actions: [MenuAction],
+        events: PreviewMenuEvents
+    ) -> @MainActor () -> Void {
+        {
+            actions.run(id) { events.actionChosen(index: $0) }
+        }
     }
 
     /// What VoiceOver hears of the menu: a group over the screen, which its escape closes.
