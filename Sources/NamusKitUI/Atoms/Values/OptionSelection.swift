@@ -3,8 +3,8 @@ import SwiftUI
 /// What the kit's one rule for choosing among options needs to know of an option: which it is, whether it can be
 /// chosen now, and whether it stands alone, as "Any" or "None of these" does.
 ///
-/// ``FilterFacet/Option`` is one, for filters and chip groups, and ``PeoplePicker/Person`` another; ``ChoiceGroup``
-/// makes one of each of its rows.
+/// ``FilterFacet/Option`` is one, for filters, chip groups and a ``FormField``'s menu, and ``PeoplePicker/Person``
+/// another; ``ChoiceGroup`` makes one of each of its rows.
 protocol ChoosableOption {
     /// What tells the option from the others.
     associatedtype Identifier: Hashable
@@ -21,7 +21,7 @@ extension FilterFacet.Option: ChoosableOption {}
 
 extension ChoosableOption {
     /// The options chosen after toggling `optionID` in `chosen`: the one rule for choosing among options, which
-    /// ``FilterSelection/toggleOption(_:in:)``, ``ChipGroup`` and ``ChoiceGroup`` follow.
+    /// ``FilterSelection/toggleOption(_:in:)``, ``ChipGroup``, ``ChoiceGroup`` and a ``FormField``'s menu follow.
     ///
     /// A chosen option is unchosen. Choosing one where only one may be chosen, or one that stands alone, replaces every
     /// option chosen before, and choosing any other unchooses those that stand alone. A disabled option can be
@@ -59,7 +59,8 @@ extension ChoosableOption {
 ///
 /// The one place a tap on an option becomes a change of the app's selection, by the rule
 /// ``ChoosableOption/chosen(afterToggling:in:options:allowsMultiple:)``: ``ChipGroup``, ``ChoiceGroup``,
-/// ``OptionSearchList`` and ``PeoplePicker`` choose through it, and write what it says happened to their own logs.
+/// ``OptionSearchList``, ``PeoplePicker`` and a ``FormField``'s menu choose through it, and write what it says
+/// happened to their own logs.
 enum OptionSelection<ID: Hashable> {
     /// Several options, up to `limit` where there is one.
     case multiple(Binding<Set<ID>>, limit: Int?)

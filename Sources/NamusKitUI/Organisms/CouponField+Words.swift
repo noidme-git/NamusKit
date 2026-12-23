@@ -37,12 +37,12 @@ extension CouponFieldLook {
         }
     }
 
-    /// "Coupon code": the field's prompt and name unless the app gives its own.
+    /// "Coupon code": the field's label and name unless the app gives its own.
     static var couponCodeWords: LocalizedStringResource {
         LocalizedStringResource(
             "Coupon code",
             bundle: #bundle,
-            comment: "The prompt in a field for a coupon or promo code at checkout, and VoiceOver's name for the field."
+            comment: "The label over a field for a coupon or promo code at checkout, and VoiceOver's name for it."
         )
     }
 

@@ -22,6 +22,34 @@ extension AddressFormTests {
         )))
     }
 
+    /// The app gave every label, so a form of an address's standard parts needed words of its own in every language.
+    @Test("A standard part the app gives no label shows the kit's word for it, and is read by it; the app's word wins")
+    func builtInLabels() {
+        let fields: [Field] = [
+            .recipientName(isRequired: true),
+            .phoneNumber(code: Self.india) {},
+            .line(0),
+            .line(1),
+            .locality(),
+            .landmark(),
+            .city(),
+            .region(options: Self.regions, prompt: Text(verbatim: "Choose a state")),
+            .postalCode(),
+            .instructions()
+        ]
+        #expect(fields.map(\.label.spokenWords) == [
+            "Full name", "Phone number", "Address line 1", "Address line 2", "Locality", "Landmark", "City", "Region",
+            "Postal code", "Delivery instructions"
+        ])
+        let read = AppliedAccessibilityReading.values(in: Host(fields: fields).frame(width: 360))
+            .compactMap { AccessibilityWords($0).label }
+        for label in ["Full name, required", "Phone number", "Address line 2", "City", "Region", "Postal code"] {
+            #expect(read.contains(label), "\(label)")
+        }
+        #expect(Field.city(Text(verbatim: "Town or city")).label.spokenWords == "Town or city")
+        #expect(Field.line(2, Text(verbatim: "Floor")).label.spokenWords == "Floor")
+    }
+
     @Test("VoiceOver reads the phone number as a group named by its label, its code button inside; the chips as one")
     func chosenPartsRead() {
         let applied = AppliedAccessibilityReading.values(in: Host(fields: Self.everyKind()).frame(width: 360))
