@@ -154,7 +154,7 @@ struct KeyRingLockedTests {
     func formatByteIsChecked(record: UnreadableRecord) async throws {
         let secrets = InMemorySecretStore()
         let ring = KeyRing<NumberedKey>(secrets: secrets, namespace: "numbered")
-        try secrets.save(record.bytes, to: "numbered/main")
+        secrets.save(record.bytes, to: "numbered/main")
         await #expect(throws: record.error) { try await ring.load(named: "main") }
         await #expect(throws: record.error) { try await ring.loadOrCreate(named: "main") }
         await #expect(throws: record.error) { try await ring.rotate(named: "main", keepingPreviousAs: "previous") }

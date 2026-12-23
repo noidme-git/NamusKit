@@ -75,15 +75,15 @@ struct KeyRingTests {
         let seed = try Data(hex: Vectors.rfc8032Test1.seed)
         try await signingKeys().save(SigningKey(rawRepresentation: seed), named: "push")
         #expect(try secrets.load("identities/main") == Data(hex: StoredKeyTests.pinnedIdentityRecord))
-        #expect(try secrets.load("identities") == Data(#"["main"]"#.utf8))
-        #expect(try secrets.load("install-keys/push") == Data([1]) + seed)
-        #expect(try secrets.load("install-keys") == Data(#"["push"]"#.utf8))
+        #expect(secrets.load("identities") == Data(#"["main"]"#.utf8))
+        #expect(secrets.load("install-keys/push") == Data([1]) + seed)
+        #expect(secrets.load("install-keys") == Data(#"["push"]"#.utf8))
     }
 
     @Test("An identity an identity store kept opens from the ring with the same keys", .tags(.knownAnswer))
     func identityStoreRecordOpens() async throws {
         try secrets.save(Data(hex: StoredKeyTests.pinnedIdentityRecord), to: "identities/main")
-        try secrets.save(Data(#"["main"]"#.utf8), to: "identities")
+        secrets.save(Data(#"["main"]"#.utf8), to: "identities")
         let ring = identities()
         expectSameKeys(try #require(try await ring.load(named: "main")), try knownIdentity())
         #expect(try await ring.names() == ["main"])
@@ -108,7 +108,7 @@ struct KeyRingTests {
         await #expect(throws: IdentityError.notFound) {
             try await signingKeys().rotate(named: "main", keepingPreviousAs: "previous")
         }
-        #expect(try secrets.load("install-keys") == nil)
+        #expect(secrets.load("install-keys") == nil)
     }
 
     @Test("Rotating refuses to replace another key kept under the second name")
@@ -135,8 +135,8 @@ struct KeyRingTests {
         #expect(try await ring.names() == ["work"])
         try await ring.remove(named: "main")
         try await ring.remove(named: "work")
-        #expect(try secrets.load("install-keys") == nil)
-        #expect(try secrets.load("install-keys/work") == nil)
+        #expect(secrets.load("install-keys") == nil)
+        #expect(secrets.load("install-keys/work") == nil)
     }
 
     @Test("Names come sorted and skip a name whose key is gone")
@@ -146,7 +146,7 @@ struct KeyRingTests {
             _ = try await ring.create(named: name)
         }
         #expect(try await ring.names() == ["family", "main", "work"])
-        try secrets.remove("identities/main")
+        secrets.remove("identities/main")
         #expect(try await ring.names() == ["family", "work"])
     }
 
@@ -159,7 +159,7 @@ struct KeyRingTests {
         try await ring.removeAll()
         #expect(try await ring.names().isEmpty)
         for key in ["install-keys", "install-keys/work", "install-keys/main"] {
-            #expect(try secrets.load(key) == nil)
+            #expect(secrets.load(key) == nil)
         }
         try await ring.removeAll()
     }

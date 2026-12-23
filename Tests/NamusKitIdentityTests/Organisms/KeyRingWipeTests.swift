@@ -41,7 +41,7 @@ struct KeyRingWipeTests {
 
     @Test("A wipe over a list of names it can't read reports the failure, then finishes when run again")
     func wipeFinishesOverADamagedList() async throws {
-        try secrets.save(Data("not a list".utf8), to: "keys")
+        secrets.save(Data("not a list".utf8), to: "keys")
         let ring = KeyRing<SigningKey>(secrets: secrets, namespace: "keys")
         let wipe = DataWipe(steps: [ring.wipeStep()], journal: InMemoryKeyValueStore())
 

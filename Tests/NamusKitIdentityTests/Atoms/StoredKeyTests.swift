@@ -31,13 +31,13 @@ struct StoredKeyTests {
 
     @Test("A generated identity opens from its stored form with the same keys")
     func identityRoundTrips() throws {
-        let identity = try Identity.generate()
+        let identity = Identity.generate()
         expectSameKeys(try Identity(storedBytes: identity.storedBytes), identity)
     }
 
     @Test("Two generated identities differ")
     func generatedIdentitiesDiffer() throws {
-        #expect(try Identity.generate().fingerprint != Identity.generate().fingerprint)
+        #expect(Identity.generate().fingerprint != Identity.generate().fingerprint)
     }
 
     @Test("An identity's stored form of the wrong length doesn't open", arguments: [0, 63, 65])
@@ -61,7 +61,7 @@ struct StoredKeyTests {
 
     @Test("A generated signing key opens from its stored form with the same key")
     func signingKeyRoundTrips() throws {
-        let signingKey = try SigningKey.generate()
+        let signingKey = SigningKey.generate()
         let opened = try SigningKey(storedBytes: signingKey.storedBytes)
         #expect(opened.verifyingKey == signingKey.verifyingKey)
     }
