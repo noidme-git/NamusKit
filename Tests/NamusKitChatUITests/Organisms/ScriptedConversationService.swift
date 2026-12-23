@@ -12,7 +12,13 @@ actor ScriptedConversationService: ConversationService {
         case loadPage(before: MessageRecord.Key?, limit: Int)
         case loadMessages(Set<MessageRecord.ID>)
         case unreadCount
-        case send(text: String, attachmentCount: Int, inReplyTo: MessageRecord.ID?, part: MessageRecord.Part? = nil)
+        case send(
+            text: String,
+            attachmentCount: Int,
+            inReplyTo: MessageRecord.ID?,
+            part: MessageRecord.Part? = nil,
+            offer: MessageRecord.Offer? = nil
+        )
         case resend(MessageRecord.Key)
         case edit(MessageRecord.Key, text: String)
         case delete(MessageRecord.Key)
@@ -158,7 +164,8 @@ actor ScriptedConversationService: ConversationService {
             text: body.text,
             attachmentCount: body.attachments.count,
             inReplyTo: inReplyTo,
-            part: body.part
+            part: body.part,
+            offer: body.offer
         )
         try await enter(.send, call)
         guard let conversation, conversation.id == conversationID else {

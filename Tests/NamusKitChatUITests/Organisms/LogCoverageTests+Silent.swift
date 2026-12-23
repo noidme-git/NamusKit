@@ -93,6 +93,7 @@ enum LogCoverage {
         "ContentKind": "A pure adapter from an attachment's content type or media description to its kind.",
         "ReactionSummary": "A pure adapter that tallies a message's reactions.",
         "QuoteSummary": "A pure adapter from a message to its quote.",
-        "Presence.Composing": "The name of what's being composed, for the model's logs."
+        "Presence.Composing": "The name of what's being composed, for the model's logs.",
+        "OfferSummary.Step": "The name of an offer's step, for the model's logs."
     ]
 }

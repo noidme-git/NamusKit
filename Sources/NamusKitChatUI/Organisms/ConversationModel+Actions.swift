@@ -126,7 +126,7 @@ extension ConversationModel {
     }
 
     /// Sends `body`, emptying the draft when it came from it.
-    private func send(_ body: MessageRecord.Body, fromDraft: Bool) async {
+    func send(_ body: MessageRecord.Body, fromDraft: Bool) async {
         guard phase == .ready, let conversation else {
             log.warning("Not open: nothing sent")
             return
@@ -157,7 +157,8 @@ extension ConversationModel {
             let sent = try await service.send(body, in: conversationID, inReplyTo: replyTo?.id)
             log.info("""
                 Sent \(redacted: sent.key) in \(redacted: conversationID): \(body.attachments.count) attachments, a \
-                part \(body.part != nil), a reply \(replyTo != nil)
+                part \(body.part != nil), an offer step \(public: body.offer?.step.logName ?? "none"), a reply \
+                \(replyTo != nil)
                 """)
         } catch {
             log.error("Couldn't send a message in \(redacted: conversationID): \(error)")

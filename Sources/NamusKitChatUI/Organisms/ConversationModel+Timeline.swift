@@ -5,14 +5,18 @@ import NamusKitUI
 extension ConversationModel {
     // MARK: The timeline
 
-    /// Lays the timeline out again from the messages shown, and the composer's quote with it.
+    /// Lays the timeline out again from the messages shown, with where their offers stand now, and the composer's quote
+    /// with it.
     func rebuildTimeline() {
+        let offers = OfferProgress(messages, at: now())
         let layout = TimelineLayout(
             runPolicy: runPolicy,
             calendar: calendar,
             isGroup: conversation?.kind == .group,
             people: people,
-            media: media
+            media: media,
+            offers: offers,
+            offerPolicy: offerPolicy
         )
         // A reply quotes the first in history of the messages with the identifier it names, shown or looked up.
         var known = quotedMessages
@@ -30,6 +34,7 @@ extension ConversationModel {
             timeline = items
         }
         refreshComposerQuote()
+        takeOfferProgress(offers)
     }
 
     /// The quote of `message` above the composer.

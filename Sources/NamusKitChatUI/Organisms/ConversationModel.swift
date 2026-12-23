@@ -21,6 +21,10 @@ import Observation
 ///   person has seen.
 /// - **Typing.** ``updateComposing(_:by:)`` takes what the app's transport hears, and each person shows in
 ///   ``composingAuthors`` until they stop, send a message, or go quiet for the composing timeout.
+/// - **Offers.** ``makeOffer(amount:currencyCode:subject:expirationDate:)`` and ``respond(to:with:amount:)`` send the
+///   steps of an offer, each with its sentence as its words, in the person's locale, as its turn and the app's offer
+///   policy allow. Each make and counter shows as an ``MessageItem/offer`` card, from ``OfferProgress``, and an open
+///   offer lapses on the injected clock while it shows.
 ///
 /// What the screen shows comes from the service's stream of changes, never from what an action returns, so it always
 /// matches the store, whichever device or transport made a change. An action that fails, or that the policy no longer
@@ -109,8 +113,10 @@ public final class ConversationModel {
     @ObservationIgnored let pageSize: Int
     @ObservationIgnored let runPolicy: RunPolicy
     @ObservationIgnored let actionPolicy: MessageActionPolicy
+    @ObservationIgnored let offerPolicy: @Sendable (OfferProgress.Negotiation, PersonID) -> [OfferSummary.Step]
     @ObservationIgnored let composingTimeout: Duration
     @ObservationIgnored let calendar: Calendar
+    @ObservationIgnored let locale: Locale
     @ObservationIgnored let stopwatch: Stopwatch
     @ObservationIgnored let now: @Sendable () -> Date
     @ObservationIgnored let log: Log
@@ -144,6 +150,8 @@ public final class ConversationModel {
     @ObservationIgnored var isMarkingRead = false
     /// The message to mark read through once the read mark on its way is done.
     @ObservationIgnored var nextReadTarget: MessageRecord.Key?
+    /// Where the offers among the messages shown stood when the timeline was last laid out.
+    @ObservationIgnored var offerProgress = OfferProgress([], at: .distantPast)
     /// Counts starts and stops, so work begun before the latest one drops its result.
     @ObservationIgnored var session = 0
 
@@ -155,6 +163,8 @@ public final class ConversationModel {
         case composingExpiry
         /// Looking up the messages new replies quote, numbered so lookups don't replace each other.
         case quoteLookup(Int)
+        /// Waiting for the next open offer shown to lapse.
+        case offerExpiry
     }
 
     /// The most unread messages read beyond the first page as the conversation opens, so it can open at the first
@@ -172,11 +182,15 @@ public final class ConversationModel {
     ///     messages too, up to 450 more.
     ///   - runPolicy: When messages from one author run together; by author and day by default.
     ///   - actionPolicy: Which actions a message allows; edits for 15 minutes by default.
+    ///   - offerPolicy: The answers the app's rules allow the person on an offer as it stands, such as no counter past
+    ///     a marketplace's last round. It narrows those turn-taking gives, and never widens them; turn-taking alone
+    ///     by default.
     ///   - composingTimeout: How long someone shows as composing after the app last heard they were; 7 seconds by
     ///     default.
     ///   - calendar: The calendar whose days the timeline starts and runs break at; the person's by default.
-    ///   - clock: The clock composing times out on. Tests pass one they move by hand.
-    ///   - now: The clock the edit and deletion windows are measured by.
+    ///   - locale: The locale an offer's steps are worded in as they're sent; the person's by default.
+    ///   - clock: The clock composing times out and offers lapse on. Tests pass one they move by hand.
+    ///   - now: The clock the edit and deletion windows, and offers' expiry dates, are measured by.
     ///   - log: Where the model writes what it does, under "chat-ui.conversation".
     public init(
         conversationID: ConversationRecord.ID,
@@ -186,8 +200,12 @@ public final class ConversationModel {
         pageSize: Int = 50,
         runPolicy: RunPolicy = RunPolicy(),
         actionPolicy: MessageActionPolicy = MessageActionPolicy(),
+        offerPolicy: @escaping @Sendable (OfferProgress.Negotiation, PersonID) -> [OfferSummary.Step] = {
+            $0.responses(for: $1)
+        },
         composingTimeout: Duration = .seconds(7),
         calendar: Calendar = .autoupdatingCurrent,
+        locale: Locale = .autoupdatingCurrent,
         clock: some Clock<Duration> = ContinuousClock(),
         now: @escaping @Sendable () -> Date = { Date() },
         log: Log = .disabled
@@ -200,8 +218,10 @@ public final class ConversationModel {
         self.pageSize = pageSize
         self.runPolicy = runPolicy
         self.actionPolicy = actionPolicy
+        self.offerPolicy = offerPolicy
         self.composingTimeout = composingTimeout
         self.calendar = calendar
+        self.locale = locale
         stopwatch = Stopwatch(clock)
         self.now = now
         var log = log
@@ -294,6 +314,7 @@ public final class ConversationModel {
         isLoadingOlderMessages = false
         isMarkingRead = false
         nextReadTarget = nil
+        offerProgress = OfferProgress([], at: .distantPast)
         composingDeadlines = [:]
         composingAuthors = []
         timeline = []

@@ -2,14 +2,19 @@ import Foundation
 import NamusKitChatUI
 import NamusKitCore
 import NamusKitCoreTesting
+import NamusKitUI
 
-/// A model over `service` for the test's people, in UTC, dated by `now`, its composing timed on `clock`.
+/// A model over `service` for the test's people, in UTC and US English, dated by `now`, its composing and offers
+/// timed on `clock`.
 @MainActor
 func makeModel(
     _ service: ScriptedConversationService,
     conversation: ConversationRecord.ID = chat.id,
     pageSize: Int = 50,
     actionPolicy: MessageActionPolicy = MessageActionPolicy(),
+    offerPolicy: @escaping @Sendable (OfferProgress.Negotiation, PersonID) -> [OfferSummary.Step] = {
+        $0.responses(for: $1)
+    },
     composingTimeout: Duration = .seconds(7),
     clock: ManualClock = ManualClock(),
     now: @escaping @Sendable () -> Date = { at(1_000) },
@@ -21,13 +26,18 @@ func makeModel(
         people: TestPeople(),
         pageSize: pageSize,
         actionPolicy: actionPolicy,
+        offerPolicy: offerPolicy,
         composingTimeout: composingTimeout,
         calendar: utc,
+        locale: testLocale,
         clock: clock,
         now: now,
         log: log
     )
 }
+
+/// The locale the test models write in: US English.
+let testLocale = Locale(identifier: "en_US")
 
 /// How many turns other tasks get before a test decides: far beyond what any change here takes.
 let settleTurns = 10_000
