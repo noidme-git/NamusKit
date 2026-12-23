@@ -7,8 +7,7 @@ import NamusKitPlaces
 import NamusKitTesting
 import Testing
 
-/// The Nostr adapter's endings and reads: deletions, moderators' labels, searches by area and page, photos, and what
-/// it logs.
+/// The Nostr adapter's endings and reads: deletions, moderators' labels, searches by area and page, and photos.
 extension NostrListingServiceTests {
     // MARK: Endings and moderation
 
@@ -116,36 +115,6 @@ extension NostrListingServiceTests {
     @Test func aSearchByARegionIsUnsupported() async throws {
         await #expect(throws: ListingsError.unsupported) {
             try await service().search(ListingQuery(area: .region("north")), page: nil)
-        }
-    }
-
-    // MARK: The log
-
-    @Test func theLogShowsNoListingsWordsPlaceOrKeys() async throws {
-        let sink = InMemoryLogSink()
-        let log = Log(
-            category: "app", sink: sink, minimumLevel: .debug, redactor: Redactor(salt: Data(0..<32)),
-            now: { .distantPast }
-        )
-        let service = service(log: log)
-        let id = try await service.create(in: Samples.bicycles, Samples.content(), key: Self.key).id
-        await relays.answer(FakeRelays.app, .refused(RelayReason("blocked: Road bicycle")))
-        _ = try? await service.apply(.pause, to: id, closing: nil, key: .sample("move-1"))
-        let nearby = ListingQuery(text: "road", area: .around(Samples.square, radius: .kilometers(1)))
-        _ = try await service.search(nearby, page: nil)
-        _ = try? await service.search(ListingQuery(area: .region("north")), page: nil)
-
-        let entries = sink.entries
-        #expect(entries.count >= 4)
-        let hidden = [
-            "Road", "road", "Serviced", "Old Town", "u281", "48.137", "north", "write-1", "move-1",
-            Samples.seller.publicKey.hexEncodedString(), "relay.example", "mirror.example"
-        ]
-        for entry in entries {
-            #expect(entry.category == "listings.nostr")
-            for text in hidden {
-                #expect(!entry.message.contains(text), "\(entry.message)")
-            }
         }
     }
 

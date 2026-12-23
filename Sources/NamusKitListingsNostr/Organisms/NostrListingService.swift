@@ -150,7 +150,7 @@ public actor NostrListingService: ListingService {
     ///   - photos: The Blossom hosts photos are kept on; nil for a marketplace without photos, whose uploads are
     ///     unsupported.
     ///   - now: Today's date, which dates changes and says what's live.
-    ///   - log: Where the service logs, under "listings.nostr", each change and read and what fails: counts, the
+    ///   - log: Where the service logs, under "listings-nostr", each change and read and what fails: counts, the
     ///     relays' codes and redacted identifiers, never a listing's words, a place or a key.
     public init(
         pool: RelayPool,
@@ -187,7 +187,7 @@ public actor NostrListingService: ListingService {
         self.photos = photos
         self.now = now
         var log = log
-        log.category = "listings.nostr"
+        log.category = "listings-nostr"
         self.log = log
     }
 

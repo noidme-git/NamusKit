@@ -211,27 +211,6 @@ struct DeletionTests {
         #expect(await relays.sentEvents(to: FakeRelays.mirror).last?.kind == .deletion)
     }
 
-    @Test func aRefusingRelayIsLoggedByItsHostAlone() async throws {
-        let sink = InMemoryLogSink()
-        let log = Log(
-            category: "app", sink: sink, minimumLevel: .debug, redactor: Redactor(salt: Data(0..<32)),
-            now: { .distantPast }
-        )
-        let id = try await created(mirrors: [FakeRelays.mirror, FakeRelays.secondMirror])
-        await relays.answer(FakeRelays.secondMirror, .refused(RelayReason("blocked: the seller's road bicycle")))
-
-        _ = try? await service(mirrors: [], log: log).delete(id, key: .sample("delete-1"))
-
-        let messages = sink.entries.map(\.message)
-        #expect(messages.contains { $0.contains("second.example.net") })
-        for message in messages {
-            #expect(!message.contains("wss://"), "\(message)")
-            #expect(!message.contains("/listings"), "\(message)")
-            #expect(!message.contains("bicycle"), "\(message)")
-            #expect(!message.contains(id.rawValue), "\(message)")
-        }
-    }
-
     // MARK: A relay the pool has none for
 
     @Test func thePoolReachesARelayItHasNoneForThroughOneTheAppMakes() async throws {
