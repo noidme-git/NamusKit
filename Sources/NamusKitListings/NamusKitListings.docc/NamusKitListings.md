@@ -46,11 +46,14 @@ An adapter that keeps listings on Nostr relays, such as NamusKitListingsNostr's,
 - **No compare and swap.** Of two versions of a listing, the one with the newer `created_at` wins, so the adapter's
   revision is that time, and a late edit isn't refused.
 - **Time and endings.** A NIP-40 expiration gives ``Listing/expirationDate``. A sold or closed listing carries a
-  `status` tag, and a listing its owner deletes goes with a NIP-09 deletion, sent to every relay it was posted to.
+  `status` tag, and a listing its owner deletes goes with a NIP-09 deletion, sent to every relay it was posted to,
+  and then its photos are deleted from the Blossom server.
 - **Moderation and limits.** The relay's answers map onto the kit's: `rate-limited:` is
   ``ListingsError/rateLimited(retryAfter:)``, `restricted:` a listing held for review or refused, and the newest label
   (NIP-32) the app's moderators signed about a listing is its ``ModerationDecision``. Allowances follow the relay's write policy; an
   adapter with none to report leaves ``ListingService/allowances()`` unsupported.
+- **Offers and saved searches** stay off the relays, unsupported: offers travel in the chat between buyer and seller,
+  and saved searches stay on the device.
 
 ## Topics
 
