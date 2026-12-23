@@ -134,6 +134,20 @@ extension View {
         )
     }
 
+    /// The swipe alone, offered by no name: for a kit view that offers the action by name itself, where VoiceOver
+    /// reads it, as a ``Bubble`` whose content keeps its controls apart offers Reply on its time, so the action is
+    /// never offered on two parts. `action` is told it was the swipe.
+    func edgeSwipeAction(
+        edge: HorizontalEdge,
+        systemImage: String,
+        perform action: @escaping (ActionSource) -> Void
+    ) -> some View {
+        let swipe = EdgeSwipeActionModifier(
+            edge: edge, systemImage: systemImage, label: nil, threshold: EdgeSwipeMetrics.threshold, action: action
+        )
+        return modifier(swipe)
+    }
+
     /// The swipe as it shows partway through `drag`, for the kit's previews and samples of its dragging and armed
     /// states; it acts on nothing.
     func edgeSwipeAction(
@@ -155,11 +169,12 @@ extension View {
     }
 }
 
-/// The swipe, the symbol under the view, the haptic at the threshold and the named action.
+/// The swipe, the symbol under the view, the haptic at the threshold and the named action, where it has a name.
 private struct EdgeSwipeActionModifier: ViewModifier {
     let edge: HorizontalEdge
     let systemImage: String
-    let label: Text
+    /// What assistive technologies offer the action by; nil where the view offers it by name itself.
+    let label: Text?
     let threshold: CGFloat
     let action: (ActionSource) -> Void
 
@@ -173,7 +188,7 @@ private struct EdgeSwipeActionModifier: ViewModifier {
     init(
         edge: HorizontalEdge,
         systemImage: String,
-        label: Text,
+        label: Text?,
         threshold: CGFloat,
         action: @escaping (ActionSource) -> Void,
         drag: EdgeSwipeDrag = EdgeSwipeDrag()
@@ -338,9 +353,11 @@ enum EdgeSwipeLook {
     }
 
     /// The action offered under `label` in place of the swipe, while the view is enabled, which tells the action it
-    /// came from there. The view keeps its own label, value, traits and activation.
-    static func accessibility(label: Text, isEnabled: Bool) -> ViewAccessibility {
-        ViewAccessibility(actions: isEnabled ? [.init(.given(label), runs: ActionSource.accessibilityAction)] : [])
+    /// came from there; none without a `label`, where the view offers it by name itself. The view keeps its own label,
+    /// value, traits and activation.
+    static func accessibility(label: Text?, isEnabled: Bool) -> ViewAccessibility {
+        guard let label, isEnabled else { return ViewAccessibility() }
+        return ViewAccessibility(actions: [.init(.given(label), runs: ActionSource.accessibilityAction)])
     }
 }
 

@@ -23,6 +23,26 @@ struct ShutterButtonTests {
         #expect(recording.inputLabels == ["Stop recording"])
     }
 
+    @Test("In video mode it reads Record video, which its double tap does, with no action beside; Stop recording after")
+    func videoModeWords() {
+        let idle = AccessibilityWords(
+            ShutterButtonLook.accessibility(isRecording: false, isEnabled: true, mode: .video)
+        )
+        #expect(idle.label == "Record video")
+        #expect(idle.actionNames.isEmpty)
+        #expect(idle.inputLabels == ["Record video"], "Voice Control answers to the same words")
+        let recording = ShutterButtonLook.accessibility(isRecording: true, isEnabled: true, mode: .video)
+        #expect(recording == ShutterButtonLook.accessibility(isRecording: true, isEnabled: true))
+    }
+
+    @Test("Given video mode, the drawn button applies video mode's words, whose double tap starts a video")
+    func videoModeDrawn() {
+        let button = ShutterButton(isRecording: .constant(false), mode: .video) {} onVideoStart: {} onVideoStop: {}
+        let applied = AppliedAccessibilityReading.values(in: button)
+        #expect(applied.contains(ShutterButtonLook.accessibility(isRecording: false, isEnabled: true, mode: .video)))
+        #expect(!applied.contains(ShutterButtonLook.accessibility(isRecording: false, isEnabled: true)))
+    }
+
     @Test("Drawn, it applies its words and the chrome that draws the focus ring and takes taps over the minimum")
     func drawn() {
         let button = ShutterButton(isRecording: .constant(false)) {} onVideoStart: {} onVideoStop: {}

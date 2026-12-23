@@ -8,7 +8,8 @@ import SwiftUI
 /// items as buttons in its own style, shows them alike.
 ///
 /// - Used by: ``AddressCard``, ``ActionBar``, ``CartRow``, ``OrderRow``, ``ProductCard``, ``ProviderCard``,
-///   ``GeneratedAnswerCard``'s ratings in words and ``VoiceSearchOverlay``'s languages.
+///   ``GeneratedAnswerCard``'s ratings in words, ``VoiceSearchOverlay``'s languages and
+///   `previewMenu(isPresented:actions:)`'s actions.
 struct MenuActionButton: View {
     private let title: Text
     private let systemImage: String?
@@ -58,5 +59,16 @@ struct MenuActionButton: View {
         if let reason {
             reason
         }
+    }
+
+    /// What VoiceOver hears of the app's action `item` drawn as a button of its own, outside a system menu: its title,
+    /// as a button, which Voice Control answers to. Activating it runs the action through the component, as a tap
+    /// does, so it's written alike.
+    nonisolated static func accessibility(_ item: MenuAction) -> ViewAccessibility {
+        ViewAccessibility(
+            label: .words(.given(item.title)),
+            activation: ViewAccessibility.ActionValue(item.id),
+            inputLabels: [.given(item.title)]
+        )
     }
 }

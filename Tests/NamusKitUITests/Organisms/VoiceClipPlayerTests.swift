@@ -168,6 +168,35 @@ struct VoiceClipPlayerTests {
         #expect(applied.contains { $0.adjustment != nil && $0.element == .ignoringParts })
     }
 
+    /// The player played its haptic on every change of the speed, so a speed the app brought back as the clip loaded
+    /// buzzed with no touch.
+    @Test("A speed the person chooses plays the haptic, as VoiceOver's Change speed does; one the app sets, none")
+    func speedHapticFollowsThePerson() async throws {
+        let rate = HeldValue(1.0)
+        func player() -> some View {
+            VoiceClipPlayer(
+                levels: [0.3, 0.9],
+                duration: .seconds(8),
+                state: .paused,
+                position: .constant(.zero),
+                rate: rate.binding,
+                isPlayed: true,
+                onPlay: {},
+                onPause: {}
+            )
+        }
+        let drawn = DrawnAccessibility(player())
+        #expect(drawn.appliedHaptics == [.selection])
+        rate.value = 1.5
+        drawn.show(player())
+        #expect(drawn.playedHaptics.isEmpty, "the app set the speed: nothing a person did")
+        try drawn.performAction(named: "Change speed")
+        await settle()
+        drawn.draw()
+        #expect(rate.value == 2)
+        #expect(drawn.playedHaptics == [.selection], "the person's own change")
+    }
+
     @Test("Its tokens change the theme's for it alone")
     func tokens() {
         #expect(VoiceClipPlayerTokens().resolvedAvatarSize == .medium)
