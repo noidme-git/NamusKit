@@ -34,12 +34,13 @@ struct MessageActionPolicyTests {
         #expect(!policy.allows(.edit, for: message, in: chat, at: at(60)))
     }
 
-    @Test("An offer step offers no edit, since it's answered or withdrawn, and everything else as before")
-    func offerStepsOfferNoEdit() {
+    @Test("An offer step offers no edit or delete for everyone, which would rewrite the offer on both sides")
+    func offerStepsOfferNoEditOrDelete() {
         let make = offerStep(.make, 500, by: you, at: 0)
         let actions = policy.actions(for: make, in: chat, at: at(60))
-        #expect(actions == [.reply, .react, .copy, .forward, .info, .delete, .remove])
+        #expect(actions == [.reply, .react, .copy, .forward, .info, .remove])
         #expect(!policy.allows(.edit, for: make, in: chat, at: at(60)))
+        #expect(!policy.allows(.delete, for: make, in: chat, at: at(60)))
     }
 
     @Test(
