@@ -39,10 +39,43 @@ package protocol Versioned: Sendable {
 /// - Only a version's author can delete it. A deletion by ID removes that version and keeps it out for good; a
 ///   deletion by key removes the versions dated up to the deletion's date, the latest such date, and keeps them out,
 ///   while a newer version comes back. A deletion that arrives before its versions keeps them out all the same.
+/// - A version or deletion dated further ahead of the moment it arrives than the policy's allowed clock skew is
+///   ignored. A version that has expired when it arrives is ignored and kept out, and ``advance(to:)`` removes those
+///   that expire while they're there.
+/// - Up to the policy's tombstone capacity, the versions kept out, and separately the deletions by key, are
+///   remembered, the oldest forgotten first. Past its capacity, if it has one, the oldest version goes; it's only out
+///   of the window, so a replay of it may come back.
+///
+/// The order the updates arrive in doesn't change the outcome, as long as each thing's versions come from one author,
+/// what's remembered stays within its capacity, and the versions stay within theirs.
 ///
 /// It's a plain value: every date comes in with the update, so it reads no clock, and it logs nothing; the code that
 /// applies the updates logs what changed.
 package struct LatestVersions<Version: Versioned>: Sendable {
+    /// How far ahead a date may be, and how much is kept.
+    package struct Policy: Sendable, Hashable {
+        /// The most versions kept, the newest; `nil` keeps every one.
+        package var capacity: Int?
+
+        /// How far past the moment an update arrives its date may be before it's ignored.
+        package var allowedClockSkew: Duration
+
+        /// The most versions kept out remembered, and separately the most deletions by key.
+        package var tombstoneCapacity: Int
+
+        /// Creates a policy; a capacity below zero counts as zero.
+        ///
+        /// - Parameters:
+        ///   - capacity: The most versions kept, the newest; `nil`, the default, keeps every one.
+        ///   - allowedClockSkew: How far ahead of its arrival an update may be dated; 15 minutes by default.
+        ///   - tombstoneCapacity: The most versions kept out, and deletions by key, remembered; 4,096 by default.
+        package init(capacity: Int? = nil, allowedClockSkew: Duration = .seconds(900), tombstoneCapacity: Int = 4_096) {
+            self.capacity = capacity.map { max($0, 0) }
+            self.allowedClockSkew = allowedClockSkew
+            self.tombstoneCapacity = max(tombstoneCapacity, 0)
+        }
+    }
+
     /// Something that arrives about the things.
     package enum Update: Sendable {
         /// A version of a thing.
@@ -96,6 +129,12 @@ package struct LatestVersions<Version: Versioned>: Sendable {
     package enum Removal: Sendable, Hashable {
         /// Its author deleted it.
         case deleted
+
+        /// It expired.
+        case expired
+
+        /// Newer versions of other things filled the capacity.
+        case overCapacity
     }
 
     /// A version its author deleted by ID, or that expired: it stays out.
@@ -120,13 +159,27 @@ package struct LatestVersions<Version: Versioned>: Sendable {
     private var keysByID: [Version.VersionID: Version.VersionKey] = [:]
 
     /// The versions kept out, by their IDs and authors.
-    private var tombstones: Set<Tombstone> = []
+    private var tombstones: RecentRecords<Tombstone, Void>
 
     /// The latest date each author deleted each thing's versions up to.
-    private var keyDeletions: [DeletedKey: Date] = [:]
+    private var keyDeletions: RecentRecords<DeletedKey, Date>
+
+    /// How far ahead a date may be, and how much is kept.
+    private let policy: Policy
 
     /// Creates an empty set of versions.
-    package init() {}
+    ///
+    /// - Parameter policy: How far ahead a date may be, and how much is kept; by default every version is kept.
+    package init(policy: Policy = Policy()) {
+        self.policy = policy
+        tombstones = RecentRecords(capacity: policy.tombstoneCapacity)
+        keyDeletions = RecentRecords(capacity: policy.tombstoneCapacity)
+    }
+
+    /// When the first of the versions there expires, if any does.
+    package var nextExpirationDate: Date? {
+        versions.lazy.compactMap(\.versionExpirationDate).min()
+    }
 
     /// The latest version of the thing `key` names, if there is one.
     package func version(for key: Version.VersionKey) -> Version? {
@@ -137,17 +190,36 @@ package struct LatestVersions<Version: Versioned>: Sendable {
     package mutating func apply(_ update: Update, at now: Date) -> [Change] {
         switch update {
         case .version(let version):
-            apply(version)
+            apply(version, at: now)
         case .deletion(let deletion):
-            apply(deletion)
+            apply(deletion, at: now)
         }
     }
 
-    private mutating func apply(_ version: Version) -> [Change] {
+    /// Removes the versions expired by `now`, keeps them out, and returns what that changed.
+    package mutating func advance(to now: Date) -> [Change] {
+        let expired = versions.filter { Self.hasExpired($0, at: now) }
+        for version in expired {
+            remove(version)
+            keepOut(version)
+        }
+        return expired.map { .removed($0, .expired) }
+    }
+
+    private mutating func apply(_ version: Version, at now: Date) -> [Change] {
+        guard !isTooFarAhead(version.versionDate, of: now) else { return [] }
+        guard !Self.hasExpired(version, at: now) else {
+            keepOut(version)
+            return []
+        }
         guard keysByID[version.versionID] == nil, !isDeleted(version) else { return [] }
         guard let current = versionsByKey[version.versionKey] else {
             insert(version)
-            return [.added(version)]
+            guard let capacity = policy.capacity, versions.count > capacity, let oldest = versions.last else {
+                return [.added(version)]
+            }
+            remove(oldest)
+            return oldest.versionID == version.versionID ? [] : [.added(version), .removed(oldest, .overCapacity)]
         }
         guard Self.precedes(version, current) else { return [] }
         remove(current)
@@ -155,30 +227,48 @@ package struct LatestVersions<Version: Versioned>: Sendable {
         return [.replaced(old: current, new: version)]
     }
 
-    private mutating func apply(_ deletion: Deletion) -> [Change] {
+    private mutating func apply(_ deletion: Deletion, at now: Date) -> [Change] {
+        guard !isTooFarAhead(deletion.date, of: now) else { return [] }
+        var deleted: [Version.VersionKey: Version] = [:]
         for id in deletion.ids {
-            tombstones.insert(Tombstone(id: id, author: deletion.author))
-        }
-        for key in deletion.keys {
-            let deleted = DeletedKey(key: key, author: deletion.author)
-            if keyDeletions[deleted].map({ deletion.date > $0 }) ?? true {
-                keyDeletions[deleted] = deletion.date
+            tombstones.record((), for: Tombstone(id: id, author: deletion.author))
+            if let key = keysByID[id], let version = versionsByKey[key], version.versionAuthor == deletion.author {
+                deleted[key] = version
             }
         }
-        let byID = deletion.ids.compactMap { keysByID[$0] }.compactMap { versionsByKey[$0] }
-        let byKey = deletion.keys.compactMap { versionsByKey[$0] }
-        let removed = (byID + byKey)
-            .filter(isDeleted)
-            .reduce(into: [Version.VersionID: Version]()) { $0[$1.versionID] = $1 }
-            .values
-            .sorted(by: Self.precedes)
+        for key in deletion.keys {
+            let deletedKey = DeletedKey(key: key, author: deletion.author)
+            if keyDeletions[deletedKey].map({ deletion.date > $0 }) ?? true {
+                keyDeletions.record(deletion.date, for: deletedKey)
+            }
+            if let version = versionsByKey[key], version.versionAuthor == deletion.author,
+                version.versionDate <= deletion.date {
+                deleted[key] = version
+            }
+        }
+        let removed = deleted.values.sorted(by: Self.precedes)
         removed.forEach { remove($0) }
         return removed.map { .removed($0, .deleted) }
     }
 
+    /// Whether `date` is further ahead of `now` than the policy allows.
+    private func isTooFarAhead(_ date: Date, of now: Date) -> Bool {
+        date > now.addingTimeInterval(policy.allowedClockSkew.timeInterval)
+    }
+
+    /// Whether `version` has expired by `now`.
+    private static func hasExpired(_ version: Version, at now: Date) -> Bool {
+        version.versionExpirationDate.map { $0 <= now } ?? false
+    }
+
+    /// Keeps `version` out from now on.
+    private mutating func keepOut(_ version: Version) {
+        tombstones.record((), for: Tombstone(id: version.versionID, author: version.versionAuthor))
+    }
+
     /// Whether `version`'s author deleted it, by its ID or its thing's key.
     private func isDeleted(_ version: Version) -> Bool {
-        if tombstones.contains(Tombstone(id: version.versionID, author: version.versionAuthor)) { return true }
+        if tombstones[Tombstone(id: version.versionID, author: version.versionAuthor)] != nil { return true }
         let deleted = DeletedKey(key: version.versionKey, author: version.versionAuthor)
         return keyDeletions[deleted].map { version.versionDate <= $0 } ?? false
     }
@@ -218,3 +308,39 @@ package struct LatestVersions<Version: Versioned>: Sendable {
 }
 
 extension LatestVersions.Change: Equatable where Version: Equatable {}
+
+/// Records kept up to a capacity: past it, the one recorded longest ago is forgotten first.
+private struct RecentRecords<Record: Hashable & Sendable, Value: Sendable>: Sendable {
+    /// The most records kept.
+    let capacity: Int
+
+    /// The value of each record.
+    private var values: [Record: Value] = [:]
+
+    /// The records, the one recorded longest ago first.
+    private var order: [Record] = []
+
+    /// Creates an empty set of records that keeps up to `capacity`.
+    init(capacity: Int) {
+        self.capacity = capacity
+    }
+
+    /// The value recorded for `record`, if it's still kept.
+    subscript(record: Record) -> Value? {
+        values[record]
+    }
+
+    /// Records `value` for `record`, as the most recent, and forgets the oldest past the capacity.
+    mutating func record(_ value: Value, for record: Record) {
+        if values.updateValue(value, forKey: record) != nil {
+            order.removeAll { $0 == record }
+        }
+        order.append(record)
+        let excess = order.count - capacity
+        guard excess > 0 else { return }
+        for forgotten in order.prefix(excess) {
+            values[forgotten] = nil
+        }
+        order.removeFirst(excess)
+    }
+}
