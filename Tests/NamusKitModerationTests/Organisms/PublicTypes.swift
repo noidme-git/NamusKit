@@ -5,7 +5,7 @@ import Foundation
 enum PublicTypes {
     /// The package's root, four folders up from this file.
     static let root = URL(filePath: #filePath)
-        .deletingLastPathComponent() // Molecules
+        .deletingLastPathComponent() // Organisms
         .deletingLastPathComponent() // NamusKitModerationTests
         .deletingLastPathComponent() // Tests
         .deletingLastPathComponent()
