@@ -24,7 +24,7 @@ func images() blob.Rules {
 
 // sealedOnly takes sealed bytes up to 4 KiB, unread.
 func sealedOnly() blob.Rules {
-	return blob.Rules{Types: []blob.Type{blob.Sealed}, MaxBytes: 4096}
+	return blob.Rules{Types: []blob.Type{blob.Sealed}, MaxBytes: 4096, Metadata: blob.IgnoreMetadata}
 }
 
 // with is rules changed by change.

@@ -3,9 +3,11 @@ package blob_test
 import (
 	"bytes"
 	"compress/zlib"
+	"errors"
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/blob"
+	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
 // The metadata the tests put into images: each as an encoder or a camera writes it, with a place in it where one
@@ -140,6 +142,70 @@ func TestAcceptKeepsWhatDrawsThePicture(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			checkAccept(t, tc.rules, tc.data, tc.wantType, "")
+		})
+	}
+}
+
+func TestMetadataRule(t *testing.T) {
+	located := withSegments(jpegOf(t, 64, 48), segment(app1, exifWithLocation()))
+	tests := []struct {
+		name     string
+		rules    blob.Rules
+		wantType blob.Type
+		want     blob.Reason
+		refusals strict.Errors
+	}{
+		{"images refuse metadata when the rules don't say", jpegOnly(), "", blob.WithMetadata, nil},
+		{"images refuse metadata when the rules say refuse",
+			with(jpegOnly(), func(r *blob.Rules) { r.Metadata = blob.RefuseMetadata }), "", blob.WithMetadata, nil},
+		{"sealed bytes are taken unread, metadata and all", sealedOnly(), blob.Sealed, "", nil},
+		{"images can't ignore metadata", with(images(), func(r *blob.Rules) { r.Metadata = blob.IgnoreMetadata }), "", "",
+			strict.Errors{{Path: "$.metadata", Problem: blob.MetadataIgnoredForImages}}},
+		{"sealed bytes must say they're never read", with(sealedOnly(), func(r *blob.Rules) { r.Metadata = "" }), "", "",
+			strict.Errors{{Path: "$.metadata", Problem: blob.MetadataReadForSealed}}},
+		{"sealed bytes can't refuse metadata they never read",
+			with(sealedOnly(), func(r *blob.Rules) { r.Metadata = blob.RefuseMetadata }), "", "",
+			strict.Errors{{Path: "$.metadata", Problem: blob.MetadataReadForSealed}}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.refusals != nil {
+				var got strict.Errors
+				if err := tc.rules.Validate(); !errors.As(err, &got) || !equalErrors(got, tc.refusals) {
+					t.Fatalf("Validate = %v; want %v", err, tc.refusals)
+				}
+				return
+			}
+			checkAccept(t, tc.rules, located, tc.wantType, tc.want)
+		})
+	}
+}
+
+func TestMetadataRuleFromAProfile(t *testing.T) {
+	tests := []struct {
+		json string
+		want blob.MetadataRule
+		err  strict.Errors
+	}{
+		{`{"metadata":"refuse"}`, blob.RefuseMetadata, nil},
+		{`{"metadata":"ignore"}`, blob.IgnoreMetadata, nil},
+		{`{"metadata":"strip"}`, "", strict.Errors{{Path: "$.metadata", Problem: blob.BadMetadataRule}}},
+		{`{"metadata":"Refuse"}`, "", strict.Errors{{Path: "$.metadata", Problem: blob.BadMetadataRule}}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.json, func(t *testing.T) {
+			var rules blob.Rules
+			err := strict.Decode([]byte(tc.json), &rules)
+			if tc.err == nil {
+				if err != nil || rules.Metadata != tc.want {
+					t.Fatalf("Decode = %v, metadata %q; want %q", err, rules.Metadata, tc.want)
+				}
+				return
+			}
+			var got strict.Errors
+			if !errors.As(err, &got) || !equalErrors(got, tc.err) {
+				t.Fatalf("Decode = %v; want %v", err, tc.err)
+			}
 		})
 	}
 }

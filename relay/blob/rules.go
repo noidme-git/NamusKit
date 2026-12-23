@@ -44,6 +44,29 @@ func (t Type) isImage() bool {
 	return t == JPEG || t == PNG
 }
 
+// MetadataRule says what a namespace does with a blob's metadata.
+type MetadataRule string
+
+// The metadata rules.
+const (
+	// RefuseMetadata refuses an image that carries metadata. It is what images always do, and what rules that
+	// don't say mean.
+	RefuseMetadata MetadataRule = "refuse"
+	// IgnoreMetadata takes sealed bytes without looking for metadata, which the server can't read in them. It
+	// applies to Sealed alone.
+	IgnoreMetadata MetadataRule = "ignore"
+)
+
+// UnmarshalText reads a MetadataRule, and refuses any other text with BadMetadataRule.
+func (m *MetadataRule) UnmarshalText(text []byte) error {
+	switch rule := MetadataRule(text); rule {
+	case RefuseMetadata, IgnoreMetadata:
+		*m = rule
+		return nil
+	}
+	return BadMetadataRule
+}
+
 // What Validate refuses rules with. Each says what the value must be, never what it was.
 const (
 	// BadType is text that isn't a Type.
@@ -59,6 +82,13 @@ const (
 	NotAboveZero strict.Problem = "not above zero"
 	// ImageBoundForSealed is a bound on an image's pixels or sides in rules that take sealed bytes, which have none.
 	ImageBoundForSealed strict.Problem = "a bound on images, which application/octet-stream doesn't have"
+	// BadMetadataRule is text that isn't a MetadataRule.
+	BadMetadataRule strict.Problem = `not a metadata rule: "refuse" or "ignore"`
+	// MetadataIgnoredForImages is images whose rules ignore metadata: only sealed bytes, which can't be read, may.
+	MetadataIgnoredForImages strict.Problem = `"ignore" is for application/octet-stream alone: images refuse metadata`
+	// MetadataReadForSealed is sealed bytes whose rules don't say "ignore": the server never reads them, so it can't
+	// refuse their metadata.
+	MetadataReadForSealed strict.Problem = `application/octet-stream is never read: its metadata rule is "ignore"`
 )
 
 // Rules are what a namespace's blobs must be: the part of its profile the server checks each upload against.
@@ -72,10 +102,13 @@ type Rules struct {
 	MaxPixels int64 `json:"maxPixels"`
 	// MaxSide is the longest an image's width or height may be, in pixels. Images only.
 	MaxSide int64 `json:"maxSide"`
+	// Metadata is what the namespace does with metadata: images refuse it, and sealed bytes ignore it.
+	Metadata MetadataRule `json:"metadata"`
 }
 
-// Validate reports whether the rules are whole: types that are images or Sealed alone, each once, a MaxBytes, and
-// for images a MaxPixels and a MaxSide. Its error is a strict.Errors, with paths into the rules as a JSON document.
+// Validate reports whether the rules are whole: types that are images or Sealed alone, each once, a MaxBytes, for
+// images a MaxPixels and a MaxSide, and a Metadata rule that ignores metadata for Sealed and refuses it for images.
+// Its error is a strict.Errors, with paths into the rules as a JSON document.
 func (r Rules) Validate() error {
 	var refusals strict.Errors
 	refuse := func(path string, problem strict.Problem) {
@@ -113,6 +146,14 @@ func (r Rules) Validate() error {
 			refuse("$.maxSide", NotAboveZero)
 		}
 	}
+	switch {
+	case r.Metadata != "" && r.Metadata != RefuseMetadata && r.Metadata != IgnoreMetadata:
+		refuse("$.metadata", BadMetadataRule)
+	case r.sealed() && r.Metadata != IgnoreMetadata:
+		refuse("$.metadata", MetadataReadForSealed)
+	case !r.sealed() && r.Metadata == IgnoreMetadata:
+		refuse("$.metadata", MetadataIgnoredForImages)
+	}
 	if len(refusals) > 0 {
 		return refusals
 	}
@@ -122,7 +163,7 @@ func (r Rules) Validate() error {
 // Accept reads a blob from the reader and says what type it is, or why the namespace refuses it.
 //
 // It reads at most MaxBytes and one byte more, so a larger blob is refused without being read to its end. Sealed
-// bytes are counted and taken unread. An image is held in memory to be checked: its type is sniffed from its
+// bytes are counted and taken unread, metadata and all. An image is held in memory to be checked: its type is sniffed from its
 // bytes; its structure is walked from its start to its end, and anything after its end is refused; its size is
 // read, and checked against MaxSide and MaxPixels, before any of its pixels are decoded; and then it's decoded
 // whole, so a truncated or broken image is refused.
