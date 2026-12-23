@@ -161,9 +161,11 @@ public struct ZoomableImage: View {
         .onChange(of: isDragging) { _, isDragging in
             if !isDragging { endDrag(predicted: .zero, height: 0) }
         }
-        // Heard by the picture itself as it goes, while it's still laid out: a page a lazy stack lets go off screen
-        // hears no change pushed to it after, so a pager couldn't tell it.
-        .onScrollVisibilityChange(threshold: ZoomableImageLook.inViewThreshold) { isInView in
+        // Measured by the picture itself as it goes, while it's still laid out: a page a lazy stack lets go off
+        // screen hears no change pushed to it after, so a pager couldn't tell it.
+        .onGeometryChange(for: Bool.self) { proxy in
+            ZoomableImageLook.isInView(proxy.size, within: proxy.bounds(of: .scrollView))
+        } action: { isInView in
             if !isInView { fitOutOfView() }
         }
         .onPreferenceChange(LoadedPictureSizeKey.self) { pictureSize = $0 }

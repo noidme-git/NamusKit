@@ -177,9 +177,19 @@ enum ZoomableImageLook {
     }
 
     /// How much of the picture must show in the scroll view it's in to count as in view: a hundredth, so it goes back
-    /// to fitting only once it has all but gone, a sliver at the edge as a page slides away, never while a person can
-    /// see it.
-    static let inViewThreshold = 0.01
+    /// to fitting only once it has all but gone, a few points at most at the edge of a page sliding away.
+    static let inViewShare: CGFloat = 0.01
+
+    /// Whether a picture `size` large shows at least ``inViewShare`` of itself in the scroll view it's in, whose
+    /// bounds are `scrollBounds` in the picture's own space: always outside any scroll view (nil), and while it has no
+    /// size yet.
+    static func isInView(_ size: CGSize, within scrollBounds: CGRect?) -> Bool {
+        let area = size.width * size.height
+        guard let scrollBounds, area > 0 else { return true }
+        let shown = CGRect(origin: .zero, size: size).intersection(scrollBounds)
+        guard !shown.isNull else { return false }
+        return shown.width * shown.height >= area * inViewShare
+    }
 
     /// The magnification a double tap zooms to, where the most allows it: twice.
     static let doubleTapScale: CGFloat = 2

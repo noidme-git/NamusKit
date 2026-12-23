@@ -1,4 +1,3 @@
-#if os(macOS)
 import NamusKitCore
 import SwiftUI
 import Testing
@@ -7,6 +6,23 @@ import Testing
 /// A photo in a scroll view, zoomed in: once it has gone from view it's back at fitting, so a person who scrolls back
 /// finds it whole; while any of it still shows, it keeps its zoom.
 extension ZoomableImageTests {
+    /// The rule, by the picture's geometry alone: the bounds of the scroll view it's in, in its own space.
+    @Test("A picture is in view while a hundredth of it shows in its scroll view, and always outside one")
+    func inViewByShare() {
+        let size = CGSize(width: 300, height: 400)
+        let scrolled = { (across: CGFloat, down: CGFloat) in CGRect(x: across, y: down, width: 300, height: 400) }
+        #expect(ZoomableImageLook.isInView(size, within: scrolled(0, 0)), "all of it shows")
+        #expect(ZoomableImageLook.isInView(size, within: scrolled(150, 0)), "half of it")
+        #expect(ZoomableImageLook.isInView(size, within: scrolled(296, 0)), "a sliver past a hundredth")
+        #expect(!ZoomableImageLook.isInView(size, within: scrolled(298, 0)), "less than a hundredth")
+        #expect(!ZoomableImageLook.isInView(size, within: scrolled(300, 0)), "none: the scroll view's edge on its own")
+        #expect(!ZoomableImageLook.isInView(size, within: scrolled(-900, 0)), "well past, the other way")
+        #expect(!ZoomableImageLook.isInView(size, within: scrolled(0, 399)), "scrolled down past, in a vertical one")
+        #expect(ZoomableImageLook.isInView(size, within: nil), "in no scroll view")
+        #expect(ZoomableImageLook.isInView(.zero, within: scrolled(900, 0)), "not laid out yet: nothing to put back")
+    }
+
+    #if os(macOS)
     /// A photo zoomed in, scrolled away from and come back to kept its zoom wherever its scroll view kept it, so
     /// whether a person found it whole hung on a pager's lazy stack.
     @Test("A zoomed picture scrolled wholly out of view is back at fitting, so it shows whole when scrolled back to")
@@ -37,8 +53,10 @@ extension ZoomableImageTests {
         #expect(photos.zoom(of: "one") == "200%", "it keeps its zoom")
         #expect(photos.restsAndFits.isEmpty, "nothing put back")
     }
+    #endif
 }
 
+#if os(macOS)
 /// Two photos, "one" and "two", side by side in a bare scroll view as wide as one, scrolled half a photo for each of
 /// `halfSteps`, at once, telling `offset` how far it has scrolled.
 private struct ScrolledPhotos: View {
