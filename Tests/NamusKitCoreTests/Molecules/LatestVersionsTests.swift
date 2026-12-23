@@ -68,6 +68,80 @@ struct LatestVersionsTests {
         #expect(latest.versions.map(\.key) == ["b", "d", "c", "a"])
         #expect(latest.version(for: "e") == nil)
     }
+
+    // MARK: Deletions
+
+    @Test("A deletion by ID removes that version, and a replay of it stays gone")
+    func deletionByIDRemovesAndTombstones() {
+        var latest = LatestVersions<Note>()
+        let note = Note("a", id: 1, at: 10)
+        _ = latest.apply(.version(note), at: Self.now)
+        let deletion = LatestVersions<Note>.Deletion(ids: [1], by: "author", at: Date(timeIntervalSince1970: 11))
+        #expect(latest.apply(.deletion(deletion), at: Self.now) == [.removed(note, .deleted)])
+        #expect(latest.apply(.version(note), at: Self.now) == [])
+        #expect(latest.versions == [])
+    }
+
+    @Test("A deletion by ID that arrives before its version keeps the version out")
+    func deletionBeforeItsVersion() {
+        var latest = LatestVersions<Note>()
+        let deletion = LatestVersions<Note>.Deletion(ids: [1], by: "author", at: Date(timeIntervalSince1970: 11))
+        #expect(latest.apply(.deletion(deletion), at: Self.now) == [])
+        #expect(latest.apply(.version(Note("a", id: 1, at: 10)), at: Self.now) == [])
+        #expect(latest.versions == [])
+    }
+
+    @Test("A deletion by key removes the versions dated up to it, and keeps out those that arrive later")
+    func addressDeletionRemovesUpToItsDate() {
+        var latest = LatestVersions<Note>()
+        let note = Note("a", id: 1, at: 10)
+        _ = latest.apply(.version(note), at: Self.now)
+        let deletion = LatestVersions<Note>.Deletion(keys: ["a"], by: "author", at: Date(timeIntervalSince1970: 15))
+        #expect(latest.apply(.deletion(deletion), at: Self.now) == [.removed(note, .deleted)])
+        #expect(latest.apply(.version(Note("a", id: 2, at: 12)), at: Self.now) == [])
+        #expect(latest.apply(.version(Note("a", id: 3, at: 15)), at: Self.now) == [])
+        #expect(latest.versions == [])
+    }
+
+    @Test("A version dated after a deletion by key comes back")
+    func republishAfterDeletionComesBack() {
+        var latest = LatestVersions<Note>()
+        let deletion = LatestVersions<Note>.Deletion(keys: ["a"], by: "author", at: Date(timeIntervalSince1970: 15))
+        _ = latest.apply(.deletion(deletion), at: Self.now)
+        let republished = Note("a", id: 2, at: 16)
+        #expect(latest.apply(.version(republished), at: Self.now) == [.added(republished)])
+        #expect(latest.versions == [republished])
+    }
+
+    @Test("Of a key's deletions, the latest counts")
+    func latestKeyDeletionCounts() {
+        var latest = LatestVersions<Note>()
+        let later = LatestVersions<Note>.Deletion(keys: ["a"], by: "author", at: Date(timeIntervalSince1970: 15))
+        let earlier = LatestVersions<Note>.Deletion(keys: ["a"], by: "author", at: Date(timeIntervalSince1970: 12))
+        _ = latest.apply(.deletion(later), at: Self.now)
+        _ = latest.apply(.deletion(earlier), at: Self.now)
+        #expect(latest.apply(.version(Note("a", id: 2, at: 14)), at: Self.now) == [])
+        #expect(latest.versions == [])
+    }
+
+    @Test("A deletion by someone other than a version's author changes nothing, before or after the version")
+    func deletionByAnotherAuthorIgnored() {
+        let note = Note("a", id: 1, at: 10)
+        let deletion = LatestVersions<Note>.Deletion(
+            ids: [1], keys: ["a"], by: "someone else", at: Date(timeIntervalSince1970: 15)
+        )
+
+        var versionFirst = LatestVersions<Note>()
+        _ = versionFirst.apply(.version(note), at: Self.now)
+        #expect(versionFirst.apply(.deletion(deletion), at: Self.now) == [])
+
+        var deletionFirst = LatestVersions<Note>()
+        _ = deletionFirst.apply(.deletion(deletion), at: Self.now)
+        #expect(deletionFirst.apply(.version(note), at: Self.now) == [.added(note)])
+
+        #expect(versionFirst.versions == [note])
+        #expect(deletionFirst.versions == [note])
+    }
 }
 
 /// A thing with versions, keyed by a name of its own: a note one author keeps editing.

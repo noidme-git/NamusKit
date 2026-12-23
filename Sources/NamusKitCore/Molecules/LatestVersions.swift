@@ -36,6 +36,9 @@ package protocol Versioned: Sendable {
 /// - The newest date wins, and of two versions with one date, the lower ID (NIP-01). A version older than the one
 ///   there changes nothing, now or when it arrives again.
 /// - A version that's already there is ignored.
+/// - Only a version's author can delete it. A deletion by ID removes that version and keeps it out for good; a
+///   deletion by key removes the versions dated up to the deletion's date, the latest such date, and keeps them out,
+///   while a newer version comes back. A deletion that arrives before its versions keeps them out all the same.
 ///
 /// It's a plain value: every date comes in with the update, so it reads no clock, and it logs nothing; the code that
 /// applies the updates logs what changed.
@@ -44,6 +47,37 @@ package struct LatestVersions<Version: Versioned>: Sendable {
     package enum Update: Sendable {
         /// A version of a thing.
         case version(Version)
+
+        /// Its author's deletion of versions.
+        case deletion(Deletion)
+    }
+
+    /// An author's deletion of versions: by their IDs, and of things by their keys, up to the deletion's date.
+    package struct Deletion: Sendable, Hashable {
+        /// The versions it deletes.
+        package var ids: Set<Version.VersionID>
+
+        /// The things whose versions it deletes, those dated up to ``date``.
+        package var keys: Set<Version.VersionKey>
+
+        /// Who deletes them: it counts only for versions they made.
+        package var author: Version.VersionAuthor
+
+        /// When its author says they deleted them.
+        package var date: Date
+
+        /// Creates a deletion by `author` at `date`, of the versions `ids` names and the things `keys` names.
+        package init(
+            ids: Set<Version.VersionID> = [],
+            keys: Set<Version.VersionKey> = [],
+            by author: Version.VersionAuthor,
+            at date: Date
+        ) {
+            self.ids = ids
+            self.keys = keys
+            self.author = author
+            self.date = date
+        }
     }
 
     /// What an update or the passing of time changed in ``versions``.
@@ -53,6 +87,27 @@ package struct LatestVersions<Version: Versioned>: Sendable {
 
         /// A newer version of a thing, in place of the one there.
         case replaced(old: Version, new: Version)
+
+        /// A version that went, with nothing in its place.
+        case removed(Version, Removal)
+    }
+
+    /// Why a version went.
+    package enum Removal: Sendable, Hashable {
+        /// Its author deleted it.
+        case deleted
+    }
+
+    /// A version its author deleted by ID, or that expired: it stays out.
+    private struct Tombstone: Hashable, Sendable {
+        var id: Version.VersionID
+        var author: Version.VersionAuthor
+    }
+
+    /// A thing its author deleted versions of.
+    private struct DeletedKey: Hashable, Sendable {
+        var key: Version.VersionKey
+        var author: Version.VersionAuthor
     }
 
     /// The latest version of each thing, newest first, and equal dates by the lower ID.
@@ -63,6 +118,12 @@ package struct LatestVersions<Version: Versioned>: Sendable {
 
     /// The key of each version there, by its ID.
     private var keysByID: [Version.VersionID: Version.VersionKey] = [:]
+
+    /// The versions kept out, by their IDs and authors.
+    private var tombstones: Set<Tombstone> = []
+
+    /// The latest date each author deleted each thing's versions up to.
+    private var keyDeletions: [DeletedKey: Date] = [:]
 
     /// Creates an empty set of versions.
     package init() {}
@@ -77,11 +138,13 @@ package struct LatestVersions<Version: Versioned>: Sendable {
         switch update {
         case .version(let version):
             apply(version)
+        case .deletion(let deletion):
+            apply(deletion)
         }
     }
 
     private mutating func apply(_ version: Version) -> [Change] {
-        guard keysByID[version.versionID] == nil else { return [] }
+        guard keysByID[version.versionID] == nil, !isDeleted(version) else { return [] }
         guard let current = versionsByKey[version.versionKey] else {
             insert(version)
             return [.added(version)]
@@ -90,6 +153,34 @@ package struct LatestVersions<Version: Versioned>: Sendable {
         remove(current)
         insert(version)
         return [.replaced(old: current, new: version)]
+    }
+
+    private mutating func apply(_ deletion: Deletion) -> [Change] {
+        for id in deletion.ids {
+            tombstones.insert(Tombstone(id: id, author: deletion.author))
+        }
+        for key in deletion.keys {
+            let deleted = DeletedKey(key: key, author: deletion.author)
+            if keyDeletions[deleted].map({ deletion.date > $0 }) ?? true {
+                keyDeletions[deleted] = deletion.date
+            }
+        }
+        let byID = deletion.ids.compactMap { keysByID[$0] }.compactMap { versionsByKey[$0] }
+        let byKey = deletion.keys.compactMap { versionsByKey[$0] }
+        let removed = (byID + byKey)
+            .filter(isDeleted)
+            .reduce(into: [Version.VersionID: Version]()) { $0[$1.versionID] = $1 }
+            .values
+            .sorted(by: Self.precedes)
+        removed.forEach { remove($0) }
+        return removed.map { .removed($0, .deleted) }
+    }
+
+    /// Whether `version`'s author deleted it, by its ID or its thing's key.
+    private func isDeleted(_ version: Version) -> Bool {
+        if tombstones.contains(Tombstone(id: version.versionID, author: version.versionAuthor)) { return true }
+        let deleted = DeletedKey(key: version.versionKey, author: version.versionAuthor)
+        return keyDeletions[deleted].map { version.versionDate <= $0 } ?? false
     }
 
     private mutating func insert(_ version: Version) {
