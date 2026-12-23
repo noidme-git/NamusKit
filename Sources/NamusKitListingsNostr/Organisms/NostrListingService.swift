@@ -63,8 +63,10 @@ import NamusKitNostr
 /// another app saved; a list that doesn't open is never replaced. One list holds about 450 listings, as much as a
 /// NIP-44 payload seals; past that a save is ``ListingsError/limitReached``.
 ///
-/// Offers, saved searches, reports, allowances and packages are unsupported: their parts of the marketplace stay
-/// empty.
+/// **Unsupported.** Offers travel in the chat between buyer and seller, as the chat kits' offer part, and saved
+/// searches stay on the phone, which checks them for new listings when the app refreshes: the service answers
+/// ``ListingsError/unsupported`` for both, so nothing of them goes to a relay. Reports, allowances and packages are
+/// unsupported too: their parts of the marketplace stay empty.
 public actor NostrListingService: ListingService {
     /// Where the service publishes and reads listings, whose answers it trusts, and how it pages.
     public struct Configuration: Sendable, Hashable {

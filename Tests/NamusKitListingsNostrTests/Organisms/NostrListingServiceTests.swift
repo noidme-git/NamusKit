@@ -9,7 +9,8 @@ import NamusKitTesting
 import Testing
 
 /// The Nostr adapter against relays in memory: one signed event per change, the relay's answers as the kit's, the
-/// newest version winning, deletions, moderators' labels, and reads by area and page.
+/// newest version winning, deletions, moderators' labels, reads by area and page, and offers and saved searches left
+/// to the chat and the phone.
 @Suite(.timeLimit(.minutes(1)))
 struct NostrListingServiceTests {
     static let key = ListingWrite.ID.sample("write-1")
@@ -255,6 +256,29 @@ struct NostrListingServiceTests {
             try await service.delete(theirs.id, key: .sample("delete-1"))
         }
         #expect(await relays.sentEvents(to: FakeRelays.app).isEmpty)
+    }
+
+    // MARK: Offers and saved searches
+
+    @Test func offersAndSavedSearchesAreUnsupportedAndNothingOfThemReachesTheRelays() async throws {
+        let service = service()
+        let offer = ListingOffer.Step.make(
+            .sample("offer-1"), listing: Samples.listingID, amount: 400, currencyCode: "EUR"
+        )
+        let search = SavedSearch(
+            name: "Bicycles", query: ListingQuery(text: "bicycle"), alerts: .daily, creationDate: Samples.now
+        )
+
+        await #expect(throws: ListingsError.unsupported) { try await service.offers(page: nil) }
+        await #expect(throws: ListingsError.unsupported) { try await service.send(offer, key: Self.key) }
+        await #expect(throws: ListingsError.unsupported) { try await service.savedSearches() }
+        await #expect(throws: ListingsError.unsupported) { try await service.save(search, key: Self.key) }
+        await #expect(throws: ListingsError.unsupported) {
+            try await service.markViewed(search.id, at: Samples.now, key: Self.key)
+        }
+        await #expect(throws: ListingsError.unsupported) { try await service.deleteSearch(search.id, key: Self.key) }
+        #expect(await relays.sentEvents(to: FakeRelays.app).isEmpty)
+        #expect(await relays.reads.isEmpty)
     }
 }
 

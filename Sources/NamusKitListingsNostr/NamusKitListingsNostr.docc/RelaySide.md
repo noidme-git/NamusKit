@@ -6,9 +6,10 @@ is tested against.
 ## Overview
 
 A ``NostrListingService`` holds the phone's half of the marketplace. The other half runs on the app's servers: a relay
-that takes and serves listings, and a Blossom host that keeps their photos. None of it is part of this Swift package,
-and nothing in the package needs it to build or test: each part is a server module of its own, configured by the app,
-and the rules below are the contract it meets with the adapter.
+that takes and serves listings, a Blossom host that keeps their photos, and the parts beside them. None of it is part
+of this Swift package, and nothing in the package needs it to build or test: each part is a server module of its own,
+generic for any app and configured by it, for a folder of this repository outside the package's sources. None is built
+yet; the rules below are the contract each meets with the adapter.
 
 Each part is tested against events the kit's own code makes, so a module checks what phones really send rather than a
 copy written by hand:
@@ -21,6 +22,7 @@ copy written by hand:
 | saved listings | NamusKitNostr's `ListEvent`, kind 10003, with private items |
 | photo authorizations | NamusKitNostr's `BlossomClient`, kind 24242 |
 | geohash cells | NamusKitPlaces' `Geohash.cells(containing:lengths:)` and `Geohash.cells(covering:length:limit:)` |
+| saved searches' queries | NamusKitListings' `ListingQuery.normalized(locale:)`, with no locale, as JSON |
 
 ### Write policy
 
@@ -60,6 +62,25 @@ The adapter asks the relay for the listing kind, a category's `t` tag and, for a
 one of the format's lengths, newest first, a page at a time by `until`; it matches words, attributes, price and
 distance on the phone. A relay serves these filters as NIP-01 describes, with `created_at` order and `limit`; a
 search index of its own (NIP-50) is optional and the adapter doesn't need one.
+
+### Saved-search matcher
+
+A person hears of new listings for a saved search while the app is closed only from a matcher beside the relay, which
+pushes when one matches. The adapter doesn't register searches with one: it answers saved searches as
+`ListingsError.unsupported`, so they stay on the phone, which checks them when the app refreshes. A matcher meets
+this contract with the phone:
+
+- **Registering.** The phone sends the search's query in the kit's canonical form, `ListingQuery.normalized(locale:)`
+  with no locale, as JSON; its alert frequency, as they come, daily or weekly (`SavedSearch.Alerts`); a push pass
+  sealed for the app's push relay, which the matcher hands on and can't open; and an expiry no more than 30 days off,
+  which the matcher refuses past that. The matcher answers with a registration identifier of its own.
+- **Renewing and removing.** The phone renews a registration before it expires, and removes it when the person
+  deletes the search or turns its alerts off. One that isn't renewed ends at its expiry.
+- **What it learns.** The query, its frequency and the sealed pass, and no more: not the search's name, which is the
+  person's own words, nor who saved it.
+- **Matching.** It matches each new listing the relay serves as the adapter matches on the phone: the category or one
+  under it, the area, every word, the attributes and the price. It pushes no more often than the frequency allows,
+  for listings newer than its last push, and never for one listing twice.
 
 ### Moderation
 

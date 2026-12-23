@@ -90,8 +90,20 @@ for an area, the geohash cells covering it; its words, attributes, price and dis
 newest label (NIP-32) the app's moderators signed about a listing is its `ModerationDecision`: a listing they
 rejected or removed is in that state, and searches leave it out.
 
-Offers, saved searches, reports, allowances and packages are unsupported, so their parts of the marketplace stay
-empty. <doc:RelaySide> says what the app's relay and photo host do.
+### Offers and saved searches
+
+The service answers `ListingsError.unsupported` for offers and saved searches, so nothing of them goes to a relay:
+
+- **Offers** travel in the chat between buyer and seller, as the chat kits' offer part, and both phones work out an
+  offer's state from the steps in their chat.
+- **Saved searches** stay on the phone: the app keeps them and checks each for new listings when it refreshes in the
+  background.
+
+Alerts while the app is closed need a saved-search matcher beside the app's relay, which <doc:RelaySide> describes;
+the service doesn't register searches with one.
+
+Reports, allowances and packages are unsupported too, so their parts of the marketplace stay empty. <doc:RelaySide>
+says what the app's relay and photo host do.
 
 ## Topics
 
