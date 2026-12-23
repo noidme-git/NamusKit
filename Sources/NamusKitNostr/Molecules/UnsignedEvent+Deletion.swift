@@ -1,0 +1,53 @@
+import Foundation
+
+extension UnsignedEvent {
+    /// A request to delete some of `author`'s earlier events (NIP-09, kind 5): by ID, and by address, which takes down
+    /// every version at the address up to the request's date.
+    ///
+    /// It names each event in an `e` tag and each address in an `a` tag, once each and in the order given, and each
+    /// kind they're of in a `k` tag, by number. Relays that follow NIP-09 stop serving what it names; others keep it,
+    /// so send it to every relay the events went to.
+    ///
+    /// ```swift
+    /// let deletion = try UnsignedEvent.deletion(
+    ///     of: [latest.id], kinds: [latest.kind], addresses: [address], by: key.publicKey, createdAt: .now
+    /// ).signed(with: key)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - ids: The events to delete by ID.
+    ///   - kinds: The kinds of the events `ids` name, for the `k` tags; the addresses' kinds are added to them.
+    ///   - addresses: The addresses whose events to delete, each of `author`'s.
+    ///   - author: The author of the events, who signs the request.
+    ///   - reason: Why, for people to read; empty by default.
+    ///   - createdAt: When the request is made: an address's versions up to this date go.
+    /// - Throws: ``NostrError/invalidDeletion`` when it names no event and no address, has deletions among its kinds,
+    ///   or names an address of another author's.
+    public static func deletion(
+        of ids: [Event.ID] = [],
+        kinds: Set<Event.Kind> = [],
+        addresses: [EventAddress] = [],
+        by author: PublicKey,
+        reason: String = "",
+        createdAt: Date
+    ) throws(NostrError) -> UnsignedEvent {
+        let allKinds = kinds.union(addresses.map(\.kind))
+        guard !(ids.isEmpty && addresses.isEmpty),
+              !allKinds.contains(.deletion),
+              addresses.allSatisfy({ $0.author == author }) else {
+            throw .invalidDeletion
+        }
+        let tags = ids.uniqued().map { Event.Tag.event($0) }
+            + addresses.uniqued().map { Event.Tag.address($0) }
+            + allKinds.sorted().map { Event.Tag.kind($0) }
+        return UnsignedEvent(author: author, kind: .deletion, tags: tags, content: reason, createdAt: createdAt)
+    }
+}
+
+extension Array where Element: Hashable {
+    /// The elements, each once, where it first comes.
+    fileprivate func uniqued() -> [Element] {
+        var seen: Set<Element> = []
+        return filter { seen.insert($0).inserted }
+    }
+}

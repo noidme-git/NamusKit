@@ -42,6 +42,8 @@ extension Event {
         public static let directMessage: Kind = 14
         /// 1059: a gift wrap, a seal encrypted again under a one-time key (NIP-59).
         public static let giftWrap: Kind = 1059
+        /// 1985: a label about other events, people or things, in a namespace (NIP-32), as moderators publish.
+        public static let label: Kind = 1985
         /// 10002: the relays a person reads from and writes to (NIP-65).
         public static let relayList: Kind = 10002
         /// 10050: the relays a person receives private messages on (NIP-17).

@@ -19,6 +19,9 @@ relays together: it publishes to the ones you choose and merges subscriptions ac
 A ``ConversationKey`` seals and opens text between two keys with NIP-44 version 2, and ``GiftWrapping`` hides who
 sends what to whom, and when (NIP-59), as private messages need (NIP-17).
 
+An addressable event, such as a listing its author replaces, is known by its ``EventAddress``, `<kind>:<author>:<d>`,
+which an `a` tag carries; a deletion (NIP-09) names the events and addresses it takes away.
+
 Keys, IDs and signatures read and write their protocol forms: hex, and for people `npub`, `nsec` and `note`
 (NIP-19). A ``PrivateKey`` never shows itself in a description or a log.
 
@@ -52,6 +55,7 @@ checks; nothing from nostr-tools ships in the kit.
 - ``Event/ID``
 - ``Event/Kind``
 - ``Event/Tag``
+- ``EventAddress``
 - ``SchnorrSignature``
 
 ### Relays
