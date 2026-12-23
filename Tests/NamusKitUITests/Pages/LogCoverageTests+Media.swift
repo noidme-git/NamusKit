@@ -277,15 +277,17 @@ extension LogCoverageTests {
     }
 
     /// Draws ``CaptureControls`` over a preview of the app's text, with a capture named by it, then hides them as an
-    /// app does; moves the flash on, and closes, flips and opens the capture through the seams its buttons and row
-    /// call; and returns what it writes. Its shutter, buttons and capture write their own.
+    /// app does; moves the flash on, chooses video, and closes, flips and opens the capture through the seams its
+    /// buttons, choice and row call; and returns what it writes. Its shutter, buttons and capture write their own.
     static func driveCaptureControls(_ log: Log) -> [Written] {
         let items = [GalleryItem(id: appText, image: ImageReference(id: appText))]
         let flash = HeldValue(FlashMode.off)
+        let mode = HeldValue(CaptureMode.photo)
         func controls(isShown: Bool) -> some View {
             Shown(isShown: isShown) {
                 CaptureControls(
                     isRecording: .constant(false),
+                    mode: mode.binding,
                     flash: flash.binding,
                     recent: items,
                     onPhoto: {},
@@ -304,6 +306,7 @@ extension LogCoverageTests {
         stage.show(controls(isShown: false))
         let events = CaptureControlsEvents(log: log)
         CaptureControlsLook.cycleFlash(flash.binding, events: events)
+        CaptureControlsLook.modeBinding(mode.binding, events: events).wrappedValue = .video
         CaptureControlsLook.close(events: events) {}
         CaptureControlsLook.flip(events: events) {}
         CaptureControlsLook.openRecent(0, in: items, events: events) { _ in }
@@ -311,6 +314,7 @@ extension LogCoverageTests {
             Written(.notice, "shown"),
             Written(.notice, "dismissed"),
             Written(.info, "flashChosen mode=on"),
+            Written(.info, "modeChosen mode=video"),
             Written(.info, "closeTapped"),
             Written(.info, "flipTapped"),
             Written(.info, "recentOpened index=0")
@@ -319,7 +323,8 @@ extension LogCoverageTests {
 
     /// Draws a ``StoryViewer`` whose names, identifiers and items are the app's text, paused from the start as
     /// VoiceOver runs, then moves it on, back and to the next story and swipes it closed through the seams its touches
-    /// and VoiceOver's actions call, and returns what it writes.
+    /// and VoiceOver's actions call, plays an item and the last one out through the seam its clock calls, and returns
+    /// what it writes.
     static func driveStoryViewer(_ log: Log) -> [Written] {
         let date = Date(timeIntervalSinceReferenceDate: 820_000_000)
         let stories = [
@@ -327,7 +332,7 @@ extension LogCoverageTests {
             Story(id: "second", name: appText, items: [Story.Item(id: "c", date: date)])
         ]
         var position = Story.Position(story: appText)
-        let viewer = StoryViewer(stories, position: .constant(position), progress: 0.5) { _, item in
+        let viewer = StoryViewer(stories, position: .constant(position)) { _, item in
             Text(verbatim: item.id)
         } onPauseChange: { _ in
         } onDismiss: {
@@ -343,6 +348,10 @@ extension LogCoverageTests {
                 position = next
             }
         }
+        let first = StoryViewerLook.ItemKey(story: appText, item: appText)
+        _ = StoryViewerLook.playedOut(first, from: Story.Position(story: appText), in: stories, events: events)
+        let last = StoryViewerLook.ItemKey(story: "second", item: "c")
+        _ = StoryViewerLook.playedOut(last, from: Story.Position(story: "second"), in: stories, events: events)
         return [
             Written(.notice, "storyShown index=0"),
             Written(.debug, "item index=0 count=2"),
@@ -350,7 +359,9 @@ extension LogCoverageTests {
             Written(.info, "advanced source=gesture"),
             Written(.info, "wentBack source=accessibilityAction"),
             Written(.info, "storySwiped direction=next"),
-            Written(.notice, "dismissed reason=swipe")
+            Written(.notice, "dismissed reason=swipe"),
+            Written(.debug, "playedOut"),
+            Written(.notice, "dismissed reason=playedOut")
         ]
     }
 }

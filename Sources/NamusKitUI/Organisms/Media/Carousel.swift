@@ -30,9 +30,11 @@ import SwiftUI
 /// ```
 ///
 /// - States: one page, which shows no indicator, or many; dots, or segments that fill as a page plays; where it moves
-///   on by itself, playing, paused, stopped by a person, or held still by a setting.
+///   on by itself, playing, paused, stopped by a person, or held still by a setting; a photo in view zoomed in.
 /// - Interactions: a swipe across the pages; a tap, a drag or the arrow keys on the indicator, which mirror in
-///   right-to-left languages, where the first page is on the right; Pause and Play, where it moves on by itself.
+///   right-to-left languages, where the first page is on the right; Pause and Play, where it moves on by itself. While
+///   the page in view holds a ``ZoomableImage`` zoomed in, a swipe doesn't page, so a drag moves the photo; a page left
+///   zoomed beside the one in view stops nothing, and the indicator still moves on.
 ///
 /// VoiceOver reads the carousel as a group named by its title: the Pause or Play button first, where there's one, then
 /// the current page alone, then the indicator, "Page, 2 of 6", which a swipe up or down moves to the next page or the
@@ -148,6 +150,9 @@ public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Dat
     @State private var position: Data.Element.ID?
     /// The page the scroll last came to rest on, and whether a person is moving it. Seeded once, as `position` is.
     @State private var scroll: CarouselScroll
+    /// The pages whose photos are zoomed in, by their identity, as they tell: the one in view among them stops the
+    /// paging, so a drag moves its photo.
+    @State private var zoomedPages: Set<Data.Element.ID> = []
 
     /// The pages and the indicator.
     public var body: some View {
@@ -167,6 +172,7 @@ public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Dat
             advance: advance,
             isShowing: CarouselLook.isShowing(isInView: isInView, scenePhase: scenePhase)
         )
+        let stopsPaging = CarouselLook.stopsPaging(shown: shown, in: ids, zoomed: zoomedPages)
         VStack(spacing: theme.components.carousel.spacing(in: theme)) {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
@@ -174,6 +180,7 @@ public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Dat
                         page(element)
                             .containerRelativeFrame(.horizontal)
                             .viewAccessibility(CarouselLook.pageAccessibility(isCurrent: index == shown))
+                            .modifier(CarouselPageZoom(id: element.id))
                     }
                 }
                 .scrollTargetLayout()
@@ -181,6 +188,11 @@ public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Dat
             .scrollTargetBehavior(.paging)
             .scrollIndicators(.hidden)
             .scrollPosition(id: $position)
+            // Stops only: a view around it that stops the paging too, as a viewer over a turntable does, keeps it so.
+            .scrollDisabled(stopsPaging)
+            .onPreferenceChange(CarouselZoomedPagesKey<Data.Element.ID>.self) { zoomed in
+                zoomedPages = zoomed
+            }
             .onScrollPhaseChange { _, phase in
                 let resting = CarouselLook.page(atRest: position, in: ids)
                 let arrival = scroll.step(phase, restingOn: resting)
@@ -201,6 +213,8 @@ public struct Carousel<Data: RandomAccessCollection, Page: View>: View where Dat
             }
         }
         .viewAccessibility(CarouselLook.accessibility(title: title))
+        // The zoom of its page in view alone, for the views around it.
+        .preference(key: ZoomedKey.self, value: stopsPaging)
         .onScrollVisibilityChange { isInView in
             self.isInView = isInView
         }

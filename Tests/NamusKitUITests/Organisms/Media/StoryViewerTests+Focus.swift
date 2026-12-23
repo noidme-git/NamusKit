@@ -26,7 +26,7 @@ extension StoryViewerTests {
     func pausedWhileTyping() {
         let record = Record(Self.at("asha"))
         let log = ComponentLog()
-        let viewer = StoryViewer(Self.stories, position: record.binding, progress: 0.4) { _, item in
+        let viewer = StoryViewer(Self.stories, position: record.binding) { _, item in
             Text(verbatim: item.id)
         } footer: { _ in
             ReplyFooter()

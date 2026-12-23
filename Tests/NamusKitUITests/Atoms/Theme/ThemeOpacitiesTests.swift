@@ -3,15 +3,16 @@ import Testing
 @testable import NamusKitUI
 
 /// The theme's state opacities: the one owner of how far a pressed control dims and settles, how far disabled
-/// content fades and how faint a pulse gets.
+/// content fades, how faint a pulse gets and how dark the screen behind a modal view goes.
 struct ThemeOpacitiesTests {
-    @Test("The standard values are the kit's: pressed at 0.75 and 97%, disabled at half, a pulse down to 0.45")
+    @Test("The kit's values: pressed at 0.75 and 97%, disabled at half, a pulse down to 0.45, a backdrop dimmed 0.4")
     func standard() {
         let standard = Theme.Opacities.standard
         #expect(standard.pressed == 0.75)
         #expect(standard.pressedScale == 0.97)
         #expect(standard.disabled == 0.5)
         #expect(standard.pulseFloor == 0.45)
+        #expect(standard.backdropDimming == 0.4)
         #expect(Theme.Opacities() == standard)
     }
 
@@ -24,24 +25,39 @@ struct ThemeOpacitiesTests {
         (-0.2, 0.0), (1.4, 1.0), (0.3, 0.3), (Double.nan, 1.0)
     ])
     func clamped(given: Double, kept: Double) {
-        let made = Theme.Opacities(pressed: given, pressedScale: CGFloat(given), disabled: given, pulseFloor: given)
+        let made = Theme.Opacities(
+            pressed: given,
+            pressedScale: CGFloat(given),
+            disabled: given,
+            pulseFloor: given,
+            backdropDimming: given
+        )
         #expect(made.pressed == kept && made.disabled == kept && made.pulseFloor == kept)
         #expect(made.pressedScale == CGFloat(kept))
+        #expect(made.backdropDimming == kept)
         var changed = Theme.Opacities.standard
         changed.pressed = given
         changed.pressedScale = CGFloat(given)
         changed.disabled = given
         changed.pulseFloor = given
+        changed.backdropDimming = given
         #expect(changed == made)
     }
 
     @Test("A theme's opacities are part of it, and reach what the kit draws through the resolved theme")
     func reachTheViews() throws {
-        let opacities = Theme.Opacities(pressed: 0.6, pressedScale: 0.9, disabled: 0.3, pulseFloor: 0.2)
+        let opacities = Theme.Opacities(
+            pressed: 0.6,
+            pressedScale: 0.9,
+            disabled: 0.3,
+            pulseFloor: 0.2,
+            backdropDimming: 0.55
+        )
         let theme = Theme(opacities: opacities)
         #expect(theme != .glass)
         let resolved = ResolvedTheme(theme: theme, settings: .standard)
         #expect(resolved.opacities == opacities)
+        #expect(resolved.opacities.backdropDimming == 0.55)
         #expect(resolved.pressedScale(isPressed: true) == 0.9)
         #expect(try #require(resolved.pulse).minimumOpacity == 0.2)
         let disabled = SurfaceRequest(role: .floatingControl, content: .disabled)

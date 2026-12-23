@@ -16,7 +16,7 @@ values you can mix:
 | ``Theme/Density`` | How much space there is between things and inside controls, and how tall rows are |
 | ``Theme/Sizes`` | The sizes controls share by control size: the padding inside buttons and chips, the side of swatches and slider thumbs, a ring's diameter |
 | ``Theme/Layout`` | How screens are laid out at each width class: the margins, the gutter between columns, how many columns a grid takes, the widest readable line, and the column beside the main content on wide screens |
-| ``Theme/Opacities`` | How far a pressed control dims and settles, how far disabled content fades, and how faint a pulse gets |
+| ``Theme/Opacities`` | How far a pressed control dims and settles, how far disabled content fades, how faint a pulse gets, and how dark the screen behind a held item's menu goes |
 | ``Theme/MotionStyle`` | How changes move: reduced, calm, standard or expressive |
 | ``Theme/Haptics`` | How strongly events are answered with haptics |
 | ``Theme/Components`` | How one kind of component differs from the standard look: see <doc:CustomisingOneComponent> |
