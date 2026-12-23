@@ -87,13 +87,20 @@ extension Geohash {
     /// cell and up to eight around it, and a cell that only nearly touches the circle may be among them; near a pole,
     /// where cells are slivers, at most ``maximumCoveringCells``.
     public static func cells(covering region: Region) -> [Geohash] {
-        let start = Geohash(region.center, length: length(covering: region.radius, atLatitude: region.center.latitude))
+        let length = length(covering: region.radius, atLatitude: region.center.latitude)
+        return Array(cells(within: region, length: length, upTo: maximumCoveringCells).prefix(maximumCoveringCells))
+    }
+
+    /// The cells of `length` that come within `region`'s radius of its centre: the centre's first, then the others
+    /// ring by ring, until there are no more or at least `count` are found.
+    static func cells(within region: Region, length: Int, upTo count: Int) -> [Geohash] {
+        let start = Geohash(region.center, length: length)
         // A cell counts when its nearest point is within the radius, with a metre to spare for rounding.
         let reach = region.radius + .meters(1)
         var found = [start]
         var seen: Set = [start]
         var next = 0
-        while next < found.count, found.count < maximumCoveringCells {
+        while next < found.count, found.count < count {
             for neighbor in found[next].neighbors where seen.insert(neighbor).inserted {
                 if neighbor.distance(from: region.center) <= reach {
                     found.append(neighbor)
@@ -101,7 +108,7 @@ extension Geohash {
             }
             next += 1
         }
-        return Array(found.prefix(maximumCoveringCells))
+        return found
     }
 
     /// How far `coordinate` is from the nearest point of this cell, along the Earth's surface: zero when it's inside.
