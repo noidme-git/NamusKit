@@ -21,7 +21,9 @@ import (
 // TestConformanceEventsRoundTrip still builds the fixture and reads it back, writing nothing.
 //
 // Each event's JSON is the exact text this module writes, kept as a string, so the kit reads the bytes that would go
-// over the wire. The keys come from nostrtest's seeds, which the kit's test support works out the same way: they're
+// over the wire. The file's shape is its own, conformanceEvents: it isn't the events.json Tools/nostr-conformance
+// trades, whose entries also give each event's ID as a NIP-19 note, and which also lists rumors. A reader decodes it
+// with a type of its own. The keys come from nostrtest's seeds, which the kit's test support works out the same way: they're
 // public, and protect nothing.
 
 // The environment variables that turn the writing on and name the folder.
