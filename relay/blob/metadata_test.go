@@ -47,6 +47,32 @@ func jfif() []byte {
 	return []byte("JFIF\x00\x01\x02\x00\x00\x01\x00\x01\x00\x00")
 }
 
+// jfifWithThumbnail is an APP0 JFIF payload with a 1 by 1 thumbnail after its fields: three bytes of RGB.
+func jfifWithThumbnail() []byte {
+	return []byte("JFIF\x00\x01\x02\x00\x00\x01\x00\x01\x01\x01\xff\x00\x00")
+}
+
+// jfifClaimingAThumbnail is an APP0 JFIF payload whose fields say there's a thumbnail its 14 bytes don't hold.
+func jfifClaimingAThumbnail() []byte {
+	return []byte("JFIF\x00\x01\x02\x00\x00\x01\x00\x01\x00\x01")
+}
+
+// jfxx is an APP0 JFIF extension payload holding a thumbnail coded as a JPEG: a whole second image, which can carry
+// metadata of its own.
+func jfxx(thumbnail []byte) []byte {
+	return joined([]byte("JFXX\x00\x10"), thumbnail)
+}
+
+// page is a web page with a script in it, as a polyglot hides one in an image.
+func page() []byte {
+	return []byte("<html><script>alert(1)</script></html>")
+}
+
+// archive is the start of a ZIP archive, as a polyglot hides one in an image.
+func archive() []byte {
+	return []byte("PK\x03\x04\x14\x00\x00\x00\x08\x00")
+}
+
 // iccProfile is an APP2 payload that holds the first and only part of an ICC profile.
 func iccProfile() []byte {
 	return joined([]byte("ICC_PROFILE\x00\x01\x01"), make([]byte, 128))
@@ -100,6 +126,14 @@ func TestAcceptRefusesMetadata(t *testing.T) {
 		{"an APPn segment the kept ones don't name", jpegOnly(), withSegments(photo, segment(app3, []byte("anything")))},
 		{"an APP2 segment that isn't an ICC profile", jpegOnly(),
 			withSegments(photo, segment(app2, []byte("MPF\x00MM\x00\x2a\x00\x00\x00\x08")))},
+		{"a page in APP0, a polyglot", jpegOnly(), withSegments(photo, segment(app0, page()))},
+		{"a page after JFIF's fields", jpegOnly(), withSegments(photo, segment(app0, joined(jfif(), page())))},
+		{"JFIF with a thumbnail", jpegOnly(), withSegments(photo, segment(app0, jfifWithThumbnail()))},
+		{"JFIF claiming a thumbnail", jpegOnly(), withSegments(photo, segment(app0, jfifClaimingAThumbnail()))},
+		{"a JFXX thumbnail, a second JPEG", jpegOnly(),
+			withSegments(photo, segment(app0, jfif()), segment(app0, jfxx(jpegOf(t, 8, 8))))},
+		{"an archive in APP14, a polyglot", jpegOnly(), withSegments(photo, segment(app14, archive()))},
+		{"an archive after Adobe's fields", jpegOnly(), withSegments(photo, segment(app14, joined(adobe(), archive())))},
 		{"a location in a PNG's eXIf", images(), withChunks(drawing, chunk("eXIf", tiffWithLocation()))},
 		{"a PNG's tEXt", images(), withChunks(drawing, chunk("tEXt", []byte("Comment\x00taken at home")))},
 		{"a PNG's zTXt", images(),

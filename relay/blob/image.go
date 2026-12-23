@@ -105,11 +105,21 @@ const (
 
 // The JPEG markers of the application segments and the comment.
 const (
-	markerAPP0  = 0xE0 // JFIF, kept
+	markerAPP0  = 0xE0 // JFIF without a thumbnail, kept; JFXX and anything else, refused
 	markerAPP2  = 0xE2 // an ICC profile, kept; FlashPix and MPF, refused
-	markerAPP14 = 0xEE // Adobe's colour transform, kept
+	markerAPP14 = 0xEE // Adobe's colour transform, kept; anything else, refused
 	markerAPP15 = 0xEF
 	markerCOM   = 0xFE
+)
+
+// The application segments' payloads the server keeps. JFIF's is its identifier, its version, its density's units,
+// its density across and down, and its thumbnail's width and height, both 0: the thumbnail's pixels would follow.
+// Adobe's is its identifier, its version, two words of flags and its colour transform.
+const (
+	jfifIdentifier  = "JFIF\x00"
+	jfifLength      = 14
+	adobeIdentifier = "Adobe"
+	adobeLength     = 12
 )
 
 // walkJPEG walks a JPEG from its SOI marker to its EOI marker, segment by segment and through the entropy-coded
@@ -166,13 +176,17 @@ func walkJPEG(data []byte) (layout, bool) {
 }
 
 // keptSegment reports whether the server keeps a JPEG segment with the code and payload given: every segment that
-// draws the picture, and of the application segments and the comment only APP0 (JFIF), an APP2 that holds an ICC
-// profile and APP14 (Adobe's colour transform). APP1 (Exif and XMP), APP13 (IPTC) and COM are metadata, and every
-// other application segment may carry anything.
+// draws the picture, and of the application segments and the comment only an APP0 that is JFIF's fields and no
+// thumbnail, an APP2 that holds an ICC profile, and an APP14 that is Adobe's colour transform and nothing more.
+// APP1 (Exif and XMP), APP13 (IPTC) and COM are metadata, a thumbnail is a second picture, which may carry its own,
+// and every other payload of an application segment may carry anything: a page or an archive, as a polyglot hides.
 func keptSegment(code byte, payload []byte) bool {
 	switch {
-	case code == markerAPP0 || code == markerAPP14:
-		return true
+	case code == markerAPP0:
+		return len(payload) == jfifLength && bytes.HasPrefix(payload, []byte(jfifIdentifier)) &&
+			payload[12] == 0 && payload[13] == 0
+	case code == markerAPP14:
+		return len(payload) == adobeLength && bytes.HasPrefix(payload, []byte(adobeIdentifier))
 	case code == markerAPP2:
 		return bytes.HasPrefix(payload, []byte("ICC_PROFILE\x00"))
 	case code >= markerAPP0 && code <= markerAPP15 || code == markerCOM:
