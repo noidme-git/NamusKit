@@ -4,7 +4,7 @@ Give an app an identity, share its public half, and sign, seal and open messages
 
 ## Load the app's identity
 
-Keep identities in an ``IdentityStore`` over the app's secret store, such as a keychain service of their own. Load the
+Keep identities in a ``KeyRing`` over the app's secret store, such as a keychain service of their own. Load the
 identity at launch, and make it on the first launch:
 
 ```swift
@@ -12,16 +12,22 @@ import NamusKitCore
 import NamusKitIdentity
 
 let keychain = KeychainSecretStore(service: "com.example.app.identities")
-let identities = IdentityStore(secrets: keychain)
+let identities = KeyRing<Identity>(secrets: keychain, namespace: "identities")
 let identity = try await identities.loadOrCreate(named: "main")
 ```
 
 If the secret store can't be read yet, for example a keychain before the device's first unlock, the call throws the
-secret store's error and makes nothing, so the app can try again once it's readable.
+secret store's error and makes nothing, so the app can try again once it's readable. Every key the ring writes is
+read back, so a key the secret store didn't keep fails with ``IdentityError/notSaved`` instead of being handed out.
 
-Give the store the app's log, `IdentityStore(secrets: keychain, log: log)`, and it writes what it loads, makes, saves,
-rotates and removes, and what fails, under "identity.store". Names and fingerprints are written redacted, and keys
-never. Keys, signing and sealing are values, and don't log: the code that calls them logs what it does.
+A ring keeps one key type. Keep a key of another purpose, such as a ``SigningKey``, in a ring with a namespace of its
+own, `KeyRing<SigningKey>(secrets: keychain, namespace: "install-keys")`; a type of the app's own joins in by
+conforming to ``StoredKey``.
+
+Give the ring the app's log, `KeyRing<Identity>(secrets: keychain, namespace: "identities", log: log)`, and it writes
+what it loads, makes, saves, rotates and removes, and what fails, under "identity.key-ring". Names and namespaces are
+written redacted, and keys never. Keys, signing and sealing are values, and don't log: the code that calls them logs
+what it does.
 
 ## Share the public half
 
@@ -88,7 +94,7 @@ private agreement key can open everything sealed with them. Derive keys for narr
 
 ## Rotate and remove
 
-``IdentityStore/rotate(named:keepingPreviousAs:)`` replaces an identity with a new one and keeps the previous one under
+``KeyRing/rotate(named:keepingPreviousAs:)`` replaces an identity with a new one and keeps the previous one under
 a second name, stored before the replacement so no failure loses it. Sign the new public identity with the previous
 signing key so contacts can trust the change, keep the previous identity while messages sealed to it may still arrive,
 then remove it:
@@ -99,10 +105,10 @@ let rotation = try await identities.rotate(named: "main", keepingPreviousAs: "ma
 try await identities.remove(named: "main-previous")
 ```
 
-``IdentityStore/removeAll()`` removes every identity in the store. ``IdentityStore/register(into:)`` adds it to the
-app's data wipe, in the wipe's last phase, so the steps that still need the keys run first:
+``KeyRing/removeAll()`` removes every key in the ring. ``KeyRing/wipeStep()`` makes its step for the app's data wipe,
+in the wipe's last phase, so the steps that still need the keys run first:
 
 ```swift
 var registry = Registry()
-identities.register(into: &registry) // the app's data wipe removes every identity
+registry.add(identities.wipeStep()) // the app's data wipe removes every identity
 ```

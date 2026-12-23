@@ -2,8 +2,8 @@ import Foundation
 
 /// An identity: a signing key and an agreement key, kept together, with a stable fingerprint.
 ///
-/// It's secret, because it holds both private keys. Share its ``publicIdentity``, and keep the identity itself in an
-/// ``IdentityStore``.
+/// It's secret, because it holds both private keys. Share its ``publicIdentity``, and keep the identity itself in a
+/// ``KeyRing``.
 ///
 /// ```swift
 /// let identity = Identity()

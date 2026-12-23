@@ -75,8 +75,15 @@ with no salt and an info of the ASCII label `identity-shared-keys-v1`, the finge
 fingerprint of the side that opens, then the caller's info. ``SecretKey/derivedKey(info:salt:)`` is HKDF-SHA256 over
 the key's 32 bytes with the caller's salt and info, 32 bytes long. An empty salt is HKDF's default.
 
-### Stored identity
+### Stored keys
 
-An ``IdentityStore`` keeps each identity under the secret key `<namespace>/<name>`: a version byte (1), the signing
-key's 32-byte seed, then the private agreement key's 32 bytes. The names live under `<namespace>` as a JSON array of
-strings in ascending order. A namespace is never empty and has no slash, so two stores never share a key.
+A ``KeyRing`` keeps each key under the secret key `<namespace>/<name>`: the key type's ``StoredKey/storedFormat``
+byte, then its ``StoredKey/storedBytes``. The names live under `<namespace>` as a JSON array of strings in ascending
+order. A namespace is never empty and has no slash, so two rings never share a key.
+
+| Key | Format byte | Stored bytes |
+|---|---|---|
+| ``Identity`` | 1 | the signing key's 32-byte seed, then the private agreement key's 32 bytes |
+| ``SigningKey`` | 1 | the key's 32-byte seed |
+
+An ``IdentityStore`` is a ring of identities, so what it kept reads as it is.
