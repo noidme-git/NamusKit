@@ -50,6 +50,10 @@ public struct Chip<Accessory: View>: View {
     private let isSelected: Bool
     private let tone: Tone?
     private let accessory: Accessory
+    /// What VoiceOver hears of the symbol and title in place of the title's own words, for a component whose title
+    /// doesn't say all of it, as a filter's token titled by a range reads its facet first; nil, the default, reads the
+    /// title.
+    var titleReading: ViewAccessibility.Words?
 
     /// Creates a chip titled by a localized string from the app's main bundle, with an accessory after its title.
     ///
@@ -140,7 +144,13 @@ public struct Chip<Accessory: View>: View {
 
     /// The chip.
     public var body: some View {
-        ChipChrome(isSelected: isSelected, tone: tone, isInteractive: false, systemImage: systemImage) {
+        ChipChrome(
+            isSelected: isSelected,
+            tone: tone,
+            isInteractive: false,
+            systemImage: systemImage,
+            titleReading: titleReading
+        ) {
             title
         } accessory: {
             accessory
@@ -226,8 +236,9 @@ struct ChipButtonLabel<Title: View>: View {
 }
 
 /// A toggle drawn as a chip: selected, with a checkmark, while it's on. VoiceOver reports it as a toggle, and as
-/// selected while on. Each change of its value plays the theme's selection haptic. A ``ChipGroup`` draws an option the
-/// app marked in the mark's tone while it's off, as a ``Chip`` draws its tone; selection wins over it.
+/// selected while on. Each tap, or VoiceOver's activation, plays the theme's selection haptic; a change the app makes,
+/// such as a saved filter it turns on, plays none. A ``ChipGroup`` draws an option the app marked in the mark's tone
+/// while it's off, as a ``Chip`` draws its tone; selection wins over it.
 ///
 /// It writes to the log under "ui.chip": each tap at info, and each change of its value, by a person or by the app,
 /// at debug. Never its label.
@@ -271,6 +282,8 @@ struct ChipToggle: View {
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
+    /// How many times a person turned it, which plays the haptic: a change the app makes plays none.
+    @State private var turns = 0
 
     /// The shape the toggle's focus ring follows: the chip's own, from its tokens in `theme`.
     static func focusShape(in theme: ResolvedTheme) -> SurfaceShape {
@@ -279,6 +292,7 @@ struct ChipToggle: View {
 
     var body: some View {
         Button {
+            turns += 1
             ToggleEvents(log: log, category: Self.category).toggle(configuration.$isOn)
         } label: {
             ChipChrome(isSelected: configuration.isOn, tone: tone, isInteractive: true, systemImage: nil) {
@@ -289,7 +303,7 @@ struct ChipToggle: View {
         }
         .buttonStyle(MarkButtonStyle(focusShape: Self.focusShape(in: theme)))
         .viewAccessibility(Self.accessibility(isOn: configuration.isOn))
-        .haptic(.selection, trigger: configuration.isOn)
+        .haptic(.selection, trigger: turns)
         .onChange(of: configuration.isOn) { _, isOn in
             ToggleEvents(log: log, category: Self.category).changed(isOn: isOn)
         }
@@ -316,6 +330,7 @@ private struct ChipChrome<Title: View, Accessory: View>: View {
     let tone: Tone?
     let isInteractive: Bool
     let systemImage: String?
+    let titleReading: ViewAccessibility.Words?
     let title: Title
     let accessory: Accessory
 
@@ -324,6 +339,7 @@ private struct ChipChrome<Title: View, Accessory: View>: View {
         tone: Tone?,
         isInteractive: Bool,
         systemImage: String?,
+        titleReading: ViewAccessibility.Words? = nil,
         @ViewBuilder title: () -> Title,
         @ViewBuilder accessory: () -> Accessory
     ) {
@@ -331,6 +347,7 @@ private struct ChipChrome<Title: View, Accessory: View>: View {
         self.tone = tone
         self.isInteractive = isInteractive
         self.systemImage = systemImage
+        self.titleReading = titleReading
         self.title = title()
         self.accessory = accessory()
     }
@@ -348,7 +365,7 @@ private struct ChipChrome<Title: View, Accessory: View>: View {
                 }
                 title
             }
-            .viewAccessibility(look.titleAccessibility)
+            .viewAccessibility(look.titleAccessibility(reading: titleReading))
             accessory
         }
         .textLook(metrics.text)

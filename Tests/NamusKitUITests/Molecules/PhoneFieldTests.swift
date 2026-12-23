@@ -97,6 +97,49 @@ struct PhoneFieldTests {
         try ComponentDirection.expect(accent, isLeading: true, in: field, family: family, direction: direction)
     }
 
+    @Test("A fixed code isn't a button: VoiceOver reads it before the number, India, +91, Phone number, at every stop")
+    func fixedCode() {
+        let number = AccessibilityWords(PhoneFieldLook.numberAccessibility(fixedCode: Self.india))
+        #expect(number.label == "India, +91", "the code's words, then the field's own name")
+        #expect(number.inputLabels == ["Phone number"], "Voice Control still answers to the field's name")
+        let field = PhoneField(code: Self.india, number: .constant(""), onChooseCode: nil).frame(width: 340)
+        let applied = AppliedAccessibilityReading.values(in: field)
+        #expect(!applied.contains(PhoneFieldLook.codeAccessibility(Self.india)), "no Country code button")
+        #expect(!applied.contains(ButtonChromeLook.labelAccessibility), "nothing to tap")
+        #expect(applied.contains(PhoneFieldLook.numberAccessibility(fixedCode: Self.india)))
+        #expect(applied.contains(.hidden), "the drawn code is skipped: the number reads it")
+        #expect(!applied.contains(PhoneFieldLook.numberAccessibility), "the number names its code")
+    }
+
+    @Test("A fixed code is the flag and the code, joined, the code inside its left-to-right isolate")
+    func fixedCodeWords() {
+        #expect(PhoneFieldLook.fixedCode(Self.india, in: Self.english) == Text(verbatim: "🇮🇳 \u{2066}+91\u{2069}"))
+        let world = CallingCode(region: Locale.Region("001"), number: 0)
+        #expect(PhoneFieldLook.fixedCode(world, in: Self.english) == Text(verbatim: "\u{2066}+0\u{2069}"), "no flag")
+    }
+
+    @Test(
+        "A fixed code leads the number in every theme and direction, drawn in the form field's affix look",
+        arguments: Theme.Family.allCases, ComponentDirection.directions
+    )
+    func fixedCodeLeads(family: Theme.Family, direction: LayoutDirection) throws {
+        // The affix in the title role, thick strokes in the primary text colour, which nothing else in an empty field
+        // draws, so its place can be found.
+        let field = PhoneField(code: Self.india, number: .constant(""), onChooseCode: nil)
+            .componentTokens(\.formField, FormFieldTokens(affixTextRole: .title))
+            .frame(width: 300)
+        let primary = family.theme.palette(for: .light).primaryText
+        try ComponentDirection.expect(primary, isLeading: true, in: field, family: family, direction: direction)
+    }
+
+    @Test("At the largest text size a fixed code stacks over the number, inside the field's frame",
+          arguments: ComponentDirection.directions)
+    func fixedCodeStacks(direction: LayoutDirection) throws {
+        let field = PhoneField(code: Self.india, number: .constant(""), onChooseCode: nil)
+            .environment(\.dynamicTypeSize, .accessibility5)
+        try ComponentDirection.expectDraws(field, width: 300, height: 140, family: .solid, direction: direction)
+    }
+
     @Test("Its tokens set the code's tone and the space after it, over the theme's")
     func tokens() {
         let theme = ResolvedTheme(theme: .solid, settings: .standard)

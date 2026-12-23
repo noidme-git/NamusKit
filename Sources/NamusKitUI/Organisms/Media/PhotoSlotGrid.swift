@@ -3,8 +3,10 @@ import SwiftUI
 
 /// The photos, and the videos where the app takes them, a person puts on their own profile, listing or report, in a
 /// grid of slots they add to, put in order, hide from others and remove: the main photo first, then the rest, then a
-/// slot that adds each kind the grid takes, then empty slots up to the most there may be. With one place left in a
-/// grid that takes photos and videos, one slot adds either, from its menu, so there's never a slot more than the most.
+/// slot that adds each kind the grid takes, saying how many more fit, "12 left", then, while the most fits in two
+/// rows, an empty slot for each place left; a grid that takes more ends at the slot that adds. With one place left in
+/// a grid that takes photos and videos, one slot adds either, from its menu, so there's never a slot more than the
+/// most. A grid that takes any number, given `.max` as its most, counts no places left.
 ///
 /// The app passes the photos as a binding and the most it takes. The grid changes the binding itself as people put a
 /// photo first, move one, hide or show one, or remove one; the app saves the order and uploads as the binding changes.
@@ -51,10 +53,11 @@ import SwiftUI
 /// from others, as "Photo, 1 of 4, Main", and each video as "Video" with its length in words first, as "Video, 1
 /// minute, 2 seconds, 2 of 4"; its menu's actions are offered by name in the Actions rotor, so moving a photo needs no
 /// drag. The upload's control reads after it as its own button, and the slots that add as "Add Photo" and "Add video",
-/// or the one that adds either as "Add Photo, Add video", with "required" after them where the grid is. The help reads
-/// after the grid. Empty slots are skipped. At accessibility text sizes the photos take one column. Slots fill from the
-/// leading edge, so the grid mirrors in right-to-left languages, and Move Earlier's arrow points the reading way back.
-/// The columns, the slots' shape and the space between them come from ``PhotoSlotGridTokens``.
+/// or the one that adds either as "Add Photo, Add video", with "required" after them where the grid is, and how many
+/// more fit as their value, "12 left". The help reads after the grid. Empty slots are skipped. At accessibility text
+/// sizes the photos take one column. Slots fill from the leading edge, so the grid mirrors in right-to-left languages,
+/// and Move Earlier's arrow points the reading way back. The columns, the slots' shape and the space between them come
+/// from ``PhotoSlotGridTokens``.
 ///
 /// It writes to the log under "ui.photo-slot-grid", at info: each slot that adds tapped, with its kind, and each photo
 /// removed, moved, made the main one, hidden or shown, or tried again, with its slot; at warning, each upload that
@@ -66,8 +69,9 @@ import SwiftUI
 ///
 /// - Made of: a ``LoadedImage`` in a `Menu` for each photo, a ``Badge`` for the main one, an ``Icon`` on the theme's
 ///   surface over media for a hidden one, a video's length in a ``DurationText`` on the same surface, a
-///   ``TransferOverlay`` for its upload, an ``Icon`` on the field surface for each slot that adds, a button, or a
-///   `Menu` where one adds either kind, with a form field's required mark, and the help in a text role.
+///   ``TransferOverlay`` for its upload, an ``Icon`` on the field surface for each slot that adds, with the places
+///   left in a text role, a button, or a `Menu` where one adds either kind, with a form field's required mark, and the
+///   help in a text role.
 /// - Used by: ``ReviewComposer``'s photos, and an app's profile, listing and report editors.
 public struct PhotoSlotGrid: View {
     /// What a slot that adds puts in the grid.
@@ -128,7 +132,9 @@ public struct PhotoSlotGrid: View {
     ///
     /// - Parameters:
     ///   - photos: The person's photos, in order, the main one first; the grid changes them as people act on them.
-    ///   - maximum: The most photos there may be: the grid shows a slot for each, and none that adds once it's full.
+    ///   - maximum: The most photos there may be, or `.max` for any number: the grid shows a slot for each while they
+    ///     fit in two rows, else ends at the slot that adds, which says how many more fit, and shows none that adds
+    ///     once it's full.
     ///   - marksMain: Whether the first photo is marked as the main one, and others offer to take its place; true by
     ///     default.
     ///   - offersConcealing: Whether each photo offers to be hidden from others, and shown again; false by default.
@@ -158,7 +164,9 @@ public struct PhotoSlotGrid: View {
     /// - Parameters:
     ///   - photos: The person's photos and videos, in order, the main one first; the grid changes them as people act
     ///     on them.
-    ///   - maximum: The most there may be: the grid shows a slot for each, and none that adds once it's full.
+    ///   - maximum: The most there may be, or `.max` for any number: the grid shows a slot for each while they fit in
+    ///     two rows, else ends at the slot that adds, which says how many more fit, and shows none that adds once it's
+    ///     full.
     ///   - kinds: What people may add, each from a slot of its own, in this order: photos, videos or both. With one
     ///     place left for both, one slot adds either, from its menu.
     ///   - marksMain: Whether the first is marked as the main one where it's a photo, and other photos offer to take
@@ -201,6 +209,7 @@ public struct PhotoSlotGrid: View {
         let metrics = PhotoSlotGridMetrics(theme.components.photoSlotGrid, in: theme)
         let events = PhotoSlotGridEvents(log: log)
         let slots = PhotoSlotGridLook.slots(count: photos.count, maximum: maximum, adding: kinds)
+        let placesLeft = PhotoSlotGridLook.placesLeft(count: photos.count, maximum: maximum)
         VStack(alignment: .leading, spacing: metrics.spacing) {
             LazyVGrid(
                 columns: Array(repeating: GridItem(.flexible(), spacing: metrics.spacing), count: metrics.columns),
@@ -211,7 +220,14 @@ public struct PhotoSlotGrid: View {
                     photoSlot(photo, at: index, metrics: metrics, events: events)
                 }
                 ForEach(PhotoSlotGridLook.addSlots(in: slots), id: \.self) { kinds in
-                    PhotoSlotAdd(kinds: kinds, isRequired: isRequired, metrics: metrics, events: events, onAdd: onAdd)
+                    PhotoSlotAdd(
+                        kinds: kinds,
+                        isRequired: isRequired,
+                        placesLeft: placesLeft,
+                        metrics: metrics,
+                        events: events,
+                        onAdd: onAdd
+                    )
                 }
                 // An empty slot shows only where it is, so its place in the grid is all it is.
                 ForEach(PhotoSlotGridLook.emptyPlaces(in: slots), id: \.self) { _ in

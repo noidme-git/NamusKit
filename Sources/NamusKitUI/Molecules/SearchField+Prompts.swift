@@ -90,33 +90,43 @@ struct SearchFieldRotation {
     }
 }
 
-/// A search field's prompts over its empty text field, in the kit's prompt look: the first while they stay still, and
-/// otherwise each in turn. VoiceOver skips them, since the text field reads the first prompt, and taps pass through
-/// them to the field.
+/// A search field's prompts over its empty text field, in the kit's prompt look, as ``SearchFieldPromptLine`` shows
+/// them. VoiceOver skips them, since the text field reads the first prompt, and taps pass through them to the field.
 struct SearchFieldRotatingPrompt: View {
     let rotation: SearchFieldRotation?
     /// Whether the field is empty, so a prompt shows.
     let isShown: Bool
     let isFocused: Bool
 
+    var body: some View {
+        if let rotation, isShown {
+            SearchFieldPromptLine(prompt: rotation.prompts[0], rotation: rotation, isFocused: isFocused)
+                .viewAccessibility(.hidden)
+                .allowsHitTesting(false)
+        }
+    }
+}
+
+/// The one line that shows a search field's prompt, in the kit's prompt look, for the field and its button form alike:
+/// `prompt` where there are no turns (`rotation` nil), else the first while the prompts stay still, as
+/// ``SearchFieldRotation/isStill(isFocused:motion:isVoiceOverRunning:)`` says, and otherwise each in turn.
+struct SearchFieldPromptLine: View {
+    let prompt: Text
+    let rotation: SearchFieldRotation?
+    let isFocused: Bool
+
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverRunning
 
     var body: some View {
-        if let rotation, isShown {
-            Group {
-                if SearchFieldRotation.isStill(
-                    isFocused: isFocused,
-                    motion: theme.motion,
-                    isVoiceOverRunning: isVoiceOverRunning
-                ) {
-                    SearchFieldLook.prompt(rotation.prompts[0])
-                } else {
-                    SearchFieldPromptTurns(rotation: rotation, start: rotation.start ?? .now)
-                }
-            }
-            .viewAccessibility(.hidden)
-            .allowsHitTesting(false)
+        if let rotation, !SearchFieldRotation.isStill(
+            isFocused: isFocused,
+            motion: theme.motion,
+            isVoiceOverRunning: isVoiceOverRunning
+        ) {
+            SearchFieldPromptTurns(rotation: rotation, start: rotation.start ?? .now)
+        } else {
+            SearchFieldLook.prompt(rotation?.prompts[0] ?? prompt)
         }
     }
 }

@@ -6,10 +6,11 @@ import SwiftUI
 /// results", which applies it and closes the sheet.
 ///
 /// The sheet edits the selection it's given as people choose, facet by facet, through ``FacetSection``s, one under
-/// another, or in two panes where the app sets ``FilterSheetStyle/panes``: the facets' names in a ``RailSplit``'s
-/// rail, each with how many of its choices are made, beside the options of the one chosen there, the first as it
-/// opens. At accessibility text sizes the panes give way to the facets one under another. The sheet edits the
-/// selection so the app can count the results as the choice changes and pass the count back; while it counts, pass
+/// another, or in two panes where the app sets ``FilterSheetStyle/panes`` and there are two facets or more: the facets'
+/// names in a ``RailSplit``'s rail, each with how many of its choices are made, beside the options of the one chosen
+/// there, the first as it opens. At accessibility text sizes the panes give way to the facets one under another. The
+/// sheet edits the selection so the app can count the results as the choice changes and pass the count back; while
+/// it counts, pass
 /// nil, and the button says "Show results". A choice that finds nothing can't be applied: the button says "Show 0
 /// results" and waits for another choice. Give it a copy of the list's selection, taken as the sheet opens, and copy
 /// it back in `onApply`, so that closing the sheet with Close leaves the list as it was. It brings its own navigation
@@ -28,8 +29,9 @@ import SwiftUI
 /// ```
 ///
 /// - States: nothing chosen, some chosen; counting, a count, none found; stacked, or in two panes with a facet open.
-/// - Interactions: choosing in each facet; opening a facet in the rail; Clear all; the main button, which applies and
-///   closes; Close.
+/// - Interactions: choosing in each facet; opening a facet in the rail; Clear all, which clears the sheet's own
+///   facets and leaves any other of the list's as they are, while one of them has a choice; the main button, which
+///   applies and closes; Close.
 ///
 /// VoiceOver reads the title, then each facet under its heading, then the bar: Clear all and the main button, whose
 /// title says the count; a choice that finds nothing leaves the main button dimmed. In two panes it reads the rail
@@ -45,7 +47,9 @@ import SwiftUI
 /// the one it opens with too. Never the facets' titles or what's chosen. Its facets write their own under
 /// "ui.facet-section", its rail under "ui.rail-split", and its bar under "ui.action-bar".
 ///
-/// Don't use it for one quick filter beside a list: that's a ``FilterBar`` chip, or a ``FacetSection`` on the screen.
+/// For one quick filter beside a list, name its facet in ``FilterBar``'s `quickFacets`: its chip opens this sheet with
+/// that one facet, whose Clear all clears only it. For a filter that applies as soon as it's chosen, with no Show
+/// button, put a ``FacetSection`` on the screen.
 ///
 /// - Made of: a `NavigationStack` and a `ScrollView` of ``FacetSection``s, the one ``PreferenceForm`` shows too, or a
 ///   ``RailSplit`` of the facets' names, each with a ``Badge`` of its count, beside one ``FacetSection``; with Close,
@@ -108,8 +112,11 @@ public struct FilterSheet: View {
                             FilterSheetLook.apply(selection, events: events, onApply: onApply)
                             dismiss()
                         },
-                        secondary: BarAction(KitWords.clearAll, isEnabled: !selection.isEmpty) {
-                            FilterSheetLook.clearAll(&selection, events: events)
+                        secondary: BarAction(
+                            KitWords.clearAll,
+                            isEnabled: FilterSheetLook.canClear(selection, facets: facets)
+                        ) {
+                            FilterSheetLook.clearAll(&selection, facets: facets, events: events)
                         }
                     )
                 }
@@ -121,10 +128,12 @@ public struct FilterSheet: View {
         }
     }
 
-    /// The facets: in two panes where the app asks for them and the text leaves room, else one under another.
+    /// The facets: in two panes where the app asks for them, the text leaves room and there are two or more, else one
+    /// under another.
     @ViewBuilder
     private func facetsView(metrics: FilterSheetMetrics, events: FilterSheetEvents) -> some View {
-        if style.isPanes, !theme.stacksContent, let open = FilterSheetLook.openFacet(openFacetID, in: facets) {
+        if FilterSheetLook.showsPanes(style, facetCount: facets.count, stacksContent: theme.stacksContent),
+            let open = FilterSheetLook.openFacet(openFacetID, in: facets) {
             FilterSheetPanes(
                 facets: facets,
                 selection: $selection,

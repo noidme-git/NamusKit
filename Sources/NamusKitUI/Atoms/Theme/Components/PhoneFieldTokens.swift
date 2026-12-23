@@ -11,7 +11,8 @@ import SwiftUI
 ///     .componentTokens(\.phoneField, PhoneFieldTokens(codeTone: .success))
 /// ```
 public struct PhoneFieldTokens: Sendable, Hashable {
-    /// The tone the calling code and its flag are drawn in, as a text button. Nil: the accent.
+    /// The tone the calling code's button and its flag are drawn in, as a text button. A fixed code isn't a button:
+    /// it's drawn in the form field's affix look, from ``FormFieldTokens/affixTextRole``. Nil: the accent.
     public var codeTone: Tone?
     /// The space between the calling code and the number. Nil: the theme's small space.
     public var spacing: CGFloat?

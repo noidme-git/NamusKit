@@ -26,7 +26,7 @@ struct PromotionWords: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let validUntil = promotion.validUntil {
-                Text(PromotionListLook.validTillWords(validUntil, style: validity))
+                Text(KitWords.validTill(validUntil, style: validity))
                     .textRole(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

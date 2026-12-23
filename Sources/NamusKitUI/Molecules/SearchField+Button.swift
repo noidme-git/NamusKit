@@ -51,14 +51,44 @@ extension SearchField {
         self.init(prompt, text: .constant(""), accessories: accessories)
         opensSearch = action
     }
+
+    /// Creates a button that looks like a search field and opens the app's search, its prompts taking turns while it
+    /// shows, such as "Search for chairs", then "Search for lamps".
+    ///
+    /// ```swift
+    /// SearchField(prompts: suggestions.map { Text("Search for \($0)") }) { isSearching = true }
+    /// ```
+    ///
+    /// The prompts change every `interval`, a slow cross-fade apart, from the first as the button appears, as the
+    /// field's do. They stay on the first under Reduce Motion or where the theme's motion is reduced, and while
+    /// VoiceOver runs, which reads "Search", a button, with the first as its value. One prompt is shown plain, and none
+    /// reads "Search".
+    ///
+    /// - Parameters:
+    ///   - prompts: What the search finds, in the order they take turns, such as the app's suggestions.
+    ///   - interval: How long each prompt shows; four seconds by default, and never under one.
+    ///   - accessories: The app's buttons inside its trailing edge, such as a camera; at most two show. None by
+    ///     default.
+    ///   - action: What a tap does: open the app's search.
+    public init(
+        prompts: [Text],
+        interval: Duration = .seconds(4),
+        accessories: [Accessory] = [],
+        action: @escaping () -> Void
+    ) {
+        self.init(SearchFieldLook.spokenPrompt(prompts), accessories: accessories, action: action)
+        rotation = SearchFieldRotation(prompts: prompts, interval: interval)
+    }
 }
 
 /// The search field's button form: the field's surface, with the magnifying glass and the prompt as one button that
 /// opens the app's search, and the app's accessories after it, inside the field, or under it at the accessibility text
-/// sizes, with the reason any is dimmed under it. Pressed, the button dims, and under a keyboard it shows the theme's
-/// focus ring in the field's shape, as every kit control does.
+/// sizes, with the reason any is dimmed under it. Its prompts take turns where it has several (`rotation`), as the
+/// field's do. Pressed, the button dims, and under a keyboard it shows the theme's focus ring in the field's shape, as
+/// every kit control does.
 struct SearchFieldButton: View {
     let prompt: Text
+    let rotation: SearchFieldRotation?
     let accessories: [SearchField.Accessory]
     let action: () -> Void
 
@@ -77,7 +107,7 @@ struct SearchFieldButton: View {
                 } label: {
                     HStack(spacing: theme.spacing.small) {
                         Icon(systemImage: tokens.searchSymbol ?? SearchFieldLook.searchSymbol)
-                        SearchFieldLook.prompt(prompt)
+                        SearchFieldPromptLine(prompt: prompt, rotation: rotation, isFocused: false)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }

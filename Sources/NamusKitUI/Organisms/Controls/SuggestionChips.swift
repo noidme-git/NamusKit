@@ -19,7 +19,9 @@ import SwiftUI
 /// ```
 ///
 /// VoiceOver reads a group named "Suggestions", holding a button for each suggestion, named by its words; Voice Control
-/// answers to each by its words, and each takes the keyboard's focus ring.
+/// answers to each by its words, and each takes the keyboard's focus ring. Each chip is known by its words, not its
+/// place, so as the suggestions change, as smart replies do after each message, one that stays keeps VoiceOver's focus
+/// in its new place, and a new one is a new button; the same words twice are two chips.
 ///
 /// It writes to the log under "ui.suggestion-chips": at debug how many suggestions it shows, as they appear and change;
 /// at info the place of the one chosen. Never the words.
@@ -74,19 +76,19 @@ public struct SuggestionChips: View {
         if !suggestions.isEmpty {
             ScrollView(.horizontal) {
                 HStack(spacing: TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.small)) {
-                    ForEach(suggestions.indices, id: \.self) { index in
+                    ForEach(SuggestionChipsLook.chips(suggestions)) { chip in
                         Button {
                             choices += 1
                             SuggestionChipsLook.choose(
-                                index,
+                                chip.place,
                                 events: SuggestionChipsEvents(log: log),
                                 onChoose: onChoose
                             )
                         } label: {
-                            ChipButtonLabel(title: suggestions[index], systemImage: tokens.symbol)
+                            ChipButtonLabel(title: chip.words, systemImage: tokens.symbol)
                         }
                         .buttonStyle(MarkButtonStyle(focusShape: ChipToggle.focusShape(in: theme)))
-                        .viewAccessibility(SuggestionChipsLook.chipAccessibility(suggestions[index]))
+                        .viewAccessibility(SuggestionChipsLook.chipAccessibility(chip.words))
                     }
                 }
                 .padding(.vertical, theme.spacing.xxSmall)
@@ -105,8 +107,46 @@ public struct SuggestionChips: View {
     }
 }
 
+/// One suggestion as the row draws it: known by its words, not its place, so its chip, and VoiceOver's focus on it,
+/// stays with it as the suggestions around it change; and its place now, which choosing it tells the app.
+struct SuggestionChip: Identifiable {
+    /// What a chip is known by: its suggestion's words, and how many before it in the row say the same, so the same
+    /// words twice are two chips.
+    struct Key: Hashable {
+        /// The suggestion's words.
+        let words: Text
+        /// How many suggestions before it have the same words.
+        let occurrence: Int
+
+        /// Words can't be hashed, so a chip hashes by its occurrence alone: a row holds a handful, which their words,
+        /// compared, tell apart.
+        func hash(into hasher: inout Hasher) {
+            hasher.combine(occurrence)
+        }
+    }
+
+    /// What the chip is known by.
+    let id: Key
+    /// The suggestion's place in the row, from 0.
+    let place: Int
+
+    /// The suggestion's words.
+    var words: Text {
+        id.words
+    }
+}
+
 /// What suggestion chips say to VoiceOver, and what choosing one does.
 enum SuggestionChipsLook {
+    /// The row's chips for `suggestions`, in order, each known by its words and how many before it say the same.
+    static func chips(_ suggestions: [Text]) -> [SuggestionChip] {
+        suggestions.indices.map { place in
+            let words = suggestions[place]
+            let occurrence = suggestions[..<place].count { $0 == words }
+            return SuggestionChip(id: SuggestionChip.Key(words: words, occurrence: occurrence), place: place)
+        }
+    }
+
     /// What VoiceOver hears of the row: a group named "Suggestions", whose buttons keep their own names.
     static var accessibility: ViewAccessibility {
         ViewAccessibility(element: .container, label: .words(.kit(suggestionsWords)))

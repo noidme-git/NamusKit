@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// The kit's shared things, states and counts: "Voice message", "Couldn't play", "Couldn't load", "Unavailable",
-/// "Unlimited", "Unread", "Pinned", "No results", "3 of 5", "3 chosen", "3 new", "3 left" and "You can choose up to
-/// 5". Each is declared here once, as the shared actions are beside the type, so it keeps one entry in the kit's
-/// catalogue.
+/// "Unlimited", "Unread", "Pinned", "No results", "3 of 5", "3 chosen", "3 new", "3 left", "You can choose up to 5" and
+/// "Valid till 31 Dec". Each is declared here once, as the shared actions are beside the type, so it keeps one entry in
+/// the kit's catalogue.
 extension KitWords {
     /// "Mixed": VoiceOver's value for a checkbox that stands for several values while some of them are on and some
     /// off, such as "Select all" over a list where only some are chosen.
@@ -131,16 +131,17 @@ extension KitWords {
         )
     }
 
-    /// "3 left": how many of something limited are left, in the form the language gives that number; below zero reads
-    /// as none.
+    /// "3 left": how many of something limited are left, in the form the language gives that number, such as how many
+    /// more photos fit under the slot that adds them; below zero reads as none.
     static func left(_ count: Int) -> LocalizedStringResource {
         LocalizedStringResource(
             "\(max(count, 0)) left",
             bundle: #bundle,
             comment: """
                 How many of something limited are left, such as 3 left: VoiceOver's value for a button under a card \
-                people swipe through, such as Highlight, that people can use a limited number of times; and the words \
-                beside an allowance, such as likes or contacts a person may view. The one form is for a single one.
+                people swipe through, such as Highlight, that people can use a limited number of times; the words \
+                beside an allowance, such as likes or contacts a person may view; and, under the slot that adds \
+                photos, how many more photos fit, such as 12 left. The one form is for a single one.
                 """
         )
     }
@@ -198,30 +199,33 @@ extension KitWords {
     }
 
     /// "+2": a count of the things there's no room to show, after those shown, such as a message's reactions, a
-    /// product's colours, or the people in a call past the tiles its grid has room for. A count over a picture is
-    /// ``OverflowCover``'s, in its short form.
+    /// product's colours, the people in a call past the tiles its grid has room for, or the options chosen in a filter
+    /// past the first its chip shows. A count over a picture is ``OverflowCover``'s, in its short form.
     static func overflow(_ count: Int) -> LocalizedStringResource {
         LocalizedStringResource(
             "+\(count)",
             bundle: #bundle,
             comment: """
                 A count of the things there's no room to show, after those shown, such as +2: the chip after a \
-                message's reactions, the count after the colours shown on a product's card, and the tile after the \
-                people a call's grid has room for.
+                message's reactions, the count after the colours shown on a product's card, the tile after the \
+                people a call's grid has room for, and the options chosen in a filter after the first its chip \
+                shows, such as Red +1.
                 """
         )
     }
 
     /// "2 more": a count of the things there's no room to show, as VoiceOver reads the chip after a message's
-    /// reactions or the count over an album's last tile, and as an order's row writes it under the lines it shows.
+    /// reactions, the count over an album's last tile, or a filter's chip past its first option, and as an order's row
+    /// writes it under the lines it shows.
     static func more(_ count: Int) -> LocalizedStringResource {
         LocalizedStringResource(
             "\(count) more",
             bundle: #bundle,
             comment: """
                 A count of the things there's no room to show, such as 2 more: VoiceOver's reading of the chip after \
-                a message's reactions and of the count over the last tile of an album of photos and videos, and the \
-                words under the first items of an order in a list of orders. The one form is for a single one.
+                a message's reactions, of the count over the last tile of an album of photos and videos, and of the \
+                options chosen in a filter past the first its chip shows, such as Red, 1 more; and the words under \
+                the first items of an order in a list of orders. The one form is for a single one.
                 """
         )
     }
@@ -263,6 +267,20 @@ extension KitWords {
                 Shown, and announced by VoiceOver, when the app couldn't do what the person chose, such as accepting \
                 a request from its bar, which keeps its buttons to try again, saving a form of preferences, under its \
                 Save button, or blocking someone from a profile's menu, in an alert.
+                """
+        )
+    }
+
+    /// "Valid till 31 Dec": the last day something can be used, as the app gives it, written in `style`: an offer on a
+    /// purchase, or an allowance that ends without renewing.
+    static func validTill(_ date: Date, style: Date.FormatStyle) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "Valid till \(date, format: style)",
+            bundle: #bundle,
+            comment: """
+                Under an offer on a purchase, such as a coupon or a bank card discount, or under an allowance that \
+                ends without renewing, such as a package's boosts: the last day it can be used, such as Valid till \
+                31 Dec. VoiceOver reads an allowance's day in full, Valid till Tuesday, 5 January 2027.
                 """
         )
     }

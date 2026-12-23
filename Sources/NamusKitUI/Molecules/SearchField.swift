@@ -35,8 +35,8 @@ import SwiftUI
 /// reason under the field. The button form looks like the field and opens the app's search, for a home or results
 /// screen's header: `SearchField("Search products") { isSearching = true }`. Pressed, it dims, and under a keyboard it
 /// shows the theme's focus ring, as every kit control does. Given several prompts, such as the app's suggestions, they
-/// take turns in the empty field, a slow cross-fade apart, and stay on the first while it's focused, under Reduce
-/// Motion and while VoiceOver runs, which reads only the first.
+/// take turns in the empty field or on the button form, a slow cross-fade apart, and stay on the first while the field
+/// is focused, under Reduce Motion and while VoiceOver runs, which reads only the first.
 ///
 /// VoiceOver reads the field as a search field, by its prompt, with the words typed as its value; the clear button is
 /// "Clear text", which Voice Control also answers to as "Clear". A turning ring reads "In progress", and VoiceOver
@@ -182,7 +182,7 @@ public struct SearchField: View {
     /// The search field, with the app's accessories, or, for the button form, a button that looks like it.
     public var body: some View {
         if let opensSearch {
-            SearchFieldButton(prompt: prompt, accessories: accessories, action: opensSearch)
+            SearchFieldButton(prompt: prompt, rotation: rotation, accessories: accessories, action: opensSearch)
         } else {
             SearchFieldColumn(accessories: accessories) {
                 field

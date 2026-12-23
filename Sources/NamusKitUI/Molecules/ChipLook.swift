@@ -36,6 +36,17 @@ struct ChipLook: Hashable {
     /// What VoiceOver hears of the symbol and title: one element, their words, selected while the chip is selected;
     /// nothing more for a tone, which the app says in words. The accessory stays its own elements.
     var titleAccessibility: ViewAccessibility {
-        ViewAccessibility(element: .combined, traits: isSelected ? .isSelected : [])
+        titleAccessibility(reading: nil)
+    }
+
+    /// What VoiceOver hears of the symbol and title, as ``titleAccessibility``, read by `words` where a component gives
+    /// them in place of the title's own, as a filter's token titled by a range reads its facet first, "Price, From
+    /// 500 to 2,000"; by their own words where it gives none.
+    func titleAccessibility(reading words: ViewAccessibility.Words?) -> ViewAccessibility {
+        ViewAccessibility(
+            element: .combined,
+            label: words.map { .words($0) } ?? .own,
+            traits: isSelected ? .isSelected : []
+        )
     }
 }

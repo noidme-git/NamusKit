@@ -39,7 +39,7 @@ struct HeldOfferList: View {
 }
 
 /// A failed Apply: what it draws under the offer, how long it stands, and leaving the list while the app works, which
-/// cancels the wait so nothing is said of it after.
+/// never cuts the app's work short, and says nothing of it after.
 extension PromotionListTests {
     /// The failure is the only sign on screen that an Apply didn't go through: it has to clear once the app moves on.
     @Test("A failure stands until the app changes that offer or stops giving it; a change to another leaves it")
@@ -108,10 +108,10 @@ extension PromotionListTests {
         #expect(!failureShown(), "the app changed the offer, so it no longer stands")
     }
 
-    /// A wait in a task of its own outlived the list: the failure was written at error and announced over the screen
-    /// the person had gone back to.
-    @Test("Leaving the list while the app applies an offer cancels the wait: what the app throws after says nothing")
-    func leavingCancels() async throws {
+    /// The list awaited the app's Apply in its own task, so leaving it cancelled the app's work: a request that honours
+    /// cancellation never reached the app's server, and nothing said so.
+    @Test("Leaving the list while the app applies an offer never cuts its work short; a failure isn't announced")
+    func leavingRunsOn() async throws {
         let gate = PromotionWorkGate()
         let held = HeldOffers(Self.offers)
         let heard = HeardAnnouncements()
@@ -137,8 +137,12 @@ extension PromotionListTests {
             await Task.yield()
             drawn.redraw()
         }
+        #expect(gate.cutShort.isEmpty, "the app's work ran to its end")
         #expect(heard.words == ["In progress"], "no failure announced over the screen the person went back to")
         let own = log.sink.entries.filter { $0.category == PromotionListEvents.category }.map(Written.init)
-        #expect(own == [Written(.info, "applyTapped index=1")], "nothing written at error")
+        #expect(own == [
+            Written(.info, "applyTapped index=1"),
+            Written(.error, "applyFailed index=1 error=PromotionApplyFailure.declined")
+        ], "how it went is written, wherever the person is")
     }
 }

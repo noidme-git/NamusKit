@@ -14,7 +14,9 @@ import SwiftUI
 /// ```
 ///
 /// VoiceOver reads the chip's words, then the button, "Remove filter Red"; Voice Control answers to that and to
-/// "Remove Red", and the button shows the theme's focus ring under a keyboard.
+/// "Remove Red", and the button shows the theme's focus ring under a keyboard. A ``FilterBar`` token titled by a range
+/// or a rating, "500 – 2,000", reads its facet first, "Price, From 500 to 2,000", and its button is named by the
+/// facet, "Remove filter Price"; a rating's leads with a star, which VoiceOver skips.
 ///
 /// It writes to the log under "ui.filter-token", at info, each time a person removes it, with its identifier
 /// redacted when the app gives one; never its words. The button writes its own tap under "ui.icon-button".
@@ -26,6 +28,9 @@ import SwiftUI
 /// - Used by: ``FilterBar``, and an app's own lists of applied filters.
 public struct FilterToken: View {
     private let title: Text
+    private let reading: ViewAccessibility.Words?
+    private let name: Text
+    private let systemImage: String?
     private let id: String?
     private let onRemove: () -> Void
 
@@ -58,7 +63,25 @@ public struct FilterToken: View {
     }
 
     private init(title: Text, id: String?, onRemove: @escaping () -> Void) {
+        self.init(title: title, reading: nil, name: title, systemImage: nil, id: id, onRemove: onRemove)
+    }
+
+    /// A token whose `title` doesn't name the filter alone, such as a range's "500 – 2,000": VoiceOver reads its
+    /// chip by `reading`, such as "Price, From 500 to 2,000", and its remove button is named by `name`, "Remove filter
+    /// Price", which Voice Control answers to; `systemImage`, such as a rating's star, leads its title as the chip's
+    /// symbol, which VoiceOver skips. Internal: ``FilterBar`` titles a range's and a rating's tokens so.
+    init(
+        title: Text,
+        reading: ViewAccessibility.Words?,
+        name: Text,
+        systemImage: String?,
+        id: String?,
+        onRemove: @escaping () -> Void
+    ) {
         self.title = title
+        self.reading = reading
+        self.name = name
+        self.systemImage = systemImage
         self.id = id
         self.onRemove = onRemove
     }
@@ -69,10 +92,10 @@ public struct FilterToken: View {
     /// The filter token.
     public var body: some View {
         let tokens = theme.components.filterToken
-        Chip(title, tone: tokens.tone ?? .accent) {
+        var chip = Chip(title, systemImage: systemImage, tone: tokens.tone ?? .accent) {
             IconButton(
-                title: FilterTokenLook.removeName(title),
-                otherNames: [FilterTokenLook.otherRemoveName(title)],
+                title: FilterTokenLook.removeName(name),
+                otherNames: [FilterTokenLook.otherRemoveName(name)],
                 systemImage: tokens.removeSymbol ?? FilterTokenLook.removeSymbol,
                 style: .borderless(tokens.tone ?? .accent),
                 role: nil
@@ -81,6 +104,8 @@ public struct FilterToken: View {
             }
             .controlSize(.mini)
         }
+        chip.titleReading = reading
+        return chip
     }
 }
 

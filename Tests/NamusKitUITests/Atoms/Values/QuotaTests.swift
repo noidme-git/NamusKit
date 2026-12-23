@@ -66,4 +66,16 @@ struct QuotaTests {
                 != .limited(remaining: 1, renewalDate: date.addingTimeInterval(3_600))
         )
     }
+
+    @Test("An allowance with an end date, such as a package's last day, counts as one without")
+    func endDate() {
+        let end = Date(timeIntervalSince1970: 1_000)
+        let ending = Quota.limited(remaining: 2, total: 5, endDate: end)
+        #expect(!ending.isExhausted)
+        #expect(ending.shownRemaining == 2)
+        #expect(ending.fractionRemaining == 0.4)
+        #expect(ending.band == .some)
+        #expect(ending != .limited(remaining: 2, total: 5), "the end is part of the allowance")
+        #expect(Quota.limited(remaining: 0, endDate: end).isExhausted)
+    }
 }

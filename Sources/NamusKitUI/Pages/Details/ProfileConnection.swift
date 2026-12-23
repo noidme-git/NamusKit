@@ -160,8 +160,8 @@ struct ProfileConnection: Equatable {
     /// connects the two and while a view is left.
     mutating func viewContact(with interest: SampleRequest) {
         guard showsProfile, access(with: interest).contact == .viewable else { return }
-        if case .limited(let remaining, let total, let renewalDate) = contactViews {
-            contactViews = .limited(remaining: remaining - 1, total: total, renewalDate: renewalDate)
+        if case .limited(let remaining, let total, let renewalDate, let endDate) = contactViews {
+            contactViews = .limited(remaining: remaining - 1, total: total, renewalDate: renewalDate, endDate: endDate)
         }
         isContactShown = true
     }

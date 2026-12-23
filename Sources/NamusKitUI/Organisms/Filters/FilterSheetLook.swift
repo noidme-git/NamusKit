@@ -39,10 +39,24 @@ enum FilterSheetLook {
         onApply()
     }
 
-    /// What Clear all does: empties `selection`, and writes it.
-    static func clearAll(_ selection: inout FilterSelection, events: FilterSheetEvents) {
-        selection.removeAll()
+    /// What Clear all does: clears each of the sheet's `facets` in `selection`, and writes it. A facet the sheet
+    /// doesn't show keeps its choice, as where a quick chip opens it with one facet of the list's.
+    static func clearAll(_ selection: inout FilterSelection, facets: [FilterFacet], events: FilterSheetEvents) {
+        for facet in facets {
+            selection.set(nil, for: facet)
+        }
         events.clearedAll()
+    }
+
+    /// Whether Clear all can be tapped: while any of the sheet's `facets` has a choice in `selection`.
+    static func canClear(_ selection: FilterSelection, facets: [FilterFacet]) -> Bool {
+        facets.contains { selection.choice(for: $0) != nil }
+    }
+
+    /// Whether the facets show in two panes: where the app's `style` asks for them, the text leaves room, and there
+    /// are `facetCount` of two or more to choose between in the rail.
+    static func showsPanes(_ style: FilterSheetStyle, facetCount: Int, stacksContent: Bool) -> Bool {
+        style.isPanes && !stacksContent && facetCount > 1
     }
 
     /// How many of `facet`'s choices are made in `selection`, as its entry in the rail counts them: each option chosen,
@@ -131,7 +145,7 @@ struct FilterSheetEvents: ShowingEvents {
         log.info("facetOpened index=\(index)")
     }
 
-    /// A person cleared every facet.
+    /// A person cleared the sheet's facets.
     func clearedAll() {
         log.info("clearedAll")
     }

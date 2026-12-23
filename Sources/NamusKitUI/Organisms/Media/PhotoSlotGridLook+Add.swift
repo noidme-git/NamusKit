@@ -10,6 +10,13 @@ extension PhotoSlotGridLook {
         }
     }
 
+    /// How many more photos fit in a grid of `count` with room for `maximum`, which the slots that add show under their
+    /// symbol, "12 left": none once it's full or past it; nil for a grid that takes any number, whose `maximum` is
+    /// `.max`, so it shows no count.
+    static func placesLeft(count: Int, maximum: Int) -> Int? {
+        maximum == .max ? nil : max(maximum - max(count, 0), 0)
+    }
+
     /// Runs the app's action for the slot that adds `kind`, and writes it with the kind.
     static func add(_ kind: PhotoSlotGrid.Kind, events: PhotoSlotGridEvents, onAdd: (PhotoSlotGrid.Kind) -> Void) {
         events.addTapped(kind: kind)
@@ -56,8 +63,13 @@ extension PhotoSlotGridLook {
 
     /// What VoiceOver reads of the slot that adds `kinds`: "Add Photo" or "Add video", a button; where it adds both
     /// from its menu, "Add Photo, Add video", and Voice Control answers to either. "Required" follows where the grid
-    /// `isRequired`, as a required form field's label reads.
-    static func addAccessibility(_ kinds: [PhotoSlotGrid.Kind], isRequired: Bool) -> ViewAccessibility {
+    /// `isRequired`, as a required form field's label reads. Its value is how many more fit, `placesLeft`, as the slot
+    /// shows it, "12 left"; none for a grid that takes any number.
+    static func addAccessibility(
+        _ kinds: [PhotoSlotGrid.Kind],
+        isRequired: Bool,
+        placesLeft: Int?
+    ) -> ViewAccessibility {
         let named: ViewAccessibility.Words
         if kinds.count == 1, let kind = kinds.first {
             named = isRequired ? .given(FormFieldLook.required(Text(addWords(kind)))) : .kit(addWords(kind))
@@ -68,6 +80,7 @@ extension PhotoSlotGridLook {
         return ViewAccessibility(
             element: .ignoringParts,
             label: .words(named),
+            value: placesLeft.map { .kit(KitWords.left($0)) },
             inputLabels: kinds.count > 1 ? kinds.map { .kit(addWords($0)) } : [],
             minimumHitSide: HitArea.minimumSize
         )

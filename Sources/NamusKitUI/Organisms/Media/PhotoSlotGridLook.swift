@@ -13,9 +13,20 @@ enum PhotoSlotGridLook {
         /// for each kind the grid takes; or, where fewer places are left than kinds, every kind it takes, each from
         /// its menu, so the grid never shows more places than its most.
         case add([PhotoSlotGrid.Kind])
-        /// A place still free past the one that adds: drawn as a frame, so people see how many more fit, and read as
-        /// nothing.
+        /// A place still free past the one that adds, while the most fits in two standard rows: drawn as a frame, so
+        /// people see how many more fit, and read as nothing.
         case empty
+    }
+
+    /// How many standard rows of places a grid may fill with empty slots: past that, it ends at the slot that adds.
+    static let emptyRowsShown = 2
+
+    /// Whether a grid that takes `maximum` shows an empty slot for each place left: only while the most fits in
+    /// ``emptyRowsShown`` rows of the standard columns, six at three columns, so a long grid ends at the slot that
+    /// adds. It's decided on the standard columns, not the ones drawn, so a grid of six keeps its frames at
+    /// accessibility sizes, where it has one column.
+    static func showsEmptySlots(maximum: Int) -> Bool {
+        maximum <= PhotoSlotGridMetrics.standardColumns * emptyRowsShown
     }
 
     /// What people can do to one photo, from its menu or from VoiceOver's Actions rotor.
@@ -37,9 +48,9 @@ enum PhotoSlotGridLook {
     }
 
     /// The grid's slots for `count` photos with room for `maximum`: the photos, then one that adds each of `kinds`,
-    /// once each, in their order, then the rest empty: one slot for each place. Where fewer places are left than
-    /// kinds, such as one place for photos and videos, one slot adds any of them, so either may fill it. Photos past
-    /// the most still show, with no slot that adds.
+    /// once each, in their order, then, where ``showsEmptySlots(maximum:)``, the rest empty: one slot for each place.
+    /// Where fewer places are left than kinds, such as one place for photos and videos, one slot adds any of them, so
+    /// either may fill it. Photos past the most still show, with no slot that adds.
     static func slots(count: Int, maximum: Int, adding kinds: [PhotoSlotGrid.Kind] = [.photo]) -> [Slot] {
         let count = max(count, 0)
         let photos = (0..<count).map(Slot.photo)
@@ -51,7 +62,8 @@ enum PhotoSlotGridLook {
             }
         }
         let adds: [Slot] = kinds.isEmpty ? [] : kinds.count <= free ? kinds.map { .add([$0]) } : [.add(kinds)]
-        return photos + adds + Array(repeating: .empty, count: free - adds.count)
+        let empties = showsEmptySlots(maximum: maximum) ? free - adds.count : 0
+        return photos + adds + Array(repeating: .empty, count: empties)
     }
 
     /// The places in the grid of the empty slots among `slots`: what each is known by, since it shows nothing else.

@@ -20,12 +20,12 @@ extension PhotoSlotGridVideoTests {
 
     @Test("VoiceOver reads the slot that adds either as both kinds' words; Voice Control answers to either")
     func eitherReading() throws {
-        let either = Look.addAccessibility([.photo, .video], isRequired: false)
+        let either = Look.addAccessibility([.photo, .video], isRequired: false, placesLeft: 1)
         #expect(either.label.words?.spokenEnglish == "Add Photo, Add video")
         #expect(either.inputLabels.map(\.spokenEnglish) == ["Add Photo", "Add video"])
-        let required = Look.addAccessibility([.photo, .video], isRequired: true)
+        let required = Look.addAccessibility([.photo, .video], isRequired: true, placesLeft: 1)
         #expect(required.label.words?.spokenEnglish == "Add Photo, Add video, required")
-        #expect(Look.addAccessibility([.photo], isRequired: false).inputLabels.isEmpty, "one kind: its name is enough")
+        #expect(Look.addAccessibility([.photo], isRequired: false, placesLeft: 1).inputLabels.isEmpty, "one kind")
         let five = Array(repeating: Self.items[0], count: 4) + [Self.items[1]]
         let drawn = AppliedAccessibilityReading.values(
             in: PhotoSlotGrid(
@@ -42,8 +42,8 @@ extension PhotoSlotGridVideoTests {
             .frame(width: Self.width)
         )
         #expect(drawn.contains(either))
-        #expect(!drawn.contains(Look.addAccessibility([.photo], isRequired: false)))
-        #expect(!drawn.contains(Look.addAccessibility([.video], isRequired: false)))
+        #expect(!drawn.contains(Look.addAccessibility([.photo], isRequired: false, placesLeft: 1)))
+        #expect(!drawn.contains(Look.addAccessibility([.video], isRequired: false, placesLeft: 1)))
     }
 
     @Test("Only a photo is the main one: a video never offers Make Main Photo, and a video first wears no Main")

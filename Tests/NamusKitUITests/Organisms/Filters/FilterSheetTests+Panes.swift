@@ -79,6 +79,20 @@ extension FilterSheetTests {
         #expect(!stacked.contains(RailSplitLook.railAccessibility), "stacked unless the app asks for panes")
     }
 
+    @Test("Two panes show only for two facets or more, where the app asks for them and the text leaves room")
+    func showsPanes() {
+        #expect(!FilterSheetLook.showsPanes(.panes, facetCount: 1, stacksContent: false), "a rail of one is no help")
+        #expect(FilterSheetLook.showsPanes(.panes, facetCount: 2, stacksContent: false))
+        #expect(!FilterSheetLook.showsPanes(.stacked, facetCount: 3, stacksContent: false))
+        #expect(!FilterSheetLook.showsPanes(.panes, facetCount: 3, stacksContent: true))
+        let one = AppliedAccessibilityReading.values(
+            in: FilterSheet([Self.brand], selection: .constant(Self.panesChoice()), resultCount: 12) {}
+                .filterSheetStyle(.panes)
+                .frame(width: 400, height: 640)
+        )
+        #expect(!one.contains(RailSplitLook.railAccessibility), "one facet shows as itself, with no rail")
+    }
+
     @Test("At accessibility sizes the panes give way to the stacked facets")
     func panesStackAtLargeSizes() {
         let applied = AppliedAccessibilityReading.values(in: Self.panes(textSize: .accessibility3))
