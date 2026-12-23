@@ -18,6 +18,7 @@ extension ListingCenter {
         tasks.cancel(.renewal)
         current = .empty
         confirmedSavedListings = []
+        alertRecords = [:]
         appliedWrites = []
         heldBack = HeldBack()
         isLoaded = true

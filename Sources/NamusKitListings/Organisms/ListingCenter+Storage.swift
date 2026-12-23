@@ -9,6 +9,8 @@ extension ListingCenter {
         var snapshot = ListingsSnapshot.empty
         /// The listings saved as the backend confirmed them, or as the device keeps them.
         var savedListings: [SavedListing] = []
+        /// What each saved search alerted.
+        var alertRecords: [SavedSearch.ID: AlertRecord] = [:]
         /// The files left as they are.
         var heldBack = HeldBack()
     }
@@ -42,6 +44,9 @@ extension ListingCenter {
             kept.snapshot.refreshDates[.savedListings] = part.refreshDate
         }
         kept.snapshot.viewedListings = try cached([Listing].self, .viewed, heldBack: &kept.heldBack)?.value ?? []
+        kept.alertRecords = try cached(
+            [SavedSearch.ID: AlertRecord].self, .savedSearchAlerts, heldBack: &kept.heldBack
+        )?.value ?? [:]
         kept.snapshot.drafts = try records(ListingDraft.self, in: .drafts, heldBack: &kept.heldBack)
             .sorted { $0.modificationDate > $1.modificationDate }
         kept.snapshot.writes = try records(ListingWrite.self, in: .writes, heldBack: &kept.heldBack)
@@ -135,6 +140,11 @@ extension ListingCenter {
     /// Keeps the listings viewed lately for the next launch.
     func saveViewedListings() {
         saveCache(current.viewedListings, to: .viewed, refreshDate: nil)
+    }
+
+    /// Keeps what each saved search alerted for the next launch.
+    func saveAlertRecords() {
+        saveCache(alertRecords, to: .savedSearchAlerts, refreshDate: nil)
     }
 
     /// Keeps `draft` for the next launch.

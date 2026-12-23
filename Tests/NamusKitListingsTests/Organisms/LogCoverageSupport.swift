@@ -68,9 +68,17 @@ extension LogCoverageTests {
         account: PersonID = Samples.seller,
         listings: [Listing] = [],
         offers: [ListingOffer] = [],
+        savedSearches: [SavedSearch] = [],
         policy: ListingCenter.Policy = .standard
     ) -> CenterFixture {
-        CenterFixture(account: account, listings: listings, offers: offers, policy: policy, log: log)
+        CenterFixture(
+            account: account,
+            listings: listings,
+            offers: offers,
+            savedSearches: savedSearches,
+            policy: policy,
+            log: log
+        )
     }
 
     /// Expects an entry at `level` under `category` whose message holds `fragment`.

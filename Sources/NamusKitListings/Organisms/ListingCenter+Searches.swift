@@ -64,7 +64,7 @@ extension ListingCenter {
     }
 
     /// The saved searches as they'll stand once the saves and deletes on their way land.
-    private func expectedSearches() -> [SavedSearch] {
+    func expectedSearches() -> [SavedSearch] {
         var searches = current.savedSearches
         for write in current.writes where write.isOnItsWay {
             switch write.request {

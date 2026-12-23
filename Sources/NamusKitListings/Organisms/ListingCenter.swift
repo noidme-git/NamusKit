@@ -80,6 +80,8 @@ public actor ListingCenter {
         public var maximumPhotoByteCount: Int
         /// The most listings the person may save.
         public var maximumSavedListings: Int
+        /// When a saved search's alerts are due, for ``ListingCenter/checkSavedSearches()``.
+        public var alertSchedule: SavedSearchSchedule
 
         /// Creates a policy.
         ///
@@ -92,6 +94,8 @@ public actor ListingCenter {
         ///   - cachedListingLimit: The most listings kept; 500 by default.
         ///   - maximumPhotoByteCount: The largest photo a draft takes, in bytes; 10 MiB by default.
         ///   - maximumSavedListings: The most listings the person may save; 500 by default.
+        ///   - alertSchedule: When a saved search's alerts are due; as they come with a 15-minute quiet period, once
+        ///     a day or once a week, as the search asks, by default.
         public init(
             lifecycle: ListingLifecycle = .standard,
             negotiation: ListingOffer.Negotiation = .standard,
@@ -100,7 +104,8 @@ public actor ListingCenter {
             savedSearchLimit: Int? = nil,
             cachedListingLimit: Int = 500,
             maximumPhotoByteCount: Int = 10 * 1_048_576,
-            maximumSavedListings: Int = 500
+            maximumSavedListings: Int = 500,
+            alertSchedule: SavedSearchSchedule = .standard
         ) {
             self.lifecycle = lifecycle
             self.negotiation = negotiation
@@ -110,10 +115,12 @@ public actor ListingCenter {
             self.cachedListingLimit = cachedListingLimit
             self.maximumPhotoByteCount = maximumPhotoByteCount
             self.maximumSavedListings = maximumSavedListings
+            self.alertSchedule = alertSchedule
         }
 
         /// The standard lifecycle and negotiation, the allowance that ends first, a week for a change, no limit on
-        /// saved searches, 500 listings kept, photos up to 10 MiB and 500 saved listings.
+        /// saved searches, 500 listings kept, photos up to 10 MiB, 500 saved listings, and the standard schedule of
+        /// saved-search alerts.
         public static let standard = Policy()
     }
 
@@ -156,6 +163,8 @@ public actor ListingCenter {
     /// The listings saved as the backend confirmed them, or as the device keeps them when the backend keeps none, the
     /// latest saved first; the snapshot shows them with the saves and unsaves on their way applied.
     var confirmedSavedListings: [SavedListing] = []
+    /// What each saved search alerted, so that no listing alerts twice.
+    var alertRecords: [SavedSearch.ID: AlertRecord] = [:]
     /// How many times what the centre holds was erased, so a read begun before ``removeAll()`` keeps nothing after it.
     var wipeCount = 0
 
@@ -240,6 +249,7 @@ public actor ListingCenter {
             isLoaded = true
             current = kept.snapshot
             confirmedSavedListings = kept.savedListings
+            alertRecords = kept.alertRecords
             heldBack = kept.heldBack
         }
         followAnswers()

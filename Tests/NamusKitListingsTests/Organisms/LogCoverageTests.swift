@@ -192,6 +192,35 @@ extension LogCoverageTests {
     }
 }
 
+// MARK: - Saved-search alerts
+
+extension LogCoverageTests {
+    @Test("A check of the saved searches logs how many are due and how many are new, never a query or a name")
+    func savedSearchAlerts() async throws {
+        var search = Personal.search
+        search.query.text = "zebra"
+        search.alerts = .asTheyCome
+        var listing = ListingCenterAlertTests.pending("listing-1")
+        listing.content = Personal.content
+        let fixture = makeFixture(account: Samples.buyer, listings: [listing], savedSearches: [search])
+        try await fixture.start()
+        await fixture.service.setError(.serverUnavailable, for: .search)
+        #expect(await ListingCenterAlertTests.check(fixture.center).isEmpty)
+        await fixture.service.setError(nil, for: .search)
+        #expect(await ListingCenterAlertTests.check(fixture.center).isEmpty)
+        fixture.clock.advance(by: .seconds(60))
+        try await ListingCenterAlertTests.approve("listing-1", in: fixture)
+        #expect(await ListingCenterAlertTests.check(fixture.center).count == 1)
+
+        let category = "listings"
+        expectEntry(.info, category, "Checking 1 of 1 saved searches for new listings")
+        expectEntry(.warning, category, "Couldn't check the saved search \(token(search.id)) for new listings")
+        expectEntry(.debug, category, "The saved search \(token(search.id)) has no new listings")
+        expectEntry(.info, category, "The saved search \(token(search.id)) has 1 new listings")
+        expectNothingPersonal()
+    }
+}
+
 // MARK: - What doesn't log
 
 extension LogCoverageTests {
@@ -249,6 +278,8 @@ enum LogCoverage {
         "PackageOrder": "A value holding a payment proof, which is never kept or logged.",
         "Allowance": "A value: the centre logs how many allowances end.",
         "AllowanceLedger": "A value: its choice is pure, and the centre logs what it queues.",
-        "ModerationDecision": "A value whose reasons are the moderators' words, which are never logged."
+        "ModerationDecision": "A value whose reasons are the moderators' words, which are never logged.",
+        "SavedSearchSchedule": "A value: its answer is pure, and the centre logs how many searches are due.",
+        "SavedSearchAlert": "A value whose search and listings are the person's: the centre logs their count."
     ]
 }

@@ -22,7 +22,8 @@ struct ListingFiles: Sendable {
         case photos
     }
 
-    /// The files of the cache folder: one for each snapshot part, and the listings viewed lately.
+    /// The files of the cache folder: one for each snapshot part, the listings viewed lately, and what each saved
+    /// search alerted.
     enum CacheFile: String, CaseIterable {
         case categories
         case packages
@@ -32,6 +33,7 @@ struct ListingFiles: Sendable {
         case allowances
         case savedListings = "saved-listings"
         case viewed
+        case savedSearchAlerts = "saved-search-alerts"
 
         /// The file a snapshot part is kept in.
         init(_ part: ListingsSnapshot.Part) {

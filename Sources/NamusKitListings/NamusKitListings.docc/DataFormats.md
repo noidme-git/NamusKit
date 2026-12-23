@@ -6,11 +6,11 @@ another implementation can read them.
 ## Overview
 
 The centre keeps everything under one directory of the `FileStore` the app gives it, "listings" unless the app names
-another. What it keeps is the person's data: drafts and their photos, their own listings with their localities,
-offers, saved searches that may hold a coordinate, saved listings, and a report's details while it's on its way. Give
-it a store whose files are protected at least until the device's first unlock and kept out of backups. A data wipe
-(``ListingCenter/register(into:)``, ``ListingCenter/removeAll()``) removes the whole directory. A payment proof is
-never kept.
+another. What it keeps is the person's data: drafts and their photos, their own listings with their localities, offers,
+saved searches that may hold a coordinate, what each saved search alerted, saved listings, and a report's details while
+it's on its way. Give it a store whose files are protected at least until the device's first unlock and kept out of
+backups. A data wipe (``ListingCenter/register(into:)``, ``ListingCenter/removeAll()``) removes the whole directory. A
+payment proof is never kept.
 
 ### The envelope
 
@@ -39,6 +39,7 @@ that's absent is left out.
 | `cache/allowances` | the person's allowances | when refreshed, and when one ends |
 | `cache/saved-listings` | the saved listings, below | when refreshed, when the backend answers a save or an unsave, or the device keeps it alone, and when a saved listing is found gone |
 | `cache/viewed` | other people's listings the person looked at lately, the latest first | when one is read, and when time moves one |
+| `cache/saved-search-alerts` | what each saved search alerted, below | when a check alerts, or lets go of listings now seen, and when it finds a saved search gone |
 | `drafts/<identifier>` | a ``ListingDraft`` | each time the draft changes; removed once it's discarded, or the backend applies its submit |
 | `writes/<identifier>` | a ``ListingWrite``: its request, state and creation date | when it's queued, and when it fails; removed once the backend applies it, or it's taken back or replaced |
 | `photos/<identifier>` | a photo's bytes, below | when it's added to a draft; removed once no draft and no change on its way shows it |
@@ -60,6 +61,18 @@ which is absent for a part that has never been refreshed, as `cache/viewed` neve
 A saved search the device keeps alone, because the backend keeps none, is in `cache/saved-searches` like any other.
 A change on its way is in `writes/` from when it's queued, and the next start hands each one still on its way to the
 outbox again, under its key.
+
+The `value` of `cache/saved-search-alerts` is an object with a key for each saved search that has alerted, its
+identifier's text, whose value is an object with up to three keys:
+
+- `lastAlertDate`: when the search last alerted, which ``SavedSearchSchedule`` counts the next alert from; absent
+  when it never has.
+- `alertedListings`: an object with a key for each listing the search alerted, its identifier's text, whose value is
+  the date the listing counts as posted: when it first went live, or when it last changed for a backend that doesn't
+  say. A listing in it never alerts again; one that counts as posted when the person saved the search, or last looked
+  at its results, or before, is let go of, since it's no longer new. It holds at most 500 listings.
+- `seenUntil`: the latest date among the listings let go of to keep within 500, so that one posted then or before
+  counts as seen; absent when none was.
 
 A photo's file holds TLV records, each a tag and its value's length as unsigned LEB128 varints, then the value: 1 the
 media type, such as `image/jpeg`, as UTF-8, and 2 the encoded image. Neither may appear twice.
