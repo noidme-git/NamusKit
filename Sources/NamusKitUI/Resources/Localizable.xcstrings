@@ -30,6 +30,35 @@
         }
       }
     },
+    "%@ a day" : {
+      "comment" : "VoiceOver's reading of a price per day, after the amount or a range of amounts in words: 1,200 rupees a day, or From 1,000 rupees to 1,500 rupees a day.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a day"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ प्रति दिन"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நாளுக்கு %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "రోజుకు %@"
+          }
+        }
+      }
+    },
     "%@ a month" : {
       "comment" : "What each payment of a monthly installment plan is, such as ₹1,250 a month.",
       "localizations" : {
@@ -59,6 +88,35 @@
         }
       }
     },
+    "%@ a week" : {
+      "comment" : "VoiceOver's reading of a price per week, after the amount or a range of amounts in words: 3,000 rupees a week, or From 2,000 rupees to 3,000 rupees a week.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a week"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ प्रति सप्ताह"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வாரத்திற்கு %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వారానికి %@"
+          }
+        }
+      }
+    },
     "%@ a year" : {
       "comment" : "The yearly interest rate of a plan to pay in installments, such as 15% a year.",
       "localizations" : {
@@ -84,6 +142,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "సంవత్సరానికి %@"
+          }
+        }
+      }
+    },
+    "%@ an hour" : {
+      "comment" : "VoiceOver's reading of a price per hour, after the amount or a range of amounts in words: 500 rupees an hour, or From 500 rupees to 800 rupees an hour.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ an hour"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ प्रति घंटा"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மணிக்கு %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "గంటకు %@"
           }
         }
       }
@@ -664,6 +751,151 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%1$@/%2$@"
+          }
+        }
+      }
+    },
+    "%@/day" : {
+      "comment" : "A price per day, after an amount or a range: ₹1,200/day.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@/day"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/दिन"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/நாள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/రోజు"
+          }
+        }
+      }
+    },
+    "%@/hour" : {
+      "comment" : "A price per hour, after an amount or a range: ₹500/hour.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@/hour"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/घंटा"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/மணி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/గంట"
+          }
+        }
+      }
+    },
+    "%@/month" : {
+      "comment" : "A price per month, after an amount or a range: ₹15,000/month or ₹500 – ₹800/month.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@/month"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/माह"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/மாதம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/నెల"
+          }
+        }
+      }
+    },
+    "%@/week" : {
+      "comment" : "A price per week, after an amount or a range: ₹3,000/week.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@/week"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/सप्ताह"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/வாரம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/వారం"
+          }
+        }
+      }
+    },
+    "%@/year" : {
+      "comment" : "A price per year, after an amount or a range: ₹1,20,000/year.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@/year"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/वर्ष"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/ஆண்டு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/సంవత్సరం"
           }
         }
       }
@@ -10274,6 +10506,112 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "పునరుద్ధరణకు ఇంకా"
+          }
+        }
+      }
+    },
+    "Renews in %lld days" : {
+      "comment" : "Under an allowance in its last week: the days until it renews; the date shows before that, a clock in its last day.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Renews in %lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Renews in %lld days"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "रिन्यू होने में %lld दिन"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "रिन्यू होने में %lld दिन"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "புதுப்பிக்க இன்னும் %lld நாள்"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "புதுப்பிக்க இன்னும் %lld நாட்கள்"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "రెన్యూ కావడానికి ఇంకా %lld రోజు"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "రెన్యూ కావడానికి ఇంకా %lld రోజులు"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Renews on %@" : {
+      "comment" : "Under an allowance, such as 3 of 5 left: the day it renews, as the app gives it, such as Renews on 5 Jan; VoiceOver reads the day in full, Renews on Tuesday, 5 January 2027.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renews on %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ को रिन्यू होगा"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ அன்று புதுப்பிக்கப்படும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "రెన్యూ అయ్యే తేదీ: %@"
           }
         }
       }
