@@ -263,6 +263,10 @@ public struct ListTemplate<
 /// The list itself: the filters where they don't pin, the summary where it isn't beside the rows, the header, the
 /// pinned rows, the app's sections, and the request for more, or the app's end row once there's no more; with the rows
 /// counted as they appear and change.
+///
+/// The app's rows go into the `List` as the app wrote them: a `List` chooses a row by the tag it reads off the rows
+/// it resolves itself, a `ForEach`'s identifier or the row's own `tag`, and rows resolved first and put back, through
+/// `Group(sections:)` or `Group(subviews:)`, keep neither. `Group(sections:)` only counts them.
 private struct ListTemplateRows<
     SelectionValue: Hashable, Rows: View, PinnedRows: View, Filters: View, Header: View, Summary: View, End: View
 >: View {
@@ -304,25 +308,8 @@ private struct ListTemplateRows<
                 pinnedRows
                     .templateRow(column)
                     .selectionDisabled()
-                ForEach(sections) { section in
-                    if section.header.isEmpty, section.footer.isEmpty {
-                        Section {
-                            section.content
-                                .templateRow(column)
-                        }
-                    } else {
-                        Section {
-                            section.content
-                                .templateRow(column)
-                        } header: {
-                            section.header
-                                .templateSectionEdge(column)
-                        } footer: {
-                            section.footer
-                                .templateSectionEdge(column)
-                        }
-                    }
-                }
+                rows
+                    .templateRow(column)
                 if let loadMore {
                     TemplateLoadMore<ListTemplateEvents>(pager: pager, count: count, loadMore: loadMore)
                         .templateRow(column)
@@ -348,26 +335,15 @@ private struct ListTemplateRows<
 }
 
 extension View {
-    /// Lays this view out as a template's list row: at the main column's insets from the list's edges, on the
-    /// screen's background.
+    /// Lays this view out as a template's list rows, with the headers and footers of the sections it holds: their
+    /// content at the main column's insets from the list's edges, their own horizontal insets dropped, on the screen's
+    /// background. The vertical insets stay the system's. A row's insets add to the list's own edge where the system
+    /// keeps one, as the Mac's does, which keeps it round a header too whatever the header's insets say; padding the
+    /// content lines headers and rows up there as everywhere else.
     fileprivate func templateRow(_ column: TemplateMainColumn) -> some View {
-        templateInsets(column)
-            .listRowBackground(Color.clear)
-    }
-
-    /// Insets this row at the main column's insets from the list's edges. The vertical insets stay the system's.
-    fileprivate func templateInsets(_ column: TemplateMainColumn) -> some View {
-        listRowInsets(.leading, column.leadingInset)
-            .listRowInsets(.trailing, column.trailingInset)
-    }
-
-    /// Lays this section's header or footer out in line with the rows: its own insets dropped, and its content at the
-    /// main column's insets. A row's insets add to the list's own edge where the system keeps one, as the Mac's does,
-    /// which keeps it round a header too whatever the header's insets say; padding the header's content lines it up
-    /// with the rows there as everywhere else.
-    fileprivate func templateSectionEdge(_ column: TemplateMainColumn) -> some View {
         padding(column.insets)
             .listRowInsets(.horizontal, 0)
+            .listRowBackground(Color.clear)
     }
 }
 
