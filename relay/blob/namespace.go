@@ -88,9 +88,11 @@ func NewNamespaces[P any](list []Namespace[P]) (Namespaces[P], error) {
 			}
 		}
 		switch {
-		case !path.IsAbs(space.Store) || path.Clean(space.Store) != space.Store:
+		case !isStoreRoot(space.Store):
 			refuse(at+".store", BadStore)
-		case slices.ContainsFunc(earlier, func(other Namespace[P]) bool { return overlaps(other.Store, space.Store) }):
+		case slices.ContainsFunc(earlier, func(other Namespace[P]) bool {
+			return isStoreRoot(other.Store) && overlaps(other.Store, space.Store)
+		}):
 			refuse(at+".store", StoreShared)
 		}
 	}
@@ -159,6 +161,11 @@ func isHostname(text string) bool {
 		}
 	}
 	return strings.Trim(labels[len(labels)-1], "0123456789") != ""
+}
+
+// isStoreRoot reports whether text is a store root: an absolute path, written clean.
+func isStoreRoot(text string) bool {
+	return path.IsAbs(text) && path.Clean(text) == text
 }
 
 // overlaps reports whether two store roots are one folder, or one holds the other.
