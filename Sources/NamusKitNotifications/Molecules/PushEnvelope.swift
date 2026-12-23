@@ -1,0 +1,97 @@
+import CryptoKit
+import Foundation
+import NamusKitWire
+
+/// A push relay's wire format: how a request is sealed to the relay's key.
+///
+/// Every request is exactly ``requestByteCount`` bytes, whatever it carries, so nothing on the way learns more than that
+/// a request went:
+///
+/// ```
+/// request  version (1) | key ID (1) | encapsulated key (32) | ciphertext and tag (6,110)   6,144 bytes
+///          HPKE (RFC 9180) base mode: DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, ChaCha20-Poly1305
+///          info: the request label; associated data: the first two bytes
+///          inside: the JSON's length (2, big-endian) | the JSON | zeros                     6,094 bytes
+/// ```
+///
+/// The labels come from the app's ``PushRelayConfiguration``, so the kit holds none of its own.
+///
+/// Pure value code: it doesn't log, and the client that uses it does.
+struct PushEnvelope: Sendable {
+    /// Why a request couldn't be sealed.
+    enum SealingError: Error, Equatable {
+        /// The JSON is longer than ``maximumRequestJSONByteCount``.
+        case tooLarge
+        /// The request ID isn't ``requestIDByteCount`` bytes.
+        case invalidRequestID
+        /// CryptoKit couldn't seal it, which isn't expected.
+        case sealingFailed
+    }
+
+    /// A request sealed and ready to post.
+    struct SealedRequest: Sendable {
+        /// The bytes to post: exactly ``PushEnvelope/requestByteCount``.
+        let body: Data
+        /// The request's ID.
+        let requestID: Data
+    }
+
+    /// The format's version, the first byte of every request.
+    static let version: UInt8 = 1
+    /// The size of every request.
+    static let requestByteCount = 6_144
+    /// The size of a request ID.
+    static let requestIDByteCount = 16
+    /// The version and the key ID: the request's associated data.
+    static let headerByteCount = 2
+    static let encapsulatedKeyByteCount = 32
+    static let tagByteCount = 16
+    /// The padded plaintext inside a request: 6,094 bytes.
+    static let requestPlaintextByteCount = requestByteCount - headerByteCount - encapsulatedKeyByteCount - tagByteCount
+    /// The most JSON a request carries: 6,092 bytes.
+    static let maximumRequestJSONByteCount = requestPlaintextByteCount - 2
+    static let ciphersuite = HPKE.Ciphersuite.Curve25519_SHA256_ChachaPoly
+
+    /// The labels the relay's format is bound to.
+    let labels: PushRelayConfiguration.Labels
+
+    /// Seals a request's JSON to `serverKey`, with a fresh encapsulated key each time: a request sent again under the
+    /// same ID gets a new seal.
+    ///
+    /// - Parameters:
+    ///   - json: The request's JSON, at most ``maximumRequestJSONByteCount`` bytes.
+    ///   - requestID: The request's ID, ``requestIDByteCount`` bytes.
+    ///   - serverKey: The relay's key to seal to; its ID goes in the second byte.
+    /// - Throws: ``SealingError`` saying why it can't be sealed.
+    func seal(_ json: Data, requestID: Data, to serverKey: PushServerKey) throws(SealingError) -> SealedRequest {
+        guard requestID.count == Self.requestIDByteCount else { throw .invalidRequestID }
+        guard let plaintext = Self.pad(json, to: Self.requestPlaintextByteCount) else { throw .tooLarge }
+        let header = Data([Self.version, serverKey.id])
+        do {
+            let recipient = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: serverKey.key.rawRepresentation)
+            var sender = try HPKE.Sender(recipientKey: recipient, ciphersuite: Self.ciphersuite, info: labels.request)
+            let ciphertext = try sender.seal(plaintext, authenticating: header)
+            var body = header
+            body.reserveCapacity(Self.requestByteCount)
+            body.append(sender.encapsulatedKey)
+            body.append(ciphertext)
+            guard body.count == Self.requestByteCount else { throw SealingError.sealingFailed }
+            return SealedRequest(body: body, requestID: requestID)
+        } catch {
+            throw .sealingFailed
+        }
+    }
+
+    /// The JSON's length (two bytes, big-endian), the JSON, then zeros up to `byteCount`; nil when it doesn't fit.
+    static func pad(_ json: Data, to byteCount: Int) -> Data? {
+        guard json.count <= byteCount - 2 else { return nil }
+        var writer = ByteWriter(capacity: byteCount)
+        do {
+            try writer.write(json, lengthPrefix: .uint16)
+        } catch {
+            return nil
+        }
+        writer.write(repeatElement(UInt8(0), count: byteCount - writer.data.count))
+        return writer.data
+    }
+}
