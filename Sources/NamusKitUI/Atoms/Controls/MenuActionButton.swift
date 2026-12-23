@@ -8,8 +8,8 @@ import SwiftUI
 /// items as buttons in its own style, shows them alike.
 ///
 /// - Used by: ``AddressCard``, ``ActionBar``, ``CartRow``, ``OrderRow``, ``OverflowMenu``, ``ProductCard``,
-///   ``ProviderCard``, ``GeneratedAnswerCard``'s ratings in words, ``VoiceSearchOverlay``'s languages and
-///   `previewMenu(isPresented:actions:)`'s actions.
+///   ``ProviderCard``, ``ThreadRow``'s menu, ``GeneratedAnswerCard``'s ratings in words, ``VoiceSearchOverlay``'s
+///   languages and `previewMenu(isPresented:actions:)`'s actions.
 struct MenuActionButton: View {
     private let title: Text
     private let systemImage: String?
