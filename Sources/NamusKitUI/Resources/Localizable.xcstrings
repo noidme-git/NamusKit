@@ -30,8 +30,37 @@
         }
       }
     },
+    "%@ a day" : {
+      "comment" : "VoiceOver's reading of a price per day, after the amount or a range of amounts in words: 1,200 rupees a day, or From 1,000 rupees to 1,500 rupees a day.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a day"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ प्रति दिन"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நாளுக்கு %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "రోజుకు %@"
+          }
+        }
+      }
+    },
     "%@ a month" : {
-      "comment" : "What each payment of a monthly installment plan is, such as ₹1,250 a month.",
+      "comment" : "An amount each month, after it: an instalment, a rent or a salary, such as ₹1,250 a month; and VoiceOver's reading of a price per month, such as From 500 rupees to 800 rupees a month.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -59,8 +88,37 @@
         }
       }
     },
+    "%@ a week" : {
+      "comment" : "VoiceOver's reading of a price per week, after the amount or a range of amounts in words: 3,000 rupees a week, or From 2,000 rupees to 3,000 rupees a week.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a week"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ प्रति सप्ताह"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வாரத்திற்கு %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వారానికి %@"
+          }
+        }
+      }
+    },
     "%@ a year" : {
-      "comment" : "The yearly interest rate of a plan to pay in installments, such as 15% a year.",
+      "comment" : "An amount or a rate each year, after it: a plan's yearly interest rate, such as 15% a year; and VoiceOver's reading of a price per year, such as 1,20,000 rupees a year.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -84,6 +142,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "సంవత్సరానికి %@"
+          }
+        }
+      }
+    },
+    "%@ an hour" : {
+      "comment" : "VoiceOver's reading of a price per hour, after the amount or a range of amounts in words: 500 rupees an hour, or From 500 rupees to 800 rupees an hour.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ an hour"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ प्रति घंटा"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மணிக்கு %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "గంటకు %@"
           }
         }
       }
@@ -437,7 +524,7 @@
       }
     },
     "%@ – %@" : {
-      "comment" : "Two values with a dash between them, lower first: a range slider's values over its track, such as ₹1,000 – ₹5,000; and a price label's range of prices before a size or colour is chosen, such as ₹499 – ₹899.",
+      "comment" : "Two values with a dash between them, lower first: a range slider's values over its track, such as ₹1,000 – ₹5,000; a price label's range of prices before a size or colour is chosen, such as ₹499 – ₹899; and a filter's chosen range on its chip or token, such as 500 – 2,000.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -668,6 +755,151 @@
         }
       }
     },
+    "%@/day" : {
+      "comment" : "A price per day, after an amount or a range: ₹1,200/day.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@/day"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/दिन"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/நாள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/రోజు"
+          }
+        }
+      }
+    },
+    "%@/hour" : {
+      "comment" : "A price per hour, after an amount or a range: ₹500/hour.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@/hour"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/घंटा"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/மணி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/గంట"
+          }
+        }
+      }
+    },
+    "%@/month" : {
+      "comment" : "A price per month, after an amount or a range: ₹15,000/month or ₹500 – ₹800/month.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@/month"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/माह"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/மாதம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/నెల"
+          }
+        }
+      }
+    },
+    "%@/week" : {
+      "comment" : "A price per week, after an amount or a range: ₹3,000/week.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@/week"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/सप्ताह"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/வாரம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/వారం"
+          }
+        }
+      }
+    },
+    "%@/year" : {
+      "comment" : "A price per year, after an amount or a range: ₹1,20,000/year.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@/year"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/वर्ष"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/ஆண்டு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@/సంవత్సరం"
+          }
+        }
+      }
+    },
     "%@×" : {
       "comment" : "A voice message's playback speed on its chip, such as 1.5×: the number, then the sign for times.",
       "localizations" : {
@@ -698,7 +930,7 @@
       }
     },
     "%lld and up" : {
-      "comment" : "A choice in a filter of ratings, after stars filled to it: things rated this many stars or more, such as 4 and up.",
+      "comment" : "A choice in a filter of ratings, after stars filled to it: things rated this many stars or more, such as 4 and up. It also stands after a single star on a filter's chip or token.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -1391,7 +1623,7 @@
       }
     },
     "%lld left" : {
-      "comment" : "How many of something limited are left, such as 3 left: VoiceOver's value for a button under a card people swipe through, such as Highlight, that people can use a limited number of times; and the words beside an allowance, such as likes or contacts a person may view. The one form is for a single one.",
+      "comment" : "How many of something limited are left, such as 3 left: VoiceOver's value for a button under a card people swipe through, such as Highlight, that people can use a limited number of times; the words beside an allowance, such as likes or contacts a person may view; and, under the slot that adds photos, how many more photos fit, such as 12 left. The one form is for a single one.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -1545,7 +1777,7 @@
       }
     },
     "%lld more" : {
-      "comment" : "A count of the things there's no room to show, such as 2 more: VoiceOver's reading of the chip after a message's reactions and of the count over the last tile of an album of photos and videos, and the words under the first items of an order in a list of orders. The one form is for a single one.",
+      "comment" : "A count of the things there's no room to show, such as 2 more: VoiceOver's reading of the chip after a message's reactions, of the count over the last tile of an album of photos and videos, and of the options chosen in a filter past the first its chip shows, such as Red, 1 more; and the words under the first items of an order in a list of orders. The one form is for a single one.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -3475,7 +3707,7 @@
       }
     },
     "+%lld" : {
-      "comment" : "A count of the things there's no room to show, after those shown, such as +2: the chip after a message's reactions, the count after the colours shown on a product's card, and the tile after the people a call's grid has room for.",
+      "comment" : "A count of the things there's no room to show, after those shown, such as +2: the chip after a message's reactions, the count after the colours shown on a product's card, the tile after the people a call's grid has room for, and the options chosen in a filter after the first its chip shows, such as Red +1.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -6423,7 +6655,7 @@
       }
     },
     "From %@ to %@" : {
-      "comment" : "VoiceOver's reading of a range of prices, lowest first, such as a product's before its size or colour is chosen: From 499 rupees to 899 rupees.",
+      "comment" : "VoiceOver's reading of a range, lowest first: a range of prices, such as a product's before its size or colour is chosen, From 499 rupees to 899 rupees; and a filter's chosen range, such as From 2015 to 2024.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10278,6 +10510,112 @@
         }
       }
     },
+    "Renews in %lld days" : {
+      "comment" : "Under an allowance in its last week: the days until it renews; the date shows before that, a clock in its last day.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Renews in %lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Renews in %lld days"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "रिन्यू होने में %lld दिन"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "रिन्यू होने में %lld दिन"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "புதுப்பிக்க இன்னும் %lld நாள்"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "புதுப்பிக்க இன்னும் %lld நாட்கள்"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "రెన్యూ కావడానికి ఇంకా %lld రోజు"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "రెన్యూ కావడానికి ఇంకా %lld రోజులు"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Renews on %@" : {
+      "comment" : "Under an allowance, such as 3 of 5 left: the day it renews, as the app gives it, such as Renews on 5 Jan; VoiceOver reads the day in full, Renews on Tuesday, 5 January 2027.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renews on %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ को रिन्यू होगा"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ அன்று புதுப்பிக்கப்படும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "రెన్యూ అయ్యే తేదీ: %@"
+          }
+        }
+      }
+    },
     "Reply" : {
       "comment" : "The action on an item in a conversation, such as a message, that starts an answer quoting it: offered by a swipe on the item, and by this name to VoiceOver and Voice Control.",
       "localizations" : {
@@ -13033,7 +13371,7 @@
       }
     },
     "Valid till %@" : {
-      "comment" : "Under an offer on a purchase, such as a coupon or a bank card discount: the last day it can be used, such as Valid till 31 Dec.",
+      "comment" : "Under an offer on a purchase, such as a coupon or a bank card discount, or under an allowance that ends without renewing, such as a package's boosts: the last day it can be used, such as Valid till 31 Dec. VoiceOver reads an allowance's day in full, Valid till Tuesday, 5 January 2027.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
