@@ -101,6 +101,29 @@ struct ReactionTests {
         #expect(sink.entries.map(\.message) == ["chosen index=1", "chosen index=0", "removed"])
     }
 
+    /// The picker played its haptic on every change of the selection, so a reaction the app brought from another
+    /// device, or took back after it failed to send, buzzed with no touch. A person's choice, by a tap or VoiceOver's
+    /// activation, which take one path, plays it.
+    @Test("A reaction a person chooses plays the haptic, as VoiceOver's activation makes it; one the app sets, none")
+    func pickerHapticFollowsThePerson() async throws {
+        let mine = HeldValue<ReactionSummary.Content?>(nil)
+        func picker() -> some View {
+            ReactionPicker([.emoji("👍"), .emoji("❤️")], selection: mine.binding) {}
+        }
+        let drawn = DrawnAccessibility(picker())
+        #expect(drawn.appliedHaptics == [.selection])
+        mine.value = .emoji("❤️")
+        drawn.show(picker())
+        mine.value = nil
+        drawn.show(picker())
+        #expect(drawn.playedHaptics.isEmpty, "the app reacted, then took it back: nothing a person did")
+        try drawn.activate { $0 == ReactionPickerLook.accessibility(of: .emoji("👍"), isChosen: false) }
+        await settle()
+        drawn.draw()
+        #expect(mine.value == .emoji("👍"))
+        #expect(drawn.playedHaptics == [.selection], "the person's own choice")
+    }
+
     @Test("Each quick reaction takes taps over the minimum area; the row is a group of buttons")
     func pickerTargets() {
         let picker = ReactionPicker([.emoji("👍"), .emoji("😂")], selection: .constant(nil)) {}

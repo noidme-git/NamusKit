@@ -607,6 +607,8 @@ it's made of and what uses it.
 - ``TypingIndicator``
 - ``ReactionStrip``
 - ``ReactionPicker``
+- ``SwiftUI/View/previewMenu(isPresented:actions:)``
+- ``SwiftUI/View/previewMenu(isPresented:actions:reactions:reaction:onMoreReactions:)``
 - ``VoiceClipPlayer``
 - ``TransferOverlay``
 - ``JumpButton``
@@ -631,7 +633,6 @@ it's made of and what uses it.
 - ``MediaThumbnail``
 - ``MediaControls``
 - ``ZoomableImage``
-- ``SwiftUI/View/onZoomChange(_:)``
 - ``ProductGallery``
 - ``Turntable``
 - ``MediaViewer``

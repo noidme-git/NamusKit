@@ -33,13 +33,18 @@ final class WindowedView {
     }
 
     /// The most turns of the main run loop ``settle()`` takes: enough for a view to appear, a field to take the focus
-    /// it's given and a scroll view to scroll where it's asked, which take a few.
+    /// it's given and a scroll view to scroll where it's asked, which take a few. A wait that something doesn't happen
+    /// takes them all, so it's the settle window.
     static let turns = 50
 
-    /// Turns the main run loop, a millisecond at a time, until `isDone` or ``turns`` have passed, laying the view out
-    /// between: it appears, runs what it queued and takes the focus it's given.
-    func settle(until isDone: () -> Bool = { false }) {
-        for _ in 0..<Self.turns where !isDone() {
+    /// The most turns a wait for something that must happen takes: far more than it needs, as the wait ends once it
+    /// holds, so a loaded machine, such as a busy build queue or a hosted runner, takes longer without failing it.
+    static let turnsUntilDone = 1_000
+
+    /// Turns the main run loop, a millisecond at a time, until `isDone` or `turns` have passed, ``turns`` by default,
+    /// laying the view out between: it appears, runs what it queued and takes the focus it's given.
+    func settle(turns: Int = WindowedView.turns, until isDone: () -> Bool = { false }) {
+        for _ in 0..<turns where !isDone() {
             RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.001))
             host.layoutSubtreeIfNeeded()
         }

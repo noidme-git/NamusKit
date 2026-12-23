@@ -68,7 +68,7 @@ extension BubbleTests {
             .frame(width: 360)
             .log(log.log)
         )
-        #expect(drawn.applied.contains(BubbleLook.accessibility(offersRetry: false)))
+        #expect(drawn.applied.contains(BubbleLook.accessibility(offersRetry: false, offersReply: true)))
         try drawn.performAction(named: "Reply")
         #expect(replied == 1)
         #expect(log.written.contains(Written(.info, "replied source=accessibilityAction")))
@@ -90,7 +90,7 @@ extension BubbleTests {
     @Test("A footer, a photo alone or with a quote, emoji alone and a deleted item each stay one element")
     func stylesDrawn() {
         let footer = AppliedAccessibilityReading.values(in: Self.translated)
-        #expect(footer.contains(BubbleLook.accessibility(offersRetry: false)))
+        #expect(footer.contains(BubbleLook.accessibility(offersRetry: false, offersReply: true)))
         let photos = AppliedAccessibilityReading.values(in: Self.photos)
         #expect(photos.contains(BubbleLook.accessibility(offersRetry: false)))
         let emoji = AppliedAccessibilityReading.values(in: Self.emoji)
