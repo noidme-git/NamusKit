@@ -56,7 +56,8 @@ func TestDifficulty(t *testing.T) {
 	}
 }
 
-// The target is the third value of the first nonce tag with a value: a decimal from 0 to 256, the bits an ID has.
+// The target is the second value, after the nonce, of the first nonce tag with a value: a decimal from 0 to 256, the
+// bits an ID has.
 func TestCommittedTarget(t *testing.T) {
 	event := func(tags ...[]string) nostr.Event { return nostr.Event{Tags: tags} }
 	tests := []struct {

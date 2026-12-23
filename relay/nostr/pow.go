@@ -24,10 +24,10 @@ func (e Event) Difficulty() int {
 	return zeros
 }
 
-// CommittedTarget is the difficulty the event's author mined for, as its nonce tag commits it (NIP-13): the third
-// value of its first nonce tag with a value, a decimal from 0 to 256 with no sign and no leading zero. It returns
-// false when the event commits none: it has no nonce tag, or its first has no target or one that isn't such a
-// number.
+// CommittedTarget is the difficulty the event's author mined for, as its nonce tag commits it (NIP-13): the second
+// value, after the nonce, of its first nonce tag with a value, a decimal from 0 to 256 with no sign and no leading
+// zero. It returns false when the event commits none: it has no nonce tag, or its first has no target or one that
+// isn't such a number.
 func (e Event) CommittedTarget() (int, bool) {
 	for tag := range e.tagsNamed("nonce") {
 		if len(tag) < 3 {
