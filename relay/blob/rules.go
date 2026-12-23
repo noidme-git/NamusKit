@@ -1,0 +1,176 @@
+package blob
+
+import (
+	"io"
+	"math"
+	"slices"
+	"strconv"
+
+	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/strict"
+)
+
+// Type is a type of blob a namespace can take, as the MIME type the server serves it with. The server sniffs it
+// from the bytes, never from a header or a file name.
+type Type string
+
+// The types a namespace can take.
+const (
+	// JPEG is a JPEG image.
+	JPEG Type = "image/jpeg"
+	// PNG is a PNG image.
+	PNG Type = "image/png"
+	// Sealed is bytes the server can't read, such as a file sealed for the people it's sent to: it takes them as
+	// they are and serves them as application/octet-stream.
+	Sealed Type = "application/octet-stream"
+)
+
+// UnmarshalText reads a Type, and refuses any other text with BadType: HEIC and WebP among them.
+func (t *Type) UnmarshalText(text []byte) error {
+	if !Type(text).known() {
+		return BadType
+	}
+	*t = Type(text)
+	return nil
+}
+
+// known reports whether the type is one a namespace can take.
+func (t Type) known() bool {
+	return t.isImage() || t == Sealed
+}
+
+// isImage reports whether the type is an image's.
+func (t Type) isImage() bool {
+	return t == JPEG || t == PNG
+}
+
+// What Validate refuses rules with. Each says what the value must be, never what it was.
+const (
+	// BadType is text that isn't a Type.
+	BadType strict.Problem = "not a type the server takes: image/jpeg, image/png or application/octet-stream"
+	// NoTypes is rules that take no type.
+	NoTypes strict.Problem = "no types: image/jpeg and image/png, or application/octet-stream"
+	// TypeTwice is a type given twice.
+	TypeTwice strict.Problem = "a type given twice"
+	// ImagesAndSealed is rules that take images and sealed bytes together. A namespace takes one or the other, so an
+	// image can't come in unchecked as sealed bytes.
+	ImagesAndSealed strict.Problem = "images and application/octet-stream together: a namespace takes one or the other"
+	// NotAboveZero is a bound of zero or below, where the rules need one.
+	NotAboveZero strict.Problem = "not above zero"
+	// ImageBoundForSealed is a bound on an image's pixels or sides in rules that take sealed bytes, which have none.
+	ImageBoundForSealed strict.Problem = "a bound on images, which application/octet-stream doesn't have"
+)
+
+// Rules are what a namespace's blobs must be: the part of its profile the server checks each upload against.
+// Validate says whether the rules are whole; Accept checks a blob against them.
+type Rules struct {
+	// Types are the types the namespace takes: JPEG, PNG or both, or Sealed alone.
+	Types []Type `json:"types"`
+	// MaxBytes is the largest blob the namespace takes, in bytes.
+	MaxBytes config.Size `json:"maxBytes"`
+	// MaxPixels is the most pixels an image may have, its width times its height. Images only.
+	MaxPixels int64 `json:"maxPixels"`
+	// MaxSide is the longest an image's width or height may be, in pixels. Images only.
+	MaxSide int64 `json:"maxSide"`
+}
+
+// Validate reports whether the rules are whole: types that are images or Sealed alone, each once, a MaxBytes, and
+// for images a MaxPixels and a MaxSide. Its error is a strict.Errors, with paths into the rules as a JSON document.
+func (r Rules) Validate() error {
+	var refusals strict.Errors
+	refuse := func(path string, problem strict.Problem) {
+		refusals = append(refusals, strict.Error{Path: path, Problem: problem})
+	}
+	switch {
+	case len(r.Types) == 0:
+		refuse("$.types", NoTypes)
+	case slices.Contains(r.Types, Sealed) && slices.ContainsFunc(r.Types, Type.isImage):
+		refuse("$.types", ImagesAndSealed)
+	}
+	for index, typ := range r.Types {
+		path := "$.types[" + strconv.Itoa(index) + "]"
+		if !typ.known() {
+			refuse(path, BadType)
+		} else if slices.Index(r.Types, typ) < index {
+			refuse(path, TypeTwice)
+		}
+	}
+	if r.MaxBytes <= 0 {
+		refuse("$.maxBytes", NotAboveZero)
+	}
+	if r.sealed() {
+		if r.MaxPixels != 0 {
+			refuse("$.maxPixels", ImageBoundForSealed)
+		}
+		if r.MaxSide != 0 {
+			refuse("$.maxSide", ImageBoundForSealed)
+		}
+	} else {
+		if r.MaxPixels <= 0 {
+			refuse("$.maxPixels", NotAboveZero)
+		}
+		if r.MaxSide <= 0 {
+			refuse("$.maxSide", NotAboveZero)
+		}
+	}
+	if len(refusals) > 0 {
+		return refusals
+	}
+	return nil
+}
+
+// Accept reads a blob from the reader and says what type it is, or why the namespace refuses it.
+//
+// It reads at most MaxBytes and one byte more, so a larger blob is refused without being read to its end. Sealed
+// bytes are counted and taken unread. An image is held in memory to be checked: its type is sniffed from its
+// bytes; its structure is walked from its start to its end, and anything after its end is refused; its size is
+// read, and checked against MaxSide and MaxPixels, before any of its pixels are decoded; and then it's decoded
+// whole, so a truncated or broken image is refused.
+//
+// The error is a Reason when the blob is refused, a strict.Errors when the rules aren't whole (see Validate), and
+// the reader's own error when reading fails.
+func (r Rules) Accept(from io.Reader) (Type, error) {
+	if err := r.Validate(); err != nil {
+		return "", err
+	}
+	limit := int64(r.MaxBytes)
+	if limit < math.MaxInt64 {
+		limit++
+	}
+	limited := io.LimitReader(from, limit)
+	if r.sealed() {
+		count, err := io.Copy(io.Discard, limited)
+		if err != nil {
+			return "", err
+		}
+		if err := r.checkSize(count); err != nil {
+			return "", err
+		}
+		return Sealed, nil
+	}
+	data, err := io.ReadAll(limited)
+	if err != nil {
+		return "", err
+	}
+	if err := r.checkSize(int64(len(data))); err != nil {
+		return "", err
+	}
+	return r.checkImage(data)
+}
+
+// checkSize refuses a blob of no bytes, or of more than MaxBytes.
+func (r Rules) checkSize(count int64) error {
+	switch {
+	case count == 0:
+		return Empty
+	case count > int64(r.MaxBytes):
+		return TooLarge
+	}
+	return nil
+}
+
+// sealed reports whether the rules take sealed bytes and no image. Rules that take both, which Validate refuses,
+// are checked as rules for images.
+func (r Rules) sealed() bool {
+	return slices.Contains(r.Types, Sealed) && !slices.ContainsFunc(r.Types, Type.isImage)
+}
