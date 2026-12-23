@@ -102,6 +102,8 @@ struct StringCatalogTests {
         // A delivery check.
         "Postal code", "Enter a valid postal code", "Couldn't check delivery. Try again.", "Delivery available",
         "Delivery not available here", "Arrives", "Delivery fee", "Pay on delivery", "Available", "Deliver to %@",
+        // A form of an address's parts; its postal code and phone number are the words above and the phone field's.
+        "Full name", "Address line %@", "Locality", "Landmark", "City", "Region", "Delivery instructions",
         // A product's gallery.
         "Photos",
         // A review's row.
