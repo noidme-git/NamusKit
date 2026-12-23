@@ -4015,6 +4015,35 @@
         }
       }
     },
+    "Address line %@" : {
+      "comment" : "The name of a street line in a form of an address's parts, with its place among the lines: Address line 1, such as the house or building, Address line 2, such as the street. The number is a place, not a count.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Address line %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पता पंक्ति %@"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முகவரி வரி %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చిరునామా లైన్ %@"
+          }
+        }
+      }
+    },
     "All done" : {
       "comment" : "What a card that shows how complete something is, such as a profile, says once it's complete, in place of the next step to take; VoiceOver announces it too as it becomes complete.",
       "localizations" : {
@@ -4910,6 +4939,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "మిగిలిన ఎంపికలను ఎంచుకోండి"
+          }
+        }
+      }
+    },
+    "City" : {
+      "comment" : "The name of a field in a form of an address's parts: the city, town or village.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "City"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "शहर"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நகரம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నగరం"
           }
         }
       }
@@ -5929,6 +5987,35 @@
         }
       }
     },
+    "Delivery instructions" : {
+      "comment" : "The name of a field in a form of an address's parts, where the person writes what they ask of whoever delivers there, such as which gate to use.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delivery instructions"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "डिलीवरी के निर्देश"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "டெலிவரி அறிவுறுத்தல்கள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "డెలివరీ సూచనలు"
+          }
+        }
+      }
+    },
     "Delivery not available here" : {
       "comment" : "VoiceOver's announcement after checking a postal code, where the product can't be delivered there.",
       "localizations" : {
@@ -6712,6 +6799,35 @@
         }
       }
     },
+    "Full name" : {
+      "comment" : "The name of a field in a form of an address's parts: the full name of who receives deliveries there.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full name"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पूरा नाम"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முழுப் பெயர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పూర్తి పేరు"
+          }
+        }
+      }
+    },
     "Helpful" : {
       "comment" : "A chip under a review, or under an answer to a question about a product, that the person turns on when it helped them, which counts them among the people it helped, and turns off again.",
       "localizations" : {
@@ -7456,6 +7572,35 @@
         }
       }
     },
+    "Landmark" : {
+      "comment" : "The name of a field in a form of an address's parts: a well-known place nearby that helps find the address, such as a temple, a school or a shop.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Landmark"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "लैंडमार्क"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அருகிலுள்ள அடையாளம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ల్యాండ్‌మార్క్"
+          }
+        }
+      }
+    },
     "Learn more" : {
       "comment" : "A button after a short note under a setting or a form; it opens a sheet with the full explanation.",
       "localizations" : {
@@ -7684,6 +7829,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "లోడ్ అవుతోంది"
+          }
+        }
+      }
+    },
+    "Locality" : {
+      "comment" : "The name of a field in a form of an address's parts: the area or neighbourhood within the city.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locality"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "इलाका"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பகுதி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రాంతం"
           }
         }
       }
@@ -10274,6 +10448,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "వీడియో రికార్డ్ అవుతోంది"
+          }
+        }
+      }
+    },
+    "Region" : {
+      "comment" : "The name of a field in a form of an address's parts, where the person chooses the state, province or region from a list.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Region"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "राज्य"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மாநிலம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "రాష్ట్రం"
           }
         }
       }
