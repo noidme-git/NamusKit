@@ -44,7 +44,7 @@ struct DeliveryStatusTests {
             (.read, .read),
             (.failed(.expired), .failed),
             (.failed(.refused), .failed),
-            (.failed(.evicted), .failed),
+            (.failed(.evicted), .failed)
         ]
     )
     func outgoingMarks(state: DeliveryState, marks: DeliveryStatus) throws {
