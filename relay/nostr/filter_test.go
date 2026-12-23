@@ -26,7 +26,7 @@ func TestParseFilterReadsAFilter(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseFilter: %v", err)
 	}
-	since, until, limit, search := int64(10), int64(20), 5, "bike"
+	since, until, limit, search := int64(10), int64(20), int64(5), "bike"
 	want := nostr.Filter{
 		IDs:     []string{sampleID},
 		Authors: []string{samplePubKey},
@@ -94,6 +94,9 @@ func TestParseFilterIsStrict(t *testing.T) {
 		{"an until past 2^53 - 1", `{"until":9007199254740992}`,
 			strict.Errors{{Path: "$.until", Problem: nostr.OutOfRange}}},
 		{"a limit below 0", `{"limit":-5}`,
+			strict.Errors{{Path: "$.limit", Problem: nostr.OutOfRange}}},
+		{"the largest limit, on any platform", `{"limit":9007199254740991}`, nil},
+		{"a limit past 2^53 - 1", `{"limit":9007199254740992}`,
 			strict.Errors{{Path: "$.limit", Problem: nostr.OutOfRange}}},
 		{"a limit with a fraction", `{"limit":2.5}`,
 			strict.Errors{{Path: "$.limit", Problem: strict.BadNumber}}},

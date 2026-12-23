@@ -30,7 +30,7 @@ type Filter struct {
 	// Until is the latest date an event may give.
 	Until *int64
 	// Limit is how many stored events the request asks for at most. It isn't a condition an event meets.
-	Limit *int
+	Limit *int64
 	// Search is NIP-50's query, whose meaning is a search relay's. It isn't a condition Matches checks.
 	Search *string
 }
@@ -98,7 +98,7 @@ func ParseFilter(raw []byte) (Filter, error) {
 	if filter.Until != nil && !isDate(*filter.Until) {
 		refuse("$.until", OutOfRange)
 	}
-	filter.Limit = given[*int](fields, "Limit")
+	filter.Limit = given[*int64](fields, "Limit")
 	if filter.Limit != nil && (*filter.Limit < 0 || *filter.Limit > largestExactInteger) {
 		refuse("$.limit", OutOfRange)
 	}
@@ -163,7 +163,7 @@ func filterShape() reflect.Type {
 		{Name: "Kinds", Type: reflect.TypeFor[[]Kind](), Tag: `json:"kinds"`},
 		{Name: "Since", Type: reflect.TypeFor[*int64](), Tag: `json:"since"`},
 		{Name: "Until", Type: reflect.TypeFor[*int64](), Tag: `json:"until"`},
-		{Name: "Limit", Type: reflect.TypeFor[*int](), Tag: `json:"limit"`},
+		{Name: "Limit", Type: reflect.TypeFor[*int64](), Tag: `json:"limit"`},
 		{Name: "Search", Type: reflect.TypeFor[*string](), Tag: `json:"search"`},
 	}
 	for _, letter := range tagLetters {
