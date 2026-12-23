@@ -8,9 +8,10 @@ import Testing
 /// The draft model writes to the log it's given, under "listings-ui.draft", at the level docs/KITS.md sets: keeping
 /// the draft and the options loaded at debug, a photo added and a submit sent at info, a submit refused for problems
 /// and options that couldn't load at warning, and a submit that failed at error; with the draft's identifier redacted,
-/// and never a value the person gave. The mappings are pure value code and write nothing.
+/// and never a value the person gave. The saved hearts' model writes under "listings-ui.saved": a heart a person
+/// changed at info, one that couldn't change at warning. The mappings are pure value code and write nothing.
 ///
-/// It drives the model over a started centre and the in-memory service, so it sits with the organisms.
+/// It drives the models over a started centre and the in-memory service, so it sits with the organisms.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct LogCoverageTests {
@@ -73,6 +74,19 @@ struct LogCoverageTests {
         expectEntry(.error, category, "Couldn't submit the draft \(draft): ")
 
         expectNothingPersonal(identifiers: [model.draft.id.rawValue])
+    }
+
+    @Test("A heart a person changed logs at info, and one that couldn't change at warning, the listing redacted")
+    func savedModel() async throws {
+        let suite = try await SavedBindingTests(policy: ListingCenter.Policy(maximumSavedListings: 0), log: log)
+        let category = "listings-ui.saved"
+        let listing = redactor.redact(SavedBindingTests.bicycle)
+
+        suite.model.isSaved(SavedBindingTests.bicycle).wrappedValue = true
+        #expect(await eventually { suite.model.failure != nil })
+        expectEntry(.info, category, "Saved the listing \(listing)")
+        expectEntry(.warning, category, "Couldn't change whether the listing \(listing) is saved: ")
+        expectNothingPersonal(identifiers: [SavedBindingTests.bicycle.rawValue])
     }
 
     /// Expects an entry at `level` under `category` whose message holds `fragment`.
