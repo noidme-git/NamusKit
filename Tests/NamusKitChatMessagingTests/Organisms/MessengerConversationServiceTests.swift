@@ -24,6 +24,7 @@ struct MessengerConversationServiceTests {
     func mapsMessagesToRecords() async throws {
         let chat = try await chats.conversation(with: Cast.zebra)
         try await chats.receive("Asked", in: chat.id, from: Cast.zebra, id: "q", at: 1, isRead: true)
+        chats.now.advance(by: 2)
         var sent = try await chats.messenger.send(
             Message.Body(
                 text: "Here",
