@@ -24,6 +24,16 @@ struct ListingCenterOffersTests {
         #expect(await fixture.center.snapshot.offers == [offer])
     }
 
+    @Test("A make that arrives after its answer window closed shows as expired at once")
+    func lateMakeShowsExpired() async throws {
+        let policy = ListingCenter.Policy(negotiation: ListingOffer.Negotiation(answerWindow: .seconds(3_600)))
+        let fixture = CenterFixture(listings: [Samples.bicycle()], policy: policy)
+        try await fixture.start()
+        let offer = try await fixture.center.receive(Self.make, from: Samples.buyer, at: Samples.hour(-2))
+        #expect(offer.state == .made)
+        #expect(await fixture.center.snapshot.offers.map(\.state) == [.expired])
+    }
+
     @Test("The buyer's and the seller's centres that take the same steps hold the same offer")
     func bothSidesAgree() async throws {
         let seller = CenterFixture(listings: [Samples.bicycle()])
