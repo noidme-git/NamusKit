@@ -103,6 +103,35 @@ struct InboxContentTests {
         #expect(seeds[0] == AuthorSummary(id: Cast.ana, name: "Ana").colorSeed)
     }
 
+    @Test func aRowIsMutedByItsOwnMuteOrItsPersonsUntilTheLaterEnds() {
+        let hour: TimeInterval = 60 * 60
+        var content = content()
+        content.date = testStart
+        content.summaries = [
+            ConversationRecord.Summary(conversation: anaChat, unreadCount: 2, muteEnd: testStart + hour),
+            ConversationRecord.Summary(
+                conversation: benChat,
+                unreadCount: 1,
+                muteEnd: testStart + hour,
+                personMuteEnd: testStart + 2 * hour
+            ),
+            ConversationRecord.Summary(conversation: cleoChat, unreadCount: 3, muteEnd: testStart - hour),
+            ConversationRecord.Summary(conversation: team, unreadCount: 1)
+        ]
+        var made = rows(content)
+        #expect(made.map(\.muteEnd) == [testStart + hour, testStart + 2 * hour, nil, nil])
+        #expect(made.map(\.summary.isMuted) == [true, true, false, false])
+        #expect(made.map(\.summary.unreadCount) == [2, 1, 3, 1])
+        #expect(InboxCounts.badgeCount(of: made) == 2)
+        #expect(content.nextMuteEnd() == testStart + hour)
+
+        content.date = testStart + hour
+        made = rows(content)
+        #expect(made.map(\.summary.isMuted) == [false, true, false, false])
+        #expect(InboxCounts.badgeCount(of: made) == 3)
+        #expect(content.nextMuteEnd() == testStart + 2 * hour)
+    }
+
     @Test func aGroupNamesWhoWroteTheLastMessage() {
         var content = content()
         content.summaries = [Sample.summary(team, last: Sample.incoming("Hi all", in: team.id, from: Cast.ana, at: 5))]
