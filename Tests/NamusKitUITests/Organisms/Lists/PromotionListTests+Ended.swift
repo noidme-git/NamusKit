@@ -127,7 +127,7 @@ extension PromotionListTests {
         #expect(String(localized: PromotionListLook.expiredWords) == "Expired")
         #expect(PromotionListLook.usedWords.key == "promotion-list.used")
         #expect(PromotionListLook.expiredWords.key == "promotion-list.expired")
-        var words = PromotionListLook.validTillWords(Self.lastDay, style: Self.validity(in: .gmt))
+        var words = KitWords.validTill(Self.lastDay, style: Self.validity(in: .gmt))
         words.locale = Locale(identifier: "en_GB")
         #expect(String(localized: words) == "Valid till 31 Dec", "the day as the person's language writes it")
     }
@@ -137,7 +137,7 @@ extension PromotionListTests {
         let india = try #require(TimeZone(identifier: "Asia/Kolkata"))
         #expect(Self.lastDay.formatted(Self.validity(in: .gmt)) == "31 Dec")
         #expect(Self.lastDay.formatted(Self.validity(in: india)) == "1 Jan", "already the next day there")
-        var words = PromotionListLook.validTillWords(Self.lastDay, style: Self.validity(in: india))
+        var words = KitWords.validTill(Self.lastDay, style: Self.validity(in: india))
         words.locale = Locale(identifier: "en_GB")
         #expect(String(localized: words) == "Valid till 1 Jan", "the words keep the day where the person is")
     }

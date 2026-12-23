@@ -11,11 +11,19 @@ final class PromotionWorkGate {
     private(set) var applied: [Promotion.ID] = []
     /// The offers the app was asked to remove, first first.
     private(set) var removed: [Promotion.ID] = []
+    /// The offers whose Apply found itself cancelled as it went on: work that honours cancellation, as a network
+    /// request does, would have been cut short.
+    private(set) var cutShort: [Promotion.ID] = []
     private var waiting: [CheckedContinuation<Void, any Error>] = []
 
     /// The app's Apply: what a list runs as its `onApply`.
     func apply(_ id: Promotion.ID) async throws {
         applied.append(id)
+        defer {
+            if Task.isCancelled {
+                cutShort.append(id)
+            }
+        }
         try await withCheckedThrowingContinuation { continuation in
             waiting.append(continuation)
         }
@@ -153,11 +161,11 @@ extension PromotionListTests {
             Self.buttons(in: drawn.applied).first { $0.label == Self.applyFirst }
         }
         try drawn.activate(named: Self.applyFirst)
-        for _ in 0..<20 where gate.applied.isEmpty {
+        // The app is asked at once; the button's wait shows on a later update.
+        for _ in 0..<20 where apply()?.value == nil {
             await Task.yield()
             drawn.redraw()
         }
-        drawn.redraw()
         #expect(gate.applied == ["save-100"])
         #expect(apply()?.value == "In progress")
         #expect(heard.words == ["In progress"], "announced once")
@@ -190,11 +198,10 @@ extension PromotionListTests {
             Self.buttons(in: drawn.applied).first { $0.label == Self.removeBank }
         }
         try drawn.activate(named: Self.removeBank)
-        for _ in 0..<20 where gate.removed.isEmpty {
+        for _ in 0..<20 where remove()?.value == nil {
             await Task.yield()
             drawn.redraw()
         }
-        drawn.redraw()
         #expect(gate.removed == ["bank"])
         #expect(remove()?.value == "In progress")
         gate.finish()
@@ -246,7 +253,7 @@ extension PromotionListTests {
         var work = PromotionListWork()
         let first = work.start(.apply, of: "save-100", at: 1)
         #expect(first && work.working == "save-100" && work.isWorking)
-        #expect(work.pending == PromotionListWork.Pending(id: "save-100", index: 1, action: .apply, number: 1))
+        #expect(work.pending == PromotionListWork.Pending(id: "save-100", index: 1, action: .apply))
         let second = work.start(.remove, of: "bank", at: 0)
         #expect(!second && work.working == "save-100", "one at a time")
         work.end(.failed)
@@ -256,9 +263,8 @@ extension PromotionListTests {
         work.end(.went)
         #expect(work.failed == nil && !work.isWorking)
         _ = work.start(.apply, of: "save-100", at: 1)
-        #expect(work.pending?.number == 3, "trying again is new work, so the list's task starts again")
         work.end(.cancelled)
-        #expect(work.failed == nil && !work.isWorking, "a cancelled wait isn't a failure")
+        #expect(work.failed == nil && !work.isWorking, "work the app cancelled itself isn't a failure")
     }
 
     @Test("Apply and Remove write the offer's place as they start; nothing while another works, or for an offer gone")
@@ -269,7 +275,7 @@ extension PromotionListTests {
         let apply = PromotionListLook.start(.apply, of: "save-100", in: Self.offers, work: &work, events: events)
         let meanwhile = PromotionListLook.start(.remove, of: "bank", in: Self.offers, work: &work, events: events)
         #expect(apply && !meanwhile)
-        #expect(work.pending == PromotionListWork.Pending(id: "save-100", index: 1, action: .apply, number: 1), "place")
+        #expect(work.pending == PromotionListWork.Pending(id: "save-100", index: 1, action: .apply), "place")
         work.end(.went)
         let gone = PromotionListLook.start(.apply, of: "gone", in: Self.offers, work: &work, events: events)
         let remove = PromotionListLook.start(.remove, of: "bank", in: Self.offers, work: &work, events: events)
@@ -282,8 +288,8 @@ extension PromotionListTests {
         let log = ComponentLog()
         let events = PromotionListEvents(log: log.log)
         let asked = HeldValue<[Promotion.ID]>([])
-        let apply = PromotionListWork.Pending(id: "save-100", index: 1, action: .apply, number: 1)
-        let remove = PromotionListWork.Pending(id: "bank", index: 0, action: .remove, number: 2)
+        let apply = PromotionListWork.Pending(id: "save-100", index: 1, action: .apply)
+        let remove = PromotionListWork.Pending(id: "bank", index: 0, action: .remove)
         let going = PromotionListActions(apply: { asked.value.append($0) }, remove: { asked.value.append($0) })
         #expect(await going.perform(apply, events: events) == .went)
         #expect(await going.perform(remove, events: events) == .went)

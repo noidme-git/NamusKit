@@ -10,22 +10,10 @@ enum PromotionListAction: Hashable, Sendable {
     case remove
 }
 
-/// How the app's work on an offer ended: it went through, it failed, or it was cancelled, as when the list went away
-/// while it waited, which isn't a failure and tells no one.
-enum PromotionListOutcome: Hashable, Sendable {
-    /// The app did it.
-    case went
-    /// The app couldn't apply the offer.
-    case failed
-    /// The wait was cancelled.
-    case cancelled
-}
-
 /// Which offer the app works on, and which failed: one at a time, so offers that change each other, as two coupons
 /// can, never cross.
 struct PromotionListWork: Hashable {
-    /// The work the app is asked to do on one offer: which offer, at which place among the list's, what to do, and
-    /// which start it is, so trying an offer again is new work, never the same as the last.
+    /// The work the app is asked to do on one offer: which offer, at which place among the list's, and what to do.
     struct Pending: Hashable {
         /// The offer.
         let id: Promotion.ID
@@ -33,15 +21,10 @@ struct PromotionListWork: Hashable {
         let index: Int
         /// What the app does to it.
         let action: PromotionListAction
-        /// Which start it is, counted from 1.
-        let number: Int
     }
 
-    /// The work the app is doing; nil while it works on none. The list awaits it in a task of its own, which a new
-    /// piece of work starts, so leaving the list cancels the wait.
+    /// The work the app is doing, until the list hears how it ended; nil while it works on none.
     private(set) var pending: Pending?
-    /// How many pieces of work have started.
-    private var starts = 0
     /// The offer whose last action failed: until another starts, or the offer changes.
     private(set) var failed: Promotion.ID?
 
@@ -59,15 +42,14 @@ struct PromotionListWork: Hashable {
     /// did: while it works on one, nothing changes.
     mutating func start(_ action: PromotionListAction, of id: Promotion.ID, at index: Int) -> Bool {
         guard pending == nil else { return false }
-        starts += 1
-        pending = Pending(id: id, index: index, action: action, number: starts)
+        pending = Pending(id: id, index: index, action: action)
         failed = nil
         return true
     }
 
-    /// The work ended with `outcome`: only a failure stands, on the offer the app worked on.
-    mutating func end(_ outcome: PromotionListOutcome) {
-        failed = outcome == .failed ? working : nil
+    /// The work ended as `ending` says: only a failure stands, on the offer the app worked on.
+    mutating func end(_ ending: AwaitedWork.Ending) {
+        failed = ending == .failed ? working : nil
         pending = nil
     }
 
@@ -97,21 +79,15 @@ struct PromotionListActions {
         }
     }
 
-    /// Performs `pending` through the app, in the task that awaits it, and how it ended: an Apply that throws failed,
-    /// and is written to `events` at error with its place and the error, unless the wait was cancelled, as when the
-    /// list went away, however the app reports it (``AwaitedWork/wasCancelled(_:)``), which says nothing. Remove can't
-    /// fail.
+    /// Performs `pending` through the app, to its end, and how it ended: an Apply that throws failed, and is written to
+    /// `events` at error with its place and the error, wherever the person is by then, unless the app cancelled its own
+    /// work, which writes nothing (``AwaitedWork/ending(of:failed:)``). Remove can't fail.
     @MainActor
-    func perform(_ pending: PromotionListWork.Pending, events: PromotionListEvents) async -> PromotionListOutcome {
+    func perform(_ pending: PromotionListWork.Pending, events: PromotionListEvents) async -> AwaitedWork.Ending {
         switch pending.action {
         case .apply:
-            do {
-                try await apply?(pending.id)
-                return .went
-            } catch {
-                guard !AwaitedWork.wasCancelled(error) else { return .cancelled }
+            return await AwaitedWork.ending { try await apply?(pending.id) } failed: { error in
                 events.applyFailed(index: pending.index, error: error)
-                return .failed
             }
         case .remove:
             await remove?(pending.id)

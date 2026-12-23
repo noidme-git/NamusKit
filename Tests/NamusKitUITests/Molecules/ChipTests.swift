@@ -23,6 +23,22 @@ struct ChipTests {
         #expect(!ChipLook(isSelected: true).titleAccessibility.isControl)
     }
 
+    @Test("A chip given words for its title reads them in place of the title's own; without, it keeps its own")
+    @MainActor
+    func titleReading() {
+        let words = ViewAccessibility.Words.given(Text(verbatim: "Price, From 500 to 2,000"))
+        let read = ChipLook(isSelected: false).titleAccessibility(reading: words)
+        #expect(read == ViewAccessibility(element: .combined, label: .words(words)))
+        #expect(ChipLook(isSelected: true).titleAccessibility(reading: words).traits == .isSelected)
+        let plain = ChipLook(isSelected: false)
+        #expect(plain.titleAccessibility(reading: nil) == plain.titleAccessibility)
+        var chip = Chip(Text(verbatim: "₹500 – ₹2,000"))
+        chip.titleReading = words
+        let applied = AppliedAccessibilityReading.values(in: chip)
+        #expect(applied.contains(read), "the chip as drawn reads the words given")
+        #expect(!applied.contains(ChipLook(isSelected: false).titleAccessibility))
+    }
+
     @Test("A chip toggle is read by its label, as a toggle, and as selected while it's on")
     func toggleAccessibility() {
         #expect(ChipToggle.accessibility(isOn: false) == ViewAccessibility(traits: .isToggle))
@@ -40,6 +56,23 @@ struct ChipTests {
         let applied = AppliedAccessibilityReading.values(in: toggle)
         #expect(applied.contains(ChipToggle.accessibility(isOn: isOn)))
         #expect(applied.contains(ButtonChromeLook.labelAccessibility))
+    }
+
+    /// The haptic played on every change of the toggle's value, so a filter the app turned on, as a saved search
+    /// loaded, buzzed with no touch (decision 7). Its own tap, and VoiceOver's activation of it, press the button,
+    /// which no drawing off screen can.
+    @Test("A change the app makes to a chip toggle's value plays no haptic")
+    @MainActor
+    func toggleAppChangePlaysNothing() {
+        func unread(_ isOn: Bool) -> some View {
+            Toggle(isOn: .constant(isOn)) { Text(verbatim: "Unread") }
+                .toggleStyle(.chip)
+        }
+        let drawn = DrawnAccessibility(unread(false))
+        #expect(drawn.appliedHaptics == [.selection])
+        drawn.show(unread(true))
+        drawn.show(unread(false))
+        #expect(drawn.playedHaptics.isEmpty, "the app turned it on, then off: nothing a person did")
     }
 
     /// A chip's tone was colour alone: with Differentiate Without Color on, a reaction a person gave looked like any
