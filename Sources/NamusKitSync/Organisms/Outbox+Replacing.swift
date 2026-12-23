@@ -39,4 +39,15 @@ extension Outbox {
         log.info("Replaced \(replaced.count) items not yet accepted with a newer version")
     }
 
+    /// Takes out `entry`'s item, whose send just ended without a transport accepting it, when a later version was
+    /// added while it was being sent.
+    ///
+    /// - Parameter entry: The item's entry as the send left it, with no send under way.
+    /// - Returns: Whether the item was taken out.
+    func takeOutIfReplaced(_ entry: Entry) -> Bool {
+        guard entry.item.replacementKey != nil else { return false }
+        entries[entry.key] = entry
+        takeOutReplacedItems(to: entry.item.destination)
+        return entries[entry.key] == nil
+    }
 }
