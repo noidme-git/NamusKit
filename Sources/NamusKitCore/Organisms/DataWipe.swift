@@ -54,7 +54,7 @@ public actor DataWipe {
         case finish
     }
 
-    /// One thing a wipe stops or erases.
+    /// One thing a wipe withdraws, stops or erases.
     ///
     /// A step must be safe to run again: a resumed wipe runs again the steps that hadn't finished, and every new wipe
     /// runs them all.
