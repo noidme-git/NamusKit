@@ -1,13 +1,15 @@
 import NamusKitCore
 import SwiftUI
 
-/// The title of a conversation with one person, or of their profile, in the navigation bar: their avatar, their name,
-/// and a line under it that says what they're doing, whether they're around, or what the app wants said, such as a
-/// group's members.
+/// The title of a conversation with one person, or of their profile, in the navigation bar: their avatar, their name
+/// with what was checked about them and their status after it, and a line under it that says what they're doing,
+/// whether they're around, or what the app wants said, such as a group's members.
 ///
 /// The line shows the first of these there is: what the person is composing, as "typing…", in the accent; the app's
 /// `subtitle`; then their presence in words, "Online", "Active today" or when they were last seen, which updates as
-/// each day starts. A hidden presence and no subtitle leave the name alone. The avatar shows their photo over their
+/// each day starts. A hidden presence and no subtitle leave the name alone. After the name come the marks the app
+/// gives: each kind checked once, as a mark without words, then one status, such as "Top rated", whose words, then its
+/// symbol, give way where the bar is narrow before the name is cut short. The avatar shows their photo over their
 /// initials; the presence is said in the line, not drawn on the avatar. With `action`, a tap anywhere on it runs it,
 /// such as opening the person's profile, and `accessibilityHint` tells VoiceOver what it does.
 ///
@@ -23,29 +25,34 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// - States: composing (text, audio, a photo or file); the app's line; online, active today, last seen; no line.
+/// - States: composing (text, audio, a photo or file); the app's line; online, active today, last seen; no line;
+///   checks and a status after the name.
 /// - Interactions: with `action`, a tap, or VoiceOver's activation, runs it.
 ///
-/// VoiceOver reads it as one element, the name then the line, as "Ada, typing…"; with `action` it's a button, read
-/// with the app's hint, and Voice Control answers to the name alone, which stays as the line changes. The avatar adds
-/// nothing: the name is already read. A navigation bar doesn't grow with the text, so neither does the title: the name
-/// and the line keep a line each, cut short where they're longer, and the text grows no larger than the largest of the
-/// standard sizes; at the accessibility sizes a long press shows it large, as the system's bar titles do. The avatar's
-/// size and the space beside it come from ``PersonTitleTokens``; the avatar sits at the leading edge, mirrored in
-/// right-to-left languages.
+/// VoiceOver reads it as one element, the name, the marks after it, then the line, as "Asha, Phone verified,
+/// typing…", the marks read whole whichever of them show; with `action` it's a button, read with the app's hint, and
+/// Voice Control answers to the name alone, which stays as the line changes. The avatar adds nothing: the name is
+/// already read. A navigation bar doesn't grow with the text, so neither does the title: the name and the line keep a
+/// line each, cut short where they're longer, and the text grows no larger than the largest of the standard sizes; at
+/// the accessibility sizes a long press shows it large, as the system's bar titles do. The avatar's size and the space
+/// beside it come from ``PersonTitleTokens``; the avatar sits at the leading edge, mirrored in right-to-left
+/// languages.
 ///
 /// It writes to the log under "ui.person-title": at info a tap. Never the name or the line.
 ///
 /// Don't use it for a list of people: that's a ``ListRow`` or a ``ThreadRow``. Don't use it for a call's screen:
 /// that's a ``CallHeader``.
 ///
-/// - Made of: an ``Avatar`` with its photo, the name and the line in text roles, a ``TimestampText`` for when the
-///   person was last seen, and, with `action`, a `Button` in the kit's mark style.
+/// - Made of: an ``Avatar`` with its photo, the name and the line in text roles, ``VerificationBadge``s and a
+///   highlight after the name, a ``TimestampText`` for when the person was last seen, and, with `action`, a `Button`
+///   in the kit's mark style.
 /// - Used by: an app's conversation and profile screens.
 public struct PersonTitle: View {
     private let name: String
     private let image: ImageReference?
     private let colorSeed: String?
+    private let verifications: [VerificationKind]
+    private let highlight: Highlight?
     private let presence: Presence
     private let subtitle: Text?
     private let accessibilityHint: Text?
@@ -57,8 +64,12 @@ public struct PersonTitle: View {
     ///   - name: The person's name, shown and read.
     ///   - image: The person's photo, which the app's image loader loads; nil for their initials.
     ///   - colorSeed: What picks their colour; pass a stable identifier when names can change. The name by default.
+    ///   - verifications: What the app says was checked about them, each kind shown once after the name as a mark
+    ///     without words; none by default.
+    ///   - highlight: One status shown after the name and its checks, such as "Top rated"; none by default.
     ///   - presence: Whether they're around or composing, as the app knows it; hidden by default.
-    ///   - subtitle: The app's own line, shown unless the person is composing, such as a group's members.
+    ///   - subtitle: The app's own line, shown unless the person is composing, such as a group's members, or what the
+    ///     conversation is about, such as a subject's title.
     ///   - accessibilityHint: What VoiceOver says a tap does, after the name and the line, such as "Shows contact
     ///     info"; nil, the default, says nothing more. Read only with `action`.
     ///   - action: What a tap does, such as opening the person's profile; nil, the default, for a title that only
@@ -67,6 +78,8 @@ public struct PersonTitle: View {
         _ name: String,
         image: ImageReference? = nil,
         colorSeed: String? = nil,
+        verifications: [VerificationKind] = [],
+        highlight: Highlight? = nil,
         presence: Presence = .hidden,
         subtitle: Text? = nil,
         accessibilityHint: Text? = nil,
@@ -75,6 +88,8 @@ public struct PersonTitle: View {
         self.name = name
         self.image = image
         self.colorSeed = colorSeed
+        self.verifications = verifications
+        self.highlight = highlight
         self.presence = presence
         self.subtitle = subtitle
         self.accessibilityHint = accessibilityHint
@@ -115,10 +130,14 @@ public struct PersonTitle: View {
                 .photo(image)
                 .environment(\.avatarsNamedAround, true)
             VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
-                Text(verbatim: name)
-                    .textRole(.headline)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .firstTextBaseline, spacing: theme.spacing.xxSmall) {
+                    Text(verbatim: name)
+                        .textRole(.headline)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .layoutPriority(1)
+                    NameMarks(verifications, highlight: highlight)
+                }
                 if let line = PersonTitleLook.line(presence: presence, subtitle: subtitle) {
                     PersonTitleLine(line: line)
                         .lineLimit(1)
