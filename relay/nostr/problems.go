@@ -25,6 +25,9 @@ const (
 	// NotAddressable is an address no event has: one of a regular or ephemeral kind, or of a replaceable kind with a
 	// d, which a replaceable kind's address leaves empty.
 	NotAddressable strict.Problem = "no event has that address"
+	// NotAReason is text that isn't a reason as Reason writes one, or a Reason whose text ParseReason doesn't read
+	// back as it.
+	NotAReason strict.Problem = "not a reason"
 	// BadExpiration is an event that gives more than one expiration date (NIP-40), or one that isn't a date.
 	BadExpiration strict.Problem = "not one expiration date"
 )
