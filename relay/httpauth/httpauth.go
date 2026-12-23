@@ -28,7 +28,8 @@ const Kind nostr.Kind = 27235
 // The problems Verify finds, beside nostr's WrongID and BadSignature. A server answers each with 401 Unauthorized,
 // and may log which it was: none holds a value from the request.
 const (
-	// NoCredential is a header that isn't the scheme "Nostr", in any case, then a space and a credential.
+	// NoCredential is a header that isn't the scheme "Nostr", its ASCII letters in any case, then a space and a
+	// credential.
 	NoCredential strict.Problem = "no Nostr credential"
 	// NotBase64 is a credential that isn't base64 in its standard alphabet, with its padding.
 	NotBase64 strict.Problem = "credential isn't base64"
@@ -78,7 +79,7 @@ type Window struct {
 func Verify(header string, request Request, window Window, now time.Time) (nostr.Event, error) {
 	scheme, credential, found := strings.Cut(header, " ")
 	credential = strings.TrimLeft(credential, " ")
-	if !found || !strings.EqualFold(scheme, "Nostr") || credential == "" {
+	if !found || !isNostrScheme(scheme) || credential == "" {
 		return nostr.Event{}, NoCredential
 	}
 	// The decoder skips line breaks, so they're refused here: a credential is one run of base64.
@@ -97,6 +98,23 @@ func Verify(header string, request Request, window Window, now time.Time) (nostr
 		return nostr.Event{}, err
 	}
 	return event, nil
+}
+
+// isNostrScheme reports whether scheme is "Nostr" with its ASCII letters in any case. A scheme is an ASCII token,
+// compared without case in ASCII alone (RFC 9110), so a letter Unicode folds to one of its letters, such as the long
+// s for an s, makes another scheme: one a proxy that compares in ASCII doesn't take for this one.
+func isNostrScheme(scheme string) bool {
+	const lowercase = "nostr"
+	if len(scheme) != len(lowercase) {
+		return false
+	}
+	for index := range len(lowercase) {
+		// Setting bit 5 lowercases an uppercase ASCII letter, and turns no byte but a letter's two cases into it.
+		if scheme[index]|0x20 != lowercase[index] {
+			return false
+		}
+	}
+	return true
 }
 
 // check runs every check but the signature's on a credential's event.

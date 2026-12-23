@@ -87,6 +87,8 @@ func TestVerifyAccepts(t *testing.T) {
 			}))), get},
 		{"the scheme in another case", "nostr" + strings.TrimPrefix(header(t, credential(t, alice, nil)), "Nostr"),
 			put},
+		{"the scheme in capitals", "NOSTR" + strings.TrimPrefix(header(t, credential(t, alice, nil)), "Nostr"),
+			put},
 		{"spaces after the scheme", strings.Replace(header(t, credential(t, alice, nil)), " ", "   ", 1), put},
 		{"made at the window's start", header(t, credential(t, alice, func(e *nostr.Event) {
 			e.CreatedAt = checkedAt - 60
@@ -137,6 +139,7 @@ func TestVerifyRefuses(t *testing.T) {
 		{"the scheme alone", "Nostr", put, httpauth.NoCredential},
 		{"the scheme and a space", "Nostr ", put, httpauth.NoCredential},
 		{"no space after the scheme", "Nostr" + encoded, put, httpauth.NoCredential},
+		{"a long s, which Unicode folds to s", "No\u017Ftr " + encoded, put, httpauth.NoCredential},
 		{"not base64", "Nostr {}", put, httpauth.NotBase64},
 		{"base64 without its padding", "Nostr " + base64.RawStdEncoding.EncodeToString([]byte(`{"a":1}`)), put,
 			httpauth.NotBase64},
