@@ -4,6 +4,7 @@ import NamusKitCoreTesting
 import NamusKitListings
 import NamusKitListingsUI
 import NamusKitUI
+import SwiftUI
 import Testing
 
 /// The model behind a listing's form: its bindings write into the draft, it keeps the draft once after the person
