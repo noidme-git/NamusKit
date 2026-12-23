@@ -270,6 +270,7 @@ extension LogCoverageTests {
         expectEntry(.info, category, "Redeemed the package order \(token(order.key)): 1 allowances")
         expectEntry(.warning, category, "Couldn't redeem the package order \(token(order.key))")
         expectEntry(.debug, category, "The ownListings changed while read: reading them again")
+        expectEntry(.debug, category, "A listing posted or renewed used an allowance: reading the allowances again")
         expectNothingPersonal()
     }
 }

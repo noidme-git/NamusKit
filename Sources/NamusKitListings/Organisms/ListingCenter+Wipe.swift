@@ -15,7 +15,7 @@ extension ListingCenter {
     public func removeAll() async throws {
         wipeCount += 1
         tasks.cancel(.expiry)
-        tasks.cancel(.renewal)
+        tasks.cancel(.allowances)
         current = .empty
         confirmedSavedListings = []
         alertRecords = [:]

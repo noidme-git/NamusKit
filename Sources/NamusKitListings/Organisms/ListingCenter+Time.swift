@@ -24,7 +24,7 @@ extension ListingCenter {
         })
     }
 
-    /// Applies the moves time has made by now, keeps the parts they changed, and refreshes the allowances once one
+    /// Applies the moves time has made by now, keeps the parts they changed, and reads the allowances again once one
     /// has renewed.
     func advanceTime() {
         let date = now()
@@ -52,9 +52,7 @@ extension ListingCenter {
             """)
         publish()
         if current.allowances.contains(where: { $0.renewalDate.map { $0 <= date } ?? false }) {
-            tasks.run(.renewal, Task { [weak self] in
-                _ = await self?.refresh([.allowances])
-            })
+            readAllowancesAgain()
         }
     }
 }
