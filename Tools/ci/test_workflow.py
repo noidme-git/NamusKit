@@ -363,6 +363,17 @@ class RelayJobTests(WorkflowTestCase):
                 self.assertEqual(ran.returncode == 0, passes, ran.stdout + ran.stderr)
                 self.assertIn(printed, ran.stdout + ran.stderr)
 
+    def test_it_never_sets_the_harness_tag_starts_docker_or_reads_a_secret(self):
+        # Only the harness runs a real relay, in Docker, behind its build tag and on demand. This job runs on anyone's
+        # pull request, so it never builds the harness, starts a container or holds a secret.
+        job = self.relay()
+        self.assertNotIn("services", job)
+        self.assertNotIn("container", job)
+        for line in self.workflow.lines("relay"):
+            self.assertNotRegex(line, r"-tags\b.*\bharness\b")
+            self.assertNotRegex(line, r"(?i)\bdocker\b")
+            self.assertNotRegex(line, r"\bsecrets\b|\bgithub\.token\b|\bGITHUB_TOKEN\b")
+
 
 class RelayJobCopyTests(unittest.TestCase):
     """The relay job's checks can fail: each fails on a copy of the workflow without the job, so none passes only
@@ -387,6 +398,23 @@ class RelayJobCopyTests(unittest.TestCase):
         for name in checks:
             with self.subTest(name), self.assertRaises(AssertionError):
                 self.check(name, copy)
+
+    def test_the_harness_tag_docker_or_a_secret_in_the_relay_job_fails_it(self):
+        copies = {
+            "the harness tag": "- run: go test -race -tags harness ./relay/...",
+            "the harness tag among others": "- run: go test -tags=integration,harness ./relay/...",
+            "the harness tag in GOFLAGS": "- env:\n    GOFLAGS: -tags=harness\n  run: go test ./relay/...",
+            "a docker command": "- run: docker compose up --detach",
+            "a docker action": "- uses: docker://example/strfry",
+            "a secret": "- env:\n    TOKEN: ${{ secrets.TOKEN }}\n  run: go test ./relay/...",
+            "the workflow's token": "- env:\n    TOKEN: ${{ github.token }}\n  run: go test ./relay/...",
+        }
+        broken = {change: with_step(self.text, "relay", step) for change, step in copies.items()}
+        broken["a service container"] = with_job_key(self.text, "relay", "services:\n  strfry:\n    image: example/strfry")
+        broken["a container for the job"] = with_job_key(self.text, "relay", "container: example/go")
+        for change, copy in broken.items():
+            with self.subTest(change), self.assertRaises(AssertionError):
+                self.check("test_it_never_sets_the_harness_tag_starts_docker_or_reads_a_secret", copy)
 
 
 class MacJobTests(WorkflowTestCase):

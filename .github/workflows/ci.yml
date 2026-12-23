@@ -48,7 +48,8 @@ jobs:
     name: Relay
     # The relay module, the Go code in relay/, with the Go its go.mod names. Its commands run from the repository's
     # root, where go.work uses the module, so ./relay/... names every package in it. They read go.mod and go.sum and
-    # never change them.
+    # never change them. Only the harness runs a real relay, in Docker, behind its build tag and on demand, so this
+    # job never sets that tag, starts a container or reads a secret.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
