@@ -7,7 +7,7 @@ import SQLite3
 /// The store's tables, and how they're made and moved to later versions.
 enum Schema {
     /// The version this kit writes, kept in the database's `user_version`.
-    static let version: Int64 = 1
+    static let version: Int64 = 3
 
     /// What SQLite's failure means to the store: ``CoreError/outOfSpace`` for a full disk, and
     /// ``MessagingError/storageFailed(code:)`` for the rest.
@@ -15,36 +15,38 @@ enum Schema {
         failure.primaryCode == SQLITE_FULL ? CoreError.outOfSpace : MessagingError.storageFailed(code: failure.code)
     }
 
-    /// Sets the database up: its settings, then its tables, made or checked.
+    /// Sets the database up: its settings, then its tables, made, moved on to this version a step at a time, or
+    /// checked.
     ///
-    /// - Returns: Whether the tables were made: false for a database that had them already.
+    /// - Returns: The version the database had: 0 for a new one, whose tables this made.
     /// - Throws: ``MessagingError/unsupportedVersion`` for a database a newer version of the kit wrote.
     @discardableResult
-    static func prepare(_ database: SQLiteDatabase<any Error>, isFile: Bool) throws -> Bool {
+    static func prepare(_ database: SQLiteDatabase<any Error>, isFile: Bool) throws -> Int64 {
         if isFile {
             try database.execute("PRAGMA journal_mode = WAL")
         }
         try database.execute("PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON")
         let current = try database.integer("PRAGMA user_version") ?? 0
         guard current <= version else { throw MessagingError.unsupportedVersion }
-        guard current < version else { return false }
+        guard current < version else { return current }
         try database.transaction {
-            try database.execute(tables + "PRAGMA user_version = \(version);")
+            let changes = current == 0 ? [tables] : Array(steps[Int(current - 1)...])
+            try database.execute(changes.joined() + "PRAGMA user_version = \(version);")
         }
-        return true
+        return current
     }
 
     /// The tables and indexes of the current version.
     ///
-    /// A message is unique by its conversation, its author and its ID. `removed_messages` remembers messages removed
-    /// lately, and `retention` the cutoff of each retention setting ("" for every conversation), so copies that
-    /// arrive again stay out.
+    /// A message is unique by its conversation, its author and its ID, and its `part` holds its part's records, or
+    /// NULL for none. `removed_messages` remembers messages removed lately, and `retention` the cutoff of each
+    /// retention setting ("" for every conversation), so copies that arrive again stay out. A group's conversation
+    /// keeps no members: its `participants` are empty. No conversation keeps a mute: the app's mute list owns those.
     private static let tables = """
         CREATE TABLE conversations (
             id TEXT PRIMARY KEY NOT NULL,
             participants BLOB NOT NULL,
             title TEXT,
-            is_muted INTEGER NOT NULL,
             is_archived INTEGER NOT NULL,
             is_request INTEGER NOT NULL
         );
@@ -55,6 +57,8 @@ enum Schema {
             author BLOB NOT NULL,
             is_outgoing INTEGER NOT NULL,
             sent_ms INTEGER NOT NULL,
+            history_ms INTEGER NOT NULL,
+            received_ms INTEGER NOT NULL,
             text TEXT NOT NULL,
             attachments BLOB NOT NULL,
             reply_to TEXT,
@@ -64,11 +68,12 @@ enum Schema {
             reactions BLOB NOT NULL,
             delivery BLOB NOT NULL,
             overall_state INTEGER,
+            part BLOB,
             UNIQUE (conversation_id, author, id)
         );
         CREATE INDEX messages_by_id ON messages (id);
-        CREATE INDEX messages_by_date ON messages (conversation_id, sent_ms, seq);
-        CREATE INDEX messages_by_sent_date ON messages (sent_ms);
+        CREATE INDEX messages_by_history ON messages (conversation_id, history_ms, seq);
+        CREATE INDEX messages_by_arrival ON messages (received_ms);
         CREATE INDEX messages_unread ON messages (conversation_id)
             WHERE is_outgoing = 0 AND is_read = 0 AND is_deleted = 0;
         CREATE INDEX messages_undelivered ON messages (overall_state) WHERE is_outgoing = 1;
@@ -85,53 +90,66 @@ enum Schema {
             kept_since_ms INTEGER NOT NULL
         ) WITHOUT ROWID;
         """
+
+    /// The steps that move a database a version on, in order: the first moves version 1 to 2. Each moves the data
+    /// along, so ``tables`` and the last step always agree.
+    private static let steps = [
+        // Version 2: a message is filed by its history date and kept by its arrival, which for a message stored before
+        // both were known are its sent date. A group's members come from the messenger's membership, and a
+        // conversation's mute from the app's mute list.
+        """
+        ALTER TABLE messages ADD COLUMN history_ms INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE messages ADD COLUMN received_ms INTEGER NOT NULL DEFAULT 0;
+        UPDATE messages SET history_ms = sent_ms, received_ms = sent_ms;
+        DROP INDEX messages_by_date;
+        DROP INDEX messages_by_sent_date;
+        CREATE INDEX messages_by_history ON messages (conversation_id, history_ms, seq);
+        CREATE INDEX messages_by_arrival ON messages (received_ms);
+        UPDATE conversations SET participants = x'' WHERE id LIKE 'group:%';
+        ALTER TABLE conversations DROP COLUMN is_muted;
+        """,
+        // Version 3: a message may carry a part, which none stored before did.
+        """
+        ALTER TABLE messages ADD COLUMN part BLOB;
+        """
+    ]
 }
 
 /// How conversations and messages map to rows.
 enum Rows {
     // MARK: Conversations
 
-    static let conversationColumns = "id, participants, title, is_muted, is_archived, is_request"
-    static let conversationColumnCount: Int32 = 6
+    static let conversationColumns = "id, participants, title, is_archived, is_request"
+    static let conversationColumnCount: Int32 = 5
 
+    /// A conversation's row. Its `participants` column holds the person of a conversation with one person, about a
+    /// subject or not, and nothing for a group's, whose members come from the messenger's membership.
     static func values(of conversation: Conversation) -> [SQLiteValue] {
-        var participants = Data()
-        for participant in conversation.participants {
-            participants.append(participant.rawRepresentation)
-        }
-        return [
+        [
             .text(conversation.id.description),
-            .blob(participants),
+            .blob(conversation.person?.rawRepresentation ?? Data()),
             conversation.title.map { .text($0) } ?? .null,
-            .integer(conversation.isMuted ? 1 : 0),
             .integer(conversation.isArchived ? 1 : 0),
             .integer(conversation.isRequest ? 1 : 0)
         ]
     }
 
+    /// The conversation a row holds. What a group's row kept of its members, before they came from the membership,
+    /// is ignored.
     static func conversation(_ cursor: SQLiteRow) throws -> Conversation {
-        guard let id = cursor.text(0).flatMap(Conversation.ID.init), let bytes = cursor.blob(1),
-              bytes.count.isMultiple(of: participantByteCount)
-        else { throw corrupt }
-        var participants: [PublicIdentity] = []
-        var offset = bytes.startIndex
-        while offset < bytes.endIndex {
-            let end = offset + participantByteCount
-            guard let participant = try? PublicIdentity(rawRepresentation: bytes[offset ..< end]) else { throw corrupt }
-            participants.append(participant)
-            offset = end
-        }
+        guard let id = cursor.text(0).flatMap(Conversation.ID.init) else { throw corrupt }
         var conversation: Conversation
         switch id {
-        case .direct:
-            guard let person = participants.first else { throw corrupt }
-            conversation = Conversation(with: person, isRequest: cursor.integer(5) != 0)
+        case .direct(let fingerprint), .about(_, let fingerprint):
+            guard let bytes = cursor.blob(1), let person = try? PublicIdentity(rawRepresentation: bytes),
+                  person.fingerprint == fingerprint
+            else { throw corrupt }
+            conversation = Conversation(with: person, about: id.subject, isRequest: cursor.integer(4) != 0)
         case .group(let group):
-            conversation = Conversation(group: group, participants: participants)
+            conversation = Conversation(group: group)
         }
         conversation.title = cursor.text(2)
-        conversation.isMuted = cursor.integer(3) != 0
-        conversation.isArchived = cursor.integer(4) != 0
+        conversation.isArchived = cursor.integer(3) != 0
         return conversation
     }
 
@@ -139,9 +157,9 @@ enum Rows {
 
     static let messageColumns = """
         id, conversation_id, author, is_outgoing, sent_ms, text, attachments, reply_to, edit_ms, is_deleted, is_read, \
-        reactions, delivery, overall_state
+        reactions, delivery, overall_state, history_ms, received_ms, part
         """
-    static let messageColumnCount = 14
+    static let messageColumnCount = 17
     static let messagePlaceholders = Array(repeating: "?", count: messageColumnCount).joined(separator: ", ")
     /// What an upsert changes: everything but the ID, so the row keeps its place.
     static let messageUpdates = messageColumns
@@ -150,6 +168,18 @@ enum Rows {
         .filter { $0 != "id" }
         .map { "\($0) = excluded.\($0)" }
         .joined(separator: ", ")
+
+    /// The columns ``key(_:)`` reads, in its order.
+    static let keyColumns = "conversation_id, author, id"
+
+    /// The key of the message a row of ``keyColumns`` names, or nil for a row that doesn't read as one.
+    static func key(_ cursor: SQLiteRow) -> Message.Key? {
+        guard let conversationID = cursor.text(0).flatMap(Conversation.ID.init),
+              let author = cursor.blob(1).flatMap({ try? Fingerprint(rawRepresentation: $0) }),
+              let id = cursor.text(2).flatMap(Message.ID.init(rawValue:))
+        else { return nil }
+        return Message.Key(conversationID: conversationID, author: author, id: id)
+    }
 
     static func values(of message: Message) -> [SQLiteValue] {
         let delivery = message.deliveryStates
@@ -176,7 +206,10 @@ enum Rows {
                 $0.key < $1.key
             }.map { Reaction(author: $0.key, emoji: "", date: $0.value).encoded })),
             .blob(RecordList.encode(delivery)),
-            message.deliveryState.map { .integer(Int64($0.storageCode)) } ?? .null
+            message.deliveryState.map { .integer(Int64($0.storageCode)) } ?? .null,
+            .integer(message.historyDate.millisecondsSince1970),
+            .integer(message.receivedDate.millisecondsSince1970),
+            message.body.part.map { .blob($0.encoded) } ?? .null
         ]
     }
 
@@ -213,11 +246,14 @@ enum Rows {
                 author: author,
                 direction: cursor.integer(3) != 0 ? .outgoing : .incoming,
                 sentDate: Date(millisecondsSince1970: cursor.integer(4)),
+                historyDate: Date(millisecondsSince1970: cursor.integer(14)),
+                receivedDate: Date(millisecondsSince1970: cursor.integer(15)),
                 body: Message.Body(
                     text: cursor.text(5) ?? "",
                     attachments: try RecordList.decode(attachmentBytes).map { data throws(MessagingError) in
                         try Message.Attachment(encoded: data)
-                    }
+                    },
+                    part: try cursor.blob(16).map { data throws(MessagingError) in try Message.Part(encoded: data) }
                 ),
                 inReplyTo: cursor.text(7).flatMap(Message.ID.init(rawValue:)),
                 editDate: cursor.isNull(8) ? nil : Date(millisecondsSince1970: cursor.integer(8)),
@@ -236,9 +272,6 @@ enum Rows {
     }
 
     // MARK: Internals
-
-    /// The length of a participant's raw public identity.
-    private static let participantByteCount = 65
 
     /// The error for a row that doesn't read: the database is damaged.
     private static var corrupt: MessagingError {

@@ -80,7 +80,7 @@ struct EventFormatTests {
     }
 
     /// `event`'s bytes with `records` after its own.
-    private static func adding(_ records: [TLVRecord], to event: Event) throws -> Data {
+    static func adding(_ records: [TLVRecord], to event: Event) throws -> Data {
         let envelope = EnvelopeFormat<Event.Version>()
         guard case .known(_, let payload) = try envelope.decode(event.encoded()) else {
             throw MessagingError.unsupportedVersion

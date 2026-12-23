@@ -6,7 +6,7 @@ public struct ConversationSummary: Sendable, Hashable, Identifiable {
     /// The conversation.
     public var conversation: Conversation
 
-    /// The latest message by sent date, or nil when there's none.
+    /// The latest message in history order, or nil when there's none.
     public var lastMessage: Message?
 
     /// How many incoming messages haven't been read, not counting deleted ones.
