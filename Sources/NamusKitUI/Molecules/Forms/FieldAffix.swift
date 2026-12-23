@@ -19,7 +19,8 @@ import SwiftUI
 /// It only draws, and writes nothing to the log.
 ///
 /// - Made of: `Text` in the tokens' affix look.
-/// - Used by: ``FormField``'s value form, ``PhoneField``'s fixed code, and a field that shows a symbol, a unit or a fixed code beside its digits.
+/// - Used by: ``PhoneField``'s fixed code, ``FormField``'s value form, and a field that shows a symbol, a unit or a
+///   fixed code beside its digits.
 struct FieldAffix: View {
     private let words: Text
 

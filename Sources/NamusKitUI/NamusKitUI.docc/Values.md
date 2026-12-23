@@ -193,6 +193,7 @@ they change.
 - ``QuoteSummary``
 - ``ReactionSummary``
 - ``PollOption``
+- ``OfferSummary``
 - ``ContentKind``
 
 ### Calls and media

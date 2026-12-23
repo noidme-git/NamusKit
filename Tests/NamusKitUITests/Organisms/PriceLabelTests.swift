@@ -10,18 +10,19 @@ struct PriceLabelTests {
 
     @Test("It strikes through only a higher original price in the same currency, with the discount from it")
     func look() {
-        let discounted = PriceLabelLook(price: Self.rupees(499), original: Self.rupees(999))
+        let discounted = PriceLabelLook(pricing: Pricing(Self.rupees(499)), original: Self.rupees(999))
         #expect(discounted.shownOriginal == Self.rupees(999))
         #expect(discounted.discount != nil)
-        let same = PriceLabelLook(price: Self.rupees(499), original: Self.rupees(499))
+        let same = PriceLabelLook(pricing: Pricing(Self.rupees(499)), original: Self.rupees(499))
         #expect(same.shownOriginal == nil)
         #expect(same.discount == nil)
-        let lower = PriceLabelLook(price: Self.rupees(499), original: Self.rupees(299))
+        let lower = PriceLabelLook(pricing: Pricing(Self.rupees(499)), original: Self.rupees(299))
         #expect(lower.shownOriginal == nil)
-        let otherCurrency = PriceLabelLook(price: Self.rupees(499), original: Price(amount: 999, currencyCode: "USD"))
+        let dollars = Price(amount: 999, currencyCode: "USD")
+        let otherCurrency = PriceLabelLook(pricing: Pricing(Self.rupees(499)), original: dollars)
         #expect(otherCurrency.shownOriginal == nil)
         #expect(otherCurrency.discount == nil)
-        let plain = PriceLabelLook(price: Self.rupees(499), original: nil)
+        let plain = PriceLabelLook(pricing: Pricing(Self.rupees(499)), original: nil)
         #expect(plain.shownOriginal == nil && plain.discount == nil)
     }
 
@@ -32,12 +33,12 @@ struct PriceLabelTests {
         let exact = Self.rupees(try #require(Decimal(string: "19.99")))
         let throughDouble = Self.rupees(Decimal(19.99 as Double))
         try #require(throughDouble.amount < exact.amount, "the Double brings its error")
-        let same = PriceLabelLook(price: throughDouble, original: exact)
+        let same = PriceLabelLook(pricing: Pricing(throughDouble), original: exact)
         #expect(same.shownOriginal == nil)
         #expect(same.discount == nil)
         #expect(same.amountTone(.deal, dealTone: .accent) == nil, "nor drawn as a deal")
         let higher = Self.rupees(Decimal(24.99 as Double))
-        let deal = PriceLabelLook(price: throughDouble, original: higher)
+        let deal = PriceLabelLook(pricing: Pricing(throughDouble), original: higher)
         #expect(deal.shownOriginal == higher)
         #expect(deal.discount == Decimal(string: "0.2"))
     }
@@ -103,6 +104,73 @@ struct PriceLabelTests {
             sample: sample,
             textSize: textSize
         )
+    }
+
+    // MARK: How it's priced
+
+    /// The English words of what `label`'s views give VoiceOver, inner views first.
+    static func words(_ label: some View) -> [AccessibilityWords] {
+        AppliedAccessibilityReading.values(in: label).map(AccessibilityWords.init)
+    }
+
+    /// A range of rupees from `first` to `second`, as the app gives the two ends.
+    static func range(_ first: Decimal, _ second: Decimal, per period: Pricing.Period? = nil) throws -> Pricing {
+        try #require(Pricing(price: rupees(first), highestPrice: rupees(second), period: period))
+    }
+
+    @Test("A range is read from its lowest end to its highest, whichever order the app gave them in, as one element")
+    func pricingRange() throws {
+        let reading = "From 499 Indian rupees to 899 Indian rupees"
+        #expect(Self.words(PriceLabel(try Self.range(499, 899))).contains { $0.label == reading })
+        #expect(Self.words(PriceLabel(try Self.range(899, 499))).contains { $0.label == reading })
+        let drawn = AppliedAccessibilityReading.values(in: PriceLabel(try Self.range(499, 899)))
+        #expect(drawn.contains(PriceLabel.accessibility(isAvailable: true)), "one element, as a single price")
+    }
+
+    @Test("A range whose ends are the same price is that one price, and two currencies never make a range")
+    func pricingRangeEnds() throws {
+        let same = Self.words(PriceLabel(try Self.range(499, 499)))
+        #expect(same.contains { $0.label == "499 Indian rupees" })
+        #expect(!same.contains { $0.label?.hasPrefix("From") == true })
+        let dollars = Price(amount: 5, currencyCode: "USD")
+        #expect(Pricing(price: Self.rupees(499), highestPrice: dollars) == nil, "so no label can draw one")
+    }
+
+    @Test("A price per period, and a range per period, are read with the period after the amounts")
+    func pricingPeriod() throws {
+        let rent = Self.words(PriceLabel(Pricing(amount: 15_000, currencyCode: "INR", period: .month)))
+        #expect(rent.contains { $0.label == "15,000 Indian rupees a month" })
+        let repair = Self.words(PriceLabel(try Self.range(500, 800, per: .hour)))
+        #expect(repair.contains { $0.label == "From 500 Indian rupees to 800 Indian rupees an hour" })
+    }
+
+    @Test("A range from zero, or zero per period, is an amount, never Free; one price paid once reads as a price does")
+    func pricingZero() throws {
+        let range = Self.words(PriceLabel(try Self.range(0, 899)))
+        #expect(range.contains { $0.label == "From 0 Indian rupees to 899 Indian rupees" })
+        let monthly = Self.words(PriceLabel(Pricing(amount: 0, currencyCode: "INR", period: .month)))
+        #expect(monthly.contains { $0.label == "0 Indian rupees a month" })
+        let once = Self.words(PriceLabel(Pricing(Self.rupees(0))))
+        #expect(once == Self.words(PriceLabel(Self.rupees(0))), "Free, as the price alone reads")
+    }
+
+    @Test("Only one price paid once shows the price it sold at before and the discount from it")
+    func pricingOriginal() throws {
+        let original = Self.rupees(999)
+        let single = PriceLabelLook(pricing: Pricing(Self.rupees(499)), original: original)
+        #expect(single.shownOriginal == original)
+        #expect(single.discount == Decimal(string: "0.5"))
+        for pricing in [try Self.range(499, 899), Pricing(amount: 499, currencyCode: "INR", period: .month)] {
+            let look = PriceLabelLook(pricing: pricing, original: original)
+            #expect(look.shownOriginal == nil && look.discount == nil, "\(pricing)")
+            #expect(look.amountTone(.deal, dealTone: .accent) == nil, "never drawn as a deal")
+        }
+    }
+
+    @Test("A range or a price per period that can't be bought adds Unavailable, as one price does")
+    func pricingUnavailable() throws {
+        let drawn = AppliedAccessibilityReading.values(in: PriceLabel(try Self.range(499, 899), isAvailable: false))
+        #expect(drawn.contains(PriceLabel.accessibility(isAvailable: false)))
     }
 
     @Test("Its spacing, discount tone and caption role come from its tokens, over the theme's")

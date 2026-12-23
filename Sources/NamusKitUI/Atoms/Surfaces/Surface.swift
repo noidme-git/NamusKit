@@ -61,6 +61,7 @@ extension View {
     ///   ``RailSplit``'s chips,
     ///   ``RatingBreakdown``, ``ReactionPicker``, ``RecordingBar``, ``RequestActionBar``, ``ReviewRow``,
     ///   `reportSheet(item:title:question:reasons:report:)`'s sheet,
+    ///   `offerEntry(isPresented:step:currencyCode:suggested:onSend:)`'s sheet,
     ///   ``SheetTemplate``'s sheet,
     ///   ``ListingRow``,
     ///   ``ScanOverlay``,

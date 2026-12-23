@@ -2,7 +2,7 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// A price label's range of prices, its second price for some buyers, and its deal tone.
+/// A price label's range of prices as it's drawn, its second price for some buyers, and its deal tone.
 @MainActor
 struct PriceLabelDealTests {
     static func rupees(_ amount: Decimal) -> Price {
@@ -26,46 +26,14 @@ struct PriceLabelDealTests {
         #expect(lakhs.spokenWords == "₹99,999 – ₹1,49,999")
     }
 
-    @Test("VoiceOver reads a range from its lowest end to its highest, whichever order the app gave them in")
-    func rangeWords() {
-        let reading = "From 499 Indian rupees to 899 Indian rupees"
-        #expect(Self.words(PriceLabel(from: Self.rupees(499), to: Self.rupees(899))).contains { $0.label == reading })
-        #expect(Self.words(PriceLabel(from: Self.rupees(899), to: Self.rupees(499))).contains { $0.label == reading })
-        let drawn = AppliedAccessibilityReading.values(in: PriceLabel(from: Self.rupees(499), to: Self.rupees(899)))
-        #expect(drawn.contains(PriceLabel.accessibility(isAvailable: true)), "one element, as a single price")
-    }
-
-    @Test("A range whose ends are the same price is that one price; two currencies are shown as given, unordered")
-    func rangeEnds() {
-        let same = Self.words(PriceLabel(from: Self.rupees(499), to: Self.rupees(499)))
-        #expect(same.contains { $0.label == "499 Indian rupees" })
-        #expect(!same.contains { $0.label?.hasPrefix("From") == true })
-        let dollars = Price(amount: 5, currencyCode: "USD")
-        let mixed = Self.words(PriceLabel(from: Self.rupees(499), to: dollars))
-        #expect(mixed.contains { $0.label == "From 499 Indian rupees to 5 US dollars" })
-    }
-
-    @Test("A range of zero to an amount shows the amount, never Free: no price in it costs nothing")
-    func rangeFromZero() {
-        let words = Self.words(PriceLabel(from: Self.rupees(0), to: Self.rupees(899)))
-        #expect(words.contains { $0.label == "From 0 Indian rupees to 899 Indian rupees" })
-    }
-
-    @Test("A range that can't be bought adds Unavailable, as a single price does")
-    func rangeUnavailable() {
-        let drawn = AppliedAccessibilityReading.values(
-            in: PriceLabel(from: Self.rupees(499), to: Self.rupees(899), isAvailable: false)
-        )
-        #expect(drawn.contains(PriceLabel.accessibility(isAvailable: false)))
-    }
-
     @Test(
         "A range draws in each script's digits, at the default size and the largest, without leaving its frame",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func rangeScripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        let range = try #require(Pricing(price: Self.rupees(777), highestPrice: Self.rupees(1_777)))
         try ComponentScripts.expectNativeDigits(
-            PriceLabel(from: Self.rupees(777), to: Self.rupees(1_777), emphasis: .prominent),
+            PriceLabel(range, emphasis: .prominent),
             sample: sample,
             textSize: textSize
         )
@@ -148,7 +116,8 @@ struct PriceLabelDealTests {
         #expect(try !Self.showsAccent(alone), "no price to compare: not shown as a deal")
         let higher = PriceLabel(Self.rupees(499), original: Self.rupees(299), emphasis: .prominent).priceTone(.deal)
         #expect(try !Self.showsAccent(higher), "a lower price before isn't a deal")
-        let range = PriceLabel(from: Self.rupees(499), to: Self.rupees(899), emphasis: .prominent).priceTone(.deal)
+        let ends = try #require(Pricing(price: Self.rupees(499), highestPrice: Self.rupees(899)))
+        let range = PriceLabel(ends, emphasis: .prominent).priceTone(.deal)
         #expect(try !Self.showsAccent(range), "a range has no price it sold at")
     }
 

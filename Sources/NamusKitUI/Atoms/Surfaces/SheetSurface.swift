@@ -9,7 +9,9 @@ extension View {
     /// screen the stack shows.
     ///
     /// - Used by: ``Footnote``'s explanation, ``FilterSheet``, the kit's report sheet
-    ///   (`reportSheet(item:title:question:reasons:report:)`), ``SheetTemplate`` and ``VoiceSearchOverlay``.
+    ///   (`reportSheet(item:title:question:reasons:report:)`), the kit's offer sheet
+    ///   (`offerEntry(isPresented:step:currencyCode:suggested:onSend:)`), ``SheetTemplate`` and
+    ///   ``VoiceSearchOverlay``.
     func sheetSurface() -> some View {
         presentationBackground {
             SheetSurfaceBackground()

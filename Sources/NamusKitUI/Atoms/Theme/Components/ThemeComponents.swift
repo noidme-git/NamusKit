@@ -303,6 +303,8 @@ extension Theme {
         public var filledTrack = FilledTrackTokens()
         /// How a bundle picker sizes its strip of photos and spaces them.
         public var bundlePicker = BundlePickerTokens()
+        /// How an offer's card spaces its parts.
+        public var offerCard = OfferCardTokens()
 
         /// No overrides: every component keeps the theme's own look.
         public init() {}

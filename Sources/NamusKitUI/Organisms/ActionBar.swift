@@ -59,7 +59,9 @@ import SwiftUI
 ///   ``SwiftUI/View/disabledReason(_:)`` writes them.
 /// - Used by: ``FilterSheet``, ``PermissionPrompt`` and ``ReportForm`` (each with its one action), ``PreferenceForm``,
 ///   ``BidPanel``, with the auction's standing as its summary,
-///   ``RequestActionBar``, and an app's product, cart, checkout and profile screens.
+///   ``RequestActionBar``, the offer sheet's Send
+///   (``SwiftUI/View/offerEntry(isPresented:step:currencyCode:suggested:onSend:)``), and an app's product, cart,
+///   checkout and profile screens.
 public struct ActionBar<Summary: View, Primary: View>: View {
     private let isLoading: Bool
     private let leading: [BarAction]
