@@ -30,6 +30,8 @@ const (
 	BadSpan strict.Problem = "not a span above zero"
 	// BadPriority is a priority the provider doesn't take.
 	BadPriority strict.Problem = "not a priority: 10, 5 or 1"
+	// BadInterruption is an interruption level a template may not give.
+	BadInterruption strict.Problem = "not an interruption level: passive or time-sensitive, or none for active"
 	// BadScope is a bucket's scope that isn't one this package keeps buckets for.
 	BadScope strict.Problem = "not a scope: pass or device"
 	// BadCount is a bucket's burst or refill that isn't a whole number of 1 or more.

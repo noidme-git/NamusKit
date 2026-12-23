@@ -48,13 +48,43 @@ type Template struct {
 	Thread IDRule `json:"thread"`
 	// Collapse is where the push's collapse ID comes from, with which a newer push replaces an older one.
 	Collapse IDRule `json:"collapse"`
-	// Lifetime is how long the provider keeps trying to deliver the push.
+	// Lifetime is the longest the provider keeps trying to deliver the push.
 	Lifetime config.Duration `json:"lifetime"`
 	// Priority is the provider's priority: 10 to deliver at once, 5 to save power, 1 to deliver whenever.
 	Priority int `json:"priority"`
+	// Sound plays the device's default sound with the alert. A passive alert has none, and a wake takes none.
+	Sound bool `json:"sound"`
+	// Interruption is how the alert may interrupt: passive, time-sensitive, or the default, active, when empty. A
+	// wake takes none.
+	Interruption Interruption `json:"interruption"`
+	// ContentAvailable also wakes the app in the background as the alert comes. Only an alert takes it.
+	ContentAvailable bool `json:"contentAvailable"`
 	// MutableContent lets the app's notification extension open the alert before it's shown. Only an alert takes
 	// it.
 	MutableContent bool `json:"mutableContent"`
+}
+
+// Interruption is how an alert may interrupt the person: APNs's interruption level. The empty Interruption is the
+// default, active: a sound, if the alert has one, and the screen lit. A critical alert, which needs Apple's leave,
+// is not one a template may make.
+type Interruption string
+
+const (
+	// Passive adds the alert to the list without a sound or lighting the screen.
+	Passive Interruption = "passive"
+	// TimeSensitive delivers the alert at once, through a focus the person has set, when they allow it.
+	TimeSensitive Interruption = "time-sensitive"
+)
+
+// UnmarshalText reads an Interruption, and refuses any other text, the default's name included, with
+// BadInterruption: a template leaves the field out for the default.
+func (i *Interruption) UnmarshalText(text []byte) error {
+	switch level := Interruption(text); level {
+	case Passive, TimeSensitive:
+		*i = level
+		return nil
+	}
+	return BadInterruption
 }
 
 // PushType is the kind of push a template makes.
@@ -151,7 +181,8 @@ func (s TemplateSet) check(c *checker) {
 	s.Limits.checkClasses(c, "$.limits", s.Templates)
 }
 
-// check checks one template, at its JSON path.
+// check checks one template, at its JSON path. An alert gives a loc-key and a thread, and a passive one no sound; a
+// wake gives none of an alert's fields.
 func (t Template) check(c *checker, at string) {
 	c.name(at+".name", t.Name)
 	c.name(at+".class", t.Class)
@@ -165,20 +196,23 @@ func (t Template) check(c *checker, at string) {
 		}
 		if t.Thread == (IDRule{}) {
 			c.refuse(at+".thread", Missing)
+		} else {
+			t.Thread.check(c, at+".thread")
+		}
+		if t.Interruption == Passive && t.Sound {
+			c.refuse(at+".sound", NotTaken)
 		}
 	case PushVoIP:
-		if t.LocKey != "" {
-			c.refuse(at+".locKey", NotTaken)
+		for _, field := range []struct {
+			name  string
+			given bool
+		}{{".locKey", t.LocKey != ""}, {".thread", t.Thread != (IDRule{})}, {".sound", t.Sound},
+			{".interruption", t.Interruption != ""}, {".contentAvailable", t.ContentAvailable},
+			{".mutableContent", t.MutableContent}} {
+			if field.given {
+				c.refuse(at+field.name, NotTaken)
+			}
 		}
-		if t.Thread != (IDRule{}) {
-			c.refuse(at+".thread", NotTaken)
-		}
-		if t.MutableContent {
-			c.refuse(at+".mutableContent", NotTaken)
-		}
-	}
-	if t.Thread != (IDRule{}) && t.Push == PushAlert {
-		t.Thread.check(c, at+".thread")
 	}
 	if t.Collapse == (IDRule{}) {
 		c.refuse(at+".collapse", Missing)
