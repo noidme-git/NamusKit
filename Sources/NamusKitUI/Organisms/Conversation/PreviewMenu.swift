@@ -21,8 +21,9 @@ extension View {
     /// left. It lifts with the theme's spring, growing a little with a floating control's shadow, then the actions fade
     /// in under it as a menu draws its items, on the theme's menu surface, lined up with the nearer edge of its item;
     /// under Reduce Motion nothing lifts, and the menu fades in at once, as it does while VoiceOver or Switch Control
-    /// runs. The item is the whole view, or the part of it that's the item: a ``Bubble``'s bubble, not the row it
-    /// fills, so the menu of the person's own message lines up with its trailing edge.
+    /// runs. The item is the whole view, or the part of it that's the item: a ``Bubble``'s bubble with its reactions,
+    /// not the row it fills, so the menu of the person's own message lines up with its trailing edge, and the actions
+    /// go under the reactions.
     /// Choosing an action closes the menu, then runs it, so an action that presents something, such as a sheet to
     /// forward to, presents it once the menu has gone. A tap on the dimmed screen, Escape, or VoiceOver's escape closes
     /// it, and it goes at once.
@@ -75,11 +76,11 @@ extension View {
     ///
     /// The reactions are a ``ReactionPicker`` over the view, lined up with the same edge as the actions under it: a
     /// reaction chosen sets `reaction` and closes the menu, and "+" closes it, then calls `onMoreReactions`. A
-    /// ``Bubble`` is placed and lined up by its bubble, not the row it fills. The rest is as without reactions: the
-    /// screen dims by the theme's ``Theme/Opacities/backdropDimming``, the view lifts with the theme's spring, moved
-    /// just enough or shrunk to fit, then the reactions and the actions fade in; under Reduce Motion nothing lifts, and
-    /// they show at once, as they do while VoiceOver or Switch Control runs. A tap on the dimmed screen, Escape, or
-    /// VoiceOver's escape closes it.
+    /// ``Bubble`` is placed and lined up by its bubble with its reactions, not the row it fills. The rest is as without
+    /// reactions: the screen dims by the theme's ``Theme/Opacities/backdropDimming``, the view lifts with the theme's
+    /// spring, moved just enough or shrunk to fit, then the reactions and the actions fade in; under Reduce Motion
+    /// nothing lifts, and they show at once, as they do while VoiceOver or Switch Control runs. A tap on the dimmed
+    /// screen, Escape, or VoiceOver's escape closes it.
     ///
     /// - States: shown, the view lifted with the reactions over it and the menu under it; one reaction chosen or none.
     /// - Interactions: choose a reaction, "+", or an action; tap outside; Escape.
@@ -173,7 +174,7 @@ struct PreviewMenuItemKey: PreferenceKey {
 
 extension View {
     /// Marks this view as the part of a held view that's the item its preview menu places, lines up with and lifts,
-    /// such as a message's bubble in a row as wide as the conversation.
+    /// such as a message's bubble with its reactions in a row as wide as the conversation.
     func previewMenuItem() -> some View {
         anchorPreference(key: PreviewMenuItemKey.self, value: .bounds) { $0 }
     }

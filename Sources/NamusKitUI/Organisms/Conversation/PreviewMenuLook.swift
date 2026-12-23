@@ -3,7 +3,8 @@ import SwiftUI
 
 /// Where a preview menu places the held item's preview, its reactions and its actions, how the item lifts and the
 /// menu opens, how an action looks, what VoiceOver hears of it, and what a choice does. The item is the part of the
-/// held view it marks with `previewMenuItem()`, such as a message's bubble in its row, or the whole view.
+/// held view it marks with `previewMenuItem()`, such as a message's bubble with its reactions in its row, or the whole
+/// view.
 ///
 /// Pure value code but ``choose(_:in:events:)``, which writes the choice to the log first, and
 /// ``reactionSelection(_:chosen:)``, the reactions' binding, which closes the menu once a reaction is set.
@@ -27,8 +28,8 @@ enum PreviewMenuLook {
     }
 
     /// Where a held view is: its own frame, which the menu draws again, and the frame of the part of it that's the
-    /// item, which the menu places, lines up with and lifts, such as a message's bubble in a row as wide as the
-    /// conversation; the view's own frame where it marks no part. Both in the same space.
+    /// item, which the menu places, lines up with and lifts, such as a message's bubble with its reactions in a row as
+    /// wide as the conversation; the view's own frame where it marks no part. Both in the same space.
     struct Held: Equatable, Sendable {
         /// The held view's frame.
         let view: CGRect
