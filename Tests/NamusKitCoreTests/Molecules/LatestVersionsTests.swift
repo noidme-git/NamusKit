@@ -143,6 +143,27 @@ struct LatestVersionsTests {
         #expect(deletionFirst.versions == [note])
     }
 
+    @Test("A thing whose newest version is deleted has none current, whether the older one arrives before or after")
+    func deletedNewestVersionKeepsOlderOut() {
+        let older = Note("a", id: 1, at: 10)
+        let newer = Note("a", id: 2, at: 20)
+        let deletion = LatestVersions<Note>.Deletion(ids: [2], by: "author", at: Date(timeIntervalSince1970: 21))
+
+        var deletedThere = LatestVersions<Note>()
+        _ = deletedThere.apply(.version(older), at: Self.now)
+        _ = deletedThere.apply(.version(newer), at: Self.now)
+        #expect(deletedThere.apply(.deletion(deletion), at: Self.now) == [.removed(newer, .deleted)])
+        #expect(deletedThere.apply(.version(older), at: Self.now) == [])
+
+        var deletedFirst = LatestVersions<Note>()
+        _ = deletedFirst.apply(.deletion(deletion), at: Self.now)
+        _ = deletedFirst.apply(.version(older), at: Self.now)
+        #expect(deletedFirst.apply(.version(newer), at: Self.now) == [.removed(older, .deleted)])
+
+        #expect(deletedThere.versions == [])
+        #expect(deletedFirst.versions == [])
+    }
+
     // MARK: Time, expiry and bounds
 
     @Test("A version or deletion dated past now and the allowed skew is ignored, and one dated at the limit counts")
@@ -164,6 +185,17 @@ struct LatestVersionsTests {
         let note = Note("a", id: 1, at: 10, until: 1_000)
         #expect(latest.apply(.version(note), at: Self.now) == [])
         #expect(latest.apply(.version(note), at: Date(timeIntervalSince1970: 500)) == [])
+        #expect(latest.versions == [])
+    }
+
+    @Test("A newer version that has expired when it arrives takes the older one with it")
+    func expiredNewerVersionRemovesOlder() {
+        var latest = LatestVersions<Note>()
+        let older = Note("a", id: 1, at: 10)
+        _ = latest.apply(.version(older), at: Self.now)
+        let expired = Note("a", id: 2, at: 20, until: 900)
+        #expect(latest.apply(.version(expired), at: Self.now) == [.removed(older, .expired)])
+        #expect(latest.apply(.version(older), at: Self.now) == [])
         #expect(latest.versions == [])
     }
 
