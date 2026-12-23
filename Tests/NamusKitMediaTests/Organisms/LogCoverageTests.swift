@@ -377,6 +377,8 @@ enum LogCoverage {
         "DecodingLimits": "A value: a rule the processor and transcoder check, logging what it turns down.",
         "PhotoSettings": "A value.",
         "PreparedPhoto": "A value: the processor logs what it holds by size.",
+        "PhotoHost": "A seam: the hosts behind it, in the kits that hold them, log what they publish and take down.",
+        "HostedPhoto": "A value whose addresses and hashes stay out of logs: the host that made it logs its size.",
         "Placeholder": "A value: a tiny image and its encoding, made by the processor, which logs it.",
         "VideoCodec": "A value.",
         "VideoSettings": "A value: settings and the maths of a byte limit.",
