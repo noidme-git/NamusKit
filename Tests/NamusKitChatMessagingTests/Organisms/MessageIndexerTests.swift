@@ -124,6 +124,25 @@ struct MessageIndexerTests {
         #expect(try await found("gate") == ["z1"])
     }
 
+    @Test("A rebuild replaces the message documents the index held")
+    func aRebuildReplacesWhatTheIndexHeld() async throws {
+        let zebra = try await chats.conversation(with: Cast.zebra)
+        let stale = Message(
+            id: try #require(Message.ID(rawValue: "stale")),
+            conversationID: zebra.id,
+            author: Cast.zebra.fingerprint,
+            direction: .incoming,
+            sentDate: startDate,
+            body: Message.Body(text: "stale gate")
+        )
+        let staleRecord = MessageRecord(stale, offerKind: Message.Offer.defaultKind)
+        try await index.save(try #require(MessageDocument.document(for: staleRecord)))
+        try await chats.receive("fresh gate", in: zebra.id, from: Cast.zebra, id: "fresh", at: 1)
+
+        try await indexer.rebuild()
+        #expect(try await found("gate") == ["fresh"])
+    }
+
     @Test("A saved message is indexed, its edit indexed again, and a deleted one taken out")
     func savedMessagesAreIndexedAndEmptiedOnesTakenOut() async throws {
         let zebra = try await chats.conversation(with: Cast.zebra)
@@ -162,22 +181,82 @@ struct MessageIndexerTests {
         #expect(try await index.count() == 0)
     }
 
+    // MARK: Changes during a rebuild
+
+    /// An indexer over `history` whose rebuild is held with its first page read: what a change that comes now meets.
+    func rebuildHeldWithAPageRead(_ history: ScriptedMessageHistory) async -> (MessageIndexer, Task<Void, any Error>) {
+        let indexer = MessageIndexer(history: history, index: index, log: log)
+        history.pageGate.arm()
+        let rebuild = Task { try await indexer.rebuild() }
+        await history.pageGate.waitForArrival()
+        return (indexer, rebuild)
+    }
+
     @Test("A message removed while a rebuild saves a page read before it stays out")
     func aMessageRemovedWhileARebuildSavesAPageReadBeforeStaysOut() async throws {
         let zebra = try await chats.conversation(with: Cast.zebra)
         try await chats.receive("North gate", in: zebra.id, from: Cast.zebra, id: "kept", at: 1)
         let gone = try await chats.receive("South gate", in: zebra.id, from: Cast.zebra, id: "gone", at: 2)
         let history = ScriptedMessageHistory(store: chats.store)
-        let indexer = MessageIndexer(history: history, index: index, log: log)
-        history.pageGate.arm()
-        let rebuild = Task { try await indexer.rebuild() }
-        await history.pageGate.waitForArrival()
+        let (indexer, rebuild) = await rebuildHeldWithAPageRead(history)
 
         try await chats.store.removeMessage(gone.key)
         await indexer.apply(.messagesRemoved([gone.key], from: zebra.id))
         history.pageGate.open()
         try await rebuild.value
         #expect(try await found("gate") == ["kept"])
+    }
+
+    @Test("A message edited while a rebuild saves a page read before it keeps its new words")
+    func aMessageEditedWhileARebuildSavesAPageReadBeforeKeepsItsNewWords() async throws {
+        let zebra = try await chats.conversation(with: Cast.zebra)
+        let message = try await chats.receive("Meet at the gate", in: zebra.id, from: Cast.zebra, id: "m1", at: 1)
+        let history = ScriptedMessageHistory(store: chats.store)
+        let (indexer, rebuild) = await rebuildHeldWithAPageRead(history)
+
+        var edited = message
+        edited.body.text = "Meet at the station"
+        await indexer.apply(.messagesSaved([edited], in: zebra.id))
+        history.pageGate.open()
+        try await rebuild.value
+        #expect(try await found("gate").isEmpty)
+        #expect(try await found("station") == ["m1"])
+    }
+
+    @Test("Everything removed while a rebuild saves a page read before it leaves no message")
+    func everythingRemovedWhileARebuildSavesAPageReadBeforeLeavesNoMessage() async throws {
+        let zebra = try await chats.conversation(with: Cast.zebra)
+        try await chats.receive("North gate", in: zebra.id, from: Cast.zebra, id: "z1", at: 1)
+        let history = ScriptedMessageHistory(store: chats.store)
+        let (indexer, rebuild) = await rebuildHeldWithAPageRead(history)
+
+        try await chats.store.removeAll()
+        await indexer.apply(.allRemoved)
+        history.pageGate.open()
+        try await rebuild.value
+        #expect(try await index.count(matching: MessageDocument.filter()) == 0)
+    }
+
+    @Test("A change that came while a rebuild read a page reaches the index when the read fails")
+    func aChangeThatCameWhileARebuildReadAPageReachesTheIndexWhenTheReadFails() async throws {
+        let zebra = try await chats.conversation(with: Cast.zebra)
+        try await chats.receive("North gate", in: zebra.id, from: Cast.zebra, id: "z1", at: 1)
+        let history = ScriptedMessageHistory(store: chats.store)
+        let (indexer, rebuild) = await rebuildHeldWithAPageRead(history)
+
+        let arrived = Message(
+            id: try #require(Message.ID(rawValue: "z2")),
+            conversationID: zebra.id,
+            author: Cast.zebra.fingerprint,
+            direction: .incoming,
+            sentDate: at(2),
+            body: Message.Body(text: "South gate")
+        )
+        await indexer.apply(.messagesSaved([arrived], in: zebra.id))
+        history.failPages()
+        history.pageGate.open()
+        await #expect(throws: ScriptedFailure.self) { try await rebuild.value }
+        #expect(try await found("gate") == ["z2"])
     }
 
     @Test("Starting follows the store until stopped, and a second start or stop does nothing")
@@ -193,5 +272,25 @@ struct MessageIndexerTests {
         await indexer.stop()
         try await chats.receive("Unfollowed gate", in: zebra.id, from: Cast.zebra, id: "u1", at: 2)
         #expect(try await found("gate") == ["f1"])
+    }
+
+    @Test("Starts at once follow the store once, and index each change once")
+    func startsAtOnceFollowTheStoreOnceAndIndexEachChangeOnce() async throws {
+        let chats = try Chats(log: log)
+        let zebra = try await chats.conversation(with: Cast.zebra)
+        let indexer = MessageIndexer(store: chats.store, index: index, log: log)
+        async let first: Void = indexer.start()
+        async let second: Void = indexer.start()
+        _ = try await (first, second)
+
+        let streams = sink.entries.filter {
+            $0.category == "messaging.store" && $0.message.hasPrefix("Started a stream of every change")
+        }
+        #expect(streams.count == 1)
+        try await chats.receive("Once gate", in: zebra.id, from: Cast.zebra, id: "o1", at: 1)
+        #expect(await eventually { (try? await found("gate")) == ["o1"] })
+        await indexer.stop()
+        let indexed = sink.entries.filter { $0.message.hasPrefix("Indexed 1 messages of") }
+        #expect(indexed.count == 1)
     }
 }
