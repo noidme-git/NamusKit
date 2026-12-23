@@ -155,7 +155,7 @@ public actor DataWipe {
     /// Creates a wipe.
     ///
     /// - Parameters:
-    ///   - steps: What to stop and erase. They run phase by phase, in this order within a phase.
+    ///   - steps: What to withdraw, stop and erase. They run phase by phase, in this order within a phase.
     ///   - journal: Where the wipe notes the steps that haven't finished. It must outlive the app's process, so a
     ///     store on disk.
     ///   - journalKey: The key the note is saved under.
