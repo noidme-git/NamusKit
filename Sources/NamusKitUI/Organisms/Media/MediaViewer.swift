@@ -26,9 +26,10 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// - States: the bars shown or hidden; a photo fitting or zoomed, which stops the paging so a drag moves the photo; a
-///   turntable, which stops the paging too, so a drag turns it; a video in the app's player; an open, a protected or a
-///   view-once item; and none left, once the app takes the last away, where the top bar shows its X button alone.
+/// - States: the bars shown or hidden; a photo fitting or zoomed, which stops the paging so a drag moves the photo, and
+///   which fits again once the pages come to rest on another item, so it comes back whole; a turntable, which stops the
+///   paging too, so a drag turns it; a video in the app's player; an open, a protected or a view-once item; and none
+///   left, once the app takes the last away, where the top bar shows its X button alone.
 /// - Interactions: a swipe across the pages; a tap on the media hides the bars and shows them again; a pinch, a double
 ///   tap and a pan on a photo; a swipe down on a photo, the X button or VoiceOver's escape closes it; a tap on a
 ///   gallery's small picture, which plays the theme's selection haptic as it changes the item; the actions' buttons.
