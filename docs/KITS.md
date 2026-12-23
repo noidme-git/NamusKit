@@ -71,7 +71,7 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 36 | NamusKitRendererTesting | Scaffold | for tests and tools, never an app: an outline of what the renderer draws for a screen, as text, for goldens, and the work drawing it takes, which its tests hold to a measured baseline | 7 |
 | 37 | NamusKitCoreTesting | Scaffold | test doubles for Core's seams, built with Core alone: clocks, stores that fail on demand, sample data and a wait until a condition holds; NamusKitTesting gives them too | 2 |
 | 38 | NamusKitListings | Domain | listings for any marketplace: a listing's life and its moves, category schemas and their checks, offers, allowances and packages, saved listings, saved searches with alerts, moderation outcomes; a service seam neutral of any backend, and the centre that caches, queues writes and works offline; no UI | 8 |
-| 39 | NamusKitListingsUI | Screens | wiring: listings onto NamusKitUI's values (cards, facets, filters, facts, quotas, requests, chat subjects, form problems) and the posting form's model; no views of its own | 8 |
+| 39 | NamusKitListingsUI | Screens | wiring: listings onto NamusKitUI's values (cards, facets, filters, facts, quotas, requests, chat subjects, form problems), the posting form's model, the saved hearts' model, and the listings' default words, which an app replaces; no views of its own | 8 |
 
 ## Naming and API design
 
