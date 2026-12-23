@@ -56,7 +56,7 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 21 | NamusKitPurchases | Domain | StoreKit 2: products, purchases, subscriptions, entitlements | 4 |
 | 22 | NamusKitUI | Design | the design system: switchable themes from a brand, surfaces by role, tokens, atoms, molecules, organisms | 1 |
 | 23 | NamusKitChatUI | Screens | wiring: screen models that connect a conversation service in the app's own identifiers, and Media's descriptions of attachments, to NamusKitUI's conversation views (bubbles, composer, reactions, replies); NamusKitChatMessaging puts Messaging behind that service | 5 |
-| 24 | NamusKitChatsUI | Screens | wiring: screen models that connect Messaging, Contacts, Groups and Search to NamusKitUI's inbox views (rows, filters, search) | 5 |
+| 24 | NamusKitChatsUI | Screens | wiring: screen models that connect an inbox service, a directory of people, groups and subjects, and a message search, all in the app's own identifiers, to NamusKitUI's inbox views (rows, filters, folders, search); NamusKitSearch's index is one such search, and a wiring kit puts Messaging, Contacts and Groups behind the rest | 5 |
 | 25 | NamusKitCallsUI | Screens | wiring: screen models that connect Calls and Contacts to NamusKitUI's call views (call screen, call bar) | 5 |
 | 26 | NamusKitContactsUI | Screens | wiring: screen models that connect Contacts and Identity to NamusKitUI's people views (lists, profiles, invites) | 5 |
 | 27 | NamusKitMediaUI | Screens | wiring: screen models that connect Media to NamusKitUI's media views (viewer, picker); editing stays in apps | 5 |
