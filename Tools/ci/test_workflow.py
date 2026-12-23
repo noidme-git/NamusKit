@@ -106,6 +106,24 @@ def run_step(step: dict[str, list[str]], fakes: dict[str, str]) -> subprocess.Co
         )
 
 
+def go_list_model(go_sum_complete: bool) -> str:
+    """A fake go command for run_step: go list on a repository whose root has go.work using relay/, whose go.sum holds
+    every entry it needs or lacks one. It does what the go command did on such a scratch module: in workspace mode a
+    missing entry is written to go.work.sum and the command passes; in module mode, in relay/ with GOWORK=off, it fails
+    and names the entry; in module mode outside relay/ there is no go.mod; and -e puts an error in the output and
+    exits 0."""
+    missing = 'echo "missing go.sum entry for module providing package example.com/dep" >&2; exit 1'
+    return "\n".join([
+        "dir=.",
+        'if [ "$1" = -C ]; then dir=$2; shift 2; fi',
+        '[ "$1" = list ] || exit 64',
+        'case " $* " in *" -e "*) exit 0 ;; esac',
+        '[ "$GOWORK" = off ] || exit 0',
+        '[ "$dir" = relay ] || { echo "go: go.mod file not found" >&2; exit 1; }',
+        "exit 0" if go_sum_complete else missing,
+    ]) + "\n"
+
+
 class Workflow:
     """The workflow file, read into its top-level keys, its jobs and their steps."""
 
@@ -290,8 +308,13 @@ class ToolsJobTests(WorkflowTestCase):
 
 class RelayJobTests(WorkflowTestCase):
     """The relay module, the Go code in relay/, is checked on the free Linux runner with the Go its go.mod names. Its
-    commands run from the repository's root, where go.work uses the module, so ./relay/... names every package in it.
-    Each check fails on a workflow without the relay job (RelayJobCopyTests)."""
+    commands run from the repository's root, where go.work uses the module, so ./relay/... names every package in it;
+    one loads the module without go.work, as a build of the module alone does. Each check fails on a workflow without
+    the relay job (RelayJobCopyTests)."""
+
+    # Loads every package and test that vet and test build, in module mode, where -mod=readonly refuses a go.sum that
+    # lacks an entry.
+    LOAD_ALONE = "GOWORK=off go -C relay list -deps -test ./... > /dev/null"
 
     def relay(self) -> dict[str, list[str]]:
         """The relay job, failing the check when the workflow has none."""
@@ -334,8 +357,10 @@ class RelayJobTests(WorkflowTestCase):
         ]
         self.assertEqual(setting_up_go, ["relay"])
 
-    def test_it_reads_go_mod_and_go_sum_and_never_changes_them(self):
-        # With -mod=readonly, a command that would need go.mod or go.sum changed fails instead of changing them.
+    def test_every_go_command_runs_with_mod_readonly(self):
+        # With -mod=readonly a go command that would need go.mod or go.sum changed fails instead of changing them. From
+        # the root it doesn't fail on a go.sum that lacks an entry: go.work puts the go command in workspace mode, which
+        # writes the entry to go.work.sum and goes on. Loading the module without go.work does (the next two checks).
         job = self.relay()
         self.assertIn("env", job)
         self.assertEqual({key: value(entry) for key, entry in beneath(job["env"]).items()},
@@ -343,13 +368,26 @@ class RelayJobTests(WorkflowTestCase):
         setting = [line.strip() for line in self.workflow.lines("relay") if "GOFLAGS" in line or "-mod=" in line]
         self.assertEqual(setting, ["GOFLAGS: -mod=readonly"])
 
-    def test_it_downloads_the_modules_dependencies_and_verifies_them_against_go_sum_before_it_vets(self):
+    def test_it_downloads_and_verifies_the_dependencies_then_loads_the_module_without_go_work_before_it_vets(self):
         # go mod verify checks only the modules in the module cache, and the runner's starts empty.
         self.relay()
-        expected = ["go mod download", "go mod verify", "go vet ./relay/..."]
+        expected = ["go mod download", "go mod verify", self.LOAD_ALONE, "go vet ./relay/..."]
         self.assertEqual([command for command in self.workflow.commands("relay") if command in expected], expected)
         for step in self.workflow.steps("relay"):
             self.assertNotIn("continue-on-error", step)
+
+    def test_a_go_sum_that_lacks_an_entry_fails_it_though_go_work_would_let_it_pass(self):
+        # The step that loads the module runs on a model of the go command (go_list_model): only module mode, in relay/
+        # without go.work and without -e, fails on the missing entry, and the step has to fail with it.
+        self.relay()
+        steps = [step for step in self.workflow.steps("relay")
+                 if any(re.search(r"\bgo\b.*\blist\b", command) for command in script(step))]
+        self.assertEqual(len(steps), 1)
+        for complete in [True, False]:
+            with self.subTest(go_sum_complete=complete):
+                ran = run_step(steps[0], {"go": go_list_model(complete)})
+                self.assertEqual(ran.returncode == 0, complete, ran.stdout + ran.stderr)
+                self.assertEqual("missing go.sum entry" in ran.stderr, not complete, ran.stderr)
 
     def test_a_go_file_gofmt_would_change_or_cant_read_fails_it_and_a_changed_one_is_named(self):
         self.relay()
@@ -409,6 +447,20 @@ class RelayJobCopyTests(unittest.TestCase):
         for name in checks:
             with self.subTest(name), self.assertRaises(AssertionError):
                 self.check(name, copy)
+
+    def test_loading_the_module_through_go_work_with_e_or_past_a_failure_fails_it(self):
+        load = RelayJobTests.LOAD_ALONE
+        self.assertIn(load, self.text)
+        broken = {
+            "from the root, through go.work": "go list -deps -test ./relay/... > /dev/null",
+            "in relay/, through go.work": "go -C relay list -deps -test ./... > /dev/null",
+            "with -e": "GOWORK=off go -C relay list -e -deps -test ./... > /dev/null",
+            "past a failure": f"{load} || true",
+        }
+        for change, command in broken.items():
+            with self.subTest(change), self.assertRaises(AssertionError):
+                self.check("test_a_go_sum_that_lacks_an_entry_fails_it_though_go_work_would_let_it_pass",
+                           self.text.replace(load, command))
 
     def test_the_harness_tag_docker_or_a_secret_in_the_relay_job_fails_it(self):
         copies = {
