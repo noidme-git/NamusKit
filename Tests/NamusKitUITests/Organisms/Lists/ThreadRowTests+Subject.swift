@@ -150,6 +150,29 @@ extension ThreadRowTests {
         #expect(long < short, "the price keeps its whole width")
     }
 
+    /// A price that can't fit on the line wraps, beside the title or under it at the largest sizes, rather than drawing
+    /// past the row. The row is drawn a narrow phone wide, and no wider than the price takes on one line: on iOS a
+    /// range per month at the largest size is already wider than a phone, and on the Mac, where text doesn't grow, the
+    /// row is narrowed to it.
+    @Test(
+        "A range per month too wide for the row wraps inside it, at the default and the largest text size",
+        arguments: ScriptRenderingTests.textSizes
+    )
+    func longPriceWraps(textSize: DynamicTypeSize) throws {
+        let range = try #require(Pricing(
+            price: Price(amount: 1_50_000, currencyCode: "INR"),
+            highestPrice: Price(amount: 2_50_000, currencyCode: "INR"),
+            period: .month
+        ))
+        let oneLine = try ScriptDrawing.draw(PriceText(range), textSize: textSize)
+        let width = min(ComponentScripts.narrowWidth, CGFloat(oneLine.frame.width / ScriptDrawing.scale))
+        try ComponentScripts.expectInside(
+            ThreadRow(Self.about(.init(Text(verbatim: "Road bike"), price: range))) {},
+            textSize: textSize,
+            width: width
+        )
+    }
+
     @Test(
         "A row about a subject draws inside its frame in every theme and direction",
         arguments: Theme.Family.allCases, ComponentDirection.directions

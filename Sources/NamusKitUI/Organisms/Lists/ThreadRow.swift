@@ -246,8 +246,9 @@ public struct ThreadRow<Peek: View>: View {
         }
     }
 
-    /// What the conversation is about: its title, cut short before its price, which stays whole; the price under it at
-    /// accessibility text sizes, where the title wraps.
+    /// What the conversation is about: its title, cut short before its price, which is offered the line first and
+    /// stays whole, wrapping only where it's wider than the line; the price under it at accessibility text sizes, where
+    /// both wrap.
     private func subjectLine(_ subject: ThreadSummary.Subject, spacing: CGFloat) -> some View {
         line(spacing: spacing) {
             subject.title
@@ -255,7 +256,7 @@ public struct ThreadRow<Peek: View>: View {
                 .lineLimit(theme.labelLineLimit)
             if let price = subject.price {
                 PriceText(price)
-                    .fixedSize()
+                    .fixedSize(horizontal: false, vertical: true)
                     .layoutPriority(1)
             }
         }
