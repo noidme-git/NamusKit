@@ -151,6 +151,8 @@ func (c *Conn) control(op opcode, payload []byte) error {
 		if err := c.send(opPong, payload); err != nil && !errors.Is(err, ErrClosing) {
 			return err
 		}
+	case opPong:
+		c.pong(payload)
 	case opClose:
 		peer, refused := readClose(payload)
 		if refused != 0 {

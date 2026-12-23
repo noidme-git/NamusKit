@@ -24,6 +24,13 @@ const (
 	// ErrLost is a network connection that failed, or that the peer closed without a close frame. The error that
 	// wraps it carries the network's own error.
 	ErrLost Error = "ws: the connection was lost"
+	// ErrNoPong is a ping whose pong didn't come by the deadline.
+	ErrNoPong Error = "ws: no pong by the deadline"
+	// ErrNoCloseAnswer is a close the peer didn't answer with its own by the deadline.
+	ErrNoCloseAnswer Error = "ws: the close wasn't answered by the deadline"
+	// ErrBadClose is a close Close can't send: a code no close frame may carry, or a reason over 123 bytes or not
+	// UTF-8.
+	ErrBadClose Error = "ws: a close no frame may carry"
 )
 
 // Code is a close frame's status code, as RFC 6455 section 7.4 gives them.
