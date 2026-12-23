@@ -71,7 +71,8 @@ extension LogCoverageTests {
 
     /// Draws a ``FormField`` the app gives errors, then takes off, and whose words go over its limit and back, then
     /// shows and hides a secure one through the seam its button calls, then draws one that shows up over its limit,
-    /// then chooses an option through the seam a menu field's picker calls, and returns what it writes.
+    /// then chooses an option through the seam a menu field's picker calls, then types the app's text and digits into a
+    /// value field through the seam its input calls, which drops the text, and returns what it writes.
     static func driveFormField(_ log: Log) -> [Written] {
         func field(error: ValidationMessage?, text: String) -> some View {
             FormField(
@@ -99,7 +100,13 @@ extension LogCoverageTests {
         FormFieldLook.choose(
             appText,
             selection: HeldValue<String?>(nil).binding,
-            options: [FormField.Option(id: appText, title: Text(verbatim: appText))],
+            options: [FilterFacet.Option(id: appText, title: Text(verbatim: appText))],
+            events: FormFieldEvents(log: log)
+        )
+        _ = FormFieldLook.typed(
+            appText + "12",
+            entry: NumberEntry(format: .number, fractionDigits: nil),
+            locale: Locale(identifier: "en_US"),
             events: FormFieldEvents(log: log)
         )
         return [
@@ -111,7 +118,8 @@ extension LogCoverageTests {
             Written(.info, "revealToggled isOn=true"),
             Written(.info, "revealToggled isOn=false"),
             Written(.warning, "overLimit"),
-            Written(.info, "chosen index=0")
+            Written(.info, "chosen index=0"),
+            Written(.debug, "trimmed")
         ]
     }
 
