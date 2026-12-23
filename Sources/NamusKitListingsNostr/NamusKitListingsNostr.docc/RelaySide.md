@@ -51,10 +51,10 @@ owner. A read the relay closes with `auth-required:` is `ListingsError.unauthori
 A Blossom server keeps each photo under the SHA-256 of its bytes. It answers a preflight (`HEAD /upload`, BUD-06),
 takes an upload (`PUT /upload`, BUD-02), serves `GET /<sha256>`, and deletes on `DELETE /<sha256>`. Each upload and
 deletion carries a kind-24242 authorization naming its verb, the hash, the host and an expiry close ahead, signed by
-the uploader, and the host refuses one it has seen before. It answers 401 without a valid authorization, 404 for a blob it
-doesn't have, 413 for one too large and 429 when a writer goes too fast. The adapter deletes a deleted listing's photos
-itself; the host clears on its own the photos no listing has named for a while, such as a sold listing's once its
-sold copy expires, or a photo whose deletion it refused.
+the uploader, and the host refuses one it has seen before. It answers 401 without a valid authorization, 404 for a
+blob it doesn't have, 413 for one too large and 429 when a writer goes too fast. The adapter deletes a deleted
+listing's photos itself; the host clears on its own the photos no listing has named for a while, such as a sold
+listing's once its sold copy expires, or a photo whose deletion it refused.
 
 ### Search
 
