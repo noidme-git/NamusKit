@@ -100,15 +100,79 @@ extension MessageStore {
         return changed
     }
 
-    /// The conversation the store holds with `conversation`'s ID, or `conversation` itself, added now.
+    /// The conversation the store holds with `conversation`'s ID, or `conversation` itself, added now: as a request
+    /// when it starts as one (see ``isRequest(_:heldAsRequest:)``), whatever `conversation` says.
     ///
+    /// It reads and adds in one step that nothing else the store does comes between, so an accept that comes meanwhile
+    /// is never missed.
+    ///
+    /// - Parameter isHeldAsRequest: Whether the sender policy holds the person as a request; false, the default, for
+    ///   one this device starts.
     /// - Returns: The conversation, and whether it was added now.
-    func loadOrAdd(_ conversation: Conversation) throws -> (conversation: Conversation, isNew: Bool) {
+    func loadOrAdd(
+        _ conversation: Conversation,
+        heldAsRequest isHeldAsRequest: Bool = false
+    ) throws -> (conversation: Conversation, isNew: Bool) {
         if let existing = try loadConversation(conversation.id) {
             return (existing, false)
         }
+        var conversation = conversation
+        conversation.isRequest = try startsAsRequest(conversation.id, heldAsRequest: isHeldAsRequest)
         try save(conversation)
         return (conversation, true)
+    }
+
+    /// Whether the conversation with `id` is a request: as the store holds it; or, for one it doesn't hold, whether it
+    /// would start as one, since a request is about a person: when the sender policy holds its person as a request,
+    /// `isHeldAsRequest`, and no conversation with them is accepted. A group's never is.
+    func isRequest(_ id: Conversation.ID, heldAsRequest isHeldAsRequest: Bool) throws -> Bool {
+        if let stored = try database.integer(
+            "SELECT is_request FROM conversations WHERE id = ?", [.text(id.description)]
+        ) {
+            return stored != 0
+        }
+        return try startsAsRequest(id, heldAsRequest: isHeldAsRequest)
+    }
+
+    /// Accepts every conversation with `person` that's a request, in one step that nothing else the store does comes
+    /// between, so a conversation with them that starts meanwhile is accepted here, or starts accepted.
+    ///
+    /// - Returns: The IDs of the incoming messages in each conversation it accepted, in the order
+    ///   ``loadConversations(with:)`` gives them; empty when none was a request.
+    func acceptRequests(with person: Fingerprint) throws -> [IncomingIDs] {
+        let scope = MessageScope.person(person)
+        let condition = scope.condition(on: "id")
+        let accepted = try database.transaction {
+            let requests = try database.query(
+                """
+                SELECT \(Rows.conversationColumns) FROM conversations WHERE \(condition.sql) AND is_request = 1
+                ORDER BY id <> ?, id
+                """,
+                condition.values + [.text(scope.firstConversationID.description)],
+                Rows.conversation
+            )
+            try database.run(
+                "UPDATE conversations SET is_request = 0 WHERE \(condition.sql) AND is_request = 1", condition.values
+            )
+            return try requests.map { request in
+                var conversation = request
+                conversation.isRequest = false
+                return (conversation: conversation, incoming: try loadIncomingMessageIDs(in: request.id))
+            }
+        }
+        publish(accepted.map { .conversationSaved($0.conversation) })
+        return accepted.map { $0.incoming }
+    }
+
+    /// Whether a conversation with `id` that the store doesn't hold starts as a request: one with a person does when
+    /// the sender policy holds them as one, `isHeldAsRequest`, and no conversation with them is accepted.
+    private func startsAsRequest(_ id: Conversation.ID, heldAsRequest isHeldAsRequest: Bool) throws -> Bool {
+        guard isHeldAsRequest, let person = id.person else { return false }
+        let condition = MessageScope.person(person).condition(on: "id")
+        let accepted = try database.integer(
+            "SELECT 1 FROM conversations WHERE \(condition.sql) AND is_request = 0 LIMIT 1", condition.values
+        )
+        return accepted == nil
     }
 
     /// The outgoing messages that haven't reached every participant, in history order: in one conversation or all,

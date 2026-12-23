@@ -120,8 +120,9 @@ public struct Conversation: Sendable, Hashable, Identifiable {
     /// Whether the conversation is a request: someone the app doesn't know yet started it, and the person hasn't
     /// accepted it.
     ///
-    /// A ``Messenger`` starts one when its sender policy says ``SenderDecision/holdAsRequest``, and sends no receipt
-    /// for what arrives in it until ``Messenger/acceptRequest(_:)``. Only a conversation with one person is a request.
+    /// A ``Messenger`` starts one when its sender policy says ``SenderDecision/holdAsRequest`` and no conversation
+    /// with that person is accepted, since a request is about a person, and sends no receipt for what arrives in it
+    /// until ``Messenger/acceptRequest(_:)``. Only a conversation with one person is a request.
     public var isRequest: Bool
 
     /// Whether the conversation is with one person or a group.

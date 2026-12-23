@@ -15,7 +15,8 @@ public enum SenderDecision: Sendable, Hashable {
 
     /// Take in what they send to this device alone, in a conversation marked as a request, and send them no receipt
     /// until the person accepts it with ``Messenger/acceptRequest(_:)``, so a stranger doesn't learn this identity is
-    /// in use. In a group, whose membership the app accepted already, this counts as ``accept``.
+    /// in use. Once a conversation with them is accepted, or one this device started, this counts as ``accept``, as it
+    /// does in a group, whose membership the app accepted already.
     case holdAsRequest
 
     /// Drop everything they send, receipts included: no conversation is started, and nothing answers them.

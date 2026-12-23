@@ -28,26 +28,17 @@ extension Messenger {
     }
 
     /// Accepts the requests of the person a conversation is with: every conversation with them that's a request,
-    /// whatever it's about, since a request is about a person. None is a request any more, and the messages that
-    /// arrived in them are answered with delivery receipts now, and those read already with read receipts, as the
-    /// ``ReceiptPolicy`` allows. Does nothing when none is a request, as for a group's conversation, which never is.
+    /// whatever it's about, since a request is about a person. None is a request any more, nor is one they start
+    /// later, and the messages that arrived in them are answered with delivery receipts now, and those read already
+    /// with read receipts, as the ``ReceiptPolicy`` allows. Does nothing when none is a request, as for a group's
+    /// conversation, which never is.
     ///
     /// - Throws: ``MessagingError/conversationNotFound`` when the store holds no such conversation.
     public func acceptRequest(_ id: Conversation.ID) async throws {
         let accepted = try await log.recordingFailure(to: "accept the request in", id) {
             () async throws -> (person: PublicIdentity, incoming: [MessageStore.IncomingIDs])? in
             guard let person = try await requireConversation(id).person else { return nil }
-            var incoming: [MessageStore.IncomingIDs] = []
-            for request in try await store.loadConversations(with: person.fingerprint) where request.isRequest {
-                // Checked again as it's written: another accept may have come while this waited.
-                let wasRequest = try await store.updateConversation(request.id) { conversation in
-                    defer { conversation.isRequest = false }
-                    return conversation.isRequest
-                }
-                if wasRequest {
-                    incoming.append(try await store.loadIncomingMessageIDs(in: request.id))
-                }
-            }
+            let incoming = try await store.acceptRequests(with: person.fingerprint)
             return incoming.isEmpty ? nil : (person, incoming)
         }
         guard let (person, incoming) = accepted else {
@@ -196,7 +187,8 @@ extension Messenger {
     }
 
     /// Adds the conversation with `conversationID` to the store when it isn't there yet: the one with `sender`, or
-    /// the thread with them about a subject, as a request when `decision` holds them as one, or the group's.
+    /// the thread with them about a subject, as a request when `decision` holds them as one and no conversation with
+    /// them is accepted; or the group's.
     func addConversation(
         _ conversationID: Conversation.ID,
         with sender: PublicIdentity,
@@ -204,10 +196,10 @@ extension Messenger {
     ) async throws {
         switch conversationID {
         case .direct, .about:
-            let conversation = Conversation(
-                with: sender, about: conversationID.subject, isRequest: decision == .holdAsRequest
+            let (conversation, isNew) = try await store.loadOrAdd(
+                Conversation(with: sender, about: conversationID.subject),
+                heldAsRequest: decision == .holdAsRequest
             )
-            let (_, isNew) = try await store.loadOrAdd(conversation)
             if isNew {
                 log.info("""
                     \(redacted: sender.fingerprint) started a conversation, as a request \(conversation.isRequest), \

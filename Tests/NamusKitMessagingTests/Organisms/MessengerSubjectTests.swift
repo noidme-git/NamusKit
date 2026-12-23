@@ -215,20 +215,45 @@ struct MessengerSubjectTests {
         #expect(try await nextEvent(&sent).content == .receipt(.delivered, ids: [hello.id, question.id]))
     }
 
-    @Test func answersFollowTheFiledConversationsRequestFlag() async throws {
+    @Test func anAcceptedPersonsNewThreadIsNoRequest() async throws {
         let bob = try await makeBob { _ in .holdAsRequest }
         var sent = bob.sent.makeAsyncIterator()
-        // Bob started the conversation with Alice himself, so it's no request; her thread about the order is one.
+        try await bob.messenger.receive(sealed(question(date: at(10)), to: bob))
+        try await bob.messenger.acceptRequest(thread)
+        _ = try await sent.expectNext()
+        let other = Conversation.Subject("order:8")
+        let otherQuestion = Event.about(other, .message(Message.Body(text: "And this?"), inReplyTo: nil), date: at(20))
+
+        try await bob.messenger.receive(sealed(otherQuestion, to: bob))
+
+        #expect(try await bob.store.loadConversation(.about(other, with: alice.fingerprint))?.isRequest == false)
+        #expect(try await nextEvent(&sent).content == .receipt(.delivered, ids: [otherQuestion.id]))
+    }
+
+    @Test func someoneThisDeviceStartedAConversationWithIsAccepted() async throws {
+        let bob = try await makeBob { _ in .holdAsRequest }
+        var sent = bob.sent.makeAsyncIterator()
+        // Bob started the conversation with Alice himself, so her thread about the order is no request.
         _ = try await bob.messenger.conversation(with: alice.publicIdentity)
         let question = question(date: at(10))
-        let hello = Event.message("Hello", date: at(20))
 
         try await bob.messenger.receive(sealed(question, to: bob))
-        try await bob.messenger.receive(sealed(hello, to: bob))
 
-        #expect(try await bob.store.loadConversation(thread)?.isRequest == true)
-        // The question came first, and isn't answered.
-        #expect(try await nextEvent(&sent).content == .receipt(.delivered, ids: [hello.id]))
+        #expect(try await bob.store.loadConversation(thread)?.isRequest == false)
+        #expect(try await nextEvent(&sent).content == .receipt(.delivered, ids: [question.id]))
+    }
+
+    @Test func whatAnAcceptedPersonSendsIsAnsweredWhereverItsFiled() async throws {
+        let bob = try await makeBob { _ in .holdAsRequest }
+        var sent = bob.sent.makeAsyncIterator()
+        try await bob.messenger.receive(sealed(question(date: at(10)), to: bob))
+        try await bob.messenger.acceptRequest(thread)
+        _ = try await sent.expectNext()
+        // Of a kind this version doesn't know, about a subject with no thread here: nothing is filed, but it's hers.
+        let future = Event.about(Conversation.Subject("order:9"), .unknown(kind: 99), date: at(20))
+
+        #expect(try await bob.messenger.receive(sealed(future, to: bob)) == .unknown)
+        #expect(try await nextEvent(&sent).content == .receipt(.delivered, ids: [future.id]))
     }
 }
 

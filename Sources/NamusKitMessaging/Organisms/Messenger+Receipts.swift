@@ -36,7 +36,8 @@ extension Messenger {
     }
 
     /// Answers an event with a delivery receipt, unless it's a receipt itself, or the conversation it's filed in,
-    /// `conversationID`, is a request: as its sender policy holds the sender, when the store doesn't hold it.
+    /// `conversationID`, is a request: as the store holds it, or, when the store doesn't, as it would start (see
+    /// ``MessageStore/isRequest(_:heldAsRequest:)``).
     ///
     /// - Returns: Whether it answered.
     @discardableResult
@@ -47,13 +48,11 @@ extension Messenger {
         in conversationID: Conversation.ID
     ) async -> Bool {
         guard event.isAcknowledged else { return false }
-        if conversationID.kind == .direct {
-            let conversation = try? await store.loadConversation(conversationID)
-            let isRequest = conversation.map(\.isRequest) ?? (decision != .accept)
-            guard !isRequest else {
-                log.debug("Not answering \(redacted: event.id): the conversation is a request")
-                return false
-            }
+        let isHeldAsRequest = decision == .holdAsRequest
+        let isRequest = (try? await store.isRequest(conversationID, heldAsRequest: isHeldAsRequest)) ?? isHeldAsRequest
+        guard !isRequest else {
+            log.debug("Not answering \(redacted: event.id): the conversation is a request")
+            return false
         }
         await sendReceipt(.delivered, for: [event.id], to: sender)
         return true

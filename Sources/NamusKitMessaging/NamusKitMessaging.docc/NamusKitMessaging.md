@@ -179,7 +179,8 @@ Messages, edits, deletions and reactions in a thread name its subject; receipts 
 messages are. A messenger that files per person, the default, files everything a person sends in the one
 conversation with them, whatever it names. What an earlier version of this kit sends names no subject: a change goes
 where the message it changes is, and a reply where the message it answers is, among the sender's conversations
-alone. A request is about a person: ``Messenger/acceptRequest(_:)`` accepts every request conversation with them.
+alone. A request is about a person: ``Messenger/acceptRequest(_:)`` accepts every request conversation with them,
+and once a conversation with them is accepted, or this device started one, a thread they start later is no request.
 
 ## Parts
 

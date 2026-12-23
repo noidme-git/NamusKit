@@ -8,14 +8,14 @@ extension Messenger {
     ///
     /// The sealing proves who sent it, and the sender policy decides what happens next: nothing from a refused sender
     /// is kept or answered. A message lands in the conversation with its sender, started if it's their first, as a
-    /// request when the policy holds them as one; in the thread with them about the subject it names, when the
-    /// messenger files by subject (see ``ConversationFiling``); or in the group it names, which the ``GroupMembership``
-    /// must admit them to. Nothing for a group is kept or answered when this device isn't a member, or when the
-    /// messenger takes part in no group. Its sent date is the sender's, unless their clock ran ahead of this device's,
-    /// when it's the time it arrived; the store files it after the messages before it all the same (see
-    /// ``Message/historyDate``). Everything but a receipt is answered with a delivery receipt once it's taken in,
-    /// copies that arrive twice included, since the sender may still be waiting for one; nothing in a request is
-    /// answered until it's accepted.
+    /// request when the policy holds them as one and no conversation with them is accepted; in the thread with them
+    /// about the subject it names, when the messenger files by subject (see ``ConversationFiling``); or in the group it
+    /// names, which the ``GroupMembership`` must admit them to. Nothing for a group is kept or answered when this
+    /// device isn't a member, or when the messenger takes part in no group. Its sent date is the sender's, unless
+    /// their clock ran ahead of this device's, when it's the time it arrived; the store files it after the messages
+    /// before it all the same (see ``Message/historyDate``). Everything but a receipt is answered with a delivery
+    /// receipt once it's taken in, copies that arrive twice included, since the sender may still be waiting for one;
+    /// nothing in a request is answered until it's accepted.
     ///
     /// Only a message's author can edit or delete it, no one edits a step of an offer (see ``Message/Offer``), and of
     /// two changes to one message, the later one counts. A
