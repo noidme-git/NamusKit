@@ -468,12 +468,12 @@ class RelayJobCopyTests(unittest.TestCase):
             "the harness tag among others": "- run: go test -tags=integration,harness ./relay/...",
             "the harness tag in GOFLAGS": "- env:\n    GOFLAGS: -tags=harness\n  run: go test ./relay/...",
             "a docker command": "- run: docker compose up --detach",
-            "a docker action": "- uses: docker://example/strfry",
+            "a docker action": "- uses: docker://example/relay",
             "a secret": "- env:\n    TOKEN: ${{ secrets.TOKEN }}\n  run: go test ./relay/...",
             "the workflow's token": "- env:\n    TOKEN: ${{ github.token }}\n  run: go test ./relay/...",
         }
         broken = {change: with_step(self.text, "relay", step) for change, step in copies.items()}
-        for change, key in [("a service container", "services:\n  strfry:\n    image: example/strfry"),
+        for change, key in [("a service container", "services:\n  relay:\n    image: example/relay"),
                             ("a container for the job", "container: example/go")]:
             broken[change] = with_job_key(self.text, "relay", key)
         for change, copy in broken.items():
