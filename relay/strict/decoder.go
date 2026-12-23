@@ -9,11 +9,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 )
-
-// The longest key, in characters, a path gives whole; a longer one is shortened, so a refusal stays short.
-const longestKeyInPath = 64
 
 // maximumDepth is how many arrays and objects strict reads one inside another, as NamusKitWire's JSON reader does. A
 // value inside that many is read, and an array or an object there is refused with TooDeep. The walk goes one level of
@@ -21,11 +17,11 @@ const longestKeyInPath = 64
 // is all that bounds them.
 const maximumDepth = 128
 
-// decoder walks one document's tokens against the Go type it's decoded into, and collects every refusal.
+// decoder walks one document's tokens against the Go type it's decoded into, and collects its refusals.
 type decoder struct {
 	tokens     *json.Decoder
 	path       []step
-	refusals   Errors
+	refusals   *Collector                               // the document's, shared with each walk inside it
 	keys       map[reflect.Type]map[string]reflect.Type // each struct type's keys, found once per document
 	options    []Option                                 // the caller's rules
 	sawVersion bool                                     // the top-level object gave "v"
@@ -39,17 +35,20 @@ type step struct {
 	isWithheld bool
 }
 
-// newDecoder walks data from a place in a document, sharing the document's keys and the caller's rules.
-func newDecoder(data []byte, path []step, keys map[reflect.Type]map[string]reflect.Type,
-	options []Option) *decoder {
+// newDecoder walks data from a place in a document, sharing the document's keys, the caller's rules and the
+// document's refusals.
+func newDecoder(data []byte, path []step, keys map[reflect.Type]map[string]reflect.Type, options []Option,
+	refusals *Collector) *decoder {
 	tokens := json.NewDecoder(bytes.NewReader(data))
 	tokens.UseNumber()
-	return &decoder{tokens: tokens, path: path, keys: keys, options: options}
+	return &decoder{tokens: tokens, path: path, keys: keys, options: options, refusals: refusals}
 }
 
-// refuse records a problem at the current place.
+// refuse records a problem at the current place, unless the document's refusals are full.
 func (d *decoder) refuse(problem Problem) {
-	d.refusals = append(d.refusals, Error{Path: render(d.path), Problem: problem})
+	if !d.refusals.IsFull() {
+		d.refusals.Refuse(render(d.path), problem)
+	}
 }
 
 // matching lists the problems of the caller's rules that refuse text.
@@ -80,8 +79,8 @@ func (d *decoder) token() (json.Token, bool) {
 	return token, true
 }
 
-// value reads one value for a field of type t, or for any value when t is nil. It returns false when the document
-// stops being JSON, and nothing more can be read.
+// value reads one value for a field of type t, or for any value when t is nil. It returns false when reading stops:
+// the document stops being JSON, nests too deep, or has given as many refusals as an Errors holds.
 func (d *decoder) value(t reflect.Type) bool {
 	if t != nil && t.Kind() == reflect.Interface {
 		t = nil
@@ -122,7 +121,7 @@ func (d *decoder) value(t reflect.Type) bool {
 		d.refuseEach(d.matching(string(token)))
 		d.number(token, base)
 	}
-	return true
+	return !d.refusals.IsFull()
 }
 
 // object reads an object's keys and values, after its opening brace, for a struct, a map or any value.
@@ -137,6 +136,9 @@ func (d *decoder) object(base reflect.Type) bool {
 		element = base.Elem()
 	default:
 		d.refuse(WrongType)
+	}
+	if d.refusals.IsFull() {
+		return false
 	}
 	isTop := len(d.path) == 0
 	seen := map[string]bool{}
@@ -163,7 +165,7 @@ func (d *decoder) object(base reflect.Type) bool {
 		if isTop && key == "v" {
 			d.sawVersion = true
 		}
-		if !d.value(field) {
+		if d.refusals.IsFull() || !d.value(field) {
 			return false
 		}
 		d.path = d.path[:len(d.path)-1]
@@ -193,6 +195,9 @@ func (d *decoder) array(base reflect.Type) bool {
 	default:
 		d.refuse(WrongType)
 	}
+	if d.refusals.IsFull() {
+		return false
+	}
 	count := 0
 	for ; d.tokens.More(); count++ {
 		d.path = append(d.path, step{index: count})
@@ -203,6 +208,9 @@ func (d *decoder) array(base reflect.Type) bool {
 	}
 	if isList && base.Kind() == reflect.Array && count != base.Len() {
 		d.refuse(WrongType)
+	}
+	if d.refusals.IsFull() {
+		return false
 	}
 	_, ok := d.token()
 	return ok
@@ -251,19 +259,19 @@ func (d *decoder) selfDecoding(t, base reflect.Type) bool {
 		d.refuse(Syntax)
 		return false
 	}
-	inner := newDecoder(raw, d.path, d.keys, d.options)
+	before := len(d.refusals.refusals)
+	inner := newDecoder(raw, d.path, d.keys, d.options, d.refusals)
 	inner.value(nil)
-	d.refusals = append(d.refusals, inner.refusals...)
 	d.sawVersion = d.sawVersion || inner.sawVersion
-	if len(inner.refusals) > 0 || (t.Kind() == reflect.Pointer && string(raw) == "null") {
-		return true
+	if len(d.refusals.refusals) > before || (t.Kind() == reflect.Pointer && string(raw) == "null") {
+		return !d.refusals.IsFull()
 	}
 	target := reflect.New(base).Interface()
 	if self, isJSON := target.(json.Unmarshaler); isJSON {
 		if err := self.UnmarshalJSON(raw); err != nil {
 			d.refuseFrom(err)
 		}
-		return true
+		return !d.refusals.IsFull()
 	}
 	var text string
 	if json.Unmarshal(raw, &text) != nil {
@@ -271,17 +279,20 @@ func (d *decoder) selfDecoding(t, base reflect.Type) bool {
 	} else if err := target.(encoding.TextUnmarshaler).UnmarshalText([]byte(text)); err != nil {
 		d.refuseFrom(err)
 	}
-	return true
+	return !d.refusals.IsFull()
 }
 
 // refuseFrom records what a type that decodes itself refused: each refusal of an Errors, as a type that reads its
-// value with strict returns, at its own path under the value's; or else the Problem the error names, or ValueRefused
-// when it names none.
+// value with strict returns, at its own path under the value's, as many as the document's refusals take; or else the
+// Problem the error names, or ValueRefused when it names none.
 func (d *decoder) refuseFrom(err error) {
 	if refusals, isErrors := errors.AsType[Errors](err); isErrors && len(refusals) > 0 {
 		at := render(d.path)
 		for _, refusal := range refusals {
-			d.refusals = append(d.refusals, Error{Path: at + strings.TrimPrefix(refusal.Path, "$"), Problem: refusal.Problem})
+			if d.refusals.IsFull() {
+				return
+			}
+			d.refusals.Refuse(at+strings.TrimPrefix(refusal.Path, "$"), refusal.Problem)
 		}
 		return
 	}
@@ -321,46 +332,4 @@ func canBeNull(t reflect.Type) bool {
 		return true
 	}
 	return false
-}
-
-// render writes a path as JSONPath: $ for the document, .key for a plain word, ["key"] quoted in ASCII for any
-// other key, [?] for a key the caller's rules refused, and [index] for an array's value.
-func render(path []step) string {
-	var b strings.Builder
-	b.WriteString("$")
-	for _, s := range path {
-		switch {
-		case !s.isKey:
-			b.WriteString("[" + strconv.Itoa(s.index) + "]")
-		case s.isWithheld:
-			b.WriteString("[?]")
-		case isWord(s.key):
-			b.WriteString("." + s.key)
-		default:
-			b.WriteString("[" + strconv.QuoteToASCII(shortened(s.key)) + "]")
-		}
-	}
-	return b.String()
-}
-
-// isWord reports whether a key is a plain word a path can give after a dot: ASCII letters, digits and underscores,
-// not starting with a digit, and not long.
-func isWord(key string) bool {
-	if key == "" || len(key) > longestKeyInPath || key[0] >= '0' && key[0] <= '9' {
-		return false
-	}
-	for _, c := range []byte(key) {
-		if !(c == '_' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9') {
-			return false
-		}
-	}
-	return true
-}
-
-// shortened cuts a long key to its first characters and an ellipsis.
-func shortened(key string) string {
-	if utf8.RuneCountInString(key) <= longestKeyInPath {
-		return key
-	}
-	return string([]rune(key)[:longestKeyInPath]) + "…"
 }

@@ -1,6 +1,9 @@
 package strict
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // Problem says what is wrong at one place in a document.
 type Problem string
@@ -32,6 +35,20 @@ const (
 	// deeper. A value that decodes itself is first read whole by encoding/json, which refuses one nested past its own
 	// limit of 10,000 levels as Syntax.
 	TooDeep Problem = "nested too deep"
+	// TooManyRefusals is a document that breaks more rules than an Errors gives: after MaximumRefusals refusals, it
+	// stands at the place of the next, and nothing after that place is read, so a document can't make its refusals
+	// cost more by breaking more rules. A caller that checks a document's values through a Collector stops there too.
+	TooManyRefusals Problem = "too many refusals"
+)
+
+// The bounds on an Errors, whatever the document: so a refusal's text stays a few kilobytes, however many rules a
+// document breaks and however deep and long its keys are.
+const (
+	// MaximumRefusals is how many refusals an Errors gives before TooManyRefusals, its last.
+	MaximumRefusals = 16
+	// LongestPath is how many bytes a refusal's path takes at most. A longer path keeps its first step and as many of
+	// its last as fit, with … for the steps between, as in $.rules…[3].kind.
+	LongestPath = 512
 )
 
 // Error renders the problem. A type that decodes itself may return one, or wrap one, to name what's wrong with its
@@ -42,7 +59,7 @@ func (p Problem) Error() string {
 
 // Error is one refusal: where in the document, as a JSON path such as $.rules[2].kind, and what's wrong there. A
 // path names the document's keys, quoted and escaped where they aren't plain words and shortened where they're
-// long, but never its values, nor a key an Option refused.
+// long, but never its values, nor a key an Option refused; and it takes at most LongestPath bytes.
 type Error struct {
 	Path    string
 	Problem Problem
@@ -53,7 +70,8 @@ func (e Error) Error() string {
 	return e.Path + ": " + string(e.Problem)
 }
 
-// Errors is every refusal in a document, in the order the document gives them.
+// Errors is a document's refusals, in the order the document gives them: every one, up to MaximumRefusals, and then
+// TooManyRefusals where the next one is.
 type Errors []Error
 
 // Error renders the refusals on one line, separated by semicolons.
@@ -63,4 +81,42 @@ func (e Errors) Error() string {
 		parts[index] = refusal.Error()
 	}
 	return strings.Join(parts, "; ")
+}
+
+// Collector gathers a document's refusals into an Errors within its bounds: at most MaximumRefusals, then
+// TooManyRefusals at the place of the next, after which it takes no more; and each path within LongestPath bytes.
+// Decode gathers its own refusals with one, and a caller that checks the values Decode read gathers its own with
+// another, so its refusals keep the same bounds. Its zero value is empty and ready.
+type Collector struct {
+	refusals Errors
+}
+
+// Refuse records problem at path, a JSON path as an Error gives one, such as $.tags[3]. A path longer than
+// LongestPath is shortened as strict shortens its own: its first step, …, and as many of its last as fit. Once the
+// collector holds MaximumRefusals, it records TooManyRefusals in problem's place; then, or once it has recorded
+// TooManyRefusals given as problem, as an Errors that stopped there gives it, it is full and records nothing more.
+func (c *Collector) Refuse(path string, problem Problem) {
+	if c.IsFull() {
+		return
+	}
+	if len(path) > LongestPath {
+		path = fitted(stepsOf(path))
+	}
+	if len(c.refusals) == MaximumRefusals {
+		problem = TooManyRefusals
+	}
+	c.refusals = append(c.refusals, Error{Path: path, Problem: problem})
+}
+
+// IsFull reports whether the collector takes no more refusals: a caller stops checking then, as Decode stops reading.
+func (c *Collector) IsFull() bool {
+	return len(c.refusals) > 0 && c.refusals[len(c.refusals)-1].Problem == TooManyRefusals
+}
+
+// Err returns the refusals recorded, as an Errors, or nil when there are none.
+func (c *Collector) Err() error {
+	if len(c.refusals) == 0 {
+		return nil
+	}
+	return slices.Clip(c.refusals)
 }

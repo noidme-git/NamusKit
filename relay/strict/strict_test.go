@@ -385,6 +385,98 @@ func TestDecodeStopsPastTheDeepestNesting(t *testing.T) {
 	}
 }
 
+// A document that breaks rules many times gives MaximumRefusals refusals and then TooManyRefusals where the next one
+// is, and nothing after that place is read, so its refusals stay few however many rules it breaks.
+func TestDecodeStopsAtTheMostRefusals(t *testing.T) {
+	duplicates := func(n int) string { return `{"a":1` + strings.Repeat(`,"a":1`, n) }
+	most := slices.Repeat(strict.Errors{{Path: "$.a", Problem: strict.DuplicateKey}}, strict.MaximumRefusals)
+	tests := []struct {
+		name  string
+		input string
+		want  strict.Errors
+	}{
+		{"1,000 duplicate keys", duplicates(1000) + "}",
+			append(slices.Clone(most), strict.Error{Path: "$.a", Problem: strict.TooManyRefusals})},
+		{"the most there may be, every one given", duplicates(strict.MaximumRefusals) + "}", most},
+		{"one more, then text that isn't JSON: not read", duplicates(strict.MaximumRefusals+1) + ",]",
+			append(slices.Clone(most), strict.Error{Path: "$.a", Problem: strict.TooManyRefusals})},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			err := strict.Decode([]byte(test.input), &map[string]int{})
+			var refusals strict.Errors
+			if !errors.As(err, &refusals) {
+				t.Fatalf("got %T, want %d refusals", err, len(test.want))
+			}
+			if !slices.Equal(refusals, test.want) {
+				t.Errorf("got %d refusals, the last %v; want %d, the last %v", len(refusals), refusals[len(refusals)-1],
+					len(test.want), test.want[len(test.want)-1])
+			}
+		})
+	}
+}
+
+// A path is at most LongestPath bytes, whatever the keys: a long key is cut where its quoted text passes 64 bytes, and
+// a long path keeps its first step and as many of its last as fit, with … for the steps between, so a refusal 127
+// objects deep under keys of 65 accented letters (about 50 KB written whole) still names where it starts and ends.
+func TestRefusalPathsStayShort(t *testing.T) {
+	key := strings.Repeat("é", 65)
+	input := strings.Repeat(`{"`+key+`":`, 127) + `{"z":1,"z":1,"z":1}` + strings.Repeat("}", 127)
+	err := strict.Decode([]byte(input), new(any))
+	var refusals strict.Errors
+	if !errors.As(err, &refusals) || len(refusals) != 2 {
+		t.Fatalf("got %T with %d refusals, want 2", err, len(refusals))
+	}
+	// The key's quoted text keeps ten of its letters, each written \u00e9, which take 60 bytes: an eleventh would
+	// pass 64.
+	step := `["` + strings.Repeat(`\u00e9`, 10) + `\u2026"]`
+	// "$", the first step and … leave 438 bytes: the last step, .z, and six steps before it.
+	want := "$" + step + "…" + strings.Repeat(step, 6) + ".z"
+	for _, refusal := range refusals {
+		if refusal.Path != want || refusal.Problem != strict.DuplicateKey {
+			t.Errorf("got %s at a path of %d bytes, starting %.24q; want %s at %d bytes, at most %d",
+				refusal.Problem, len(refusal.Path), refusal.Path, strict.DuplicateKey, len(want), strict.LongestPath)
+		}
+	}
+}
+
+// tree is objects inside objects under any keys: any other value in it is WrongType.
+type tree map[string]tree
+
+// treeStrictly is a tree that reads itself with Decode.
+type treeStrictly struct{ value tree }
+
+func (s *treeStrictly) UnmarshalJSON(data []byte) error {
+	return strict.Decode(data, &s.value)
+}
+
+// branch is a document of any depth whose leaf reads itself strictly.
+type branch struct {
+	Next *branch       `json:"next"`
+	Leaf *treeStrictly `json:"leaf"`
+}
+
+// A value that reads itself strictly gives refusals with paths of their own, which strict puts under the value's path.
+// The path that joins them keeps within LongestPath too: the first step, …, and the last steps that fit.
+func TestJoinedRefusalPathsStayShort(t *testing.T) {
+	key := strings.Repeat("é", 65)
+	leaf := strings.Repeat(`{"`+key+`":`, 60) + "1" + strings.Repeat("}", 60)
+	input := strings.Repeat(`{"next":`, 60) + `{"leaf":` + leaf + "}" + strings.Repeat("}", 60)
+	err := strict.Decode([]byte(input), &branch{})
+	var refusals strict.Errors
+	if !errors.As(err, &refusals) || len(refusals) != 1 || refusals[0].Problem != strict.WrongType {
+		t.Fatalf("got %v, want one WrongType", refusals)
+	}
+	// The leaf's own path, fitted, is its first step, … and its last six; the joined path keeps .leaf before them.
+	path := refusals[0].Path
+	step := `["` + strings.Repeat(`\u00e9`, 10) + `\u2026"]`
+	if len(path) > strict.LongestPath || !strings.HasPrefix(path, "$.next…") ||
+		!strings.HasSuffix(path, ".leaf"+step+"…"+strings.Repeat(step, 6)) {
+		t.Errorf("got a path of %d bytes: %.40q … %q; want at most %d, from $.next to the leaf's last steps",
+			len(path), path, path[max(0, len(path)-40):], strict.LongestPath)
+	}
+}
+
 // pairs is a list a type of its own reads strictly, as a Nostr event or filter does.
 type pairs struct {
 	values []struct {

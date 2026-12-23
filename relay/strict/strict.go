@@ -2,8 +2,14 @@
 // type's key exactly, and no key appears twice in one object at any depth. Every value has its field's type, and
 // nothing follows the value. Left to itself, encoding/json takes a key in another case, keeps the last of two keys
 // with one name, and skips a key it doesn't know, so two programs reading one document can see two different
-// things. strict refuses all of these. It returns every refusal at once, each with its JSON path, and stores nothing
+// things. strict refuses all of these. It returns its refusals at once, each with its JSON path, and stores nothing
 // unless there is none.
+//
+// However many rules a document breaks, an Errors gives at most MaximumRefusals (16) refusals and then
+// TooManyRefusals, and strict reads nothing past that place; and each path takes at most LongestPath (512) bytes,
+// keeping its first step and as many of its last as fit. So the refusals cost a few kilobytes whatever the document,
+// and so does their text. A caller that checks more of a document's values gathers its refusals with a Collector,
+// which keeps the same bounds.
 //
 // It finds a type's keys as encoding/json does: from json tags, skipping "-", and through embedded structs. It
 // doesn't take the ",string" tag option. Bytes are base64 text, as encoding/json writes them. A type that decodes
@@ -29,7 +35,7 @@ import (
 )
 
 // Decode reads data, one JSON value, into v, which must be a non-nil pointer. When the document breaks a rule, the
-// error is an Errors listing every refusal, and v is unchanged. Fields the document doesn't give keep the values v
+// error is an Errors listing its refusals, and v is unchanged. Fields the document doesn't give keep the values v
 // had. Options add the caller's own rules to strict's.
 func Decode(data []byte, v any, options ...Option) error {
 	return decode(data, v, false, options)
@@ -61,7 +67,8 @@ func decode(data []byte, v any, isFile bool, options []Option) error {
 	if target.Kind() != reflect.Pointer || target.IsNil() {
 		return &json.InvalidUnmarshalError{Type: reflect.TypeOf(v)}
 	}
-	walk := newDecoder(data, nil, map[reflect.Type]map[string]reflect.Type{}, options)
+	var refusals Collector
+	walk := newDecoder(data, nil, map[reflect.Type]map[string]reflect.Type{}, options, &refusals)
 	if walk.value(target.Type().Elem()) {
 		if _, err := walk.tokens.Token(); err != io.EOF {
 			walk.refuse(TrailingData)
@@ -70,8 +77,8 @@ func decode(data []byte, v any, isFile bool, options []Option) error {
 			walk.refuse(MissingVersion)
 		}
 	}
-	if len(walk.refusals) > 0 {
-		return walk.refusals
+	if err := refusals.Err(); err != nil {
+		return err
 	}
 	decoded := reflect.New(target.Type().Elem())
 	decoded.Elem().Set(target.Elem())
