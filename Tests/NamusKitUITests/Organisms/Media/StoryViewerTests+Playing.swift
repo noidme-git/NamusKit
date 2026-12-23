@@ -5,9 +5,9 @@ import Testing
 @testable import NamusKitUI
 
 /// A story viewer playing on its own: each item shows for its time on the view's clock, its bar filling, then the
-/// viewer moves on, past the last item closing; a pause keeps the time played; Reduce Motion, VoiceOver or Switch
-/// Control, and a scene that isn't in front hold it still; and each person's items come in from the way the viewer
-/// went.
+/// viewer moves on, past the last item closing; a pause, or the app's item waiting, keeps the time played; Reduce
+/// Motion, VoiceOver or Switch Control, and a scene that isn't in front hold it still; only the item showing moves the
+/// viewer on as it plays out; and each person's items come in from the way the viewer went.
 extension StoryViewerTests {
     /// The viewer at `record`'s position, drawn with the view's clock on `clock`, in a scene in front of the person
     /// unless `scenePhase` says otherwise: drawn to an image, a view is in no scene, which reads as the background.
@@ -16,10 +16,11 @@ extension StoryViewerTests {
         clock: ManualClock,
         accessibility: ForcedAccessibility = [],
         isAssistiveTechnologyRunning: Bool = false,
+        isWaiting: Bool = false,
         scenePhase: ScenePhase = .active,
         log: Log = .disabled
     ) -> some View {
-        viewer(record)
+        viewer(record, isWaiting: isWaiting)
             .environment(\.viewClock, ViewClock(clock))
             .environment(\.forcedAccessibility, accessibility)
             .environment(\.assistiveTechnologyOverride, isAssistiveTechnologyRunning)
@@ -27,13 +28,24 @@ extension StoryViewerTests {
             .log(log)
     }
 
-    @Test("It plays on only while nothing pauses it, motion isn't reduced, and its scene is in front of the person")
+    @Test("It plays only while nothing pauses it, its item isn't waiting, motion isn't reduced, and it's in front")
     func plays() {
-        func plays(isPaused: Bool = false, reducesMotion: Bool = false, scenePhase: ScenePhase = .active) -> Bool {
-            StoryViewerLook.plays(isPaused: isPaused, reducesMotion: reducesMotion, scenePhase: scenePhase)
+        func plays(
+            isPaused: Bool = false,
+            isWaiting: Bool = false,
+            reducesMotion: Bool = false,
+            scenePhase: ScenePhase = .active
+        ) -> Bool {
+            StoryViewerLook.plays(
+                isPaused: isPaused,
+                isWaiting: isWaiting,
+                reducesMotion: reducesMotion,
+                scenePhase: scenePhase
+            )
         }
         #expect(plays())
         #expect(!plays(isPaused: true), "held, typed under, or read by VoiceOver or Switch Control")
+        #expect(!plays(isWaiting: true), "the app's video loads or buffers")
         #expect(!plays(reducesMotion: true), "Reduce Motion holds it still")
         #expect(!plays(scenePhase: .inactive), "behind the app switcher")
         #expect(!plays(scenePhase: .background))
@@ -135,6 +147,30 @@ extension StoryViewerTests {
         clock.advance(by: .seconds(10))
         await settle()
         try #require(record.position == Self.at("meera"), "a pause holds it")
+        stage.show(Self.timed(record, clock: clock))
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(2))
+        await settle()
+        #expect(record.position == Self.at("meera", 1), "two seconds more finish its five")
+    }
+
+    /// The app couldn't hold an item that wasn't ready: a video stalled on a slow connection, its bar kept filling, and
+    /// the viewer moved on before the video had played.
+    @Test("While the app's item waits, as a video buffers, its time holds, and plays on from there once it's ready")
+    func waitingHoldsTheTime() async throws {
+        let clock = ManualClock()
+        let record = Record(Self.at("meera"))
+        let stage = Stage(Self.timed(record, clock: clock))
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(3))
+        await settle()
+        stage.show(Self.timed(record, clock: clock, isWaiting: true))
+        await settle()
+        #expect(clock.sleeperCount == 0, "nothing waits while the item can't play")
+        clock.advance(by: .seconds(10))
+        await settle()
+        try #require(record.position == Self.at("meera"), "a waiting item holds")
+        #expect(record.pauses.isEmpty, "the wait is the app's own: the viewer doesn't tell it back")
         stage.show(Self.timed(record, clock: clock))
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(2))

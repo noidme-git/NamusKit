@@ -180,11 +180,12 @@ enum StoryViewerLook {
     }
 
     /// Whether the item showing plays on by itself now: not while `isPaused`, as a finger holds it, a reply is typed or
-    /// VoiceOver or Switch Control runs; not while `reducesMotion`, as Reduce Motion holds the viewer still for a
-    /// person to move on with a tap; and only while its scene, at `scenePhase`, is in front of the person, so nothing
-    /// moves on behind the app switcher or in the background.
-    static func plays(isPaused: Bool, reducesMotion: Bool, scenePhase: ScenePhase) -> Bool {
-        !isPaused && !reducesMotion && scenePhase == .active
+    /// VoiceOver or Switch Control runs; not while `isWaiting`, as the app's video loads or buffers; not while
+    /// `reducesMotion`, as Reduce Motion holds the viewer still for a person to move on with a tap; and only while its
+    /// scene, at `scenePhase`, is in front of the person, so nothing moves on behind the app switcher or in the
+    /// background.
+    static func plays(isPaused: Bool, isWaiting: Bool, reducesMotion: Bool, scenePhase: ScenePhase) -> Bool {
+        !isPaused && !isWaiting && !reducesMotion && scenePhase == .active
     }
 
     /// The wait for `item` to play out: `duration` while it `plays`, and none while it doesn't, nor for an item of no

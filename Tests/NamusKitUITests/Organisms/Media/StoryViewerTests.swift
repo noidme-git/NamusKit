@@ -46,9 +46,10 @@ struct StoryViewerTests {
     static func viewer(
         _ record: Record,
         stories: [Story] = StoryViewerTests.stories,
-        width: CGFloat = 390
+        width: CGFloat = 390,
+        isWaiting: Bool = false
     ) -> some View {
-        StoryViewer(stories, position: record.binding) { _, item in
+        StoryViewer(stories, position: record.binding, isWaiting: isWaiting) { _, item in
             Text(verbatim: item.id)
         } onPauseChange: {
             record.pauses.append($0)

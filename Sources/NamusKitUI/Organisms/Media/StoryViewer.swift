@@ -9,9 +9,9 @@ import SwiftUI
 /// view's clock; then the viewer moves on with ``Story/Position/next(in:)``, the step a tap takes, and after the last
 /// item it closes itself. Nothing moves on while the viewer is paused, as a finger is down on the item, focus is in the
 /// footer, such as on its reply field, or VoiceOver or Switch Control runs, which `onPauseChange` tells the app so it
-/// can pause what it plays, such as a video; nor under Reduce Motion, where a person moves on with a tap; nor while the
-/// app isn't in front of the person. A pause keeps the time an item played, and a move, whoever makes it, starts the
-/// next item's time afresh.
+/// can pause what it plays, such as a video; nor while the app says its item is waiting, as a video loads or buffers;
+/// nor under Reduce Motion, where a person moves on with a tap; nor while the app isn't in front of the person. A pause
+/// or a wait keeps the time an item played, and a move, whoever makes it, starts the next item's time afresh.
 ///
 /// A tap on the item's trailing half moves on to the next item, and past a person's last item to the next person's
 /// first; a tap on its leading half goes back; a swipe toward the leading edge goes to the next person's first item,
@@ -25,7 +25,7 @@ import SwiftUI
 ///
 /// ```swift
 /// .fullScreenCover(isPresented: $isViewing) {
-///     StoryViewer(stories, position: $position) { story, item in
+///     StoryViewer(stories, position: $position, isWaiting: player.isBuffering) { story, item in
 ///         UpdateView(item.id)
 ///             .accessibilityLabel(updates.description(of: item.id))
 ///     } footer: { story in
@@ -39,8 +39,8 @@ import SwiftUI
 /// ```
 ///
 /// - States: an item playing, its bar filling; paused, while a finger is down, focus is in the footer, or VoiceOver or
-///   Switch Control runs; held still under Reduce Motion; a story's first, middle and last item; no story with items,
-///   the X button alone.
+///   Switch Control runs; waiting for the app's item; held still under Reduce Motion; a story's first, middle and last
+///   item; no story with items, the X button alone.
 /// - Interactions: a tap on either half, a hold, a swipe across and a swipe down on the item; a tap or a drag on the
 ///   item bars, as a ``PageIndicator``'s; the X button; VoiceOver's escape and the item's Next and Previous actions.
 ///   Moving to another person, their bars, item and footer slide in from the way the viewer went, the trailing edge
@@ -74,6 +74,7 @@ import SwiftUI
 public struct StoryViewer<Content: View, Footer: View>: View {
     private let stories: [Story]
     private let position: Binding<Story.Position>
+    private let isWaiting: Bool
     private let onPauseChange: (Bool) -> Void
     private let onDismiss: () -> Void
     private let content: (Story, Story.Item) -> Content
@@ -86,6 +87,9 @@ public struct StoryViewer<Content: View, Footer: View>: View {
     ///     ``Story/Item/duration``.
     ///   - position: The item showing, which taps, swipes and VoiceOver move, and the viewer itself as an item plays
     ///     to its end, with ``Story/Position/next(in:)``. The app may move it too: the next item's time starts afresh.
+    ///   - isWaiting: Whether the item showing can't play yet, such as a video that loads or buffers: its time holds
+    ///     while it's true, as a pause holds it, and plays on from there once it's false. False by default, for items
+    ///     that are ready as they show. It's the app's to say, so `onPauseChange` doesn't repeat it.
     ///   - content: The app's drawing of an item of a story. Give it an accessibility label, such as what a photo
     ///     shows or the words on a colour: VoiceOver reads the item as one element, by that label.
     ///   - footer: What goes under a story's items, such as the app's reply field. It starts afresh for each story,
@@ -98,6 +102,7 @@ public struct StoryViewer<Content: View, Footer: View>: View {
     public init(
         _ stories: [Story],
         position: Binding<Story.Position>,
+        isWaiting: Bool = false,
         @ViewBuilder content: @escaping (Story, Story.Item) -> Content,
         @ViewBuilder footer: @escaping (Story) -> Footer,
         onPauseChange: @escaping (Bool) -> Void,
@@ -105,6 +110,7 @@ public struct StoryViewer<Content: View, Footer: View>: View {
     ) {
         self.stories = stories
         self.position = position
+        self.isWaiting = isWaiting
         self.onPauseChange = onPauseChange
         self.onDismiss = onDismiss
         self.content = content
@@ -143,6 +149,7 @@ public struct StoryViewer<Content: View, Footer: View>: View {
         let shown = StoryViewerLook.shown(position.wrappedValue, in: stories)
         let plays = StoryViewerLook.plays(
             isPaused: isPaused,
+            isWaiting: isWaiting,
             reducesMotion: theme.settings.reducesMotion,
             scenePhase: scenePhase
         )
@@ -318,6 +325,9 @@ extension StoryViewer where Footer == EmptyView {
     ///     ``Story/Item/duration``.
     ///   - position: The item showing, which taps, swipes and VoiceOver move, and the viewer itself as an item plays
     ///     to its end, with ``Story/Position/next(in:)``. The app may move it too: the next item's time starts afresh.
+    ///   - isWaiting: Whether the item showing can't play yet, such as a video that loads or buffers: its time holds
+    ///     while it's true, as a pause holds it, and plays on from there once it's false. False by default, for items
+    ///     that are ready as they show. It's the app's to say, so `onPauseChange` doesn't repeat it.
     ///   - content: The app's drawing of an item of a story. Give it an accessibility label, such as what a photo
     ///     shows or the words on a colour: VoiceOver reads the item as one element, by that label.
     ///   - onPauseChange: Called with true while nothing should move on, as a finger holds the item or VoiceOver or
@@ -328,6 +338,7 @@ extension StoryViewer where Footer == EmptyView {
     public init(
         _ stories: [Story],
         position: Binding<Story.Position>,
+        isWaiting: Bool = false,
         @ViewBuilder content: @escaping (Story, Story.Item) -> Content,
         onPauseChange: @escaping (Bool) -> Void,
         onDismiss: @escaping () -> Void
@@ -335,6 +346,7 @@ extension StoryViewer where Footer == EmptyView {
         self.init(
             stories,
             position: position,
+            isWaiting: isWaiting,
             content: content,
             footer: { _ in EmptyView() },
             onPauseChange: onPauseChange,
