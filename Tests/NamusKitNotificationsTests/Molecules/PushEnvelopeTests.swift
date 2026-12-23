@@ -151,4 +151,32 @@ struct PushEnvelopeTests {
 
         #expect(request.openAnswer(sealedAnswer) == nil)
     }
+
+    // MARK: Labels
+
+    @Test func aRequestSealedUnderOtherLabelsDoesntOpen() throws {
+        let otherLabels = PushRelayConfiguration.Labels(
+            request: Data("other-push/v1/req".utf8),
+            answer: Data("example-push/v1/resp".utf8)
+        )
+        let otherServer = TestPushServer(keys: server.keys, labels: otherLabels)
+        let body = try sealed().body
+
+        #expect(throws: TestPushServer.Refusal.authentication) { try otherServer.open(body) }
+    }
+
+    @Test func anAnswerSealedUnderAnotherAnswerLabelDoesntOpen() throws {
+        let otherLabels = PushRelayConfiguration.Labels(
+            request: Data("example-push/v1/req".utf8),
+            answer: Data("other-push/v1/resp".utf8)
+        )
+        let otherServer = TestPushServer(keys: server.keys, labels: otherLabels)
+        let request = try sealed()
+        // The request label matches, so the request opens; the answer's key is exported under the other label.
+        let opened = try otherServer.open(request.body)
+        let sealedAnswer = TestPushServer.sealAnswer(answer, requestID: requestID, answerKey: opened.answerKey)
+
+        #expect(opened.json == json)
+        #expect(request.openAnswer(sealedAnswer) == nil)
+    }
 }
