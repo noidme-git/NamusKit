@@ -68,6 +68,10 @@ struct InboxContent {
     }
 
     /// One conversation's row.
+    ///
+    /// A person's avatar is coloured by the seed the directory gives them, else by their ID's text, as the
+    /// conversation screen colours their name and avatar, so they have one colour on every screen. A group's is
+    /// coloured by its conversation's ID.
     func row(for summary: ConversationRecord.Summary, preview: (MessageRecord) -> MessagePreview) -> InboxRow {
         let conversation = summary.conversation
         let id = conversation.id
@@ -81,7 +85,7 @@ struct InboxContent {
             id: id.rawValue,
             title: ConversationTitle.title(of: conversation, directory: directory),
             image: isGroup ? directory.group(id)?.image : person?.shown.image,
-            colorSeed: person?.shown.colorSeed,
+            colorSeed: person.map { $0.shown.colorSeed ?? $0.id.rawValue },
             isGroup: isGroup,
             verifications: person?.shown.verifications ?? [],
             highlight: person?.shown.highlight,

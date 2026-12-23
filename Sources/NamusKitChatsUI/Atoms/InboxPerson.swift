@@ -17,7 +17,7 @@ public struct InboxPerson: Sendable, Equatable {
     public var name: String
     /// Their picture; nil to show initials.
     public var image: ImageReference?
-    /// What picks their avatar's colour where they have no picture; nil for the kit's choice.
+    /// What picks their avatar's colour where they have no picture; nil for their ID's text, as every screen picks it.
     public var colorSeed: String?
     /// What the app says was checked about them, such as their phone, each shown once after their name.
     public var verifications: [VerificationKind]
@@ -35,7 +35,7 @@ public struct InboxPerson: Sendable, Equatable {
     /// - Parameters:
     ///   - name: The name the app vouches for.
     ///   - image: Their picture; none by default.
-    ///   - colorSeed: What picks their avatar's colour; the kit's choice by default.
+    ///   - colorSeed: What picks their avatar's colour; their ID's text by default.
     ///   - verifications: What was checked about them; none by default.
     ///   - highlight: One status shown after their name; none by default.
     ///   - isContact: Whether they're in the person's contacts; false by default.

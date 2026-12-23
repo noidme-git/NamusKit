@@ -80,6 +80,7 @@ struct InboxContentTests {
         #expect(row.summary == ThreadSummary(
             id: anaChat.id.rawValue,
             title: "Ana",
+            colorSeed: Cast.ana.rawValue,
             lastItem: .init(
                 kind: .text,
                 excerpt: Text(verbatim: "On my way"),
@@ -89,6 +90,17 @@ struct InboxContentTests {
             unreadCount: 2,
             isMuted: true
         ))
+    }
+
+    @Test func aPersonsAvatarIsColouredAsTheConversationScreenColoursThem() {
+        var seeded = directory
+        seeded.people[Cast.ben]?.colorSeed = "ben-blue"
+        var content = content(seeded)
+        let aboutBike = Sample.direct(with: Cast.ana, about: Sample.subject("bike"))
+        content.summaries = [anaChat, aboutBike, benChat, team].map { Sample.summary($0) }
+        let seeds = rows(content).map(\.summary.colorSeed)
+        #expect(seeds == ["ana", "ana", "ben-blue", team.id.rawValue])
+        #expect(seeds[0] == AuthorSummary(id: Cast.ana, name: "Ana").colorSeed)
     }
 
     @Test func aGroupNamesWhoWroteTheLastMessage() {
