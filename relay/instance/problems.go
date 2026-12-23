@@ -1,0 +1,31 @@
+package instance
+
+import "github.com/noidme-git/NamusKit/relay/strict"
+
+// What an instance file is refused with, beyond strict's and config's refusals. Each says what the value must be,
+// never what it was.
+const (
+	// UnsupportedVersion is a "v" this package doesn't read.
+	UnsupportedVersion strict.Problem = `not a version this reader takes: "v" is 1`
+	// Missing is a value the instance must give and doesn't.
+	Missing strict.Problem = "required"
+	// Repeated is a value given again where each must be different: a hostname, a module, a port, a route or an
+	// app.
+	Repeated strict.Problem = "given more than once"
+	// BadName is a name that isn't a plain name: ASCII letters, digits, ".", "_" and "-", starting with a letter
+	// or a digit.
+	BadName strict.Problem = `not a name: ASCII letters, digits, ".", "_" and "-", starting with a letter or digit`
+	// BadHostname is a hostname that isn't a lower-case DNS name of two or more labels.
+	BadHostname strict.Problem = `not a hostname: two or more lower-case labels of letters, digits and "-", joined by dots`
+	// BadSecretPath is a secret's path that isn't absolute and clean. A secret's value, written where its path
+	// belongs, is refused with it, or with config.InlineKey when it's shaped like a key.
+	BadSecretPath strict.Problem = `not a secret's path: an absolute, clean path to the file that holds it`
+	// BadProfilePath is a profile's path that isn't a relative path inside the instance's folder.
+	BadProfilePath strict.Problem = `not a profile's path: a relative path, with slashes, inside the instance's folder`
+	// BadTarget is a backup target that isn't an https link without credentials, or an absolute, clean folder.
+	BadTarget strict.Problem = "not a backup target: an https link with no credentials in it, or an absolute, clean folder"
+	// BadKind is a number that isn't an event kind: 0 to 65535.
+	BadKind strict.Problem = "not an event kind: 0 to 65535"
+	// UnknownModule is a module this format doesn't know.
+	UnknownModule strict.Problem = "not a module: relay, gate, policy, search, blob, push or moderation"
+)
