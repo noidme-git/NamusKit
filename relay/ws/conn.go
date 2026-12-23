@@ -214,13 +214,19 @@ func (c *Conn) lost(err error) error {
 // cause of an end that came first.
 func (c *Conn) drop(cause error) error {
 	c.state.Lock()
-	defer c.state.Unlock()
-	if c.cause == nil {
+	first := c.cause == nil
+	if first {
 		c.cause = cause
+	}
+	ended := c.cause
+	c.state.Unlock()
+	// Closing may take a moment (TLS says goodbye), so it happens outside the lock; whoever waits on ended sees the
+	// network connection closed.
+	if first {
 		_ = c.netConn.Close()
 		close(c.ended)
 	}
-	return c.cause
+	return ended
 }
 
 // endedWith is why the connection ended, or nil while it lasts.
