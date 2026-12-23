@@ -9,8 +9,8 @@ Every part is a kit part the app composes; the app brings its own words, its thi
 
 | Need | Parts |
 |---|---|
-| One thread for each person and thing | ``ConversationRecord/Subject``, in the app's own identifier for the thing |
-| The thing over the timeline | NamusKitUI's `ProductCard` in its list style, in `ConversationTemplate`'s `banners` |
+| One thread for each person and thing | ``ConversationRecord/Subject``, in the app's own identifier for the thing; NamusKitMessaging's `ConversationFiling.perSubject` |
+| The thing over the timeline | NamusKitUI's `ProductCard` in its list style, in `ConversationTemplate`'s `banners`: its tap opens the thing, its menu holds the app's actions |
 | Offers in the timeline | ``MessageItem/offer`` for NamusKitUI's `OfferCard`, answered through the model |
 | Making an offer, and countering | NamusKitUI's `offerEntry` sheet, sent through the model |
 | Quick replies | NamusKitUI's `SuggestionChips` in the `composer` slot, in the app's own words |
@@ -23,6 +23,56 @@ Give each conversation the ``ConversationRecord/Subject`` it's about, in the ide
 thing, and look a conversation up by the person and the subject together. The app's ``ConversationService`` keeps
 them apart; the model shows whichever conversation it's given. A subject travels with the conversation's messages,
 so it holds 1 to 128 bytes of UTF-8, and it's an identifier, never a title: the app shows the thing it names.
+
+An app that keeps its conversations with NamusKitMessaging gives its messenger the filing
+`ConversationFiling.perSubject` and starts a thread about a thing with the person; filing per person, the default,
+keeps everything from a person in one conversation, whatever it's about. An app with its own backend files them in
+its own service.
+
+## The screen
+
+`ConversationTemplate` holds the parts: the thing and any notice in its `banners`, pinned over the timeline, each
+message through the app's row, and the quick replies over the field in its `composer`.
+
+```swift
+import NamusKitChatUI
+import NamusKitUI
+import SwiftUI
+
+struct ThingConversation: View {
+    var model: ConversationModel
+    var thing: ProductSummary            // The thing the conversation is about, in the app's own words.
+    var thingActions: [MenuAction]       // The app's actions on it, such as marking it sold.
+    var quickReplies: [String]           // The app's own words.
+    var open: () -> Void                 // Opens the thing's own screen.
+
+    var body: some View {
+        ConversationTemplate(items: model.timeline.map(\.id)) { id, _ in
+            if let item = model.timeline.first(where: { $0.id == id }) {
+                TimelineRow(item: item, model: model)  // The app's row: a message's is the MessageRow below.
+            }
+        } banners: {
+            ProductCard(thing, menuItems: thingActions, onOpen: open) { EmptyView() }
+                .productCardStyle(.list)
+            Banner("Meet in a public place", systemImage: "shield")  // The app's notice, in its own words.
+        } composer: {
+            Composer("Message", text: Bindable(model).draft) {
+                SuggestionChips(quickReplies) { index in model.draft = quickReplies[index] }
+            } recording: {
+                EmptyView()
+            } send: {
+                SendButton(mode: .send) { Task { await model.send() } }
+                    .disabled(!model.canSend)
+            }
+        }
+        .task { await model.start() }
+        .onDisappear { model.stop() }
+    }
+}
+```
+
+The card's tap opens the thing, and its menu holds the app's actions on it after the card's own; a highlight on the
+thing, such as "Sold", says where it stands. A notice the person may close takes `isPresented`.
 
 ## Offers
 
@@ -97,7 +147,8 @@ carries the steps between the phones.
 
 ## Quick replies and notices
 
-Quick replies are the app's own words, such as a question a buyer often asks: put NamusKitUI's `SuggestionChips` in
-`ConversationTemplate`'s `composer` slot, over the composer, and set the ``ConversationModel/draft`` from the one
-chosen, or send it with ``ConversationModel/send()``. A notice, such as tips on meeting safely, is a `Banner` in the
-`banners` slot, under the thing, in the app's own words too.
+Quick replies are the app's own words, such as a question a buyer often asks: NamusKitUI's `SuggestionChips` in the
+`Composer`'s accessory, over the field, in `ConversationTemplate`'s `composer` slot. Set the
+``ConversationModel/draft`` from the one chosen, so the person sends it, and never send one without their tap. A
+notice, such as tips on meeting safely, is a `Banner` in the `banners` slot, under the thing, in the app's own words
+too.
