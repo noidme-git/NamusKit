@@ -110,6 +110,16 @@ func TestParseFilterIsStrict(t *testing.T) {
 		{"not an object", `[]`,
 			strict.Errors{{Path: "$", Problem: strict.WrongType}}},
 		{"a thousand values: how many a relay takes is its own published limit", `{"#g":[` + manyCells + `]}`, nil},
+		{"a thousand IDs that aren't hex: as many refusals as strict gives",
+			`{"ids":["x"` + strings.Repeat(`,"x"`, 999) + `]}`, capped(nostr.NotLowercaseHex, "$.ids[%d]")},
+		{"a thousand #p that aren't keys", `{"#p":["x"` + strings.Repeat(`,"x"`, 999) + `]}`,
+			capped(nostr.NotLowercaseHex, `$["#p"][%d]`)},
+		{"a thousand kinds below 0", `{"kinds":[-1` + strings.Repeat(`,-1`, 999) + `]}`,
+			capped(nostr.OutOfRange, "$.kinds[%d]")},
+		{"refusals of every list, counted together", `{"ids":["x"` + strings.Repeat(`,"x"`, 9) + `],"kinds":[-1` +
+			strings.Repeat(`,-1`, 9) + `]}`, slices.Concat(refusalsAt(nostr.NotLowercaseHex, "$.ids[%d]", 0, 10),
+			refusalsAt(nostr.OutOfRange, "$.kinds[%d]", 0, 6),
+			strict.Errors{{Path: "$.kinds[6]", Problem: strict.TooManyRefusals}})},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

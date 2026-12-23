@@ -440,6 +440,44 @@ func TestRefusalPathsStayShort(t *testing.T) {
 	}
 }
 
+// A caller that checks a document's values gathers its refusals with a Collector, which keeps an Errors' bounds
+// whatever paths the caller gives it, and stops where an Errors it passes on stopped.
+func TestCollector(t *testing.T) {
+	var empty strict.Collector
+	if empty.Err() != nil || empty.IsFull() {
+		t.Errorf("an empty collector: %v, full: %v; want nil, not full", empty.Err(), empty.IsFull())
+	}
+	paths := []struct {
+		name string
+		path string
+		want string
+	}{
+		{"a short path, as it is", "$.tags[3]", "$.tags[3]"},
+		{"a long path: its first step, …, and as many of its last as fit", "$" + strings.Repeat("[0]", 200),
+			"$[0]…" + strings.Repeat("[0]", 168)},
+		{"text that isn't a path, taken a character at a time", "$" + strings.Repeat("x", 10_000),
+			"$x…" + strings.Repeat("x", 507)},
+		{"one long step, cut", "$[" + strings.Repeat("1", 10_000) + "]", "$[" + strings.Repeat("1", 70) + "…"},
+	}
+	for _, test := range paths {
+		t.Run(test.name, func(t *testing.T) {
+			var refusals strict.Collector
+			refusals.Refuse(test.path, strict.UnknownKey)
+			want := strict.Errors{{Path: test.want, Problem: strict.UnknownKey}}
+			if got, _ := refusals.Err().(strict.Errors); !slices.Equal(got, want) {
+				t.Errorf("got %.60v, want %.60v", got, want)
+			}
+		})
+	}
+	var passedOn strict.Collector
+	passedOn.Refuse("$.a", strict.TooManyRefusals)
+	passedOn.Refuse("$.b", strict.WrongType)
+	want := strict.Errors{{Path: "$.a", Problem: strict.TooManyRefusals}}
+	if got, _ := passedOn.Err().(strict.Errors); !passedOn.IsFull() || !slices.Equal(got, want) {
+		t.Errorf("after TooManyRefusals: got %v, full: %v; want %v, full", got, passedOn.IsFull(), want)
+	}
+}
+
 // tree is objects inside objects under any keys: any other value in it is WrongType.
 type tree map[string]tree
 
