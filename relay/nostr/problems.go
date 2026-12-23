@@ -3,8 +3,8 @@ package nostr
 import "github.com/noidme-git/NamusKit/relay/strict"
 
 // The problems this package finds, beside strict's own. Each is a strict.Problem: ParseEvent and ParseFilter give
-// them in a strict.Errors, at the path of the value that breaks the rule, and Verify returns them as they are, so
-// errors.Is finds them.
+// them in a strict.Errors, at the path of the value that breaks the rule, and Verify and ParseAddress return them as
+// they are, so errors.Is finds them.
 const (
 	// NoValue is a key an event must give that it leaves out, or gives as null.
 	NoValue strict.Problem = "no value"
@@ -20,4 +20,9 @@ const (
 	WrongID strict.Problem = "id isn't the event's hash"
 	// BadSignature is an event whose signature isn't its public key's BIP-340 signature of its ID.
 	BadSignature strict.Problem = "signature doesn't verify"
+	// NotAnAddress is text that isn't an address, kind:pubkey:d.
+	NotAnAddress strict.Problem = "not an address"
+	// NotAddressable is an address no event has: one of a regular or ephemeral kind, or of a replaceable kind with a
+	// d, which a replaceable kind's address leaves empty.
+	NotAddressable strict.Problem = "no event has that address"
 )
