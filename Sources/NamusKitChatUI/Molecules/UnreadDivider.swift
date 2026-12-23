@@ -1,5 +1,3 @@
-import NamusKitMessaging
-
 /// Where a conversation's unread line goes as it opens: above the first message from someone else the person hasn't
 /// read, with how many came.
 ///
@@ -7,7 +5,7 @@ import NamusKitMessaging
 /// goes when the person sends a message.
 struct UnreadDivider: Sendable, Hashable {
     /// The message the line goes above.
-    var firstUnread: Message.ID
+    var firstUnread: MessageRecord.Key
     /// How many messages came since the person last read the conversation.
     var count: Int
 
@@ -20,12 +18,12 @@ struct UnreadDivider: Sendable, Hashable {
     /// - Parameters:
     ///   - messages: The messages shown, oldest first.
     ///   - unreadCount: How many messages the store counts unread in the conversation.
-    init?(in messages: [Message], unreadCount: Int) {
-        let isUnread = { (message: Message) in
+    init?(in messages: [MessageRecord], unreadCount: Int) {
+        let isUnread = { (message: MessageRecord) in
             message.direction == .incoming && !message.isRead && !message.isDeleted
         }
         guard let first = messages.firstIndex(where: isUnread) else { return nil }
-        firstUnread = messages[first].id
+        firstUnread = messages[first].key
         count = max(unreadCount, messages[first...].count(where: isUnread))
     }
 }
