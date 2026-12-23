@@ -13,7 +13,8 @@ import SwiftUI
 /// how far it got. Where sending failed and the app can try again, a button beside the bubble does, and VoiceOver
 /// offers it as an action. Where the app replies, people swipe the bubble away from its leading edge to reply, and
 /// VoiceOver, Voice Control and Full Keyboard Access offer Reply by name. A menu the app puts on it with
-/// `previewMenu(isPresented:actions:)` is placed by the bubble, not the row it fills, and lines up with its edge.
+/// `previewMenu(isPresented:actions:)` is placed by the bubble with its reactions, not the row it fills, and lines up
+/// with the bubble's edge.
 ///
 /// Its ``BubbleStyle`` says how it holds the content: words and most content on its surface; a photo or a video alone
 /// edge to edge in the bubble's corners, with the time over it, or in a thin frame of the bubble's surface where words
@@ -164,8 +165,6 @@ public struct Bubble<Content: View>: View {
                     }
                 }
                 bubble(shape: shape, events: events)
-                    // A menu held on the row is placed by the bubble, not the row it fills.
-                    .previewMenuItem()
                     .hearsHeldControls($contentHoldsControls)
                     .viewAccessibility(
                         BubbleLook.accessibility(
@@ -183,6 +182,10 @@ public struct Bubble<Content: View>: View {
                     .padding(side == .trailing ? .trailing : .leading, shape.tailWidth)
             }
         }
+        // A menu held on the row is placed by the message, its reactions in it, not by the row it fills: the column
+        // keeps to the bubble's side, so the menu lines up with the bubble's edge, and its actions go under the
+        // reactions, not over them.
+        .previewMenuItem()
         .frame(maxWidth: .infinity, alignment: side == .trailing ? .trailing : .leading)
         .viewAccessibility(BubbleLook.rowAccessibility)
         .onAppear {

@@ -104,6 +104,10 @@ enum OverScreenPlacement: Hashable, Sendable {
     case system
     /// Over the view that puts it there, with no presentation of the system's: what a drawing off screen shows, such as
     /// a test's, where the system presents nothing and a presentation's views tell the view under them nothing.
+    ///
+    /// The cover takes that view's own frame as its screen: what it places, dims and keeps inside the screen, it keeps
+    /// inside the view. So a drawing lays it in place on a view as large as the screen it stands for, not on a small
+    /// item, where the cover would be squeezed into the item's frame.
     case inPlace
 }
 
