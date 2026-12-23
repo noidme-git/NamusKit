@@ -1,4 +1,3 @@
-import NamusKitMessaging
 import Testing
 @testable import NamusKitChatUI
 
@@ -20,14 +19,14 @@ struct UnreadDividerTests {
             incoming("Newer", id: "e")
         ]
         let divider = UnreadDivider(in: messages, unreadCount: 2)
-        #expect(divider?.firstUnread == id("c"))
+        #expect(divider?.firstUnread == key("c"))
         #expect(divider?.count == 2)
     }
 
     @Test("A deleted message doesn't hold the line")
     func deletedSkipped() {
         let messages = [incoming("", id: "gone", isDeleted: true), incoming("Here", id: "here")]
-        #expect(UnreadDivider(in: messages, unreadCount: 1)?.firstUnread == id("here"))
+        #expect(UnreadDivider(in: messages, unreadCount: 1)?.firstUnread == key("here"))
     }
 
     @Test("The store's count covers unread messages beyond the page")
