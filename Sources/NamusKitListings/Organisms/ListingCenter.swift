@@ -49,9 +49,9 @@ import NamusKitSync
 ///   ``ListingsError/unsupported``, leaves them to the device, which keeps them alone.
 /// - **Offers.** Listings owns an offer's state: each step goes through the policy's ``Policy/negotiation``, whether
 ///   the person takes it or it reaches them from a conversation, through ``receive(_:from:at:)``.
-/// - **Files.** What it keeps lives under its directory of the store. A file in a version newer than this kit
-///   reads is left as it is, and one it can't read is removed. ``start()`` throws the store's error, as before the
-///   first unlock, and starts nothing.
+/// - **Files.** What it keeps lives under its directory of the store, as <doc:DataFormats> gives it. A file in a
+///   version newer than this kit reads is left as it is, and one it can't read is removed. ``start()`` throws the
+///   store's error, as before the first unlock, and starts nothing.
 /// - **Data wipe.** ``register(into:)`` adds the step that erases everything it holds, ``removeAll()``: the changes on
 ///   their way are never sent, and nothing that comes back from before the wipe is kept.
 /// - **Changes as they happen.** ``snapshots()`` streams the snapshot now and each change after it, never the same
