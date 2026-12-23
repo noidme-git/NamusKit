@@ -1,3 +1,4 @@
+// swiftlint:disable file_length - one drive a component that logs, so its dispatch grows with the kit
 import NamusKitCore
 import SwiftUI
 import Testing
@@ -323,6 +324,7 @@ extension LogCoverageTests {
         case .requestRow: driveRequestRow(log)
         case .profileTile: driveProfileTile(log)
         case .safetyMenu: driveSafetyMenu(log)
+        case .overflowMenu: driveOverflowMenu(log)
         case .filterSheet: driveFilterSheet(log)
         case .preferenceForm: drivePreferenceForm(log)
         case .profilePhotoGallery: driveProfilePhotoGallery(log)

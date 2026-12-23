@@ -177,7 +177,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case threadRow
     /// ``PermissionPrompt``: the status it shows with and its changes, Continue and Open Settings.
     case permissionPrompt
-    /// ``ReportForm``: how many reasons it shows; sending, stopping for details and failing are driven by its tests.
+    /// ``ReportForm``: how many reasons it shows, and how the sheet it's presented in closed; sending, stopping for
+    /// details and failing are driven by its tests.
     case reportForm
     /// ``FactList``: all the facts or lines shown.
     case factList
@@ -246,6 +247,8 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case profileTile
     /// ``SafetyMenu``: actions chosen, a block confirmed, cancelled, completed and failed, by name.
     case safetyMenu
+    /// ``OverflowMenu``: each item chosen, by its place.
+    case overflowMenu
     /// ``FilterSheet``: its showing, with how many facets, the choice applied and cleared, each count, and none found.
     case filterSheet
     /// ``PreferenceForm``: its showing, with how many facets, each Must match switch turned, redacted, and each save
@@ -525,6 +528,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
         case .requestRow: RequestRowEvents.category
         case .profileTile: ProfileTileEvents.category
         case .safetyMenu: SafetyMenuEvents.category
+        case .overflowMenu: OverflowMenuEvents.category
         case .filterSheet: FilterSheetEvents.category
         case .preferenceForm: PreferenceFormEvents.category
         case .profilePhotoGallery: ProfilePhotoGalleryEvents.category
