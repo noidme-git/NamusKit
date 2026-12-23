@@ -7,6 +7,10 @@ extension ListingCenter {
     /// that fails keeps the copy the centre holds; one the backend doesn't have is empty, with no error, except the
     /// saved searches and listings, which the device then keeps alone.
     ///
+    /// A part that changes while it's read, as when the answer to a change lands, is read again, once, so the
+    /// refresh never writes over the change; when it changes again meanwhile, the copy held stays, with the date it
+    /// was last refreshed.
+    ///
     /// The person's own listings and offers are read page by page, up to the policy's
     /// ``Policy/cachedListingLimit``.
     ///
@@ -16,42 +20,36 @@ extension ListingCenter {
     public func refresh(
         _ parts: Set<ListingsSnapshot.Part> = Set(ListingsSnapshot.Part.allCases)
     ) async -> [ListingsSnapshot.Part: ListingsError] {
-        let service = service
-        let limit = policy.cachedListingLimit
-        let wipes = wipeCount
-        let results = await withTaskGroup(of: (ListingsSnapshot.Part, Result<Fetched, ListingsError>).self) { group in
-            for part in parts {
-                group.addTask { (part, await Fetched.read(part, from: service, limit: limit)) }
-            }
-            var results: [ListingsSnapshot.Part: Result<Fetched, ListingsError>] = [:]
-            for await (part, result) in group {
-                results[part] = result
-            }
-            return results
-        }
-        guard wipeCount == wipes else {
-            log.debug("Dropped a refresh begun before a data wipe")
-            return [:]
-        }
-        let date = now()
         var errors: [ListingsSnapshot.Part: ListingsError] = [:]
-        for part in ListingsSnapshot.Part.allCases {
-            switch results[part] {
-            case .success(let fetched)?:
+        var unread = parts
+        for round in 1...2 where !unread.isEmpty {
+            let changes = partChanges
+            let wipes = wipeCount
+            let results = await read(unread)
+            guard wipeCount == wipes else {
+                log.debug("Dropped a refresh begun before a data wipe")
+                return [:]
+            }
+            unread = []
+            let date = now()
+            for part in ListingsSnapshot.Part.allCases {
+                guard let result = results[part], let fetched = replacement(of: part, from: result, errors: &errors)
+                else { continue }
+                guard partChanges[part] == changes[part] else {
+                    if round == 1 {
+                        unread.insert(part)
+                        log.debug("The \(public: part.rawValue) changed while read: reading them again")
+                    } else {
+                        log.debug("The \(public: part.rawValue) changed again while read: the copy held stays")
+                    }
+                    continue
+                }
                 keep(fetched, refreshedAt: date)
-                log.info("Refreshed the \(public: part.rawValue): \(fetched.count) items")
-            case .failure(.unsupported)?:
-                if let empty = Fetched.none(part) {
-                    keep(empty, refreshedAt: date)
+                if case .failure = result {
                     log.debug("The backend has no \(public: part.rawValue): it's empty")
                 } else {
-                    log.debug("The backend keeps no \(public: part.rawValue): the device's stay")
+                    log.info("Refreshed the \(public: part.rawValue): \(fetched.count) items")
                 }
-            case .failure(let error)?:
-                errors[part] = error
-                log.warning("Couldn't refresh the \(public: part.rawValue), so the copy held stays: \(error)")
-            case nil:
-                break
             }
         }
         publish()
@@ -102,6 +100,47 @@ extension ListingCenter {
     }
 
     // MARK: Helpers
+
+    /// Reads `parts` from the backend, all at once.
+    private func read(
+        _ parts: Set<ListingsSnapshot.Part>
+    ) async -> [ListingsSnapshot.Part: Result<Fetched, ListingsError>] {
+        let service = service
+        let limit = policy.cachedListingLimit
+        return await withTaskGroup(of: (ListingsSnapshot.Part, Result<Fetched, ListingsError>).self) { group in
+            for part in parts {
+                group.addTask { (part, await Fetched.read(part, from: service, limit: limit)) }
+            }
+            var results: [ListingsSnapshot.Part: Result<Fetched, ListingsError>] = [:]
+            for await (part, result) in group {
+                results[part] = result
+            }
+            return results
+        }
+    }
+
+    /// What `part` becomes from what reading it gave: what came back, or empty when the backend doesn't have it; nil
+    /// when it stays as it is, as after an error, which goes in `errors`.
+    private func replacement(
+        of part: ListingsSnapshot.Part,
+        from result: Result<Fetched, ListingsError>,
+        errors: inout [ListingsSnapshot.Part: ListingsError]
+    ) -> Fetched? {
+        switch result {
+        case .success(let fetched):
+            return fetched
+        case .failure(.unsupported):
+            guard let empty = Fetched.none(part) else {
+                log.debug("The backend keeps no \(public: part.rawValue): the device's stay")
+                return nil
+            }
+            return empty
+        case .failure(let error):
+            errors[part] = error
+            log.warning("Couldn't refresh the \(public: part.rawValue), so the copy held stays: \(error)")
+            return nil
+        }
+    }
 
     /// Keeps a part read from the backend, dated `date`, and writes a warning for each of the person's listings whose
     /// state moved in a way the lifecycle doesn't list.

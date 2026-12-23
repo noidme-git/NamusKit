@@ -117,8 +117,10 @@ extension ListingCenter {
         return records
     }
 
-    /// Keeps `part` of the snapshot for the next launch, unless its file is held back.
+    /// Notes that `part` of the snapshot changed, and keeps it for the next launch, unless its file is held back. Every
+    /// change the centre keeps to a part comes through here, so a refresh in flight knows the part changed under it.
     func save(_ part: ListingsSnapshot.Part) {
+        partChanges[part, default: 0] &+= 1
         let date = current.refreshDates[part]
         switch part {
         case .categories:

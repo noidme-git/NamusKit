@@ -171,6 +171,9 @@ public actor ListingCenter {
     var keptBack: Set<ListingWrite.ID> = []
     /// How many times what the centre holds was erased, so a read begun before ``removeAll()`` keeps nothing after it.
     var wipeCount = 0
+    /// How many times each part of the snapshot changed in this run, by an answer, a step, time or a refresh, so a
+    /// refresh that read a part before a change landed doesn't write over the change.
+    var partChanges: [ListingsSnapshot.Part: Int] = [:]
 
     /// Creates a centre. It reads nothing until ``start()``.
     ///

@@ -23,12 +23,15 @@ struct CenterFixture {
     let clock: ManualClock
     let store: FaultInjectingFileStore
     let service: InMemoryListingService
+    /// The service as the centre reaches it when its reads land late; the centre goes to ``service`` straight
+    /// otherwise.
+    let late: LateReads
     let center: ListingCenter
     /// Makes a centre over the fixture's service, store, policy, clock and log.
     private let makeCenter: @Sendable () -> ListingCenter
 
     /// A fixture whose service holds `listings`, `offers`, `savedSearches` and `savedListings`, for `account`, whose
-    /// centre writes to `log`.
+    /// centre writes to `log`, and reaches the service through ``late`` when `readsLate`.
     init(
         account: PersonID = Samples.seller,
         listings: [Listing] = [],
@@ -37,6 +40,7 @@ struct CenterFixture {
         savedListings: [SavedListing] = [],
         policy: ListingCenter.Policy = .standard,
         store: FaultInjectingFileStore = FaultInjectingFileStore(),
+        readsLate: Bool = false,
         log: Log = .disabled
     ) {
         let clock = ManualClock(startDate: Samples.now)
@@ -53,9 +57,12 @@ struct CenterFixture {
             now: { clock.date }
         )
         self.service = service
+        let late = LateReads(service)
+        self.late = late
+        let backend: any ListingService = readsLate ? late : service
         let makeCenter: @Sendable () -> ListingCenter = {
             ListingCenter(
-                service: service,
+                service: backend,
                 account: account,
                 store: store,
                 locale: Locale(identifier: "en_US_POSIX"),
