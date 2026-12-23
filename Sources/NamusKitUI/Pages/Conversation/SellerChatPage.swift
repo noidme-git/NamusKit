@@ -92,7 +92,7 @@ struct SellerChat: Equatable {
             id: product.id,
             title: Text(verbatim: product.name),
             image: ImageReference(id: product.id),
-            price: SampleShop.rupees(product.price),
+            price: Pricing(SampleShop.rupees(product.price)),
             stock: product.stock,
             isSponsored: false
         )

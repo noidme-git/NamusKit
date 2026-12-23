@@ -60,7 +60,7 @@ struct ActionBarLeadingTests {
         let applied = AppliedAccessibilityReading.values(in: bar.frame(width: 390))
         #expect(applied.contains(ActionBarLook.leadingAccessibility))
         #expect(applied.contains(ActionBarLook.summaryAccessibility))
-        #expect(AccessibilityWords(ActionBarLook.overflowAccessibility).label == "More actions")
+        #expect(AccessibilityWords(OverflowMenuLook.accessibility()).label == "More actions")
     }
 
     @Test(

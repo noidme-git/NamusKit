@@ -54,8 +54,8 @@ import SwiftUI
 ///
 /// Don't use it to show a review: that's a ``ReviewRow``. Don't post in it: the form template's save does.
 ///
-/// - Made of: a ``RatingPicker`` and a ``PhotoSlotGrid``, each with a form field's label and error, and a ``FormField``
-///   for the title and for the words.
+/// - Made of: a ``RatingPicker`` and a ``PhotoSlotGrid``, each in a ``LabelledInput``, and a ``FormField`` for the
+///   title and for the words.
 /// - Used by: an app's write-a-review forms, for a product, a seller, a stay or a service.
 public struct ReviewComposer<Focus: Hashable>: View {
     /// One part the composer asks for: a ``ReviewComposerField``, the same for every focus, so one list of fields
@@ -143,7 +143,7 @@ private struct ReviewComposerPart<Focus: Hashable>: View {
     var body: some View {
         switch field.input {
         case .rating(let labels, let maximum):
-            LabelledInput(label: field.label, isRequired: field.isRequired, error: field.error, naming: .byInput) {
+            LabelledInput(field.label, error: field.error, isRequired: field.isRequired) {
                 RatingPicker(field.label, selection: $draft.rating, maximum: maximum, labels: labels)
             }
         case .typed(let axis, let prompt, let help, let limit):
@@ -159,7 +159,7 @@ private struct ReviewComposerPart<Focus: Hashable>: View {
             )
             .focused(focus, equals: focusValue)
         case .photos(let maximum, let onAdd, let onRetry):
-            LabelledInput(label: field.label, isRequired: field.isRequired, error: field.error, naming: .asGroup) {
+            LabelledInput(field.label, error: field.error, isRequired: field.isRequired, naming: .asGroup) {
                 PhotoSlotGrid($draft.photos, maximum: maximum, marksMain: false, onAdd: onAdd, onRetry: onRetry)
             }
         }

@@ -215,13 +215,13 @@ extension LogCoverageTests {
         let item = ProductSummary(
             id: appText,
             title: Text(verbatim: appText),
-            price: Price(amount: 1_000, currencyCode: "INR"),
+            price: Pricing(amount: 1_000, currencyCode: "INR"),
             isSponsored: false
         )
         let suggestion = ProductSummary(
             id: appText + "-2",
             title: Text(verbatim: appText),
-            price: Price(amount: 500, currencyCode: "INR"),
+            price: Pricing(amount: 500, currencyCode: "INR"),
             isSponsored: false
         )
         let chosen = HeldValue<Set<ProductSummary.ID>>([])
@@ -240,10 +240,9 @@ extension LogCoverageTests {
         let events = BundlePickerEvents(log: log)
         let items = [item, suggestion]
         BundlePickerLook.toggle(suggestion.id, isOn: true, in: items, chosen: chosen.binding, events: events)
-        var work = BundlePickerWork()
         _ = BundlePickerLook.add(
-            work: &work,
             count: BundlePickerLook.count(of: items, chosen: chosen.value),
+            isAdding: false,
             events: events
         )
         return [Written(.info, "toggled index=1 isOn=true"), Written(.info, "addTapped count=2")]

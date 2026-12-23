@@ -139,7 +139,7 @@ struct RecordTests {
     @Test("A body is empty with nothing but white space: no files and no part")
     func emptyBodies() {
         let photo = MessageRecord.Attachment(reference: "p", contentType: "image/jpeg")
-        let part = MessageRecord.Part(kind: "offer", version: 1, payload: Data([1]))
+        let part = MessageRecord.Part(kind: "item", version: 1, payload: Data([1]))
         #expect(MessageRecord.Body(text: " \n").isEmpty)
         #expect(MessageRecord.Body(text: "Hi").isEmpty == false)
         #expect(MessageRecord.Body(text: "", attachments: [photo]).isEmpty == false)

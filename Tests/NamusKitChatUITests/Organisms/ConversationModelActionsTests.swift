@@ -201,18 +201,18 @@ struct ConversationModelActionsTests {
         let (model, service) = await open([incoming("How much?", id: "q", at: 999, isRead: true)])
         model.draft = "Still typing"
         model.startReply(to: key("q"))
-        await model.send(offer, text: " An offer of 5\n")
+        await model.send(sharedItem, text: " Item 5\n")
         let sent = ScriptedConversationService.Call.send(
-            text: "An offer of 5",
+            text: "Item 5",
             attachmentCount: 0,
             inReplyTo: id("q"),
-            part: offer
+            part: sharedItem
         )
         #expect(await service.calls.contains(sent))
         #expect(model.draft == "Still typing")
         #expect(model.composerMode == .newMessage)
-        #expect(await eventually { model.timeline.messageItems.last?.part == offer })
-        await model.send(offer, text: " \n")
+        #expect(await eventually { model.timeline.messageItems.last?.part == sharedItem })
+        await model.send(sharedItem, text: " \n")
         #expect(await service.calls.count(where: { if case .send = $0 { true } else { false } }) == 1)
     }
 

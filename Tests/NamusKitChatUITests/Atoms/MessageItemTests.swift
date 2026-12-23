@@ -33,11 +33,11 @@ struct MessageItemTests {
 
     @Test("A message's part comes with it for the app's view to draw, its words the fallback; none once deleted")
     func carriesPart() {
-        var message = incoming("An offer of 5", id: "o")
-        message.body.part = offer
+        var message = incoming("Item 5", id: "o")
+        message.body.part = sharedItem
         let item = MessageItem(message, people: people)
-        #expect(item.part == offer)
-        #expect(item.text == "An offer of 5")
+        #expect(item.part == sharedItem)
+        #expect(item.text == "Item 5")
         #expect(item.kind == .text)
         message.isDeleted = true
         #expect(MessageItem(message, people: people).part == nil)

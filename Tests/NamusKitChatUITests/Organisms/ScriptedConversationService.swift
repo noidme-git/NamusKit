@@ -12,7 +12,13 @@ actor ScriptedConversationService: ConversationService {
         case loadPage(before: MessageRecord.Key?, limit: Int)
         case loadMessages(Set<MessageRecord.ID>)
         case unreadCount
-        case send(text: String, attachmentCount: Int, inReplyTo: MessageRecord.ID?, part: MessageRecord.Part? = nil)
+        case send(
+            text: String,
+            attachmentCount: Int,
+            inReplyTo: MessageRecord.ID?,
+            part: MessageRecord.Part? = nil,
+            offer: MessageRecord.Offer? = nil
+        )
         case resend(MessageRecord.Key)
         case edit(MessageRecord.Key, text: String)
         case delete(MessageRecord.Key)
@@ -36,6 +42,8 @@ actor ScriptedConversationService: ConversationService {
     private var waiting: [Operation: [CheckedContinuation<Void, Never>]] = [:]
     private var subscribers: [Int: AsyncStream<ConversationRecord.Change>.Continuation] = [:]
     private var subscriberCount = 0
+    private var holdsSendReports = false
+    private var heldSendReports: [MessageRecord] = []
     private let now: @Sendable () -> Date
 
     init(
@@ -65,6 +73,22 @@ actor ScriptedConversationService: ConversationService {
         held.remove(operation)
         for continuation in waiting.removeValue(forKey: operation) ?? [] {
             continuation.resume()
+        }
+    }
+
+    /// Keeps each message sent from now on without reporting it, until ``releaseSendReports()``: a store whose
+    /// change comes after its send returns.
+    func holdSendReports() {
+        holdsSendReports = true
+    }
+
+    /// Reports the messages sent while their reports were held, and those sent after at once.
+    func releaseSendReports() {
+        holdsSendReports = false
+        let held = heldSendReports
+        heldSendReports = []
+        for message in held {
+            publish(.messagesSaved([message]))
         }
     }
 
@@ -158,7 +182,8 @@ actor ScriptedConversationService: ConversationService {
             text: body.text,
             attachmentCount: body.attachments.count,
             inReplyTo: inReplyTo,
-            part: body.part
+            part: body.part,
+            offer: body.offer
         )
         try await enter(.send, call)
         guard let conversation, conversation.id == conversationID else {
@@ -172,7 +197,12 @@ actor ScriptedConversationService: ConversationService {
             inReplyTo: inReplyTo,
             status: .pending
         )
-        deliver(message)
+        if holdsSendReports {
+            history.append(message)
+            heldSendReports.append(message)
+        } else {
+            deliver(message)
+        }
         return message
     }
 
