@@ -1,0 +1,18 @@
+package nostr
+
+import "github.com/noidme-git/NamusKit/relay/strict"
+
+// The problems this package finds, beside strict's own. Each is a strict.Problem: ParseEvent gives them in a
+// strict.Errors, at the path of the value that breaks the rule.
+const (
+	// NoValue is a key an event must give that it leaves out, or gives as null.
+	NoValue strict.Problem = "no value"
+	// NotLowercaseHex is text that isn't lowercase hex of its field's length: 64 digits for an ID or a public key,
+	// and 128 for a signature.
+	NotLowercaseHex strict.Problem = "not lowercase hex of its length"
+	// OutOfRange is an integer outside its field's range: a kind outside 0 to 65,535, or a date, a since, an until
+	// or a limit below 0 or above 2^53 − 1, the largest integer every JSON reader holds exactly.
+	OutOfRange strict.Problem = "number out of range"
+	// UnnamedTag is a tag with no name: an empty array, or null.
+	UnnamedTag strict.Problem = "tag with no name"
+)

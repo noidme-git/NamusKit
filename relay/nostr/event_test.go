@@ -1,0 +1,136 @@
+package nostr_test
+
+import (
+	"errors"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/strict"
+)
+
+// A signed note: NIP-19's sample key's "hello" at 1700000000, with no tags. Its ID and signature were made by
+// BIP-340's reference implementation, outside this module.
+const (
+	samplePubKey = "7e7e9c42a91bfef19fa929e5fda1b72e0ebc1a4c1141673e2794234d86addf4e"
+	sampleID     = "eeaf6019d3539958822e623fa80fea5459003a6d9bfbf79014b01fd9bb11d46b"
+	sampleSig    = "40045d0127d727726c2be839764058c35f1824bc71b2dafff5fdfc9f897c1430" +
+		"4f92e08d0c6be1db907483e2356f17110e786d693b70fa5fbf819460dea0b398"
+)
+
+// cleanEvent is an event every rule reads: the sample's fields, with two tags. The tags change its hash, which
+// ParseEvent doesn't check.
+const cleanEvent = `{"id":"` + sampleID + `","pubkey":"` + samplePubKey + `","created_at":1700000000,"kind":1,` +
+	`"tags":[["p","` + samplePubKey + `"],["t","go"]],"content":"hello","sig":"` + sampleSig + `"}`
+
+// edited is cleanEvent with its first old replaced by replacement.
+func edited(old, replacement string) string {
+	return strings.Replace(cleanEvent, old, replacement, 1)
+}
+
+func TestParseEventReadsAnEvent(t *testing.T) {
+	got, err := nostr.ParseEvent([]byte(cleanEvent))
+	if err != nil {
+		t.Fatalf("ParseEvent: %v", err)
+	}
+	want := nostr.Event{
+		ID:        sampleID,
+		PubKey:    samplePubKey,
+		CreatedAt: 1700000000,
+		Kind:      1,
+		Tags:      [][]string{{"p", samplePubKey}, {"t", "go"}},
+		Content:   "hello",
+		Sig:       sampleSig,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("ParseEvent:\n got %#v\nwant %#v", got, want)
+	}
+	noTags, err := nostr.ParseEvent([]byte(edited(`[["p","`+samplePubKey+`"],["t","go"]]`, `[]`)))
+	if err != nil || noTags.Tags == nil || len(noTags.Tags) != 0 {
+		t.Errorf("an event with no tags: %#v, %v; want empty tags, not nil", noTags.Tags, err)
+	}
+}
+
+func TestParseEventIsStrict(t *testing.T) {
+	tests := []struct {
+		name string
+		raw  string
+		want strict.Errors // nil: the event is read
+	}{
+		{"a key in another case", edited(`"kind":1`, `"Kind":1`),
+			strict.Errors{{Path: "$.Kind", Problem: strict.KeyInAnotherCase}}},
+		{"a Kelvin-sign K, which folds to k", edited(`"kind":1`, "\"\u212Aind\":1"),
+			strict.Errors{{Path: `$["\u212aind"]`, Problem: strict.KeyInAnotherCase}}},
+		{"a key given twice", edited(`"content":"hello"`, `"content":"hello","content":"bye"`),
+			strict.Errors{{Path: "$.content", Problem: strict.DuplicateKey}}},
+		{"a key given twice deeper down", edited(`"content"`, `"extra":{"a":1,"a":2},"content"`),
+			strict.Errors{{Path: "$.extra", Problem: strict.UnknownKey}, {Path: "$.extra.a", Problem: strict.DuplicateKey}}},
+		{"a key no event has", edited(`"content"`, `"extra":true,"content"`),
+			strict.Errors{{Path: "$.extra", Problem: strict.UnknownKey}}},
+		{"a date with a fraction", edited(`1700000000`, `1700000000.5`),
+			strict.Errors{{Path: "$.created_at", Problem: strict.BadNumber}}},
+		{"a kind with an exponent", edited(`"kind":1`, `"kind":1e0`),
+			strict.Errors{{Path: "$.kind", Problem: strict.BadNumber}}},
+		{"a kind as a string", edited(`"kind":1`, `"kind":"1"`),
+			strict.Errors{{Path: "$.kind", Problem: strict.WrongType}}},
+		{"the largest kind", edited(`"kind":1`, `"kind":65535`), nil},
+		{"a kind above 65,535", edited(`"kind":1`, `"kind":65536`),
+			strict.Errors{{Path: "$.kind", Problem: nostr.OutOfRange}}},
+		{"a kind below 0", edited(`"kind":1`, `"kind":-1`),
+			strict.Errors{{Path: "$.kind", Problem: nostr.OutOfRange}}},
+		{"a date before 1970", edited(`1700000000`, `-1`),
+			strict.Errors{{Path: "$.created_at", Problem: nostr.OutOfRange}}},
+		{"the largest date every reader holds exactly", edited(`1700000000`, `9007199254740991`), nil},
+		{"a date past it", edited(`1700000000`, `9007199254740992`),
+			strict.Errors{{Path: "$.created_at", Problem: nostr.OutOfRange}}},
+		{"an ID in uppercase hex", edited(sampleID, strings.ToUpper(sampleID)),
+			strict.Errors{{Path: "$.id", Problem: nostr.NotLowercaseHex}}},
+		{"an ID that isn't hex", edited(sampleID, "zz"+sampleID[2:]),
+			strict.Errors{{Path: "$.id", Problem: nostr.NotLowercaseHex}}},
+		{"a public key two digits short", edited(samplePubKey+`","created_at`, samplePubKey[2:]+`","created_at`),
+			strict.Errors{{Path: "$.pubkey", Problem: nostr.NotLowercaseHex}}},
+		{"a signature of 64 digits", edited(sampleSig, sampleSig[:64]),
+			strict.Errors{{Path: "$.sig", Problem: nostr.NotLowercaseHex}}},
+		{"a number in a tag", edited(`["t","go"]`, `["t",1]`),
+			strict.Errors{{Path: "$.tags[1][1]", Problem: strict.WrongType}}},
+		{"null in a tag", edited(`["t","go"]`, `["t",null]`),
+			strict.Errors{{Path: "$.tags[1][1]", Problem: strict.WrongType}}},
+		{"a tag with no name", edited(`["t","go"]`, `[]`),
+			strict.Errors{{Path: "$.tags[1]", Problem: nostr.UnnamedTag}}},
+		{"a null tag", edited(`["t","go"]`, `null`),
+			strict.Errors{{Path: "$.tags[1]", Problem: nostr.UnnamedTag}}},
+		{"tags as an object", edited(`[["p","`+samplePubKey+`"],["t","go"]]`, `{}`),
+			strict.Errors{{Path: "$.tags", Problem: strict.WrongType}}},
+		{"no signature", edited(`,"sig":"`+sampleSig+`"`, ``),
+			strict.Errors{{Path: "$.sig", Problem: nostr.NoValue}}},
+		{"null content", edited(`"hello"`, `null`),
+			strict.Errors{{Path: "$.content", Problem: nostr.NoValue}}},
+		{"every problem of the values at once",
+			strings.Replace(edited(sampleID, strings.ToUpper(sampleID)), `"kind":1`, `"kind":70000`, 1),
+			strict.Errors{{Path: "$.id", Problem: nostr.NotLowercaseHex}, {Path: "$.kind", Problem: nostr.OutOfRange}}},
+		{"data after the event", cleanEvent + ` {}`,
+			strict.Errors{{Path: "$", Problem: strict.TrailingData}}},
+		{"not an object", `[]`,
+			strict.Errors{{Path: "$", Problem: strict.WrongType}}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := nostr.ParseEvent([]byte(test.raw))
+			if test.want == nil {
+				if err != nil {
+					t.Fatalf("refused: %v", err)
+				}
+				return
+			}
+			var got strict.Errors
+			if !errors.As(err, &got) {
+				t.Fatalf("got %v (%T), want %v", err, err, test.want)
+			}
+			if !slices.Equal(got, test.want) {
+				t.Errorf("got  %v\nwant %v", got, test.want)
+			}
+		})
+	}
+}
