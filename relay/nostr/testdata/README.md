@@ -10,5 +10,7 @@ in [github.com/bitcoin/bips](https://github.com/bitcoin/bips/blob/master/bip-034
 BIP-340, by Pieter Wuille, Jonas Nick and Tim Ruffing, is under the 2-clause BSD licence. The repository's
 [THIRD-PARTY-NOTICES.md](../../../THIRD-PARTY-NOTICES.md) carries the notice.
 
-`schnorr_test.go` reads every row: each public key, message and signature, and whether BIP-340 says it verifies. The
-secret keys and auxiliary randomness in the file are BIP-340's published examples, not keys of anyone's.
+The tests of `internal/bip340` read every row: each public key, message and signature, and whether BIP-340 says it
+verifies; and for each row with a secret key, the public key and the signature, byte for byte, that BIP-340's Sign
+gives from it with the row's auxiliary randomness. The secret keys and auxiliary randomness in the file are BIP-340's
+published examples, not keys of anyone's.
