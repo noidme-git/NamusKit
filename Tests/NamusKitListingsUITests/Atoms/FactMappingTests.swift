@@ -38,6 +38,27 @@ struct FactMappingTests {
         #expect(shown(Samples.available, .date(DateComponents(year: 2027, month: 3, day: 4))) == "4 Mar 2027")
     }
 
+    @Test("A length and an amount read to VoiceOver in full: the unit's name, and the currency's")
+    func spoken() throws {
+        let length = NumberFormat.Style(.length(.centimeters, usage: .asProvided))
+        let money = NumberFormat.Style(.currency(code: "EUR"))
+        #expect(length.spoken.locale(Locale(identifier: "en_US")).format(56) == "56 centimeters")
+        #expect(money.spoken.locale(Locale(identifier: "en_US")).format(150) == "150 euros")
+
+        #expect(value(Samples.frameSize, .number(56)) == Text(56, format: length)
+            .accessibilityLabel(Text(56, format: length.spoken)))
+        #expect(value(Samples.frameSize, .number(56)) != Text(56, format: length))
+        #expect(value(Samples.deposit, .money(150, currencyCode: "EUR")) == Text(150, format: money)
+            .accessibilityLabel(Text(150, format: money.spoken)))
+    }
+
+    /// The text `value` shows as `key`'s fact; nil for no fact.
+    func value(_ key: ListingAttribute.Key, _ value: AttributeValue) -> Text? {
+        guard let fact = Fact(Samples.attribute(key), value: value, yes: Text("Yes"), no: Text("No")),
+              case .shown(let text) = fact.value else { return nil }
+        return text
+    }
+
     @Test("A year is written without grouping")
     func year() {
         #expect(shown(Samples.year, .number(2015)) == "2015")

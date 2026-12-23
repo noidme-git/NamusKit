@@ -10,8 +10,9 @@ extension Fact {
     ///
     /// - **Text:** as the owner wrote it.
     /// - **A number:** as its measure says, through ``NumberFormat/Style``: a year never grouped, "2015"; a length
-    ///   "56 cm"; the backend's own unit after the number, "48 MP".
-    /// - **Money:** as every price is written.
+    ///   "56 cm"; the backend's own unit after the number, "48 MP". VoiceOver reads its spoken form, a unit by its
+    ///   name: "56 centimeters".
+    /// - **Money:** as every price is written, and read with the currency's name: "150 euros".
     /// - **A choice:** the options' names, listed: "Black, Red".
     /// - **A flag:** `yes` or `no`.
     /// - **A day:** its day, month and year.
@@ -53,12 +54,9 @@ extension Fact {
         case (.text, .text(let text)):
             return Text(verbatim: text)
         case (.number(_, _, let measure), .number(let number)):
-            return Text(Double(truncating: number as NSNumber), format: NumberFormat.Style(NumberFormat(measure)))
+            return spoken(number, NumberFormat.Style(NumberFormat(measure)))
         case (.money, .money(let amount, let currencyCode)):
-            return Text(
-                Double(truncating: amount as NSNumber),
-                format: NumberFormat.Style(.currency(code: currencyCode))
-            )
+            return spoken(amount, NumberFormat.Style(.currency(code: currencyCode)))
         case (.choice(let choice), .choice(let ids)):
             var listed: [ListingAttribute.Option] = []
             if case .listed(let options) = choice.options {
@@ -80,5 +78,11 @@ extension Fact {
         default:
             return nil
         }
+    }
+
+    /// `number` written in `style`, which VoiceOver reads in its spoken form: units and currencies by their names.
+    private static func spoken(_ number: Decimal, _ style: NumberFormat.Style) -> Text {
+        let value = Double(truncating: number as NSNumber)
+        return Text(value, format: style).accessibilityLabel(Text(value, format: style.spoken))
     }
 }
