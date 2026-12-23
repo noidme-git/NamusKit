@@ -68,7 +68,9 @@ func (r Reason) Words() string {
 	return "the blob is refused"
 }
 
-// Error renders the reason as X-Reason carries it: its words and, in brackets, its id.
+// Error renders the reason as X-Reason carries it: its words, a space and its id in brackets. For the reasons here
+// it is printable ASCII with no bracket in the words, so a client reads the id from the end and shows its own
+// words: the server's words may change, and the id doesn't.
 func (r Reason) Error() string {
 	return r.Words() + " [" + string(r) + "]"
 }
