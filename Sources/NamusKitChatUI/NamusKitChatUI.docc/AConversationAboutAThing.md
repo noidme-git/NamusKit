@@ -86,7 +86,11 @@ shows what happened.
 The model folds the steps it shows with ``OfferProgress``, by turn alone: whose turn it is, the latest amount, and how
 the offer ended, its lapse measured on the injected clock while the screen shows it. A make or a counter gets a card,
 ``MessageItem/offer``; an answer shows as its words. A step out of turn or after the end changes nothing, and the
-model logs it by its kind.
+model logs it by its kind; so does the person's own step that failed to send, until it's sent again. From the moment
+the person answers until the answer shows, the card offers no answers, so a second tap sends no second step.
+
+The fold covers the messages the model shows, the pages read so far. A counter whose make is on an older page shows
+as its words, with no card, and can't be answered until the person scrolls back to the make and its page is read.
 
 ```swift
 import NamusKitChatUI
@@ -109,7 +113,7 @@ struct MessageRow: View {
             }
             .offerEntry(isPresented: $isCountering, step: .counter, currencyCode: offer.price.currencyCode,
                         suggested: offer.price.amount) { amount in
-                await model.respond(to: id, with: .counter, amount: amount)
+                if let failure = await model.respond(to: id, with: .counter, amount: amount) { throw failure.error }
             }
         } else {
             Text(verbatim: item.text)
@@ -121,7 +125,12 @@ struct MessageRow: View {
 Make an offer from the app's own button, such as one beside the composer, with the same sheet and
 ``ConversationModel/makeOffer(amount:currencyCode:subject:expirationDate:)``. A step the offer doesn't allow, or one
 that names no amount above zero, isn't sent; the model's ``ConversationModel/failure`` says why, with a
-``ConversationError``.
+``ConversationError``. Both actions hand that failure back too, nil once the step went, so the sheet throws it and
+stays open with the amount typed, to send again. A counter can lapse like a make, through
+``ConversationModel/respond(to:with:amount:expirationDate:)``'s `expirationDate`.
+
+An offer's steps offer no edit and no delete for everyone, which would rewrite the offer on both sides: a side takes
+its amount back by withdrawing it.
 
 ### The app's rules
 
