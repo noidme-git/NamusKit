@@ -78,14 +78,15 @@ extension NostrListingService {
     }
 
     /// Sends the recorded deletion of the listing at `address` to each relay that may still have the listing, and
-    /// forgets each that takes it; once the app's relay has taken it, deletes the recorded photos from the photo host,
-    /// and forgets each that goes; and forgets the record once nothing is left. A relay nothing reaches is left out. A
-    /// record that can't be read now isn't written over: `recorded`, when given, is the one to send.
+    /// forgets each that's done with it; once the app's relay has taken it, deletes the recorded photos from the photo
+    /// host, and forgets each that goes; and forgets the record once nothing is left. A relay nothing reaches is left
+    /// out, and so is one other than the app's that refuses the deletion for good. A record that can't be read now
+    /// isn't written over: `recorded`, when given, is the one to send.
     ///
-    /// - Throws: As the app's relay answers; ``ListingsError/serverUnavailable`` while another relay hasn't taken the
-    ///   deletion; and the photo host's failure, as ``deletePhotos(_:)`` gives it, while a photo is left: each sent
-    ///   again when the change is. When the app's relay refuses the deletion for good, it's forgotten with its photos,
-    ///   so the next attempt signs one afresh.
+    /// - Throws: As the app's relay answers; ``ListingsError/serverUnavailable`` while another relay that might take
+    ///   the deletion when it's sent again hasn't; and the photo host's failure, as ``deletePhotos(_:)`` gives it,
+    ///   while a photo is left: each sent again when the change is. When the app's relay refuses the deletion for
+    ///   good, it's forgotten with its photos, so the next attempt signs one afresh.
     func sendDeletion(
         of address: EventAddress,
         recorded: RelayRecords.Record? = nil
@@ -127,8 +128,9 @@ extension NostrListingService {
         log.info("Every relay took the deletion of \(redacted: address.tagValue)")
     }
 
-    /// Sends `deletion` to the relays at `urls`, and gives those that took it, or that nothing reaches, and the app's
-    /// relay's refusal, when it refused it.
+    /// Sends `deletion` to the relays at `urls`, and gives those done with it and the app's relay's refusal, when it
+    /// refused it. A relay is done with it once it holds it; so is one nothing reaches, and one other than the app's
+    /// that refused it in a way sending it again won't change, which is left out.
     private func send(_ deletion: Event, to urls: Set<URL>) async -> (done: Set<URL>, refusal: ListingsError?) {
         let outcomes = urls.isEmpty ? [:] : await relays.publish(deletion, to: urls)
         var done: Set<URL> = []
@@ -147,10 +149,13 @@ extension NostrListingService {
                 } catch {
                     refusal = error
                 }
-            } else if outcome.isAccepted {
-                done.insert(url)
-            } else {
+            } else if outcome.isWorthSendingAgain {
                 log.warning("\(public: host) didn't take a deletion: \(public: outcome.description)")
+            } else {
+                if !outcome.mayHoldEvent {
+                    log.warning("\(public: host) won't take a deletion: \(public: outcome.description); it's left out")
+                }
+                done.insert(url)
             }
         }
         return (done, refusal)

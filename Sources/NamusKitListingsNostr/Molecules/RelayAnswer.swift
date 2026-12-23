@@ -53,3 +53,27 @@ enum RelayAnswer: Equatable {
         !prefix.isEmpty && reason.message.lowercased().hasPrefix(prefix.lowercased())
     }
 }
+
+/// A relay's answer as the service reads it from a relay other than the app's, whose answers never decide a change.
+extension PublishOutcome {
+    /// Whether the relay may hold the event: it took it, said it had it already, or didn't answer in time.
+    var mayHoldEvent: Bool {
+        switch self {
+        case .accepted, .timedOut: true
+        case .refused(let reason): reason.code == .duplicate
+        case .failed: false
+        }
+    }
+
+    /// Whether sending the event to the relay again might bring another answer, as ``RelayAnswer`` reads one: after a
+    /// rate limit, a want of credentials, the relay's failure, no answer in time or a failed connection. Never once
+    /// the relay holds the event, nor after a refusal that won't pass however often it's sent.
+    var isWorthSendingAgain: Bool {
+        do throws(ListingsError) {
+            _ = try RelayAnswer(self, heldPrefix: "")
+            return false
+        } catch {
+            return error.isRetryable
+        }
+    }
+}

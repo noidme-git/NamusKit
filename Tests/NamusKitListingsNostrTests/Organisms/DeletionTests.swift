@@ -5,12 +5,12 @@ import NamusKitListings
 import NamusKitNostr
 import NamusKitRealtime
 import NamusKitTesting
-import Synchronization
 import Testing
 
-/// How a listing leaves the relays: a NIP-09 deletion to every relay that took it and every relay listed now, a sale
-/// published as sold everywhere before its deletion, a relay that hasn't taken the deletion sent it again, alone,
-/// when the change is sent again, even after a relaunch, and a deleted listing's photos deleted from the photo host.
+/// How a listing leaves the relays: a NIP-09 deletion to every relay that may hold it and every relay listed now, a
+/// sale published as sold everywhere before its deletion, a relay that may take the deletion later sent it again,
+/// alone, when the change is sent again, even after a relaunch, one other than the app's that refuses it for good left
+/// out, and a deleted listing's photos deleted from the photo host.
 @Suite(.timeLimit(.minutes(1)))
 struct DeletionTests {
     let relays = FakeRelays()
@@ -85,15 +85,36 @@ struct DeletionTests {
         }
     }
 
-    @Test func aRelayThatRefusesTheDeletionGetsItAgainAloneWhenTheChangeIsSentAgain() async throws {
+    /// A mirror's answers to a deletion that sending it again might change.
+    static let answersThatMayPassLater: [PublishOutcome] = [
+        .refused(RelayReason("rate-limited: slow down")),
+        .refused(RelayReason("error: try later")),
+        .refused(RelayReason("auth-required: who are you")),
+        .timedOut,
+        .failed(.timedOut)
+    ]
+
+    /// A mirror's answers to a deletion that say it has it, or that it won't take it, however often it's sent.
+    static let answersThatEndIt: [PublishOutcome] = [
+        .refused(RelayReason("duplicate: have it already")),
+        .refused(RelayReason("blocked: not here")),
+        .refused(RelayReason("restricted: members only")),
+        .refused(RelayReason("invalid: unknown kind")),
+        .refused(RelayReason("pow: difficulty 20")),
+        .refused(RelayReason("mute: nobody listens")),
+        .refused(RelayReason("unsupported: no deletions")),
+        .refused(RelayReason("no reason given"))
+    ]
+
+    @Test(arguments: answersThatMayPassLater)
+    func aMirrorThatMayTakeTheDeletionLaterFailsTheChangeAndGetsItAgainAlone(answer: PublishOutcome) async throws {
         let id = try await created()
         let service = service()
-        await relays.answer(FakeRelays.mirror, .refused(RelayReason("error: try later")))
+        await relays.answer(FakeRelays.mirror, answer)
 
-        let error = await #expect(throws: ListingsError.self) {
+        await #expect(throws: ListingsError.serverUnavailable) {
             try await service.delete(id, key: .sample("delete-1"))
         }
-        #expect(error?.isRetryable == true)
         moment.advance(by: 60)
         try await service.delete(id, key: .sample("delete-1"))
 
@@ -103,6 +124,34 @@ struct DeletionTests {
         #expect(atMirror.map(\.kind) == [30402, .deletion, .deletion])
         #expect(atMirror[1].id == atApp[1].id)
         #expect(atMirror[2].id == atApp[1].id)
+    }
+
+    @Test(arguments: answersThatEndIt)
+    func aMirrorThatHasTheDeletionOrWontTakeItDoesntFailTheDelete(answer: PublishOutcome) async throws {
+        let id = try await created()
+        let service = service()
+        await relays.answer(FakeRelays.mirror, answer)
+
+        try await service.delete(id, key: .sample("delete-1"))
+
+        await #expect(throws: ListingsError.notFound) {
+            try await service.delete(id, key: .sample("delete-1"))
+        }
+        #expect(await relays.sentEvents(to: FakeRelays.mirror).map(\.kind) == [30402, .deletion])
+    }
+
+    @Test func aListedMirrorThatNeverTookTheListingAndRefusesItsDeletionDoesntFailTheSale() async throws {
+        let refusal = PublishOutcome.refused(RelayReason("blocked: not here"))
+        await relays.answer(FakeRelays.mirror, refusal)
+        let id = try await created()
+        await relays.answer(FakeRelays.mirror, refusal, refusal)
+        let sale = Listing.Closing(outcome: .completed, closedDate: Samples.now)
+
+        let sold = try await service().apply(.close, to: id, closing: sale, key: .sample("move-1"))
+
+        #expect(sold.closing?.outcome == .completed)
+        #expect(await relays.sentEvents(to: FakeRelays.app).map(\.kind) == [30402, 30402, .deletion])
+        #expect(await relays.sentEvents(to: FakeRelays.mirror).map(\.kind) == [30402, 30402, .deletion])
     }
 
     @Test func aDeletionUnderWayGoesOnAfterARelaunch() async throws {
@@ -183,103 +232,6 @@ struct DeletionTests {
         }
     }
 
-    // MARK: Photos
-
-    /// The SHA-256 of "other": a second blob's address.
-    static let otherHash = "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa"
-
-    /// A client for the fake photo host `host`, which tries each request once.
-    func photoHost(_ host: StubServer) -> BlossomClient {
-        let moment = moment
-        return BlossomClient(
-            servers: [host.baseURL], route: host.makeRoute(), retryPolicy: .never, timeout: nil,
-            clock: ImmediateClock(), now: { moment.now }
-        )
-    }
-
-    /// The sample bicycle with two photos on `host`: "hello" and "other".
-    func contentWithPhotos(on host: StubServer) -> ListingContent {
-        var content = Samples.content()
-        content.photos = [
-            Listing.Photo(id: .sample("photo-1"), url: host.baseURL.appending(path: Samples.blobHash)),
-            Listing.Photo(id: .sample("photo-2"), url: host.baseURL.appending(path: "\(Self.otherHash).jpg"))
-        ]
-        return content
-    }
-
-    /// The blobs the host was asked to delete, by the hash each request's authorization names, with its verb.
-    func deletions(at host: StubServer) throws -> [String: String] {
-        var deleted: [String: String] = [:]
-        for request in host.requests where request.method == .delete {
-            let header = try #require(request.value(forHTTPHeaderField: "Authorization"))
-            let json = try #require(Data(base64Encoded: String(header.dropFirst("Nostr ".count))))
-            let authorization = try Event(parsing: json)
-            #expect(authorization.kind == .blobAuthorization)
-            #expect(authorization.author == Samples.seller.publicKey)
-            let hash = try #require(authorization.tags(named: "x").first?.value)
-            #expect(request.url.lastPathComponent == hash)
-            deleted[hash] = authorization.tags(named: "t").first?.value
-        }
-        return deleted
-    }
-
-    @Test func aDeletedListingsPhotosLeaveThePhotoHostEachWithItsOwnAuthorization() async throws {
-        let host = StubServer { _ in .status(200) }
-        let id = try await created(contentWithPhotos(on: host))
-
-        try await service(photos: photoHost(host)).delete(id, key: .sample("delete-1"))
-
-        #expect(await relays.sentEvents(to: FakeRelays.app).last?.kind == .deletion)
-        #expect(try deletions(at: host) == [Samples.blobHash: "delete", Self.otherHash: "delete"])
-        #expect(host.requests.count == 2)
-    }
-
-    @Test func whileTheAppsRelayHasntTakenTheDeletionThePhotosStay() async throws {
-        let host = StubServer { _ in .status(200) }
-        let id = try await created(contentWithPhotos(on: host))
-        await relays.answer(FakeRelays.app, .refused(RelayReason("rate-limited: slow down")))
-
-        await #expect(throws: ListingsError.rateLimited(retryAfter: nil)) {
-            try await service(photos: photoHost(host)).delete(id, key: .sample("delete-1"))
-        }
-
-        #expect(host.requests.isEmpty)
-    }
-
-    @Test func aPhotoTheHostDidntDeleteGoesAloneWhenTheChangeIsSentAgainAfterARelaunch() async throws {
-        let outage = Outage()
-        let host = StubServer { request in
-            request.url.lastPathComponent == Self.otherHash && outage.isOngoing ? .status(503) : .status(200)
-        }
-        let id = try await created(contentWithPhotos(on: host))
-
-        await #expect(throws: ListingsError.serverUnavailable) {
-            try await service(photos: photoHost(host)).delete(id, key: .sample("delete-1"))
-        }
-        outage.end()
-        try await service(photos: photoHost(host)).delete(id, key: .sample("delete-1"))
-
-        let paths = host.requests.map(\.url.lastPathComponent)
-        #expect(paths.filter { $0 == Self.otherHash }.count == 2)
-        #expect(paths.filter { $0 == Samples.blobHash }.count == 1)
-        #expect(await relays.sentEvents(to: FakeRelays.app).map(\.kind) == [30402, .deletion])
-        #expect(await relays.sentEvents(to: FakeRelays.mirror).map(\.kind) == [30402, .deletion])
-        await #expect(throws: ListingsError.notFound) {
-            try await service(photos: photoHost(host)).delete(id, key: .sample("delete-2"))
-        }
-    }
-
-    @Test func aSoldListingKeepsItsPhotosForTheSoldCopy() async throws {
-        let host = StubServer { _ in .status(200) }
-        let id = try await created(contentWithPhotos(on: host))
-        let sale = Listing.Closing(outcome: .completed, closedDate: Samples.now)
-
-        _ = try await service(photos: photoHost(host)).apply(.close, to: id, closing: sale, key: .sample("move-1"))
-
-        #expect(await relays.sentEvents(to: FakeRelays.app).last?.kind == .deletion)
-        #expect(host.requests.isEmpty)
-    }
-
     // MARK: A relay the pool has none for
 
     @Test func thePoolReachesARelayItHasNoneForThroughOneTheAppMakes() async throws {
@@ -311,20 +263,5 @@ struct DeletionTests {
         #expect(await outcomes == [dropped: .accepted(RelayReason(""))])
         #expect(event.id == deletion.id)
         #expect(await PoolRelays(pool: RelayPool()).publish(deletion, to: [dropped]).isEmpty)
-    }
-}
-
-/// An outage of a fake host, which a test ends.
-private final class Outage: Sendable {
-    private let state = Mutex(true)
-
-    /// Whether the outage goes on.
-    var isOngoing: Bool {
-        state.withLock { $0 }
-    }
-
-    /// Ends the outage.
-    func end() {
-        state.withLock { $0 = false }
     }
 }

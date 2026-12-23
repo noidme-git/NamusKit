@@ -105,7 +105,8 @@ extension NostrListingService {
     /// - Throws: ``ListingsError/notFound`` when the relay has no such listing, ``ListingsError/notAllowed`` for
     ///   someone else's or a move the lifecycle doesn't allow now, ``ListingsError/unsupported`` for a submit or an
     ///   appeal, which go to moderators rather than relays, and as the app's relay answers; for a sale,
-    ///   ``ListingsError/serverUnavailable`` while another relay hasn't taken its deletion.
+    ///   ``ListingsError/serverUnavailable`` while another relay that might take its deletion when it's sent again
+    ///   hasn't.
     public func apply(
         _ move: Listing.Move,
         to id: Listing.ID,
@@ -150,12 +151,14 @@ extension NostrListingService {
 
     /// Deletes the listing with a NIP-09 deletion of its address and its latest version, sent to every relay that
     /// took it and every relay listed now, and, once the app's relay has taken it, deletes its photos from the photo
-    /// host, each with an authorization of its own: done once each relay has taken the deletion and each photo is gone.
+    /// host, each with an authorization of its own: done once each relay holds the deletion, or refused it for good
+    /// if it isn't the app's, and each photo is gone.
     ///
     /// - Throws: ``ListingsError/notFound`` when the relay has no such listing, ``ListingsError/notAllowed`` for
     ///   someone else's or one the lifecycle doesn't let its owner delete now, as the app's relay answers,
-    ///   ``ListingsError/serverUnavailable`` while another relay hasn't taken the deletion, and the photo host's
-    ///   failure while a photo is left. Sending the change again sends only what's left.
+    ///   ``ListingsError/serverUnavailable`` while another relay that might take the deletion when it's sent again
+    ///   hasn't, and the photo host's failure while a photo is left. Sending the change again sends only what's
+    ///   left.
     public func delete(_ id: Listing.ID, key: ListingWrite.ID) async throws(ListingsError) {
         guard let address = codec.address(of: id) else { throw .notFound }
         guard address.author == signer.publicKey else { throw .notAllowed }

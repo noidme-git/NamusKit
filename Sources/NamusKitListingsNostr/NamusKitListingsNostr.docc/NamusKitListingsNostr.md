@@ -63,9 +63,11 @@ A deleted listing goes with a NIP-09 deletion of its address and its latest vers
 recorded for it and every relay listed now, so it reaches a mirror the app has since dropped, through a relay the app's
 `makeRelay` makes for it. A sold listing goes to all of them as sold first, with an expiry no later than the format's
 ``ListingEventFormat/soldLifetime``, so a relay that ignores deletions shows it sold, and then its deletion goes to them
-all. While a relay hasn't taken a deletion, the change fails as `ListingsError.serverUnavailable`, so an outbox sends
-it again, and the same deletion goes to that relay alone, even after a relaunch; the log names such a relay by its host
-alone.
+all. While a relay that might take a deletion when it's sent again hasn't, after a rate limit, a want of credentials,
+its own failure, no answer in time or a failed connection, the change fails as `ListingsError.serverUnavailable`, so an
+outbox sends it again, and the same deletion goes to that relay alone, even after a relaunch. A relay other than the
+app's that refuses a deletion for good, with `blocked:`, `restricted:`, `invalid:` or the like, is left out, so it never
+fails the change. The log names such relays by their host alone.
 
 ### Photos
 
