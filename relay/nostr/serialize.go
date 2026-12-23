@@ -20,23 +20,53 @@ func (e Event) Serialized() []byte {
 	serialized = strconv.AppendInt(serialized, e.CreatedAt, 10)
 	serialized = append(serialized, ',')
 	serialized = strconv.AppendInt(serialized, int64(e.Kind), 10)
-	serialized = append(serialized, ",["...)
-	for index, tag := range e.Tags {
-		if index > 0 {
-			serialized = append(serialized, ',')
-		}
-		serialized = append(serialized, '[')
-		for position, value := range tag {
-			if position > 0 {
-				serialized = append(serialized, ',')
-			}
-			serialized = appendText(serialized, value)
-		}
-		serialized = append(serialized, ']')
-	}
-	serialized = append(serialized, "],"...)
+	serialized = append(serialized, ',')
+	serialized = appendTags(serialized, e.Tags)
+	serialized = append(serialized, ',')
 	serialized = appendText(serialized, e.Content)
 	return append(serialized, ']')
+}
+
+// MarshalJSON writes the event as NIP-01 sends it: one object with its seven keys in NIP-01's order (id, pubkey,
+// created_at, kind, tags, content, sig), with no space, its strings written as Serialized writes them, and nil tags
+// as an empty list. ParseEvent reads it back as the event. json.Marshal escapes <, > and &, and U+2028 and U+2029, on
+// top of it, unless its Encoder's SetEscapeHTML is false; the JSON reads back as the same event either way.
+func (e Event) MarshalJSON() ([]byte, error) {
+	written := make([]byte, 0, 320+len(e.Content))
+	written = append(written, `{"id":`...)
+	written = appendText(written, e.ID)
+	written = append(written, `,"pubkey":`...)
+	written = appendText(written, e.PubKey)
+	written = append(written, `,"created_at":`...)
+	written = strconv.AppendInt(written, e.CreatedAt, 10)
+	written = append(written, `,"kind":`...)
+	written = strconv.AppendInt(written, int64(e.Kind), 10)
+	written = append(written, `,"tags":`...)
+	written = appendTags(written, e.Tags)
+	written = append(written, `,"content":`...)
+	written = appendText(written, e.Content)
+	written = append(written, `,"sig":`...)
+	written = appendText(written, e.Sig)
+	return append(written, '}'), nil
+}
+
+// appendTags appends tags as a JSON list of lists of strings, as Serialized writes them; nil as an empty list.
+func appendTags(written []byte, tags [][]string) []byte {
+	written = append(written, '[')
+	for index, tag := range tags {
+		if index > 0 {
+			written = append(written, ',')
+		}
+		written = append(written, '[')
+		for position, value := range tag {
+			if position > 0 {
+				written = append(written, ',')
+			}
+			written = appendText(written, value)
+		}
+		written = append(written, ']')
+	}
+	return append(written, ']')
 }
 
 // ComputeID is the ID the event's fields give it: the SHA-256 of Serialized, as 64 lowercase hex digits.

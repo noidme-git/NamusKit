@@ -1,6 +1,10 @@
 package nostr_test
 
 import (
+	"bytes"
+	"encoding/json"
+	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/nostr"
@@ -112,5 +116,64 @@ func TestSerializedWritesNoTagsAsAnEmptyList(t *testing.T) {
 	event := nostr.Event{PubKey: samplePubKey, CreatedAt: 1700000000, Kind: 1, Content: "hello"}
 	if got := event.ComputeID(); got != sampleID {
 		t.Errorf("an event with nil tags: got %s, want %s", got, sampleID)
+	}
+}
+
+// An event's JSON is NIP-01's object: its keys in NIP-01's order, with no space, its strings escaped as Serialized
+// escapes them, and nil tags as an empty list, which ParseEvent reads; encoding/json's own form writes them as null.
+func TestEventJSON(t *testing.T) {
+	head := `{"id":"` + sampleID + `","pubkey":"` + samplePubKey + `","created_at":1700000000,"kind":1,`
+	tail := `,"sig":"` + sampleSig + `"}`
+	tests := []struct {
+		name  string
+		event nostr.Event
+		want  string
+	}{
+		{"the sample", sampleEvent(), head + `"tags":[],"content":"hello"` + tail},
+		{"nil tags", func() nostr.Event { e := sampleEvent(); e.Tags = nil; return e }(),
+			head + `"tags":[],"content":"hello"` + tail},
+		{"tags of every shape", func() nostr.Event {
+			e := sampleEvent()
+			e.Tags = [][]string{{"t"}, {"e", ""}, {"x", "a\"b", "c"}}
+			return e
+		}(), head + `"tags":[["t"],["e",""],["x","a\"b","c"]],"content":"hello"` + tail},
+		{"characters encoding/json escapes and JSON.stringify doesn't", func() nostr.Event {
+			e := sampleEvent()
+			e.Content = "<a & b>\u2028\u2029\x00\x7f"
+			return e
+		}(), head + `"tags":[],"content":"<a & b>` + "\u2028\u2029" + `\u0000` + "\x7f" + `"` + tail},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var written bytes.Buffer
+			encoder := json.NewEncoder(&written)
+			encoder.SetEscapeHTML(false)
+			if err := encoder.Encode(test.event); err != nil {
+				t.Fatalf("Encode: %v", err)
+			}
+			if got := strings.TrimSuffix(written.String(), "\n"); got != test.want {
+				t.Errorf("JSON:\n got %s\nwant %s", got, test.want)
+			}
+			read, err := nostr.ParseEvent([]byte(test.want))
+			if err != nil {
+				t.Fatalf("ParseEvent: %v", err)
+			}
+			want := test.event
+			if want.Tags == nil {
+				want.Tags = [][]string{}
+			}
+			if !reflect.DeepEqual(read, want) {
+				t.Errorf("ParseEvent: got %+v, want %+v", read, want)
+			}
+		})
+	}
+	// json.Marshal escapes <, > and & on top, which reads back as the same text.
+	written, err := json.Marshal(struct{ Event nostr.Event }{func() nostr.Event {
+		e := sampleEvent()
+		e.Tags = nil
+		return e
+	}()})
+	if err != nil || !strings.Contains(string(written), `"tags":[]`) {
+		t.Errorf("json.Marshal of an event inside a value: %s, %v; want its tags as []", written, err)
 	}
 }
