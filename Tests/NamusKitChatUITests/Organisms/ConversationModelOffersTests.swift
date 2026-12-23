@@ -128,6 +128,25 @@ struct ConversationModelOffersTests {
         #expect(sent.map(\.1) == [sentence(.decline), sentence(.withdraw)])
     }
 
+    @Test("A counter that failed to send gives the card its answers back, and can't be sent again beside them")
+    func failedCounterIsAnsweredFromItsCard() async throws {
+        let service = ScriptedConversationService(messages: [offerStep(.make, 500, by: asha, id: "make", at: 10)])
+        let model = makeModel(service)
+        await model.start()
+        #expect(await model.respond(to: firstOffer, with: .counter, amount: 450) == nil)
+        #expect(await eventually { model.item("make")?.offer?.state == .countered })
+        var counter = try #require(await service.history.last { $0.body.offer?.step == .counter })
+        counter.status = .failed
+        await service.deliver(counter)
+        #expect(await eventually { model.item("make")?.offer?.responses == [.accept, .counter, .decline] })
+        await model.resend(counter.key)
+        #expect(model.failure?.operation == .resend)
+        #expect(model.failure?.error as? ConversationError == .notAllowed(.resend))
+        await settle()
+        #expect(await !service.calls.contains(.resend(counter.key)))
+        #expect(model.item("make")?.offer?.responses == [.accept, .counter, .decline])
+    }
+
     @Test("A step out of turn or after the end isn't sent, and a failure says which step the offer doesn't allow")
     func refusesOutOfTurn() async {
         let service = ScriptedConversationService(messages: [
