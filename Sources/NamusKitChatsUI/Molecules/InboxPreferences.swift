@@ -1,36 +1,36 @@
 import Foundation
-import NamusKitMessaging
+import NamusKitChatUI
 import NamusKitWire
 
-/// What the person sets on their conversations that the message store doesn't keep: pins, unread marks and folders.
+/// What the person sets on their conversations that the app's service doesn't keep: pins, unread marks and folders.
 ///
 /// A value: an ``InboxModel`` changes its copy, and a ``PreferenceStore`` keeps it in a file. Each change is a method,
 /// so a change made before the file could be read can be made again on what the file holds.
 struct InboxPreferences: Sendable, Equatable {
     /// The pinned conversations, the latest pinned first.
-    private(set) var pins: [Conversation.ID] = []
+    private(set) var pins: [ConversationRecord.ID] = []
     /// The conversations the person marked unread.
-    private(set) var unreadMarks: Set<Conversation.ID> = []
+    private(set) var unreadMarks: Set<ConversationRecord.ID> = []
     /// The person's folders, in the order they were made.
     private(set) var folders: [InboxFolder] = []
 
     // MARK: Pins
 
     /// Pins `id` above the conversations pinned before it. Does nothing when it's pinned already.
-    mutating func pin(_ id: Conversation.ID) {
+    mutating func pin(_ id: ConversationRecord.ID) {
         guard !pins.contains(id) else { return }
         pins.insert(id, at: 0)
     }
 
     /// Takes `id`'s pin off. Does nothing when it has none.
-    mutating func unpin(_ id: Conversation.ID) {
+    mutating func unpin(_ id: ConversationRecord.ID) {
         pins.removeAll { $0 == id }
     }
 
     /// Takes the pins of the conversations in `ids` off.
     ///
     /// - Returns: The conversations whose pins it took off.
-    mutating func unpin(_ ids: Set<Conversation.ID>) -> [Conversation.ID] {
+    mutating func unpin(_ ids: Set<ConversationRecord.ID>) -> [ConversationRecord.ID] {
         let unpinned = pins.filter(ids.contains)
         pins.removeAll(where: ids.contains)
         return unpinned
@@ -40,7 +40,7 @@ struct InboxPreferences: Sendable, Equatable {
     /// of conversations that aren't in `shown` stay as they are.
     ///
     /// - Returns: The conversations whose pins it took off.
-    mutating func keepPins(atMost limit: Int, among shown: Set<Conversation.ID>) -> [Conversation.ID] {
+    mutating func keepPins(atMost limit: Int, among shown: Set<ConversationRecord.ID>) -> [ConversationRecord.ID] {
         let over = pins.filter(shown.contains).dropFirst(max(limit, 0))
         return unpin(Set(over))
     }
@@ -48,7 +48,7 @@ struct InboxPreferences: Sendable, Equatable {
     // MARK: Unread marks
 
     /// Marks `id` unread, or takes the mark off.
-    mutating func setUnreadMark(_ isMarked: Bool, for id: Conversation.ID) {
+    mutating func setUnreadMark(_ isMarked: Bool, for id: ConversationRecord.ID) {
         if isMarked {
             unreadMarks.insert(id)
         } else {
@@ -80,7 +80,7 @@ struct InboxPreferences: Sendable, Equatable {
     // MARK: Conversations that go
 
     /// Forgets everything about `id`: its pin, its unread mark, and its place in folders.
-    mutating func forget(_ id: Conversation.ID) {
+    mutating func forget(_ id: ConversationRecord.ID) {
         forget { $0 == id }
     }
 
@@ -88,13 +88,13 @@ struct InboxPreferences: Sendable, Equatable {
     ///
     /// - Returns: Whether anything was forgotten.
     @discardableResult
-    mutating func keepOnly(_ existing: Set<Conversation.ID>) -> Bool {
+    mutating func keepOnly(_ existing: Set<ConversationRecord.ID>) -> Bool {
         let before = self
         forget { !existing.contains($0) }
         return self != before
     }
 
-    private mutating func forget(where isGone: (Conversation.ID) -> Bool) {
+    private mutating func forget(where isGone: (ConversationRecord.ID) -> Bool) {
         pins.removeAll(where: isGone)
         unreadMarks = unreadMarks.filter { !isGone($0) }
         for index in folders.indices {
@@ -108,7 +108,8 @@ struct InboxPreferences: Sendable, Equatable {
 extension InboxPreferences {
     /// The versions of the stored form.
     enum Version: UInt8, Sendable {
-        /// The first: canonical JSON of pins, unread marks and folders, conversations by their IDs' text.
+        /// The first: canonical JSON of pins, unread marks and folders, conversations by their IDs' text, as the app
+        /// gives it.
         case first = 1
     }
 
@@ -126,10 +127,10 @@ extension InboxPreferences {
     /// The preferences in their stored form: the same preferences always give the same bytes.
     func encoded() throws -> Data {
         let document = Document(
-            pins: pins.map(\.description),
-            unreadMarks: unreadMarks.map(\.description).sorted(),
+            pins: pins.map(\.rawValue),
+            unreadMarks: unreadMarks.map(\.rawValue).sorted(),
             folders: folders.map { folder in
-                StoredFolder(id: folder.id, name: folder.name, conversations: folder.conversations.map(\.description))
+                StoredFolder(id: folder.id, name: folder.name, conversations: folder.conversations.map(\.rawValue))
             }
         )
         return try Self.envelope.encode(CanonicalJSONEncoder().encode(document), version: .first)
@@ -151,20 +152,24 @@ extension InboxPreferences {
         }
         guard let document = try? JSONDecoder().decode(Document.self, from: json) else { throw .malformed }
         var preferences = InboxPreferences()
-        for id in document.pins.compactMap(Conversation.ID.init) where !preferences.pins.contains(id) {
-            preferences.pins.append(id)
-        }
-        preferences.unreadMarks = Set(document.unreadMarks.compactMap(Conversation.ID.init))
+        preferences.pins = uniqueIDs(document.pins)
+        preferences.unreadMarks = Set(uniqueIDs(document.unreadMarks))
         var folderIDs: Set<UUID> = []
         for folder in document.folders where folderIDs.insert(folder.id).inserted {
             guard let name = InboxFolder.cleanedName(folder.name) else { continue }
-            var conversations: [Conversation.ID] = []
-            for id in folder.conversations.compactMap(Conversation.ID.init) where !conversations.contains(id) {
-                conversations.append(id)
-            }
+            let conversations = uniqueIDs(folder.conversations)
             preferences.folders.append(InboxFolder(id: folder.id, name: name, conversations: conversations))
         }
         return preferences
+    }
+
+    /// The conversations `texts` name, in order, each once; text that names none is left out.
+    private static func uniqueIDs(_ texts: [String]) -> [ConversationRecord.ID] {
+        var ids: [ConversationRecord.ID] = []
+        for id in texts.compactMap(ConversationRecord.ID.init(rawValue:)) where !ids.contains(id) {
+            ids.append(id)
+        }
+        return ids
     }
 
     /// The JSON document. Readers ignore keys they don't know, so a later version can add some.

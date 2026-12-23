@@ -1,35 +1,51 @@
-import NamusKitMessaging
+import NamusKitChatUI
 
-/// What an ``InboxModel`` reads from and does to the conversations it lists, in NamusKitMessaging's own terms.
+/// What an ``InboxModel`` reads from and does to the conversations it lists, in the app's own identifiers.
 ///
-/// ``MessagingInboxService`` is the one the model's initialiser makes, over the app's `MessageStore` and, when it has
-/// one, its `Messenger`; its requirements are theirs, with the same names and meanings. Tests give the model one that
-/// fails or waits on command.
-protocol InboxService: Sendable {
-    /// Every conversation, archived ones too, the most recently active first.
-    func loadSummaries() async throws -> [ConversationSummary]
+/// Implement it over wherever the app keeps its conversations: a messaging kit on the device, a server of its own, or
+/// a script for tests and previews. Conversations are named by NamusKitChatUI's `ConversationRecord.ID` and messages
+/// by `MessageRecord.Key`, the same records the conversation screens read, so one adapter serves both.
+///
+/// The model shows what ``summaryUpdates()`` reports, so the stream must report the list again after every change,
+/// those its own actions make included. What a call throws, the model writes to its log and turns into an
+/// ``InboxError``.
+///
+/// ```swift
+/// struct ServerInbox: InboxService {
+///     let api: ChatAPI
+///
+///     func loadSummaries() async throws -> [ConversationRecord.Summary] {
+///         try await api.conversations().map(\.summary)
+///     }
+///     // …
+/// }
+/// ```
+public protocol InboxService: Sendable {
+    /// Every conversation, archived ones and requests too, the most recently active first.
+    func loadSummaries() async throws -> [ConversationRecord.Summary]
 
-    /// A stream of the list of conversations, archived ones too: now, and again after changes.
-    func summaryUpdates() async -> AsyncStream<[ConversationSummary]>
+    /// A stream of the list ``loadSummaries()`` gives: now, and again after every change.
+    func summaryUpdates() async -> AsyncStream<[ConversationRecord.Summary]>
 
-    /// The conversation with `id`, or nil when there's none.
-    func loadConversation(_ id: Conversation.ID) async throws -> Conversation?
+    /// Archives a conversation, or takes it out of the archive, where every screen sees it.
+    func setArchived(_ isArchived: Bool, for id: ConversationRecord.ID) async throws
 
-    /// Saves changes to a conversation, such as its flags.
-    func save(_ conversation: Conversation) async throws
+    /// Mutes a conversation until it's unmuted, or unmutes it, where notifications and every screen see it.
+    func setMuted(_ isMuted: Bool, for id: ConversationRecord.ID) async throws
 
-    /// A conversation's latest messages, oldest first.
-    func loadMessages(in conversationID: Conversation.ID, limit: Int) async throws -> [Message]
+    /// A conversation's latest messages, at most `limit` of them, in history order.
+    func loadMessages(in id: ConversationRecord.ID, limit: Int) async throws -> [MessageRecord]
 
-    /// The messages with these identifiers, in any conversation, in history order: for the messages replies quote.
-    func loadMessages(_ ids: Set<Message.ID>) async throws -> [Message]
+    /// The messages of a conversation with these identifiers, whoever wrote them, in history order: for the messages
+    /// replies quote, which name them by identifier alone.
+    func loadMessages(_ ids: [MessageRecord.ID], in id: ConversationRecord.ID) async throws -> [MessageRecord]
 
-    /// Marks the messages from others read, up to and including `message`, and sends read receipts as the app's
-    /// policy allows when the service sends at all.
+    /// Marks the messages from others in the message's conversation read, up to and including it, and sends read
+    /// receipts as the app's policy allows.
     ///
     /// - Returns: The messages this marked read.
-    func markRead(in conversationID: Conversation.ID, through message: Message.ID) async throws -> [Message]
+    func markRead(through key: MessageRecord.Key) async throws -> [MessageRecord]
 
-    /// Removes a conversation and its messages from this device.
-    func removeConversation(_ id: Conversation.ID) async throws
+    /// Removes a conversation and its messages from this device, and anything of it still waiting to be sent.
+    func removeConversation(_ id: ConversationRecord.ID) async throws
 }

@@ -1,5 +1,5 @@
 import Foundation
-import NamusKitMessaging
+import NamusKitChatUI
 import NamusKitUI
 
 extension InboxModel {
@@ -12,7 +12,7 @@ extension InboxModel {
     /// - Throws: ``InboxError/pinLimitReached`` when as many conversations as ``InboxPolicy/maximumPinnedCount`` are
     ///   pinned in the main list already, and ``InboxError/conversationNotFound`` when the inbox has no such
     ///   conversation.
-    public func pin(_ id: Conversation.ID) async throws(InboxError) {
+    public func pin(_ id: ConversationRecord.ID) async throws(InboxError) {
         let summary = try requireSummary(id, doing: "pin")
         guard !content.preferences.pins.contains(id) else {
             log.debug("\(redacted: id) is pinned already: the pin does nothing")
@@ -32,7 +32,7 @@ extension InboxModel {
     }
 
     /// Takes a conversation's pin off. Does nothing when it has none.
-    public func unpin(_ id: Conversation.ID) async {
+    public func unpin(_ id: ConversationRecord.ID) async {
         guard mayHold({ $0.pins.contains(id) }) else {
             log.debug("\(redacted: id) isn't pinned: the unpin does nothing")
             return
@@ -47,21 +47,25 @@ extension InboxModel {
     /// Mutes a conversation until the person unmutes it, so its new messages don't alert them and its unread count
     /// shows in quiet colours.
     ///
-    /// The conversation is muted in the message store, where notifications and other screens see it.
+    /// The conversation is muted through the service, where notifications and other screens see it.
     ///
-    /// - Throws: ``InboxError/conversationNotFound`` when the store has no such conversation, and
-    ///   ``InboxError/storageFailed`` when it couldn't save it.
-    public func mute(_ id: Conversation.ID) async throws(InboxError) {
-        try await updateConversation(id, doing: "mute") { $0.isMuted = true }
+    /// - Throws: ``InboxError/conversationNotFound`` when the inbox has no such conversation, and
+    ///   ``InboxError/storageFailed`` when the service couldn't mute it.
+    public func mute(_ id: ConversationRecord.ID) async throws(InboxError) {
+        try await updateConversation(id, doing: "mute") { try await $0.setMuted(true, for: id) } patch: {
+            $0.isMuted = true
+        }
         log.info("Muted \(redacted: id)")
     }
 
     /// Unmutes a conversation.
     ///
-    /// - Throws: ``InboxError/conversationNotFound`` when the store has no such conversation, and
-    ///   ``InboxError/storageFailed`` when it couldn't save it.
-    public func unmute(_ id: Conversation.ID) async throws(InboxError) {
-        try await updateConversation(id, doing: "unmute") { $0.isMuted = false }
+    /// - Throws: ``InboxError/conversationNotFound`` when the inbox has no such conversation, and
+    ///   ``InboxError/storageFailed`` when the service couldn't unmute it.
+    public func unmute(_ id: ConversationRecord.ID) async throws(InboxError) {
+        try await updateConversation(id, doing: "unmute") { try await $0.setMuted(false, for: id) } patch: {
+            $0.isMuted = false
+        }
         log.info("Unmuted \(redacted: id)")
     }
 
@@ -70,19 +74,23 @@ extension InboxModel {
     /// Archives a conversation: it leaves the main list for the archive, where new messages keep it, and loses its
     /// pin.
     ///
-    /// - Throws: ``InboxError/conversationNotFound`` when the store has no such conversation, and
-    ///   ``InboxError/storageFailed`` when it couldn't save it.
-    public func archive(_ id: Conversation.ID) async throws(InboxError) {
-        try await updateConversation(id, doing: "archive") { $0.isArchived = true }
+    /// - Throws: ``InboxError/conversationNotFound`` when the inbox has no such conversation, and
+    ///   ``InboxError/storageFailed`` when the service couldn't archive it.
+    public func archive(_ id: ConversationRecord.ID) async throws(InboxError) {
+        try await updateConversation(id, doing: "archive") { try await $0.setArchived(true, for: id) } patch: {
+            $0.conversation.isArchived = true
+        }
         log.info("Archived \(redacted: id)")
     }
 
     /// Takes a conversation out of the archive, back to the main list.
     ///
-    /// - Throws: ``InboxError/conversationNotFound`` when the store has no such conversation, and
-    ///   ``InboxError/storageFailed`` when it couldn't save it.
-    public func unarchive(_ id: Conversation.ID) async throws(InboxError) {
-        try await updateConversation(id, doing: "unarchive") { $0.isArchived = false }
+    /// - Throws: ``InboxError/conversationNotFound`` when the inbox has no such conversation, and
+    ///   ``InboxError/storageFailed`` when the service couldn't take it out.
+    public func unarchive(_ id: ConversationRecord.ID) async throws(InboxError) {
+        try await updateConversation(id, doing: "unarchive") { try await $0.setArchived(false, for: id) } patch: {
+            $0.conversation.isArchived = false
+        }
         log.info("Unarchived \(redacted: id)")
     }
 
@@ -90,12 +98,12 @@ extension InboxModel {
 
     /// Marks every message in a conversation read, and takes off the person's unread mark, without opening it.
     ///
-    /// With a messenger, read receipts go for those messages as its `ReceiptPolicy` allows, as if the person had read
-    /// them in the conversation. Without one, the store marks them and no receipt ever goes for them.
+    /// The service marks them through the conversation's latest message, and sends read receipts as the app's policy
+    /// allows, as if the person had read them in the conversation.
     ///
     /// - Throws: ``InboxError/conversationNotFound`` when the inbox has no such conversation, and
-    ///   ``InboxError/storageFailed`` when the store couldn't mark its messages.
-    public func markRead(_ id: Conversation.ID) async throws(InboxError) {
+    ///   ``InboxError/storageFailed`` when the service couldn't mark its messages.
+    public func markRead(_ id: ConversationRecord.ID) async throws(InboxError) {
         let count = try await markMessagesRead(in: id)
         rebuild()
         log.info("Marked \(redacted: id) read: \(count) messages")
@@ -105,7 +113,7 @@ extension InboxModel {
     /// Marks a conversation unread, so it shows as unread until it's opened or marked read.
     ///
     /// - Throws: ``InboxError/conversationNotFound`` when the inbox has no such conversation.
-    public func markUnread(_ id: Conversation.ID) async throws(InboxError) {
+    public func markUnread(_ id: ConversationRecord.ID) async throws(InboxError) {
         try requireSummary(id, doing: "mark unread")
         guard !content.preferences.unreadMarks.contains(id) else {
             log.debug("\(redacted: id) is marked unread already")
@@ -147,8 +155,8 @@ extension InboxModel {
     /// Leaving a group is the groups' business: remove a group's conversation once the person has left it, or its
     /// next message starts it again.
     ///
-    /// - Throws: ``InboxError/storageFailed`` when the store couldn't remove it.
-    public func removeConversation(_ id: Conversation.ID) async throws(InboxError) {
+    /// - Throws: ``InboxError/storageFailed`` when the service couldn't remove it.
+    public func removeConversation(_ id: ConversationRecord.ID) async throws(InboxError) {
         do {
             try await service.removeConversation(id)
         } catch {
@@ -175,7 +183,7 @@ extension InboxModel {
     /// In a group, pass ``NamusKitUI/Presence/composing(_:)`` while a member is composing, and
     /// ``NamusKitUI/Presence/hidden`` once they stop; a group shows nothing else. Only the conversation's own row is
     /// made again, so calling it as often as typing indicators arrive is cheap.
-    public func setPresence(_ presence: Presence, for id: Conversation.ID) {
+    public func setPresence(_ presence: Presence, for id: ConversationRecord.ID) {
         guard (content.presences[id] ?? .hidden) != presence else { return }
         content.presences[id] = presence == .hidden ? nil : presence
         log.debug("The presence shown for \(redacted: id) changed")
@@ -184,7 +192,7 @@ extension InboxModel {
 
     /// Shows the words the person left unsent in a conversation's composer in place of its last message; nil, or
     /// only white space, to show its last message again. Only the conversation's own row is made again.
-    public func setDraft(_ text: String?, for id: Conversation.ID) {
+    public func setDraft(_ text: String?, for id: ConversationRecord.ID) {
         let draft = text.flatMap(Excerpt.oneLine)
         guard content.drafts[id] != draft else { return }
         content.drafts[id] = draft
@@ -204,7 +212,10 @@ extension InboxModel {
     ///
     /// - Throws: ``InboxError/conversationNotFound`` when there's none.
     @discardableResult
-    func requireSummary(_ id: Conversation.ID, doing action: String) throws(InboxError) -> ConversationSummary {
+    func requireSummary(
+        _ id: ConversationRecord.ID,
+        doing action: String
+    ) throws(InboxError) -> ConversationRecord.Summary {
         guard let summary = content.summaries.first(where: { $0.id == id }) else {
             log.warning("Couldn't \(public: action) \(redacted: id): there's no such conversation")
             throw .conversationNotFound
@@ -212,39 +223,29 @@ extension InboxModel {
         return summary
     }
 
-    /// Changes a conversation the message store holds, as it holds it now, and shows the change at once, with what
-    /// the preferences' rules make of it, such as an archived conversation's pin taken off.
+    /// Changes a conversation through the service, and shows the change at once, with what the preferences' rules
+    /// make of it, such as an archived conversation's pin taken off; the service's next list confirms it.
     func updateConversation(
-        _ id: Conversation.ID,
+        _ id: ConversationRecord.ID,
         doing action: String,
-        _ change: (inout Conversation) -> Void
+        _ change: (any InboxService) async throws -> Void,
+        patch: (inout ConversationRecord.Summary) -> Void
     ) async throws(InboxError) {
-        let stored: Conversation?
+        try requireSummary(id, doing: action)
         do {
-            stored = try await service.loadConversation(id)
+            try await change(service)
         } catch {
             log.error("Couldn't \(public: action) \(redacted: id): \(error)")
             throw .storageFailed
         }
-        guard var conversation = stored else {
-            log.warning("Couldn't \(public: action) \(redacted: id): there's no such conversation")
-            throw .conversationNotFound
-        }
-        change(&conversation)
-        do {
-            try await service.save(conversation)
-        } catch {
-            log.error("Couldn't \(public: action) \(redacted: id): \(error)")
-            throw .storageFailed
-        }
-        patchSummary(id) { $0.conversation = conversation }
+        patchSummary(id, patch)
         await settle()
     }
 
     /// Marks a conversation's messages read and takes off its unread mark, without making the rows again.
     ///
     /// - Returns: How many messages it marked.
-    func markMessagesRead(in id: Conversation.ID) async throws(InboxError) -> Int {
+    func markMessagesRead(in id: ConversationRecord.ID) async throws(InboxError) -> Int {
         guard let summary = content.summaries.first(where: { $0.id == id }) else {
             log.warning("Couldn't mark \(redacted: id) read: there's no such conversation")
             throw .conversationNotFound
@@ -253,7 +254,7 @@ extension InboxModel {
         if summary.unreadCount > 0 {
             do {
                 if let latest = try await service.loadMessages(in: id, limit: 1).last {
-                    count = try await service.markRead(in: id, through: latest.id).count
+                    count = try await service.markRead(through: latest.key).count
                 }
             } catch {
                 log.error("Couldn't mark \(redacted: id) read: \(error)")

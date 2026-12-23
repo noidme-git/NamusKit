@@ -1,5 +1,5 @@
 import Foundation
-import NamusKitMessaging
+import NamusKitChatUI
 
 /// A folder the person made of some of their conversations, such as "Family" or "Work": a filter of their own, shown
 /// after the standard ones.
@@ -21,7 +21,7 @@ public struct InboxFolder: Sendable, Hashable, Identifiable {
     /// The folder's name, as the person typed it, trimmed. The kit's logs never write it.
     public var name: String
     /// The conversations in the folder, in the order they were added.
-    public var conversations: [Conversation.ID]
+    public var conversations: [ConversationRecord.ID]
 
     /// Creates a folder, for SwiftUI previews and tests; an ``InboxModel`` makes the person's own.
     ///
@@ -29,7 +29,7 @@ public struct InboxFolder: Sendable, Hashable, Identifiable {
     ///   - id: The folder's identifier; a new one by default.
     ///   - name: The folder's name.
     ///   - conversations: The conversations in it; none by default.
-    public init(id: UUID = UUID(), name: String, conversations: [Conversation.ID] = []) {
+    public init(id: UUID = UUID(), name: String, conversations: [ConversationRecord.ID] = []) {
         self.id = id
         self.name = name
         self.conversations = conversations

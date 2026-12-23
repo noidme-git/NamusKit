@@ -1,11 +1,8 @@
 import Foundation
-import NamusKitContacts
+import NamusKitChatUI
 import NamusKitCore
-import NamusKitGroups
-import NamusKitIdentity
-import NamusKitMessaging
+import NamusKitCoreTesting
 import NamusKitSearch
-import NamusKitTesting
 import Testing
 @testable import NamusKitChatsUI
 
@@ -14,51 +11,33 @@ import Testing
 /// draft, a folder's name, what was searched for, or a conversation in the clear.
 ///
 /// The tests call people, groups and folders "zebra", and write and search for "zebra", and check that no message
-/// shows that word or a run of hex digits as long as part of a fingerprint. They drive the inbox model, its file and
-/// the indexer with in-memory stores, so they sit with the organisms.
+/// shows that word or a run of hex digits as long as part of a key. They drive the inbox model, its file and its
+/// search with in-memory stores, so they sit with the organisms.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct LogCoverageTests {
-    let world: World
+    let world = World()
     let zebra = Cast.ana
     let stripes = Cast.ben
 
-    init() throws {
-        world = try World()
-    }
-
     /// The token a conversation is written as.
-    func token(_ id: Conversation.ID) -> String {
+    func token(_ id: ConversationRecord.ID) -> String {
         world.redactor.redact(id)
     }
 
     /// A contact called Zebra, a conversation with them, a group of zebras, and an inbox started on them: on the
-    /// world's stores, or on a scripted service and search over them.
+    /// world's service and index, or on a scripted search over the index.
     func started(
         files: (any FileStore)? = nil,
         policy: InboxPolicy = InboxPolicy(),
-        service: ScriptedInboxService? = nil,
-        search: ScriptedMessageSearch? = nil,
-        contacts: ContactStore? = nil,
-        groups: GroupStore? = nil
+        search: ScriptedMessageSearch? = nil
     ) async throws -> StartedInbox {
-        try await world.addContact(zebra, named: "Zebra Stripe")
-        let chat = try await world.direct(with: zebra)
-        let herd = try await world.group("zebra-herd", with: [zebra, stripes], title: "Zebra herd")
+        world.addContact(zebra, named: "Zebra Stripe")
+        let chat = world.direct(with: zebra)
+        let herd = world.group("zebra-herd", with: [zebra, stripes], title: "Zebra herd")
         try await world.receive("zebra crossing", in: chat, from: zebra, at: 1)
         try await world.receive("zebra news", in: herd, from: stripes, at: 2)
-        let inbox = if let service {
-            world.inbox(
-                service: service,
-                search: search,
-                contacts: contacts,
-                groups: groups,
-                files: files,
-                policy: policy
-            )
-        } else {
-            world.inbox(files: files, policy: policy)
-        }
+        let inbox = world.inbox(search: search, files: files, policy: policy)
         await inbox.start()
         return StartedInbox(inbox: inbox, first: chat, second: herd)
     }
@@ -81,7 +60,7 @@ struct LogCoverageTests {
     }
 
     /// Expects the test to have logged, every entry to be under one of the kit's categories, and no message to show
-    /// a name, words, or a run of hex digits as long as part of a fingerprint.
+    /// a name, words, or a run of hex digits as long as part of a key.
     func expectNothingPersonal(sourceLocation: SourceLocation = #_sourceLocation) {
         let entries = world.sink.entries
         #expect(!entries.isEmpty, sourceLocation: sourceLocation)
@@ -108,8 +87,10 @@ extension LogCoverageTests {
         await inbox.start()
         try await world.receive("zebra again", in: chat, from: zebra, at: 3)
         await waitUntil { inbox.rows.first?.summary.unreadCount == 2 }
-        try await world.contacts.update(zebra.fingerprint) { $0.nickname = "Zebra Mum" }
-        await waitUntil { inbox.rows.contains { $0.summary.title == "Zebra Mum" } }
+        world.addContact(zebra, named: "Zebra Mum")
+        world.directory.groups = [:]
+        inbox.directory = world.directory
+        #expect(inbox.rows.contains { $0.summary.title == "Zebra Mum" })
         try await world.send("zebra?", in: herd, at: 4, id: "mine")
         try await world.receive("zebra!", in: herd, from: stripes, at: 5, replyingTo: Sample.messageID("mine"))
         await waitUntil { inbox.rows.first?.summary.mentionsYou == true }
@@ -118,16 +99,14 @@ extension LogCoverageTests {
 
         expectEntry(.info, "chats-ui", "Started the inbox")
         expectEntry(.info, "chats-ui", "Listed 2 conversations")
-        expectEntry(.debug, "chats-ui", "Following the stores already")
+        expectEntry(.debug, "chats-ui", "Following the service already: the start does nothing")
         expectEntry(.debug, "chats-ui", "Following the list of conversations")
-        expectEntry(.debug, "chats-ui", "Following the contacts")
-        expectEntry(.debug, "chats-ui", "Following the groups")
         expectEntry(.debug, "chats-ui", "The list of conversations changed: 2 conversations")
-        expectEntry(.debug, "chats-ui", "The contacts changed: 1 contacts")
+        expectEntry(.debug, "chats-ui", "The directory changed")
         expectEntry(.debug, "chats-ui", "Looked for replies to the person in 1 conversations: 1 have them")
-        expectEntry(.debug, "chats-ui", "1 group conversations match no group, so they show by their titles")
+        expectEntry(.debug, "chats-ui", "1 group conversations have no group in the directory, so they show by their")
         expectEntry(.info, "chats-ui", "Stopped the inbox")
-        expectEntry(.debug, "chats-ui", "Not following the stores")
+        expectEntry(.debug, "chats-ui", "Not following the service: the stop does nothing")
         expectNothingPersonal()
     }
 
@@ -175,12 +154,12 @@ extension LogCoverageTests {
         let scene = try await started(policy: InboxPolicy(maximumPinnedCount: 1))
         let inbox = scene.inbox
         try await inbox.pin(scene.first.id)
-        try await world.contacts.block(zebra.fingerprint)
-        await waitUntil { !inbox.rows.contains { $0.id == scene.first.id } }
+        world.directory.setBlocked(true, zebra)
+        inbox.directory = world.directory
         try await inbox.pin(scene.second.id)
-        try await world.contacts.unblock(zebra.fingerprint)
-        await waitUntil { inbox.rows.contains { $0.id == scene.first.id } }
-        try await world.store.removeConversation(scene.second.id)
+        world.directory.setBlocked(false, zebra)
+        inbox.directory = world.directory
+        world.store.remove(scene.second.id)
         await waitUntil { !inbox.rows.contains { $0.id == scene.second.id } }
 
         expectEntry(.notice, "chats-ui", "Took the pins off 1 conversations past the limit of 1, keeping the latest")
@@ -266,7 +245,6 @@ extension LogCoverageTests {
     @Test func searchesAreLoggedWithoutWhatWasTyped() async throws {
         let scene = try await started()
         let inbox = scene.inbox
-        try await MessageIndexer(store: world.store, index: world.index).rebuild()
         inbox.searchText = "zebr"
         inbox.searchText = "zebra"
         await world.clock.waitForSleepers(count: 1)

@@ -1,6 +1,5 @@
 import Foundation
-import NamusKitIdentity
-import NamusKitMessaging
+import NamusKitChatUI
 import NamusKitUI
 import Testing
 @testable import NamusKitChatsUI
@@ -9,7 +8,8 @@ import Testing
 struct InboxFilterTests {
     /// A row with only what the filters read.
     func row(
-        _ id: Conversation.ID,
+        _ id: ConversationRecord.ID,
+        isGroup: Bool = false,
         unread: Int = 0,
         isMarkedUnread: Bool = false,
         mentionsYou: Bool = false,
@@ -22,8 +22,9 @@ struct InboxFilterTests {
         InboxRow(
             id: id,
             summary: ThreadSummary(
-                id: id.description,
+                id: id.rawValue,
                 title: "Row",
+                isGroup: isGroup,
                 unreadCount: unread,
                 isMarkedUnread: isMarkedUnread,
                 mentionsYou: mentionsYou,
@@ -36,13 +37,13 @@ struct InboxFilterTests {
         )
     }
 
-    let ana = Conversation.ID.direct(Cast.ana.fingerprint)
-    let ben = Conversation.ID.direct(Cast.ben.fingerprint)
-    let team = Conversation.ID.group("team")
+    let ana = ConversationRecord.ID.direct(Cast.ana)
+    let ben = ConversationRecord.ID.direct(Cast.ben)
+    let team = ConversationRecord.ID.group("team")
 
     @Test func allShowsEverythingButArchivedRowsAndRequests() {
         #expect(InboxFilter.all.includes(row(ana)))
-        #expect(InboxFilter.all.includes(row(team)))
+        #expect(InboxFilter.all.includes(row(team, isGroup: true)))
         #expect(!InboxFilter.all.includes(row(ana, isArchived: true)))
         #expect(!InboxFilter.all.includes(row(ana, isRequest: true)))
     }
@@ -56,7 +57,7 @@ struct InboxFilterTests {
     }
 
     @Test func groupsAndContactsShowTheirKind() {
-        #expect(InboxFilter.groups.includes(row(team)))
+        #expect(InboxFilter.groups.includes(row(team, isGroup: true)))
         #expect(!InboxFilter.groups.includes(row(ana, isContact: true)))
         #expect(InboxFilter.contacts.includes(row(ana, isContact: true)))
         #expect(!InboxFilter.contacts.includes(row(ben)))

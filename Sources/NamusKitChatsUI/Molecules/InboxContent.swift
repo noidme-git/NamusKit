@@ -1,71 +1,61 @@
 import Foundation
-import NamusKitGroups
-import NamusKitMessaging
+import NamusKitChatUI
 import NamusKitUI
 import SwiftUI
 
 /// Everything an inbox's rows are made from, and the rows made from it.
 ///
-/// A value, so the same content always makes the same rows: an ``InboxModel`` keeps one, changes a part of it as a
-/// store or the person changes something, and makes the rows again.
+/// A value, so the same content always makes the same rows: an ``InboxModel`` keeps one, changes a part of it as the
+/// service, the app or the person changes something, and makes the rows again.
 struct InboxContent {
-    /// How rows are made from what the app passed in: the preview of a message, the picture of a conversation, and
-    /// the group a conversation is the group's.
-    struct Making {
-        /// How a row shows a message.
-        var preview: (Message) -> MessagePreview
-        /// The picture of a conversation, or nil for initials.
-        var image: (Conversation.ID) -> ImageReference?
-        /// The group a conversation is the group's, for its name; nil for one that isn't a group's.
-        var groupID: (Conversation.ID) -> GroupID?
-    }
-
-    /// The conversations as the message store lists them: the most recently active first.
-    var summaries: [ConversationSummary] = []
-    /// What the person's contacts say about people.
-    var people = People()
-    /// The person's groups, by their identifiers.
-    var groups: [GroupID: GroupState] = [:]
+    /// The conversations as the service lists them: the most recently active first.
+    var summaries: [ConversationRecord.Summary] = []
+    /// How the app names people, groups and subjects.
+    var directory: any InboxDirectory
     /// What the person set on their conversations.
     var preferences = InboxPreferences()
     /// Who is around, or composing, in each conversation.
-    var presences: [Conversation.ID: Presence] = [:]
+    var presences: [ConversationRecord.ID: Presence] = [:]
     /// The words the person started writing in each conversation, on one line.
-    var drafts: [Conversation.ID: String] = [:]
+    var drafts: [ConversationRecord.ID: String] = [:]
     /// The group conversations whose unread messages reply to one of the person's own.
-    var replies: Set<Conversation.ID> = []
+    var replies: Set<ConversationRecord.ID> = []
 
-    /// Keys groups by their identifiers.
-    static func groupsByID(_ groups: [GroupState]) -> [GroupID: GroupState] {
-        Dictionary(groups.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    /// Content with nothing in it yet, named through `directory`.
+    init(directory: any InboxDirectory) {
+        self.directory = directory
     }
 
     /// Whether the main list shows `summary`'s conversation: it isn't archived or a request, and isn't hidden as a
     /// blocked person's.
-    func isInMainList(_ summary: ConversationSummary, policy: InboxPolicy) -> Bool {
-        !summary.conversation.isArchived && !summary.conversation.isRequest && !isHidden(summary.id, policy: policy)
+    func isInMainList(_ summary: ConversationRecord.Summary, policy: InboxPolicy) -> Bool {
+        !summary.conversation.isArchived && !summary.conversation.isRequest
+            && !isHidden(summary.conversation, policy: policy)
     }
 
     /// Whether the policy keeps the conversation out of every list, as a blocked person's.
-    func isHidden(_ id: Conversation.ID, policy: InboxPolicy) -> Bool {
-        policy.hidesBlockedPeople && people.isBlocked(id)
+    func isHidden(_ conversation: ConversationRecord, policy: InboxPolicy) -> Bool {
+        guard policy.hidesBlockedPeople, conversation.kind == .direct, let person = conversation.person else {
+            return false
+        }
+        return directory.person(person).isBlocked
     }
 
-    /// How many group conversations have no group among ``groups``, and so show by their titles or members.
-    func groupConversationsWithoutGroups(_ making: Making) -> Int {
+    /// How many group conversations the directory has no group for, and so show by their titles.
+    func groupConversationsWithoutGroups() -> Int {
         summaries.count { summary in
-            summary.id.kind == .group && making.groupID(summary.id).flatMap { groups[$0] } == nil
+            summary.conversation.kind == .group && directory.group(summary.id) == nil
         }
     }
 
     /// The rows, in the order an inbox lists them: the pinned conversations first, the latest pinned at the top, then
-    /// the others as the store lists them, the most recently active first. A blocked person's conversation has no
+    /// the others as the service lists them, the most recently active first. A blocked person's conversation has no
     /// row when the policy hides them.
-    func rows(policy: InboxPolicy, making: Making) -> [InboxRow] {
+    func rows(policy: InboxPolicy, preview: (MessageRecord) -> MessagePreview) -> [InboxRow] {
         var rows: [InboxRow] = []
         rows.reserveCapacity(summaries.count)
-        for summary in summaries where !isHidden(summary.id, policy: policy) {
-            rows.append(row(for: summary, making: making))
+        for summary in summaries where !isHidden(summary.conversation, policy: policy) {
+            rows.append(row(for: summary, preview: preview))
         }
         let pinOrder = Dictionary(
             preferences.pins.enumerated().map { ($0.element, $0.offset) },
@@ -78,50 +68,53 @@ struct InboxContent {
     }
 
     /// One conversation's row.
-    func row(for summary: ConversationSummary, making: Making) -> InboxRow {
+    func row(for summary: ConversationRecord.Summary, preview: (MessageRecord) -> MessagePreview) -> InboxRow {
         let conversation = summary.conversation
         let id = conversation.id
-        let group = making.groupID(id).flatMap { groups[$0] }
+        let isGroup = conversation.kind == .group
+        let person = isGroup ? nil : conversation.person.map { (id: $0, shown: directory.person($0)) }
         let lastItem = summary.lastMessage.map { message in
-            ThreadSummary.LastItem(
-                message,
-                preview: making.preview(message),
-                author: author(of: message, in: conversation)
-            )
+            ThreadSummary.LastItem(message, preview: preview(message), author: author(of: message, in: conversation))
         }
         let unreadCount = max(summary.unreadCount, 0)
         let thread = ThreadSummary(
-            id: id.description,
-            title: ConversationTitle.title(of: conversation, people: people, group: group),
-            image: making.image(id),
-            isGroup: conversation.kind == .group,
+            id: id.rawValue,
+            title: ConversationTitle.title(of: conversation, directory: directory),
+            image: isGroup ? directory.group(id)?.image : person?.shown.image,
+            colorSeed: person?.shown.colorSeed,
+            isGroup: isGroup,
+            verifications: person?.shown.verifications ?? [],
+            highlight: person?.shown.highlight,
+            subject: conversation.subject.flatMap { directory.subject($0, in: id) },
             lastItem: lastItem,
             draft: drafts[id].map { Text(verbatim: $0) },
             unreadCount: unreadCount,
             isMarkedUnread: preferences.unreadMarks.contains(id),
-            mentionsYou: conversation.kind == .group && unreadCount > 0 && replies.contains(id),
-            isMuted: conversation.isMuted,
+            mentionsYou: isGroup && unreadCount > 0 && replies.contains(id),
+            isMuted: summary.isMuted,
             isPinned: !conversation.isArchived && preferences.pins.contains(id),
             presence: presences[id] ?? .hidden
         )
         return InboxRow(
             id: id,
             summary: thread,
+            person: person?.id,
+            subject: conversation.subject,
             isArchived: conversation.isArchived,
             isRequest: conversation.isRequest,
-            isContact: people.contacts.contains(id),
-            claimedName: conversation.kind == .direct ? people.claimedName(of: id) : nil
+            isContact: person?.shown.isContact ?? false,
+            claimedName: person.flatMap { ConversationTitle.nonBlank($0.shown.claimedName) }
         )
     }
 
-    /// Who wrote a message, where the row names them: in a group, "You" for the person's own, and the author's
-    /// contact name, else the start of their fingerprint, for anyone else's; no one in a conversation with one person,
-    /// or for a message deleted for everyone.
-    func author(of message: Message, in conversation: Conversation) -> Text? {
+    /// Who wrote a message, where the row names them: in a group, "You" for the person's own, and the name the
+    /// directory gives the author for anyone else's; no one in a conversation with one person, or for a message
+    /// deleted for everyone.
+    func author(of message: MessageRecord, in conversation: ConversationRecord) -> Text? {
         guard conversation.kind == .group, !message.isDeleted else { return nil }
         if message.direction == .outgoing {
             return Words.you
         }
-        return Text(verbatim: ConversationTitle.name(of: .direct(message.author), people: people))
+        return Text(verbatim: directory.person(message.key.author).name)
     }
 }

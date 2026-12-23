@@ -1,59 +1,44 @@
 import Foundation
+import NamusKitChatUI
 import NamusKitChatsUI
-import NamusKitContacts
 import NamusKitCore
-import NamusKitGroups
-import NamusKitIdentity
-import NamusKitMessaging
+import NamusKitCoreTesting
 import NamusKitSearch
-import NamusKitSync
-import NamusKitTesting
+import NamusKitUI
 import Observation
 import Synchronization
 
-/// The stores an inbox reads, all in memory, on a clock the test moves by hand, and a log that keeps every entry.
+/// What an inbox reads, all in memory, on a clock the test moves by hand, and a log that keeps every entry: a service,
+/// a directory the app would keep, and a search index the app's indexer would feed.
 @MainActor
-struct World {
+final class World {
     let clock = ManualClock(startDate: testStart)
     let sink = InMemoryLogSink()
     let redactor = Redactor(salt: Data(0..<32))
     let files = InMemoryFileStore()
-    let store: MessageStore
-    let contacts: ContactStore
-    let groups: GroupStore
+    let store = MemoryInboxService()
     let index = SearchIndex(storage: .inMemory)
-
-    init() throws {
-        let clock = clock
-        store = try MessageStore(location: .inMemory, now: { clock.date })
-        contacts = ContactStore(identity: Cast.user, files: InMemoryFileStore(), now: { clock.date })
-        groups = GroupStore(identity: Cast.user, files: InMemoryFileStore(), secrets: InMemorySecretStore())
-    }
+    /// The app's directory: give the inbox this again after changing it.
+    var directory = TestDirectory()
 
     /// A log at every level, with the test's redactor.
     var log: Log {
         Log(category: "test", sink: sink, minimumLevel: .debug, redactor: redactor, now: { .distantPast })
     }
 
-    /// An inbox on the world's stores.
+    /// An inbox on the world's service and directory, with a search of its index unless another is given.
     func inbox(
-        messenger: Messenger? = nil,
-        withContacts: Bool = true,
-        withGroups: Bool = true,
+        service: (any InboxService)? = nil,
+        search: (any MessageSearch)? = nil,
         withIndex: Bool = true,
-        contacts: ContactStore? = nil,
-        groups: GroupStore? = nil,
         files: (any FileStore)? = nil,
         policy: InboxPolicy = InboxPolicy(),
-        preview: @escaping @Sendable (Message) -> MessagePreview = MessagePreview.init
+        preview: @escaping @Sendable (MessageRecord) -> MessagePreview = MessagePreview.init
     ) -> InboxModel {
-        let clock = clock
-        return InboxModel(
-            store: store,
-            messenger: messenger,
-            contacts: withContacts ? contacts ?? self.contacts : nil,
-            groups: withGroups ? groups ?? self.groups : nil,
-            index: withIndex ? index : nil,
+        InboxModel(
+            service: service ?? store,
+            directory: directory,
+            search: search ?? (withIndex ? IndexMessageSearch(index: index) : nil),
             files: files ?? self.files,
             policy: policy,
             clock: clock,
@@ -67,63 +52,74 @@ struct World {
     /// Saves the conversation with `person`.
     @discardableResult
     func direct(
-        with person: PublicIdentity,
+        with person: PersonID,
+        about subject: ConversationRecord.Subject? = nil,
         isMuted: Bool = false,
         isArchived: Bool = false,
         isRequest: Bool = false
-    ) async throws -> Conversation {
-        let conversation = Conversation(with: person, isMuted: isMuted, isArchived: isArchived, isRequest: isRequest)
-        try await store.save(conversation)
+    ) -> ConversationRecord {
+        let conversation = Sample.direct(with: person, about: subject, isArchived: isArchived, isRequest: isRequest)
+        store.save(conversation)
+        if isMuted {
+            store.setMutedElsewhere(true, for: conversation.id)
+        }
         return conversation
     }
 
-    /// Saves a group's conversation under `key`.
+    /// Saves a group's conversation under `key`, and puts the group in the directory with `members` and `name`.
     @discardableResult
-    func group(_ key: String, with members: [PublicIdentity], title: String? = nil) async throws -> Conversation {
-        let conversation = Conversation(group: key, participants: members, title: title)
-        try await store.save(conversation)
+    func group(
+        _ key: String,
+        with members: [PersonID],
+        name: String? = nil,
+        title: String? = nil
+    ) -> ConversationRecord {
+        let conversation = Sample.group(key, title: title)
+        store.save(conversation)
+        directory.groups[conversation.id] = InboxGroup(name: name, members: members)
         return conversation
     }
 
-    /// Adds a message someone else wrote, `seconds` after the start.
+    /// Adds a message someone else wrote, `seconds` after the start, and indexes it.
     @discardableResult
     func receive(
         _ text: String,
-        in conversation: Conversation,
-        from author: PublicIdentity,
+        in conversation: ConversationRecord,
+        from author: PersonID,
         at seconds: TimeInterval,
         id: String? = nil,
-        replyingTo reply: Message.ID? = nil
-    ) async throws -> Message {
+        replyingTo reply: MessageRecord.ID? = nil
+    ) async throws -> MessageRecord {
         let message = Sample.incoming(text, in: conversation.id, from: author, at: seconds, id: id, replyingTo: reply)
-        try await store.add(message)
+        try await keep(message)
         return message
     }
 
-    /// Adds a message the person wrote, `seconds` after the start.
+    /// Adds a message the person wrote, `seconds` after the start, and indexes it.
     @discardableResult
     func send(
         _ text: String,
-        in conversation: Conversation,
+        in conversation: ConversationRecord,
         at seconds: TimeInterval,
-        state: DeliveryState = .accepted,
+        status: DeliveryStatus = .sent,
         id: String? = nil
-    ) async throws -> Message {
-        let message = Sample.outgoing(
-            text,
-            in: conversation.id,
-            to: conversation.participants,
-            state: state,
-            at: seconds,
-            id: id
-        )
-        try await store.add(message)
+    ) async throws -> MessageRecord {
+        let message = Sample.outgoing(text, in: conversation.id, status: status, at: seconds, id: id)
+        try await keep(message)
         return message
     }
 
-    /// Adds `person` to the contacts as `name`.
-    func addContact(_ person: PublicIdentity, named name: String) async throws {
-        try await contacts.save(Contact(publicIdentity: person, profile: Profile(name: name), dateAdded: testStart))
+    /// Adds `person` to the directory's contacts as `name`.
+    func addContact(_ person: PersonID, named name: String) {
+        directory.addContact(person, named: name)
+    }
+
+    /// Adds a message to the service, and its document to the index, as the app's indexer would.
+    private func keep(_ message: MessageRecord) async throws {
+        store.add(message)
+        if let document = MessageDocument.document(for: message) {
+            try await index.save(document)
+        }
     }
 }
 
@@ -131,8 +127,8 @@ struct World {
 @MainActor
 struct StartedInbox {
     let inbox: InboxModel
-    let first: Conversation
-    let second: Conversation
+    let first: ConversationRecord
+    let second: ConversationRecord
 }
 
 /// Waits until `condition` holds, without sleeping or polling: it reads the condition again each time an observable
