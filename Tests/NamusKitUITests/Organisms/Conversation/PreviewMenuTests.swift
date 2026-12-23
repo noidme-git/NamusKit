@@ -32,7 +32,8 @@ struct PreviewMenuTests {
         closes: HeldValue<[(@MainActor () -> Void)?]>,
         log: Log = .disabled
     ) -> some View {
-        PreviewMenuLayer(item: bubble, placesOverItem: true, actions: actions, reactions: nil) { afterwards in
+        let held = PreviewMenuLook.Held(view: bubble, item: bubble)
+        return PreviewMenuLayer(held: held, placesOverItem: true, actions: actions, reactions: nil) { afterwards in
             closes.value.append(afterwards)
         } preview: {
             Text(verbatim: "See you at 5")
@@ -102,14 +103,18 @@ struct PreviewMenuTests {
         #expect(PreviewMenuLook.partMinX(width: 380, placement: right, in: Self.room) == 0, "kept inside the room")
     }
 
-    @Test("Where it shows in a sheet of its own, the view is drawn in the middle of it")
+    @Test("Where it shows in a sheet of its own, the item is drawn in the middle of it, the rest of its view around it")
     func start() {
         let sheet = CGRect(x: 0, y: 0, width: 600, height: 800)
         let item = CGRect(x: 10, y: 500, width: 200, height: 100)
-        #expect(PreviewMenuLook.start(item: item, in: sheet, placesOverItem: true) == item)
+        let alone = PreviewMenuLook.Held(view: item, item: item)
+        #expect(PreviewMenuLook.start(alone, in: sheet, placesOverItem: true) == alone)
+        let middle = CGRect(x: 200, y: 350, width: 200, height: 100)
+        #expect(PreviewMenuLook.start(alone, in: sheet, placesOverItem: false) == .init(view: middle, item: middle))
+        let row = PreviewMenuLook.Held(view: CGRect(x: 0, y: 500, width: 600, height: 120), item: item)
         #expect(
-            PreviewMenuLook.start(item: item, in: sheet, placesOverItem: false)
-                == CGRect(x: 200, y: 350, width: 200, height: 100)
+            PreviewMenuLook.start(row, in: sheet, placesOverItem: false)
+                == .init(view: CGRect(x: 190, y: 350, width: 600, height: 120), item: middle)
         )
     }
 

@@ -2,13 +2,13 @@ import NamusKitCore
 import SwiftUI
 
 /// The menu over the screen: the screen dimmed, the held view drawn again where it was, moved or shrunk to fit, the
-/// reactions over it and the actions under it.
+/// reactions over it and the actions under it, each placed by the view's item and lined up with it.
 ///
 /// Every part is laid out from the start, so the preview's place is known before it lifts: the reactions and the
 /// actions show once it has lifted, or at once where motion is reduced or VoiceOver or Switch Control runs.
 struct PreviewMenuLayer<Preview: View>: View {
-    /// Where the held view is on the screen.
-    let item: CGRect
+    /// Where the held view and its item are on the screen.
+    let held: PreviewMenuLook.Held
     /// Whether the layer covers the screen the view is on, so the view is drawn where it is; else in the middle.
     let placesOverItem: Bool
     /// The actions, in the app's order.
@@ -36,9 +36,9 @@ struct PreviewMenuLayer<Preview: View>: View {
         let gap = theme.spacing.small
         GeometryReader { proxy in
             let room = proxy.frame(in: .global)
-            let start = PreviewMenuLook.start(item: item, in: room, placesOverItem: placesOverItem)
+            let start = PreviewMenuLook.start(held, in: room, placesOverItem: placesOverItem)
             let placement = PreviewMenuLook.placement(
-                item: start,
+                item: start.item,
                 in: room,
                 above: reactions == nil ? 0 : reactionsSize.height + gap,
                 below: actions.isEmpty ? 0 : actionsSize.height + gap
@@ -115,22 +115,30 @@ struct PreviewMenuLayer<Preview: View>: View {
         }
     }
 
-    /// The held view drawn again at the size of `start`, at its frame until it lifts, then at the placement's, which
-    /// it takes at once where motion is reduced.
-    private func previewCopy(_ start: CGRect, placement: PreviewMenuLook.Placement, in room: CGRect) -> some View {
+    /// The held view drawn again at the size of `start`'s view, its item at the item's frame until it lifts, then at
+    /// the placement's, which it takes at once where motion is reduced; it grows and shrinks around its item.
+    private func previewCopy(
+        _ start: PreviewMenuLook.Held,
+        placement: PreviewMenuLook.Placement,
+        in room: CGRect
+    ) -> some View {
         let reducesMotion = theme.settings.reducesMotion
-        let frame = isLifted || reducesMotion ? placement.preview : start
+        let item = isLifted || reducesMotion ? placement.preview : start.item
         let scale = isLifted || reducesMotion ? placement.scale : 1
         let shadow = isLifted ? theme.elevation.shadow(level: PreviewMenuLook.liftElevation) : nil
+        let centre = PreviewMenuLook.copyCentre(start, itemAt: item, in: room)
         return preview
             .environment(\.layoutDirection, layoutDirection)
-            .frame(width: start.width, height: start.height)
-            .scaleEffect(scale * PreviewMenuLook.lift(isLifted: isLifted, reducesMotion: reducesMotion))
+            .frame(width: start.view.width, height: start.view.height)
+            .scaleEffect(
+                scale * PreviewMenuLook.lift(isLifted: isLifted, reducesMotion: reducesMotion),
+                anchor: PreviewMenuLook.scaleAnchor(start)
+            )
             .compositingGroup()
             .shadow(color: shadow?.color ?? .clear, radius: shadow?.radius ?? 0, y: shadow?.yOffset ?? 0)
             .allowsHitTesting(false)
             .viewAccessibility(PreviewMenuLook.previewAccessibility)
-            .position(x: frame.midX - room.minX, y: frame.midY - room.minY)
+            .position(centre)
     }
 
     /// `part` as the menu shows it: laid out from the start, so its size is known, but seen, touched and read only once

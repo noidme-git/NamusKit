@@ -2,7 +2,8 @@ import NamusKitCore
 import SwiftUI
 
 /// Where a preview menu places the held item's preview, its reactions and its actions, how the item lifts and the
-/// menu opens, how an action looks, what VoiceOver hears of it, and what a choice does.
+/// menu opens, how an action looks, what VoiceOver hears of it, and what a choice does. The item is the part of the
+/// held view it marks with `previewMenuItem()`, such as a message's bubble in its row, or the whole view.
 ///
 /// Pure value code but ``choose(_:in:events:)``, which writes the choice to the log first, and
 /// ``reactionSelection(_:chosen:)``, the reactions' binding, which closes the menu once a reaction is set.
@@ -23,6 +24,16 @@ enum PreviewMenuLook {
     enum Close: Hashable, Sendable {
         /// Close.
         case dismiss
+    }
+
+    /// Where a held view is: its own frame, which the menu draws again, and the frame of the part of it that's the
+    /// item, which the menu places, lines up with and lifts, such as a message's bubble in a row as wide as the
+    /// conversation; the view's own frame where it marks no part. Both in the same space.
+    struct Held: Equatable, Sendable {
+        /// The held view's frame.
+        let view: CGRect
+        /// The item's frame, inside the view's.
+        let item: CGRect
     }
 
     /// Where the menu's parts go over the screen, in the left-to-right space it covers.
@@ -72,12 +83,40 @@ enum PreviewMenuLook {
         #endif
     }
 
-    /// The item's frame in `room` for the menu to start from: `item` where the menu draws it where it is, else the
-    /// item's size in the middle of the room.
-    static func start(item: CGRect, in room: CGRect, placesOverItem: Bool) -> CGRect {
-        guard !placesOverItem else { return item }
-        let origin = CGPoint(x: room.midX - item.width / 2, y: room.midY - item.height / 2)
-        return CGRect(origin: origin, size: item.size)
+    /// Where a view at `view` is held, with `item`, its marked part, in the view's own space: the item there, in the
+    /// view's space; the whole view where it marks none.
+    static func held(view: CGRect, item: CGRect?) -> Held {
+        Held(view: view, item: item?.offsetBy(dx: view.minX, dy: view.minY) ?? view)
+    }
+
+    /// Where the held view is in `room` for the menu to start from: `held` where the menu draws it where it is, else
+    /// moved so its item is in the middle of the room, the view with it.
+    static func start(_ held: Held, in room: CGRect, placesOverItem: Bool) -> Held {
+        guard !placesOverItem else { return held }
+        let shift = CGSize(width: room.midX - held.item.midX, height: room.midY - held.item.midY)
+        return Held(
+            view: held.view.offsetBy(dx: shift.width, dy: shift.height),
+            item: held.item.offsetBy(dx: shift.width, dy: shift.height)
+        )
+    }
+
+    /// The centre of the held view's copy in `room`'s own space, its item at `item`: the view moved as its item is,
+    /// so the rest of the view keeps its place around the item.
+    static func copyCentre(_ held: Held, itemAt item: CGRect, in room: CGRect) -> CGPoint {
+        CGPoint(
+            x: item.midX + held.view.midX - held.item.midX - room.minX,
+            y: item.midY + held.view.midY - held.item.midY - room.minY
+        )
+    }
+
+    /// The point of the held view its copy grows and shrinks around: its item's centre, so the item stays where it's
+    /// placed as it lifts or shrinks; the view's centre where it has no size.
+    static func scaleAnchor(_ held: Held) -> UnitPoint {
+        guard held.view.width > 0, held.view.height > 0 else { return .center }
+        return UnitPoint(
+            x: (held.item.midX - held.view.minX) / held.view.width,
+            y: (held.item.midY - held.view.minY) / held.view.height
+        )
     }
 
     /// The centre of the reactions, `size`, over `placement`'s preview with `gap` between, in `room`'s own space: lined

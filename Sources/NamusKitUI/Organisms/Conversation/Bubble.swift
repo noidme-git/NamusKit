@@ -12,7 +12,8 @@ import SwiftUI
 /// or a voice message's transcript, then the ``TimestampLine``: the time, its marks and, on the person's own items,
 /// how far it got. Where sending failed and the app can try again, a button beside the bubble does, and VoiceOver
 /// offers it as an action. Where the app replies, people swipe the bubble away from its leading edge to reply, and
-/// VoiceOver, Voice Control and Full Keyboard Access offer Reply by name.
+/// VoiceOver, Voice Control and Full Keyboard Access offer Reply by name. A menu the app puts on it with
+/// `previewMenu(isPresented:actions:)` is placed by the bubble, not the row it fills, and lines up with its edge.
 ///
 /// Its ``BubbleStyle`` says how it holds the content: words and most content on its surface; a photo or a video alone
 /// edge to edge in the bubble's corners, with the time over it, or in a thin frame of the bubble's surface where words
@@ -163,6 +164,8 @@ public struct Bubble<Content: View>: View {
                     }
                 }
                 bubble(shape: shape, events: events)
+                    // A menu held on the row is placed by the bubble, not the row it fills.
+                    .previewMenuItem()
                     .hearsHeldControls($contentHoldsControls)
                     .viewAccessibility(
                         BubbleLook.accessibility(

@@ -1,0 +1,63 @@
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+/// The held view and the item in it: a message's bubble in a row as wide as the conversation is what the menu places,
+/// lines up with and lifts, and the rest of the row moves with it.
+extension PreviewMenuTests {
+    /// A row of a conversation, 400 wide, and a bubble in its right half.
+    static let row = PreviewMenuLook.Held(
+        view: CGRect(x: 0, y: 300, width: 400, height: 80),
+        item: CGRect(x: 200, y: 300, width: 180, height: 60)
+    )
+
+    @Test("The part a view marks is its item, in the view's space; with none marked, the item is the whole view")
+    func heldItem() {
+        let view = CGRect(x: 0, y: 300, width: 400, height: 80)
+        #expect(PreviewMenuLook.held(view: view, item: CGRect(x: 200, y: 0, width: 180, height: 60)) == Self.row)
+        #expect(PreviewMenuLook.held(view: view, item: nil) == .init(view: view, item: view))
+    }
+
+    @Test("The view's copy moves as its item is placed, and grows and shrinks around the item's centre")
+    func copyFollowsItsItem() {
+        let raised = CGRect(x: 200, y: 200, width: 180, height: 60)
+        #expect(
+            PreviewMenuLook.copyCentre(Self.row, itemAt: raised, in: Self.room) == CGPoint(x: 200, y: 181),
+            "the row moved up 100 with its bubble, its centre at (200, 240) on the screen"
+        )
+        #expect(PreviewMenuLook.copyCentre(Self.row, itemAt: Self.row.item, in: Self.room) == CGPoint(x: 200, y: 281))
+        #expect(PreviewMenuLook.scaleAnchor(Self.row) == UnitPoint(x: 0.725, y: 0.375))
+        let alone = PreviewMenuLook.Held(view: Self.bubble, item: Self.bubble)
+        #expect(PreviewMenuLook.scaleAnchor(alone) == .center)
+        #expect(PreviewMenuLook.scaleAnchor(.init(view: .zero, item: .zero)) == .center)
+    }
+
+    /// The menu took the frame of the whole view it was put on, and a bubble fills its row's width: the person's own
+    /// message, on the right, had its reactions and actions lined up with the screen's left edge.
+    @Test(
+        "A bubble's menu is placed by the bubble, not its row, and lines up with the bubble's own edge",
+        arguments: [HorizontalEdge.leading, .trailing]
+    )
+    func heldBubble(side: HorizontalEdge) throws {
+        let found = HeldValue<PreviewMenuLook.Held?>(nil)
+        let bubble = Bubble(side: side, date: BubbleTests.moment) {
+            Text(verbatim: "See you at 5")
+        }
+        .readsPreviewMenuHeld { found.value = $0 }
+        .frame(width: 390)
+        .theme(.solid)
+        _ = ImageRenderer(content: bubble).cgImage
+        let held = try #require(found.value)
+        #expect(held.view.width == 390, "the row, as wide as the conversation")
+        #expect(held.item.width < held.view.width, "the bubble, as wide as its words")
+        let screen = CGRect(x: 0, y: 0, width: 390, height: 844)
+        let placement = PreviewMenuLook.placement(item: held.item, in: screen, above: 0, below: 0)
+        #expect(placement.edge == side)
+        let actions = PreviewMenuLook.partMinX(width: 200, placement: placement, in: screen)
+        if side == .trailing {
+            #expect(actions + 200 == held.item.maxX, "the actions' right edge on the bubble's")
+        } else {
+            #expect(actions == held.item.minX, "the actions' left edge on the bubble's")
+        }
+    }
+}

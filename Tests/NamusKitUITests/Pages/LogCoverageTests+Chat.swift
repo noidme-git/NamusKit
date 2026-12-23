@@ -200,8 +200,9 @@ extension LogCoverageTests {
             MenuAction(id: "copy", appText) {},
             MenuAction(id: "delete", appText, role: .destructive) {}
         ]
+        let item = CGRect(x: 16, y: 300, width: 240, height: 60)
         let layer = PreviewMenuLayer(
-            item: CGRect(x: 16, y: 300, width: 240, height: 60),
+            held: PreviewMenuLook.Held(view: item, item: item),
             placesOverItem: true,
             actions: actions,
             reactions: nil
