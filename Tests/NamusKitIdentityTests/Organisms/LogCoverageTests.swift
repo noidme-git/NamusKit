@@ -134,6 +134,8 @@ enum LogCoverage {
         "SecretKey": "A value: a symmetric key, which seals, opens and derives keys.",
         "Fingerprint": "A value: a digest of a public identity, and its formatting.",
         "IdentityError": "A value: the error this kit throws, which the ring logs as it throws it.",
-        "StoredKey": "A protocol: a key's stored form, pure value code the ring calls and logs around."
+        "StoredKey": "A protocol: a key's stored form, pure value code the ring calls and logs around.",
+        "AppAttestService": "A protocol: the device's App Attest service, which the attestation calls and logs around.",
+        "SystemAppAttest": "An adapter: it passes each call to the system's App Attest service and throws what failed."
     ]
 }
