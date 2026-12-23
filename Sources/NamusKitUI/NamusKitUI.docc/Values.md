@@ -186,6 +186,7 @@ they change.
 ### Conversations
 
 - ``ThreadSummary``
+- ``ThreadSummary/Subject``
 - ``ThreadAction``
 - ``DeliveryStatus``
 - ``RunPosition``
