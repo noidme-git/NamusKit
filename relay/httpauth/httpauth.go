@@ -1,0 +1,126 @@
+// Package httpauth checks the credential a client attaches to an HTTP request with NIP-98: a Nostr event of kind
+// 27235, signed by the client's key, in base64 in the request's Authorization header after the scheme "Nostr", that
+// names the request's URL and method, and the SHA-256 of its body when it has one. A server that accepts one knows
+// which key sent the request.
+//
+// It checks values only: the caller gives it the header, the request as the server received it, a window and the
+// time. It keeps nothing, so a credential passes more than once within its window; a server that must refuse a
+// second use keeps the IDs it has accepted for the window's length.
+//
+// Level: atom.
+package httpauth
+
+import (
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/strict"
+)
+
+// Kind is NIP-98's kind for an HTTP credential.
+const Kind nostr.Kind = 27235
+
+// The problems Verify finds, beside nostr's WrongID and BadSignature. A server answers each with 401 Unauthorized,
+// and may log which it was: none holds a value from the request.
+const (
+	// NoCredential is a header that isn't the scheme "Nostr", in any case, then a space and a credential.
+	NoCredential strict.Problem = "no Nostr credential"
+	// NotBase64 is a credential that isn't base64 in its standard alphabet, with its padding.
+	NotBase64 strict.Problem = "credential isn't base64"
+	// NotAnEvent is a credential that isn't an event ParseEvent reads. The error Verify returns wraps ParseEvent's
+	// too.
+	NotAnEvent strict.Problem = "credential isn't an event"
+	// WrongKind is an event of another kind than 27235.
+	WrongKind strict.Problem = "credential isn't kind 27235"
+	// OutsideWindow is an event whose created_at is outside the window around the time of the check.
+	OutsideWindow strict.Problem = "credential's date is outside the window"
+	// WrongURL is an event with no u tag, more than one, or one that isn't the request's URL exactly.
+	WrongURL strict.Problem = "credential names another URL"
+	// WrongMethod is an event with no method tag, more than one, or one that isn't the request's method exactly.
+	WrongMethod strict.Problem = "credential names another method"
+	// WrongPayload is an event with more than one payload tag, or one that isn't the SHA-256 of the request's body
+	// (empty or not) in lowercase hex, or none when the request has a body.
+	WrongPayload strict.Problem = "credential names another body"
+)
+
+// Request is what a credential must name: the request as the server received it.
+type Request struct {
+	// Method is the request's method, exactly as the client sent it, such as "GET" or "PUT".
+	Method string
+	// URL is the request's absolute URL: the server's own origin, from its configuration, then the path and the
+	// query exactly as the client sent them. Never take the origin from the request's Host header, which the client
+	// writes: a credential made for another server would pass.
+	URL string
+	// Body is the request's body; nil or empty when it has none.
+	Body []byte
+}
+
+// Window is how far from the time of the check a credential's created_at may be. NIP-98 suggests 60 seconds.
+type Window struct {
+	// Before is how long before that time it may be.
+	Before time.Duration
+	// After is how long after it, for a client whose clock runs ahead.
+	After time.Duration
+}
+
+// Verify reads header, the value of a request's Authorization header, as a NIP-98 credential for request, checked at
+// now, and returns its event when it passes, so the caller knows the key that sent the request: the event's PubKey.
+// It checks in NIP-98's order, then the body and the signature: the event is kind 27235; its created_at is from
+// window.Before before now to window.After after it; it has one u tag, exactly request.URL; one method tag, exactly
+// request.Method; a payload tag that is the SHA-256 of request.Body in lowercase hex when the body isn't empty, and
+// when the event gives one anyway; and its ID and signature verify. It returns the first problem it finds, or
+// nostr's WrongID or BadSignature. The signature is checked last because it costs far more than the rest.
+func Verify(header string, request Request, window Window, now time.Time) (nostr.Event, error) {
+	scheme, credential, found := strings.Cut(header, " ")
+	credential = strings.TrimLeft(credential, " ")
+	if !found || !strings.EqualFold(scheme, "Nostr") || credential == "" {
+		return nostr.Event{}, NoCredential
+	}
+	// The decoder skips line breaks, so they're refused here: a credential is one run of base64.
+	raw, err := base64.StdEncoding.Strict().DecodeString(credential)
+	if err != nil || strings.ContainsAny(credential, "\r\n") {
+		return nostr.Event{}, NotBase64
+	}
+	event, err := nostr.ParseEvent(raw)
+	if err != nil {
+		return nostr.Event{}, fmt.Errorf("%w: %w", NotAnEvent, err)
+	}
+	if err := check(event, request, window, now); err != nil {
+		return nostr.Event{}, err
+	}
+	if err := event.Verify(); err != nil {
+		return nostr.Event{}, err
+	}
+	return event, nil
+}
+
+// check runs every check but the signature's on a credential's event.
+func check(event nostr.Event, request Request, window Window, now time.Time) error {
+	created := time.Unix(event.CreatedAt, 0)
+	payloads := event.TagValues("payload")
+	bodyHash := sha256.Sum256(request.Body)
+	switch {
+	case event.Kind != Kind:
+		return WrongKind
+	case created.Before(now.Add(-window.Before)) || created.After(now.Add(window.After)):
+		return OutsideWindow
+	case !isOnly(event.TagValues("u"), request.URL):
+		return WrongURL
+	case !isOnly(event.TagValues("method"), request.Method):
+		return WrongMethod
+	case len(payloads) == 0 && len(request.Body) > 0,
+		len(payloads) > 0 && !isOnly(payloads, hex.EncodeToString(bodyHash[:])):
+		return WrongPayload
+	}
+	return nil
+}
+
+// isOnly reports whether values holds one value, want.
+func isOnly(values []string, want string) bool {
+	return len(values) == 1 && values[0] == want
+}
