@@ -175,6 +175,19 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   policy; every step shows in an incident for a screen to show; an ongoing SOS, an open missed check-in and alerts on
   their way carry on after a relaunch from a Core file store; and the log never carries a place, a name, a text or a
   check-in's time.
+- **NamusKitListings** (Domain): listings for any marketplace, such as things for sale, homes to rent, jobs and
+  services, with no interface, no words and no backend of its own: a listing with its price (once or per period, one
+  amount or a range, open to offers or not), photos, locality, placements and the moderators' decisions, and the moves
+  that take it through its life (in review, live, paused, closed, expired, rejected, removed) under a lifecycle the
+  app can change, with expiry applied as time passes and a paid placement always marking it as an ad; categories from
+  the backend, checked as one tree, whose schemas ask for attributes of every kind (text, numbers in their units,
+  money, choices from listed or loaded options, flags and days) under conditions and check a listing against them,
+  each problem typed and in a fixed order; and offers that go back and forth between buyer and seller under the
+  marketplace's rules for turns, rounds, open offers and an answer window; allowances and packages, with a ledger
+  that says which allowance a listing or a placement would use before the person tries; saved listings, and saved
+  searches to hear of new matches; and a listing's reference that a conversation carries as a typed part. It reaches
+  the marketplace only through `ListingService`, a seam neutral of any backend, and ships an in-memory adapter for
+  tests and previews. Identifiers are checked where they come in, and people are Core's `PersonID`s.
 - **NamusKitUI** (Design): a SwiftUI design system: six switchable theme families (glass, solid, elevated, outlined,
   immersive, high contrast) worked out from a brand (or palettes drawn by hand) whose text reads at WCAG AA on every
   surface, in light and dark and with Increase Contrast; surfaces by role, corners, borders, elevation, density,
