@@ -36,6 +36,9 @@ import Foundation
 public actor DataWipe {
     /// When a step runs, relative to the others.
     public enum Phase: Sendable, Comparable, CaseIterable {
+        /// Asks servers to delete what the app put there, such as posts, an account or a device's registration, while
+        /// the keys and the network that doing so needs still work.
+        case withdraw
         /// Stops work that could write or send new data while the wipe runs: calls, uploads, recordings, timers.
         case stop
         /// Erases data: databases, files, caches, and copies kept on servers.
@@ -335,6 +338,7 @@ extension DataWipe.Phase {
     /// The phase's name, for the log.
     var name: String {
         switch self {
+        case .withdraw: "withdraw"
         case .stop: "stop"
         case .erase: "erase"
         case .finish: "finish"
