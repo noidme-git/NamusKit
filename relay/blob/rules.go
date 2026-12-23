@@ -165,8 +165,9 @@ func (r Rules) Validate() error {
 // It reads at most MaxBytes and one byte more, so a larger blob is refused without being read to its end. Sealed
 // bytes are counted and taken unread, metadata and all. An image is held in memory to be checked, the cheap checks
 // first: its type is sniffed from its bytes; its structure is walked from its start to its end, refusing metadata
-// on the way and anything after its end; its size is read, and checked against MaxSide and MaxPixels, before any of
-// its pixels are decoded; and then it's decoded whole, so a truncated or broken image is refused.
+// on the way, anything after its end, and a JPEG of more scans than a picture needs; its size is read, and checked
+// against MaxSide and MaxPixels, before any of its pixels are decoded; and then it's decoded whole, so a truncated
+// or broken image is refused.
 //
 // The error is a Reason when the blob is refused, a strict.Errors when the rules aren't whole (see Validate), and
 // the reader's own error when reading fails. To hash the bytes as they're read, give Accept the reader through

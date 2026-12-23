@@ -72,6 +72,16 @@ func beforeEnd(data, segment []byte) []byte {
 	return append(out, data[end:]...)
 }
 
+// withScans puts n scans with no data in them into a JPEG, before its EOI marker: each makes a decoder pass over the
+// picture's blocks again.
+func withScans(data []byte, n int) []byte {
+	scan := segment(0xDA, []byte{1, 1, 0x00, 0, 63, 0}) // one component, its tables 0, coefficients 0 to 63
+	for range n {
+		data = beforeEnd(data, scan)
+	}
+	return data
+}
+
 // frameAt finds a JPEG's SOF0 segment by walking its marker segments from the start, as far as its scan.
 func frameAt(t *testing.T, data []byte) int {
 	t.Helper()

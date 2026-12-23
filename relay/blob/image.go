@@ -29,12 +29,17 @@ func sniff(data []byte) Type {
 	return ""
 }
 
-// layout is what walking an image's structure finds: where the image ends, and whether it holds anything the
-// server doesn't keep.
+// layout is what walking an image's structure finds: where the image ends, whether it holds anything the server
+// doesn't keep, and how many scans a JPEG has.
 type layout struct {
 	end   int
 	extra bool
+	scans int
 }
+
+// maxScans is the most scans a JPEG may have. A progressive JPEG has about ten, and each scan makes the decoder pass
+// over the whole picture again, so a small file of many empty scans would cost as much as thousands of pictures.
+const maxScans = 100
 
 // format is how the server reads one image type: walking its structure, reading its size, and decoding it whole.
 type format struct {
@@ -68,6 +73,9 @@ func (r Rules) checkImage(data []byte) (Type, error) {
 	}
 	if shape.end < len(data) {
 		return "", Trailing
+	}
+	if shape.scans > maxScans {
+		return "", TooManyScans
 	}
 	size, err := codec.decodeConfig(bytes.NewReader(data))
 	if err != nil || size.Width <= 0 || size.Height <= 0 {
@@ -148,6 +156,7 @@ func walkJPEG(data []byte) (layout, bool) {
 		}
 		at += length
 		if code == markerSOS {
+			found.scans++
 			var ok bool
 			if at, ok = skipEntropyData(data, at); !ok {
 				return layout{}, false

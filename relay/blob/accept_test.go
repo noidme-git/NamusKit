@@ -82,6 +82,7 @@ func TestAcceptTypesAndSizes(t *testing.T) {
 			pngClaiming(t, 1<<20, 1<<20), "", blob.TooManyPixels},
 		{"a JPEG wider than maxSide", jpegOnly(), jpegClaiming(t, 4096, 8), "", blob.SideTooLong},
 		{"a PNG taller than maxSide", images(), pngClaiming(t, 8, 4096), "", blob.SideTooLong},
+		{"a JPEG with more scans than a picture needs", jpegOnly(), withScans(photo, 100), "", blob.TooManyScans},
 		{"a JPEG and an archive after it, a polyglot", jpegOnly(), joined(photo, []byte("PK\x03\x04\x14\x00\x00\x00")),
 			"", blob.Trailing},
 		{"a JPEG and a page after it, a polyglot", jpegOnly(), joined(photo, []byte("<html><script></script></html>")),
