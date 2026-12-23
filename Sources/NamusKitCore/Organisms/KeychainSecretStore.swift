@@ -24,7 +24,8 @@ import Security
 /// ```
 public struct KeychainSecretStore: SecretStore {
     /// When the keychain lets the app read an item, and whether the item can leave this device: the data protection
-    /// an item gets, as ``DiskFileStore/protection`` is for files. The cases keep the keychain's own names.
+    /// an item gets, as ``DiskFileStore/protection`` is for files. The cases keep the keychain's own names, and those
+    /// that end in `Synced` add the keychain's syncing to the person's other devices.
     public enum Protection: Sendable, CaseIterable {
         /// Readable while the device is unlocked. Moves to a new device with an encrypted backup.
         case whenUnlocked
@@ -40,6 +41,11 @@ public struct KeychainSecretStore: SecretStore {
         /// Readable while the device is unlocked, and only while it has a passcode: removing the passcode deletes
         /// the item. Never leaves this device.
         case whenPasscodeSetThisDeviceOnly
+        /// Readable while the device is unlocked. Syncs through iCloud Keychain to the person's other devices.
+        case whenUnlockedSynced
+        /// Readable from the first unlock after the device starts until it restarts. Syncs through iCloud Keychain to
+        /// the person's other devices.
+        case afterFirstUnlockSynced
     }
 
     /// The service every item is saved under, such as "com.example.app.tokens".
@@ -133,7 +139,8 @@ public struct KeychainSecretStore: SecretStore {
         let query = itemQuery(for: key)
         let attributes: [String: Any] = [
             kSecValueData as String: data,
-            kSecAttrAccessible as String: protection.attributeValue
+            kSecAttrAccessible as String: protection.attributes.accessible,
+            kSecAttrSynchronizable as String: protection.attributes.synchronizable
         ]
         var status = keychain.update(query, with: attributes)
         if status == errSecItemNotFound {
@@ -230,14 +237,19 @@ public struct KeychainSecretStore: SecretStore {
 }
 
 extension KeychainSecretStore.Protection {
-    /// The keychain's value for this protection, which it calls an accessibility.
-    var attributeValue: CFString {
+    /// What the keychain keeps for this protection: its accessibility, and whether the item syncs.
+    ///
+    /// Each case names both, so syncing only ever goes with an accessibility that lets the item leave this device: the
+    /// keychain refuses an item that syncs but must stay on this device.
+    var attributes: (accessible: CFString, synchronizable: Bool) {
         switch self {
-        case .whenUnlocked: kSecAttrAccessibleWhenUnlocked
-        case .whenUnlockedThisDeviceOnly: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        case .afterFirstUnlock: kSecAttrAccessibleAfterFirstUnlock
-        case .afterFirstUnlockThisDeviceOnly: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        case .whenPasscodeSetThisDeviceOnly: kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly
+        case .whenUnlocked: (kSecAttrAccessibleWhenUnlocked, false)
+        case .whenUnlockedThisDeviceOnly: (kSecAttrAccessibleWhenUnlockedThisDeviceOnly, false)
+        case .afterFirstUnlock: (kSecAttrAccessibleAfterFirstUnlock, false)
+        case .afterFirstUnlockThisDeviceOnly: (kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, false)
+        case .whenPasscodeSetThisDeviceOnly: (kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, false)
+        case .whenUnlockedSynced: (kSecAttrAccessibleWhenUnlocked, true)
+        case .afterFirstUnlockSynced: (kSecAttrAccessibleAfterFirstUnlock, true)
         }
     }
 }

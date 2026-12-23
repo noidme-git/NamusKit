@@ -222,16 +222,67 @@ struct KeychainSecretStoreTests {
     }
 
     @Test(arguments: KeychainSecretStore.Protection.allCases)
-    func eachProtectionIsSavedAsItsKeychainValue(protection: KeychainSecretStore.Protection) throws {
-        let expected: CFString = switch protection {
-        case .whenUnlocked: kSecAttrAccessibleWhenUnlocked
-        case .whenUnlockedThisDeviceOnly: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        case .afterFirstUnlock: kSecAttrAccessibleAfterFirstUnlock
-        case .afterFirstUnlockThisDeviceOnly: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        case .whenPasscodeSetThisDeviceOnly: kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly
+    func eachProtectionIsSavedAsItsKeychainValues(protection: KeychainSecretStore.Protection) throws {
+        let (accessible, synchronizable): (CFString, Bool) = switch protection {
+        case .whenUnlocked: (kSecAttrAccessibleWhenUnlocked, false)
+        case .whenUnlockedThisDeviceOnly: (kSecAttrAccessibleWhenUnlockedThisDeviceOnly, false)
+        case .afterFirstUnlock: (kSecAttrAccessibleAfterFirstUnlock, false)
+        case .afterFirstUnlockThisDeviceOnly: (kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, false)
+        case .whenPasscodeSetThisDeviceOnly: (kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, false)
+        case .whenUnlockedSynced: (kSecAttrAccessibleWhenUnlocked, true)
+        case .afterFirstUnlockSynced: (kSecAttrAccessibleAfterFirstUnlock, true)
         }
         try makeStore(protection: protection).save(Data("secret".utf8), to: "session")
-        #expect(keychain.item(service: service, account: "session")?.accessible == expected as String)
+        let item = keychain.item(service: service, account: "session", synchronizable: synchronizable)
+        #expect(item?.accessible == accessible as String)
+        // The update and the add both say whether the item syncs, rather than leave it to the keychain's default.
+        #expect(keychain.calls == [.update, .add])
+        #expect(keychain.requests.map(\.synchronizable) == [synchronizable, synchronizable])
+    }
+
+    @Test func aSyncedProtectionNeverAsksToSyncAnItemThatMustStayOnThisDevice() throws {
+        let thisDeviceOnly: Set<String> = [
+            kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String,
+            kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String,
+            kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly as String
+        ]
+        var requests: [FakeKeychain.Request] = []
+        for protection in KeychainSecretStore.Protection.allCases {
+            // A new item, and one an earlier save kept on this device.
+            let keychain = FakeKeychain()
+            keychain.insert(Data("old".utf8), service: service, account: "kept")
+            let store = KeychainSecretStore(
+                service: service,
+                accessGroup: nil,
+                protection: protection,
+                keychain: keychain
+            )
+            try store.save(Data("new".utf8), to: "new")
+            try store.save(Data("new".utf8), to: "kept")
+            requests += keychain.requests
+        }
+        let synced = requests.filter { $0.synchronizable == true }
+        #expect(synced.count > 0)
+        for request in synced {
+            #expect(thisDeviceOnly.contains(request.accessible ?? "") == false, "\(request)")
+        }
+    }
+
+    @Test func savingWithASyncedProtectionMovesAnItemKeptOnThisDeviceToSyncWithNoTwin() throws {
+        keychain.insert(
+            Data("old".utf8),
+            service: service,
+            account: "session",
+            accessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String
+        )
+        try makeStore(protection: .afterFirstUnlockSynced).save(Data("new".utf8), to: "session")
+        #expect(keychain.calls == [.update])
+        #expect(keychain.item(service: service, account: "session") == nil)
+        let synced = keychain.item(service: service, account: "session", synchronizable: true)
+        #expect(synced == FakeKeychain.Item(
+            data: Data("new".utf8),
+            accessible: kSecAttrAccessibleAfterFirstUnlock as String
+        ))
     }
 
     @Test func theDefaultsKeepItemsOnThisDeviceReadableAfterTheFirstUnlock() {
