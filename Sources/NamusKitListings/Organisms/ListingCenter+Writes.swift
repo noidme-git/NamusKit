@@ -245,8 +245,12 @@ extension ListingCenter {
         case .deletedSearch(let searchID):
             current.savedSearches.removeAll { $0.id == searchID }
             save(.savedSearches)
+        case .viewedSearch(let searchID, let date):
+            noteViewed(searchID, at: date)
         case .reported:
             break
+        case .savedListing(let listingID, let isSaved):
+            confirmSaved(isSaved, for: listingID, by: id)
         }
         await outbox.acknowledge(id.rawValue, from: destination, as: .delivered)
         let kind = current.writes.first { $0.id == id }?.request.kindName ?? "change"

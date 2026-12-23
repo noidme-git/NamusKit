@@ -11,6 +11,8 @@ import Synchronization
 /// back to the outbox as:
 ///
 /// - done: `.accepted`;
+/// - ``ListingsError/unsupported`` for a saved search or a saved listing: `.accepted`, since the backend keeps none,
+///   and the centre keeps the change on the device alone;
 /// - ``ListingsError/rateLimited(retryAfter:)``: `.rateLimited(retryAfter:)`;
 /// - ``ListingsError/networkUnavailable``, ``ListingsError/serverUnavailable`` and ``ListingsError/unauthorized``:
 ///   `.unavailable`, so the write waits for the backoff or a retry;
@@ -42,8 +44,13 @@ final class ServiceTransport: Outbox.Transport {
         case savedSearch(SavedSearch)
         /// It deleted a saved search.
         case deletedSearch(SavedSearch.ID)
+        /// It keeps no saved searches, so the device notes alone that the person looked at one's results at a date.
+        case viewedSearch(SavedSearch.ID, date: Date)
         /// It took a report.
         case reported
+        /// It saved a listing among the person's saved listings, or unsaved it; or it keeps no saved listings, so
+        /// the device keeps them alone.
+        case savedListing(Listing.ID, isSaved: Bool)
     }
 
     let service: any ListingService
@@ -113,9 +120,9 @@ final class ServiceTransport: Outbox.Transport {
         inHand.withLock { _ = $0.insert(id) }
         continuation.yield(.started(id))
         do {
-            let answer = try await perform(request, key: id)
+            let done = try await answer(to: request, key: id)
             log.info("Sent the \(public: request.kindName) \(redacted: id): done")
-            continuation.yield(.answered(id, destination: item.destination, .success(answer)))
+            continuation.yield(.answered(id, destination: item.destination, .success(done)))
             return .accepted
         } catch let error as ListingsError {
             return outcome(of: error, for: request, id: id, destination: item.destination)
@@ -178,6 +185,21 @@ final class ServiceTransport: Outbox.Transport {
         case .report(let report):
             try await service.report(report, key: key)
             return .reported
+        case .setSaved(let isSaved, let id):
+            try await service.setSaved(isSaved, for: id, key: key)
+            return .savedListing(id, isSaved: isSaved)
+        }
+    }
+
+    /// What the backend answers `request` under `key`, or, when it keeps none of the saved searches or listings the
+    /// request changes, answering ``ListingsError/unsupported``, the change the device keeps alone.
+    private func answer(to request: ListingWrite.Request, key: ListingWrite.ID) async throws -> Answer {
+        do {
+            return try await perform(request, key: key)
+        } catch ListingsError.unsupported {
+            guard let kept = request.keptOnDevice else { throw ListingsError.unsupported }
+            log.debug("The backend keeps no \(public: request.kindName): it's kept on the device")
+            return kept
         }
     }
 
@@ -205,6 +227,18 @@ final class ServiceTransport: Outbox.Transport {
 }
 
 extension ListingWrite.Request {
+    /// What the device keeps alone of the request when the backend keeps no saved searches or listings; nil for a
+    /// request only the backend answers.
+    var keptOnDevice: ServiceTransport.Answer? {
+        switch self {
+        case .saveSearch(let search): .savedSearch(search)
+        case .deleteSearch(let id): .deletedSearch(id)
+        case .viewSearch(let id, let date): .viewedSearch(id, date: date)
+        case .setSaved(let isSaved, let id): .savedListing(id, isSaved: isSaved)
+        default: nil
+        }
+    }
+
     /// The request's kind, for logs: never what it carries.
     var kindName: String {
         switch self {
@@ -218,6 +252,8 @@ extension ListingWrite.Request {
         case .deleteSearch: "saved search delete"
         case .viewSearch: "saved search view"
         case .report: "report"
+        case .setSaved(true, _): "saved listing"
+        case .setSaved(false, _): "saved listing remove"
         }
     }
 }

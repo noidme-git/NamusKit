@@ -26,12 +26,13 @@ struct CenterFixture {
     let policy: ListingCenter.Policy
     let center: ListingCenter
 
-    /// A fixture whose service holds `listings`, `offers` and `savedSearches`, for `account`.
+    /// A fixture whose service holds `listings`, `offers`, `savedSearches` and `savedListings`, for `account`.
     init(
         account: PersonID = Samples.seller,
         listings: [Listing] = [],
         offers: [ListingOffer] = [],
         savedSearches: [SavedSearch] = [],
+        savedListings: [SavedListing] = [],
         policy: ListingCenter.Policy = .standard,
         store: FaultInjectingFileStore = FaultInjectingFileStore()
     ) {
@@ -46,6 +47,7 @@ struct CenterFixture {
             listings: listings,
             offers: offers,
             savedSearches: savedSearches,
+            savedListings: savedListings,
             now: { clock.date }
         )
         center = Self.center(service: service, account: account, store: store, policy: policy, clock: clock)

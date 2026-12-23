@@ -30,11 +30,13 @@ public struct ListingWrite: Sendable, Hashable, Identifiable, Codable {
     }
 
     /// What the change is about: the draft, listing, offer, saved search or report it changes, so a screen can show
-    /// it's on its way beside that thing.
+    /// it's on its way beside that thing. Saving a listing, or unsaving it, is about the listing.
     public var target: Target {
         switch request {
         case .create(let draftID, _, _): .draft(draftID)
-        case .update(let listingID, _, _, _, _), .move(_, let listingID, _), .delete(let listingID): .listing(listingID)
+        case .update(let listingID, _, _, _, _), .move(_, let listingID, _), .delete(let listingID),
+             .setSaved(_, let listingID):
+            .listing(listingID)
         case .offer(let step): .offer(step.offerID)
         case .saveSearch(let search): .savedSearch(search.id)
         case .deleteSearch(let searchID), .viewSearch(let searchID, _): .savedSearch(searchID)
@@ -82,6 +84,8 @@ public struct ListingWrite: Sendable, Hashable, Identifiable, Codable {
         case viewSearch(SavedSearch.ID, at: Date)
         /// Report a listing.
         case report(ListingReport)
+        /// Save a listing among the person's saved listings, or unsave it.
+        case setSaved(Bool, for: Listing.ID)
     }
     // swiftlint:enable identifier_name
 

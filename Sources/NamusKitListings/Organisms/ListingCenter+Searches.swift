@@ -54,6 +54,15 @@ extension ListingCenter {
 
     // MARK: Helpers
 
+    /// Notes on the saved search `id` that the person looked at its results at `date`, as the device does alone when
+    /// the backend keeps no saved searches: none of its matches is newer than the look.
+    func noteViewed(_ id: SavedSearch.ID, at date: Date) {
+        guard let index = current.savedSearches.firstIndex(where: { $0.id == id }) else { return }
+        current.savedSearches[index].lastViewedDate = date
+        current.savedSearches[index].newListingCount = current.savedSearches[index].newListingCount.map { _ in 0 }
+        save(.savedSearches)
+    }
+
     /// The saved searches as they'll stand once the saves and deletes on their way land.
     private func expectedSearches() -> [SavedSearch] {
         var searches = current.savedSearches

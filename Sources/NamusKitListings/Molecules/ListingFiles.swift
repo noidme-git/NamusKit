@@ -30,6 +30,7 @@ struct ListingFiles: Sendable {
         case offers
         case savedSearches = "saved-searches"
         case allowances
+        case savedListings = "saved-listings"
         case viewed
 
         /// The file a snapshot part is kept in.
@@ -41,6 +42,7 @@ struct ListingFiles: Sendable {
             case .offers: self = .offers
             case .savedSearches: self = .savedSearches
             case .allowances: self = .allowances
+            case .savedListings: self = .savedListings
             }
         }
     }
@@ -61,6 +63,15 @@ struct ListingFiles: Sendable {
         var value: Value
         /// When the backend last gave it; nil for a part changed only by answers and time.
         var refreshDate: Date?
+    }
+
+    /// The saved listings as their cache file keeps them.
+    struct SavedSet: Codable, Hashable {
+        /// The listings saved as the backend confirmed them, or as the device keeps them when the backend keeps none,
+        /// the latest saved first; not the saves and unsaves on their way, which the changes' own files keep.
+        var listings: [SavedListing]
+        /// The saved listings the backend said it no longer has.
+        var missingIDs: [Listing.ID]
     }
 
     /// A photo's bytes as its file keeps them.

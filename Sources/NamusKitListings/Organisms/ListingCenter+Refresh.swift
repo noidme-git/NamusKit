@@ -4,7 +4,8 @@ import NamusKitCore
 // Reading from the backend: refreshing the snapshot's parts, a listing, and searches.
 extension ListingCenter {
     /// Reads `parts` of the snapshot again from the backend, all at once, and keeps each one that comes back. A part
-    /// that fails keeps the copy the centre holds; one the backend doesn't have is empty, with no error.
+    /// that fails keeps the copy the centre holds; one the backend doesn't have is empty, with no error, except the
+    /// saved searches and listings, which the device then keeps alone.
     ///
     /// The person's own listings and offers are read page by page, up to the policy's
     /// ``Policy/cachedListingLimit``.
@@ -37,8 +38,10 @@ extension ListingCenter {
             case .failure(.unsupported)?:
                 if let empty = Fetched.none(part) {
                     keep(empty, refreshedAt: date)
+                    log.debug("The backend has no \(public: part.rawValue): it's empty")
+                } else {
+                    log.debug("The backend keeps no \(public: part.rawValue): the device's stay")
                 }
-                log.debug("The backend has no \(public: part.rawValue): it's empty")
             case .failure(let error)?:
                 errors[part] = error
                 log.warning("Couldn't refresh the \(public: part.rawValue), so the copy held stays: \(error)")
@@ -51,11 +54,22 @@ extension ListingCenter {
     }
 
     /// The listing with the identifier `id`, as the backend holds it now, kept among the person's own listings or
-    /// those they looked at lately. When it can't be read, the copy the snapshot holds stays.
+    /// those they looked at lately. When it can't be read, the copy the snapshot holds stays; a saved listing the
+    /// backend no longer has shows as unavailable (``ListingsSnapshot/isAvailable(_:at:lifecycle:)``) until it's
+    /// unsaved.
     ///
     /// - Throws: The backend's error, such as ``ListingsError/notFound`` when there's no such listing.
     public func listing(_ id: Listing.ID) async throws(ListingsError) -> Listing {
-        let listing = try await service.listing(id)
+        let listing: Listing
+        do throws(ListingsError) {
+            listing = try await service.listing(id)
+        } catch {
+            if error == .notFound {
+                noteMissing(id)
+            }
+            throw error
+        }
+        noteFound(id)
         if listing.owner == account {
             keepOwn(listing)
         } else {
@@ -96,6 +110,8 @@ extension ListingCenter {
             current.savedSearches = searches
         case .allowances(let allowances):
             current.allowances = allowances
+        case .savedListings(let saved):
+            keepConfirmed(saved)
         }
         current.refreshDates[fetched.part] = date
         save(fetched.part)
@@ -130,6 +146,7 @@ enum Fetched: Sendable {
     case offers([ListingOffer])
     case savedSearches([SavedSearch])
     case allowances([Allowance])
+    case savedListings([SavedListing])
 
     /// The part it is.
     var part: ListingsSnapshot.Part {
@@ -140,6 +157,7 @@ enum Fetched: Sendable {
         case .offers: .offers
         case .savedSearches: .savedSearches
         case .allowances: .allowances
+        case .savedListings: .savedListings
         }
     }
 
@@ -152,17 +170,19 @@ enum Fetched: Sendable {
         case .offers(let offers): offers.count
         case .savedSearches(let searches): searches.count
         case .allowances(let allowances): allowances.count
+        case .savedListings(let saved): saved.count
         }
     }
 
-    /// The part empty, as for a backend that doesn't have it.
+    /// The part empty, as for a backend that doesn't have it; nil for the saved searches and listings, which the
+    /// device keeps alone when the backend keeps none.
     static func none(_ part: ListingsSnapshot.Part) -> Fetched? {
         switch part {
         case .categories: (try? CategoryTree([])).map(Fetched.categories)
         case .packages: .packages([])
         case .ownListings: .ownListings([])
         case .offers: .offers([])
-        case .savedSearches: .savedSearches([])
+        case .savedSearches, .savedListings: nil
         case .allowances: .allowances([])
         }
     }
@@ -192,6 +212,8 @@ enum Fetched: Sendable {
                 return .success(.savedSearches(try await service.savedSearches()))
             case .allowances:
                 return .success(.allowances(try await service.allowances()))
+            case .savedListings:
+                return .success(.savedListings(try await service.savedListings()))
             }
         } catch {
             return .failure(error)

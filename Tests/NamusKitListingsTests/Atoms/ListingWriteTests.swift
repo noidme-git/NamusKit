@@ -26,6 +26,8 @@ struct ListingWriteTests {
             (.saveSearch(search), .savedSearch(search.id)),
             (.deleteSearch(search.id), .savedSearch(search.id)),
             (.viewSearch(search.id, at: Samples.now), .savedSearch(search.id)),
+            (.setSaved(true, for: listing), .listing(listing)),
+            (.setSaved(false, for: listing), .listing(listing)),
             (
                 .report(ListingReport(listingID: listing, reasonID: "scam", details: "Asked for a deposit")),
                 .report(listing)

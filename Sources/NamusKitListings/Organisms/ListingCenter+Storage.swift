@@ -7,6 +7,8 @@ extension ListingCenter {
     struct Kept {
         /// The snapshot the files hold, with the changes on their way waiting to be sent.
         var snapshot = ListingsSnapshot.empty
+        /// The listings saved as the backend confirmed them, or as the device keeps them.
+        var savedListings: [SavedListing] = []
         /// The files left as they are.
         var heldBack = HeldBack()
     }
@@ -34,6 +36,11 @@ extension ListingCenter {
         try load(\.offers, from: .offers, into: &kept)
         try load(\.savedSearches, from: .savedSearches, into: &kept)
         try load(\.allowances, from: .allowances, into: &kept)
+        if let part = try cached(ListingFiles.SavedSet.self, .savedListings, heldBack: &kept.heldBack) {
+            kept.savedListings = part.value.listings
+            kept.snapshot.missingListings = Set(part.value.missingIDs)
+            kept.snapshot.refreshDates[.savedListings] = part.refreshDate
+        }
         kept.snapshot.viewedListings = try cached([Listing].self, .viewed, heldBack: &kept.heldBack)?.value ?? []
         kept.snapshot.drafts = try records(ListingDraft.self, in: .drafts, heldBack: &kept.heldBack)
             .sorted { $0.modificationDate > $1.modificationDate }
@@ -118,6 +125,10 @@ extension ListingCenter {
         case .offers: saveCache(current.offers, to: .offers, refreshDate: date)
         case .savedSearches: saveCache(current.savedSearches, to: .savedSearches, refreshDate: date)
         case .allowances: saveCache(current.allowances, to: .allowances, refreshDate: date)
+        case .savedListings:
+            let missing = current.missingListings.sorted { $0.rawValue < $1.rawValue }
+            let saved = ListingFiles.SavedSet(listings: confirmedSavedListings, missingIDs: missing)
+            saveCache(saved, to: .savedListings, refreshDate: date)
         }
     }
 

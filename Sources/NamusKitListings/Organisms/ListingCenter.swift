@@ -3,8 +3,8 @@ import NamusKitCore
 import NamusKitSync
 
 /// Where an app's listings live on the device: the marketplace's catalogue and the person's listings, drafts,
-/// offers, saved searches and allowances, kept across launches, with every change sent to the backend once, in order,
-/// and tried again until it's done.
+/// offers, saved searches, saved listings and allowances, kept across launches, with every change sent to the backend
+/// once, in order, and tried again until it's done.
 ///
 /// Make one when the person signs in, start it, and keep it while they're signed in:
 ///
@@ -43,6 +43,10 @@ import NamusKitSync
 /// - **Photos.** A photo added to a draft waits in the store, up to the policy's ``Policy/maximumPhotoByteCount``,
 ///   and is uploaded before the listing that shows it, under a key of its own. Its file goes once no draft and no
 ///   change on its way shows it.
+/// - **Saved listings and searches.** Saving a listing or unsaving it shows at once, up to the policy's
+///   ``Policy/maximumSavedListings``, and goes back if the backend refuses it; a saved listing that has gone stays,
+///   shown as unavailable, until it's unsaved. A backend that keeps no saved listings or searches, answering
+///   ``ListingsError/unsupported``, leaves them to the device, which keeps them alone.
 /// - **Offers.** Listings owns an offer's state: each step goes through the policy's ``Policy/negotiation``, whether
 ///   the person takes it or it reaches them from a conversation, through ``receive(_:from:at:)``.
 /// - **Files.** What it keeps lives under its directory of the store. A file in a version newer than this kit
@@ -70,6 +74,8 @@ public actor ListingCenter {
         public var cachedListingLimit: Int
         /// The largest photo a draft takes, in bytes.
         public var maximumPhotoByteCount: Int
+        /// The most listings the person may save.
+        public var maximumSavedListings: Int
 
         /// Creates a policy.
         ///
@@ -81,6 +87,7 @@ public actor ListingCenter {
         ///   - savedSearchLimit: The most searches the person may save; nil, the default, for no limit.
         ///   - cachedListingLimit: The most listings kept; 500 by default.
         ///   - maximumPhotoByteCount: The largest photo a draft takes, in bytes; 10 MiB by default.
+        ///   - maximumSavedListings: The most listings the person may save; 500 by default.
         public init(
             lifecycle: ListingLifecycle = .standard,
             negotiation: ListingOffer.Negotiation = .standard,
@@ -88,7 +95,8 @@ public actor ListingCenter {
             writeLifetime: Duration = .seconds(7 * 86_400),
             savedSearchLimit: Int? = nil,
             cachedListingLimit: Int = 500,
-            maximumPhotoByteCount: Int = 10 * 1_048_576
+            maximumPhotoByteCount: Int = 10 * 1_048_576,
+            maximumSavedListings: Int = 500
         ) {
             self.lifecycle = lifecycle
             self.negotiation = negotiation
@@ -97,10 +105,11 @@ public actor ListingCenter {
             self.savedSearchLimit = savedSearchLimit
             self.cachedListingLimit = cachedListingLimit
             self.maximumPhotoByteCount = maximumPhotoByteCount
+            self.maximumSavedListings = maximumSavedListings
         }
 
         /// The standard lifecycle and negotiation, the allowance that ends first, a week for a change, no limit on
-        /// saved searches, 500 listings kept and photos up to 10 MiB.
+        /// saved searches, 500 listings kept, photos up to 10 MiB and 500 saved listings.
         public static let standard = Policy()
     }
 
@@ -140,6 +149,9 @@ public actor ListingCenter {
     var heldBack = HeldBack()
     /// The writes applied lately, the latest last, for ``outcome(of:)``.
     var appliedWrites: [ListingWrite.ID] = []
+    /// The listings saved as the backend confirmed them, or as the device keeps them when the backend keeps none, the
+    /// latest saved first; the snapshot shows them with the saves and unsaves on their way applied.
+    var confirmedSavedListings: [SavedListing] = []
 
     /// Creates a centre. It reads nothing until ``start()``.
     ///
@@ -222,6 +234,7 @@ public actor ListingCenter {
             guard !isLoaded else { return }
             isLoaded = true
             current = kept.snapshot
+            confirmedSavedListings = kept.savedListings
             heldBack = kept.heldBack
             followAnswers()
             await followOutbox()
@@ -260,11 +273,13 @@ public actor ListingCenter {
     }
 
     /// Hands the snapshot to its readers, as time leaves it now while started, so an answer or a step dated before a
-    /// move time makes shows that move; then waits for the next moment time changes it.
+    /// move time makes shows that move, and with the saved listings as the saves on their way leave them; then waits
+    /// for the next moment time changes it.
     func publish() {
         if isStarted {
             current = current.advanced(to: now(), lifecycle: policy.lifecycle)
         }
+        current.savedListings = shownSavedListings()
         broadcast.publish(current)
         watchTime()
     }

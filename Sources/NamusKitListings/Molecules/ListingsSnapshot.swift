@@ -1,11 +1,13 @@
 import Foundation
 
 /// What a ``ListingCenter`` holds for the person: the marketplace's catalogue, their own listings and the listings they
-/// looked at, their drafts, offers, saved searches and allowances, and the changes on their way to the backend.
+/// looked at, their drafts, offers, saved searches, saved listings and allowances, and the changes on their way to the
+/// backend.
 ///
 /// It holds what the backend confirmed, with the moves time makes applied (``advanced(to:lifecycle:)``), and never a
-/// change before the backend applies it: ``writes`` say what's on its way, so a screen can show that a change is being
-/// sent beside the value the backend holds.
+/// change before the backend applies it, except a saved listing: ``writes`` say what's on its way, so a screen can show
+/// that a change is being sent beside the value the backend holds. Saving a listing and unsaving it show at once, in
+/// ``savedListings``.
 ///
 /// Its listings, drafts, offers and searches are the person's data: code that logs writes only counts and identifiers,
 /// redacted.
@@ -25,6 +27,10 @@ public struct ListingsSnapshot: Sendable, Hashable {
     public var offers: [ListingOffer]
     /// The searches the person saved.
     public var savedSearches: [SavedSearch]
+    /// The listings the person saved, the latest saved first. A save or an unsave shows here at once, while it's on
+    /// its way, and goes back if the backend refuses it. One stays after its listing has gone, until the person
+    /// unsaves it: ``isAvailable(_:at:lifecycle:)`` tells.
+    public var savedListings: [SavedListing]
     /// The person's allowances.
     public var allowances: [Allowance]
     /// The changes on their way to the backend, and those it refused, oldest first. A change leaves once the backend
@@ -32,6 +38,8 @@ public struct ListingsSnapshot: Sendable, Hashable {
     public var writes: [ListingWrite]
     /// When each part was last refreshed from the backend; a part missing has never been.
     public var refreshDates: [Part: Date]
+    /// The saved listings the backend said it no longer has, the last time each was read.
+    var missingListings: Set<Listing.ID> = []
 
     /// Creates a snapshot.
     ///
@@ -43,6 +51,7 @@ public struct ListingsSnapshot: Sendable, Hashable {
     ///   - drafts: The listings being written on this device, the last changed first.
     ///   - offers: The offers the person made or was made, the last changed first.
     ///   - savedSearches: The searches the person saved.
+    ///   - savedListings: The listings the person saved, the latest saved first.
     ///   - allowances: The person's allowances.
     ///   - writes: The changes on their way to the backend and those it refused, oldest first.
     ///   - refreshDates: When each part was last refreshed.
@@ -54,6 +63,7 @@ public struct ListingsSnapshot: Sendable, Hashable {
         drafts: [ListingDraft] = [],
         offers: [ListingOffer] = [],
         savedSearches: [SavedSearch] = [],
+        savedListings: [SavedListing] = [],
         allowances: [Allowance] = [],
         writes: [ListingWrite] = [],
         refreshDates: [Part: Date] = [:]
@@ -65,6 +75,7 @@ public struct ListingsSnapshot: Sendable, Hashable {
         self.drafts = drafts
         self.offers = offers
         self.savedSearches = savedSearches
+        self.savedListings = savedListings
         self.allowances = allowances
         self.writes = writes
         self.refreshDates = refreshDates
@@ -76,6 +87,15 @@ public struct ListingsSnapshot: Sendable, Hashable {
     /// The listing with the identifier `id`: the person's own, or one they looked at lately; nil for neither.
     public func listing(_ id: Listing.ID) -> Listing? {
         ownListings.first { $0.id == id } ?? viewedListings.first { $0.id == id }
+    }
+
+    /// Whether the listing with the identifier `id` can still be had at `date`, as far as the snapshot knows: false
+    /// once the backend said it no longer has it, or while the copy the snapshot holds is in any state but live at
+    /// `date` under `lifecycle`, so a saved listing that has gone shows as unavailable until it's unsaved. A listing
+    /// the snapshot holds no copy of counts as available until a read says otherwise.
+    public func isAvailable(_ id: Listing.ID, at date: Date, lifecycle: ListingLifecycle = .standard) -> Bool {
+        guard !missingListings.contains(id) else { return false }
+        return listing(id).map { $0.state(at: date, lifecycle: lifecycle) == .live } ?? true
     }
 
     /// The latest change about `target` still on its way or refused; nil when there's none.
@@ -106,5 +126,7 @@ public struct ListingsSnapshot: Sendable, Hashable {
         case savedSearches
         /// The person's allowances.
         case allowances
+        /// The listings the person saved.
+        case savedListings
     }
 }
