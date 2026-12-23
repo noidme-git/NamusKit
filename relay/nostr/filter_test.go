@@ -1,6 +1,7 @@
 package nostr_test
 
 import (
+	"encoding/json"
 	"errors"
 	"reflect"
 	"slices"
@@ -182,5 +183,34 @@ func TestFilterMatches(t *testing.T) {
 		if got := filter.Matches(event); got != test.want {
 			t.Errorf("%s: Matches is %v, want %v", test.filter, got, test.want)
 		}
+	}
+}
+
+// A filter decodes itself through ParseFilter, whichever decoder reads it, so no reader drops a tag condition or takes
+// a key ParseFilter refuses.
+func TestAFilterDecodesItselfStrictly(t *testing.T) {
+	var filter nostr.Filter
+	if err := json.Unmarshal([]byte(`{"kinds":[1],"#e":["`+otherID+`"]}`), &filter); err != nil {
+		t.Fatalf("json.Unmarshal: %v", err)
+	}
+	if !reflect.DeepEqual(filter.Tags, map[string][]string{"e": {otherID}}) {
+		t.Errorf("json.Unmarshal kept the tags %v; want #e's", filter.Tags)
+	}
+	if filter.Matches(nostr.Event{Kind: 1}) {
+		t.Errorf("an event with no e tag meets a filter that asks for one")
+	}
+	for _, raw := range []string{`{"foo":1}`, `{"Kinds":[1]}`, `{"kinds":[70000]}`, `{"ids":["x"]}`} {
+		if err := json.Unmarshal([]byte(raw), &nostr.Filter{}); !errors.As(err, new(strict.Errors)) {
+			t.Errorf("json.Unmarshal of %s: got %v, want ParseFilter's refusal", raw, err)
+		}
+	}
+	var request struct {
+		Filters []nostr.Filter `json:"filters"`
+	}
+	err := strict.Decode([]byte(`{"filters":[{"kinds":[1]},{"kinds":[1,70000]}]}`), &request)
+	want := strict.Errors{{Path: "$.filters[1].kinds[1]", Problem: nostr.OutOfRange}}
+	var refusals strict.Errors
+	if !errors.As(err, &refusals) || !slices.Equal(refusals, want) {
+		t.Errorf("strict.Decode: got %v, want %v", err, want)
 	}
 }

@@ -10,7 +10,9 @@ import (
 )
 
 // Filter is what a request asks a relay for (NIP-01), with NIP-50's search. A list left nil isn't a condition. An
-// empty list is one no event meets, as NIP-01 says: it never stands for a list left out.
+// empty list is one no event meets, as NIP-01 says: it never stands for a list left out. It reads its JSON itself, as
+// ParseFilter does, whichever decoder asks (UnmarshalJSON). It has no writer of its own: json.Marshal writes its Go
+// field names, which aren't NIP-01's keys.
 type Filter struct {
 	// IDs are the IDs of the events the filter takes, as 64 lowercase hex digits.
 	IDs []string
@@ -105,6 +107,18 @@ func ParseFilter(raw []byte) (Filter, error) {
 		return Filter{}, refusals
 	}
 	return filter, nil
+}
+
+// UnmarshalJSON reads raw as ParseFilter does, so that no decoder drops a tag condition or takes a filter ParseFilter
+// refuses: encoding/json returns ParseFilter's strict.Errors as they are, and strict gives each at its path under the
+// filter's, as in $.filters[1].kinds[0].
+func (f *Filter) UnmarshalJSON(raw []byte) error {
+	filter, err := ParseFilter(raw)
+	if err != nil {
+		return err
+	}
+	*f = filter
+	return nil
 }
 
 // Matches reports whether event meets every condition the filter gives (NIP-01): its ID, author and kind are among

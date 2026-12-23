@@ -1,6 +1,7 @@
 package nostr_test
 
 import (
+	"encoding/json"
 	"errors"
 	"reflect"
 	"slices"
@@ -136,5 +137,45 @@ func TestParseEventIsStrict(t *testing.T) {
 				t.Errorf("got  %v\nwant %v", got, test.want)
 			}
 		})
+	}
+}
+
+// An event in a message, a line or a file decodes itself through ParseEvent, whichever decoder reads it: strict, which
+// puts ParseEvent's refusals under the event's path, or encoding/json. So no reader takes an event ParseEvent refuses.
+func TestAnEventDecodesItselfStrictly(t *testing.T) {
+	type message struct {
+		Event nostr.Event `json:"event"`
+	}
+	var inMessage message
+	err := strict.Decode([]byte(`{"event":`+edited(`"kind":1`, `"kind":70000`)+`}`), &inMessage)
+	want := strict.Errors{{Path: "$.event.kind", Problem: nostr.OutOfRange}}
+	var refusals strict.Errors
+	if !errors.As(err, &refusals) || !slices.Equal(refusals, want) {
+		t.Errorf("strict.Decode: got %v, want %v", err, want)
+	}
+	refused := []struct{ name, raw string }{
+		{"a kind above 65,535", edited(`"kind":1`, `"kind":70000`)},
+		{"an ID in uppercase hex", edited(sampleID, strings.ToUpper(sampleID))},
+		{"null tags", edited(`[["p","`+samplePubKey+`"],["t","go"]]`, `null`)},
+		{"no signature", edited(`,"sig":"`+sampleSig+`"`, ``)},
+		{"a key in another case", edited(`"kind":1`, `"Kind":1`)},
+		{"null", `null`},
+	}
+	for _, test := range refused {
+		var event nostr.Event
+		if err := json.Unmarshal([]byte(test.raw), &event); !errors.As(err, new(strict.Errors)) {
+			t.Errorf("json.Unmarshal of %s: got %v, want ParseEvent's refusal", test.name, err)
+		}
+	}
+	var read nostr.Event
+	if err := json.Unmarshal([]byte(cleanEvent), &read); err != nil {
+		t.Fatalf("json.Unmarshal: %v", err)
+	}
+	if parsed, _ := nostr.ParseEvent([]byte(cleanEvent)); !reflect.DeepEqual(read, parsed) {
+		t.Errorf("json.Unmarshal: got %+v, want ParseEvent's %+v", read, parsed)
+	}
+	if err := strict.Decode([]byte(`{"event":`+cleanEvent+`}`), &inMessage); err != nil ||
+		!reflect.DeepEqual(inMessage.Event, read) {
+		t.Errorf("strict.Decode: got %+v, %v", inMessage.Event, err)
 	}
 }

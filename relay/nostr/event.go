@@ -7,24 +7,25 @@ import (
 )
 
 // Event is a Nostr event (NIP-01): who made it and when, what kind it is, its tags and content, its ID, which is the
-// SHA-256 of its serialisation (Serialized), and its author's BIP-340 signature of that ID. Its JSON keys are
-// NIP-01's.
+// SHA-256 of its serialisation (Serialized), and its author's BIP-340 signature of that ID. Its JSON is NIP-01's, and
+// it reads and writes it itself, whichever decoder or encoder asks: UnmarshalJSON reads it as ParseEvent does, and
+// MarshalJSON writes it.
 type Event struct {
 	// ID is the SHA-256 of the event's serialisation, as 64 lowercase hex digits.
-	ID string `json:"id"`
+	ID string
 	// PubKey is the author's public key, the x coordinate BIP-340 signs with, as 64 lowercase hex digits.
-	PubKey string `json:"pubkey"`
+	PubKey string
 	// CreatedAt is when the author says the event was made, in seconds since 1970 began (UTC).
-	CreatedAt int64 `json:"created_at"`
+	CreatedAt int64
 	// Kind is what the event is.
-	Kind Kind `json:"kind"`
+	Kind Kind
 	// Tags are the event's tags, each its name and then its values. An event ParseEvent reads has them as an empty
 	// list, never nil, when it has none.
-	Tags [][]string `json:"tags"`
+	Tags [][]string
 	// Content is the event's text.
-	Content string `json:"content"`
+	Content string
 	// Sig is the author's BIP-340 signature of the ID, as 128 lowercase hex digits.
-	Sig string `json:"sig"`
+	Sig string
 }
 
 // largestExactInteger is 2^53 − 1, the largest integer every JSON reader holds exactly (JavaScript's
@@ -99,6 +100,19 @@ func ParseEvent(raw []byte) (Event, error) {
 		Content:   *wire.Content,
 		Sig:       *wire.Sig,
 	}, nil
+}
+
+// UnmarshalJSON reads raw as ParseEvent does, so that no decoder takes an event ParseEvent refuses: encoding/json
+// returns ParseEvent's strict.Errors as they are, and strict gives each at its path under the event's, as in
+// $.event.kind. It refuses null, as ParseEvent does: a value that may hold no event is a *Event, which both decoders
+// leave nil for null.
+func (e *Event) UnmarshalJSON(raw []byte) error {
+	event, err := ParseEvent(raw)
+	if err != nil {
+		return err
+	}
+	*e = event
+	return nil
 }
 
 // isDate reports whether seconds is a date an event, a since or an until may give: from 1970 to 2^53 − 1 seconds
