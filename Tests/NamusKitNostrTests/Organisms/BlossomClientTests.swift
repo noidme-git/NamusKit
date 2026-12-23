@@ -238,4 +238,12 @@ private struct SwappingSigner: EventSigner {
         other.content = "something else"
         return try other.signed(with: alice)
     }
+
+    func seal(_ text: String, for publicKey: PublicKey) async throws -> String {
+        try await alice.seal(text, for: publicKey)
+    }
+
+    func open(_ payload: String, from publicKey: PublicKey) async throws -> String {
+        try await alice.open(payload, from: publicKey)
+    }
 }

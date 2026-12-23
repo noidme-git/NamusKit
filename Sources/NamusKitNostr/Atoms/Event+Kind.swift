@@ -46,6 +46,8 @@ extension Event {
         public static let label: Kind = 1985
         /// 10002: the relays a person reads from and writes to (NIP-65).
         public static let relayList: Kind = 10002
+        /// 10003: the things a person bookmarked, such as notes and listings, as a list (NIP-51).
+        public static let bookmarks: Kind = 10003
         /// 10050: the relays a person receives private messages on (NIP-17).
         public static let directMessageRelays: Kind = 10050
         /// 22242: a client's response to a relay's challenge, presenting the key that signs it (NIP-42).

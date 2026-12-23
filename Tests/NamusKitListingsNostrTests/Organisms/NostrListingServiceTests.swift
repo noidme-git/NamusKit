@@ -273,4 +273,12 @@ actor MeetingSigner: EventSigner {
         }
         return try event.signed(with: Samples.seller)
     }
+
+    func seal(_ text: String, for publicKey: PublicKey) async throws -> String {
+        try await Samples.seller.seal(text, for: publicKey)
+    }
+
+    func open(_ payload: String, from publicKey: PublicKey) async throws -> String {
+        try await Samples.seller.open(payload, from: publicKey)
+    }
 }
