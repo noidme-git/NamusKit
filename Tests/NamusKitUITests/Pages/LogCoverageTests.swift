@@ -184,8 +184,11 @@ struct LogCoverageTests {
             Written(.notice, "changed kind=empty description=false actions=true"),
             Written(.notice, "disappeared"),
             Written(.notice, "appeared kind=failure description=true actions=true"),
+            Written(.notice, "disappeared"),
             Written(.notice, "appeared kind=empty description=false actions=false"),
-            Written(.notice, "appeared kind=empty description=false actions=false")
+            Written(.notice, "disappeared"),
+            Written(.notice, "appeared kind=empty description=false actions=false"),
+            Written(.notice, "disappeared")
         ]
     }
 
