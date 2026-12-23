@@ -56,7 +56,9 @@ import SwiftUI
 ///   the label in a text role, the error in ``CaptionLabelStyle`` with an ``Icon``, the help in a text role, and a
 ///   counter.
 /// - Used by: ``ReportForm``'s details, ``AddressForm``'s typed parts and region, ``ReviewComposer``'s title and
-///   words, ``BidPanel``'s amount, and an app's sign-up, profile, address, report and posting forms.
+///   words, ``BidPanel``'s amount, the offer sheet's amount
+///   (``SwiftUI/View/offerEntry(isPresented:step:currencyCode:suggested:onSend:)``), and an app's sign-up,
+///   profile, address, report and posting forms.
 public struct FormField: View {
     private let label: Text
     private let text: Binding<String>

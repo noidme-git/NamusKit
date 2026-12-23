@@ -9,12 +9,16 @@ import SwiftUI
 /// The notes and the delivery belong after the price, in the order the app gives the notes, wherever a view shows
 /// them: ``ProductCard`` shows the delivery in its compact form and as many notes as its style keeps room for.
 ///
+/// Its price is a ``Pricing``: one price, or a range, such as a product's across its sizes or a service's, paid once or
+/// per period, such as a rent's. The price it sold at before is struck through, with the discount from it, only beside
+/// one price paid once: a range or a price per period has no one price to measure a discount to.
+///
 /// ```swift
 /// ProductSummary(
 ///     id: product.id,
 ///     title: Text(verbatim: product.name),
 ///     image: ImageReference(id: product.photoURL.absoluteString, accessibilityLabel: Text("Front")),
-///     price: Price(amount: 499, currencyCode: "INR"),
+///     price: Pricing(amount: 499, currencyCode: "INR"),
 ///     originalPrice: Price(amount: 999, currencyCode: "INR"),
 ///     highlights: [Highlight(Text("Bestseller"))],
 ///     stock: .limited(remaining: 3),
@@ -30,9 +34,10 @@ public struct ProductSummary: Sendable, Equatable, Identifiable {
     public var subtitle: Text?
     /// The product's photo; nil to show a placeholder.
     public var image: ImageReference?
-    /// What it costs now; nil when there's no price to show, such as while it's unavailable.
-    public var price: Price?
-    /// What it cost before, or its list price or MRP, shown struck through; nil for none.
+    /// What it costs now: one price, or a range, paid once or per period; nil when there's no price to show, such as
+    /// while it's unavailable.
+    public var price: Pricing?
+    /// What it cost before, or its list price or MRP, shown struck through beside one price paid once; nil for none.
     public var originalPrice: Price?
     /// Short lines about the offer, in the app's words and order, such as a bank offer or how many bought it over a
     /// period the app states.
@@ -59,8 +64,8 @@ public struct ProductSummary: Sendable, Equatable, Identifiable {
     ///   - title: The product's name.
     ///   - subtitle: A line under the name; none by default.
     ///   - image: The product's photo; none by default.
-    ///   - price: What it costs now, or nil for no price.
-    ///   - originalPrice: What it cost before, or its list price; none by default.
+    ///   - price: What it costs now, one price or a range, paid once or per period; or nil for no price.
+    ///   - originalPrice: What it cost before, or its list price, shown beside one price paid once; none by default.
     ///   - notes: Short lines about the offer, in order; none by default.
     ///   - delivery: When and for how much it can be delivered; none by default.
     ///   - rating: What buyers rated it; none by default.
@@ -75,7 +80,7 @@ public struct ProductSummary: Sendable, Equatable, Identifiable {
         title: Text,
         subtitle: Text? = nil,
         image: ImageReference? = nil,
-        price: Price?,
+        price: Pricing?,
         originalPrice: Price? = nil,
         notes: [Highlight] = [],
         delivery: DeliveryEstimate? = nil,
@@ -102,10 +107,10 @@ public struct ProductSummary: Sendable, Equatable, Identifiable {
         self.maximumQuantity = maximumQuantity
     }
 
-    /// The discount to show, from ``originalPrice`` to ``price``: rounded down to a whole percent, and nil under 1% or
-    /// without both prices. See ``Price/discountFraction(from:)``.
+    /// The discount to show, from ``originalPrice`` to ``price``: rounded down to a whole percent, and nil under 1%,
+    /// without both prices, or where the price is a range or paid per period. See ``Price/discountFraction(from:)``.
     public var discountFraction: Decimal? {
-        guard let price, let originalPrice else { return nil }
+        guard let price = price?.single, let originalPrice else { return nil }
         return price.discountFraction(from: originalPrice)
     }
 }

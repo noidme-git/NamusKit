@@ -52,6 +52,26 @@ extension ListingCenter {
         return photo
     }
 
+    /// Tries a draft's photo's upload again at once, as a photo grid's Try Again does: one refused, or never queued, is
+    /// queued again, and one waiting for the network goes without waiting out its backoff. A photo already uploaded
+    /// is left as it is.
+    ///
+    /// - Parameter id: The photo, as a draft shows it.
+    /// - Throws: ``ListingsError/notFound`` for a photo no draft shows, and ``ListingsError/malformed`` when the upload
+    ///   can't be queued.
+    public func retryUpload(of id: Listing.Photo.ID) async throws(ListingsError) {
+        guard let photo = current.drafts.lazy.flatMap(\.content.photos).first(where: { $0.id == id }) else {
+            throw .notFound
+        }
+        guard photo.url == nil else { return }
+        log.info("Trying the upload of the photo \(redacted: id) again")
+        if let upload = upload(of: id), upload.isOnItsWay {
+            await outbox.retry(for: upload.target.destination)
+        } else {
+            try await startUploads(of: [photo])
+        }
+    }
+
     /// The bytes of a photo added on this device, while a draft or a change on its way shows it; nil for any other
     /// photo.
     public func photoData(_ id: Listing.Photo.ID) async -> Data? {
