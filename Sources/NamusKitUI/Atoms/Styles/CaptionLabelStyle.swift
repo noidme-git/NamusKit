@@ -31,6 +31,7 @@ import SwiftUI
 ///   ``BidPanel``'s errors,
 ///   ``PollCard``'s instruction, ``ProductCard``'s highlights and "In cart",
 ///   ``ProfileCard``'s and ``ProfileTile``'s highlights, ``SponsoredMark``, ``VariantPicker``'s "Choose one",
+///   ``PersonTitle``'s and ``ThreadRow``'s status after the name,
 ///   ``GeneratedAnswerCard``'s disclosure,
 ///   ``RequestRow``'s warning,
 ///   ``PromotionTile``'s "Applied",

@@ -44,6 +44,7 @@ import SwiftUI
 ///   ``MediaThumbnail``, ``MediaViewer``, ``OngoingBar``, ``OutcomeTemplate``, ``ParticipantTile``,
 ///   ``PermissionPrompt``, ``PhoneField``, ``PriceBreakdown``, ``ProductCard``, ``ProductGallery``, ``ProfileCard``,
 ///   ``ProfileTile``,
+///   ``PersonTitle``'s status after the name,
 ///   ``PhotoSlotGrid``,
 ///   ``PromotionList``,
 ///   ``RatingIndicator``'s pill,
