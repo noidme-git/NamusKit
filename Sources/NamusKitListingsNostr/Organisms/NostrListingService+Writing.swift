@@ -149,11 +149,13 @@ extension NostrListingService {
     }
 
     /// Deletes the listing with a NIP-09 deletion of its address and its latest version, sent to every relay that
-    /// took it and every relay listed now: done once each has taken it.
+    /// took it and every relay listed now, and, once the app's relay has taken it, deletes its photos from the photo
+    /// host, each with an authorization of its own: done once each relay has taken the deletion and each photo is gone.
     ///
     /// - Throws: ``ListingsError/notFound`` when the relay has no such listing, ``ListingsError/notAllowed`` for
-    ///   someone else's or one the lifecycle doesn't let its owner delete now, as the app's relay answers, and
-    ///   ``ListingsError/serverUnavailable`` while another relay hasn't taken the deletion.
+    ///   someone else's or one the lifecycle doesn't let its owner delete now, as the app's relay answers,
+    ///   ``ListingsError/serverUnavailable`` while another relay hasn't taken the deletion, and the photo host's
+    ///   failure while a photo is left. Sending the change again sends only what's left.
     public func delete(_ id: Listing.ID, key: ListingWrite.ID) async throws(ListingsError) {
         guard let address = codec.address(of: id) else { throw .notFound }
         guard address.author == signer.publicKey else { throw .notAllowed }
@@ -163,7 +165,7 @@ extension NostrListingService {
         }
         let current = try await own(id)
         guard configuration.lifecycle.canDelete(current.listing, at: now()) else { throw .notAllowed }
-        try await end(address, after: current.event)
+        try await end(address, after: current.event, deletingPhotos: current.published.content.photos)
     }
 
     // MARK: Working out changes
@@ -216,7 +218,7 @@ extension NostrListingService {
         }
         if recordedEnding(of: address) == nil {
             _ = try await publish(event, key: key, mirroring: .everywhere)
-            try await end(address, after: event)
+            try await end(address, after: event, deletingPhotos: [])
         } else {
             try await sendDeletion(of: address)
         }

@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitAPI
 import NamusKitCore
 import NamusKitListings
 import NamusKitNostr
@@ -27,10 +28,21 @@ extension NostrListingService {
     // MARK: Endings
 
     /// Ends the listing at `address`, whose newest version is `version`: signs a deletion of the address and that
-    /// version, dated no earlier, records it with every relay that may have the listing, and sends it to them.
+    /// version, dated no earlier, records it with every relay that may have the listing and the photos to delete
+    /// after it, and sends it to them.
     ///
-    /// - Throws: As ``sendDeletion(of:)`` does, and ``ListingsError/unexpected`` when the signer doesn't sign it.
-    func end(_ address: EventAddress, after version: Event) async throws(ListingsError) {
+    /// - Parameters:
+    ///   - address: The listing's address.
+    ///   - version: Its newest version.
+    ///   - photos: The photos to delete from the photo host once the app's relay has taken the deletion: a deleted
+    ///     listing's, and none for a sold one. Left out when the service has no photo host.
+    /// - Throws: As ``sendDeletion(of:recorded:)`` does, and ``ListingsError/unexpected`` when the signer doesn't sign
+    ///   it.
+    func end(
+        _ address: EventAddress,
+        after version: Event,
+        deletingPhotos photos: [Listing.Photo]
+    ) async throws(ListingsError) {
         let date = max(Self.second(of: now()), version.createdAt)
         let unsigned: UnsignedEvent
         do {
@@ -56,6 +68,9 @@ extension NostrListingService {
         record.relays.formUnion(configuration.mirrorRelays.union([configuration.relay]))
         record.deletion = deletion
         record.endedVersion = version
+        if self.photos != nil {
+            record.photos = Set(photos.compactMap(\.url))
+        }
         if loaded != nil {
             saveRecord(record, for: address)
         }
@@ -63,21 +78,62 @@ extension NostrListingService {
     }
 
     /// Sends the recorded deletion of the listing at `address` to each relay that may still have the listing, and
-    /// forgets each that takes it, and the record once none is left. A relay nothing reaches is left out. A record
-    /// that can't be read now isn't written over: `recorded`, when given, is the one to send.
+    /// forgets each that takes it; once the app's relay has taken it, deletes the recorded photos from the photo host,
+    /// and forgets each that goes; and forgets the record once nothing is left. A relay nothing reaches is left out. A
+    /// record that can't be read now isn't written over: `recorded`, when given, is the one to send.
     ///
-    /// - Throws: As the app's relay answers; and ``ListingsError/serverUnavailable`` while another relay hasn't taken
-    ///   the deletion, which the change sends again. When the app's relay refuses it for good, the deletion is
-    ///   forgotten, so the next attempt signs one afresh.
+    /// - Throws: As the app's relay answers; ``ListingsError/serverUnavailable`` while another relay hasn't taken the
+    ///   deletion; and the photo host's failure, as ``deletePhotos(_:)`` gives it, while a photo is left: each sent
+    ///   again when the change is. When the app's relay refuses the deletion for good, it's forgotten with its photos,
+    ///   so the next attempt signs one afresh.
     func sendDeletion(
         of address: EventAddress,
         recorded: RelayRecords.Record? = nil
     ) async throws(ListingsError) {
         guard let record = recorded ?? loadRecord(of: address), let deletion = record.deletion else { return }
-        let outcomes = await relays.publish(deletion, to: record.relays)
+        let (done, refusal) = await send(deletion, to: record.relays)
+        var gone: Set<URL> = []
+        var photoFailure: ListingsError?
+        if refusal == nil, !record.photos.isEmpty {
+            (gone, photoFailure) = await deletePhotos(record.photos)
+        }
+        let reloaded = loadRecord(of: address)
+        var current = reloaded ?? record
+        current.relays.subtract(done)
+        current.photos.subtract(gone)
+        if let refusal, !refusal.isRetryable {
+            current.deletion = nil
+            current.endedVersion = nil
+            current.photos = []
+        }
+        if reloaded != nil {
+            saveRecord(current, for: address)
+        }
+        if let refusal {
+            log.warning("The relay didn't take the deletion of \(redacted: address.tagValue): \(refusal)")
+            throw refusal
+        }
+        if !gone.isEmpty {
+            log.info("Deleted \(gone.count) photo(s) of the listing \(redacted: address.tagValue)")
+        }
+        guard current.relays.isEmpty else {
+            log.warning("\(current.relays.count) relay(s) haven't taken the deletion of \(redacted: address.tagValue)")
+            throw .serverUnavailable
+        }
+        if let photoFailure, !current.photos.isEmpty {
+            log.warning("\(current.photos.count) photo(s) of \(redacted: address.tagValue) are left: \(photoFailure)")
+            throw photoFailure
+        }
+        log.info("Every relay took the deletion of \(redacted: address.tagValue)")
+    }
+
+    /// Sends `deletion` to the relays at `urls`, and gives those that took it, or that nothing reaches, and the app's
+    /// relay's refusal, when it refused it.
+    private func send(_ deletion: Event, to urls: Set<URL>) async -> (done: Set<URL>, refusal: ListingsError?) {
+        let outcomes = urls.isEmpty ? [:] : await relays.publish(deletion, to: urls)
         var done: Set<URL> = []
         var refusal: ListingsError?
-        for url in record.relays.sorted(by: { $0.absoluteString < $1.absoluteString }) {
+        for url in urls.sorted(by: { $0.absoluteString < $1.absoluteString }) {
             let host = Self.host(of: url)
             guard let outcome = outcomes[url] else {
                 log.notice("Nothing reaches \(public: host) to take a deletion: it's left out")
@@ -97,25 +153,35 @@ extension NostrListingService {
                 log.warning("\(public: host) didn't take a deletion: \(public: outcome.description)")
             }
         }
-        let reloaded = loadRecord(of: address)
-        var current = reloaded ?? record
-        current.relays.subtract(done)
-        if let refusal, !refusal.isRetryable {
-            current.deletion = nil
-            current.endedVersion = nil
+        return (done, refusal)
+    }
+
+    /// Deletes each of `photos` from the photo host, one after another, each with an authorization of its own, and
+    /// gives those that are gone and the failure that leaves the rest for the change's next attempt. A photo that
+    /// isn't a blob on one of the photo hosts, or that the host refuses to delete for good, is left to the host's own
+    /// clean-up, so it counts as gone; so does every photo when the service has no photo host now.
+    func deletePhotos(_ photos: Set<URL>) async -> (gone: Set<URL>, failure: ListingsError?) {
+        guard let client = self.photos else {
+            log.notice("No photo host to delete \(photos.count) photo(s) from: they're left to it")
+            return (photos, nil)
         }
-        if reloaded != nil {
-            saveRecord(current, for: address)
+        var gone: Set<URL> = []
+        var failure: ListingsError?
+        for url in photos.sorted(by: { $0.absoluteString < $1.absoluteString }) {
+            do throws(APIError) {
+                try await client.delete(url, signedBy: signer)
+                gone.insert(url)
+            } catch {
+                let mapped = Self.error(error)
+                if mapped.isRetryable {
+                    failure = failure ?? mapped
+                } else {
+                    log.warning("A photo of a deleted listing is left to the photo host: \(error)")
+                    gone.insert(url)
+                }
+            }
         }
-        if let refusal {
-            log.warning("The relay didn't take the deletion of \(redacted: address.tagValue): \(refusal)")
-            throw refusal
-        }
-        guard current.relays.isEmpty else {
-            log.warning("\(current.relays.count) relay(s) haven't taken the deletion of \(redacted: address.tagValue)")
-            throw .serverUnavailable
-        }
-        log.info("Every relay took the deletion of \(redacted: address.tagValue)")
+        return (gone, failure)
     }
 
     /// The host of a relay's URL, the only part of it the log shows.

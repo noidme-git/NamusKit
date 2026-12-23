@@ -41,6 +41,13 @@ import NamusKitNostr
 /// ``ListingsError/serverUnavailable``, and sending it again sends the same deletion to those relays alone, even after
 /// a relaunch. A relay nothing reaches, with no relay for it in the pool and none made, is left out.
 ///
+/// **Photos.** Each photo goes to the first photo host as it's added, with an authorization (kind 24242) signed for
+/// that one upload, and only to the hosts the service's `BlossomClient` lists. A photo removed before any listing
+/// shows it is deleted with an authorization of its own. Once the app's relay has taken a deleted listing's deletion,
+/// its photos are deleted from the photo host the same way, so copies on relays that ignore deletions lose them too;
+/// while one is left, the change fails as the host's failure says, and sending it again deletes only what's left. A
+/// sold listing keeps its photos for its sold copy.
+///
 /// **Moderation.** The newest label (NIP-32) the app's moderators signed about a listing is its
 /// ``Listing/moderation``, and a listing they rejected or removed is in that state, whatever its owner published.
 ///

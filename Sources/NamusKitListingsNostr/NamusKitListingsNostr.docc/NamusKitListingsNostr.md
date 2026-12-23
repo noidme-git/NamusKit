@@ -67,6 +67,15 @@ all. While a relay hasn't taken a deletion, the change fails as `ListingsError.s
 it again, and the same deletion goes to that relay alone, even after a relaunch; the log names such a relay by its host
 alone.
 
+### Photos
+
+Each photo goes to the first of the `BlossomClient`'s hosts as the person adds it, with a kind-24242 authorization
+signed for that one upload; the client reaches no host it doesn't list. A photo removed before any listing shows it is
+deleted with an authorization of its own. Once the app's relay has taken a deleted listing's deletion, its photos are
+deleted too, so the copies on relays that ignore deletions lose them; while one is left, the change fails as the
+host's failure says, and sending it again deletes only what's left. A sold listing keeps its photos for its sold copy.
+A photo is public by its hash from its upload until it's deleted, a draft's included.
+
 ### Saved listings
 
 The person's saved listings are their private bookmark list (NIP-51, kind 10003) on the app's relay, made with

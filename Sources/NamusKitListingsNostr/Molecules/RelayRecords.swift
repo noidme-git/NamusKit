@@ -5,8 +5,9 @@ import NamusKitNostr
 import NamusKitWire
 
 /// Where each of the person's listings went, by its address, kept in a file store so it outlasts a relaunch: the relays
-/// that took a version of it, so its deletion reaches each of them, even one the app has since dropped; and once it's
-/// deleted or sold, its deletion and the version that deletion ends, until every relay has taken the deletion.
+/// that took a version of it, so its deletion reaches each of them, even one the app has since dropped; once it's
+/// deleted or sold, its deletion and the version that deletion ends, until every relay has taken the deletion; and once
+/// it's deleted, its photos, until the photo host has deleted them.
 ///
 /// Each listing has a file of its own, named by the SHA-256 of its address, in a NamusKitWire envelope whose form
 /// number comes before the record as JSON. A file in a newer form than this version of the kit reads can't be read, so
@@ -20,6 +21,9 @@ struct RelayRecords {
         var deletion: Event?
         /// The version the deletion ends, as its owner last published it.
         var endedVersion: Event?
+        /// The addresses of the deleted listing's photos still to delete from the photo host; none for a sold
+        /// listing, whose sold copy still shows them.
+        var photos: Set<URL> = []
     }
 
     /// The form a record's file is in from a newer version of the kit, which this version doesn't read.
@@ -50,11 +54,12 @@ struct RelayRecords {
         }
     }
 
-    /// Keeps `record` as the listing's at `address`, or removes the listing's file once no relay may have it.
+    /// Keeps `record` as the listing's at `address`, or removes the listing's file once no relay may have it and no
+    /// photo of it is left to delete.
     ///
     /// - Throws: What the store throws when it can't write or remove the file.
     func save(_ record: Record, for address: EventAddress) throws {
-        guard !record.relays.isEmpty else {
+        guard !record.relays.isEmpty || !record.photos.isEmpty else {
             try store.remove(path(of: address))
             return
         }
