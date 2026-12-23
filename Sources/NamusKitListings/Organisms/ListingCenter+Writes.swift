@@ -264,7 +264,7 @@ extension ListingCenter {
         appliedWrites.removeFirst(max(0, appliedWrites.count - Self.rememberedWriteCount))
         publish()
         removeUnusedPhotos()
-        log.info("The backend applied the \(public: kind) \(redacted: id)")
+        log.info("Applied the \(public: kind) \(redacted: id)")
     }
 
     /// Marks a change failed, with `error`, and a draft it sends refused.
