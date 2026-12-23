@@ -113,17 +113,26 @@ enum BubbleLook {
     static let retryStyle = IconButton.Style.borderless(.danger)
 
     /// What VoiceOver hears of a bubble. Where its content has no controls of its own, as words or a photo have none,
-    /// the default, one element that reads its parts in order, the sender, what it was forwarded, the quote, the
-    /// content, the time and how far it got; with Try Again among its actions where `offersRetry`. Where its content
-    /// `holdsControls`, such as a poll or a voice message, a group whose parts are read one at a time, so VoiceOver
-    /// reaches each option, or the player's seek, on its own; the group offers no actions, which go to the time, as
-    /// ``timeAccessibility(offersRetry:offersReply:holdsControls:)`` says. Either way it's read first in its row,
-    /// before the Try Again button drawn ahead of it.
-    static func accessibility(offersRetry: Bool, holdsControls: Bool = false) -> ViewAccessibility {
+    /// one element that reads its parts in order, the sender, what it was forwarded, the quote, the content, the time
+    /// and how far it got; with Try Again among its actions where `offersRetry`, and Reply where `offersReply`. Where
+    /// its content `holdsControls`, such as a poll or a voice message, a group whose parts are read one at a time, so
+    /// VoiceOver reaches each option, or the player's seek, on its own; the group offers no actions, which go to the
+    /// time, as ``timeAccessibility(offersRetry:offersReply:holdsControls:)`` says. Either way it's read first in its
+    /// row, before the Try Again button drawn ahead of it. The swipe to reply offers no name of its own, so Reply is
+    /// offered here or on the time, never on both.
+    static func accessibility(
+        offersRetry: Bool,
+        offersReply: Bool = false,
+        holdsControls: Bool = false
+    ) -> ViewAccessibility {
         guard !holdsControls else {
             return ViewAccessibility(element: .container, sortPriority: 1)
         }
-        return ViewAccessibility(element: .combined, actions: offersRetry ? [retryAction] : [], sortPriority: 1)
+        return ViewAccessibility(
+            element: .combined,
+            actions: actions(retry: offersRetry, reply: offersReply),
+            sortPriority: 1
+        )
     }
 
     /// What VoiceOver hears of a bubble's time, beyond what the ``TimestampLine`` reads: where the content
@@ -132,7 +141,12 @@ enum BubbleLook {
     /// element it offers them itself, and the time adds nothing.
     static func timeAccessibility(offersRetry: Bool, offersReply: Bool, holdsControls: Bool) -> ViewAccessibility {
         guard holdsControls else { return ViewAccessibility() }
-        return ViewAccessibility(actions: (offersRetry ? [retryAction] : []) + (offersReply ? [replyAction] : []))
+        return ViewAccessibility(actions: actions(retry: offersRetry, reply: offersReply))
+    }
+
+    /// The bubble's actions by name, Try Again then Reply, as it offers them.
+    private static func actions(retry: Bool, reply: Bool) -> [ViewAccessibility.NamedAction] {
+        (retry ? [retryAction] : []) + (reply ? [replyAction] : [])
     }
 
     /// Try Again, offered by name.

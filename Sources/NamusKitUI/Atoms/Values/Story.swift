@@ -1,7 +1,7 @@
 import Foundation
 
 /// One person's run of updates, as a ``StoryViewer`` shows them: who posted them, and each item in the order it
-/// plays, such as a photo, a video or words on a colour.
+/// plays, such as a photo, a video or words on a colour, with how long it shows.
 ///
 /// The app passes in the items as it has them, and draws each one itself; the kit keeps only what it needs to move
 /// between them and to say when each was posted. The kit's logs never write a name, an identifier or a date.
@@ -11,34 +11,41 @@ import Foundation
 ///     id: contact.id,
 ///     name: contact.name,
 ///     photo: contact.photo,
-///     items: contact.updates.map { Story.Item(id: $0.id, date: $0.postedAt) }
+///     items: contact.updates.map { Story.Item(id: $0.id, date: $0.postedAt, duration: $0.videoLength ?? .seconds(5)) }
 /// )
 /// ```
 public struct Story: Sendable, Equatable, Identifiable {
-    /// One item of a story: its identity, and when it was posted.
+    /// One item of a story: its identity, when it was posted, and how long it shows.
     public struct Item: Sendable, Equatable, Identifiable {
         /// The item's identity, which the app draws it by.
         public var id: String
         /// When it was posted.
         public var date: Date
+        /// How long it shows before the viewer moves on by itself, such as a video's length. One of no length stays
+        /// until a person moves on.
+        public var duration: Duration
 
         /// Creates an item of a story.
         ///
         /// - Parameters:
         ///   - id: The item's identity.
         ///   - date: When it was posted.
-        public init(id: String, date: Date) {
+        ///   - duration: How long it shows before the viewer moves on by itself: 5 seconds by default, time to look
+        ///     at a photo or read a few words on a colour. Give a video its length.
+        public init(id: String, date: Date, duration: Duration = .seconds(5)) {
             self.id = id
             self.date = date
+            self.duration = duration
         }
     }
 
     /// Where a person is among the stories: which story, and which of its items, from 0.
     ///
-    /// The viewer moves it for a person's taps, swipes and VoiceOver's actions, and the app moves it as an item plays
-    /// to its end, with ``next(in:)``, the step the viewer takes for a tap, so both move alike. Both start from the
-    /// item the viewer shows for a position: its story's, kept within the story's items, or, for a story the stories
-    /// don't hold or one without items, the first item of the first story that has any.
+    /// The viewer moves it for a person's taps, swipes and VoiceOver's actions, and as an item plays to its end, with
+    /// ``next(in:)``, the step it takes for a tap, so both move alike; the app may move it too, such as to open on a
+    /// person's first item not seen. Every step starts from the item the viewer shows for a position: its story's,
+    /// kept within the story's items, or, for a story the stories don't hold or one without items, the first item of
+    /// the first story that has any.
     public struct Position: Sendable, Hashable {
         /// The story's identity.
         public var story: Story.ID
@@ -56,8 +63,8 @@ public struct Story: Sendable, Equatable, Identifiable {
         }
 
         /// The item after the one this position shows among `stories`: the story's next, else the first of the next
-        /// story that has items; nil after the last, or where no story has items. When it's nil, the app closes the
-        /// viewer, as a tap past the last item does.
+        /// story that has items; nil after the last, or where no story has items. Where it's nil, the viewer closes, as
+        /// a tap past the last item or the last item playing out closes it.
         public func next(in stories: [Story]) -> Position? {
             guard let found = resolved(in: stories) else { return nil }
             let (index, current) = found
