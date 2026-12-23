@@ -74,8 +74,8 @@ struct DisplaySampleView: View {
 
     static let price = Price(amount: 499, currencyCode: "INR")
     static let original = Price(amount: 999, currencyCode: "INR")
-    /// The highest of a product's prices, before a size or colour is chosen.
-    static let highest = Price(amount: 899, currencyCode: "INR")
+    /// A product's prices before a size or colour is chosen: from its lowest to its highest, both in rupees.
+    static let range = Pricing(price: price, highestPrice: Price(amount: 899, currencyCode: "INR")) ?? Pricing(price)
     /// What a member pays.
     static let memberPrice = Price(amount: 449, currencyCode: "INR")
     static let rating = RatingSummary(average: 4.3, count: 1_204)
@@ -192,7 +192,7 @@ struct DisplaySampleView: View {
             PriceLabel(Self.price, isAvailable: false)
         case .priceLabelRange:
             // Before a size or colour is chosen: the lowest price and the highest.
-            PriceLabel(from: Self.price, to: Self.highest)
+            PriceLabel(Self.range)
         case .priceLabelDeal:
             // A deal beside its reference price, and the price members pay under it.
             PriceLabel(
