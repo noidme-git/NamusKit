@@ -213,7 +213,7 @@ extension LogCoverageTests {
         try? DrawnAccessibility(layer.environment(\.forcedAccessibility, .reducesMotion).log(log)).escape {
             $0 == PreviewMenuLook.accessibility
         }
-        _ = PreviewMenuLook.choose("delete", in: actions, events: PreviewMenuEvents(log: log))
+        PreviewMenuLook.choose("delete", in: actions, events: PreviewMenuEvents(log: log))()
         return [
             Written(.notice, "shown"),
             Written(.notice, "dismissed reason=escape"),
