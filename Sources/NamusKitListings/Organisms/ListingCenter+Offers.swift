@@ -1,7 +1,7 @@
 import Foundation
 import NamusKitCore
 
-// Offers: the person's own steps, sent to the backend.
+// Offers: the person's own steps, sent to the backend, and the other side's, carried by a conversation.
 extension ListingCenter {
     /// Makes an offer of `amount` on someone else's listing, in the listing's currency.
     ///
@@ -37,6 +37,60 @@ extension ListingCenter {
         return try await enqueue(.offer(step), expirationDate: offer.expirationDate)
     }
 
+    /// Takes a step of an offer that `person` took at `date`, as a conversation carried it, and keeps the offer it
+    /// makes: the centre works out the offer's state from the steps, through the policy's ``Policy/negotiation``, so
+    /// both sides that see the same steps see the same offer.
+    ///
+    /// Pass the step's own date, as the conversation's signed message gives it, not the date it arrived. A step taken
+    /// already, as when a message comes twice, gives back the offer as it stands.
+    ///
+    /// - Parameters:
+    ///   - step: The make or the answer.
+    ///   - person: Who took it, as the conversation verified them.
+    ///   - date: When they took it.
+    /// - Returns: The offer as the step leaves it.
+    /// - Throws: ``ListingsError/notFound`` for an answer to an offer the centre doesn't hold,
+    ///   ``ListingsError/notAllowed`` for an offer the person has no part in, what the negotiation says the step
+    ///   breaks, and the backend's error when the listing has to be read and can't be.
+    @discardableResult
+    public func receive(
+        _ step: ListingOffer.Step,
+        from person: PersonID,
+        at date: Date
+    ) async throws(ListingsError) -> ListingOffer {
+        let listingID: Listing.ID
+        switch step {
+        case .make(_, let listing, _, _):
+            listingID = listing
+        case .respond(let id, _):
+            guard let offer = current.offers.first(where: { $0.id == id }) else { throw .notFound }
+            listingID = offer.listingID
+        }
+        let listing = try await known(listingID)
+        let kept = current.offers.first { $0.id == step.offerID }
+        if let kept, kept.hasTaken(step, by: person, at: date) {
+            log.debug("The offer \(redacted: step.offerID) has the step already: nothing to do")
+            return kept
+        }
+        let offer: ListingOffer
+        do throws(ListingsError) {
+            offer = try policy.negotiation.applying(
+                step, by: person, listing: listing, offer: kept, openOffers: current.offers, at: date
+            )
+        } catch {
+            log.warning("A step of the offer \(redacted: step.offerID) from a conversation was refused: \(error)")
+            throw error
+        }
+        guard offer.side(of: account) != nil else {
+            log.warning("A step of the offer \(redacted: step.offerID) from a conversation isn't the person's to see")
+            throw .notAllowed
+        }
+        keep(offer)
+        publish()
+        log.info("The offer \(redacted: offer.id) is \(public: offer.state.rawValue) after a step from a conversation")
+        return offer
+    }
+
     // MARK: Helpers
 
     /// Puts `offer` first among the offers, replacing the copy held, and keeps them for the next launch.
@@ -64,5 +118,24 @@ extension ListingCenter {
             offers.insert(offer, at: 0)
         }
         return offers
+    }
+}
+
+extension ListingOffer {
+    /// Whether the offer already holds `step`, taken by `person` at `date`.
+    fileprivate func hasTaken(_ step: Step, by person: PersonID, at date: Date) -> Bool {
+        guard let side = side(of: person) else { return false }
+        switch step {
+        case .make(_, _, let amount, _):
+            return side == .buyer && rounds.first == Round(amount: amount, side: .buyer, date: date)
+        case .respond(_, .counter(let amount)):
+            return rounds.contains(Round(amount: amount, side: side, date: date))
+        case .respond(_, .accept):
+            return state == .accepted && modificationDate == date
+        case .respond(_, .decline):
+            return state == .declined && modificationDate == date
+        case .respond(_, .withdraw):
+            return state == .withdrawn && modificationDate == date
+        }
     }
 }
