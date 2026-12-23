@@ -128,6 +128,36 @@ func withChunks(data []byte, chunks ...[]byte) []byte {
 	return append(out, data[ihdrEnd:]...)
 }
 
+// beforeIEND puts chunks into a PNG right before its IEND chunk, the last 12 bytes.
+func beforeIEND(data []byte, chunks ...[]byte) []byte {
+	end := len(data) - 12
+	out := append([]byte{}, data[:end]...)
+	for _, c := range chunks {
+		out = append(out, c...)
+	}
+	return append(out, data[end:]...)
+}
+
+// pictureData is the data of a PNG's one IDAT chunk, as Go's encoder writes a small picture: the chunk right after
+// IHDR, ending right before IEND.
+func pictureData(t *testing.T, data []byte) []byte {
+	t.Helper()
+	if string(data[ihdrEnd+4:ihdrEnd+8]) != "IDAT" ||
+		ihdrEnd+12+int(binary.BigEndian.Uint32(data[ihdrEnd:])) != len(data)-12 {
+		t.Fatal("not one IDAT chunk between IHDR and IEND")
+	}
+	return data[ihdrEnd+8 : len(data)-16]
+}
+
+// withPictureData is a PNG whose IDAT chunks, between IHDR and IEND, hold the parts given.
+func withPictureData(data []byte, parts ...[]byte) []byte {
+	out := append([]byte{}, data[:ihdrEnd]...)
+	for _, part := range parts {
+		out = append(out, chunk("IDAT", part)...)
+	}
+	return append(out, data[len(data)-12:]...)
+}
+
 // pngClaiming is a small PNG whose IHDR claims width by height, with its CRC made again so only the size is wrong.
 func pngClaiming(t *testing.T, width, height uint32) []byte {
 	t.Helper()

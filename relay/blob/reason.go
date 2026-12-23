@@ -15,7 +15,9 @@ const (
 	WrongType Reason = "blob.type"
 	// Corrupt is an image that doesn't decode, a truncated one among them.
 	Corrupt Reason = "blob.corrupt"
-	// Trailing is an image with bytes after its end, where a second file, such as an archive or a page, may hide.
+	// Trailing is an image with bytes after its end, where a second file, such as an archive or a page, may hide:
+	// after a JPEG's EOI marker or a PNG's IEND chunk, or in a PNG's IDAT chunks after its compressed picture ends.
+	// Bytes inside the data that draws the picture are past what the checks see (see Rules.Accept).
 	Trailing Reason = "blob.trailing"
 	// SideTooLong is an image wider or taller than its namespace's maxSide.
 	SideTooLong Reason = "blob.side"

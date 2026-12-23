@@ -167,7 +167,13 @@ func (r Rules) Validate() error {
 // first: its type is sniffed from its bytes; its structure is walked from its start to its end, refusing metadata
 // on the way, anything after its end, and a JPEG of more scans than a picture needs; its size is read, and checked
 // against MaxSide and MaxPixels, before any of its pixels are decoded; and then it's decoded whole, so a truncated
-// or broken image is refused.
+// or broken image is refused, as is a PNG with bytes in its IDAT chunks after its compressed picture ends.
+//
+// The checks see a format's structure, not inside the data that draws the picture: bytes between a JPEG scan's
+// entropy-coded data and the marker after it, which decoders skip, the contents of an ICC profile, and pixels
+// chosen to spell another file all pass. So bytes Accept takes may still read as another type to a reader that
+// guesses one: serve each blob with the Type Accept gives as its Content-Type, and with
+// X-Content-Type-Options: nosniff.
 //
 // The error is a Reason when the blob is refused, a strict.Errors when the rules aren't whole (see Validate), and
 // the reader's own error when reading fails. To hash the bytes as they're read, give Accept the reader through

@@ -2,6 +2,7 @@ package blob
 
 import (
 	"bytes"
+	"compress/zlib"
 	"encoding/binary"
 	"hash/crc32"
 	"image"
@@ -41,19 +42,20 @@ type layout struct {
 // over the whole picture again, so a small file of many empty scans would cost as much as thousands of pictures.
 const maxScans = 100
 
-// format is how the server reads one image type: walking its structure, reading its size, and decoding it whole.
+// format is how the server reads one image type: walking its structure, reading its size, and decoding it whole,
+// which refuses an image that doesn't decode, or holds bytes past the end of its compressed picture, with a Reason.
 type format struct {
 	walk         func(data []byte) (layout, bool)
 	decodeConfig func(io.Reader) (image.Config, error)
-	decode       func(io.Reader) (image.Image, error)
+	decode       func(data []byte) error
 }
 
 // formatOf is the format of an image type.
 func formatOf(typ Type) format {
 	if typ == PNG {
-		return format{walkPNG, png.DecodeConfig, png.Decode}
+		return format{walkPNG, png.DecodeConfig, decodePNG}
 	}
-	return format{walkJPEG, jpeg.DecodeConfig, jpeg.Decode}
+	return format{walkJPEG, jpeg.DecodeConfig, decodeJPEG}
 }
 
 // checkImage checks an image's bytes against the rules, the cheap checks first. The size comes from the image's
@@ -87,10 +89,41 @@ func (r Rules) checkImage(data []byte) (Type, error) {
 	if int64(size.Width)*int64(size.Height) > r.MaxPixels {
 		return "", TooManyPixels
 	}
-	if _, err := codec.decode(bytes.NewReader(data)); err != nil {
-		return "", Corrupt
+	if err := codec.decode(data); err != nil {
+		return "", err
 	}
 	return typ, nil
+}
+
+// decodeJPEG decodes a JPEG whole, and refuses one that doesn't decode with Corrupt.
+func decodeJPEG(data []byte) error {
+	if _, err := jpeg.Decode(bytes.NewReader(data)); err != nil {
+		return Corrupt
+	}
+	return nil
+}
+
+// decodePNG decodes a walked PNG whole, and refuses one that doesn't decode with Corrupt. Then it inflates the PNG's
+// compressed picture, its IDAT chunks' data one after another, to the zlib stream's end, and refuses bytes after
+// that end with Trailing: Go's decoder stops reading there and skips the IDAT chunks that follow, so a second file
+// could hide in them. The decode bounds the inflating: the stream it read holds the picture's rows and no more.
+func decodePNG(data []byte) error {
+	if _, err := png.Decode(bytes.NewReader(data)); err != nil {
+		return Corrupt
+	}
+	// A bytes.Reader is an io.ByteReader, so inflating reads no byte past the stream's end.
+	compressed := bytes.NewReader(pictureOf(data))
+	rows, err := zlib.NewReader(compressed)
+	if err != nil {
+		return Corrupt
+	}
+	if _, err := io.Copy(io.Discard, rows); err != nil {
+		return Corrupt
+	}
+	if compressed.Len() > 0 {
+		return Trailing
+	}
+	return nil
 }
 
 // The JPEG marker codes the walk tells apart.
@@ -221,15 +254,10 @@ func walkPNG(data []byte) (layout, bool) {
 	var found layout
 	at := len(pngSignature)
 	for first := true; ; first = false {
-		// A chunk is its data's length, its type, its data and a CRC of its type and data.
-		if at+12 > len(data) {
+		end, ok := chunkEnd(data, at)
+		if !ok {
 			return layout{}, false
 		}
-		length := binary.BigEndian.Uint32(data[at:])
-		if length > 1<<31-1 || uint64(length) > uint64(len(data)-at-12) {
-			return layout{}, false
-		}
-		end := at + 12 + int(length)
 		kind := data[at+4 : at+8]
 		if crc32.ChecksumIEEE(data[at+4:end-4]) != binary.BigEndian.Uint32(data[end-4:]) || !isChunkType(kind) ||
 			first != (string(kind) == "IHDR") {
@@ -241,6 +269,34 @@ func walkPNG(data []byte) (layout, bool) {
 		}
 		if !keptChunk(string(kind)) {
 			found.extra = true
+		}
+		at = end
+	}
+}
+
+// chunkEnd finds where the PNG chunk that starts at at ends. A chunk is its data's length, its type, its data and a
+// CRC of its type and data. It reports false for a chunk that breaks off.
+func chunkEnd(data []byte, at int) (int, bool) {
+	if at+12 > len(data) {
+		return 0, false
+	}
+	length := binary.BigEndian.Uint32(data[at:])
+	if length > 1<<31-1 || uint64(length) > uint64(len(data)-at-12) {
+		return 0, false
+	}
+	return at + 12 + int(length), true
+}
+
+// pictureOf is a PNG's compressed picture: the data of its IDAT chunks, one after another, as far as the chunks go.
+func pictureOf(data []byte) []byte {
+	var picture []byte
+	for at := len(pngSignature); ; {
+		end, ok := chunkEnd(data, at)
+		if !ok {
+			return picture
+		}
+		if string(data[at+4:at+8]) == "IDAT" {
+			picture = append(picture, data[at+8:end-4]...)
 		}
 		at = end
 	}
