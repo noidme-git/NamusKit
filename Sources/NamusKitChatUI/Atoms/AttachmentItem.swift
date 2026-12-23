@@ -1,11 +1,10 @@
 import NamusKitMedia
-import NamusKitMessaging
 import NamusKitUI
 
 /// An attachment as a message's bubble shows it: what kind of file it is, its picture, shape and length, a voice
 /// note's waveform, and its size and name.
 ///
-/// It's made from a NamusKitMessaging `Message.Attachment` and, when the app has it, the `MediaDescriptor`
+/// It's made from a ``MessageRecord/Attachment`` and, when the app has it, the `MediaDescriptor`
 /// NamusKitMedia made of the file, which knows what the attachment alone doesn't: a voice note from a song, a photo's
 /// shape before it loads, a clip's length and levels. Downloading, and the file's ``NamusKitUI/TransferState``, stay
 /// with the app's transfer code, which finds the file by the attachment's reference.
@@ -15,7 +14,7 @@ import NamusKitUI
 /// ```
 public struct AttachmentItem: Sendable, Equatable, Identifiable {
     /// The attachment, as the message carries it: the app opens and downloads the file by its reference.
-    public var attachment: Message.Attachment
+    public var attachment: MessageRecord.Attachment
     /// What kind of file it is, with a video's or a voice note's length when its description gives one.
     public var kind: ContentKind
     /// The picture a photo or a video shows, for the app's image loader, which loads it by the attachment's
@@ -49,7 +48,7 @@ public struct AttachmentItem: Sendable, Equatable, Identifiable {
     /// - Parameters:
     ///   - attachment: The attachment.
     ///   - descriptor: The description NamusKitMedia made of its media, or nil when the app has none.
-    public init(_ attachment: Message.Attachment, descriptor: MediaDescriptor? = nil) {
+    public init(_ attachment: MessageRecord.Attachment, descriptor: MediaDescriptor? = nil) {
         self.attachment = attachment
         kind = ContentKind(attachment, descriptor: descriptor)
         switch kind {

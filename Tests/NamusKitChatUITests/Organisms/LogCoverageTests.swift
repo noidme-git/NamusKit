@@ -1,10 +1,7 @@
 import Foundation
 import NamusKitChatUI
 import NamusKitCore
-import NamusKitIdentity
-import NamusKitMessaging
-import NamusKitSync
-import NamusKitTesting
+import NamusKitCoreTesting
 import NamusKitUI
 import Testing
 
@@ -12,8 +9,9 @@ import Testing
 /// log it's given: under "chat-ui.conversation", at the level docs/KITS.md sets, and never with a message's words, a
 /// reaction, a name, a file or an identifier in the clear.
 ///
-/// The tests write "zebra" into every text, name, file and message identifier, and 🦓 into every reaction, and check
-/// that no entry shows them, or a run of hex digits as long as part of a fingerprint or a conversation's identifier.
+/// The tests write "zebra" into every text, name, file and identifier, those of people and conversations included, and
+/// 🦓 into every reaction, and check that no entry shows them, or a run of hex digits as long as part of a random
+/// identifier.
 /// They drive the model, an organism, so they sit with the organisms.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
@@ -51,8 +49,13 @@ struct LogCoverageTests {
     }
 
     /// A message identifier with "zebra" in it, so a log that wrote it in the clear would show.
-    func zid(_ text: String) -> Message.ID {
+    func zid(_ text: String) -> MessageRecord.ID {
         id("zebra-\(text)")
+    }
+
+    /// The key of the message with ``zid(_:)`` that `person` wrote in the test's conversation.
+    func zkey(_ text: String, from person: TestPerson = asha) -> MessageRecord.Key {
+        key("zebra-\(text)", from: person)
     }
 
     /// Expects an entry at `level` under the model's category whose message holds `fragment`.
@@ -85,22 +88,22 @@ struct LogCoverageTests {
         _ name: String,
         at seconds: TimeInterval,
         isRead: Bool = true,
-        inReplyTo: Message.ID? = nil
-    ) -> Message {
+        inReplyTo: MessageRecord.ID? = nil
+    ) -> MessageRecord {
         incoming("zebra \(name)", id: "zebra-\(name)", at: seconds, inReplyTo: inReplyTo, isRead: isRead)
     }
 
     /// A message the person sent, with "zebra" in its words and identifier.
-    func zebraOutgoing(_ name: String, at seconds: TimeInterval, state: DeliveryState = .accepted) -> Message {
-        outgoing("zebra \(name)", id: "zebra-\(name)", at: seconds, state: state)
+    func zebraOutgoing(_ name: String, at seconds: TimeInterval, status: DeliveryStatus = .sent) -> MessageRecord {
+        outgoing("zebra \(name)", id: "zebra-\(name)", at: seconds, status: status)
     }
 }
 
 /// Names everyone "zebra".
 private struct ZebraPeople: PeopleDirectory {
-    var you = yourFingerprint
+    var you = yourID
 
-    func author(_ person: Fingerprint) -> AuthorSummary {
+    func author(_ person: PersonID) -> AuthorSummary {
         AuthorSummary(id: person, name: "zebra name", colorSeed: "zebra seed")
     }
 }
@@ -155,25 +158,24 @@ extension LogCoverageTests {
         await model.start()
         await service.save(chat)
         await service.deliver(zebraIncoming("c", at: 970))
-        let impostor = incoming("zebra impostor", id: "zebra-a", from: ravi, at: 980)
-        await service.publish(.messagesSaved([impostor], in: chat.id))
-        model.startReply(to: zid("a"))
-        await service.publish(.messagesRemoved([zid("a")], from: chat.id))
+        let ravis = incoming("zebra ravi's", id: "zebra-a", from: ravi, at: 980)
+        await service.publish(.messagesSaved([ravis]))
+        model.startReply(to: zkey("a"))
+        await service.publish(.messagesRemoved([zkey("a")]))
         #expect(await eventually { model.composerMode == .newMessage })
-        model.startEditing(zid("b"))
+        model.startEditing(zkey("b", from: you))
         var deleted = zebraOutgoing("b", at: 960)
         deleted.isDeleted = true
-        deleted.body = Message.Body(text: "")
+        deleted.body = MessageRecord.Body(text: "")
         await service.deliver(deleted)
         #expect(await eventually { model.composerMode == .newMessage && model.item("zebra-b")?.isDeleted == true })
         model.people = ZebraPeople()
         model.media = TestMedia(descriptors: ["zebra-file": try descriptor(.photo)])
-        await service.publish(.allRemoved)
+        await service.publish(.conversationRemoved)
         #expect(await eventually { model.phase == .missing })
 
-        expectEntry(.debug, "The conversation changed: 1 participants, a request false")
+        expectEntry(.debug, "The conversation changed: a request false")
         expectEntry(.debug, "Showed 1 saved messages: 1 new, a change true")
-        expectEntry(.warning, "A second message \(token(zid("a"))) from another author: the one shown stays")
         expectEntry(.notice, "The message the composer was about was removed: the reply or edit ends")
         expectEntry(.debug, "Took 1 removed messages out of the timeline")
         expectEntry(.notice, "The message being edited was deleted: the edit ends")
@@ -202,8 +204,8 @@ extension LogCoverageTests {
         await reading.value
         await service.fail(.loadPage, with: ScriptedError())
         await model.loadOlderMessages()
-        #expect(await model.loadOlderMessages(through: zid("m1")))
-        _ = await model.loadOlderMessages(through: zid("nowhere"))
+        #expect(await model.loadOlderMessages(through: zkey("m1")))
+        _ = await model.loadOlderMessages(through: zkey("nowhere"))
         await model.loadOlderMessages()
         await service.fail(.loadMessages, with: ScriptedError())
         await service.deliver(zebraIncoming("late reply", at: 20, inReplyTo: zid("missing")))
@@ -216,8 +218,8 @@ extension LogCoverageTests {
         expectEntry(.debug, "Reading older messages of \(chatToken)")
         expectEntry(.info, "Read 2 older messages of \(chatToken), more true")
         expectEntry(.error, "Couldn't read older messages of \(chatToken): ScriptedError")
-        expectEntry(.info, "Showing message \(token(zid("m1"))),")
-        expectEntry(.debug, "Message \(token(zid("nowhere"))) isn't in the conversation's history as read")
+        expectEntry(.info, "Showing message \(token(zkey("m1"))),")
+        expectEntry(.debug, "Message \(token(zkey("nowhere"))) isn't in the conversation's history as read")
         expectEntry(.debug, "No older messages to read")
         expectEntry(.warning, "Couldn't look up 1 quoted messages: their quotes show as unavailable: ScriptedError")
         expectNothingPersonal()
@@ -227,8 +229,8 @@ extension LogCoverageTests {
         let service = ScriptedConversationService(messages: (0..<30).map { zebraIncoming("m\($0)", at: Double($0)) })
         let model = loggedModel(service, pageSize: 1)
         await model.start()
-        _ = await model.loadOlderMessages(through: zid("m0"))
-        expectEntry(.warning, "Message \(token(zid("m0"))) is more than 20 pages back: stopped reading")
+        _ = await model.loadOlderMessages(through: zkey("m0"))
+        expectEntry(.warning, "Message \(token(zkey("m0"))) is more than 20 pages back: stopped reading")
         expectNothingPersonal()
     }
 }
@@ -243,20 +245,23 @@ extension LogCoverageTests {
         await model.send()
         await model.start()
         model.cancelReplyOrEdit()
-        model.startReply(to: zid("q"))
+        model.startReply(to: zkey("q"))
         model.cancelReplyOrEdit()
-        model.startReply(to: zid("q"))
+        model.startReply(to: zkey("q"))
         model.draft = "zebra words"
         await model.send()
         model.draft = " "
         await model.send()
-        await service.fail(.send, with: MessagingError.tooLarge)
+        await service.fail(.send, with: ScriptedError())
         model.draft = "zebra too large"
         await model.send()
-        let photo = Message.Attachment(reference: "zebra-file", contentType: "image/jpeg", name: "zebra.jpg")
+        let photo = MessageRecord.Attachment(reference: "zebra-file", contentType: "image/jpeg", name: "zebra.jpg")
         await model.send([photo], caption: "zebra caption")
+        let part = MessageRecord.Part(kind: "zebra-kind", version: 1, payload: Data("zebra payload".utf8))
+        await model.send(part, text: "zebra offer")
+        await model.send(part, text: " ")
 
-        let request = Conversation(with: asha.publicIdentity, isRequest: true)
+        let request = ConversationRecord(id: chat.id, kind: .direct, person: asha.id, isRequest: true)
         let requestModel = loggedModel(ScriptedConversationService(conversation: request))
         await requestModel.start()
         requestModel.draft = "zebra hello"
@@ -265,12 +270,14 @@ extension LogCoverageTests {
         let chatToken = token(chat.id)
         expectEntry(.warning, "Not open: nothing sent")
         expectEntry(.debug, "Neither replying nor editing: nothing to cancel")
-        expectEntry(.info, "Replying to \(token(zid("q")))")
-        expectEntry(.info, "Cancelled the reply to \(token(zid("q")))")
-        expectEntry(.info, "in \(chatToken): 0 attachments, a reply true")
-        expectEntry(.info, "in \(chatToken): 1 attachments, a reply false")
+        expectEntry(.info, "Replying to \(token(zkey("q")))")
+        expectEntry(.info, "Cancelled the reply to \(token(zkey("q")))")
+        expectEntry(.info, "in \(chatToken): 0 attachments, a part false, a reply true")
+        expectEntry(.info, "in \(chatToken): 1 attachments, a part false, a reply false")
+        expectEntry(.info, "in \(chatToken): 0 attachments, a part true, a reply false")
+        expectEntry(.warning, "A part needs fallback words: nothing sent")
         expectEntry(.warning, "Nothing to send: the message is empty")
-        expectEntry(.error, "Couldn't send a message in \(chatToken): MessagingError.tooLarge")
+        expectEntry(.error, "Couldn't send a message in \(chatToken): ScriptedError")
         expectEntry(.warning, "Conversation \(chatToken) is a request: accept it before sending")
         expectNothingPersonal()
     }
@@ -280,22 +287,22 @@ extension LogCoverageTests {
         let model = loggedModel(service)
         await model.start()
         model.draft = "zebra before"
-        model.startEditing(zid("mine"))
+        model.startEditing(zkey("mine", from: you))
         model.cancelReplyOrEdit()
-        model.startEditing(zid("mine"))
+        model.startEditing(zkey("mine", from: you))
         model.draft = " "
         await model.send()
         model.draft = "zebra mine"
         await model.send()
-        model.startEditing(zid("mine"))
+        model.startEditing(zkey("mine", from: you))
         model.draft = "zebra changed"
         await model.send()
-        model.startEditing(zid("mine"))
+        model.startEditing(zkey("mine", from: you))
         await service.fail(.edit, with: ScriptedError())
         model.draft = "zebra failed"
         await model.send()
 
-        let mine = token(zid("mine"))
+        let mine = token(zkey("mine", from: you))
         expectEntry(.info, "Editing \(mine)")
         expectEntry(.info, "Cancelled editing \(mine)")
         expectEntry(.warning, "The new words of \(mine) are empty: the edit isn't saved")
@@ -309,44 +316,44 @@ extension LogCoverageTests {
         let service = ScriptedConversationService(messages: [
             zebraIncoming("theirs", at: 950),
             zebraOutgoing("mine", at: 960),
-            zebraOutgoing("lost", at: 970, state: .failed(.refused))
+            zebraOutgoing("lost", at: 970, status: .failed)
         ])
         let model = loggedModel(service)
-        await model.react(to: zid("theirs"), with: "🦓")
+        await model.react(to: zkey("theirs"), with: "🦓")
         await model.start()
-        await model.react(to: zid("theirs"), with: "🦓")
+        await model.react(to: zkey("theirs"), with: "🦓")
         #expect(await eventually { model.item("zebra-theirs")?.reactions.isEmpty == false })
-        await model.react(to: zid("theirs"), with: "🦓")
+        await model.react(to: zkey("theirs"), with: "🦓")
         #expect(await eventually { model.item("zebra-theirs")?.reactions.isEmpty == true })
-        await model.react(to: zid("theirs"), with: nil)
+        await model.react(to: zkey("theirs"), with: nil)
         await service.fail(.react, with: ScriptedError())
-        await model.react(to: zid("theirs"), with: "🦓")
-        await model.react(to: zid("nowhere"), with: "🦓")
-        await model.delete(zid("theirs"))
+        await model.react(to: zkey("theirs"), with: "🦓")
+        await model.react(to: zkey("nowhere"), with: "🦓")
+        await model.delete(zkey("theirs"))
         await service.fail(.resend, with: ScriptedError())
-        await model.resend(zid("lost"))
-        await model.resend(zid("lost"))
-        await model.delete(zid("mine"))
+        await model.resend(zkey("lost", from: you))
+        await model.resend(zkey("lost", from: you))
+        await model.delete(zkey("mine", from: you))
         await service.fail(.delete, with: ScriptedError())
-        await model.delete(zid("lost"))
-        await model.remove(zid("theirs"))
+        await model.delete(zkey("lost", from: you))
+        await model.remove(zkey("theirs"))
         await service.fail(.removeMessage, with: ScriptedError())
-        await model.remove(zid("lost"))
+        await model.remove(zkey("lost", from: you))
 
-        let theirs = token(zid("theirs"))
+        let theirs = token(zkey("theirs"))
         expectEntry(.warning, "Message \(theirs): turned down reacting, the conversation isn't open")
         expectEntry(.info, "Reacted to \(theirs)")
         expectEntry(.info, "Took back the reaction to \(theirs)")
         expectEntry(.debug, "No reaction to \(theirs) to take back")
         expectEntry(.error, "Couldn't react to \(theirs): ScriptedError")
-        expectEntry(.warning, "Message \(token(zid("nowhere"))): turned down reacting, it isn't shown")
+        expectEntry(.warning, "Message \(token(zkey("nowhere"))): turned down reacting, it isn't shown")
         expectEntry(.warning, "Message \(theirs): turned down deleting for everyone, it doesn't allow it now")
-        expectEntry(.info, "Sending \(token(zid("lost"))) again")
-        expectEntry(.error, "Couldn't send \(token(zid("lost"))) again: ScriptedError")
-        expectEntry(.info, "Deleted \(token(zid("mine"))) for everyone")
-        expectEntry(.error, "Couldn't delete \(token(zid("lost"))) for everyone: ScriptedError")
+        expectEntry(.info, "Sending \(token(zkey("lost", from: you))) again")
+        expectEntry(.error, "Couldn't send \(token(zkey("lost", from: you))) again: ScriptedError")
+        expectEntry(.info, "Deleted \(token(zkey("mine", from: you))) for everyone")
+        expectEntry(.error, "Couldn't delete \(token(zkey("lost", from: you))) for everyone: ScriptedError")
         expectEntry(.info, "Removed \(theirs) from this device")
-        expectEntry(.error, "Couldn't remove \(token(zid("lost"))) from this device: ScriptedError")
+        expectEntry(.error, "Couldn't remove \(token(zkey("lost", from: you))) from this device: ScriptedError")
         expectNothingPersonal()
     }
 }

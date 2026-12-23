@@ -1,4 +1,3 @@
-import NamusKitMessaging
 import NamusKitUI
 
 /// What the composer is writing: a new message, a reply to one, or new words for one the person sent.
@@ -8,16 +7,16 @@ import NamusKitUI
 public enum ComposerMode: Sendable, Equatable {
     /// A new message.
     case newMessage
-    /// A reply to the message with this identifier, quoting it.
-    case reply(Message.ID, quote: QuoteSummary)
-    /// New words for the message with this identifier, which the person sent, quoting it as it is.
-    case edit(Message.ID, quote: QuoteSummary)
+    /// A reply to the message with this key, quoting it.
+    case reply(MessageRecord.Key, quote: QuoteSummary)
+    /// New words for the message with this key, which the person sent, quoting it as it is.
+    case edit(MessageRecord.Key, quote: QuoteSummary)
 
     /// The message the composer writes about: the one replied to or edited; nil for a new message.
-    public var messageID: Message.ID? {
+    public var messageKey: MessageRecord.Key? {
         switch self {
         case .newMessage: nil
-        case .reply(let id, _), .edit(let id, _): id
+        case .reply(let key, _), .edit(let key, _): key
         }
     }
 

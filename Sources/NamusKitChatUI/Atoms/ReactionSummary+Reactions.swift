@@ -1,6 +1,5 @@
 import Foundation
-import NamusKitIdentity
-import NamusKitMessaging
+import NamusKitCore
 import NamusKitUI
 
 extension ReactionSummary {
@@ -16,12 +15,12 @@ extension ReactionSummary {
     /// ```
     ///
     /// - Parameters:
-    ///   - reactions: A message's reactions: NamusKitMessaging keeps at most one from each person.
-    ///   - you: The fingerprint of the person viewing, whose reaction the tally marks.
+    ///   - reactions: A message's reactions: at most one from each person.
+    ///   - you: The person viewing, whose reaction the tally marks.
     /// - Returns: The summaries, most given first; none for no reaction.
     public static func summaries(
-        of reactions: [Reaction],
-        you: Fingerprint
+        of reactions: [MessageRecord.Reaction],
+        you: PersonID
     ) -> [ReactionSummary] {
         struct Tally {
             var count = 0

@@ -1,5 +1,4 @@
 import NamusKitChatUI
-import NamusKitMessaging
 import NamusKitUI
 import SwiftUI
 import Testing
@@ -14,12 +13,12 @@ struct MessageItemTests {
             "On my way",
             id: "m1",
             at: 60,
-            state: .delivered,
-            editedAt: 90,
+            status: .delivered,
+            isEdited: true,
             reactions: [reaction("👍", by: asha)]
         )
         let item = MessageItem(message, run: .first, people: people)
-        #expect(item.id == id("m1"))
+        #expect(item.id == key("m1", from: you))
         #expect(item.direction == .outgoing)
         #expect(item.run == .first)
         #expect(item.text == "On my way")
@@ -30,6 +29,19 @@ struct MessageItemTests {
         #expect(item.reactions == [ReactionSummary(.emoji("👍"), count: 1)])
         #expect(item.kind == .text)
         #expect(item.author == nil)
+    }
+
+    @Test("A message's part comes with it for the app's view to draw, its words the fallback; none once deleted")
+    func carriesPart() {
+        var message = incoming("An offer of 5", id: "o")
+        message.body.part = offer
+        let item = MessageItem(message, people: people)
+        #expect(item.part == offer)
+        #expect(item.text == "An offer of 5")
+        #expect(item.kind == .text)
+        message.isDeleted = true
+        #expect(MessageItem(message, people: people).part == nil)
+        #expect(MessageItem(incoming("Words"), people: people).part == nil)
     }
 
     @Test("The author shows only where the bubble names them")
@@ -48,16 +60,15 @@ struct MessageItemTests {
     func deletedShowsNothing() {
         var message = outgoing(
             "",
-            state: .read,
-            attachments: [Message.Attachment(reference: "p", contentType: "image/jpeg")],
+            status: .read,
+            attachments: [MessageRecord.Attachment(reference: "p", contentType: "image/jpeg")],
             inReplyTo: id("original"),
-            editedAt: 5,
+            isEdited: true,
             reactions: [reaction("😂", by: asha)]
         )
         message.isDeleted = true
-        message.body = Message.Body(text: "leftover")
-        let quote = QuoteSummary(incoming("Original"), author: asha.author)
-        let item = MessageItem(message, quote: quote, people: people)
+        message.body = MessageRecord.Body(text: "leftover")
+        let item = MessageItem(message, quoting: incoming("Original", id: "original"), people: people)
         #expect(item.isDeleted)
         #expect(item.text.isEmpty)
         #expect(item.attachments.isEmpty)
@@ -69,17 +80,30 @@ struct MessageItemTests {
         #expect(item.kind == .deleted)
     }
 
-    @Test("A reply carries the message it replies to and its quote")
+    @Test("A reply carries the key of the message it replies to, and its quote")
     func reply() {
-        let quote = QuoteSummary(incoming("Original"), author: asha.author)
-        let item = MessageItem(outgoing("Yes", inReplyTo: id("original")), quote: quote, people: people)
-        #expect(item.inReplyTo == id("original"))
-        #expect(item.quote == quote)
+        let original = incoming("Original", id: "original")
+        let item = MessageItem(outgoing("Yes", inReplyTo: id("original")), quoting: original, people: people)
+        #expect(item.inReplyTo == original.key)
+        #expect(item.quote == QuoteSummary(original, author: asha.author))
+    }
+
+    @Test("A reply without its original, or quoting another message, says the original isn't on this device")
+    func replyWithoutItsOriginal() {
+        let reply = outgoing("Yes", inReplyTo: id("original"))
+        let others = [nil, incoming("Other", id: "other"), incoming("Original", id: "original", in: team.id)]
+        for other in others {
+            let item = MessageItem(reply, quoting: other, people: people)
+            #expect(item.quote?.content == .unavailable)
+            #expect(item.inReplyTo == nil)
+        }
+        #expect(MessageItem(outgoing("No reply"), quoting: incoming("Original", id: "original"), people: people)
+            .quote == nil)
     }
 
     @Test("Attachments show with their descriptions from the media directory")
     func attachments() throws {
-        let clip = Message.Attachment(reference: "clip", contentType: "audio/mp4")
+        let clip = MessageRecord.Attachment(reference: "clip", contentType: "audio/mp4")
         let media = TestMedia(descriptors: ["clip": try descriptor(.voiceNote, duration: .seconds(4))])
         let item = MessageItem(incoming("", attachments: [clip]), people: people, media: media)
         #expect(item.attachments.map(\.kind) == [.voice(.seconds(4))])
@@ -92,7 +116,7 @@ struct TimelineValueTests {
     @Test("Timeline items are identified by message, by day and as the one unread line")
     func identifiers() {
         let item = MessageItem(incoming("Hi", id: "m1"), people: TestPeople())
-        #expect(TimelineItem.message(item).id == .message(id("m1")))
+        #expect(TimelineItem.message(item).id == .message(key("m1")))
         #expect(TimelineItem.day(at(0)).id == .day(at(0)))
         #expect(TimelineItem.unreadDivider(count: 3).id == TimelineItem.unreadDivider(count: 9).id)
     }
@@ -100,18 +124,18 @@ struct TimelineValueTests {
     @Test("A composer mode names the message it's about and its quote")
     func composerMode() {
         let quote = QuoteSummary(incoming("Hi"), author: asha.author)
-        #expect(ComposerMode.newMessage.messageID == nil)
+        #expect(ComposerMode.newMessage.messageKey == nil)
         #expect(ComposerMode.newMessage.quote == nil)
-        #expect(ComposerMode.reply(id("a"), quote: quote).messageID == id("a"))
-        #expect(ComposerMode.edit(id("b"), quote: quote).messageID == id("b"))
-        #expect(ComposerMode.edit(id("b"), quote: quote).quote == quote)
+        #expect(ComposerMode.reply(key("a"), quote: quote).messageKey == key("a"))
+        #expect(ComposerMode.edit(key("b", from: you), quote: quote).messageKey == key("b", from: you))
+        #expect(ComposerMode.edit(key("b", from: you), quote: quote).quote == quote)
     }
 
-    @Test("Someone composing is identified by their fingerprint, and an author's colour seed is it by default")
+    @Test("Someone composing is identified as a person, and an author's colour seed is their identifier by default")
     func composingAuthor() {
         let composing = ComposingAuthor(author: asha.author, kind: .audio)
-        #expect(composing.id == asha.fingerprint)
-        #expect(AuthorSummary(id: asha.fingerprint, name: "X").colorSeed == asha.fingerprint.hexEncodedString())
-        #expect(AuthorSummary(id: asha.fingerprint, name: "X", colorSeed: "y").colorSeed == "y")
+        #expect(composing.id == asha.id)
+        #expect(AuthorSummary(id: asha.id, name: "X").colorSeed == asha.id.rawValue)
+        #expect(AuthorSummary(id: asha.id, name: "X", colorSeed: "y").colorSeed == "y")
     }
 }
