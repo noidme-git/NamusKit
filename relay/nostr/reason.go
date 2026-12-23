@@ -53,11 +53,12 @@ func (c Code) isKnown() bool {
 // words a person reads, and after them, in brackets, the rule that refused, the field that rule read, and how long
 // to wait before trying again. Its text is
 //
-//	code ": " words [ " [" ( rule [ "@" field ] [ " retry=" seconds ] / "retry=" seconds ) "]" ]
+//	code ": " words [ " [" rule [ "@" field ] [ " retry=" seconds ] "]" ]
 //
 // where a rule is lowercase letters, digits, "." and "-"; a field, a tag's name or "content", is lowercase letters,
-// digits, "_" and "-"; and seconds are a whole number from 1 to 2^31 − 1, with no leading zero. A reason with no
-// rule and no retry has no brackets: its text is the code and the words alone, as relays have always written them.
+// digits, "_" and "-"; and seconds are a whole number from 1 to 2^31 − 1, with no leading zero. A field and a retry
+// come only after a rule, the one place a client reads them. A reason with no rule has no brackets: its text is the
+// code and the words alone, as relays have always written them.
 //
 // The words come from the relay's configuration, and never repeat what the event holds. A client maps the rule to
 // words of its own, in its user's language, and the field to the part of its form, and shows the relay's words only
@@ -73,8 +74,8 @@ type Reason struct {
 	Rule string
 	// Field names what the rule read: a tag's name, or "content". It's empty for none, and always when Rule is.
 	Field string
-	// Retry is how long the relay asks the sender to wait before it tries again; 0 for no word on it. The text gives
-	// it in whole seconds, rounded up, so a wait under a second never reads as none.
+	// Retry is how long the relay asks the sender to wait before it tries again; 0 for no word on it, and always when
+	// Rule is empty. The text gives it in whole seconds, rounded up, so a wait under a second never reads as none.
 	Retry time.Duration
 }
 
@@ -84,7 +85,8 @@ const mostRetrySeconds = 1<<31 - 1
 
 // ParseReason reads text as a reason: a code NIP-01 or NIP-42 gives, exactly as it's written; a colon and one space;
 // the words, which aren't empty, and are valid UTF-8 with no control character and no line or paragraph separator;
-// and, when the text ends with one, a space and the brackets with a rule, a field and a retry as Reason writes them.
+// and, when the text ends with one, a space and the brackets with a rule, and its field and retry if it has them, as
+// Reason writes them.
 // Brackets that don't hold those, such as "[0]" in "tag [0] is empty", are words. It returns NotAReason for any other
 // text.
 func ParseReason(text string) (Reason, error) {
@@ -106,31 +108,27 @@ func ParseReason(text string) (Reason, error) {
 	return reason, nil
 }
 
-// String is the reason's text, as Reason writes it. A field with no rule, and a retry below 0, aren't written:
-// Validate refuses them.
+// String is the reason's text, as Reason writes it. A field or a retry with no rule, and a retry below 0, aren't
+// written: Validate refuses them.
 func (r Reason) String() string {
-	var reference []string
-	if r.Rule != "" {
-		rule := r.Rule
-		if r.Field != "" {
-			rule += "@" + r.Field
-		}
-		reference = append(reference, rule)
+	text := string(r.Code) + ": " + r.Words
+	if r.Rule == "" {
+		return text
+	}
+	text += " [" + r.Rule
+	if r.Field != "" {
+		text += "@" + r.Field
 	}
 	if seconds := retrySeconds(r.Retry); seconds > 0 {
-		reference = append(reference, "retry="+strconv.FormatInt(seconds, 10))
+		text += " retry=" + strconv.FormatInt(seconds, 10)
 	}
-	text := string(r.Code) + ": " + r.Words
-	if len(reference) > 0 {
-		text += " [" + strings.Join(reference, " ") + "]"
-	}
-	return text
+	return text + "]"
 }
 
 // Validate returns NotAReason unless ParseReason reads the reason's text back as the reason, its Retry rounded up to
 // whole seconds: so its code is one NIP-01 or NIP-42 gives; its words aren't empty, are one line, and don't end as
-// brackets with a rule do when it has no rule and no retry; its rule and field are written as Reason says; it has no
-// field without a rule; and its Retry is from 0 to 2^31 − 1 seconds. A relay validates the words and rules its
+// brackets with a rule do when it has no rule; its rule and field are written as Reason says; it has no field and no
+// retry without a rule; and its Retry is from 0 to 2^31 − 1 seconds. A relay validates the words and rules its
 // configuration gives when it loads it, so a refusal it sends is always one a client reads.
 func (r Reason) Validate() error {
 	if r.Retry < 0 {
@@ -144,13 +142,9 @@ func (r Reason) Validate() error {
 	return nil
 }
 
-// parseReference reads what a reason's brackets hold: a rule with an optional field and retry, or a retry alone. It
-// returns false for anything else.
+// parseReference reads what a reason's brackets hold: a rule with an optional field and retry. It returns false for
+// anything else, a retry with no rule included.
 func parseReference(text string) (Reason, bool) {
-	if retryText, isRetry := strings.CutPrefix(text, "retry="); isRetry {
-		retry, valid := parseRetry(retryText)
-		return Reason{Retry: retry}, valid
-	}
 	rule, retryText, hasRetry := strings.Cut(text, " retry=")
 	rule, field, hasField := strings.Cut(rule, "@")
 	reference := Reason{Rule: rule, Field: field}

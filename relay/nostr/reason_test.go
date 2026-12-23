@@ -70,8 +70,6 @@ func TestReasonRoundTrips(t *testing.T) {
 		{"a rule, a field and a retry", "rate-limited: one edit a day [quota.edits@d retry=86400]",
 			nostr.Reason{Code: nostr.CodeRateLimited, Words: "one edit a day", Rule: "quota.edits", Field: "d",
 				Retry: 24 * time.Hour}},
-		{"a retry alone", "rate-limited: slow down [retry=5]",
-			nostr.Reason{Code: nostr.CodeRateLimited, Words: "slow down", Retry: 5 * time.Second}},
 		{"held for review", "restricted: held for review [hold.new-key]",
 			nostr.Reason{Code: nostr.CodeRestricted, Words: "held for review", Rule: "hold.new-key"}},
 		{"brackets inside the words", "invalid: tag [0] is empty",
@@ -82,6 +80,8 @@ func TestReasonRoundTrips(t *testing.T) {
 			nostr.Reason{Code: nostr.CodeInvalid, Words: "x [retry=0]"}},
 		{"a field with no rule", "invalid: x [@content]",
 			nostr.Reason{Code: nostr.CodeInvalid, Words: "x [@content]"}},
+		{"a retry with no rule, which a client reads as words too", "rate-limited: slow down [retry=5]",
+			nostr.Reason{Code: nostr.CodeRateLimited, Words: "slow down [retry=5]"}},
 		{"an opening bracket in the words, then a rule", "invalid: see [x [rule.a]",
 			nostr.Reason{Code: nostr.CodeInvalid, Words: "see [x", Rule: "rule.a"}},
 		{"a bracket with no space before it", "invalid: x[rule.a]",
@@ -131,8 +131,13 @@ func TestParseReasonRefuses(t *testing.T) {
 	}
 }
 
-// A retry renders in whole seconds, rounded up, so a wait shorter than a second never reads as none.
+// A retry renders in whole seconds, rounded up, so a wait shorter than a second never reads as none; and only after a
+// rule, the one place a client reads it.
 func TestReasonRendersRetryInWholeSecondsRoundedUp(t *testing.T) {
+	noRule := nostr.Reason{Code: nostr.CodeRateLimited, Words: "slow down", Retry: 5 * time.Second}
+	if got, want := noRule.String(), "rate-limited: slow down"; got != want {
+		t.Errorf("a retry with no rule: got %q, want %q", got, want)
+	}
 	tests := []struct {
 		retry time.Duration
 		want  string
@@ -183,6 +188,7 @@ func TestReasonValidate(t *testing.T) {
 		{"a field with a dot", change(func(r *nostr.Reason) { r.Field = "a.b" })},
 		{"a field in capitals", change(func(r *nostr.Reason) { r.Field = "T" })},
 		{"a field with no rule", change(func(r *nostr.Reason) { r.Rule = "" })},
+		{"a retry with no rule", change(func(r *nostr.Reason) { r.Rule, r.Field = "", "" })},
 		{"a retry below 0", change(func(r *nostr.Reason) { r.Retry = -time.Second })},
 		{"a retry past 2^31 − 1 seconds", change(func(r *nostr.Reason) { r.Retry = (1<<31)*time.Second + 1 })},
 	}
