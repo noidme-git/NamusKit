@@ -17,6 +17,13 @@ const (
 	// ErrBadHandshake is an opening handshake RFC 6455 doesn't allow, from either side. The error that wraps it
 	// says which part.
 	ErrBadHandshake Error = "ws: not a WebSocket handshake"
+	// ErrBadMessage is a message Write can't send: text that isn't UTF-8, or a kind other than Text and Binary.
+	ErrBadMessage Error = "ws: a message no frame may carry"
+	// ErrClosing is a frame to send once a close is on its way, after which RFC 6455 lets nothing but the close go.
+	ErrClosing Error = "ws: the connection is closing"
+	// ErrLost is a network connection that failed, or that the peer closed without a close frame. The error that
+	// wraps it carries the network's own error.
+	ErrLost Error = "ws: the connection was lost"
 )
 
 // Code is a close frame's status code, as RFC 6455 section 7.4 gives them.

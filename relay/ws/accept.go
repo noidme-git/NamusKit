@@ -53,7 +53,7 @@ func Accept(w http.ResponseWriter, r *http.Request, opts Options) (*Conn, error)
 		_ = netConn.Close()
 		return nil, fmt.Errorf("ws: answering the handshake: %w", err)
 	}
-	return newConn(netConn, buffered.Reader, roleServer, opts), nil
+	return newConn(netConn, buffered.Reader, roleServer, opts, nil), nil
 }
 
 // clientHandshake checks a client's opening handshake as RFC 6455 section 4.2.1 gives it, and returns its key, or
