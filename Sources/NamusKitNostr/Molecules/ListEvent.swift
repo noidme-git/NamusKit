@@ -79,7 +79,9 @@ public struct ListEvent: Sendable, Hashable {
         if !privateItems.isEmpty {
             let encoder = JSONEncoder()
             encoder.outputFormatting = .withoutEscapingSlashes
-            let items = String(decoding: try encoder.encode(privateItems), as: UTF8.self)
+            guard let items = String(bytes: try encoder.encode(privateItems), encoding: .utf8) else {
+                preconditionFailure("JSON is always UTF-8")
+            }
             content = try await owner.seal(items, for: owner.publicKey)
         }
         return UnsignedEvent(

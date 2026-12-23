@@ -4,6 +4,7 @@ import Testing
 
 /// Lists (NIP-51): public items in the tags, private ones sealed to the owner's own key, opened only as the owner's
 /// own list, and refused when another key wrote them or their sealed part was changed.
+@Suite(.timeLimit(.minutes(1)))
 struct ListEventTests {
     let listing = EventAddress(kind: 30402, author: bob.publicKey, identifier: "bike")!
     let other = EventAddress(kind: 30402, author: bob.publicKey, identifier: "lamp")!
