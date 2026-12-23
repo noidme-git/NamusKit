@@ -1,10 +1,9 @@
 import NamusKitCore
-import NamusKitIdentity
 import NamusKitUI
 
 extension ConversationModel {
-    /// Shows that the person with fingerprint `person` is composing `kind` in the conversation, or that they
-    /// stopped, for nil: as the app's transport hears it.
+    /// Shows that `person` is composing `kind` in the conversation, or that they stopped, for nil: as the app's
+    /// transport hears it.
     ///
     /// Someone shows in ``composingAuthors``, as the ``PeopleDirectory`` shows them, until they stop, a message from
     /// them arrives, or the app hasn't heard they're composing for the model's composing timeout, so a lost "stopped"
@@ -13,8 +12,8 @@ extension ConversationModel {
     ///
     /// - Parameters:
     ///   - kind: What they're composing, or nil once they stopped.
-    ///   - person: Who: their fingerprint, as their messages' author.
-    public func updateComposing(_ kind: Presence.Composing?, by person: Fingerprint) {
+    ///   - person: Who: the author their messages name.
+    public func updateComposing(_ kind: Presence.Composing?, by person: PersonID) {
         guard let kind else {
             endComposing(by: person, because: "they stopped")
             return
@@ -40,8 +39,8 @@ extension ConversationModel {
         composingAuthors = shown
     }
 
-    /// Stops showing the person with fingerprint `person` as composing.
-    func endComposing(by person: Fingerprint, because reason: String) {
+    /// Stops showing `person` as composing.
+    func endComposing(by person: PersonID, because reason: String) {
         let wasComposing = composingDeadlines.removeValue(forKey: person) != nil
         guard wasComposing || composingAuthors.contains(where: { $0.id == person }) else { return }
         composingAuthors.removeAll { $0.id == person }

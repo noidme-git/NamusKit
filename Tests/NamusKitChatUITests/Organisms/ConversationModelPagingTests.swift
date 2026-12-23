@@ -1,6 +1,5 @@
 import Foundation
 import NamusKitChatUI
-import NamusKitMessaging
 import Testing
 
 /// Older messages come a page at a time, above those shown, and as many pages as it takes to reach a quoted message.
@@ -8,7 +7,7 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 struct ConversationModelPagingTests {
     /// A conversation of `count` read messages, "m0" oldest, a second apart.
-    func history(_ count: Int) -> [Message] {
+    func history(_ count: Int) -> [MessageRecord] {
         (0..<count).map { incoming("\($0)", id: "m\($0)", at: Double($0), isRead: true) }
     }
 
@@ -26,8 +25,8 @@ struct ConversationModelPagingTests {
         #expect(!model.hasOlderMessages)
         #expect(!model.isLoadingOlderMessages)
         let calls = await service.calls
-        #expect(calls.contains(.loadPage(before: id("m3"), limit: 2)))
-        #expect(calls.contains(.loadPage(before: id("m1"), limit: 2)))
+        #expect(calls.contains(.loadPage(before: key("m3"), limit: 2)))
+        #expect(calls.contains(.loadPage(before: key("m1"), limit: 2)))
     }
 
     @Test("With no older messages, nothing is read")
@@ -81,9 +80,9 @@ struct ConversationModelPagingTests {
         let service = ScriptedConversationService(messages: history(10))
         let model = makeModel(service, pageSize: 2)
         await model.start()
-        #expect(await model.loadOlderMessages(through: id("m3")))
+        #expect(await model.loadOlderMessages(through: key("m3")))
         #expect(model.shownIDs.first == id("m2"))
-        #expect(await model.loadOlderMessages(through: id("m8")))
+        #expect(await model.loadOlderMessages(through: key("m8")))
     }
 
     @Test("Reading through a message that isn't in the history stops at its start")
@@ -91,7 +90,7 @@ struct ConversationModelPagingTests {
         let service = ScriptedConversationService(messages: history(5))
         let model = makeModel(service, pageSize: 2)
         await model.start()
-        #expect(await model.loadOlderMessages(through: id("nowhere")) == false)
+        #expect(await model.loadOlderMessages(through: key("nowhere")) == false)
         #expect(!model.hasOlderMessages)
     }
 
@@ -100,7 +99,7 @@ struct ConversationModelPagingTests {
         let service = ScriptedConversationService(messages: history(100))
         let model = makeModel(service, pageSize: 1)
         await model.start()
-        #expect(await model.loadOlderMessages(through: id("m0")) == false)
+        #expect(await model.loadOlderMessages(through: key("m0")) == false)
         #expect(model.shownIDs.count == 21)
     }
 }

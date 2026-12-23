@@ -1,8 +1,7 @@
 import Foundation
 import NamusKitChatUI
-import NamusKitIdentity
-import NamusKitMessaging
-import NamusKitTesting
+import NamusKitCore
+import NamusKitCoreTesting
 import NamusKitUI
 import Testing
 
@@ -14,30 +13,30 @@ struct ConversationModelTypingTests {
     @Test("Someone composing shows, once, with what they're composing now")
     func shows() {
         let model = makeModel(ScriptedConversationService())
-        model.updateComposing(.text, by: asha.fingerprint)
-        model.updateComposing(.text, by: asha.fingerprint)
+        model.updateComposing(.text, by: asha.id)
+        model.updateComposing(.text, by: asha.id)
         #expect(model.composingAuthors == [ComposingAuthor(author: asha.author, kind: .text)])
-        model.updateComposing(.audio, by: asha.fingerprint)
+        model.updateComposing(.audio, by: asha.id)
         #expect(model.composingAuthors == [ComposingAuthor(author: asha.author, kind: .audio)])
     }
 
     @Test("People composing show in the order they started")
     func order() {
         let model = makeModel(ScriptedConversationService())
-        model.updateComposing(.text, by: ravi.fingerprint)
-        model.updateComposing(.media, by: asha.fingerprint)
-        model.updateComposing(.text, by: ravi.fingerprint)
+        model.updateComposing(.text, by: ravi.id)
+        model.updateComposing(.media, by: asha.id)
+        model.updateComposing(.text, by: ravi.id)
         #expect(model.composingAuthors.map(\.id) == [ravi.author.id, asha.author.id])
     }
 
     @Test("Someone who stopped goes at once")
     func stops() {
         let model = makeModel(ScriptedConversationService())
-        model.updateComposing(.text, by: asha.fingerprint)
-        model.updateComposing(.text, by: ravi.fingerprint)
-        model.updateComposing(nil, by: asha.fingerprint)
+        model.updateComposing(.text, by: asha.id)
+        model.updateComposing(.text, by: ravi.id)
+        model.updateComposing(nil, by: asha.id)
         #expect(model.composingAuthors.map(\.id) == [ravi.author.id])
-        model.updateComposing(nil, by: asha.fingerprint)
+        model.updateComposing(nil, by: asha.id)
         #expect(model.composingAuthors.map(\.id) == [ravi.author.id])
     }
 
@@ -45,7 +44,7 @@ struct ConversationModelTypingTests {
     func timesOut() async {
         let clock = ManualClock()
         let model = makeModel(ScriptedConversationService(), clock: clock)
-        model.updateComposing(.text, by: asha.fingerprint)
+        model.updateComposing(.text, by: asha.id)
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(6))
         await settle()
@@ -58,10 +57,10 @@ struct ConversationModelTypingTests {
     func refreshPutsOff() async {
         let clock = ManualClock()
         let model = makeModel(ScriptedConversationService(), clock: clock)
-        model.updateComposing(.text, by: asha.fingerprint)
+        model.updateComposing(.text, by: asha.id)
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(5))
-        model.updateComposing(.text, by: asha.fingerprint)
+        model.updateComposing(.text, by: asha.id)
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(5))
         await settle()
@@ -74,10 +73,10 @@ struct ConversationModelTypingTests {
     func eachOnTheirOwn() async {
         let clock = ManualClock()
         let model = makeModel(ScriptedConversationService(), composingTimeout: .seconds(10), clock: clock)
-        model.updateComposing(.text, by: asha.fingerprint)
+        model.updateComposing(.text, by: asha.id)
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(4))
-        model.updateComposing(.text, by: ravi.fingerprint)
+        model.updateComposing(.text, by: ravi.id)
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(6))
         #expect(await eventually { model.composingAuthors.map(\.id) == [ravi.author.id] })
@@ -91,13 +90,13 @@ struct ConversationModelTypingTests {
         let service = ScriptedConversationService()
         let model = makeModel(service)
         await model.start()
-        model.updateComposing(.text, by: asha.fingerprint)
-        model.updateComposing(.text, by: ravi.fingerprint)
+        model.updateComposing(.text, by: asha.id)
+        model.updateComposing(.text, by: ravi.id)
         await service.deliver(incoming("Done typing", id: "a", from: asha, at: 1))
         #expect(await eventually { model.composingAuthors.map(\.id) == [ravi.author.id] })
     }
 
-    @Test("Someone composing shows as the directory shows them, under their fingerprint whatever it gave")
+    @Test("Someone composing shows as the directory shows them, under their identifier whatever it gave")
     func shownThroughTheDirectory() async {
         let service = ScriptedConversationService()
         let model = ConversationModel(
@@ -108,8 +107,8 @@ struct ConversationModelTypingTests {
             clock: ManualClock()
         )
         await model.start()
-        model.updateComposing(.text, by: asha.fingerprint)
-        #expect(model.composingAuthors.map(\.id) == [asha.fingerprint])
+        model.updateComposing(.text, by: asha.id)
+        #expect(model.composingAuthors.map(\.id) == [asha.id])
         #expect(model.composingAuthors.first?.author.name == "Someone")
         await service.deliver(incoming("Done typing", id: "a", from: asha, at: 1))
         #expect(await eventually { model.composingAuthors.isEmpty })
@@ -119,32 +118,50 @@ struct ConversationModelTypingTests {
     @Test("A new directory shows at once on who's composing, still in the order they started and composing the same")
     func newDirectoryRenamesComposers() {
         let model = makeModel(ScriptedConversationService())
-        model.updateComposing(.audio, by: ravi.fingerprint)
-        model.updateComposing(.text, by: asha.fingerprint)
+        model.updateComposing(.audio, by: ravi.id)
+        model.updateComposing(.text, by: asha.id)
         var renamed = TestPeople()
-        renamed.names[asha.fingerprint] = "Asha Rao"
+        renamed.names[asha.id] = "Asha Rao"
         model.people = renamed
         #expect(model.composingAuthors == [
             ComposingAuthor(author: ravi.author, kind: .audio),
-            ComposingAuthor(author: AuthorSummary(id: asha.fingerprint, name: "Asha Rao"), kind: .text)
+            ComposingAuthor(author: AuthorSummary(id: asha.id, name: "Asha Rao"), kind: .text)
         ])
+    }
+
+    @Test("Someone composing is known by the app's own identifier for them, and a message from them ends it")
+    func composingByPersonID() async throws {
+        let seller = try #require(PersonID(rawValue: "u-7"))
+        let service = ScriptedConversationService()
+        let model = makeModel(service)
+        await model.start()
+        model.updateComposing(.text, by: seller)
+        #expect(model.composingAuthors.map(\.id) == [seller])
+        #expect(model.composingAuthors.first?.author.name == "Someone")
+        await service.deliver(MessageRecord(
+            key: MessageRecord.Key(conversationID: chat.id, author: seller, id: id("m-1")),
+            direction: .incoming,
+            sentDate: at(1),
+            body: MessageRecord.Body(text: "Still available")
+        ))
+        #expect(await eventually { model.composingAuthors.isEmpty })
     }
 
     @Test("Stopping the model forgets who was composing")
     func stopForgets() async {
         let model = makeModel(ScriptedConversationService())
         await model.start()
-        model.updateComposing(.text, by: asha.fingerprint)
+        model.updateComposing(.text, by: asha.id)
         model.stop()
         #expect(model.composingAuthors.isEmpty)
     }
 }
 
-/// A directory that gives everyone the same summary, with another person's fingerprint as its identifier.
+/// A directory that gives everyone the same summary, with another person's identifier as its own.
 private struct CarelessPeople: PeopleDirectory {
-    var you = yourFingerprint
+    var you = yourID
 
-    func author(_ person: Fingerprint) -> AuthorSummary {
-        AuthorSummary(id: ravi.fingerprint, name: "Someone")
+    func author(_ person: PersonID) -> AuthorSummary {
+        AuthorSummary(id: ravi.id, name: "Someone")
     }
 }
