@@ -13,7 +13,7 @@ extension LogCoverageTests {
         let product = ProductSummary(
             id: appText,
             title: words,
-            price: Price(amount: 899, currencyCode: "INR"),
+            price: Pricing(amount: 899, currencyCode: "INR"),
             stock: .limited(remaining: 2),
             isSponsored: false
         )

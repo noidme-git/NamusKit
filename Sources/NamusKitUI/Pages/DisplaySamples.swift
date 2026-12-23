@@ -95,7 +95,7 @@ struct DisplaySampleView: View {
         title: Text(verbatim: "Cotton shirt"),
         subtitle: Text(verbatim: "Indigo, slim fit"),
         image: ImageReference(id: "sample-photo", accessibilityLabel: Text(verbatim: "Blue cotton shirt")),
-        price: price,
+        price: Pricing(price),
         originalPrice: original,
         notes: [
             Highlight(Text(verbatim: "10% off with select bank cards"), systemImage: "creditcard"),

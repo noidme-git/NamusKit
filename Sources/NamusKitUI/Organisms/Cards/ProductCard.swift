@@ -4,17 +4,17 @@ import SwiftUI
 /// A product on a card, in a grid, a list or a row that scrolls sideways: its photo, its name, what it costs, how it
 /// was rated, the colours it comes in, whether it can be bought, and ways to save it and put it in the cart.
 ///
-/// The card draws the app's ``ProductSummary`` as it is: the price, the original price and the discount between them as
-/// a ``PriceLabel`` shows them, the rating as a ``RatingIndicator``, the stock in words unless it's in stock, the
-/// delivery as a ``DeliveryPromiseLine`` in its compact form and the notes after the price, and a product someone paid
-/// to show always under a ``SponsoredMark``. It works out nothing else, so it never shows a saving, a count, a day or
-/// a highlight the app didn't give. The whole card is one button that opens the product. Given `isSaved`, a heart at
-/// its top trailing corner saves it, filled while it's saved; given `onAdd`, a plus button at its bottom trailing
-/// corner puts it in the cart, while it can be bought and isn't there already, with the theme's success haptic, and
-/// "In cart" shows while it is. Both sit beside the card's button, never in it, in room the card keeps for them as
-/// they grow with the text. The card's menu offers the same, and why a sponsored product shows where the app explains
-/// it, then the app's own `menuItems`, such as "Find similar" or "Hide". A photo that fails to load shows the failed
-/// placeholder, and the card's button keeps every tap.
+/// The card draws the app's ``ProductSummary`` as it is: the price, one price with the original price and the discount
+/// between them, a range or a price per period, as a ``PriceLabel`` shows it, the rating as a ``RatingIndicator``, the
+/// stock in words unless it's in stock, the delivery as a ``DeliveryPromiseLine`` in its compact form and the notes
+/// after the price, and a product someone paid to show always under a ``SponsoredMark``. It works out nothing else, so
+/// it never shows a saving, a count, a day or a highlight the app didn't give. The whole card is one button that opens
+/// the product. Given `isSaved`, a heart at its top trailing corner saves it, filled while it's saved; given `onAdd`, a
+/// plus button at its bottom trailing corner puts it in the cart, while it can be bought and isn't there already, with
+/// the theme's success haptic, and "In cart" shows while it is. Both sit beside the card's button, never in it, in room
+/// the card keeps for them as they grow with the text. The card's menu offers the same, and why a sponsored product
+/// shows where the app explains it, then the app's own `menuItems`, such as "Find similar" or "Hide". A photo that
+/// fails to load shows the failed placeholder, and the card's button keeps every tap.
 ///
 /// Given an `accessory`, one control of the app's, such as a toggle that adds the product to a comparison, the card
 /// draws it under its words, inside its surface and beside its button, never in it, with the plus button at the end of
@@ -381,7 +381,7 @@ public struct ProductCard<Accessory: View>: View {
         id: "sku-1",
         title: Text(verbatim: "Cotton shirt"),
         subtitle: Text(verbatim: "Indigo"),
-        price: Price(amount: 499, currencyCode: "INR"),
+        price: Pricing(amount: 499, currencyCode: "INR"),
         originalPrice: Price(amount: 999, currencyCode: "INR"),
         rating: RatingSummary(average: 4.3, count: 1_204),
         highlights: [Highlight(Text(verbatim: "Bestseller"))],

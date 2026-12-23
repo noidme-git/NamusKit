@@ -286,7 +286,7 @@ private struct BundlePickerRowWords: View {
             id: id,
             title: Text(verbatim: name),
             image: ImageReference(id: id),
-            price: Price(amount: rupees, currencyCode: "INR"),
+            price: Pricing(amount: rupees, currencyCode: "INR"),
             stock: stock,
             isSponsored: false
         )

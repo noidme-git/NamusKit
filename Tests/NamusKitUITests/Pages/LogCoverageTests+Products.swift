@@ -11,7 +11,7 @@ extension LogCoverageTests {
             id: appText,
             title: Text(verbatim: appText),
             subtitle: Text(verbatim: appText),
-            price: Price(amount: 499, currencyCode: "INR"),
+            price: Pricing(amount: 499, currencyCode: "INR"),
             highlights: [Highlight(Text(verbatim: appText))],
             stock: .limited(remaining: 2),
             isSponsored: true
