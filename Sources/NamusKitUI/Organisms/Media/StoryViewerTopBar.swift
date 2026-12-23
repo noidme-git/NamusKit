@@ -20,8 +20,8 @@ struct StoryViewerTopBar: View {
     /// Whether the item showing plays on by itself now.
     let plays: Bool
     let close: () -> Void
-    /// Moves on from the item showing, once it has played to its end.
-    let playedOut: () -> Void
+    /// Moves on from the item that played to its end, by its key, where it's still the one showing.
+    let playedOut: (StoryViewerLook.ItemKey) -> Void
 
     @Environment(\.resolvedTheme) private var theme
 
@@ -70,8 +70,8 @@ struct StoryViewerBars: View {
     let showing: StoryViewerTopBar.Showing
     /// Whether the item showing plays on by itself now.
     let plays: Bool
-    /// Moves on from the item showing, once it has played to its end.
-    let playedOut: () -> Void
+    /// Moves on from the item that played to its end, by its key, where it's still the one showing.
+    let playedOut: (StoryViewerLook.ItemKey) -> Void
 
     @Environment(\.viewClock) private var clock
     /// How far the item showing has played.
@@ -106,9 +106,10 @@ struct StoryViewerBars: View {
             played = StoryViewerLook.Played()
         }
         .onChange(of: played.hasEnded) { _, hasEnded in
-            // Here, not in the wait, so the move starts from the stories and the position as they are now, and once.
-            if hasEnded {
-                playedOut()
+            // Here, not in the wait, so the move starts from the stories and the position as they are now, and once;
+            // by the item that ended, so bars the viewer left as it moved on, fading out, move nothing.
+            if hasEnded, let ended = played.item {
+                playedOut(ended)
             }
         }
     }

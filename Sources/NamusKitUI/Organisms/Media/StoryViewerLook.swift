@@ -5,7 +5,7 @@ import SwiftUI
 /// what each way of moving does.
 ///
 /// Pure value code but ``play(from:for:stopwatch:step:)``, which waits on the clock it's given;
-/// ``perform(_:source:from:in:events:)`` and ``playedOut(from:in:events:)`` write each move they ask for.
+/// ``perform(_:source:from:in:events:)`` and ``playedOut(_:from:in:events:)`` write each move they ask for.
 enum StoryViewerLook {
     /// What VoiceOver asks of the item showing.
     enum Action: Hashable, Sendable {
@@ -132,6 +132,13 @@ enum StoryViewerLook {
         return Shown(storyIndex: index, itemIndex: shown.item, count: stories[index].items.count, position: shown)
     }
 
+    /// The item at `position` among `stories`, by its story's identity and its own; nil where they don't hold it.
+    static func key(of position: Story.Position, in stories: [Story]) -> ItemKey? {
+        guard let story = stories.first(where: { $0.id == position.story }),
+              story.items.indices.contains(position.item) else { return nil }
+        return ItemKey(story: story.id, item: story.items[position.item].id)
+    }
+
     /// The first item of the story with items after `position`'s; nil after the last.
     static func story(after position: Story.Position, in stories: [Story]) -> Story.Position? {
         guard let index = stories.firstIndex(where: { $0.id == position.story }) else { return nil }
@@ -219,10 +226,17 @@ enum StoryViewerLook {
         return true
     }
 
-    /// What the item at `position` among `stories` playing to its end asks: the next item, the step a tap takes, or
-    /// after the last, to close. Writes each to `events`: a move at debug, as the clock's and not a person's, and the
-    /// close as played out.
-    static func playedOut(from position: Story.Position, in stories: [Story], events: StoryViewerEvents) -> Step {
+    /// What `ended`, an item that played to its end, asks of the viewer at `position` among `stories`: where it's the
+    /// item showing, the next item, the step a tap takes, or after the last, to close; where it's not, as a person's
+    /// page the viewer left plays out while it fades, nothing. Writes each move to `events` at debug, as the clock's
+    /// and not a person's, and the close as played out.
+    static func playedOut(
+        _ ended: ItemKey,
+        from position: Story.Position,
+        in stories: [Story],
+        events: StoryViewerEvents
+    ) -> Step {
+        guard key(of: position, in: stories) == ended else { return .stay }
         if let next = position.next(in: stories) {
             events.playedOut()
             return .show(next)
@@ -336,58 +350,4 @@ enum StoryViewerLook {
 
     /// The halves a finger taps, holds and swipes: left out of what VoiceOver reads, as the item offers its actions.
     static let touchAccessibility = ViewAccessibility.hidden
-}
-
-/// What a story viewer writes to the log, under "ui.story-viewer": the story and the item it shows, each move a person
-/// makes and how, each item that plays out, pausing, and closing and why. Never a name, an identifier or a date.
-struct StoryViewerEvents {
-    private let log: Log
-
-    /// The category its entries carry.
-    static let category = "ui.story-viewer"
-
-    /// Events written to `log`, under the viewer's category.
-    init(log: Log) {
-        self.log = log.component(Self.category)
-    }
-
-    /// The story at `index` among the viewer's came to show.
-    func storyShown(index: Int) {
-        log.notice("storyShown index=\(index)")
-    }
-
-    /// The item at `index` of `count` came to show, whoever moved it there.
-    func item(index: Int, count: Int) {
-        log.debug("item index=\(index) count=\(count)")
-    }
-
-    /// A person moved on to the next item, by a tap or VoiceOver's action.
-    func advanced(source: ActionSource) {
-        log.info("advanced source=\(name: source)")
-    }
-
-    /// A person went back to the item before, by a tap or VoiceOver's action.
-    func wentBack(source: ActionSource) {
-        log.info("wentBack source=\(name: source)")
-    }
-
-    /// A person swiped to another story.
-    func storySwiped(_ swipe: StoryViewerLook.Swipe) {
-        log.info("storySwiped direction=\(name: swipe)")
-    }
-
-    /// The item showing played to its end, and the viewer moved on by itself.
-    func playedOut() {
-        log.debug("playedOut")
-    }
-
-    /// The viewer told the app it's paused, `isPaused`, as nothing moves on, or that it plays on.
-    func paused(_ isPaused: Bool) {
-        log.debug("paused isOn=\(isPaused)")
-    }
-
-    /// The viewer closed, for `reason`.
-    func dismissed(_ reason: StoryViewerLook.DismissReason) {
-        log.notice("dismissed reason=\(name: reason)")
-    }
 }

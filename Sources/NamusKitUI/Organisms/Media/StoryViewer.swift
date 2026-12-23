@@ -160,7 +160,7 @@ public struct StoryViewer<Content: View, Footer: View>: View {
                 // With nothing to show, such as before the app's stories load, the bar keeps its X button: a way out.
                 StoryViewerTopBar(showing: nil, metrics: metrics, plays: false) {
                     close(.closeButton, events: events)
-                } playedOut: {}
+                } playedOut: { _ in }
             }
         }
         .motion(.standard, value: shown?.storyIndex)
@@ -204,8 +204,8 @@ public struct StoryViewer<Content: View, Footer: View>: View {
         return VStack(spacing: 0) {
             StoryViewerTopBar(showing: topBarShowing(shown), metrics: metrics, plays: plays) {
                 close(.closeButton, events: events)
-            } playedOut: {
-                playedOut(events: events)
+            } playedOut: { ended in
+                playedOut(ended, events: events)
             }
             content(story, item)
                 .id([story.id, item.id])
@@ -287,10 +287,11 @@ public struct StoryViewer<Content: View, Footer: View>: View {
         take(StoryViewerLook.perform(touch, source: source, from: current, in: stories, events: events))
     }
 
-    /// Moves on from the item showing, which played to its end: to the next item, or after the last, closes.
-    private func playedOut(events: StoryViewerEvents) {
+    /// Moves on from `ended`, the item that played to its end, where it's still the one showing: to the next item, or
+    /// after the last, closes.
+    private func playedOut(_ ended: StoryViewerLook.ItemKey, events: StoryViewerEvents) {
         guard let current = StoryViewerLook.shown(position.wrappedValue, in: stories)?.position else { return }
-        take(StoryViewerLook.playedOut(from: current, in: stories, events: events))
+        take(StoryViewerLook.playedOut(ended, from: current, in: stories, events: events))
     }
 
     /// Takes `step`: shows another item, closes, or stays.

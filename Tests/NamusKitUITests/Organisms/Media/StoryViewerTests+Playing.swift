@@ -60,10 +60,27 @@ extension StoryViewerTests {
         let log = ComponentLog()
         let events = StoryViewerEvents(log: log.log)
         let stories = Self.stories
-        let next = StoryViewerLook.playedOut(from: Self.at("asha", 2), in: stories, events: events)
+        let ashasLast = StoryViewerLook.ItemKey(story: "asha", item: "asha-2")
+        let next = StoryViewerLook.playedOut(ashasLast, from: Self.at("asha", 2), in: stories, events: events)
         #expect(next == .show(Self.at("meera")))
-        #expect(StoryViewerLook.playedOut(from: Self.at("meera", 1), in: stories, events: events) == .close)
+        let meerasLast = StoryViewerLook.ItemKey(story: "meera", item: "meera-1")
+        #expect(StoryViewerLook.playedOut(meerasLast, from: Self.at("meera", 1), in: stories, events: events) == .close)
         #expect(log.written == [Written(.debug, "playedOut"), Written(.notice, "dismissed reason=playedOut")])
+    }
+
+    /// The viewer moved on from whatever it showed when any bars played out: a person swiped to the next person with
+    /// a moment left on an item, the old page's bars ended as it faded out, and the new person's first item was
+    /// skipped.
+    @Test("An item that plays out moves the viewer on only while it shows; one the viewer left moves nothing")
+    func stalePlayedOut() {
+        let log = ComponentLog()
+        let events = StoryViewerEvents(log: log.log)
+        let left = StoryViewerLook.ItemKey(story: "asha", item: "asha-2")
+        #expect(StoryViewerLook.playedOut(left, from: Self.at("meera"), in: Self.stories, events: events) == .stay)
+        let earlier = StoryViewerLook.ItemKey(story: "meera", item: "meera-0")
+        let step = StoryViewerLook.playedOut(earlier, from: Self.at("meera", 1), in: Self.stories, events: events)
+        #expect(step == .stay, "an item the viewer moved on from")
+        #expect(log.written.isEmpty, "nothing moved")
     }
 
     @Test("A person's items come in from the trailing edge as the viewer moves on, from the leading edge going back")

@@ -348,8 +348,10 @@ extension LogCoverageTests {
                 position = next
             }
         }
-        _ = StoryViewerLook.playedOut(from: Story.Position(story: appText), in: stories, events: events)
-        _ = StoryViewerLook.playedOut(from: Story.Position(story: "second"), in: stories, events: events)
+        let first = StoryViewerLook.ItemKey(story: appText, item: appText)
+        _ = StoryViewerLook.playedOut(first, from: Story.Position(story: appText), in: stories, events: events)
+        let last = StoryViewerLook.ItemKey(story: "second", item: "c")
+        _ = StoryViewerLook.playedOut(last, from: Story.Position(story: "second"), in: stories, events: events)
         return [
             Written(.notice, "storyShown index=0"),
             Written(.debug, "item index=0 count=2"),
