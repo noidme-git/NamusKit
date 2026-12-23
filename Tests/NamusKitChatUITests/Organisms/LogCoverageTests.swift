@@ -258,7 +258,7 @@ extension LogCoverageTests {
         let photo = MessageRecord.Attachment(reference: "zebra-file", contentType: "image/jpeg", name: "zebra.jpg")
         await model.send([photo], caption: "zebra caption")
         let part = MessageRecord.Part(kind: "zebra-kind", version: 1, payload: Data("zebra payload".utf8))
-        await model.send(part, text: "zebra offer")
+        await model.send(part, text: "zebra item")
         await model.send(part, text: " ")
 
         let request = ConversationRecord(id: chat.id, kind: .direct, person: asha.id, isRequest: true)

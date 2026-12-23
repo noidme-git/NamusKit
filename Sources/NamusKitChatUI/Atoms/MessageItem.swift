@@ -24,8 +24,8 @@ public struct MessageItem: Sendable, Equatable, Identifiable {
     public var text: String
     /// The files it carries, as its bubble shows them; none once deleted.
     public var attachments: [AttachmentItem]
-    /// The part the app defines that it carries, such as an offer, for the app's view to draw when it knows the part's
-    /// kind and version; ``text`` is its fallback, shown otherwise. Nil for none, and once deleted.
+    /// The part the app defines that it carries, such as a shared item, for the app's view to draw when it knows the
+    /// part's kind and version; ``text`` is its fallback, shown otherwise. Nil for none, and once deleted.
     public var part: MessageRecord.Part?
     /// The message it replies to, to jump to with ``ConversationModel/loadOlderMessages(through:)`` and find in the
     /// timeline: nil for no reply, and while the message it replies to isn't known, as when it's still being looked up

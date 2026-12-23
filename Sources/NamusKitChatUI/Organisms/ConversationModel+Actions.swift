@@ -107,8 +107,8 @@ extension ConversationModel {
         await send(body, fromDraft: false)
     }
 
-    /// Sends a part the app defines, such as an offer, with `text` as its fallback: what an app that doesn't know the
-    /// part's kind or version shows. It goes as a reply when replying, and the draft stays as it is.
+    /// Sends a part the app defines, such as a shared item, with `text` as its fallback: what an app that doesn't know
+    /// the part's kind or version shows. It goes as a reply when replying, and the draft stays as it is.
     ///
     /// A part needs fallback words: with `text` blank, nothing is sent. Its message offers no edit, since the composer
     /// edits words alone.
