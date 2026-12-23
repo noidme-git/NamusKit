@@ -1,0 +1,81 @@
+# The relay's side
+
+What the app's relay and photo host do for a marketplace on Nostr, part by part, and the events from this kit each part
+is tested against.
+
+## Overview
+
+A ``NostrListingService`` holds the phone's half of the marketplace. The other half runs on the app's servers: a relay
+that takes and serves listings, and a Blossom host that keeps their photos. None of it is part of this Swift package,
+and nothing in the package needs it to build or test: each part is a server module of its own, configured by the app,
+and the rules below are the contract it meets with the adapter.
+
+Each part is tested against events the kit's own code makes, so a module checks what phones really send rather than a
+copy written by hand:
+
+| Events | Made by |
+|---|---|
+| listings, valid and refused | ``ListingEventCodec/event(for:)``, in the app's ``ListingEventFormat`` |
+| deletions | NamusKitNostr's `UnsignedEvent.deletion(of:kinds:addresses:by:reason:createdAt:)` |
+| moderators' labels | the shape ``ListingEventCodec/decision(from:)`` reads |
+| saved listings | NamusKitNostr's `ListEvent`, kind 10003, with private items |
+| photo authorizations | NamusKitNostr's `BlossomClient`, kind 24242 |
+| geohash cells | NamusKitPlaces' `Geohash.cells(containing:lengths:)` and `Geohash.cells(covering:length:limit:)` |
+
+### Write policy
+
+The relay takes only what the marketplace is made of, and answers in the codes the adapter reads:
+
+- **Listings** of the format's kind, signed by their owner, whose `d` keeps the address within 128 bytes, with a
+  `status` of `active`, `paused`, `sold` or `closed`, an `expiration` (NIP-40) no further off than the format's
+  ``ListingEventFormat/lifetime``, or its ``ListingEventFormat/soldLifetime`` when sold, `g` cells at the format's
+  lengths only, `https` images, and no more bytes than ``ListingEventFormat/maximumEventBytes``.
+- **Deletions** (kind 5) by the author of what they name; **labels** (kind 1985) only from the moderators' keys; and
+  each person's own **bookmark list** (kind 10003).
+- **Answers.** OK for what it keeps; `duplicate:` for an event it has; `rate-limited:` when a writer goes too fast,
+  which the adapter sends again later; the app's held prefix, `restricted: held` by default, for a listing it keeps for
+  review; and `blocked:`, `invalid:` or `restricted:` for anything else it refuses, which the adapter doesn't send
+  again. The service's documentation has the whole table.
+
+### Public reads
+
+Anyone may read listings, labels and deletions, so people browse without an account. A bookmark list is served only
+to its author, after a login (NIP-42): what it holds is sealed, but its size and its changes say something about its
+owner. A read the relay closes with `auth-required:` is `ListingsError.unauthorized` on the phone, and one closed with
+`restricted:` or `blocked:` is `ListingsError.notAllowed`.
+
+### Photo host
+
+A Blossom server keeps each photo under the SHA-256 of its bytes. It answers a preflight (`HEAD /upload`, BUD-06),
+takes an upload (`PUT /upload`, BUD-02), serves `GET /<sha256>`, and deletes on `DELETE /<sha256>`. Each upload and
+deletion carries a kind-24242 authorization naming its verb, the hash, the host and an expiry close ahead, signed by
+the uploader, and the host refuses one it has seen before. It answers 401 without a valid authorization, 404 for a blob it
+doesn't have, 413 for one too large and 429 when a writer goes too fast.
+
+### Search
+
+The adapter asks the relay for the listing kind, a category's `t` tag and, for an area, at most 49 geohash cells at
+one of the format's lengths, newest first, a page at a time by `until`; it matches words, attributes, price and
+distance on the phone. A relay serves these filters as NIP-01 describes, with `created_at` order and `limit`; a
+search index of its own (NIP-50) is optional and the adapter doesn't need one.
+
+### Moderation
+
+A listing held for review isn't served until a moderator approves it. A moderator's decision is a label (NIP-32) in the
+format's ``ListingEventFormat/moderationNamespace``, naming the listing's address, signed by one of the keys in the
+service's ``NostrListingService/Configuration/moderators``: the adapter reads the newest one as the listing's
+`ModerationDecision`. A takedown is such a label, and the relay stops serving what it takes down.
+
+### Console
+
+The moderators' tool runs beside the relay: it lists held listings and reports, and signs approvals, rejections and
+takedowns as labels with a moderator's key, which never leaves it. Its only contract with the adapter is the labels it
+publishes.
+
+### Deletion and retention
+
+The relay keeps only the newest version at each address. It honours NIP-09: a deletion by `a` takes down every version
+at the address dated up to the deletion, one by `e` that event, and neither is served again, nor taken again if it's
+sent again. It drops what has passed its `expiration` (NIP-40). The photo host deletes a blob when its uploader asks.
+Public relays the app mirrors listings to may do none of this, so the adapter sends a sold listing to them as sold, with
+a short expiry, before its deletion.

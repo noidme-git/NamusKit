@@ -1,7 +1,8 @@
 # ``NamusKitListingsNostr``
 
 NamusKitListings' service seam over Nostr relays, with photos on Blossom hosts: listings as addressable events their
-owners sign, found by geohash, and moderated with labels.
+owners sign, found by geohash, deleted from every relay they reached, and moderated with labels; saved listings as a
+private list.
 
 ## Overview
 
@@ -13,9 +14,14 @@ and copied to the public relays the app names. Photos go to Blossom hosts throug
 let codec = ListingEventCodec(categories: catalogue)
 let service = NostrListingService(
     pool: pool,
+    makeRelay: { url in Relay(url: url, connector: connector) },
     signer: key,
     codec: codec,
     configuration: .init(relay: appRelay, mirrorRelays: publicRelays, moderators: moderatorKeys),
+    store: DiskFileStore(
+        directory: .applicationSupportDirectory.appending(path: "Listings"),
+        protection: .completeUntilFirstUserAuthentication
+    ),
     photos: BlossomClient(servers: [photoHost])
 )
 ```
@@ -48,8 +54,25 @@ The app's relay's answer decides each change; the mirrors' never do:
 | the connection failed | `ListingsError.networkUnavailable` |
 | `restricted:`, `blocked:`, `invalid:`, `pow:` or any other refusal | `ListingsError.notAllowed` |
 
-A listing goes to the mirrors once the app's relay shows it, never while it's held. A deleted listing goes with a
-NIP-09 deletion of its address and its latest version, sent to the app's relay and every mirror.
+A listing goes to the mirrors once the app's relay shows it, never while it's held, and a mirror's refusal never fails
+the change. The relays that took each listing are recorded by its address in the service's file store.
+
+### Endings
+
+A deleted listing goes with a NIP-09 deletion of its address and its latest version, with its kind, to every relay
+recorded for it and every relay listed now, so it reaches a mirror the app has since dropped, through a relay the app's
+`makeRelay` makes for it. A sold listing goes to all of them as sold first, with an expiry no later than the format's
+``ListingEventFormat/soldLifetime``, so a relay that ignores deletions shows it sold, and then its deletion goes to them
+all. While a relay hasn't taken a deletion, the change fails as `ListingsError.serverUnavailable`, so an outbox sends
+it again, and the same deletion goes to that relay alone, even after a relaunch; the log names such a relay by its host
+alone.
+
+### Saved listings
+
+The person's saved listings are their private bookmark list (NIP-51, kind 10003) on the app's relay, made with
+NamusKitNostr's `ListEvent`: each listing's address in an `a` tag, dated in its fourth field, sealed to their own key
+through the signer. Each change writes a list dated after the newest one, keeping what it holds beside the kit's
+listings, and a list that doesn't open is never replaced.
 
 ### Reading, and moderation
 
@@ -58,8 +81,8 @@ for an area, the geohash cells covering it; its words, attributes, price and dis
 newest label (NIP-32) the app's moderators signed about a listing is its `ModerationDecision`: a listing they
 rejected or removed is in that state, and searches leave it out.
 
-Offers, saved searches, saved listings, reports, allowances and packages are unsupported, so their parts of the
-marketplace stay empty.
+Offers, saved searches, reports, allowances and packages are unsupported, so their parts of the marketplace stay
+empty. <doc:RelaySide> says what the app's relay and photo host do.
 
 ## Topics
 
@@ -67,6 +90,7 @@ marketplace stay empty.
 
 - ``NostrListingService``
 - ``NostrListingService/Configuration``
+- <doc:RelaySide>
 
 ### Events
 

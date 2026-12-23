@@ -80,7 +80,8 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   challenges (what a relay refused for want of credentials is sent again once it accepts a key, within one
   deadline), relay pools that publish to the relays you choose and merge subscriptions, typed publish outcomes with
   the relay's reason for a refusal, NIP-44 encryption and NIP-59 gift wraps for private messages, addressable
-  events' addresses and NIP-09 deletions, a signer seam, and a Blossom client over the API kit that keeps blobs such as
+  events' addresses and NIP-09 deletions, NIP-51 lists with private items sealed to the owner's own key, a signer seam
+  that signs and seals, and a Blossom client over the API kit that keeps blobs such as
   photos under their SHA-256, asks before it uploads, checks what it fetches against its address, and signs a short
   kind-24242 authorization for each upload and deletion.
 - **NamusKitMesh** (Network): a Bluetooth LE mesh: nearby devices link in both roles at once, announce their public
@@ -196,8 +197,10 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   app's choice), checked before it's signed, carrying its price and period, its status, a NIP-40 expiry, its
   category's path and geohash tags at the lengths the app chooses, coarse by default; a change is one signed event,
   so a relay's `duplicate:` answer means it's done, the newest version wins, `rate-limited:` is a retry and
-  `restricted:` a listing held for review or refused; a deleted listing goes with a NIP-09 deletion, searches by
-  area ask for the cells that cover it, and the app's moderators' labels (NIP-32) become the listing's decisions.
+  `restricted:` a listing held for review or refused; the relays that took each listing are recorded, so its NIP-09
+  deletion reaches every one, a sold listing goes to them all as sold before its deletion, searches by area ask for
+  the cells that cover it, the app's moderators' labels (NIP-32) become the listing's decisions, and saved listings
+  are the person's private bookmark list (NIP-51).
 - **NamusKitUI** (Design): a SwiftUI design system: six switchable theme families (glass, solid, elevated, outlined,
   immersive, high contrast) worked out from a brand (or palettes drawn by hand) whose text reads at WCAG AA on every
   surface, in light and dark and with Increase Contrast; surfaces by role, corners, borders, elevation, density,
