@@ -118,6 +118,22 @@ struct GroupStoreFormerMemberTests {
         #expect(try await bob.store.admitsMessage(from: ada.id, in: id))
     }
 
+    @Test("A member is admitted by the roster alone, so while the secret store is locked too")
+    func admitsAMemberWithoutKeys() async throws {
+        let id = try await climbingGroup()
+        try await deliver(try await ada.store.apply(.remove(cat.id), to: id), to: [bob, cat])
+        let locked = SwitchableSecretStore()
+        locked.isAvailable = false
+        let restarted = GroupStore(identity: bob.identity, files: bob.files, secrets: locked, now: clock.reading)
+
+        #expect(try await restarted.admitsMessage(from: ada.id, in: id))
+        #expect(try await !restarted.admitsMessage(from: Identity().fingerprint, in: id))
+        // Someone out of the group needs the date this store learned it, which its keys keep.
+        await #expect(throws: SwitchableSecretStore.Unavailable.self) {
+            try await restarted.admitsMessage(from: cat.id, in: id)
+        }
+    }
+
     @Test("A group the store doesn't hold admits no one, and someone never in a group isn't admitted to it")
     func unknownGroupAdmitsNoOne() async throws {
         let id = try await climbingGroup()

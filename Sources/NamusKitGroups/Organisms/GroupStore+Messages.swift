@@ -73,9 +73,15 @@ extension GroupStore {
     ///
     /// For messages sealed some other way than ``seal(_:in:)``, such as to each member in turn, so a messenger takes in
     /// what a group's members send by the group's own membership. False for a group the store doesn't hold.
+    ///
+    /// A member is admitted from the group's history alone, which ``load(_:)`` reads too, so also while the keys can't
+    /// be read, as on a locked device. Only someone out of the group needs the keys, which keep when this store learned
+    /// they left.
     public func admitsMessage(from sender: Fingerprint, in id: GroupID) throws -> Bool {
         do {
-            guard let group = try held(id) else { return false }
+            guard let history = try history(of: id) else { return false }
+            guard !history.fold.roster.memberIDs.contains(sender) else { return true }
+            guard history.fold.departures[sender] != nil, let group = try held(id) else { return false }
             return group.admitsMessage(
                 from: sender,
                 grace: limits.formerMemberGraceMilliseconds,
