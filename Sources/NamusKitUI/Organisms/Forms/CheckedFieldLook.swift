@@ -266,7 +266,8 @@ struct CheckedFieldProgress {
     }
 
     /// Shows the refusal the app holds as it changes outside a check, `answer`, or with none, no answer: told where
-    /// `tells`, as the app changes it, never as the field appears with it; never played, as no person submitted it.
+    /// `tells`, as the app changes it, and as the field appears with it only where it's news; never played, as no
+    /// person submitted it.
     mutating func show(_ answer: CheckedFieldAnswer?, tells: Bool) {
         last = answer
         if tells, answer != nil {

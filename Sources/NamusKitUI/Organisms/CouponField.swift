@@ -94,6 +94,8 @@ public struct CouponField: View {
         self.label = label
         self.apply = apply
         self.remove = remove
+        // A one-time seed: the status's changes keep it from then on.
+        _hasShownAppliedCode = State(initialValue: CouponFieldLook.isApplied(status))
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -102,6 +104,9 @@ public struct CouponField: View {
     @EnvironmentLog private var log
     /// Whether VoiceOver is on the app's message under an applied code, moved there to read it.
     @AccessibilityFocusState private var isReadingMessage: Bool
+    /// Whether an applied code has shown. The field for a code appears after that only in its place, so the refusal
+    /// it appears with is news, which it tells.
+    @State private var hasShownAppliedCode: Bool
 
     /// The field.
     public var body: some View {
@@ -122,12 +127,15 @@ public struct CouponField: View {
                     validate: { _ in nil },
                     failureWords: CouponFieldLook.failedWords,
                     spacing: spacing,
-                    answers: .held(CouponFieldLook.refusal(status), work: apply)
+                    answers: .held(CouponFieldLook.refusal(status), tellsOnAppear: hasShownAppliedCode, work: apply)
                 )
                 .couponEntry()
             }
         }
         .onChange(of: status) { _, status in
+            if CouponFieldLook.isApplied(status) {
+                hasShownAppliedCode = true
+            }
             isReadingMessage = CouponFieldLook.tell(
                 status,
                 events: CouponFieldEvents(log: log),

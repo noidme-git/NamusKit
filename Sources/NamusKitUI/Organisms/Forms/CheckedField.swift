@@ -203,11 +203,12 @@ public struct CheckedField: View {
             progress.endHeld(CheckedFieldLook.heldAnswer(answers.heldRefusal, value: value, events: events))
         }
         .onChange(of: answers.heldRefusal.map(FormFieldLook.Announced.init), initial: true) { previous, current in
-            // The app changes the answer it holds outside a check: shown, and told unless the field appears with it.
+            // The app changes the answer it holds outside a check: shown, and told. The one the field appears with is
+            // told only where it's news, as a refusal that replaces an applied code.
             guard answers.holdsAnswer, progress.checking == nil, progress.awaitingHeld == nil else { return }
             let value = CheckedFieldLook.trimmed(text.wrappedValue)
             let answer = answers.heldRefusal.map { CheckedFieldAnswer(value: value, kind: .rejected($0)) }
-            progress.show(answer, tells: previous != current)
+            progress.show(answer, tells: previous != current || answers.tellsOnAppear)
         }
         .onChange(of: progress.answers) {
             // Each answer is told once, as it comes, even the same as the last.
@@ -300,15 +301,17 @@ enum CheckedFieldAnswers {
     /// The app's check, which answers each value: the public field's.
     case checked(@MainActor (String) async throws -> CheckedField.Outcome)
     /// The app's `work` on each value, whose answer the app holds apart: its refusal of the value, or none. The field
-    /// takes it as each piece of work ends, and shows it as the app changes it outside one.
-    case held(ValidationMessage?, work: @MainActor (String) async throws -> Void)
+    /// takes it as each piece of work ends, and shows and tells it as the app changes it outside one. The refusal the
+    /// field appears with is the screen's own, shown untold, unless `tellsOnAppear`: news, as one the app set in place
+    /// of what showed before the field, such as a code it had applied.
+    case held(ValidationMessage?, tellsOnAppear: Bool = false, work: @MainActor (String) async throws -> Void)
 
     /// The check the field runs on a value: the app's outcome, or none where the app holds it.
     var check: @MainActor (String) async throws -> CheckedField.Outcome? {
         switch self {
         case .checked(let check):
             return { value in try await check(value) }
-        case .held(_, let work):
+        case .held(_, _, let work):
             return { value in
                 try await work(value)
                 return nil
@@ -323,7 +326,12 @@ enum CheckedFieldAnswers {
 
     /// The refusal the app holds; nil for none, or where each check answers.
     var heldRefusal: ValidationMessage? {
-        if case .held(let refusal, _) = self { refusal } else { nil }
+        if case .held(let refusal, _, _) = self { refusal } else { nil }
+    }
+
+    /// Whether the refusal the field appears with is news, told as it appears.
+    var tellsOnAppear: Bool {
+        if case .held(_, let tellsOnAppear, _) = self { tellsOnAppear } else { false }
     }
 }
 

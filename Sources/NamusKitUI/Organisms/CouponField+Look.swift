@@ -24,9 +24,15 @@ enum CouponFieldLook {
         }
     }
 
+    /// Whether `status` is a code applied, which the field for a code gives way to.
+    static func isApplied(_ status: CouponField.Status) -> Bool {
+        if case .applied = status { true } else { false }
+    }
+
     /// Tells the app's new `status`: an applied code is written, and announced as "Code applied" in `locale` through
     /// `announcer`, or where the app gave its message, which the kit can't read back, returns true, for VoiceOver to
-    /// move to the line that shows it; a refused code is written at warning with its reason, and its field tells it.
+    /// move to the line that shows it; a refused code is written at warning with its reason, and the field for a code
+    /// tells it, as it changes and as it replaces an applied code.
     @MainActor
     static func tell(
         _ status: CouponField.Status,

@@ -67,6 +67,51 @@ extension CouponFieldTests {
         #expect(Self.written(in: log, under: CouponFieldEvents.category) == [Written(.debug, "applied")])
     }
 
+    @Test("A refusal the app sets in place of an applied code, with no Apply, shows and is told once, never played")
+    func refusedAfterApplied() async {
+        let heard = HeardAnnouncements()
+        let cart = CouponCart(code: "SAVE10") { _ in }
+        cart.status = .applied()
+        let drawn = DrawnAccessibility(CouponCartView(cart: cart, heard: heard))
+        #expect(drawn.applied.contains(CouponFieldLook.appliedAccessibility(code: "SAVE10", label: nil)))
+        // The cart fell below the code's minimum.
+        cart.status = .rejected(.notEligible)
+        let reason = ViewAccessibility.reading(.given(Text(CouponFieldLook.words(for: .notEligible))))
+        await CheckedFieldTests.settle(drawn) { drawn.applied.contains(reason) && !heard.words.isEmpty }
+        // The settle window again, for a second telling to show itself.
+        await CheckedFieldTests.settle(drawn) { false }
+        #expect(drawn.applied.contains(reason), "the kit's words for the reason, under the field")
+        #expect(heard.words == ["This code doesn't apply to this order"])
+        #expect(drawn.playedHaptics.isEmpty, "no person submitted it")
+    }
+
+    @Test("The app's own words for a refusal in place of an applied code show in its line, never announced")
+    func ownRefusalAfterApplied() async {
+        let heard = HeardAnnouncements()
+        let cart = CouponCart(code: "SAVE10") { _ in }
+        cart.status = .applied()
+        let drawn = DrawnAccessibility(CouponCartView(cart: cart, heard: heard))
+        let words = Text(verbatim: "Add ₹200 more to use this code")
+        cart.status = .rejected(.notEligible, message: words)
+        let line = ViewAccessibility.reading(.given(words))
+        await CheckedFieldTests.settle(drawn) { drawn.applied.contains(line) }
+        await CheckedFieldTests.settle(drawn) { false }
+        #expect(drawn.applied.contains(line))
+        // VoiceOver goes to the line instead: the kit can't read the app's words back (CheckedFieldTests.tell).
+        #expect(heard.words.isEmpty)
+    }
+
+    @Test("A field that appears with a refusal shows it as the screen's own, untold")
+    func appearsRefused() async {
+        let heard = HeardAnnouncements()
+        let cart = CouponCart(code: "OLD50") { _ in }
+        cart.status = .rejected(.expired)
+        let drawn = DrawnAccessibility(CouponCartView(cart: cart, heard: heard))
+        await CheckedFieldTests.settle(drawn) { false }
+        #expect(drawn.applied.contains(.reading(.given(Text(CouponFieldLook.words(for: .expired))))))
+        #expect(heard.words.isEmpty)
+    }
+
     typealias Written = LogCoverageTests.Written
 
     /// What `log` holds under `category`.
