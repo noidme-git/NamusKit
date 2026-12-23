@@ -157,7 +157,7 @@ extension MessengerChangeTests {
         for edit in [
             Event.change(.edit(step.id, text: "Offered 450", part: lower.part()), date: at(60)),
             Event.change(.edit(step.id, text: "Offered 500, collected today", part: opening.part()), date: at(60)),
-            Event.change(.edit(plain.id, text: "Offered 450", part: lower.part()), date: at(60)),
+            Event.change(.edit(plain.id, text: "Offered 450", part: lower.part()), date: at(60))
         ] {
             await #expect(throws: MessagingError.notEditable) {
                 try await bob.messenger.receive(try alice.seal(edit, to: bob))

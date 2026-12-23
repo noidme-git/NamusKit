@@ -20,7 +20,7 @@ struct MessageOfferPartTests {
         0x03, 0x06, 0x34, 0x35, 0x30, 0x30, 0x2E, 0x35, // 3 amount: "4500.5"
         0x04, 0x03, 0x45, 0x55, 0x52, // 4 currency: "EUR"
         0x05, 0x06, 0x69, 0x74, 0x65, 0x6D, 0x2D, 0x37, // 5 subject: "item-7"
-        0x06, 0x05, 0x80, 0xA4, 0xA7, 0xDA, 0x06, // 6 expiry: 1,800,000,000 seconds since 1970
+        0x06, 0x05, 0x80, 0xA4, 0xA7, 0xDA, 0x06 // 6 expiry: 1,800,000,000 seconds since 1970
     ]
 
     /// A record: `tag`, the value's length as a LEB128 varint, and the value, of fewer than 16,384 bytes.
@@ -74,7 +74,7 @@ struct MessageOfferPartTests {
             Message.Offer(id: id, step: .decline, amount: nil, currencyCode: "EUR")!,
             Message.Offer(
                 id: id, step: .withdraw, amount: nil, currencyCode: "EUR", subject: Conversation.Subject("s")
-            )!,
+            )!
         ],
         [Message.Offer.defaultKind, Message.Part.Kind(rawValue: "com.example.bid")!]
     )
@@ -146,7 +146,7 @@ struct MessageOfferPartTests {
         // An empty subject.
         opening(step: 1) + record(3, "5") + record(4, "EUR") + record(5, ""),
         // A decline that lapses.
-        opening(step: 4) + record(4, "EUR") + record(6, [1]),
+        opening(step: 4) + record(4, "EUR") + record(6, [1])
     ]
 
     @Test("A payload that breaks the format, or a rule of steps, isn't read as an offer", arguments: malformedPayloads)
@@ -159,7 +159,7 @@ struct MessageOfferPartTests {
         arguments: [
             "", "1e3", "-5", "+5", "1,5", ".5", "5.", "1.2.3", " 5", "5 ", "٣", "0", "0.00", "NaN",
             // More than a Decimal holds.
-            String(repeating: "9", count: 200),
+            String(repeating: "9", count: 200)
         ]
     )
     func amountIsPlainDecimalDigits(refused: String) throws {
