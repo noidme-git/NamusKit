@@ -218,7 +218,7 @@ struct ListingDraftModelTests {
         #expect(fixture.model.submitError != nil)
     }
 
-    @Test("Photos are added after the others, the cover first, and reordering and removing write through")
+    @Test("Photos are added after the others, the cover first, and reordering and removing write through after Undo")
     func photos() async throws {
         let fixture = try await DraftFixture.make()
         let model = fixture.model
@@ -234,6 +234,7 @@ struct ListingDraftModelTests {
         #expect(model.draft.content.photos.map(\.id.rawValue) == shown.reversed().map(\.id))
         model.photos.wrappedValue = [shown[0]]
         #expect(model.draft.content.photos.map(\.id.rawValue) == [shown[0].id])
+        model.photoRemoval.wrappedValue = nil
         await model.flush()
         #expect(await fixture.kept?.content.photos.map(\.id.rawValue) == [shown[0].id])
     }

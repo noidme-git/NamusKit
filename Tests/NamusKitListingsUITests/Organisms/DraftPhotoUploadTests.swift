@@ -31,6 +31,37 @@ struct DraftPhotoUploadTests {
         #expect(fixture.model.draft.content.photos.first?.url != nil)
     }
 
+    @Test("A change kept while a photo is being added keeps the photo too, its bytes with it")
+    func editWhileAdding() async throws {
+        let store = GatedFileStore(holding: "/photos/")
+        let fixture = try await DraftFixture.make(store: store)
+        let model = fixture.model
+        let adding = Task { try await model.addPhoto(Data([1]), contentType: "image/jpeg") }
+        for await _ in store.held {
+            break
+        }
+
+        // The centre is keeping the photo's bytes: the person writes a title and the autosave comes due.
+        model.text(.title).wrappedValue = "Road bicycle"
+        await fixture.clock.waitForStartedSleeps(count: 1)
+        fixture.clock.advance(by: .seconds(1))
+        // Turns for the autosave to reach the centre where it doesn't wait for the photo; where it waits, as it must,
+        // the expectations below hold however many turns go by.
+        for _ in 0..<20 {
+            await Task.yield()
+        }
+        store.open()
+        try await adding.value
+        await model.flush()
+
+        let kept = try #require(await fixture.kept)
+        #expect(kept.content.title == "Road bicycle")
+        #expect(kept.content.photos.count == 1)
+        #expect(kept.content.photos.map(\.id) == model.draft.content.photos.map(\.id))
+        let photo = try #require(kept.content.photos.first)
+        #expect(await fixture.center.photoData(photo.id) == Data([1]))
+    }
+
     @Test("A refused upload shows as failed, and Try Again uploads it")
     func refusedThenRetried() async throws {
         let fixture = try await DraftFixture.make()

@@ -150,8 +150,9 @@ extension ListingDraftModel {
     /// through the app's loader by that identifier, as the centre's `photoData(_:)` gives the bytes, and read by its
     /// caption or the title. Each shows its upload as the centre reports it: waiting, on its way, or failed, for the
     /// grid's Try Again to call ``retryUpload(of:)``, and complete once the backend keeps it. Reordering and removing
-    /// write through, and a photo removed has its upload stopped; photos are added with
-    /// ``addPhoto(_:contentType:caption:)``.
+    /// write through. A photo removed leaves the form at once, but the centre keeps it, its upload and its bytes, until
+    /// the removal's Undo has gone, as ``photoRemoval`` says; one put back through the binding meanwhile is kept as it
+    /// was. Photos are added with ``addPhoto(_:contentType:caption:)``.
     public var photos: Binding<[PhotoSlotGrid.Photo]> {
         Binding(
             get: {
@@ -166,12 +167,7 @@ extension ListingDraftModel {
                     )
                 }
             },
-            set: { shown in
-                self.edit { draft in
-                    let kept = draft.content.photos
-                    draft.content.photos = shown.compactMap { slot in kept.first { $0.id.rawValue == slot.id } }
-                }
-            }
+            set: { shown in self.arrangePhotos(shown) }
         )
     }
 

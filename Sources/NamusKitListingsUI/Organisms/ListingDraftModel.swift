@@ -23,9 +23,13 @@ import SwiftUI
 /// - **Submitting.** ``submit()`` keeps the draft, then hands it to the centre, which fits its values to the schema,
 ///   waits for its photos and sends it once. With problems it sends nothing: every problem then shows.
 /// - **Photos.** ``addPhoto(_:contentType:caption:)`` adds one after the others, through the centre, which starts its
-///   upload at once. ``photos`` gives them to a `PhotoSlotGrid`, whose reordering and removing write through: the
-///   first is the cover. Each shows its upload as the centre reports it, waiting, on its way or failed, until the
-///   backend keeps it; the grid's Try Again calls ``retryUpload(of:)``.
+///   upload at once; the draft takes the photo from the centre's copy, and a change kept meanwhile waits for it.
+///   ``photos`` gives them to a `PhotoSlotGrid`, whose reordering and removing write through: the first is the cover.
+///   Each shows its upload as the centre reports it, waiting, on its way or failed, until the backend keeps it; the
+///   grid's Try Again calls ``retryUpload(of:)``. A photo removed goes from the form at once, while the centre keeps
+///   it, its upload and its bytes, until the removal's Undo has gone: ``photoRemoval`` is the toast's item, whose
+///   Undo calls ``undoPhotoRemoval()``, and which, as the toast goes, lets the centre drop the photo. Submitting lets
+///   it go too.
 ///
 /// ```swift
 /// PhotoSlotGrid(model.photos, maximum: model.limit(for: .photos) ?? .max) {
@@ -51,7 +55,8 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// It logs under "listings-ui.draft": at info a photo added, a photo's upload tried again and a submit sent; at debug
+/// It logs under "listings-ui.draft": at info a photo added, a photo's upload tried again, photos removed, put back or
+/// let go, and a submit sent; at debug
 /// the draft kept and the options loaded; at warning a submit refused for problems, with how many, options that
 /// couldn't load and an upload that couldn't be tried again; at error a draft that couldn't be kept and a submit that
 /// failed, by the error's kind. Identifiers are redacted; never a value the person gave.
@@ -86,6 +91,13 @@ public final class ListingDraftModel {
     /// The photos whose upload the person asked to try again, shown as waiting until the centre has it.
     var retrying: Set<Listing.Photo.ID> = []
 
+    /// The photos the person removed whose Undo hasn't gone, each with where it was, in the order they went: the
+    /// centre keeps them, as they were, until then.
+    var removedPhotos: [RemovedPhoto] = []
+
+    /// How many removals the person made, which tells each from the one before it.
+    var removalCount = 0
+
     // MARK: What it works with
 
     @ObservationIgnored let center: ListingCenter
@@ -98,9 +110,11 @@ public final class ListingDraftModel {
     @ObservationIgnored let log: Log
     @ObservationIgnored let tasks = OwnedTasks<TaskKey>()
     /// Whether the draft has changes the centre hasn't kept.
-    @ObservationIgnored private var hasUnsavedChanges = false
+    @ObservationIgnored var hasUnsavedChanges = false
     /// What each choice whose options load was last asked for, loaded or on its way.
     @ObservationIgnored private var askedOptions: [ListingAttribute.Key: OptionsQuestion] = [:]
+    /// Waits for the model's last write to the centre to be over; nil before the first.
+    @ObservationIgnored var lastWrite: (@Sendable () async -> Void)?
 
     /// Creates the model of a form for `draft`, which the centre holds, as from its `makeDraft`.
     ///
@@ -246,11 +260,13 @@ public final class ListingDraftModel {
         await check()
     }
 
-    /// Keeps the draft, then submits it through the centre, which fits its values to the schema and sends it once.
+    /// Keeps the draft, then submits it through the centre, which fits its values to the schema and sends it once. The
+    /// photos removed go with it for good, their Undo gone.
     ///
     /// - Returns: The change's key, to follow with the centre's `outcome(of:)`; nil while the draft has problems, which
     ///   then all show, or when the centre can't take it, as ``submitError`` says.
     public func submit() async -> ListingWrite.ID? {
+        letPhotoRemovalGo()
         await flush()
         do throws(ListingsError) {
             let write = try await center.submit(draft.id)
@@ -296,19 +312,6 @@ public final class ListingDraftModel {
     /// The attribute `key` of the draft's schema; nil for one it doesn't have.
     func attribute(_ key: ListingAttribute.Key) -> ListingAttribute? {
         schema?.attributes.first { $0.key == key }
-    }
-
-    /// Keeps the draft with the centre, if it has changes the centre hasn't kept.
-    private func save() async {
-        guard hasUnsavedChanges else { return }
-        hasUnsavedChanges = false
-        do {
-            try await center.saveDraft(draft)
-            log.debug("Kept the draft \(redacted: draft.id)")
-        } catch {
-            hasUnsavedChanges = true
-            log.error("Couldn't keep the draft \(redacted: draft.id): \(error)")
-        }
     }
 
     /// Checks the draft again, on its own task, so the newest change's check is the one that lands.

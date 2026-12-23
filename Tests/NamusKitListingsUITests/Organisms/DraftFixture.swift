@@ -25,8 +25,9 @@ struct DraftFixture {
     let clock: ManualClock
     let model: ListingDraftModel
 
-    /// A fixture whose centre and model write to `log`, with a draft in the bicycles' category.
-    static func make(log: Log = .disabled) async throws -> DraftFixture {
+    /// A fixture whose centre keeps its files in `store` and writes to `log`, as the model does, with a draft in the
+    /// bicycles' category.
+    static func make(store: any FileStore = InMemoryFileStore(), log: Log = .disabled) async throws -> DraftFixture {
         let centerClock = ManualClock(startDate: Samples.now)
         let service = InMemoryListingService(
             account: Samples.seller,
@@ -37,7 +38,7 @@ struct DraftFixture {
         let center = ListingCenter(
             service: service,
             account: Samples.seller,
-            store: InMemoryFileStore(),
+            store: store,
             locale: Locale(identifier: "en_US_POSIX"),
             timeZone: .gmt,
             clock: centerClock,
