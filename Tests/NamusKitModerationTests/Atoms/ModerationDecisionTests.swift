@@ -32,17 +32,15 @@ struct ModerationDecisionTests {
 
     @Test("A decision reads back as it was written, its outcome, reasons and appeal by name")
     func coding() throws {
+        let outsideRoute = try #require(URL(string: "https://example.org/appeals"))
+        let caseNumber = try #require(ReportTicket.Number(rawValue: "R-HXPY-SYS5-60XV"))
         let decision = ModerationDecision(
             outcome: .amended,
             reasons: [ModerationDecision.Reason(id: "wrong-category", title: "In the wrong place", details: "Moved")],
             decidedDate: Self.deadline.addingTimeInterval(-86_400),
             isAutomated: true,
-            appeal: Appeal(
-                deadlineDate: Self.deadline,
-                state: .open,
-                outsideRoute: try #require(URL(string: "https://example.org/appeals"))
-            ),
-            caseNumber: try #require(ReportTicket.Number(rawValue: "R-HXPY-SYS5-60XV"))
+            appeal: Appeal(deadlineDate: Self.deadline, state: .open, outsideRoute: outsideRoute),
+            caseNumber: caseNumber
         )
         let data = try JSONEncoder().encode(decision)
         #expect(try JSONDecoder().decode(ModerationDecision.self, from: data) == decision)
