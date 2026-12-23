@@ -9,8 +9,7 @@ import Synchronization
 ///
 /// It keeps what it accepts, as the backend does, and tells the centre through its ``Event`` stream when a call starts,
 /// when it didn't get through, and what the backend answered, so the centre applies the answer and the outbox only
-/// sends. A backend's answer comes
-/// back to the outbox as:
+/// sends. A backend's answer comes back to the outbox as:
 ///
 /// - done: `.accepted`;
 /// - ``ListingsError/unsupported`` for a saved search or a saved listing: `.accepted`, since the backend keeps none,
