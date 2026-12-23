@@ -141,6 +141,39 @@ ProductCard(ProductSummary(listing, at: now), isSaved: saved.isSaved(listing.id)
 
 A saved listing that has gone shows as unavailable while `snapshot.isAvailable(_:at:lifecycle:)` is false.
 
+## Photos as they upload
+
+Each photo uploads as it's added. ``ListingDraftModel/photos`` shows each upload in `PhotoSlotGrid`'s upload control,
+waiting, on its way or failed, until the backend keeps it, and the grid's Try Again goes to the model:
+
+```swift
+PhotoSlotGrid(model.photos, maximum: model.limit(for: .photos) ?? .max) {
+    isPickingPhoto = true
+} onRetry: { id in
+    model.retryUpload(of: id)
+}
+```
+
+## Saved searches' alerts
+
+How often a saved search alerts is a choice in its menu, each in ``ListingWords/alerts``' words, in
+`SavedSearch.Alerts`' order:
+
+```swift
+Picker(selection: $search.alerts) {
+    ForEach(SavedSearch.Alerts.allCases, id: \.self) { alerts in
+        Text(words.alerts(alerts)).tag(alerts)
+    }
+} label: {
+    Text("Alerts")  // the app's label
+}
+.pickerStyle(.menu)
+.onChange(of: search.alerts) { Task { try await center.saveSearch(search) } }
+```
+
+The alerts themselves come from the centre's `checkSavedSearches()`, run from the app's background refresh, as
+NamusKitListings' getting-started article shows; the notification's words are the app's.
+
 ## Reporting a listing
 
 A listing is reported from its own menu of more actions, with the kit's report sheet, never from a person's safety

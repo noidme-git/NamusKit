@@ -87,18 +87,60 @@ listing would use, counting the listings on their way, or which package it needs
 
 ## Saved-search alerts
 
-From the app's background refresh, ``ListingCenter/checkSavedSearches()`` finds the new listings that match each saved
-search whose alerts are due. Tell the person of each in your own words, such as with a notification through
-NamusKitNotifications:
+``ListingCenter/checkSavedSearches()`` finds the new listings that match each saved search whose alerts are due, by
+its ``SavedSearch/alerts`` and the policy's ``ListingCenter/Policy/alertSchedule``. Run it from the app's background
+refresh, so the person hears of new listings while the app is closed, and tell them in the app's own words, through
+NamusKitNotifications' `Notifier`:
 
 ```swift
-for await alert in center.checkSavedSearches() {
-    let newest = alert.listings.first  // newest first
-    await notify(search: alert.search.name, count: alert.listings.count, newest: newest)
+import BackgroundTasks
+import NamusKitListings
+import NamusKitNotifications
+import SwiftUI
+
+@main
+struct MarketApp: App {
+    let center: ListingCenter
+    let notifier: Notifier
+
+    var body: some Scene {
+        WindowGroup { RootView() }
+            .backgroundTask(.appRefresh("saved-searches")) {
+                Self.scheduleRefresh()  // asks for the next one first
+                for await alert in await center.checkSavedSearches() {
+                    let id = "saved-search-" + alert.search.id.rawValue
+                    _ = try? await notifier.schedule(Self.content(of: alert), id: id)  // a newer alert replaces it
+                }
+            }
+    }
+
+    /// The app's own words for an alert: the search's name, and how many listings are new.
+    static func content(of alert: SavedSearchAlert) -> NotificationContent {
+        NotificationContent(
+            title: alert.search.name,
+            body: String(localized: "\(alert.listings.count) new listings"),
+            threadIdentifier: "saved-search-" + alert.search.id.rawValue,
+            userInfo: ["savedSearch": .string(alert.search.id.rawValue)]
+        )
+    }
+
+    /// Asks the system to wake the app again in a while; it decides when.
+    static func scheduleRefresh() {
+        let request = BGAppRefreshTaskRequest(identifier: "saved-searches")
+        request.earliestBeginDate = .now.addingTimeInterval(15 * 60)
+        try? BGTaskScheduler.shared.submit(request)
+    }
 }
 ```
 
-An alert never names a listing twice. A search's name and its listings are the person's data: don't log them.
+List the identifier under `BGTaskSchedulerPermittedIdentifiers` in the app's Info.plist, with the `fetch` background
+mode, and call `scheduleRefresh()` once at launch too. The system gives a refresh a short time: when it ends, the task
+is cancelled, which stops the check, and the searches left stay due for the next one. A listing alerts once: it's
+never in a later alert of the same search. When the person opens the alert, ``ListingCenter/markViewed(_:)`` with the
+search's identifier from the notification's user info counts its listings as seen.
+
+A search's settings offer how often it alerts, in the words of NamusKitListingsUI's `ListingWords`: Off, As they
+come, Daily or Weekly. A search's name and its listings are the person's data: don't log them.
 
 ## An adapter over your own HTTP API
 
