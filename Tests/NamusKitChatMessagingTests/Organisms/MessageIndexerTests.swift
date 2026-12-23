@@ -104,6 +104,26 @@ struct MessageIndexerTests {
         #expect(rebuilds.first?.category == "chat-messaging.indexer")
     }
 
+    @Test("A rebuild of the earlier documents that fails leaves them, so the next start rebuilds")
+    func aFailedRebuildOfEarlierDocumentsIsTriedAgainAtTheNextStart() async throws {
+        let zebra = try await chats.conversation(with: Cast.zebra)
+        try await chats.receive("Gate at noon", in: zebra.id, from: Cast.zebra, id: "z1", at: 1)
+        try await index.save(SearchDocument(id: "message:old", kind: "message", body: "gate", date: startDate))
+        let history = ScriptedMessageHistory(store: chats.store)
+
+        history.failPages()
+        let first = MessageIndexer(history: history, index: index, log: log)
+        await #expect(throws: ScriptedFailure.self) { try await first.start() }
+        await first.stop()
+
+        history.failPages(false)
+        let second = MessageIndexer(history: history, index: index, log: log)
+        try await second.start()
+        await second.stop()
+        #expect(try await index.count(matching: .kind("message")) == 0)
+        #expect(try await found("gate") == ["z1"])
+    }
+
     @Test("A saved message is indexed, its edit indexed again, and a deleted one taken out")
     func savedMessagesAreIndexedAndEmptiedOnesTakenOut() async throws {
         let zebra = try await chats.conversation(with: Cast.zebra)

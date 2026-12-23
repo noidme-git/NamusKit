@@ -25,7 +25,8 @@ import NamusKitSearch
 /// ```
 ///
 /// An index written by an earlier version holds documents of kind "message", which name a message by its identifier
-/// alone: ``start()`` finds them and rebuilds the index once, in their place.
+/// alone: ``start()`` finds them, rebuilds the index, and then takes them out, so a rebuild cut short is done again at
+/// the next start.
 ///
 /// Give the indexer an index of the app's own, or one whose other documents aren't of kind "message" or "message.2".
 /// It logs under "chat-messaging.indexer", conversations only redacted, and never a message's words.
@@ -78,8 +79,8 @@ public actor MessageIndexer {
     /// Every change made after it returns reaches the index. Calling it again while it follows, or while it's
     /// starting, does nothing.
     ///
-    /// When the index holds documents an earlier version wrote, it takes them out and rebuilds the index before it
-    /// returns, once: the rebuild leaves none of them.
+    /// When the index holds documents an earlier version wrote, it rebuilds the index and then takes them out, before
+    /// it returns: once, unless the rebuild fails, when the next start tries again.
     ///
     /// - Throws: The index's error when it can't be read or written, and what ``rebuild()`` throws; the indexer
     ///   follows the store all the same.
@@ -145,18 +146,27 @@ public actor MessageIndexer {
         log.info("Rebuilt the index: \(messageCount) messages in \(conversationCount) conversations")
     }
 
-    /// Takes out the documents an earlier version wrote, and rebuilds the index in their place, when it holds any.
+    /// Rebuilds the index when it holds documents an earlier version wrote, then takes them out. They go only once the
+    /// rebuild is done, since no search reads them: a rebuild that fails or is cancelled leaves them, so the next
+    /// start rebuilds again.
     private func rebuildEarlierDocuments() async throws {
         let earlier = SearchFilter.kind(Self.earlierKind)
+        let count: Int
         do {
-            guard try await index.count(matching: earlier) > 0 else { return }
+            count = try await index.count(matching: earlier)
+        } catch {
+            log.error("Couldn't count the documents of an earlier version: \(error)")
+            throw error
+        }
+        guard count > 0 else { return }
+        log.notice("Found documents of an earlier version: rebuilding the index in their place")
+        try await rebuild()
+        do {
             try await index.removeAll(matching: earlier)
         } catch {
             log.error("Couldn't take out the documents of an earlier version: \(error)")
             throw error
         }
-        log.notice("Found documents of an earlier version: rebuilding the index in their place")
-        try await rebuild()
     }
 
     /// Indexes the messages of one conversation, a page at a time, newest first.

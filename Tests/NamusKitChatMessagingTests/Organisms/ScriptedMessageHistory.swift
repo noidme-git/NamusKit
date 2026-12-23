@@ -17,9 +17,10 @@ final class ScriptedMessageHistory: MessageHistory {
         self.store = store
     }
 
-    /// Makes every later page read throw ``ScriptedFailure``, after the gate, as a read that failed would.
-    func failPages() {
-        failsPages.withLock { $0 = true }
+    /// Makes every later page read throw ``ScriptedFailure``, after the gate, as a read that failed would; or, given
+    /// false, read again as the store does.
+    func failPages(_ fails: Bool = true) {
+        failsPages.withLock { $0 = fails }
     }
 
     func loadSummaries(includingArchived: Bool) async throws -> [ConversationSummary] {
