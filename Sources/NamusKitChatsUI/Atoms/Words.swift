@@ -11,7 +11,8 @@ enum Words {
         )
     }
 
-    /// The name a filter bar shows for a standard filter; nil for a folder, which has the person's own name.
+    /// The name a filter bar shows for a standard filter; nil for a folder, which has the person's own name, and for
+    /// one of the app's filters, which has the app's.
     static func title(of filter: InboxFilter) -> Text? {
         switch filter {
         case .all:
@@ -26,7 +27,7 @@ enum Words {
             Text("Archived", bundle: #bundle, comment: "Inbox list: the conversations the person archived.")
         case .requests:
             Text("Requests", bundle: #bundle, comment: "Inbox list: conversations started by people not known yet.")
-        case .folder:
+        case .folder, .custom:
             nil
         }
     }

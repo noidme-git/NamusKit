@@ -12,7 +12,8 @@ import SwiftUI
 ///   changes the rows it touches, and so does a new ``directory`` the app sets when a name, a picture or a block
 ///   changes. Each row is an ``InboxRow`` with the ``NamusKitUI/ThreadSummary`` NamusKitUI's inbox views show.
 /// - **Filters.** ``filter`` picks what ``rows`` holds: the main list, its unread conversations, groups, contacts,
-///   one of the person's ``folders``, the archive or the requests (see ``InboxFilter``).
+///   one of the app's ``customFilters``, one of the person's ``folders``, the archive or the requests (see
+///   ``InboxFilter``).
 /// - **Search.** Set ``searchText`` and ``searchResults`` fills with the conversations whose names match at once, and
 ///   with the messages whose words match once the person stops typing, from the app's ``MessageSearch``.
 /// - **Actions.** Pin, mute, archive, mark read or unread, remove, and folders. Muting, archiving and reading go
@@ -46,7 +47,7 @@ import SwiftUI
 ///
 /// The model logs what it does under "chats-ui", searches under "chats-ui.search" and its file under
 /// "chats-ui.preferences": conversations only redacted, and never a name, a message's words, a draft, a folder's name
-/// or what was searched for.
+/// or what was searched for, nor an app's filter's ID or title.
 @MainActor
 @Observable
 public final class InboxModel {
@@ -58,10 +59,29 @@ public final class InboxModel {
 
     /// Which conversations ``rows`` holds; ``InboxFilter/all`` at first.
     ///
-    /// It never shows a folder that isn't there: set to one, or showing one that's removed, it gives way to
-    /// ``InboxFilter/all``.
+    /// It never shows a folder that isn't there, or an app's filter that isn't among ``customFilters``: set to one, or
+    /// showing one that goes, it gives way to ``InboxFilter/all``.
     public var filter: InboxFilter = .all {
         didSet { filterChanged(from: oldValue) }
+    }
+
+    /// The app's own filters: on the filter bar after the kit's and before the person's folders; none by default.
+    ///
+    /// Only ``InboxFilter/custom(id:title:matches:)`` filters count, the first of each ID. Set them again when what
+    /// they match on changes: the rows are filtered again, and a filter shown that's gone gives way to
+    /// ``InboxFilter/all``.
+    ///
+    /// ```swift
+    /// inbox.customFilters = [
+    ///     .custom(id: "selling", title: Text("Selling"), matches: { $0.subject.map(listings.isMine) ?? false })
+    /// ]
+    /// ```
+    public var customFilters: [InboxFilter] {
+        get { appFilters }
+        set {
+            appFilters = Self.appFilters(in: newValue)
+            customFiltersChanged()
+        }
     }
 
     /// The person's folders, in the order they made them.
@@ -108,6 +128,8 @@ public final class InboxModel {
 
     /// Every row, whatever the filter, in order.
     var allRows: [InboxRow] = []
+    /// The app's own filters, as ``customFilters`` keeps them.
+    var appFilters: [InboxFilter] = []
 
     // MARK: Dependencies
 
@@ -261,21 +283,26 @@ public final class InboxModel {
     // MARK: Filters
 
     /// The filters a filter bar offers: the kit's, as the policy's ``InboxPolicy/standardFilters`` give them, then
-    /// the person's folders. The archive and the requests open from rows of their own, with ``rows(matching:)``.
+    /// the app's ``customFilters``, then the person's folders. The archive and the requests open from rows of their
+    /// own, with ``rows(matching:)``.
     public var filters: [InboxFilter] {
-        policy.standardFilters + folders.map { .folder($0.id) }
+        policy.standardFilters + appFilters + folders.map { .folder($0.id) }
     }
 
-    /// The name a filter bar shows for `filter`: the kit's word for a standard filter, and the person's own name for
-    /// a folder.
+    /// The name a filter bar shows for `filter`: the kit's word for a standard filter, the app's title for one of its
+    /// own, and the person's own name for a folder.
     public func title(for filter: InboxFilter) -> Text {
         if let title = Words.title(of: filter) {
             return title
         }
-        guard case .folder(let id) = filter, let folder = folders.first(where: { $0.id == id }) else {
+        switch filter {
+        case .custom(_, let title, _):
+            return title
+        case .folder(let id):
+            return folders.first { $0.id == id }.map { Text(verbatim: $0.name) } ?? Text(verbatim: "")
+        case .all, .unread, .groups, .contacts, .archived, .requests:
             return Text(verbatim: "")
         }
-        return Text(verbatim: folder.name)
     }
 
     /// The conversations `filter` shows, in the inbox's order, whatever ``filter`` is now: for the archive's row and
@@ -298,6 +325,12 @@ public final class InboxModel {
             showRows()
             return
         }
+        if case .custom = filter, !appFilters.contains(filter) {
+            log.notice("Asked to show a filter of the app's own that isn't set: showing all")
+            filter = .all
+            showRows()
+            return
+        }
         log.notice("Showing the \(public: filter.logName) filter")
         showRows()
     }
@@ -313,6 +346,33 @@ public final class InboxModel {
         log.debug("Took off the unread mark of \(redacted: selection), as it opened")
         changePreferences { $0.setUnreadMark(false, for: selection) }
         Task { await self.savePreferences() }
+    }
+
+    /// Filters the rows again by the app's new filters. The filter shown, if it's one of theirs, takes the new rule of
+    /// its ID, or gives way to all when it's gone.
+    private func customFiltersChanged() {
+        log.debug("The app set \(appFilters.count) filters of its own")
+        if case .custom = filter {
+            if let current = appFilters.first(where: { $0 == filter }) {
+                filter = current
+            } else {
+                log.notice("The filter shown, one of the app's own, is gone: showing all")
+                filter = .all
+            }
+        }
+        showRows()
+    }
+
+    /// The filters of `filters` an app may set as its own: each ``InboxFilter/custom(id:title:matches:)`` filter, the
+    /// first of each ID.
+    private static func appFilters(in filters: [InboxFilter]) -> [InboxFilter] {
+        var kept: [InboxFilter] = []
+        for filter in filters where !kept.contains(filter) {
+            if case .custom = filter {
+                kept.append(filter)
+            }
+        }
+        return kept
     }
 
     /// Names the rows again through the new directory. Someone blocked or unblocked changes what the main list shows,

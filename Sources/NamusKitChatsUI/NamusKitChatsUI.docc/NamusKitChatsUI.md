@@ -16,7 +16,8 @@ The kit has no views of its own. It makes the values NamusKitUI's inbox views sh
   contact, a block or a group changes.
 - ``InboxFilter`` picks what the list shows: the main list, its unread conversations, groups, contacts, one of the
   person's ``InboxFolder``s, the archive or the requests. Archived conversations and requests stay out of the main
-  list. Which of the kit's filters the bar offers is the app's choice, in ``InboxPolicy/standardFilters``.
+  list. Which of the kit's filters the bar offers is the app's choice, in ``InboxPolicy/standardFilters``, and so
+  are its own, in ``InboxModel/customFilters``, such as the conversations about things the person sells.
 - Pinning, muting, archiving, marking read or unread, removing, and folders are methods of the model. Muting,
   archiving, marking read and removing go through the service, where other screens and notifications see them. Pins,
   unread marks and folders are kept by the model in a file, which it never writes over until it could read it.

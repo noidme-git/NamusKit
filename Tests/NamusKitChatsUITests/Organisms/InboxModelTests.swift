@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitChatUI
 import NamusKitChatsUI
+import NamusKitCore
 import NamusKitUI
 import SwiftUI
 import Testing
@@ -278,6 +279,77 @@ extension InboxModelTests {
         try await inbox.removeFolder(folder.id)
         #expect(inbox.filter == .all)
         #expect(inbox.rows.map(\.id) == [ana.id])
+    }
+
+    // MARK: The app's own filters
+
+    /// A filter of the app's that shows the conversation with `person`.
+    func only(_ person: PersonID, id: String = "selling", title: String = "Selling") -> InboxFilter {
+        .custom(id: id, title: Text(verbatim: title), matches: { $0.person == person })
+    }
+
+    @Test func customFiltersSitBetweenKitFiltersAndFolders() async throws {
+        let ana = world.direct(with: Cast.ana)
+        let inbox = world.inbox()
+        await inbox.start()
+        #expect(inbox.customFilters.isEmpty)
+        let folder = try await inbox.createFolder(named: "Family", with: [ana.id])
+        let buying = only(Cast.ben, id: "buying", title: "Buying")
+        inbox.customFilters = [only(Cast.ana), .unread, only(Cast.ben, title: "Again"), buying]
+        #expect(inbox.customFilters == [only(Cast.ana), buying])
+        #expect(inbox.filters == [.all, .unread, .contacts, .groups, only(Cast.ana), buying, .folder(folder.id)])
+    }
+
+    @Test func customFilterNamesItself() async {
+        let inbox = world.inbox()
+        await inbox.start()
+        let selling = only(Cast.ana)
+        inbox.customFilters = [selling]
+        #expect(inbox.title(for: selling) == Text(verbatim: "Selling"))
+    }
+
+    @Test func aCustomFilterShowsTheMainListRowsItMatches() async {
+        let ana = world.direct(with: Cast.ana)
+        world.direct(with: Cast.ben)
+        world.direct(with: Cast.ana, about: Sample.subject("bike"), isArchived: true)
+        let inbox = world.inbox()
+        await inbox.start()
+        inbox.customFilters = [only(Cast.ana)]
+        inbox.filter = only(Cast.ana)
+        #expect(inbox.rows.map(\.id) == [ana.id])
+        #expect(inbox.rows(matching: only(Cast.ana)).map(\.id) == [ana.id])
+    }
+
+    @Test func removedSelectedCustomFilterFallsBackToAll() async {
+        world.direct(with: Cast.ana)
+        world.direct(with: Cast.ben)
+        let inbox = world.inbox()
+        await inbox.start()
+        inbox.customFilters = [only(Cast.ana)]
+        inbox.filter = only(Cast.ana)
+        #expect(inbox.rows.count == 1)
+
+        inbox.customFilters = []
+        #expect(inbox.filter == .all)
+        #expect(inbox.rows.count == 2)
+
+        inbox.filter = only(Cast.ana)
+        #expect(inbox.filter == .all, "A filter the app didn't set gives way to all at once")
+        #expect(inbox.rows.count == 2)
+    }
+
+    @Test func settingCustomFiltersAgainRefilters() async {
+        let ana = world.direct(with: Cast.ana)
+        let ben = world.direct(with: Cast.ben)
+        let inbox = world.inbox()
+        await inbox.start()
+        inbox.customFilters = [only(Cast.ana)]
+        inbox.filter = only(Cast.ana)
+        #expect(inbox.rows.map(\.id) == [ana.id])
+
+        inbox.customFilters = [only(Cast.ben)]
+        #expect(inbox.filter == only(Cast.ben))
+        #expect(inbox.rows.map(\.id) == [ben.id])
     }
 
     // MARK: Opening

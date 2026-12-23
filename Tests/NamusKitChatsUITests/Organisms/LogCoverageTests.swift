@@ -3,6 +3,7 @@ import NamusKitChatUI
 import NamusKitCore
 import NamusKitCoreTesting
 import NamusKitSearch
+import SwiftUI
 import Testing
 @testable import NamusKitChatsUI
 
@@ -239,6 +240,22 @@ extension LogCoverageTests {
         expectEntry(.debug, "chats-ui", "The presence shown for \(token(chat.id)) changed")
         expectEntry(.debug, "chats-ui", "Set the draft shown for \(token(chat.id))")
         expectEntry(.debug, "chats-ui", "Cleared the draft shown for \(token(chat.id))")
+        expectNothingPersonal()
+    }
+
+    @Test func customFilterLogsNoIDOrTitle() async throws {
+        let scene = try await started()
+        let inbox = scene.inbox
+        let zebras = InboxFilter.custom(id: "zebra-filter", title: Text(verbatim: "Zebras"), matches: { _ in true })
+        inbox.customFilters = [zebras]
+        inbox.filter = zebras
+        inbox.customFilters = []
+        inbox.filter = zebras
+
+        expectEntry(.debug, "chats-ui", "The app set 1 filters of its own")
+        expectEntry(.notice, "chats-ui", "Showing the custom filter")
+        expectEntry(.notice, "chats-ui", "The filter shown, one of the app's own, is gone: showing all")
+        expectEntry(.notice, "chats-ui", "Asked to show a filter of the app's own that isn't set: showing all")
         expectNothingPersonal()
     }
 

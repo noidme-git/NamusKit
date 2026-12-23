@@ -12,7 +12,7 @@ extension InboxFilter {
             return row.isArchived && !row.isRequest
         case .requests:
             return row.isRequest
-        case .all, .unread, .groups, .contacts, .folder:
+        case .all, .unread, .groups, .contacts, .folder, .custom:
             guard !row.isArchived, !row.isRequest else { return false }
         }
         switch self {
@@ -20,6 +20,7 @@ extension InboxFilter {
         case .groups: return row.isGroup
         case .contacts: return row.isContact
         case .folder: return folder.contains(row.id)
+        case .custom(_, _, let matches): return matches(row)
         case .all, .archived, .requests: return true
         }
     }
