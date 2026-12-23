@@ -109,7 +109,7 @@ if wipe.isPending {
 }
 ```
 
-When the person asks to erase everything, ``DataWipe/run()`` runs every step.
+When the person asks to erase everything, ``DataWipe/run(withdrawing:)`` runs every step.
 
 Share what the log kept, for example from a support screen:
 
