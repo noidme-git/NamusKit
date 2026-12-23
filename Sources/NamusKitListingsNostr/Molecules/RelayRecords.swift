@@ -5,7 +5,7 @@ import NamusKitNostr
 import NamusKitWire
 
 /// Where each of the person's listings went, by its address, kept in a file store so it outlasts a relaunch: the relays
-/// that took a version of it, so its deletion reaches each of them, even one the app has since dropped; once it's
+/// that may hold a version of it, so its deletion reaches each of them, even one the app has since dropped; once it's
 /// deleted or sold, its deletion and the version that deletion ends, until every relay has taken the deletion; and once
 /// it's deleted, its photos, until the photo host has deleted them.
 ///
@@ -15,7 +15,8 @@ import NamusKitWire
 struct RelayRecords {
     /// What's kept about one listing.
     struct Record: Codable, Hashable {
-        /// The relays that may have the listing: those that took a version of it and haven't taken its deletion.
+        /// The relays that may have the listing: those that may hold a version of it and aren't done with its
+        /// deletion.
         var relays: Set<URL> = []
         /// The listing's deletion, once its owner deleted it or sold it: the one event every relay is sent.
         var deletion: Event?

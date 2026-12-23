@@ -179,6 +179,18 @@ struct NostrListingServiceTests {
         #expect(await relays.sentEvents(to: FakeRelays.app).map(\.kind) == [30402, .deletion])
     }
 
+    @Test(arguments: [PublishOutcome.timedOut, .refused(RelayReason("duplicate: have it already"))])
+    func aMirrorThatMayHoldTheListingIsRecordedSoItGetsTheDeletionOnceTheAppDropsIt(
+        answer: PublishOutcome
+    ) async throws {
+        await relays.answer(FakeRelays.mirror, answer)
+        let id = try await service().create(in: Samples.bicycles, Samples.content(), key: Self.key).id
+
+        try await service(mirrors: []).delete(id, key: .sample("delete-1"))
+
+        #expect(await relays.sentEvents(to: FakeRelays.mirror).map(\.kind) == [30402, .deletion])
+    }
+
     @Test func aListingIsCopiedToTheMirrorsWhoseAnswerDoesntDecideIt() async throws {
         await relays.answer(FakeRelays.mirror, .refused(RelayReason("blocked: not here")))
 

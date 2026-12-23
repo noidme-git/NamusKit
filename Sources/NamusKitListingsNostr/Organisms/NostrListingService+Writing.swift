@@ -238,8 +238,8 @@ extension NostrListingService {
         return listing
     }
 
-    /// Publishes a listing's event to the app's relay, and the others as `mirroring` says, records the relays that
-    /// took it, and gives the app's relay's answer. A refusal that won't pass when sent again forgets the change's
+    /// Publishes a listing's event to the app's relay, and the others as `mirroring` says, records the relays that may
+    /// hold it, and gives the app's relay's answer. A refusal that won't pass when sent again forgets the change's
     /// event, so it's signed afresh.
     func publish(
         _ event: Event,
@@ -265,11 +265,12 @@ extension NostrListingService {
         }
         let held = answer == .held ? ", held for review" : ""
         log.info("The relay took the change \(redacted: key.rawValue)\(public: held)")
-        var took = Set(outcomes.filter { $0.key != relay && $0.value.isAccepted }.keys).union([relay])
+        var took = Set(outcomes.filter { $0.key != relay && $0.value.mayHoldEvent }.keys).union([relay])
         if mirroring == .onceShown, answer == .done, !mirrors.isEmpty {
-            let copies = await relays.publish(event, to: mirrors).filter(\.value.isAccepted).keys
-            took.formUnion(copies)
-            log.info("\(copies.count) of \(mirrors.count) mirror(s) took the change \(redacted: key.rawValue)")
+            let copies = await relays.publish(event, to: mirrors)
+            took.formUnion(copies.filter(\.value.mayHoldEvent).keys)
+            let accepted = copies.values.filter(\.isAccepted).count
+            log.info("\(accepted) of \(mirrors.count) mirror(s) took the change \(redacted: key.rawValue)")
         }
         if event.kind == codec.format.kind, let address = event.address {
             record(took, for: address)

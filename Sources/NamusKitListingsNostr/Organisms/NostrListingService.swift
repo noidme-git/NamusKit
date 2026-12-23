@@ -29,9 +29,9 @@ import NamusKitNostr
 /// | the connection failed | ``ListingsError/networkUnavailable`` |
 /// | `restricted:`, `blocked:`, `invalid:`, `pow:` or any other refusal | ``ListingsError/notAllowed`` |
 ///
-/// **Where each listing went.** The relays that took a version of each of the person's listings are recorded by its
-/// address in the service's file store, so its deletion reaches each of them, even a mirror the app has since dropped,
-/// and goes on after a relaunch.
+/// **Where each listing went.** The relays that may hold a version of each of the person's listings, those that took
+/// it, said they had it already or didn't answer in time, are recorded by its address in the service's file store, so
+/// its deletion reaches each of them, even a mirror the app has since dropped, and goes on after a relaunch.
 ///
 /// **Endings.** A deleted listing goes with a NIP-09 deletion of its address and its latest version, with its kind,
 /// sent to every relay recorded for it and every relay listed now. A sold listing first goes to all of them as sold,

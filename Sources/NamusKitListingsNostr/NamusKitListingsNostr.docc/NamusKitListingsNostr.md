@@ -55,7 +55,8 @@ The app's relay's answer decides each change; the mirrors' never do:
 | `restricted:`, `blocked:`, `invalid:`, `pow:` or any other refusal | `ListingsError.notAllowed` |
 
 A listing goes to the mirrors once the app's relay shows it, never while it's held, and a mirror's refusal never fails
-the change. The relays that took each listing are recorded by its address in the service's file store.
+the change. The relays that may hold each listing, those that took it, said they had it already or didn't answer in
+time, are recorded by its address in the service's file store.
 
 ### Endings
 
