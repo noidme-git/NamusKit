@@ -95,7 +95,7 @@ public final class ListingDraftModel {
     ///     asked.
     ///   - currencyCode: The currency prices and amounts are written in, an ISO 4217 code, such as
     ///     `Listing.Pricing.defaultCurrencyCode(for:)` gives.
-    ///   - words: What the fields are called and what each problem says.
+    ///   - words: What the fields are called and what each problem says; the kit's own by default.
     ///   - autosaveDelay: How long after the person's last change the draft is kept; a second by default.
     ///   - timeZone: The person's time zone, which decides the day a date field's date is; the device's by default.
     ///   - clock: The clock the autosave waits on.
@@ -105,7 +105,7 @@ public final class ListingDraftModel {
         draft: ListingDraft,
         categories: CategoryTree,
         currencyCode: String,
-        words: ListingWords,
+        words: ListingWords = .standard,
         autosaveDelay: Duration = .seconds(1),
         timeZone: TimeZone = .current,
         clock: some Clock<Duration> = ContinuousClock(),
@@ -193,13 +193,13 @@ public final class ListingDraftModel {
     public func error(for field: ListingField) -> ValidationMessage? {
         guard hasTriedSubmitting || leftFields.contains(field),
               let problem = checked.first(where: { $0.field == field }) else { return nil }
-        return words.problem(problem)
+        return ValidationMessage(problem, words: words)
     }
 
     /// Every problem the centre found in the draft, in its order, each named as its field is labelled: an attribute by
-    /// its title, the rest by the app's words.
+    /// its title, the rest by the model's words.
     public var problems: [FormProblem<ListingField>] {
-        checked.map { FormProblem($0.field, name: name(of: $0.field), words.problem($0)) }
+        checked.map { FormProblem($0.field, name: name(of: $0.field), ValidationMessage($0, words: words)) }
     }
 
     /// The problems in `fields` only, such as one step's of a `StepFlowTemplate`, in the centre's order.
@@ -369,12 +369,12 @@ public final class ListingDraftModel {
         log.warning("Couldn't load an attribute's options: \(error)")
     }
 
-    /// What `field` is called: an attribute by its title, the rest by the app's words.
+    /// What `field` is called: an attribute by its title, the rest by the model's words.
     private func name(of field: ListingField) -> Text {
         if case .attribute(let key) = field, let attribute = attribute(key) {
             return Text(verbatim: attribute.title)
         }
-        return words.fieldName(field)
+        return Text(words.fieldName(field))
     }
 }
 

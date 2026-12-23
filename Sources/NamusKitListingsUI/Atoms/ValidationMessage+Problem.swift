@@ -25,3 +25,20 @@ extension ValidationMessage.Reason {
         }
     }
 }
+
+extension ValidationMessage {
+    /// What a field shows for a listing's problem: the backend's own message for a change it refused with one, as it
+    /// gave it, and otherwise the problem's words, marked with the problem's reason.
+    ///
+    /// - Parameters:
+    ///   - problem: What's wrong, and where.
+    ///   - words: What each problem says.
+    init(_ problem: ListingProblem, words: ListingWords) {
+        let reason = Reason(problem.kind)
+        if case .rejected(_, let message?) = problem.kind, !message.isEmpty {
+            self.init(message, reason: reason)
+        } else {
+            self.init(words.problem(problem), reason: reason)
+        }
+    }
+}

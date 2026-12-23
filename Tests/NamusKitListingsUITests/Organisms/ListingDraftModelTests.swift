@@ -153,7 +153,7 @@ struct ListingDraftModelTests {
         let model = try await DraftFixture.make().model
         await model.flush()
         let names = Dictionary(uniqueKeysWithValues: model.problems.map { ($0.field, $0.name) })
-        #expect(names[.title] == Text(verbatim: "title"))
+        #expect(names[.title] == Text(DraftFixture.words.fieldName(.title)))
         #expect(names[.attribute(Samples.kind)] == Text(verbatim: "Kind"))
         #expect(model.problems(in: [.price, .photos]).map(\.field) == [.price, .photos])
     }

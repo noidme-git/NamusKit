@@ -16,13 +16,8 @@ struct DraftFixture {
         ListingAttribute.Option(id: "climber", title: "Climber", condition: .chosen(Samples.kind, anyOf: ["mountain"]))
     ]
 
-    /// The words the tests give: each field called by its case, and each problem saying its kind.
-    static let words = ListingWords(
-        fieldName: { field in Text(verbatim: "\(field)") },
-        problem: { problem in
-            ValidationMessage(Text(verbatim: "\(problem.kind)"), reason: ValidationMessage.Reason(problem.kind))
-        }
-    )
+    /// The words the tests give for the fields a listing always has, the standard ones for the rest.
+    static let words = ListingWords(fieldName: { field in field == .title ? "The title" : "Another field" })
 
     let service: InMemoryListingService
     let center: ListingCenter
