@@ -23,28 +23,36 @@ struct ActionBarTests {
         ])
     }
 
-    @Test("Loading starting is announced as In progress and written; loading ending is written, not announced")
+    @Test("Loading is written as it starts and ends, and VoiceOver hears In progress once, as it starts")
     func loadingAnnounced() {
         let log = ComponentLog()
         let heard = HeardAnnouncements()
-        let events = ActionBarEvents(log: log.log)
-        ActionBarLook.loadingChanged(
-            true,
-            events: events,
-            locale: Self.english,
-            announcer: Announcer { heard.announce($0) }
-        )
-        ActionBarLook.loadingChanged(
-            false,
-            events: events,
-            locale: Self.english,
-            announcer: Announcer { heard.announce($0) }
-        )
+        func bar(isLoading: Bool) -> some View {
+            ActionBar(isLoading: isLoading, primary: BarAction(String("Send request")) {})
+                .frame(width: 360)
+                .environment(\.announcer, Announcer { heard.announce($0) })
+                .environment(\.locale, Self.english)
+                .log(log.log)
+        }
+        let stage = Stage(bar(isLoading: false))
+        stage.show(bar(isLoading: true))
+        stage.show(bar(isLoading: false))
         #expect(heard.words == ["In progress"])
-        #expect(log.written == [
+        #expect(log.written.filter { $0.message.hasPrefix("loading") } == [
             LogCoverageTests.Written(.debug, "loading isOn=true"),
             LogCoverageTests.Written(.debug, "loading isOn=false")
         ])
+    }
+
+    /// The bar drew a spinner of its own over its button's hidden title, with its own "In progress", where every other
+    /// busy button in the kit keeps its title beside a spinner in its symbol's place (owner, decision 10).
+    @Test("While it loads, the primary is the kit's busy button, which alone says In progress")
+    func busyButton() {
+        let sending = ActionBar(isLoading: true, primary: BarAction(String("Send"), systemImage: "paperplane") {})
+        let applied = AppliedAccessibilityReading.values(in: sending.frame(width: 360))
+        #expect(applied.contains(ButtonLoadingLook.accessibility(isLoading: true)))
+        #expect(applied.count { AccessibilityWords($0).value == "In progress" } == 1)
+        #expect(ActionBarLook.buttonAccessibility(isLoading: true).value == nil, "buttonLoading's to say")
     }
 
     @Test("VoiceOver reads the summary first, as one element, then the buttons, the primary In progress while loading")
@@ -52,8 +60,8 @@ struct ActionBarTests {
         #expect(ActionBarLook.summaryAccessibility.element == .combined)
         #expect(ActionBarLook.summaryAccessibility.sortPriority > 0)
         #expect(ActionBarLook.accessibility.element == .container)
-        #expect(AccessibilityWords(ActionBarLook.buttonAccessibility(isLoading: true)).value == "In progress")
-        #expect(ActionBarLook.buttonAccessibility(isLoading: false).value == nil)
+        #expect(ActionBarLook.buttonAccessibility(isLoading: true).activation == nil, "no taps while it loads")
+        #expect(ActionBarLook.buttonAccessibility(isLoading: false).activation != nil)
         #expect(
             ActionBarLook.buttonAccessibility(isLoading: false).label == .own,
             "Voice Control names it by its title"
@@ -75,7 +83,7 @@ struct ActionBarTests {
         #expect(applied.filter { $0 == ButtonChromeLook.labelAccessibility }.count >= 2)
         let sending = ActionBar(isLoading: true, primary: BarAction(String("Send")) {})
         let loading = AppliedAccessibilityReading.values(in: sending)
-        #expect(loading.contains(ActionBarLook.buttonAccessibility(isLoading: true)))
+        #expect(loading.contains(ButtonLoadingLook.accessibility(isLoading: true)))
     }
 
     @Test(
@@ -109,6 +117,32 @@ struct ActionBarTests {
             textSize: textSize,
             width: ComponentScripts.narrowWidth
         )
+    }
+
+    /// The bar told its summary by its type: one filled with an `if` that's false still counted, so its buttons kept
+    /// their own widths beside an empty summary rather than sharing the bar's.
+    @Test("A summary the app fills with nothing, as an `if` that's false, leaves the buttons the bar's width")
+    func unfilledSummary() throws {
+        let showsTotal = false
+        let primary = BarAction(String("Buy now")) {}
+        let secondary = BarAction(String("Add to cart")) {}
+        let unfilled = ActionBar(primary: primary, secondary: secondary) {
+            if showsTotal {
+                Text(verbatim: "₹499")
+            }
+        }
+        let none = ActionBar(primary: primary, secondary: secondary)
+        let filled = ActionBar(primary: primary, secondary: secondary) {
+            Text(verbatim: "₹499")
+        }
+        let unsummarised = try Self.drawn(none)
+        #expect(!unsummarised.matches(try Self.drawn(filled)), "a summary of the app's takes the buttons' room")
+        #expect(try Self.drawn(unfilled).matches(unsummarised))
+    }
+
+    /// `bar` drawn as wide as a phone, in the solid family.
+    private static func drawn(_ bar: some View) throws -> Pixels {
+        try ComponentDirection.draw(bar.frame(width: 390), in: .solid, direction: .leftToRight)
     }
 
     @Test("An action that can't be taken yet is disabled on its own, while the other stays live")
