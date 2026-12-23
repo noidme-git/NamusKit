@@ -5,7 +5,10 @@ python3 -I -B -m unittest discover -s Tools/ci -p 'test_*.py'."""
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -84,6 +87,23 @@ def script(step: dict[str, list[str]]) -> list[str]:
             commands.append(continued + line)
             continued = ""
     return commands
+
+
+def run_step(step: dict[str, list[str]], fakes: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    """Runs `step`'s commands as GitHub runs a step whose shell is bash, in an empty folder, with only each of `fakes`
+    (a command's name and its sh script) and the system's own commands on the PATH."""
+    with tempfile.TemporaryDirectory() as folder:
+        commands = Path(folder, "bin")
+        commands.mkdir()
+        for name, body in fakes.items():
+            fake = commands / name
+            fake.write_text(f"#!/bin/sh\n{body}", encoding="utf-8")
+            fake.chmod(0o755)
+        return subprocess.run(
+            ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", "\n".join(script(step))],
+            cwd=folder, env={"PATH": os.pathsep.join([str(commands), "/usr/bin", "/bin"])},
+            capture_output=True, text=True, timeout=60, check=False,
+        )
 
 
 class Workflow:
@@ -312,6 +332,36 @@ class RelayJobTests(WorkflowTestCase):
             if value(step.get("uses")).startswith("actions/setup-go@")
         ]
         self.assertEqual(setting_up_go, ["relay"])
+
+    def test_it_reads_go_mod_and_go_sum_and_never_changes_them(self):
+        # With -mod=readonly, a command that would need go.mod or go.sum changed fails instead of changing them.
+        job = self.relay()
+        self.assertEqual({key: value(entry) for key, entry in beneath(job["env"]).items()},
+                         {"GOFLAGS": "-mod=readonly"})
+        setting = [line.strip() for line in self.workflow.lines("relay") if "GOFLAGS" in line or "-mod=" in line]
+        self.assertEqual(setting, ["GOFLAGS: -mod=readonly"])
+
+    def test_it_downloads_the_modules_dependencies_and_verifies_them_against_go_sum_before_it_vets(self):
+        # go mod verify checks only the modules in the module cache, and the runner's starts empty.
+        self.relay()
+        expected = ["go mod download", "go mod verify", "go vet ./relay/..."]
+        self.assertEqual([command for command in self.workflow.commands("relay") if command in expected], expected)
+        for step in self.workflow.steps("relay"):
+            self.assertNotIn("continue-on-error", step)
+
+    def test_a_go_file_gofmt_would_change_or_cant_read_fails_it_and_a_changed_one_is_named(self):
+        self.relay()
+        steps = [step for step in self.workflow.steps("relay") if any("gofmt" in line for line in script(step))]
+        self.assertEqual(len(steps), 1)
+        # gofmt -l exits 0 when it lists a file, so the step has to fail on what it prints. The fake refuses any
+        # arguments but the job's, then prints and exits as gofmt does for a relay/ whose files are all formatted,
+        # one with a file it would change, and one with a file it can't read.
+        for printed, status, passes in [("", 0, True), ("relay/strict/strict.go", 0, False), ("", 2, False)]:
+            with self.subTest(printed=printed, status=status):
+                fake = f'[ "$*" = "-l relay" ] || exit 64\n[ -z "{printed}" ] || echo "{printed}"\nexit {status}\n'
+                ran = run_step(steps[0], {"gofmt": fake})
+                self.assertEqual(ran.returncode == 0, passes, ran.stdout + ran.stderr)
+                self.assertIn(printed, ran.stdout + ran.stderr)
 
 
 class RelayJobCopyTests(unittest.TestCase):

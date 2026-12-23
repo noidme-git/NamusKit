@@ -47,9 +47,12 @@ jobs:
   relay:
     name: Relay
     # The relay module, the Go code in relay/, with the Go its go.mod names. Its commands run from the repository's
-    # root, where go.work uses the module, so ./relay/... names every package in it.
+    # root, where go.work uses the module, so ./relay/... names every package in it. They read go.mod and go.sum and
+    # never change them.
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      GOFLAGS: -mod=readonly
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,6 +61,16 @@ jobs:
         with:
           go-version-file: relay/go.mod
           cache: false
+      # gofmt -l exits 0 when it lists a file, so the step fails on what it prints.
+      - name: Every Go file is as gofmt writes it
+        run: |
+          unformatted=$(gofmt -l relay)
+          if [ -n "$unformatted" ]; then printf 'gofmt would change:\n%s\n' "$unformatted"; exit 1; fi
+      # go mod verify checks only the modules in the module cache, and the runner's starts empty.
+      - name: The module's dependencies are as go.sum records them
+        run: |
+          go mod download
+          go mod verify
       - name: Vet
         run: go vet ./relay/...
       - name: Test, with the race detector
