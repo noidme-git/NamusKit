@@ -8,14 +8,21 @@ import Synchronization
 ///
 /// Access groups work as `SecItem.h` describes: an add that names no group puts the item in the app's default group,
 /// and a read, update or delete that names none reaches the matching items in every group. So does syncing: an item
-/// that syncs and one that doesn't are two items, even under one account, and a call that doesn't say which it means
-/// reaches only the one that doesn't sync.
+/// that syncs and one that doesn't are two items, even under one account. A call that doesn't say which it means
+/// reaches only the one that doesn't sync, and one that asks with `kSecAttrSynchronizableAny` reaches both. That value
+/// only searches: an add, or an update's new attributes, that holds it is refused with `errSecParam`.
 final class FakeKeychain: KeychainCalls {
     /// The group an add that names none puts its item in, as the app's default access group.
     static let defaultAccessGroup = "TEAMID.com.example.app"
 
     enum Call: Sendable, Equatable {
         case copyMatching, add, update, delete
+    }
+
+    /// What a call's `kSecAttrSynchronizable` says: that the item syncs, that it doesn't, or, in a search,
+    /// `kSecAttrSynchronizableAny`, either.
+    enum Syncing: Sendable, Equatable {
+        case synced, notSynced, either
     }
 
     /// What a call asked for, read from the query and attributes it passed.
@@ -29,7 +36,7 @@ final class FakeKeychain: KeychainCalls {
         var returnsData: Bool?
         var matchLimit: String?
         var accessible: String?
-        var synchronizable: Bool?
+        var synchronizable: Syncing?
         var value: Data?
     }
 
@@ -149,7 +156,8 @@ final class FakeKeychain: KeychainCalls {
         return state.withLock { state in
             state.requests.append(request)
             if let status = state.takeFailure(for: .add) { return status }
-            guard let service = request.service, let account = request.account, let data = request.value else {
+            guard let service = request.service, let account = request.account, let data = request.value,
+                  request.synchronizable != .either else {
                 return errSecParam
             }
             let group = request.accessGroup ?? Self.defaultAccessGroup
@@ -157,7 +165,7 @@ final class FakeKeychain: KeychainCalls {
                 service: service,
                 accessGroup: group,
                 account: account,
-                synchronizable: request.synchronizable ?? false
+                synchronizable: request.synchronizable == .synced
             )
             if let racingItem = state.racingWriterItem {
                 state.racingWriterItem = nil
@@ -176,6 +184,7 @@ final class FakeKeychain: KeychainCalls {
         // The query picks the items; the attributes change them.
         let search = Self.request(.update, query)
         let change = Self.request(.update, attributes)
+        guard change.synchronizable != .either else { return errSecParam }
         return state.withLock { state in
             state.requests.append(request)
             if let status = state.takeFailure(for: .update) { return status }
@@ -188,7 +197,7 @@ final class FakeKeychain: KeychainCalls {
                 item.data = change.value ?? item.data
                 item.accessible = change.accessible ?? item.accessible
                 var changedKey = key
-                changedKey.synchronizable = change.synchronizable ?? key.synchronizable
+                changedKey.synchronizable = change.synchronizable.map { $0 == .synced } ?? key.synchronizable
                 // An item made to sync, or to stop syncing, can't take the place of its twin.
                 if changedKey != key, state.items[changedKey] != nil { return errSecDuplicateItem }
                 changed[changedKey] = item
@@ -228,17 +237,30 @@ final class FakeKeychain: KeychainCalls {
             returnsData: dictionary[kSecReturnData as String] as? Bool,
             matchLimit: dictionary[kSecMatchLimit as String] as? String,
             accessible: dictionary[kSecAttrAccessible as String] as? String,
-            synchronizable: dictionary[kSecAttrSynchronizable as String] as? Bool,
+            synchronizable: syncing(dictionary[kSecAttrSynchronizable as String]),
             value: dictionary[kSecValueData as String] as? Data
         )
     }
 
+    /// What a call's `kSecAttrSynchronizable` value says, or nil when it has none, or one the keychain doesn't take.
+    private static func syncing(_ value: Any?) -> Syncing? {
+        if let synced = value as? Bool { return synced ? .synced : .notSynced }
+        if let value = value as? String, value == kSecAttrSynchronizableAny as String { return .either }
+        return nil
+    }
+
     /// Whether a query reaches an item: the same service, the query's group or any group when it names none, the
-    /// query's account or any account when it names none, and an item that syncs only when the query asks for one.
+    /// query's account or any account when it names none, and an item that syncs only when the query asks for one or
+    /// for either kind.
     private static func matches(_ key: ItemKey, _ request: Request) -> Bool {
-        key.service == request.service
+        let syncing = switch request.synchronizable {
+        case .either: true
+        case .synced: key.synchronizable
+        case .notSynced, nil: !key.synchronizable
+        }
+        return key.service == request.service
             && (request.accessGroup == nil || key.accessGroup == request.accessGroup)
             && (request.account == nil || key.account == request.account)
-            && key.synchronizable == (request.synchronizable ?? false)
+            && syncing
     }
 }
