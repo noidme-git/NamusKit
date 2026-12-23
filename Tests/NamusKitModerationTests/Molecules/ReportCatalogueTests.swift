@@ -43,11 +43,15 @@ struct ReportCatalogueTests {
         #expect(try catalogue.validated() == catalogue)
     }
 
-    @Test("Limits the app sets are the ones checked")
+    @Test("Limits the app sets are the ones checked, tighter or looser than the kit's")
     func appLimits() throws {
-        let catalogue = try Self.catalogue()
-        let limits = ReportCatalogue.Limits(maximumReasons: 2)
-        #expect(throws: ModerationError.invalidCatalogue) { try catalogue.validated(limits: limits) }
+        let two = try Self.catalogue()
+        #expect(throws: ModerationError.invalidCatalogue) {
+            try two.validated(limits: ReportCatalogue.Limits(maximumReasons: 1))
+        }
+        let many = try Self.catalogue(reasons: (1...65).map { try Self.reason("reason-\($0)") }, clocks: [])
+        #expect(throws: ModerationError.invalidCatalogue) { try many.validated() }
+        #expect(try many.validated(limits: ReportCatalogue.Limits(maximumReasons: 65)) == many)
     }
 
     @Test("A catalogue lacking a reason the app requires is refused, and one holding it passes")
