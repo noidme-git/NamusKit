@@ -2,8 +2,9 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// The held view and the item in it: a message's bubble with its reactions, in a row as wide as the conversation, is
-/// what the menu places, lines up with and lifts, and the rest of the row moves with it.
+/// The held view and the item in it: a message, its bubble, Try Again where sending failed and its reactions, in a
+/// row as wide as the conversation, is what the menu places, lines up with and lifts, and the rest of the row moves
+/// with it.
 extension PreviewMenuTests {
     /// A row of a conversation, 400 wide, and a bubble in its right half.
     static let row = PreviewMenuLook.Held(
@@ -64,7 +65,7 @@ extension PreviewMenuTests {
     /// message, on the right, had its reactions and actions lined up with the screen's left edge. Then the item was the
     /// bubble alone, so the actions, placed under it, covered the reactions under the bubble in the lifted copy.
     @Test(
-        "A bubble's menu is placed by the bubble with its reactions, not its row, and lines up with the bubble's edge",
+        "A bubble's menu is placed by its message, not its row, and lines up with the message's edge",
         arguments: [HorizontalEdge.leading, .trailing], [false, true]
     )
     func heldBubble(side: HorizontalEdge, hasReactions: Bool) throws {
