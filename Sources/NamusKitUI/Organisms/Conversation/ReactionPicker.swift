@@ -66,14 +66,16 @@ public struct ReactionPicker: View {
         HStack(spacing: tokens.spacing(in: theme)) {
             ForEach(Array(choices.enumerated()), id: \.element.id) { index, choice in
                 let isChosen = selection.wrappedValue == choice
+                let reading = ReactionPickerLook.accessibility(of: choice, isChosen: isChosen)
                 Button {
-                    choicesMade += 1
-                    Self.choose(choice, at: index, in: selection, events: ReactionPickerEvents(log: log))
+                    personChose(choice, at: index)
                 } label: {
                     ReactionChoice(content: choice, textStyle: tokens.resolvedEmojiTextStyle, isChosen: isChosen)
                 }
                 .buttonStyle(MarkButtonStyle(focusShape: theme.corners.squareControl))
-                .viewAccessibility(ReactionPickerLook.accessibility(of: choice, isChosen: isChosen))
+                .viewAccessibility(reading) { (_: ReactionPickerLook.Action) in
+                    personChose(choice, at: index)
+                }
             }
             IconButton(title: Text(ReactionPickerLook.more), systemImage: "plus", style: .borderless, role: nil) {
                 ReactionPickerEvents(log: log).moreTapped()
@@ -85,6 +87,13 @@ public struct ReactionPicker: View {
         .haptic(.selection, trigger: choicesMade)
         .motionTransition(.opacity.combined(with: .scale(0.9, anchor: .bottom)))
         .viewAccessibility(ReactionPickerLook.accessibility)
+    }
+
+    /// What a person's choice of `choice`, at `index`, does, by a tap or activated: marks it with the haptic, then
+    /// chooses it.
+    private func personChose(_ choice: ReactionSummary.Content, at index: Int) {
+        choicesMade += 1
+        Self.choose(choice, at: index, in: selection, events: ReactionPickerEvents(log: log))
     }
 
     /// What a tap on `choice` does: sets `selection` to it, or to nil when it's already chosen, and writes which.
@@ -144,11 +153,18 @@ private struct ReactionChosenSurface: ViewModifier {
 
 /// What VoiceOver hears of a reaction picker: pure value code, which writes nothing to the log.
 enum ReactionPickerLook {
+    /// What activating a choice asks of the picker.
+    enum Action: Hashable, Sendable {
+        /// Choose it, as a tap does.
+        case choose
+    }
+
     /// A group whose choices and "+" keep their own buttons.
     static let accessibility = ViewAccessibility(element: .container)
 
-    /// What VoiceOver hears of a choice: "React with 👍", or with a symbol's words, as a button; selected while it's
-    /// the person's reaction. Voice Control answers to the same words, and to the emoji or the symbol's words alone.
+    /// What VoiceOver hears of a choice: "React with 👍", or with a symbol's words, as a button, whose activation
+    /// chooses it as a tap does; selected while it's the person's reaction. Voice Control answers to the same words,
+    /// and to the emoji or the symbol's words alone.
     static func accessibility(of choice: ReactionSummary.Content, isChosen: Bool) -> ViewAccessibility {
         let name: Text = switch choice {
         case .emoji(let emoji): Text(verbatim: emoji)
@@ -159,6 +175,7 @@ enum ReactionPickerLook {
             element: .ignoringParts,
             label: .words(label),
             traits: isChosen ? .isSelected : [],
+            activation: ViewAccessibility.ActionValue(Action.choose),
             inputLabels: [label, .given(name)]
         )
     }
