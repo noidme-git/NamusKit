@@ -12,7 +12,9 @@ import SwiftUI
 /// digits it was written with: `Decimal(19.99)` is 19.98999999999999488, and shows as $19.99. A range shows its two
 /// ends, lowest first, with the dash a range takes between them, and a period follows the amount or the range.
 /// VoiceOver reads the currency's full name, such as "499 Indian rupees", and a range and a period in the kit's words,
-/// such as "From 500 Indian rupees to 800 Indian rupees a month". The view only draws, and writes nothing to the log.
+/// such as "From 500 Indian rupees to 800 Indian rupees a month". Where the app animates a change of the amount, its
+/// digits roll to the next, up or down as it moves; they change in place where motion is reduced. The view only draws,
+/// and writes nothing to the log.
 ///
 /// ```swift
 /// PriceText(product.price)
@@ -151,6 +153,7 @@ public struct PriceText: View {
         } else {
             PriceFormat.pricingText(pricing)
                 .monospacedDigit()
+                .motionNumberChange(PriceFormat.rollingValue(of: pricing))
                 .textLook(TextLook(emphasis.role, coloring: amountTone.map { .tone($0) }))
                 .viewAccessibility(PriceFormat.pricingAccessibility(pricing))
         }
@@ -164,6 +167,12 @@ enum PriceFormat {
     /// one that came through a `Double` shows as it was written.
     static func shownAmount(of price: Price) -> Decimal {
         Price.settled(price.amount)
+    }
+
+    /// The amount `pricing`'s digits roll by as it changes to the next, up or down as it moves: the amount shown, or
+    /// the lowest end of a range, as its amount moves.
+    static func rollingValue(of pricing: Pricing) -> Double {
+        NSDecimalNumber(decimal: shownAmount(of: pricing.price)).doubleValue
     }
 
     /// The style the shown amount is written in: the currency's symbol, grouped as the locale groups numbers, with the

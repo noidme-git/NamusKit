@@ -558,6 +558,8 @@ it's made of and what uses it.
 ### Organisms: forms, features and held-back content
 
 - ``FormField``
+- ``LabelledInput``
+- ``LabelledInput/Naming``
 - ``CheckedField``
 - ``FeatureRow``
 - ``PermissionPrompt``

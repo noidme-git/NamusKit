@@ -109,7 +109,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     case copyableText
     /// ``AddressCard``: chosen, and asked to edit or delete.
     case addressCard
-    /// ``CouponField``: Apply and Remove tapped, a check starting, a code applied or refused, a check that threw.
+    /// ``CouponField``: Remove tapped, and a code applied or refused; its field writes the checks.
     case couponField
     /// ``NumberPad``: how many digits are entered, a delete, the biometrics key, the code completed or refused.
     case numberPad

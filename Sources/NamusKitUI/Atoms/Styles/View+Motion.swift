@@ -18,6 +18,7 @@ extension View {
     ///
     /// - Made of: the theme's animation for the motion, reduced when motion is reduced.
     /// - Used by: ``CallControls``, ``MediaGrid``, ``MediaViewer``, ``ParticipantGrid``, ``RatingPicker``,
+    ///   ``BidPanel``'s highest bid as it changes,
     ///   ``SearchField``'s prompts as they take turns,
     ///   ``TabStrip``'s line as it slides to the chosen tab,
     ///   ``RailSplit``'s chips, as a tab strip's,
