@@ -8,6 +8,8 @@
 //   - A Hasher is a writer that hashes what it passes on, so the server hashes an upload while writing it to a
 //     temporary file. Claims are what the request says the hash is, in its auth event's x tags and its X-SHA-256
 //     header, and the Digest must match them.
+//   - Namespaces are one server for several apps: the request's host picks a namespace, with its own profile, its
+//     own store root and, in its profile, its own quotas.
 //
 // Every refusal is a Reason: a stable id, which a client maps to its own words, and the server's words for the
 // X-Reason header (BUD-06). Neither repeats anything from the blob or the request.

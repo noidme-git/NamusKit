@@ -30,6 +30,8 @@ const (
 	AuthMismatch Reason = "blob.hash.auth"
 	// HeaderMismatch is an upload whose X-SHA-256 header names another blob, or isn't a digest.
 	HeaderMismatch Reason = "blob.hash.header"
+	// UnknownHost is a request to a host no namespace answers on.
+	UnknownHost Reason = "blob.host"
 )
 
 // Words are the server's words for the reason, in English, for the X-Reason header.
@@ -55,6 +57,8 @@ func (r Reason) Words() string {
 		return "the authorization is for another blob"
 	case HeaderMismatch:
 		return "X-SHA-256 names another blob"
+	case UnknownHost:
+		return "this server keeps no blobs for this host"
 	}
 	return "the blob is refused"
 }
