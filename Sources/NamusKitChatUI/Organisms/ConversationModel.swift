@@ -21,10 +21,11 @@ import Observation
 ///   person has seen.
 /// - **Typing.** ``updateComposing(_:by:)`` takes what the app's transport hears, and each person shows in
 ///   ``composingAuthors`` until they stop, send a message, or go quiet for the composing timeout.
-/// - **Offers.** ``makeOffer(amount:currencyCode:subject:expirationDate:)`` and ``respond(to:with:amount:)`` send the
-///   steps of an offer, each with its sentence as its words, in the person's locale, as its turn and the app's offer
-///   policy allow. Each make and counter shows as an ``MessageItem/offer`` card, from ``OfferProgress``, and an open
-///   offer lapses on the injected clock while it shows.
+/// - **Offers.** ``makeOffer(amount:currencyCode:subject:expirationDate:)`` and
+///   ``respond(to:with:amount:expirationDate:)`` send the steps of an offer, each with its sentence as its words, in
+///   the person's locale, as its turn and the app's offer policy allow, one answer at a time, and hand back the
+///   failure they leave. Each make and counter shows as an ``MessageItem/offer`` card, from ``OfferProgress``, and an
+///   open offer lapses on the injected clock while it shows.
 ///
 /// What the screen shows comes from the service's stream of changes, never from what an action returns, so it always
 /// matches the store, whichever device or transport made a change. An action that fails, or that the policy no longer
@@ -152,6 +153,9 @@ public final class ConversationModel {
     @ObservationIgnored var nextReadTarget: MessageRecord.Key?
     /// Where the offers among the messages shown stood when the timeline was last laid out.
     @ObservationIgnored var offerProgress = OfferProgress([], at: .distantPast)
+    /// The offers the person just answered, by identifier, until their answer shows or fails: answered no more
+    /// meanwhile, so a second tap sends no second step.
+    @ObservationIgnored var offerAnswersInFlight: [MessageRecord.Offer.ID: OfferAnswerInFlight] = [:]
     /// Counts starts and stops, so work begun before the latest one drops its result.
     @ObservationIgnored var session = 0
 
@@ -297,8 +301,9 @@ public final class ConversationModel {
     }
 
     /// Ends the model's work and forgets what it showed, as it closes or its conversation goes: its tasks, the
-    /// conversation, the messages and their quotes, the unread line, paging, quote lookups and read marks under way,
-    /// and who was composing. The draft and the composer's mode stay; work begun before drops its result.
+    /// conversation, the messages and their quotes, the unread line, paging, quote lookups, read marks and offer
+    /// answers under way, and who was composing. The draft and the composer's mode stay; work begun before drops its
+    /// result.
     func forgetShownConversation() {
         session += 1
         tasks.cancelAll()
@@ -315,6 +320,7 @@ public final class ConversationModel {
         isMarkingRead = false
         nextReadTarget = nil
         offerProgress = OfferProgress([], at: .distantPast)
+        offerAnswersInFlight = [:]
         composingDeadlines = [:]
         composingAuthors = []
         timeline = []
@@ -345,9 +351,12 @@ public final class ConversationModel {
         return page.filter { $0.key.conversationID == conversationID && seen.insert($0.key).inserted }
     }
 
-    /// Keeps a failure for the screen to show.
-    func report(_ operation: ConversationFailure.Operation, _ error: any Error) {
-        failure = ConversationFailure(operation: operation, error: error)
+    /// Keeps a failure for the screen to show, and gives it back.
+    @discardableResult
+    func report(_ operation: ConversationFailure.Operation, _ error: any Error) -> ConversationFailure {
+        let failure = ConversationFailure(operation: operation, error: error)
+        self.failure = failure
+        return failure
     }
 }
 

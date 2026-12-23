@@ -12,6 +12,9 @@ public enum ConversationError: Error, Sendable, Hashable {
     case notAllowed(MessageAction)
     /// The message isn't among those the timeline shows: it was removed, or its page hasn't been read.
     case messageNotShown
+    /// The conversation isn't open, so nothing was sent: it's still opening, or it couldn't be read, was closed or
+    /// was removed.
+    case notOpen
     /// The conversation is a request the person hasn't accepted, which the policy doesn't let them answer.
     case requestNotAccepted
     /// The offer doesn't allow the step now: it isn't the person's turn, the offer has ended or lapsed, or the app's

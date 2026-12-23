@@ -8,6 +8,7 @@ extension ConversationModel {
     /// Lays the timeline out again from the messages shown, with where their offers stand now, and the composer's quote
     /// with it.
     func rebuildTimeline() {
+        releaseShownOfferAnswers()
         let offers = OfferProgress(messages, at: now())
         let layout = TimelineLayout(
             runPolicy: runPolicy,
@@ -16,7 +17,7 @@ extension ConversationModel {
             people: people,
             media: media,
             offers: offers,
-            offerPolicy: offerPolicy
+            offerPolicy: offerAnswers
         )
         // A reply quotes the first in history of the messages with the identifier it names, shown or looked up.
         var known = quotedMessages
