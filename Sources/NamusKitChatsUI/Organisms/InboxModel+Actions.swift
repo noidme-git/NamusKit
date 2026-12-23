@@ -42,33 +42,6 @@ extension InboxModel {
         await savePreferences()
     }
 
-    // MARK: Mutes
-
-    /// Mutes a conversation until the person unmutes it, so its new messages don't alert them and its unread count
-    /// shows in quiet colours.
-    ///
-    /// The conversation is muted through the service, where notifications and other screens see it.
-    ///
-    /// - Throws: ``InboxError/conversationNotFound`` when the inbox has no such conversation, and
-    ///   ``InboxError/storageFailed`` when the service couldn't mute it.
-    public func mute(_ id: ConversationRecord.ID) async throws(InboxError) {
-        try await updateConversation(id, doing: "mute") { try await $0.setMuted(true, for: id) } patch: {
-            $0.isMuted = true
-        }
-        log.info("Muted \(redacted: id)")
-    }
-
-    /// Unmutes a conversation.
-    ///
-    /// - Throws: ``InboxError/conversationNotFound`` when the inbox has no such conversation, and
-    ///   ``InboxError/storageFailed`` when the service couldn't unmute it.
-    public func unmute(_ id: ConversationRecord.ID) async throws(InboxError) {
-        try await updateConversation(id, doing: "unmute") { try await $0.setMuted(false, for: id) } patch: {
-            $0.isMuted = false
-        }
-        log.info("Unmuted \(redacted: id)")
-    }
-
     // MARK: Archive
 
     /// Archives a conversation: it leaves the main list for the archive, where new messages keep it, and loses its

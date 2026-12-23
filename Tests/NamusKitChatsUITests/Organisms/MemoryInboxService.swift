@@ -1,24 +1,28 @@
 import Foundation
 import NamusKitChatUI
 import NamusKitChatsUI
+import NamusKitCore
+import NamusKitNotifications
 import Synchronization
 
 /// A failure a test makes the service throw.
 struct ScriptedFailure: Error, Equatable {}
 
 /// An inbox's service that keeps conversations and their messages in memory, as an app's store would where the inbox
-/// depends on it: the list the most recently active first, sent again after every change, and read marks through a
-/// message. A test can fail any operation, hold the first list, and count the calls made.
+/// depends on it: the list the most recently active first, sent again after every change, read marks through a
+/// message, and mutes on conversations and people that end by the test's clock. A test can fail any operation, hold
+/// the first list, and count the calls made.
 final class MemoryInboxService: InboxService {
     /// What the service does.
     enum Operation: Hashable, Sendable, CaseIterable {
-        case loadSummaries, summaryUpdates, setArchived, setMuted, loadMessages, loadQuoted, markRead
-        case removeConversation
+        case loadSummaries, summaryUpdates, setArchived, mute, unmute, mutePerson, unmutePerson, loadMessages
+        case loadQuoted, markRead, removeConversation
     }
 
     private struct Stored {
         var conversation: ConversationRecord
-        var isMuted = false
+        /// When the conversation's own mute ends; nil while it has none.
+        var muteEnd: Date?
         /// The conversation's messages, in history order.
         var messages: [MessageRecord] = []
         /// When it was last active, as a count of changes: a new conversation or message makes it the latest.
@@ -27,6 +31,8 @@ final class MemoryInboxService: InboxService {
 
     private struct State {
         var conversations: [ConversationRecord.ID: Stored] = [:]
+        /// When each muted person's mute ends.
+        var personMutes: [PersonID: Date] = [:]
         var activity = 0
         var failing: Set<Operation> = []
         var callCounts: [Operation: Int] = [:]
@@ -40,15 +46,24 @@ final class MemoryInboxService: InboxService {
                     conversation: stored.conversation,
                     lastMessage: stored.messages.last,
                     unreadCount: stored.messages.count { $0.direction == .incoming && !$0.isRead && !$0.isDeleted },
-                    isMuted: stored.isMuted
+                    muteEnd: stored.muteEnd,
+                    personMuteEnd: stored.conversation.kind == .direct
+                        ? stored.conversation.person.flatMap { personMutes[$0] } : nil
                 )
             }
         }
     }
 
     private let state = Mutex(State())
+    /// The date mutes start at.
+    private let now: @Sendable () -> Date
     /// Holds a call to ``Operation/loadSummaries`` while it's armed.
     let summariesGate = Gate()
+
+    /// A service with nothing in it, whose mutes start at `now`.
+    init(now: @escaping @Sendable () -> Date = { testStart }) {
+        self.now = now
+    }
 
     // MARK: What the app does elsewhere
 
@@ -76,9 +91,16 @@ final class MemoryInboxService: InboxService {
         }
     }
 
-    /// Mutes or unmutes a conversation, as another screen does.
-    func setMutedElsewhere(_ isMuted: Bool, for id: ConversationRecord.ID) {
-        change { $0.conversations[id]?.isMuted = isMuted }
+    /// Mutes a conversation for `length`, as another screen does.
+    func muteElsewhere(_ id: ConversationRecord.ID, for length: MuteLength = .always) {
+        let end = end(of: length)
+        change { $0.conversations[id]?.muteEnd = end }
+    }
+
+    /// Mutes a person for `length`, as their profile does.
+    func muteElsewhere(_ person: PersonID, for length: MuteLength = .always) {
+        let end = end(of: length)
+        change { $0.personMutes[person] = end }
     }
 
     /// Removes a conversation, as another screen does.
@@ -91,9 +113,14 @@ final class MemoryInboxService: InboxService {
         state.withLock { $0.conversations[id]?.conversation }
     }
 
-    /// Whether the conversation with `id` is muted.
-    func isMuted(_ id: ConversationRecord.ID) -> Bool {
-        state.withLock { $0.conversations[id]?.isMuted ?? false }
+    /// When the conversation's own mute ends; nil while it has none.
+    func muteEnd(of id: ConversationRecord.ID) -> Date? {
+        state.withLock { $0.conversations[id]?.muteEnd }
+    }
+
+    /// When the person's mute ends; nil while they have none.
+    func muteEnd(of person: PersonID) -> Date? {
+        state.withLock { $0.personMutes[person] }
     }
 
     /// How many messages from others in the conversation are unread.
@@ -151,9 +178,26 @@ final class MemoryInboxService: InboxService {
         change { $0.conversations[id]?.conversation.isArchived = isArchived }
     }
 
-    func setMuted(_ isMuted: Bool, for id: ConversationRecord.ID) async throws {
-        try check(.setMuted)
-        change { $0.conversations[id]?.isMuted = isMuted }
+    func mute(_ id: ConversationRecord.ID, for length: MuteLength) async throws -> Date? {
+        try check(.mute)
+        muteElsewhere(id, for: length)
+        return muteEnd(of: id)
+    }
+
+    func unmute(_ id: ConversationRecord.ID) async throws {
+        try check(.unmute)
+        change { $0.conversations[id]?.muteEnd = nil }
+    }
+
+    func mute(_ person: PersonID, for length: MuteLength) async throws -> Date? {
+        try check(.mutePerson)
+        muteElsewhere(person, for: length)
+        return muteEnd(of: person)
+    }
+
+    func unmute(_ person: PersonID) async throws {
+        try check(.unmutePerson)
+        change { $0.personMutes[person] = nil }
     }
 
     func loadMessages(in id: ConversationRecord.ID, limit: Int) async throws -> [MessageRecord] {
@@ -191,6 +235,14 @@ final class MemoryInboxService: InboxService {
     }
 
     // MARK: Helpers
+
+    /// When a mute of `length` that starts now ends, as a `MuteList` says it: `Date.distantFuture` for one until
+    /// unmuted, and nil for one of no time, which unmutes.
+    private func end(of length: MuteLength) -> Date? {
+        guard let duration = length.duration else { return .distantFuture }
+        guard duration > .zero else { return nil }
+        return now().addingTimeInterval(TimeInterval(duration.components.seconds))
+    }
 
     private func check(_ operation: Operation) throws {
         let fails = state.withLock { state in

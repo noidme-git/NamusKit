@@ -147,7 +147,12 @@ enum Sample {
         unread: Int = 0,
         isMuted: Bool = false
     ) -> ConversationRecord.Summary {
-        ConversationRecord.Summary(conversation: conversation, lastMessage: last, unreadCount: unread, isMuted: isMuted)
+        ConversationRecord.Summary(
+            conversation: conversation,
+            lastMessage: last,
+            unreadCount: unread,
+            muteEnd: isMuted ? .distantFuture : nil
+        )
     }
 }
 

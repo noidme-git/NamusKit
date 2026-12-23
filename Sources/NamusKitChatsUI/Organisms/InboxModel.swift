@@ -18,7 +18,8 @@ import SwiftUI
 ///   with the messages whose words match once the person stops typing, from the app's ``MessageSearch``.
 /// - **Actions.** Pin, mute, archive, mark read or unread, remove, and folders. Muting, archiving and reading go
 ///   through the service, so other screens see them too; pins, unread marks and folders are kept by the model in a
-///   file of their own.
+///   file of their own. A conversation is muted for a while or until it's unmuted, and so is a person, with every
+///   conversation with them; a muted row offers Unmute, and shows unmuted once a timed mute ends.
 ///
 /// It speaks in the app's own identifiers: NamusKitChatUI's `ConversationRecord` and `MessageRecord`, the same records
 /// the conversation screens read, and NamusKitCore's `PersonID`.
@@ -88,7 +89,8 @@ public final class InboxModel {
     public internal(set) var folders: [InboxFolder] = []
 
     /// How many conversations an app's tab or icon counts: those of the main list that are unread or marked unread
-    /// and aren't muted, and any muted or archived group with an unread reply to one of the person's messages.
+    /// and aren't muted, by their own mute or their person's, and any muted or archived group with an unread reply to
+    /// one of the person's messages. A muted conversation keeps its own count on its row.
     public internal(set) var badgeCount = 0
 
     /// The conversation open now, for a list's selection and for opening one from elsewhere, such as a notification;
@@ -138,6 +140,7 @@ public final class InboxModel {
     let preferenceStore: PreferenceStore
     let path: String
     let stopwatch: Stopwatch
+    let now: @Sendable () -> Date
     let preview: @Sendable (MessageRecord) -> MessagePreview
     let log: Log
     let searchLog: Log
@@ -167,6 +170,8 @@ public final class InboxModel {
     @ObservationIgnored var runID = 0
     @ObservationIgnored var followTasks: [Task<Void, Never>] = []
     @ObservationIgnored var searchTask: Task<Void, Never>?
+    /// The wait for the soonest end of a timed mute, which shows its conversation unmuted then.
+    @ObservationIgnored var muteEndWait: (end: Date, task: Task<Void, Never>)?
     /// How many group conversations had no group in the directory when the rows were last made.
     @ObservationIgnored var unmatchedGroupCount = 0
 
@@ -182,7 +187,9 @@ public final class InboxModel {
     ///     protection: they name conversations.
     ///   - path: The file they're kept in, within `files`; `"inbox"` by default.
     ///   - policy: The filters offered, the pin limit, whether blocked people show, and how search behaves.
-    ///   - clock: The clock that waits for the person to stop typing. Tests pass one they move by hand.
+    ///   - clock: The clock that waits for the person to stop typing, and for a timed mute to end. Tests pass one they
+    ///     move by hand.
+    ///   - now: The date by the app's clock, which says whether a mute has ended. Tests pass their clock's.
     ///   - preview: How a row shows a message; ``MessagePreview/init(_:)`` by default. Called for each row's last
     ///     message whenever the rows are made, so keep it quick.
     ///   - log: Where the model writes what it does; nothing by default.
@@ -194,6 +201,7 @@ public final class InboxModel {
         path: String = "inbox",
         policy: InboxPolicy = InboxPolicy(),
         clock: some Clock<Duration> = ContinuousClock(),
+        now: @escaping @Sendable () -> Date = { Date() },
         preview: @escaping @Sendable (MessageRecord) -> MessagePreview = MessagePreview.init,
         log: Log = .disabled
     ) {
@@ -202,6 +210,7 @@ public final class InboxModel {
         self.path = path
         self.policy = policy
         stopwatch = Stopwatch(clock)
+        self.now = now
         self.preview = preview
         content = InboxContent(directory: directory)
         var log = log
@@ -218,6 +227,7 @@ public final class InboxModel {
             task.cancel()
         }
         searchTask?.cancel()
+        muteEndWait?.task.cancel()
     }
 
     // MARK: Running
@@ -266,6 +276,8 @@ public final class InboxModel {
         followTasks = []
         searchTask?.cancel()
         searchTask = nil
+        muteEndWait?.task.cancel()
+        muteEndWait = nil
         isSearchingMessages = false
         log.info("Stopped the inbox")
     }

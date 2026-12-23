@@ -90,16 +90,16 @@ struct InboxModelActionTests {
         let (inbox, chats) = try await started()
         try await inbox.mute(chats[0].id)
         #expect(inbox.rows[0].summary.isMuted)
-        #expect(world.store.isMuted(chats[0].id))
+        #expect(world.store.muteEnd(of: chats[0].id) == .distantFuture)
 
         try await inbox.unmute(chats[0].id)
         #expect(!inbox.rows[0].summary.isMuted)
-        #expect(!world.store.isMuted(chats[0].id))
+        #expect(world.store.muteEnd(of: chats[0].id) == nil)
     }
 
     @Test func aMuteMadeElsewhereShowsAndOutlivesTheModel() async throws {
         let (inbox, chats) = try await started()
-        world.store.setMutedElsewhere(true, for: chats[1].id)
+        world.store.muteElsewhere(chats[1].id)
         await waitUntil { inbox.rows.first { $0.id == chats[1].id }?.summary.isMuted == true }
         inbox.stop()
 

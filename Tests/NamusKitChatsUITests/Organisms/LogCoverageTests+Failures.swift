@@ -25,7 +25,7 @@ extension LogCoverageTests {
         let herd = scene.second
         let chatToken = token(chat.id)
 
-        service.fail([.setMuted])
+        service.fail([.mute])
         await #expect(throws: InboxError.storageFailed) { try await inbox.mute(chat.id) }
         service.stopFailing()
         service.fail([.setArchived])

@@ -27,6 +27,9 @@ public struct InboxRow: Sendable, Equatable, Identifiable {
     public var person: PersonID?
     /// What the conversation is about; nil for one about nothing in particular.
     public var subject: ConversationRecord.Subject?
+    /// When the mute on the conversation, or on its person, ends: the later of the two, `Date.distantFuture` for one
+    /// until it's unmuted; nil while neither is muted. The summary shows it muted, and offers Unmute, until then.
+    public var muteEnd: Date?
     /// Whether the person archived the conversation. Archived rows never show as pinned.
     public var isArchived: Bool
     /// Whether the conversation is a request someone the app doesn't know started, which the person hasn't accepted.
@@ -47,6 +50,7 @@ public struct InboxRow: Sendable, Equatable, Identifiable {
     ///   - summary: What the row shows.
     ///   - person: The other person, in a conversation with one person; none by default.
     ///   - subject: What the conversation is about; nothing in particular by default.
+    ///   - muteEnd: When its mute ends; not muted by default.
     ///   - isArchived: Whether the person archived it; false by default.
     ///   - isRequest: Whether it's a request; false by default.
     ///   - isContact: Whether it's with one of the person's contacts; false by default.
@@ -56,6 +60,7 @@ public struct InboxRow: Sendable, Equatable, Identifiable {
         summary: ThreadSummary,
         person: PersonID? = nil,
         subject: ConversationRecord.Subject? = nil,
+        muteEnd: Date? = nil,
         isArchived: Bool = false,
         isRequest: Bool = false,
         isContact: Bool = false,
@@ -65,6 +70,7 @@ public struct InboxRow: Sendable, Equatable, Identifiable {
         self.summary = summary
         self.person = person
         self.subject = subject
+        self.muteEnd = muteEnd
         self.isArchived = isArchived
         self.isRequest = isRequest
         self.isContact = isContact

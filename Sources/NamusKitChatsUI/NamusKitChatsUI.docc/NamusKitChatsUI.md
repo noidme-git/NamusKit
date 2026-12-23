@@ -82,7 +82,10 @@ records the conversation screens read, so one adapter serves both. Put whatever 
 three seams:
 
 - ``InboxService``: the list of conversations, as `ConversationRecord.Summary` values, sent again after every change,
-  and what muting, archiving, reading and removing do.
+  and what muting, archiving, reading and removing do. A conversation is muted for a NamusKitNotifications
+  `MuteLength`, and so is a person, with every conversation with them: keep both in the app's `MuteList`, under the
+  conversation's ID and the person's, so notifications follow the same mutes. Each summary says when its mutes end,
+  and the inbox shows a timed one ended at its end.
 - ``InboxDirectory``: how each person, group and subject shows. Every person has an ``InboxPerson``, someone the app
   has never met included, so the app words a stranger its own way.
 - ``MessageSearch``: how messages are found. ``IndexMessageSearch`` finds them in a NamusKitSearch index the app
@@ -108,10 +111,6 @@ let inbox = InboxModel(
     policy: InboxPolicy(standardFilters: [.all, .unread])
 )
 ```
-
-## Known seams
-
-- A mute lasts until the person unmutes it: ``InboxService/setMuted(_:for:)`` takes no length yet.
 
 ## Topics
 

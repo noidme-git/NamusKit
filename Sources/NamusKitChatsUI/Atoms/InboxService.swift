@@ -1,4 +1,7 @@
+import Foundation
 import NamusKitChatUI
+import NamusKitCore
+import NamusKitNotifications
 
 /// What an ``InboxModel`` reads from and does to the conversations it lists, in the app's own identifiers.
 ///
@@ -7,7 +10,8 @@ import NamusKitChatUI
 /// by `MessageRecord.Key`, the same records the conversation screens read, so one adapter serves both.
 ///
 /// The model shows what ``summaryUpdates()`` reports, so the stream must report the list again after every change,
-/// those its own actions make included. What a call throws, the model writes to its log and turns into an
+/// those its own actions make included. A timed mute is the exception: the model shows it ended at its end, so the
+/// service needn't report the list again then. What a call throws, the model writes to its log and turns into an
 /// ``InboxError``.
 ///
 /// ```swift
@@ -30,8 +34,25 @@ public protocol InboxService: Sendable {
     /// Archives a conversation, or takes it out of the archive, where every screen sees it.
     func setArchived(_ isArchived: Bool, for id: ConversationRecord.ID) async throws
 
-    /// Mutes a conversation until it's unmuted, or unmutes it, where notifications and every screen see it.
-    func setMuted(_ isMuted: Bool, for id: ConversationRecord.ID) async throws
+    /// Mutes a conversation for `length`, replacing any mute it had, where notifications and every screen see it, such
+    /// as in the app's `MuteList` under the conversation's ID. A length of no time, or less, unmutes it.
+    ///
+    /// - Returns: When the mute ends, as the next list gives it: `Date.distantFuture` for one until it's unmuted; nil
+    ///   when the length unmuted it.
+    func mute(_ id: ConversationRecord.ID, for length: MuteLength) async throws -> Date?
+
+    /// Takes a conversation's own mute off. A mute on its person stays.
+    func unmute(_ id: ConversationRecord.ID) async throws
+
+    /// Mutes a person for `length`, replacing any mute they had: every conversation with them, those about a subject
+    /// included, and never a group's. A length of no time, or less, unmutes them.
+    ///
+    /// - Returns: When the mute ends, as the next list gives it: `Date.distantFuture` for one until they're unmuted;
+    ///   nil when the length unmuted them.
+    func mute(_ person: PersonID, for length: MuteLength) async throws -> Date?
+
+    /// Takes a person's mute off. A conversation's own mute stays.
+    func unmute(_ person: PersonID) async throws
 
     /// A conversation's latest messages, at most `limit` of them, in history order.
     func loadMessages(in id: ConversationRecord.ID, limit: Int) async throws -> [MessageRecord]

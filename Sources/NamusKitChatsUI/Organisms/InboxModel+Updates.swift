@@ -86,6 +86,7 @@ extension InboxModel {
 
     /// Makes the rows again from the content, and everything shown from them.
     func rebuild() {
+        content.date = now()
         let made = content.rows(policy: policy, preview: preview)
         if made != allRows {
             allRows = made
@@ -105,6 +106,7 @@ extension InboxModel {
         }
         refreshSearchResults()
         noteGroupsWithoutGroups()
+        waitForMuteEnd()
     }
 
     /// Makes one conversation's row again, as after something only it shows changed, such as its presence or its

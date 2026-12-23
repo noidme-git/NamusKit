@@ -12,14 +12,20 @@ import Synchronization
 /// a directory the app would keep, and a search index the app's indexer would feed.
 @MainActor
 final class World {
-    let clock = ManualClock(startDate: testStart)
+    let clock: ManualClock
     let sink = InMemoryLogSink()
     let redactor = Redactor(salt: Data(0..<32))
     let files = InMemoryFileStore()
-    let store = MemoryInboxService()
+    let store: MemoryInboxService
     let index = SearchIndex(storage: .inMemory)
     /// The app's directory: give the inbox this again after changing it.
     var directory = TestDirectory()
+
+    init() {
+        let clock = ManualClock(startDate: testStart)
+        self.clock = clock
+        store = MemoryInboxService(now: { clock.date })
+    }
 
     /// A log at every level, with the test's redactor.
     var log: Log {
@@ -42,6 +48,7 @@ final class World {
             files: files ?? self.files,
             policy: policy,
             clock: clock,
+            now: { [clock] in clock.date },
             preview: preview,
             log: log
         )
@@ -61,7 +68,7 @@ final class World {
         let conversation = Sample.direct(with: person, about: subject, isArchived: isArchived, isRequest: isRequest)
         store.save(conversation)
         if isMuted {
-            store.setMutedElsewhere(true, for: conversation.id)
+            store.muteElsewhere(conversation.id)
         }
         return conversation
     }

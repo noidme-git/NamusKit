@@ -20,10 +20,22 @@ struct InboxContent {
     var drafts: [ConversationRecord.ID: String] = [:]
     /// The group conversations whose unread messages reply to one of the person's own.
     var replies: Set<ConversationRecord.ID> = []
+    /// The moment the rows are made at, which decides whether a mute has ended.
+    var date = Date.distantPast
 
     /// Content with nothing in it yet, named through `directory`.
     init(directory: any InboxDirectory) {
         self.directory = directory
+    }
+
+    /// The soonest end, after ``date``, of a timed mute on a conversation or on its person: when a row next stops
+    /// showing muted; nil while no timed mute is on.
+    func nextMuteEnd() -> Date? {
+        summaries.lazy
+            .flatMap { [$0.muteEnd, $0.personMuteEnd] }
+            .compactMap(\.self)
+            .filter { $0 > date && $0 != .distantFuture }
+            .min()
     }
 
     /// Whether the main list shows `summary`'s conversation: it isn't archived or a request, and isn't hidden as a
@@ -81,6 +93,7 @@ struct InboxContent {
             ThreadSummary.LastItem(message, preview: preview(message), author: author(of: message, in: conversation))
         }
         let unreadCount = max(summary.unreadCount, 0)
+        let muteEnd = summary.muteEnd(at: date)
         let thread = ThreadSummary(
             id: id.rawValue,
             title: ConversationTitle.title(of: conversation, directory: directory),
@@ -95,7 +108,7 @@ struct InboxContent {
             unreadCount: unreadCount,
             isMarkedUnread: preferences.unreadMarks.contains(id),
             mentionsYou: isGroup && unreadCount > 0 && replies.contains(id),
-            isMuted: summary.isMuted,
+            isMuted: muteEnd != nil,
             isPinned: !conversation.isArchived && preferences.pins.contains(id),
             presence: presences[id] ?? .hidden
         )
@@ -104,6 +117,7 @@ struct InboxContent {
             summary: thread,
             person: person?.id,
             subject: conversation.subject,
+            muteEnd: muteEnd,
             isArchived: conversation.isArchived,
             isRequest: conversation.isRequest,
             isContact: person?.shown.isContact ?? false,
