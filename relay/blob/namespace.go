@@ -24,7 +24,7 @@ const (
 	BadHost strict.Problem = "not a hostname: lowercase letters, digits and -, in labels between dots"
 	// HostTwice is a host given already, by this namespace or another.
 	HostTwice strict.Problem = "a host given twice"
-	// BadStore is text that isn't a store root: an absolute path, written clean.
+	// BadStore is text that isn't a store root: an absolute path, written clean, other than the root.
 	BadStore strict.Problem = "not a store root: an absolute path with no . or .. and no slash at its end"
 	// StoreShared is a store root an earlier namespace's is, or is inside, or holds.
 	StoreShared strict.Problem = "a store root another namespace's is, holds or is inside"
@@ -163,9 +163,10 @@ func isHostname(text string) bool {
 	return strings.Trim(labels[len(labels)-1], "0123456789") != ""
 }
 
-// isStoreRoot reports whether text is a store root: an absolute path, written clean.
+// isStoreRoot reports whether text is a store root: an absolute path, written clean, below the filesystem's root,
+// which would hold every folder the server can write.
 func isStoreRoot(text string) bool {
-	return path.IsAbs(text) && path.Clean(text) == text
+	return path.IsAbs(text) && path.Clean(text) == text && text != "/"
 }
 
 // overlaps reports whether two store roots are one folder, or one holds the other.
@@ -173,7 +174,7 @@ func overlaps(a, b string) bool {
 	return holds(a, b) || holds(b, a)
 }
 
-// holds reports whether the folder outer is the folder inner, or holds it.
+// holds reports whether the store root outer is the store root inner, or holds it.
 func holds(outer, inner string) bool {
-	return inner == outer || strings.HasPrefix(inner, strings.TrimSuffix(outer, "/")+"/")
+	return inner == outer || strings.HasPrefix(inner, outer+"/")
 }

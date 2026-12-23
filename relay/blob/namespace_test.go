@@ -146,10 +146,15 @@ func TestNewNamespacesRefuses(t *testing.T) {
 			n[1].Store = "/srv/blobs"
 			return n
 		}, strict.Errors{{Path: "$[1].store", Problem: blob.StoreShared}}},
-		{"the root holds every store", func(n []blob.Namespace[profile]) []blob.Namespace[profile] {
+		{"the root, beside another store", func(n []blob.Namespace[profile]) []blob.Namespace[profile] {
 			n[1].Store = "/"
 			return n
-		}, strict.Errors{{Path: "$[1].store", Problem: blob.StoreShared}}},
+		}, strict.Errors{{Path: "$[1].store", Problem: blob.BadStore}}},
+		{"the root, as the only store", func(n []blob.Namespace[profile]) []blob.Namespace[profile] {
+			n = n[:1]
+			n[0].Store = "/"
+			return n
+		}, strict.Errors{{Path: "$[0].store", Problem: blob.BadStore}}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
