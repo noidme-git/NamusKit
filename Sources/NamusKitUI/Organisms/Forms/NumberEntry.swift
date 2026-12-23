@@ -106,11 +106,20 @@ struct NumberEntry: Equatable {
         return Self.writtenStyle(of: shown, format: format).locale(locale).format(shown)
     }
 
-    /// The text to show for `value`, which the app or the person set, after `typed`: nil where `typed` already holds
-    /// it, so "12." stays while it's typed; else none for no value, or the typing form while `isTyping`, or the
-    /// written one.
+    /// The text to show for `value`, which the app or the person set, after `typed`: nil to keep `typed`, where it's
+    /// typed and holds the value, so "12." and a lone separator stay; else the field's text for the value,
+    /// ``text(for:isTyping:in:)``, where it differs.
     func text(for value: Decimal?, after typed: String, isTyping: Bool, in locale: Locale) -> String? {
-        guard self.value(of: typed, in: locale) != value else { return nil }
+        if isTyping, self.value(of: typed, in: locale) == value {
+            return nil
+        }
+        let text = text(for: value, isTyping: isTyping, in: locale)
+        return text == typed ? nil : text
+    }
+
+    /// The field's text for `value`, as the person starts or stops typing in it, or its locale changes: the typing
+    /// form while `isTyping`, else the written one; none for no value, so text that holds no number goes.
+    func text(for value: Decimal?, isTyping: Bool, in locale: Locale) -> String {
         guard let value else { return "" }
         return isTyping ? typing(value, in: locale) : written(value, in: locale)
     }

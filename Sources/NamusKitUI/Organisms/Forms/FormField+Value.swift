@@ -83,8 +83,9 @@ extension FormField {
     /// or pasted is dropped. The currency's symbol, the percent sign or the unit ``NumberFormat`` gives sits beside
     /// the digits, on the side the locale writes it, in the look the ``FormFieldTokens`` give it. While the person
     /// types, the digits stay as typed, ungrouped; once they leave the field, the number is written as the locale
-    /// writes it, "22,25,000". The value moves as the digits do, so a button that waits for an amount turns on as it's
-    /// typed. The number pads have no Return key: give the form a way on, such as a toolbar's Done.
+    /// writes it, "22,25,000", and text that holds no number, as a lone separator, goes. The value moves as the digits
+    /// do, so a button that waits for an amount turns on as it's typed. The number pads have no Return key: give the
+    /// form a way on, such as a toolbar's Done.
     ///
     /// VoiceOver reads the input by its label and the unit's name, "Asking price, Indian rupees", with "required"
     /// after them where it is, the number as its value and the error as its hint; Voice Control answers to the label.
@@ -213,11 +214,9 @@ struct FormFieldNumberInput: View {
     }
 
     /// Writes the app's number again: ungrouped as it's typed in, so the caret never meets a group's separator, or
-    /// written as the locale writes it once the person leaves.
+    /// written as the locale writes it once the person leaves; with no number, the text goes.
     private func rewrite(isTyping: Bool) {
-        guard let value = number.value.wrappedValue else { return }
-        let entry = number.entry
-        typed = isTyping ? entry.typing(value, in: locale) : entry.written(value, in: locale)
+        typed = number.entry.text(for: number.value.wrappedValue, isTyping: isTyping, in: locale)
     }
 }
 

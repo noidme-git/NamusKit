@@ -117,6 +117,23 @@ struct NumberEntryTests {
         #expect(Self.plain.text(for: 2_000, after: "2,000", isTyping: false, in: Self.enUS) == nil)
     }
 
+    @Test("Text that holds no number, a lone separator, stays while it's typed and goes once the person leaves")
+    func textHoldingNoNumber() {
+        #expect(Self.plain.text(for: nil, after: ".", isTyping: true, in: Self.enUS) == nil, ". stays while typed")
+        #expect(Self.plain.text(for: nil, after: ".", isTyping: false, in: Self.enUS) == "")
+        let arabic = Locale(identifier: "ar_EG")
+        #expect(Self.rupees.text(for: nil, after: "٫", isTyping: false, in: arabic) == "")
+        #expect(Self.plain.text(for: nil, after: "", isTyping: false, in: Self.enUS) == nil, "nothing to take away")
+    }
+
+    @Test("As the person starts typing a number it's ungrouped, as they leave it's written, and with none no text")
+    func rewritten() {
+        #expect(Self.rupees.text(for: 2_225_000, isTyping: true, in: Self.enIN) == "2225000")
+        #expect(Self.rupees.text(for: 2_225_000, isTyping: false, in: Self.enIN) == "22,25,000")
+        #expect(Self.plain.text(for: nil, isTyping: false, in: Self.enUS) == "")
+        #expect(Self.plain.text(for: nil, isTyping: true, in: Self.enUS) == "")
+    }
+
     @Test("Money's symbol sits on the side the locale writes it, read by the currency's name")
     func moneyAffix() throws {
         let rupee = try #require(Self.rupees.affix(in: Self.enIN))
