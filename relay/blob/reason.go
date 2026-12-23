@@ -26,6 +26,10 @@ const (
 	// IPTC, a comment, text or a time. A blob's address is its hash, so the server can't strip it and keep the
 	// address: the uploader strips it first.
 	WithMetadata Reason = "blob.metadata"
+	// AuthMismatch is an upload whose auth event is for other blobs: none of its x tags is the blob's digest.
+	AuthMismatch Reason = "blob.hash.auth"
+	// HeaderMismatch is an upload whose X-SHA-256 header names another blob, or isn't a digest.
+	HeaderMismatch Reason = "blob.hash.header"
 )
 
 // Words are the server's words for the reason, in English, for the X-Reason header.
@@ -47,6 +51,10 @@ func (r Reason) Words() string {
 		return "the image has more pixels than this server takes"
 	case WithMetadata:
 		return "the image carries metadata: remove it before uploading"
+	case AuthMismatch:
+		return "the authorization is for another blob"
+	case HeaderMismatch:
+		return "X-SHA-256 names another blob"
 	}
 	return "the blob is refused"
 }

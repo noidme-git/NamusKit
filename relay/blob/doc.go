@@ -5,6 +5,9 @@
 //     bytes, never taken from a header or a file name; an image's size is read before any of its pixels are
 //     decoded; and an image that carries metadata, such as a location in its Exif, is refused, since the server
 //     can't strip it and keep the blob's address.
+//   - A Hasher is a writer that hashes what it passes on, so the server hashes an upload while writing it to a
+//     temporary file. Claims are what the request says the hash is, in its auth event's x tags and its X-SHA-256
+//     header, and the Digest must match them.
 //
 // Every refusal is a Reason: a stable id, which a client maps to its own words, and the server's words for the
 // X-Reason header (BUD-06). Neither repeats anything from the blob or the request.
