@@ -74,12 +74,9 @@ public final class SavedListingsModel {
         self.log = log
         let (changes, continuation) = AsyncStream.makeStream(of: Change.self)
         self.changes = continuation
-        let snapshots = center.snapshots()
-        tasks.run(.follow, Task { [weak self] in
-            for await snapshot in snapshots {
-                self?.show(snapshot.savedListings)
-            }
-        })
+        tasks.follow(.follow, center.snapshots(), log: log) { [weak self] snapshot in
+            self?.show(snapshot.savedListings)
+        }
         tasks.run(.send, Task { [weak self, center] in
             for await change in changes {
                 await self?.send(change, through: center)
