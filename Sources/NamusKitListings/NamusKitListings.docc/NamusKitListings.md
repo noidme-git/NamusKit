@@ -39,8 +39,9 @@ An app holds the person's side of the marketplace in one ``ListingCenter``, made
 ``ListingsSnapshot`` across launches: the catalogue, their own listings and those they looked at, drafts, offers, saved
 searches and listings, and allowances, as the backend confirmed them, with the moves time makes applied on the clock
 it's given. Every change is checked first, then queued in an outbox and sent once, in order, under its key, and tried
-again while the backend can't be reached; ``ListingsSnapshot/writes`` say what's on its way. Saving a listing shows at
-once. A backend that keeps no saved listings or searches leaves them to the device. From the app's background refresh,
+again while the backend can't be reached; ``ListingsSnapshot/writes`` say what's on its way. A draft's photos upload as
+they're added, and a submit waits for those still uploading. Saving a listing shows at once. A backend that keeps no
+saved listings or searches leaves them to the device. From the app's background refresh,
 ``ListingCenter/checkSavedSearches()`` finds the new listings that match each saved search whose alerts are due, as
 ``SavedSearchSchedule`` says, for the app to tell the person of in its own words. Its data wipe step erases everything
 it keeps, and <doc:DataFormats> gives the files.

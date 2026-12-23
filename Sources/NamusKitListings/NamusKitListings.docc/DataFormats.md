@@ -40,9 +40,9 @@ that's absent is left out.
 | `cache/saved-listings` | the saved listings, below | when refreshed, when the backend answers a save or an unsave, or the device keeps it alone, and when a saved listing is found gone |
 | `cache/viewed` | other people's listings the person looked at lately, the latest first | when one is read, and when time moves one |
 | `cache/saved-search-alerts` | what each saved search alerted, below | when a check alerts, or lets go of listings now seen, and when it finds a saved search gone |
-| `drafts/<identifier>` | a ``ListingDraft`` | each time the draft changes; removed once it's discarded, or the backend applies its submit |
-| `writes/<identifier>` | a ``ListingWrite``: its request, state and creation date | when it's queued, and when it fails; removed once the backend applies it, or it's taken back or replaced |
-| `photos/<identifier>` | a photo's bytes, below | when it's added to a draft; removed once no draft and no change on its way shows it |
+| `drafts/<identifier>` | a ``ListingDraft`` | each time the draft changes, and when one of its photos is uploaded; removed once it's discarded, or the backend applies its submit |
+| `writes/<identifier>` | a ``ListingWrite``: its request, state and creation date | when it's queued, when it fails, and when a photo it sends is uploaded; removed once the backend applies it, or it's taken back or replaced |
+| `photos/<identifier>` | a photo's bytes, below | when it's added to a draft; removed once no draft and no change on its way shows it, and no upload on its way reads it |
 | `outbox/…` | the files of NamusKitSync's `Outbox`, which sends the changes | by the outbox |
 
 A record's file is named by its identifier's UTF-8 bytes in lowercase hex, so any identifier makes a name a store
@@ -60,7 +60,7 @@ which is absent for a part that has never been refreshed, as `cache/viewed` neve
 
 A saved search the device keeps alone, because the backend keeps none, is in `cache/saved-searches` like any other.
 A change on its way is in `writes/` from when it's queued, and the next start hands each one still on its way to the
-outbox again, under its key.
+outbox again, under its key, except one that waits for photos to upload, which waits again.
 
 The `value` of `cache/saved-search-alerts` is an object with a key for each saved search that has alerted, its
 identifier's text, whose value is an object with up to three keys:
@@ -79,6 +79,23 @@ media type, such as `image/jpeg`, as UTF-8, and 2 the encoded image. Neither may
 
 The outbox carries each change's request in the same envelope, version 1 around the JSON of its
 ``ListingWrite/Request``, under the change's identifier.
+
+### A photo's upload
+
+A photo added to a draft goes through these states, which the files record, so a relaunch goes on from where it was:
+
+1. **Added.** Its bytes are in `photos/`, the draft shows it with no `url`, and its upload is in `writes/`: a
+   ``ListingWrite/Request/uploadPhoto(_:)`` change, about ``ListingWrite/Target/photo(_:)``, sent through the outbox
+   under its own key.
+2. **Uploaded.** The backend keeps it: the draft shows it with the `url` of the copy the backend gave back, and so
+   does a submit waiting for it in `writes/`, and its upload's file is gone. A submit whose photos all have a `url`
+   is handed to the outbox; until then it waits in `writes/` alone, and the next start leaves it waiting.
+3. **Refused.** Its upload's file holds the failure, and a submit that waited for it fails with it. Submitting again
+   queues its upload again.
+4. **Removed.** Once no draft and no change on its way shows it, an upload the backend can't have yet is taken back,
+   and the copy of one it has is deleted: a ``ListingWrite/Request/deletePhoto(_:)`` change, holding the copy, waits
+   in `writes/` until the backend answers, and a backend that no longer keeps the copy, or deletes none, counts as
+   done. Its bytes go once no upload on its way reads them.
 
 ### A listing in a conversation
 

@@ -29,8 +29,8 @@ public struct ListingWrite: Sendable, Hashable, Identifiable, Codable {
         self.creationDate = creationDate
     }
 
-    /// What the change is about: the draft, listing, offer, saved search or report it changes, so a screen can show
-    /// it's on its way beside that thing. Saving a listing, or unsaving it, is about the listing.
+    /// What the change is about: the draft, listing, offer, saved search, report or photo it changes, so a screen can
+    /// show it's on its way beside that thing. Saving a listing, or unsaving it, is about the listing.
     public var target: Target {
         switch request {
         case .create(let draftID, _, _): .draft(draftID)
@@ -41,6 +41,8 @@ public struct ListingWrite: Sendable, Hashable, Identifiable, Codable {
         case .saveSearch(let search): .savedSearch(search.id)
         case .deleteSearch(let searchID), .viewSearch(let searchID, _): .savedSearch(searchID)
         case .report(let report): .report(report.listingID)
+        case .uploadPhoto(let photoID): .photo(photoID)
+        case .deletePhoto(let photo): .photo(photo.id)
         }
     }
 
@@ -86,6 +88,10 @@ public struct ListingWrite: Sendable, Hashable, Identifiable, Codable {
         case report(ListingReport)
         /// Save a listing among the person's saved listings, or unsave it.
         case setSaved(Bool, for: Listing.ID)
+        /// Upload a photo added to a draft on this device, whose bytes the device keeps.
+        case uploadPhoto(Listing.Photo.ID)
+        /// Delete a photo this device uploaded that nothing shows any more, as its upload gave it back.
+        case deletePhoto(Listing.Photo)
     }
     // swiftlint:enable identifier_name
 
@@ -101,6 +107,8 @@ public struct ListingWrite: Sendable, Hashable, Identifiable, Codable {
         case savedSearch(SavedSearch.ID)
         /// A report of a listing.
         case report(Listing.ID)
+        /// A photo added on this device: its upload, and the deletion of its uploaded copy once nothing shows it.
+        case photo(Listing.Photo.ID)
     }
 
     /// Where a change is.

@@ -4,7 +4,8 @@ import NamusKitSync
 import Synchronization
 
 /// The way a ``ListingCenter``'s outbox carries its writes: each item is a ``ListingWrite/Request``, which it makes as
-/// a call to the ``ListingService``, under the write's key, uploading a new listing's photos first.
+/// a call to the ``ListingService``, under the write's key, reading a photo's bytes from the centre's files to upload
+/// it.
 ///
 /// It keeps what it accepts, as the backend does, and tells the centre through its ``Event`` stream when a call starts
 /// and what the backend answered, so the centre applies the answer and the outbox only sends. A backend's answer comes
@@ -13,6 +14,8 @@ import Synchronization
 /// - done: `.accepted`;
 /// - ``ListingsError/unsupported`` for a saved search or a saved listing: `.accepted`, since the backend keeps none,
 ///   and the centre keeps the change on the device alone;
+/// - ``ListingsError/notFound`` or ``ListingsError/unsupported`` deleting a photo: `.accepted`, since the backend keeps
+///   no such copy, as when a delete sent again finds it gone;
 /// - ``ListingsError/rateLimited(retryAfter:)``: `.rateLimited(retryAfter:)`;
 /// - ``ListingsError/networkUnavailable``, ``ListingsError/serverUnavailable`` and ``ListingsError/unauthorized``:
 ///   `.unavailable`, so the write waits for the backoff or a retry;
@@ -51,6 +54,10 @@ final class ServiceTransport: Outbox.Transport {
         /// It saved a listing among the person's saved listings, or unsaved it; or it keeps no saved listings, so
         /// the device keeps them alone.
         case savedListing(Listing.ID, isSaved: Bool)
+        /// It keeps a photo, as this copy.
+        case uploadedPhoto(Listing.Photo)
+        /// It keeps no copy of a photo any more.
+        case deletedPhoto(Listing.Photo.ID)
     }
 
     let service: any ListingService
@@ -64,7 +71,7 @@ final class ServiceTransport: Outbox.Transport {
     ///
     /// - Parameters:
     ///   - service: The backend the calls go to.
-    ///   - files: Where a new listing's photos wait to be uploaded.
+    ///   - files: Where the bytes of photos to upload are kept.
     ///   - log: Where each send is written, under "listings.writes".
     static func make(
         service: any ListingService,
@@ -127,7 +134,7 @@ final class ServiceTransport: Outbox.Transport {
         } catch let error as ListingsError {
             return outcome(of: error, for: request, id: id, destination: item.destination)
         } catch {
-            log.error("Couldn't read the photos of the \(public: request.kindName) \(redacted: id): \(error)")
+            log.error("Couldn't read the bytes of the \(public: request.kindName) \(redacted: id): \(error)")
             letGo(id)
             return .unavailable
         }
@@ -159,13 +166,14 @@ final class ServiceTransport: Outbox.Transport {
     }
 
     /// Makes `request`'s call under `key`.
-    private func perform(_ request: ListingWrite.Request, key: ListingWrite.ID) async throws -> Answer {
+    private func perform( // swiftlint:disable:this cyclomatic_complexity - one case a request
+        _ request: ListingWrite.Request,
+        key: ListingWrite.ID
+    ) async throws -> Answer {
         switch request {
         case .create(let draft, let category, let content):
-            let content = try await uploadingPhotos(of: content, key: key)
             return .created(try await service.create(in: category, content, key: key), draft: draft)
         case .update(let id, let category, let content, let baseRevision, let draft):
-            let content = try await uploadingPhotos(of: content, key: key)
             let listing = try await service.update(id, in: category, to: content, baseRevision: baseRevision, key: key)
             return .updated(listing, draft: draft)
         case .move(let move, let id, let closing):
@@ -188,6 +196,11 @@ final class ServiceTransport: Outbox.Transport {
         case .setSaved(let isSaved, let id):
             try await service.setSaved(isSaved, for: id, key: key)
             return .savedListing(id, isSaved: isSaved)
+        case .uploadPhoto(let id):
+            return .uploadedPhoto(try await upload(id, key: key))
+        case .deletePhoto(let photo):
+            try await delete(photo, key: key)
+            return .deletedPhoto(photo.id)
         }
     }
 
@@ -203,26 +216,24 @@ final class ServiceTransport: Outbox.Transport {
         }
     }
 
-    /// `content` with each photo only on this device uploaded first, each under a key of its own made from the
-    /// write's, `"<write>/<photo>"`, so sending the write again uploads each photo once.
+    /// Uploads the photo `id` from the bytes the centre keeps of it, under `key`.
     ///
-    /// - Throws: ``ListingsError/notFound`` for a photo whose bytes are gone, and the store's error when they can't be
-    ///   read now.
-    private func uploadingPhotos(of content: ListingContent, key: ListingWrite.ID) async throws -> ListingContent {
-        var content = content
-        for index in content.photos.indices where content.photos[index].url == nil {
-            let photo = content.photos[index]
-            guard case .value(let stored)? = try files.loadPhoto(named: ListingFiles.name(for: photo.id)) else {
-                throw ListingsError.notFound
-            }
-            guard let photoKey = ListingWrite.ID(rawValue: "\(key.rawValue)/\(photo.id.rawValue)") else {
-                throw ListingsError.malformed
-            }
-            let upload = Listing.Photo.Upload(id: photo.id, data: stored.data, contentType: stored.contentType)
-            let uploaded = try await service.upload(upload, key: photoKey)
-            content.photos[index] = Listing.Photo(id: photo.id, url: uploaded.url, caption: photo.caption)
+    /// - Throws: ``ListingsError/notFound`` when its bytes are gone, and the store's error when they can't be read now.
+    private func upload(_ id: Listing.Photo.ID, key: ListingWrite.ID) async throws -> Listing.Photo {
+        guard case .value(let stored)? = try files.loadPhoto(named: ListingFiles.name(for: id)) else {
+            throw ListingsError.notFound
         }
-        return content
+        let upload = Listing.Photo.Upload(id: id, data: stored.data, contentType: stored.contentType)
+        return try await service.upload(upload, key: key)
+    }
+
+    /// Deletes the uploaded copy `photo` under `key`; done, too, when the backend keeps no such copy.
+    private func delete(_ photo: Listing.Photo, key: ListingWrite.ID) async throws(ListingsError) {
+        do throws(ListingsError) {
+            try await service.deletePhoto(photo, key: key)
+        } catch let error where error == .notFound || error == .unsupported {
+            log.debug("The backend keeps no copy of the photo of \(redacted: key): \(error), so it's done")
+        }
     }
 }
 
@@ -254,6 +265,8 @@ extension ListingWrite.Request {
         case .report: "report"
         case .setSaved(true, _): "saved listing"
         case .setSaved(false, _): "saved listing remove"
+        case .uploadPhoto: "photo upload"
+        case .deletePhoto: "photo delete"
         }
     }
 }

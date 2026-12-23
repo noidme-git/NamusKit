@@ -166,15 +166,20 @@ extension ListingCenter {
         }
     }
 
-    /// Removes the files of photos no draft shows and no change on its way uploads.
+    /// Removes the files of photos that no draft and no change on its way shows, and no upload on its way reads.
     func removeUnusedPhotos() {
         guard !heldBack.keepsEveryPhoto else { return }
         var used: Set<String> = []
+        for write in current.writes where write.isOnItsWay {
+            if case .uploadPhoto(let id) = write.request {
+                used.insert(ListingFiles.name(for: id))
+            }
+        }
         let contents = current.drafts.map(\.content) + current.writes.compactMap { write in
             write.isOnItsWay ? write.request.content : nil
         }
         for content in contents {
-            for photo in content.photos where photo.url == nil {
+            for photo in content.photos {
                 used.insert(ListingFiles.name(for: photo.id))
             }
         }

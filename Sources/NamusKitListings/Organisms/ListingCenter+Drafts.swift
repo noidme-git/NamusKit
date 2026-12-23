@@ -42,85 +42,49 @@ extension ListingCenter {
     }
 
     /// Keeps what the person wrote in a draft, dated now. A changed draft loses the backend's last refusal, and the
-    /// files of photos it no longer shows go.
+    /// photos it no longer shows go: their uploaded copies are deleted, and their files removed.
     ///
-    /// The draft keeps the listing it edits and the revision it began from, whatever `draft` says.
+    /// The draft keeps the listing it edits, the revision it began from, and the uploaded copy of each photo it still
+    /// shows, whatever `draft` says, so a copy of it made before an upload landed loses nothing.
     ///
     /// - Throws: ``ListingsError/notAllowed`` while the draft is being sent.
     public func saveDraft(_ draft: ListingDraft) async throws(ListingsError) {
         guard !isBeingSent(draft.id) else { throw .notAllowed }
         var draft = draft
+        var removedPhotos: [Listing.Photo] = []
         if let kept = current.drafts.first(where: { $0.id == draft.id }) {
             draft.listingID = kept.listingID
             draft.baseRevision = kept.baseRevision
             draft.creationDate = kept.creationDate
+            for index in draft.content.photos.indices {
+                let id = draft.content.photos[index].id
+                if let photo = kept.content.photos.first(where: { $0.id == id }) {
+                    draft.content.photos[index].url = photo.url
+                }
+            }
+            removedPhotos = kept.content.photos.filter { photo in
+                !draft.content.photos.contains { $0.id == photo.id }
+            }
             if kept.content != draft.content || kept.categoryID != draft.categoryID {
                 draft.refusal = nil
             }
         }
         draft.modificationDate = now()
         keep(draft)
-        removeUnusedPhotos()
         log.debug("Kept the draft \(redacted: draft.id)")
+        await dropUploads(of: removedPhotos)
+        removeUnusedPhotos()
     }
 
-    /// Discards a draft and the files of its photos. A submit already on its way still goes.
+    /// Discards a draft, deleting the uploaded copies of its photos and removing their files. A submit already on its
+    /// way still goes, with its photos.
     public func discardDraft(_ id: ListingDraft.ID) async {
-        guard current.drafts.contains(where: { $0.id == id }) else { return }
+        guard let draft = current.drafts.first(where: { $0.id == id }) else { return }
         removeDraft(id)
         publish()
-        removeUnusedPhotos()
         log.info("Discarded the draft \(redacted: id)")
-    }
-
-    /// Adds a photo to a draft, after its other photos, keeping its bytes on the device until it's uploaded with the
-    /// listing.
-    ///
-    /// Prepare the bytes first, as NamusKitMedia's `PhotoProcessor` does, so they carry no metadata, location
-    /// included.
-    ///
-    /// - Parameters:
-    ///   - data: The encoded image.
-    ///   - contentType: The image's media type, such as "image/jpeg".
-    ///   - caption: What VoiceOver reads for the photo; nil to read the listing's title.
-    ///   - draftID: The draft.
-    /// - Returns: The photo, with no address until it's uploaded.
-    /// - Throws: ``ListingsError/invalid(_:)`` with ``ListingProblem/Kind/tooLong(maximum:)`` for the photos when it's
-    ///   over the policy's ``Policy/maximumPhotoByteCount``, ``ListingsError/notFound`` for a draft the centre doesn't
-    ///   hold, ``ListingsError/notAllowed`` while the draft is being sent, and ``ListingsError/unexpected`` when the
-    ///   bytes can't be kept.
-    public func addPhoto(
-        _ data: Data,
-        contentType: String,
-        caption: String? = nil,
-        to draftID: ListingDraft.ID
-    ) async throws(ListingsError) -> Listing.Photo {
-        let maximum = policy.maximumPhotoByteCount
-        guard data.count <= maximum else {
-            log.warning("Refused a photo of \(data.count) bytes for the draft \(redacted: draftID): over \(maximum)")
-            throw .invalid([ListingProblem(.photos, .tooLong(maximum: maximum))])
-        }
-        guard var draft = current.drafts.first(where: { $0.id == draftID }) else { throw .notFound }
-        guard !isBeingSent(draftID) else { throw .notAllowed }
-        let photo = Listing.Photo(id: Listing.Photo.ID(), caption: caption)
-        do {
-            try files.savePhoto(.init(contentType: contentType, data: data), named: ListingFiles.name(for: photo.id))
-        } catch {
-            log.error("Couldn't keep a photo for the draft \(redacted: draftID): \(error)")
-            throw .unexpected
-        }
-        draft.content.photos.append(photo)
-        draft.modificationDate = now()
-        draft.refusal = nil
-        keep(draft)
-        log.info("Added a photo to the draft \(redacted: draftID)")
-        return photo
-    }
-
-    /// The bytes of a photo added on this device and not uploaded yet; nil for any other photo.
-    public func photoData(_ id: Listing.Photo.ID) async -> Data? {
-        guard case .value(let photo)? = try? files.loadPhoto(named: ListingFiles.name(for: id)) else { return nil }
-        return photo.data
+        await dropUploads(of: draft.content.photos)
+        removeUnusedPhotos()
     }
 
     /// The problems a draft has against its category's schema, today, in the schema's order: for an edit of a listing
@@ -138,9 +102,10 @@ extension ListingCenter {
         return problems
     }
 
-    /// Sends a draft to the backend: a new listing, or the edit of one. Its content is fitted to its schema first,
-    /// and its photos are uploaded before it. The draft stays, and can't be changed, until the backend applies it,
-    /// when it goes; when the backend refuses it, it keeps the reason.
+    /// Sends a draft to the backend: a new listing, or the edit of one. Its content is fitted to its schema first. It
+    /// waits on the device for its photos still uploading, and tries again the upload of any that was refused; when
+    /// an upload fails, it fails with it. The draft stays, and can't be changed, until the backend applies it, when it
+    /// goes; when the backend refuses it, it keeps the reason.
     ///
     /// - Returns: The change's key.
     /// - Throws: ``ListingsError/notFound`` for a draft the centre doesn't hold, ``ListingsError/duplicate`` while
@@ -155,13 +120,14 @@ extension ListingCenter {
             throw .invalid(problems)
         }
         let content = schema.fitted(draft.content)
-        if let listingID = draft.listingID {
-            let request = ListingWrite.Request.update(
-                listingID, in: categoryID, content, baseRevision: draft.baseRevision, draft: id
-            )
-            return try await enqueue(request)
+        let request: ListingWrite.Request = if let listingID = draft.listingID {
+            .update(listingID, in: categoryID, content, baseRevision: draft.baseRevision, draft: id)
+        } else {
+            .create(id, in: categoryID, content)
         }
-        return try await enqueue(.create(id, in: categoryID, content))
+        let write = try await enqueue(request)
+        try await startUploads(of: content.photos)
+        return write
     }
 
     // MARK: Helpers
@@ -182,7 +148,7 @@ extension ListingCenter {
     }
 
     /// Whether a submit of the draft `id` is on its way.
-    private func isBeingSent(_ id: ListingDraft.ID) -> Bool {
+    func isBeingSent(_ id: ListingDraft.ID) -> Bool {
         current.writes.contains { write in
             switch write.request {
             case .create(let draftID, _, _), .update(_, _, _, _, let draftID): write.isOnItsWay && draftID == id

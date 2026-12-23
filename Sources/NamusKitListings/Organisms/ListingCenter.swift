@@ -40,9 +40,11 @@ import NamusKitSync
 ///   once. The changes to one thing go one at a time, in the order they were made. A backend that can't be reached
 ///   is tried again after a backoff, or at once on ``retry()``; one that refuses a change fails it, and a refused
 ///   draft keeps the reason.
-/// - **Photos.** A photo added to a draft waits in the store, up to the policy's ``Policy/maximumPhotoByteCount``,
-///   and is uploaded before the listing that shows it, under a key of its own. Its file goes once no draft and no
-///   change on its way shows it.
+/// - **Photos.** A photo added to a draft, up to the policy's ``Policy/maximumPhotoByteCount``, starts uploading at
+///   once, through the outbox under a key of its own, and the draft records the uploaded copy, so a relaunch uploads
+///   only what's left. A submit waits on the device for the uploads still running. A photo removed from a draft, and
+///   a discarded draft's, has its uploaded copy deleted. Its bytes stay on the device while a draft or a change on its
+///   way shows it.
 /// - **Saved listings and searches.** Saving a listing or unsaving it shows at once, up to the policy's
 ///   ``Policy/maximumSavedListings``, and goes back if the backend refuses it; a saved listing that has gone stays,
 ///   shown as unavailable, until it's unsaved. A backend that keeps no saved listings or searches, answering
@@ -165,6 +167,8 @@ public actor ListingCenter {
     var confirmedSavedListings: [SavedListing] = []
     /// What each saved search alerted, so that no listing alerts twice.
     var alertRecords: [SavedSearch.ID: AlertRecord] = [:]
+    /// The changes on their way kept back from the outbox while they wait for photos to upload.
+    var keptBack: Set<ListingWrite.ID> = []
     /// How many times what the centre holds was erased, so a read begun before ``removeAll()`` keeps nothing after it.
     var wipeCount = 0
 

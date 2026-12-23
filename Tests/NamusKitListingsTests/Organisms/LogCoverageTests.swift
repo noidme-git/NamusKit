@@ -87,6 +87,7 @@ extension LogCoverageTests {
         await #expect(throws: ListingsError.self) { try await fixture.center.submit(draft.id) }
         draft.content.title = Personal.title
         try await fixture.center.saveDraft(draft)
+        await fixture.service.hold(.upload)
         _ = try await fixture.center.addPhoto(
             Data(count: 8), contentType: "image/jpeg", caption: Personal.caption, to: draft.id
         )
@@ -94,9 +95,13 @@ extension LogCoverageTests {
             try await fixture.center.addPhoto(Data(count: 64), contentType: "image/jpeg", to: draft.id)
         }
         let create = try await fixture.center.submit(draft.id)
+        await fixture.service.release(.upload)
         #expect(await fixture.center.outcome(of: create) == .applied)
         let discarded = await fixture.center.makeDraft()
+        let photo = try await fixture.center.addPhoto(Data(count: 8), contentType: "image/jpeg", to: discarded.id)
+        #expect(await ListingCenterPhotoTests.uploaded(photo.id, in: discarded.id, of: fixture.center))
         await fixture.center.discardDraft(discarded.id)
+        #expect(await eventually { await fixture.center.snapshot.writes.isEmpty })
 
         let category = "listings"
         expectEntry(.info, category, "Started the draft \(token(draft.id))")
@@ -104,8 +109,13 @@ extension LogCoverageTests {
         expectEntry(.info, category, "The draft \(token(draft.id)) wasn't sent: it has 1 problems")
         expectEntry(.info, category, "Added a photo to the draft \(token(draft.id))")
         expectEntry(.warning, category, "Refused a photo of 64 bytes for the draft \(token(draft.id)): over 16")
+        expectEntry(.info, category, "Queued the photo upload")
+        expectEntry(.info, "listings.writes", "Sent the photo upload")
         expectEntry(.info, category, "Queued the create \(token(create))")
+        expectEntry(.info, category, "The create \(token(create)) waits for its photos to upload")
+        expectEntry(.info, category, "The create \(token(create)) waited for its photos: it goes")
         expectEntry(.info, "listings.writes", "Sent the create \(token(create)): done")
+        expectEntry(.info, category, "Applied the photo delete")
         expectEntry(.info, category, "Applied the create \(token(create))")
         expectEntry(.info, category, "Discarded the draft \(token(discarded.id))")
         expectNothingPersonal()

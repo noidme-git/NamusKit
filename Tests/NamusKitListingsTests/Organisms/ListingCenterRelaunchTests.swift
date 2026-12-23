@@ -103,6 +103,37 @@ struct ListingCenterRelaunchTests {
         ])
     }
 
+    @Test("A relaunch uploads only the photos left, and the submit that waits for them goes once they're uploaded")
+    func uploadsResumed() async throws {
+        let fixture = CenterFixture()
+        try await fixture.start()
+        let draft = try await ListingCenterPhotoTests.emptyDraft(in: fixture)
+        let jpeg = ListingCenterPhotoTests.jpeg
+        let first = try await fixture.center.addPhoto(jpeg, contentType: "image/jpeg", to: draft.id)
+        #expect(await ListingCenterPhotoTests.uploaded(first.id, in: draft.id, of: fixture.center))
+        await fixture.service.hold(.upload)
+        let second = try await fixture.center.addPhoto(jpeg, contentType: "image/jpeg", to: draft.id)
+        #expect(await eventually {
+            await ListingCenterPhotoTests.uploads(of: fixture.service) == [first.id, second.id]
+        })
+        let write = try await fixture.center.submit(draft.id)
+        await fixture.center.stop()
+
+        let relaunched = fixture.relaunched()
+        try await relaunched.start()
+        #expect(await relaunched.snapshot.drafts.first?.content.photos.map { $0.url != nil } == [true, false])
+        #expect(await eventually {
+            await ListingCenterPhotoTests.uploads(of: fixture.service) == [first.id, second.id, second.id]
+        })
+        await fixture.service.release(.upload)
+
+        #expect(await relaunched.outcome(of: write) == .applied)
+        let listing = try #require(await relaunched.snapshot.ownListings.first)
+        #expect(listing.content.photos.map(\.id) == [first.id, second.id])
+        #expect(listing.content.photos.allSatisfy { $0.url != nil })
+        #expect(await fixture.service.requests.count { $0.kind == .create } == 1)
+    }
+
     // MARK: Helpers
 
     /// The paths of the files directly in `directory` of `store`.
