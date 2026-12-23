@@ -24,9 +24,7 @@ struct MessageStoreTests {
 
     @Test func aConversationReadsBackWithEverythingItHolds() async throws {
         let store = try MessageStore(location: .inMemory, now: now.closure)
-        let group = Conversation(
-            group: "team", participants: [ana, ben], title: "Team", isMuted: true, isArchived: true
-        )
+        let group = Conversation(group: "team", title: "Team", isArchived: true)
 
         try await store.save(group)
 
@@ -38,7 +36,7 @@ struct MessageStoreTests {
         let (store, chat) = try await storeWithChat()
         var changed = chat
         changed.title = "Ana"
-        changed.isMuted = true
+        changed.isArchived = true
 
         try await store.save(changed)
 
@@ -47,10 +45,12 @@ struct MessageStoreTests {
 
     @Test func aConversationThatIsNotWellFormedIsRefused() async throws {
         let store = try MessageStore(location: .inMemory, now: now.closure)
-        var chat = Conversation(with: ana)
-        chat.participants = [ben]
+        var request = Conversation(group: "team")
+        request.isRequest = true
 
-        await #expect(throws: MessagingError.invalidConversation) { try await store.save(chat) }
+        await #expect(throws: MessagingError.invalidConversation) { try await store.save(request) }
+        await #expect(throws: MessagingError.invalidConversation) { try await store.save(Conversation(group: "")) }
+        #expect(try await store.loadSummaries().isEmpty)
     }
 
     @Test func removingAConversationRemovesItsMessagesAndReportsThem() async throws {
@@ -63,10 +63,10 @@ struct MessageStoreTests {
 
         try await store.removeConversation(chat.id)
 
-        #expect(try await updates.expectNext() == .messagesRemoved([first.id, second.id], from: chat.id))
+        #expect(try await updates.expectNext() == .messagesRemoved([first.key, second.key], from: chat.id))
         #expect(try await updates.expectNext() == .conversationRemoved(chat.id))
         #expect(try await store.loadConversation(chat.id) == nil)
-        #expect(try await store.loadMessage(first.id) == nil)
+        #expect(try await store.loadMessage(first.key) == nil)
     }
 
     // MARK: Messages
@@ -88,21 +88,26 @@ struct MessageStoreTests {
             reactions: [Reaction(author: ana.fingerprint, emoji: "❤️", date: at(30))],
             deliveryStates: [ana.fingerprint: .failed(.refused)]
         )
+        now.advance(by: 30)
 
-        try await store.add(message)
+        let added = try await store.add(message)
 
-        #expect(try await store.loadMessage(message.id) == message)
+        // Filed as it arrived, half a minute after it was sent.
+        var filed = message
+        filed.receivedDate = at(30)
+        #expect(added == filed)
+        #expect(try await store.loadMessage(message.key) == filed)
     }
 
     @Test func aCopyOfAMessageIsNotAddedTwice() async throws {
         let (store, chat) = try await storeWithChat()
         let message = storedMessage("Hi", id: "same", in: chat.id, author: ana.fingerprint)
 
-        #expect(try await store.add(message))
+        #expect(try await store.add(message) != nil)
         var copy = message
         copy.body.text = "Changed"
-        #expect(try await !store.add(copy))
-        #expect(try await store.loadMessage(message.id)?.body.text == "Hi")
+        #expect(try await store.add(copy) == nil)
+        #expect(try await store.loadMessage(message.key)?.body.text == "Hi")
     }
 
     @Test func aMessageSentBeforeTheStoreRemembersRemovalsIsNotAdded() async throws {
@@ -111,8 +116,8 @@ struct MessageStoreTests {
         let old = storedMessage("Older than any removal the store remembers", in: chat.id, author: ana.fingerprint)
         let recent = storedMessage("Recent", in: chat.id, author: ana.fingerprint, sentAt: MessageStore.removalMemory)
 
-        #expect(try await !store.add(old))
-        #expect(try await store.add(recent))
+        #expect(try await store.add(old) == nil)
+        #expect(try await store.add(recent) != nil)
         #expect(try await store.loadMessages(in: chat.id, limit: 10).map(\.body.text) == ["Recent"])
     }
 
@@ -144,21 +149,23 @@ struct MessageStoreTests {
         try await store.add(message)
         var updates = await store.updates().makeAsyncIterator()
 
-        try await store.removeMessage(message.id)
-        try await store.removeMessage(message.id)
+        try await store.removeMessage(message.key)
+        try await store.removeMessage(message.key)
 
-        #expect(try await updates.expectNext() == .messagesRemoved([message.id], from: chat.id))
-        #expect(try await store.loadMessage(message.id) == nil)
+        #expect(try await updates.expectNext() == .messagesRemoved([message.key], from: chat.id))
+        #expect(try await store.loadMessage(message.key) == nil)
     }
 
     @Test func messagesByIDComeInHistoryOrderWithoutThoseMissing() async throws {
         let (store, chat) = try await storeWithChat()
-        for (id, second) in [("a", 3.0), ("b", 1.0), ("c", 2.0)] {
+        // The messages arrive after they're sent, in the order they were sent.
+        now.advance(by: 10)
+        for (id, second) in [("b", 1.0), ("c", 2.0), ("a", 3.0)] {
             try await store.add(storedMessage(id, id: id, in: chat.id, author: ana.fingerprint, sentAt: second))
         }
 
         let ids = ["a", "missing", "b", "a"].map { Message.ID($0) }
-        let found = try await store.loadMessages(ids)
+        let found = try await store.loadMessages(ids, in: chat.id)
 
         #expect(found.map(\.id.rawValue) == ["b", "a"])
     }
@@ -169,7 +176,7 @@ struct MessageStoreTests {
         let store = try MessageStore(location: .inMemory, now: now.closure)
         let quiet = Conversation(with: ana)
         let busy = Conversation(with: ben)
-        let empty = Conversation(group: "empty", participants: [])
+        let empty = Conversation(group: "empty")
         try await store.save(quiet)
         try await store.save(busy)
         try await store.save(empty)
@@ -240,13 +247,14 @@ struct MessageStoreTests {
         let theirs = storedMessage("Theirs", id: "x", in: chat.id, author: ana.fingerprint, sentAt: 1)
         let mine = storedMessage("Mine", id: "x", in: chat.id, author: me, direction: .outgoing, sentAt: 2)
 
-        #expect(try await store.add(theirs))
-        #expect(try await store.add(mine))
-        #expect(try await !store.add(theirs))
+        #expect(try await store.add(theirs) != nil)
+        #expect(try await store.add(mine) != nil)
+        #expect(try await store.add(theirs) == nil)
 
         #expect(try await store.loadMessages(in: chat.id, limit: 10).map(\.body.text) == ["Theirs", "Mine"])
-        // An ID alone means this device's own message.
-        #expect(try await store.loadMessage(Message.ID("x"))?.body.text == "Mine")
+        // In a conversation, an ID alone means this device's own message.
+        #expect(try await store.loadMessages([Message.ID("x")], in: chat.id).map(\.body.text) == ["Mine"])
+        #expect(try await store.loadMessage(theirs.key)?.body.text == "Theirs")
     }
 
     @Test func oneReceiptsMessagesAreSavedTogether() async throws {
@@ -280,7 +288,7 @@ struct MessageStoreTests {
         #expect(tookBack)
         try await store.add(message)
 
-        var loaded = try #require(try await store.loadMessage(message.id))
+        var loaded = try #require(try await store.loadMessage(message.key))
         #expect(loaded.reactions.isEmpty)
         let olderCounted = loaded.setReaction("👍", by: me, at: at(30))
         let newerCounted = loaded.setReaction("👍", by: me, at: at(50))
@@ -292,8 +300,9 @@ struct MessageStoreTests {
         let (store, chat) = try await storeWithChat()
         let quiet = Conversation(with: ben)
         try await store.save(quiet)
-        let group = Conversation(group: "team", participants: [ana, ben])
+        let group = Conversation(group: "team")
         try await store.save(group)
+        now.advance(by: 10)
         try await store.add(storedMessage("first", in: chat.id, author: ana.fingerprint, sentAt: 1))
         try await store.add(storedMessage("later", in: chat.id, author: ana.fingerprint, sentAt: 5))
         try await store.add(storedMessage("team", in: group.id, author: ben.fingerprint, sentAt: 3, isRead: true))
