@@ -56,6 +56,8 @@ func TestBansRefuseWhatTheBanListBans(t *testing.T) {
 	inAnotherTag := event(1, sixteenBits, []string{"r", "https://blobs.example.org/" + photo})
 	inALongerRun := event(1, sixteenBits, []string{"image", "https://blobs.example.org/" + photo + "ab.jpg"})
 	inAWord := event(1, sixteenBits, []string{"image", "https://blobs.example.org/z" + photo + ".jpg"})
+	inUpperCase := event(1, sixteenBits, []string{"image", "https://blobs.example.org/" + strings.ToUpper(photo)})
+	inMixedCase := event(1, sixteenBits, []string{"imeta", "x " + strings.ToUpper(photo[:32]) + photo[32:]})
 	older := event(1, sixteenBits)
 	older.CreatedAt = noon.Add(-3 * time.Hour).Unix()
 	tests := []struct {
@@ -79,6 +81,10 @@ func TestBansRefuseWhatTheBanListBans(t *testing.T) {
 		{"a hash in a tag the rule doesn't read", []bans.Entry{banned(bans.Hash, photo)}, inAnotherTag, ""},
 		{"a hash inside a longer run of hex", []bans.Entry{banned(bans.Hash, photo)}, inALongerRun, ""},
 		{"a hash inside a word", []bans.Entry{banned(bans.Hash, photo)}, inAWord, ""},
+		{"a banned photo's hash in upper case", []bans.Entry{banned(bans.Hash, photo)}, inUpperCase,
+			refused + " [bans.hash@image]"},
+		{"a banned photo's hash in mixed case", []bans.Entry{banned(bans.Hash, photo)}, inMixedCase,
+			refused + " [bans.hash@imeta]"},
 		{"a vanished key's event dated before it vanished", []bans.Entry{banned(bans.Vanished, alice)}, older,
 			refused + " [bans.vanished]"},
 		{"a vanished key's newer event", []bans.Entry{banned(bans.Vanished, alice)}, listing, ""},

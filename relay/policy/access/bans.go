@@ -3,6 +3,7 @@ package access
 import (
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/noidme-git/NamusKit/relay/bans"
 	"github.com/noidme-git/NamusKit/relay/nostr"
@@ -112,13 +113,14 @@ func (r *bansRule) refuse(action policy.Action, subject, field string) (policy.V
 		Rule: r.id + "." + subject, Field: field}}, true
 }
 
-// hashesIn finds the blobs' hashes a tag's value names: each run of exactly 64 lowercase hex digits with neither a
-// letter nor a digit right before or after it, as a hash sits in a URL's path or after an imeta tag's "x ".
+// hashesIn finds the blobs' hashes a tag's value names, in lower case, as a ban list writes them: each run of exactly
+// 64 hex digits, in either case, with neither a letter nor a digit right before or after it, as a hash sits in a
+// URL's path or after an imeta tag's "x ". A hash in upper case names the same blob, so it's banned as well.
 func hashesIn(value string) []string {
 	var hashes []string
 	start := -1
 	for at := 0; at <= len(value); at++ {
-		if at < len(value) && isLowercaseHexDigit(value[at]) {
+		if at < len(value) && isHexDigit(value[at]) {
 			if start < 0 {
 				start = at
 			}
@@ -126,16 +128,16 @@ func hashesIn(value string) []string {
 		}
 		if start >= 0 && at-start == hashDigits && (start == 0 || !isAlphanumeric(value[start-1])) &&
 			(at == len(value) || !isAlphanumeric(value[at])) {
-			hashes = append(hashes, value[start:at])
+			hashes = append(hashes, strings.ToLower(value[start:at]))
 		}
 		start = -1
 	}
 	return hashes
 }
 
-// isLowercaseHexDigit reports whether c is a lowercase hex digit.
-func isLowercaseHexDigit(c byte) bool {
-	return '0' <= c && c <= '9' || 'a' <= c && c <= 'f'
+// isHexDigit reports whether c is a hex digit, in either case.
+func isHexDigit(c byte) bool {
+	return '0' <= c && c <= '9' || 'a' <= c && c <= 'f' || 'A' <= c && c <= 'F'
 }
 
 // isAlphanumeric reports whether c is an ASCII letter or digit.
