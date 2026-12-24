@@ -201,6 +201,15 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   deletion reaches every one, a sold listing goes to them all as sold before its deletion, searches by area ask for
   the cells that cover it, the app's moderators' labels (NIP-32) become the listing's decisions, and saved listings
   are the person's private bookmark list (NIP-51).
+- **NamusKitModeration** (Domain): reporting and moderation for any app, with no backend and no screens of its own,
+  and apart from NamusKitSafety's SOS and check-ins: what a person reports (a person, an item, a message or a photo
+  or video, with who made it and where it sits); the report itself, with the reason the operator lists, the person's
+  own words, their answers and evidence, bounded so a report can't grow past what a server takes; the ticket it
+  becomes, whose number (R-XXXX-XXXX-XXXX) the phone works out from the report before sending and the operator works
+  out the same, read back whatever the case and with the letters people mistake for digits; the operator's decision,
+  with its outcome, reasons and the appeal it offers; the operator's catalogue of reasons, checked as untrusted input
+  and listed for each kind of subject, with its response clocks; content labels and warnings; and a deny list that
+  hides a subject by itself, its owner or where it sits. A person's words and identifiers never reach the log.
 - **NamusKitTrust** (Domain): how far to trust a person, with no backend and no screens of its own, and apart from
   NamusKitSafety's SOS and check-ins: verification marks that say what an issuer checked about a person (a phone
   number, an email address, an identity document, a business, a photo, a purchase, or a kind of the issuer's own), in
@@ -299,6 +308,15 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   the cards' hearts, bound to the person's saved listings, which says once when one couldn't change. The backend's
   words are shown as they are; the kit's own, in every language the kits ship, are in one value an app replaces as it
   likes. The log carries the draft and the listings only redacted.
+- **NamusKitModerationUI** (Screens): reporting and moderation on screen, with no look and no words of its own: the
+  operator's reasons offered in NamusKitUI's report form, pinned ones first and titles as the operator words them,
+  and what the person chose and wrote filed through NamusKitModeration's desk as a report on what they reported,
+  whose ticket comes back to the app; and a content gate that draws a view only where the visibility policy shows it,
+  so hidden content, and for now content behind a warning, isn't drawn at all.
+- **NamusKitTrustUI** (Screens): how far to trust a person, on screen, with no look and no words of its own: a trust
+  assessment's marks as the badges of what was checked, each kind once and in one order, in the issuer's words where
+  the kit has none, and never as a seller; and the one status a name shows, official for one of the app's operators
+  and new for a new account, as NamusKitUI's highlight in the app's own words, symbol and tone.
 - **NamusKitApp** (Scaffold): the frame an app starts from: each part of the app is a module that names the modules
   and capabilities it needs, what it offers and the routes its links lead to, and the app lists its modules once. An
   app model checks the dependency graph, starts the modules in order, each within a time limit on an injected clock,
@@ -335,7 +353,8 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   that a kit's tests need nothing above it: a manual clock that moves only when the test moves it and tells when code
   has started waiting, an immediate clock that records each sleep, secret and file stores that fail the operations a
   test picks, a wait until a condition holds that only the suite's time limit bounds, a seeded random number
-  generator, and sample text that breaks code assuming one byte per character.
+  generator, sample text that breaks code assuming one byte per character, and the one writer of the relay vectors: a
+  check that the committed cases of one area are what the kit makes.
 - **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: everything in
   NamusKitCoreTesting, which it re-exports, a stub HTTP server inside the process that records requests and gives a
   route for the API kit's client, and identities and keys from a seed.
@@ -343,8 +362,9 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md): how to build and test, the publish guard every push goes through, the
-release gate, and how NamusKitNostr is checked against another Nostr implementation. To report a vulnerability, follow
-[SECURITY.md](SECURITY.md) instead of opening an issue.
+release gate, and how NamusKitNostr is checked against another Nostr implementation. The vectors a relay's tests read
+are made again with `Tools/relay-vectors/run.sh`, as [relay-vectors/README.md](relay-vectors/README.md) says. To report
+a vulnerability, follow [SECURITY.md](SECURITY.md) instead of opening an issue.
 
 ## Licence
 
