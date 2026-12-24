@@ -73,14 +73,33 @@ struct MediaOperationTests {
         await #expect(throws: MediaError.cancelled) { try await staying.value }
     }
 
-    @Test("Work cancelled on its way out that fails another way reports the cancellation")
+    @Test(
+        "Work cancelled on its way out that fails another way reports the cancellation",
+        .timeLimit(.minutes(1))
+    )
     func cancellationWinsOverOtherErrors() async {
-        let operation = MediaOperation<Int> { _ throws(MediaError) in
+        let operation = MediaOperation<Int> { reporter throws(MediaError) in
+            reporter.report(0)
             await Self.waitForCancellation()
+            // As a writer does when it's stopped partway.
             throw .encodingFailed
         }
+        // The work has reported, so it's past the check the operation makes before it starts: the cancel reaches it
+        // while it runs, and its own failure is what the operation has to read as the cancellation.
+        var progress = operation.progress.makeAsyncIterator()
+        let started = await progress.next()
+        #expect(started == 0)
         operation.cancel()
         await #expect(throws: MediaError.cancelled) { try await operation.output }
+    }
+
+    @Test("A failure the work ended with before the cancel stands", .timeLimit(.minutes(1)))
+    func failureBeforeCancelStands() async {
+        let operation = MediaOperation<Int> { _ throws(MediaError) in throw .encodingFailed }
+        // The progress ends only once the work has, so its result is settled before the cancel comes.
+        for await _ in operation.progress {}
+        operation.cancel()
+        await #expect(throws: MediaError.encodingFailed) { try await operation.output }
     }
 
     @Test("Progress moves only forward, in steps of a percent or more, within 0...1")
