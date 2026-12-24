@@ -60,10 +60,11 @@ listing's once its sold copy expires, or a photo whose deletion it refused.
 
 ### Search
 
-The adapter asks the relay for the listing kind, a category's `t` tag and, for an area, the geohash cells covering
-it, newest first, a page at a time, as NamusKitPlacesNostr's `NostrAreaPostService` reads an area; it matches words,
-attributes, price and distance on the phone. A relay serves these filters as NIP-01 describes, with `created_at` order and `limit`; a
-search index of its own (NIP-50) is optional and the adapter doesn't need one.
+The adapter asks the relay for the listing kind, a category's `t` tag, for a price the `l` labels of the bands it
+reaches when there are few enough, and for an area the geohash cells covering it, newest first, a page at a time, as
+NamusKitPlacesNostr's `NostrAreaPostService` reads an area; it matches words, attributes, price and distance on the
+phone, prices in the marketplace's currency alone. A relay serves these filters as NIP-01 describes, with `created_at`
+order and `limit`; a search index of its own (NIP-50) is optional and the adapter doesn't need one.
 
 ### Saved-search matcher
 
@@ -102,5 +103,6 @@ publishes.
 The relay keeps only the newest version at each address. It honours NIP-09: a deletion by `a` takes down every version
 at the address dated up to the deletion, one by `e` that event, and neither is served again, nor taken again if it's
 sent again. It drops what has passed its `expiration` (NIP-40). The photo host deletes a blob when its uploader asks.
-Public relays the app mirrors listings to may do none of this, so the adapter sends a sold listing to them as sold, with
-a short expiry, before its deletion.
+Public relays the app mirrors listings to may do none of this. A sale reaches them as the listing marked sold, with an
+expiry at the end of the marketplace's sold lifetime, 7 days by default (`AreaListingService.Policy`), so one that
+ignores deletions shows it sold rather than for sale; a deletion reaches them only when the owner deletes the listing.

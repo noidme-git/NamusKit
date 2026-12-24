@@ -51,12 +51,12 @@ app's relay takes, as ``ListingEventFormat`` reads the relay's published limits.
 ### Where listings go
 
 A listing goes to the app's relay, and once that relay shows it, to the configuration's mirrors; a mirror's refusal
-never fails the change, and a listing the relay holds for review isn't copied. The relays each listing reached are
-recorded, so its deletion reaches each of them, even a mirror the app has since dropped, through a relay the app's
-`makeRelay` makes for it, and the app's relay. A sold listing goes out as sold first, so a relay that ignores
-deletions shows it sold. The app's relay's answer decides each change, as `NostrAreaPostService` reads it and
-`AreaListingService` names it: an `invalid:` answer whose rule names a listing's tag as its field is that field's
-problem, as ``ListingEventCodec`` lists.
+never fails the change, and a listing the relay holds for review isn't copied. A sale publishes the listing as sold
+until the policy's sold lifetime ends, so a relay that ignores deletions shows it sold; a deletion is sent only when
+its owner deletes it. The relays each listing reached are recorded, so its deletion reaches the app's relay and each of
+them, even a mirror the app has since dropped, through a relay the app's `makeRelay` makes for it. The app's relay's
+answer decides each change, as `NostrAreaPostService` reads it and `AreaListingService` names it: an `invalid:` answer
+whose rule names a listing's tag as its field is that field's problem, as ``ListingEventCodec`` lists.
 
 ### Photos, saved listings and moderation
 

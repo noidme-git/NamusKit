@@ -44,9 +44,10 @@ import NamusKitPlacesNostr
 ///   prices and money attributes in the configuration's currency alone, so a listing priced in another matches no
 ///   price and comes last in price order.
 /// - **Endings.** A sale publishes the listing as sold, to the app's relay and the mirrors, for the policy's sold
-///   lifetime. A deletion (NIP-09) of its address goes to every relay each version of it went to, kept by the area
-///   service in the file store, so it reaches a mirror the app has since dropped, after a relaunch too, and every relay
-///   listed now; `makeRelay` reaches one the pool has no relay for.
+///   lifetime, and no deletion follows it. A deletion (NIP-09) of its address, sent when its owner deletes it, goes to
+///   the app's relay and to every relay the area service recorded, in the file store, as holding a version of it, so
+///   it reaches a mirror the app has since dropped, after a relaunch too; a mirror that never took the listing isn't
+///   sent it. `makeRelay` reaches a relay the pool has none for.
 /// - **Photos** go to the first of the `BlossomClient`'s servers, prepared on the device first, and come off them
 ///   when no listing shows them any more, as `AreaListingService` says.
 /// - **Saved listings** are the person's private bookmark list (NIP-51, kind 10003) on the app's relay, sealed to their
@@ -71,7 +72,8 @@ public struct NostrListingService: ListingService {
         /// currency alone, and orders by price only those priced in it, and each listing is filed under the bands its
         /// price reaches, so a search by price asks the relay for those bands.
         public var indexing: ListingIndexing
-        /// Public relays each listing is copied to once the app's relay has it, and each deletion is sent to.
+        /// Public relays each listing is copied to once the app's relay has it. A listing's deletion reaches those that
+        /// took a version of it, even once they're no longer listed here.
         public var mirrorRelays: Set<URL>
         /// The keys of the app's moderators, whose labels are listings' decisions.
         public var moderators: Set<PublicKey>

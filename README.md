@@ -221,14 +221,17 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   the app refreshes in the background. Identifiers are checked where they come in, and people are Core's
   `PersonID`s.
 - **NamusKitListingsNostr** (Domain): the Listings kit's service seam over Nostr relays, with photos on Blossom
-  hosts: a listing is an addressable event its owner signs (NIP-99's classified listing by default, the kind the
-  app's choice), checked before it's signed, carrying its price and period, its status, a NIP-40 expiry, its
-  category's path and geohash tags at the lengths the app chooses, coarse by default; a change is one signed event,
-  so a relay's `duplicate:` answer means it's done, the newest version wins, `rate-limited:` is a retry and
-  `restricted:` a listing held for review or refused; the relays that took each listing are recorded, so its NIP-09
-  deletion reaches every one, a sold listing goes to them all as sold before its deletion, searches by area ask for
-  the cells that cover it, the app's moderators' labels (NIP-32) become the listing's decisions, and saved listings
-  are the person's private bookmark list (NIP-51).
+  hosts, composed from the generic parts: the Listings kit's area listing service over the PlacesNostr kit's area
+  posts, with the MediaNostr kit's photo host and a codec that writes a listing as an addressable event its owner
+  signs (NIP-99's classified listing by default, the kind the app's choice), checked against the relay's published
+  limits before it's signed, carrying its price and period, its status, a NIP-40 expiry, its category's path, its
+  price's bands in the marketplace's currency and its place's geohash cells from length 3 to 6. The app's relay's
+  answer decides each change: `duplicate:` means it's done, `rate-limited:` is a retry and `restricted:` a listing
+  held for review or refused; once the relay has a listing, it's copied to the public relays the app names. A sale
+  publishes the listing as sold until its sold lifetime ends; a deletion (NIP-09) reaches the app's relay and every
+  relay recorded as holding it, those the app has since dropped included. Searches ask for the cells that cover an
+  area and match the rest on the phone, the app's moderators' labels (NIP-32) become the listing's decisions, and
+  saved listings are the person's private bookmark list (NIP-51).
 - **NamusKitMediaNostr** (Domain): the Media kit's photo host seam on Blossom servers, through the Nostr kit's Blossom
   client: a photo and its thumbnail published only once stripped of all metadata, each file hashed and sent only to a
   server that doesn't keep it yet, after asking whether the server would take it, with a kind-24242 authorization the
