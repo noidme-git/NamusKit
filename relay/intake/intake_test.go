@@ -218,6 +218,8 @@ func TestNewRefusesMissingOptions(t *testing.T) {
 		{"a limit per network that earns them back in no time", func(o *intake.Options) {
 			o.Limits.PerNetwork = intake.Pace{Burst: 5, Every: -time.Minute}
 		}},
+		{"a repeat window below zero", func(o *intake.Options) { o.Repeats.Window = -time.Hour }},
+		{"repeats remembered below zero", func(o *intake.Options) { o.Repeats.Most = -1 }},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

@@ -3,7 +3,6 @@ package intake
 import (
 	"errors"
 	"fmt"
-	"io"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/ratelimit"
@@ -53,10 +52,9 @@ type limiter struct {
 	keyer  ratelimit.Keyer
 }
 
-// newLimiter makes the limiter for limits, on the clock now, its keys under a salt read from random. It refuses
-// limits without a pace per key, or with a pace that isn't the zero Pace and hasn't a burst of 1 or more and a time
-// above zero, and randomness that runs out before a salt.
-func newLimiter(limits Limits, random io.Reader, now func() time.Time) (*limiter, error) {
+// newLimiter makes the limiter for limits, on the clock now, its keys made by keyer. It refuses limits without a pace
+// per key, or with a pace that isn't the zero Pace and hasn't a burst of 1 or more and a time above zero.
+func newLimiter(limits Limits, keyer ratelimit.Keyer, now func() time.Time) (*limiter, error) {
 	var config ratelimit.Config
 	for _, limit := range []struct {
 		name  string
@@ -79,10 +77,6 @@ func newLimiter(limits Limits, random io.Reader, now func() time.Time) (*limiter
 			Burst: limit.pace.Burst, PerSecond: float64(time.Second) / float64(limit.pace.Every)})
 	}
 	table, err := ratelimit.NewTable(config, now)
-	if err != nil {
-		return nil, err
-	}
-	keyer, err := ratelimit.NewKeyer(random)
 	if err != nil {
 		return nil, err
 	}

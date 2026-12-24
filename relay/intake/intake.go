@@ -14,6 +14,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/cases"
 	"github.com/noidme-git/NamusKit/relay/contract"
 	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/ratelimit"
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
@@ -42,7 +43,7 @@ type Material interface {
 	Read(ctx context.Context, ref cases.SealedRef, n cases.TicketNumber) ([]byte, error)
 }
 
-// Options are what an Intake works with. Each is required.
+// Options are what an Intake works with. Each is required but Repeats, whose zero value is its defaults.
 type Options struct {
 	// Mailbox opens the gift wraps made for the report key: the key the operator's catalogue announces for reports,
 	// which is never the operator's own (contract.Mailbox).
@@ -59,7 +60,10 @@ type Options struct {
 	// Limits are how many reports it takes from one source: DefaultLimits for the kits' own pace, or the
 	// operator's.
 	Limits Limits
-	// Random is where the limits' salt is read from, such as crypto/rand's Reader.
+	// Repeats are how it combines a reporter's repeated reports; the zero Repeats for a day's window.
+	Repeats Repeats
+	// Random is where the salt of the keyed hashes the limits and the repeats keep reporters under is read from,
+	// such as crypto/rand's Reader.
 	Random io.Reader
 }
 
@@ -82,11 +86,13 @@ type Intake struct {
 	material  Material
 	now       func() time.Time
 	limits    *limiter
-	lock      sync.Mutex
+	lock      sync.Mutex // held while a report or a draft is checked against the cases and opens one
+	repeats   *repeats   // under lock
 }
 
-// New makes an Intake. It returns ErrOptions for options that leave one out, and for limits that set no pace per key
-// or a pace without a burst of 1 or more and a time above zero.
+// New makes an Intake. It returns ErrOptions for options that leave one out, for limits that set no pace per key or
+// a pace without a burst of 1 or more and a time above zero, for repeats with a window or a count below zero, and for
+// randomness that runs out before a salt.
 func New(o Options) (*Intake, error) {
 	missing := ""
 	switch {
@@ -106,12 +112,20 @@ func New(o Options) (*Intake, error) {
 	if missing != "" {
 		return nil, fmt.Errorf("%w: %s", ErrOptions, missing)
 	}
-	limits, err := newLimiter(o.Limits, o.Random, o.Now)
+	keyer, err := ratelimit.NewKeyer(o.Random)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrOptions, err)
+	}
+	limits, err := newLimiter(o.Limits, keyer, o.Now)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrOptions, err)
+	}
+	repeats, err := newRepeats(o.Repeats, keyer)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrOptions, err)
 	}
 	return &Intake{mailbox: o.Mailbox, catalogue: o.Catalogue, cases: o.Cases, material: o.Material, now: o.Now,
-		limits: limits}, nil
+		limits: limits, repeats: repeats}, nil
 }
 
 // Origin is where a report came from, as the caller knows it, for the limits by device and by network (Limits); its
@@ -127,13 +141,16 @@ type Origin struct {
 // Outcome says what became of a report.
 type Outcome string
 
-// The three outcomes.
+// The four outcomes.
 const (
 	// Opened is a report that opened a case of its own.
 	Opened Outcome = "opened"
-	// Joined is a report that joined a case already open, and opened none: the same report sent again, or the same
-	// reporter's report on the same subject for the same reason, soon after the first.
+	// Joined is a report that joined a case already open, and opened none: the same report sent again.
 	Joined Outcome = "joined"
+	// Repeated is a report that repeats its reporter's earlier report, about the same subject, for the same reason,
+	// soon after it (Repeats): it joined that first report's case, which Case and Number give, and opened none. The
+	// reporter's device holds its report as filed already under another ID.
+	Repeated Outcome = "repeated"
 	// Refused is a report that opened no case and joined none; Problem says why.
 	Refused Outcome = "refused"
 )
@@ -247,25 +264,41 @@ func (in *Intake) takeEvent(ctx context.Context, event nostr.Event, from Origin,
 	case !reason.Covers(report.Subject.Kind):
 		return refused(result, WrongSubject), nil
 	}
-	if wait, isTaken := in.limits.take(report.From, from); !isTaken {
-		result = refused(result, RateLimited)
-		result.RetryAfter = wait
-		return result, nil
-	}
 	c := cases.Case{ID: report.ID, Kind: cases.Report, Subject: report.Subject.Case(), Reason: report.Reason,
 		Class: reason.ClockID}
 	if _, err := cases.Open(c, in.now(), nil); err != nil {
 		return refusal(result, err)
 	}
-	record, _ := event.MarshalJSON()
+	if wait, isTaken := in.limits.take(report.From, from); !isTaken {
+		result = refused(result, RateLimited)
+		result.RetryAfter = wait
+		return result, nil
+	}
 	in.lock.Lock()
 	defer in.lock.Unlock()
+	now := in.now()
+	repeat := in.repeats.keyOf(report.From, c.Subject, c.Reason)
+	if number, isRepeat := in.repeats.first(repeat, now); isRepeat {
+		first, found, err := in.cases.Find(ctx, number)
+		switch {
+		case err != nil:
+			return Result{}, err
+		case found && first.ID != c.ID:
+			result.Outcome, result.Case, result.Number = Repeated, first, number
+			return result, nil
+		}
+	}
+	record, _ := event.MarshalJSON()
 	ref, err := in.material.Keep(ctx, ReportMaterial, record)
 	if err != nil {
 		return Result{}, err
 	}
 	c.Evidence = []cases.SealedRef{ref}
-	return in.open(ctx, result, c)
+	result, err = in.open(ctx, result, c)
+	if err == nil {
+		in.repeats.remember(repeat, result.Number, now)
+	}
+	return result, err
 }
 
 // open opens c and gives the result Opened with it.
