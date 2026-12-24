@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitIdentity
 import NamusKitWire
 import P256K
 
@@ -6,11 +7,12 @@ import P256K
 /// encrypted to its ``publicKey``.
 ///
 /// Make a new one at random, or read one the person already has from its 32 bytes, its hex or its `nsec` form. Keep
-/// its ``rawRepresentation`` in a secret store, such as NamusKitCore's keychain store, never in settings or logs. Its
-/// description never shows the key.
+/// it in NamusKitIdentity's `KeyRing`, in a namespace of its own, over a secret store such as NamusKitCore's keychain
+/// store, never in settings or logs. Its description never shows the key.
 ///
 /// ```swift
-/// let key = PrivateKey()
+/// let nostrKeys = KeyRing<PrivateKey>(secrets: keychain, namespace: "nostr-keys")
+/// let key = try await nostrKeys.loadOrCreate(named: "main")
 /// let note = try UnsignedEvent(author: key.publicKey, kind: .textNote, content: "Hello", createdAt: .now)
 ///     .signed(with: key)
 /// ```
@@ -112,5 +114,34 @@ extension PrivateKey: CustomStringConvertible, CustomDebugStringConvertible, Cus
     /// A mirror without children, so `dump` and debuggers that use mirrors don't show the key.
     public var customMirror: Mirror {
         Mirror(self, children: [], displayStyle: .struct)
+    }
+}
+
+extension PrivateKey: StoredKey {
+    /// Format 1: the key's 32 bytes.
+    public static var storedFormat: UInt8 {
+        1
+    }
+
+    /// Makes a new random key, as ``init()`` does.
+    public static func generate() -> PrivateKey {
+        PrivateKey()
+    }
+
+    /// Opens a key from its 32 stored bytes.
+    ///
+    /// - Throws: `IdentityError.malformedStoredData` if they aren't 32 bytes, or they're zero or not below the curve
+    ///   order.
+    public init(storedBytes: Data) throws(IdentityError) {
+        do {
+            try self.init(rawRepresentation: storedBytes)
+        } catch {
+            throw .malformedStoredData
+        }
+    }
+
+    /// The key's 32 bytes, the same as ``rawRepresentation``. They're secret: a ring keeps them in its secret store.
+    public var storedBytes: Data {
+        rawRepresentation
     }
 }
