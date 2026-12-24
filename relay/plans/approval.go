@@ -30,7 +30,11 @@ type Approval struct {
 	Events []string
 	// Author is the events' author's key, as 64 lowercase hex digits, when it's known: they're told.
 	Author string
-	// Photos are the photos the events' hold quarantined: their bans are lifted, so the blob server serves them again.
+	// Photos are the photos the events' hold quarantined, those a takedown of the case would mark Quarantined: their
+	// bans are lifted, so the blob server serves them again. A lift ends a hash's ban whichever case wrote it, since
+	// the ban list keeps one state per value, so the caller leaves out a photo another case still bans: one another
+	// open case's hold quarantined too, or a takedown removed; as a takedown keeps a photo another live event names
+	// (NamedElsewhere).
 	Photos []Photo
 }
 
