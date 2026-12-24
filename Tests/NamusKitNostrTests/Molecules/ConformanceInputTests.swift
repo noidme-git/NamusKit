@@ -9,6 +9,7 @@ import Testing
 ///
 /// Each entry is checked on its own, by ``FixtureCheck``: one this kit refuses is named in the problems a check
 /// returns, and the entries after it are still checked.
+@Suite(.timeLimit(.minutes(1)))
 struct ConformanceInputTests {
     /// The relay module's files name each person by the seed their key comes from, and give their public key, with its
     /// npub in the NIP-44 and gift-wrap files, but no secret key or nsec; its events have no NIP-19 note, and no
