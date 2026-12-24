@@ -7,23 +7,28 @@ import (
 )
 
 // commit records l, unless it holds no part, and puts it in place, as the chain decided, even when the journal can't
-// take it: then the store logs it, and records it with the next write. Then it compacts the journal when it's due.
-// The caller holds the lock.
+// take it: then the store logs it, and records it with a later write's snapshot. While the journal is behind after a
+// snapshot failed, l waits in memory with the writes before it, and the store tries no snapshot until it's due. Then
+// it compacts the journal when that's due. The caller holds the lock.
 func (s *Store) commit(l line) {
 	if l == (line{}) {
 		return
 	}
-	if err := s.record(l); err != nil {
-		s.logf("facts: a write couldn't be recorded, and will be with the next: %v", describe(err))
+	s.writes++
+	if !s.behind || s.writes >= s.retryAt {
+		if err := s.record(l); err != nil {
+			s.logf("facts: a write couldn't be recorded, and will be with a later one: %v", describe(err))
+		}
 	}
 	s.state.apply(l)
 	s.compactWhenDue()
 }
 
 // decide records l, a moderator's decision, and puts it in place once it's recorded: a decision the disk refused
-// changes nothing, and its caller makes it again. Then it compacts the journal when it's due. The caller holds the
-// lock.
+// changes nothing, and its caller makes it again. A decision doesn't wait for a snapshot's next try: it's rare, and
+// it has to be recorded to count. Then it compacts the journal when it's due. The caller holds the lock.
 func (s *Store) decide(l line) error {
+	s.writes++
 	if err := s.record(l); err != nil {
 		return err
 	}
@@ -49,20 +54,19 @@ func (s *Store) record(l line) error {
 }
 
 // compactWhenDue replaces the journal with a snapshot of the facts once it holds the store's bound of lines, and
-// twice the lines the snapshot takes, so it grows with the facts, not with the writes. After a compaction fails, the
-// journal grows by the bound again before the next try. The caller holds the lock.
+// twice the lines the snapshot takes, so it grows with the facts, not with the writes. The caller holds the lock.
 func (s *Store) compactWhenDue() {
-	if s.behind || s.lines < s.bound || s.lines < 2*s.state.size() || s.lines < s.retryAt {
+	if s.behind || s.writes < s.retryAt || s.lines < s.bound || s.lines < 2*s.state.size() {
 		return
 	}
 	if err := s.compact(); err != nil {
-		s.retryAt = s.lines + s.bound
 		s.logf("facts: the journal couldn't be compacted: %v", describe(err))
 	}
 }
 
 // compact replaces the journal's lines with a snapshot of the facts, which leaves out the held events that have
-// lapsed. The caller holds the lock.
+// lapsed. A snapshot costs work and memory in proportion to every fact, so after one fails, the store tries the next
+// once the bound's number of writes has gone by, but for a moderator's decision. The caller holds the lock.
 func (s *Store) compact() error {
 	s.state.prune(s.now())
 	written := 0
@@ -75,9 +79,10 @@ func (s *Store) compact() error {
 		}
 	})
 	if err != nil {
+		s.retryAt = s.writes + s.bound
 		return err
 	}
-	s.lines, s.behind = written, false
+	s.lines, s.behind, s.retryAt = written, false, 0
 	return nil
 }
 

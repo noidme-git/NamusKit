@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -110,10 +111,12 @@ func TestTheJournalGrowsToTwiceItsFactsBeforeACompaction(t *testing.T) {
 	}
 }
 
-// failingFiles are the system's files, whose writes fail while failing is set, as a full disk's do.
+// failingFiles are the system's files, whose writes fail while failing is set, as a full disk's do. Refused counts
+// the writes they refused.
 type failingFiles struct {
 	journal.Files
 	failing bool
+	refused int
 }
 
 // OpenFile opens the file at path as the system does, with writes that fail while the files are failing.
@@ -136,6 +139,7 @@ var errDiskFull = errors.New("no space left on device")
 
 func (f failingFile) Write(data []byte) (int, error) {
 	if f.files.failing {
+		f.files.refused++
 		return 0, errDiskFull
 	}
 	return f.File.Write(data)
@@ -152,28 +156,87 @@ func TestAWriteTheDiskRefusedIsRecordedWithTheNext(t *testing.T) {
 	store.Accept(alice.Input(note(0), start))
 	disk.failing = true
 	store.Hold(bob.Input(listing("bike", 1), start.Add(time.Minute)), heldReasons)
-	store.SetAddress(addressOf(alice, "phone"), policy.AddressFacts{Category: "phones", Published: start})
 	if _, held := store.Held(idOf(bob, listing("bike", 1))); !held {
 		t.Error("a hold the disk refused isn't answered: the store must answer as the chain decided")
 	}
 	disk.failing = false
-	store.SetAddress(addressOf(alice, "car"), policy.AddressFacts{Category: "cars", Published: start})
+	store.SetAddress(addressOf(alice, "phone"), policy.AddressFacts{Category: "phones", Published: start})
 	want := answers(store)
 	if err := store.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
 	if got := answers(open(t, options(o.Dir, clock))); !slices.Equal(got, want) {
-		t.Errorf("after the disk refused two writes, the store opened again answers\n%s\nwant\n%s", lines(got),
+		t.Errorf("after the disk refused a write, the store opened again answers\n%s\nwant\n%s", lines(got),
 			lines(want))
 	}
-	if len(logged) != 2 {
-		t.Errorf("logged %q, want a line for each write the disk refused", logged)
+	if len(logged) != 1 {
+		t.Errorf("logged %q, want a line for the write the disk refused", logged)
 	}
+	checkLogGivesNoFact(t, logged, o.Dir)
+}
+
+func TestWhileTheDiskRefusesASnapshotIsTriedOnceABound(t *testing.T) {
+	clock := testkit.NewManualClock(noon)
+	o := options(t.TempDir(), clock)
+	o.Bound = 5
+	disk := &failingFiles{Files: journal.SystemFiles()}
+	o.Files = disk
+	var logged []string
+	o.Log = func(line string) { logged = append(logged, line) }
+	store := open(t, o)
+	commitMorning(store)
+	carols := func(from, to int) {
+		for index := from; index < to; index++ {
+			store.SetAddress(addressOf(carol, strconv.Itoa(index)), policy.AddressFacts{Category: "homes"})
+		}
+	}
+	// Twelve writes the disk refuses. The first leaves the journal behind, the second tries a snapshot, and once that
+	// fails, the store tries the next after five more writes, the bound: at the seventh and the twelfth. Each try
+	// costs work in proportion to every fact, so one a write would hold up every write after it.
+	disk.failing = true
+	carols(0, 12)
+	if disk.refused != 4 {
+		t.Errorf("the disk was asked %d times, want 4: the first write, then a snapshot at once and each five writes",
+			disk.refused)
+	}
+	if len(logged) != 4 {
+		t.Errorf("logged %d lines, want one for each time the disk refused: %q", len(logged), logged)
+	}
+	if live := store.Live(carol.Signer.PublicKey(), "homes"); live != 12 {
+		t.Errorf("%d of the writes the disk refused are answered, want all 12, from memory", live)
+	}
+
+	// The disk takes writes again: the try five writes after the last records every write it missed.
+	disk.failing = false
+	carols(12, 16)
+	if disk.refused != 4 || len(logged) != 4 {
+		t.Errorf("the disk was asked %d times, and %d lines logged, before the next try: want 4 and 4",
+			disk.refused, len(logged))
+	}
+	carols(16, 17)
+	want := answers(store)
+	if err := store.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	again := open(t, options(o.Dir, clock))
+	if got := answers(again); !slices.Equal(got, want) {
+		t.Errorf("once a snapshot succeeded, the store opened again answers\n%s\nwant\n%s", lines(got), lines(want))
+	}
+	if live := again.Live(carol.Signer.PublicKey(), "homes"); live != 17 {
+		t.Errorf("after a restart %d of carol's writes are kept, want 17", live)
+	}
+	checkLogGivesNoFact(t, logged, o.Dir)
+}
+
+// checkLogGivesNoFact fails the test when a line of logged names the store's folder, dir, or gives a fact the tests
+// write: a key, an ID, a d tag or a category.
+func checkLogGivesNoFact(t *testing.T, logged []string, dir string) {
+	t.Helper()
 	for _, line := range logged {
-		for _, secret := range []string{alice.Signer.PublicKey(), bob.Signer.PublicKey(),
-			idOf(bob, listing("bike", 1)), "bike", "phones"} {
+		for _, secret := range []string{dir, alice.Signer.PublicKey(), bob.Signer.PublicKey(), carol.Signer.PublicKey(),
+			idOf(bob, listing("bike", 1)), "bike", "phones", "homes"} {
 			if strings.Contains(line, secret) {
-				t.Errorf("the log line %q gives a fact", line)
+				t.Errorf("the log line %q gives %q", line, secret)
 			}
 		}
 	}
