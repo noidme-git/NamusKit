@@ -4,10 +4,10 @@ import NamusKitIdentity
 import NamusKitTesting
 import Testing
 
-/// An install's App Attest proofs: the first attests a new key, and the secret store keeps the key and its attestation,
-/// which each proof gives again until the server knows the key; from then on each proof is an assertion; a reset
-/// forgets the key; a device that can't attest gives none; and a secret store that can't be read never leads to a new
-/// key.
+/// An install's App Attest proofs: each is the key's assertion over its own request's client data; the first attests a
+/// new key, and the secret store keeps the key and its attestation, which each proof carries again beside its
+/// assertion until the server knows the key; from then on each proof is the assertion alone; a reset forgets the key; a
+/// device that can't attest gives none; and a secret store that can't be read never leads to a new key.
 @Suite(.timeLimit(.minutes(1))) struct InstallAttestationTests {
     static let label = "example-attest-v1"
     static let server = "wss://relay.example"
@@ -40,6 +40,23 @@ import Testing
         )
     }
 
+    /// The client data of another request, for the same server and login key.
+    static let otherAssertionData = AttestationClientData.assertion(
+        label: label,
+        server: server,
+        challenge: "challenge-2",
+        loginKey: "login-key-1"
+    )
+
+    /// A proof the fake service numbers: key `key`, assertion `assertion`, and attestation `attestation`, if any.
+    static func proof(key: Int, assertion: Int, attestation: Int? = nil) -> InstallAttestation.Proof {
+        InstallAttestation.Proof(
+            keyID: "key-\(key)",
+            assertion: Data("assertion-\(assertion)".utf8),
+            attestation: attestation.map { Data("attestation-\($0)".utf8) }
+        )
+    }
+
     var keysMade: Int {
         service.calls.count { $0 == .generateKey }
     }
@@ -56,25 +73,30 @@ import Testing
 // MARK: - The first proof, and the ones after
 
 extension InstallAttestationTests {
-    @Test func theFirstProofMakesAKeyAndAttestsIt() async throws {
+    @Test func theFirstProofAttestsANewKeyAndAssertsOverItsRequestWithIt() async throws {
         let attestation = makeAttestation()
 
         let proof = try await proof(from: attestation)
 
-        #expect(proof == .attestation(keyID: "key-1", data: Data("attestation-1".utf8)))
+        #expect(proof == Self.proof(key: 1, assertion: 1, attestation: 1))
         #expect(service.calls == [
             .generateKey,
-            .attestKey(keyID: "key-1", clientDataHash: Self.attestationData("key-1").hash)
+            .attestKey(keyID: "key-1", clientDataHash: Self.attestationData("key-1").hash),
+            .generateAssertion(keyID: "key-1", clientDataHash: assertionData.hash)
         ])
     }
 
-    @Test func untilTheServerKnowsTheKeyEachProofGivesTheKeptAttestation() async throws {
+    @Test func untilTheServerKnowsTheKeyEachProofCarriesTheKeptAttestationBesideItsOwnAssertion() async throws {
         let attestation = makeAttestation()
         _ = try await proof(from: attestation)
 
-        let second = try await proof(from: attestation)
+        let second = try await attestation.proof(
+            attestationData: { Self.attestationData($0) },
+            assertionData: Self.otherAssertionData
+        )
 
-        #expect(second == .attestation(keyID: "key-1", data: Data("attestation-1".utf8)))
+        #expect(second == Self.proof(key: 1, assertion: 2, attestation: 1))
+        #expect(service.calls.last == .generateAssertion(keyID: "key-1", clientDataHash: Self.otherAssertionData.hash))
         #expect(keysMade == 1)
         #expect(attestationsAsked == 1)
     }
@@ -85,7 +107,7 @@ extension InstallAttestationTests {
         let relaunched = makeAttestation()
         let proof = try await proof(from: relaunched)
 
-        #expect(proof == .attestation(keyID: "key-1", data: Data("attestation-1".utf8)))
+        #expect(proof == Self.proof(key: 1, assertion: 2, attestation: 1))
         #expect(keysMade == 1)
         #expect(attestationsAsked == 1)
     }
@@ -100,8 +122,8 @@ extension InstallAttestationTests {
         )
 
         // A key is attested once, so the kept attestation is the only one key-1 will have.
-        #expect(proof == .attestation(keyID: "key-2", data: Data("attestation-2".utf8)))
-        #expect(service.calls.suffix(2) == [
+        #expect(proof == Self.proof(key: 2, assertion: 2, attestation: 2))
+        #expect(service.calls.suffix(3) == [
             .generateKey,
             .attestKey(
                 keyID: "key-2",
@@ -110,11 +132,12 @@ extension InstallAttestationTests {
                     server: Self.server,
                     keyID: "key-2"
                 ).hash
-            )
+            ),
+            .generateAssertion(keyID: "key-2", clientDataHash: assertionData.hash)
         ])
     }
 
-    @Test func onceTheServerKnowsTheKeyEachProofIsAnAssertion() async throws {
+    @Test func onceTheServerKnowsTheKeyEachProofIsTheAssertionAlone() async throws {
         let attestation = makeAttestation()
         _ = try await proof(from: attestation)
 
@@ -122,8 +145,8 @@ extension InstallAttestationTests {
         let first = try await proof(from: attestation)
         let second = try await proof(from: attestation)
 
-        #expect(first == .assertion(keyID: "key-1", data: Data("assertion-1".utf8)))
-        #expect(second == .assertion(keyID: "key-1", data: Data("assertion-2".utf8)))
+        #expect(first == Self.proof(key: 1, assertion: 2))
+        #expect(second == Self.proof(key: 1, assertion: 3))
         #expect(service.calls.suffix(2) == [
             .generateAssertion(keyID: "key-1", clientDataHash: assertionData.hash),
             .generateAssertion(keyID: "key-1", clientDataHash: assertionData.hash)
@@ -138,7 +161,7 @@ extension InstallAttestationTests {
 
         let proof = try await proof(from: makeAttestation())
 
-        #expect(proof == .assertion(keyID: "key-1", data: Data("assertion-1".utf8)))
+        #expect(proof == Self.proof(key: 1, assertion: 2))
     }
 
     @Test func theServerKnowingAKeyBeforeAnyIsMadeChangesNothing() async throws {
@@ -147,7 +170,7 @@ extension InstallAttestationTests {
         try await attestation.serverKnowsKey("key-1")
         let proof = try await proof(from: attestation)
 
-        #expect(proof == .attestation(keyID: "key-1", data: Data("attestation-1".utf8)))
+        #expect(proof == Self.proof(key: 1, assertion: 1, attestation: 1))
     }
 
     @Test func theServerKnowingAKeyThatGaveWayToAnotherChangesNothing() async throws {
@@ -161,8 +184,8 @@ extension InstallAttestationTests {
         let next = try await proof(from: attestation)
 
         #expect(first.keyID == "key-1")
-        #expect(second == .attestation(keyID: "key-2", data: Data("attestation-2".utf8)))
-        #expect(next == second)
+        #expect(second == Self.proof(key: 2, assertion: 2, attestation: 2))
+        #expect(next == Self.proof(key: 2, assertion: 3, attestation: 2))
     }
 
     @Test func proofsAskedForAtOnceShareOneNewKeyAndOneAttestation() async throws {
@@ -176,8 +199,11 @@ extension InstallAttestationTests {
         #expect(await eventually { held.supportChecks == 2 })
         held.releaseKeys()
 
-        let proofs = [try await first, try await second]
-        #expect(proofs == Array(repeating: .attestation(keyID: "key-1", data: Data("attestation-1".utf8)), count: 2))
+        let proofs = [try await first, try await second].compactMap(\.self)
+        // Each asserts over its own request; which of the two signs first is the actor's choice.
+        #expect(proofs.map(\.keyID) == ["key-1", "key-1"])
+        #expect(proofs.map(\.attestation) == Array(repeating: Data("attestation-1".utf8), count: 2))
+        #expect(Set(proofs.map(\.assertion)) == [Data("assertion-1".utf8), Data("assertion-2".utf8)])
         #expect(keysMade == 1)
         #expect(attestationsAsked == 1)
     }
@@ -194,10 +220,11 @@ extension InstallAttestationTests {
         try await attestation.reset()
         let proof = try await proof(from: attestation)
 
-        #expect(proof == .attestation(keyID: "key-2", data: Data("attestation-2".utf8)))
-        #expect(service.calls.suffix(2) == [
+        #expect(proof == Self.proof(key: 2, assertion: 2, attestation: 2))
+        #expect(service.calls.suffix(3) == [
             .generateKey,
-            .attestKey(keyID: "key-2", clientDataHash: Self.attestationData("key-2").hash)
+            .attestKey(keyID: "key-2", clientDataHash: Self.attestationData("key-2").hash),
+            .generateAssertion(keyID: "key-2", clientDataHash: assertionData.hash)
         ])
     }
 
@@ -213,13 +240,11 @@ extension InstallAttestationTests {
         held.releaseKeys()
 
         await #expect(throws: CancellationError.self) { try await first.value }
-        guard case .attestation(let keyID, _)? = try await second.value else {
-            Issue.record("The proof after the reset isn't an attestation")
-            return
-        }
-        try await attestation.serverKnowsKey(keyID)
+        let afterReset = try #require(try await second.value)
+        #expect(afterReset.attestation == Data("attestation-1".utf8))
+        try await attestation.serverKnowsKey(afterReset.keyID)
         let relaunched = try await proof(from: makeAttestation())
-        #expect(relaunched == .assertion(keyID: keyID, data: Data("assertion-1".utf8)))
+        #expect(relaunched == InstallAttestation.Proof(keyID: afterReset.keyID, assertion: Data("assertion-2".utf8)))
         #expect(keysMade == 2)
     }
 
@@ -244,7 +269,7 @@ extension InstallAttestationTests {
 
         let proof = try await proof(from: makeAttestation())
 
-        #expect(proof == .attestation(keyID: "key-2", data: Data("attestation-2".utf8)))
+        #expect(proof == Self.proof(key: 2, assertion: 2, attestation: 2))
     }
 
     @Test func aDeviceThatCantAttestGivesNoProofEvenWhileTheStoreCantBeRead() async throws {
@@ -270,7 +295,7 @@ extension InstallAttestationTests {
 
         secrets.stopFailing()
         let proof = try await proof(from: attestation)
-        #expect(proof == .assertion(keyID: "key-1", data: Data("assertion-1".utf8)))
+        #expect(proof == Self.proof(key: 1, assertion: 2))
         #expect(keysMade == 1)
     }
 
@@ -332,7 +357,7 @@ extension InstallAttestationTests {
         #expect(second.isComplete)
         #expect(secrets.load("install-attestation.key-id") == nil)
         let proof = try await proof(from: makeAttestation())
-        #expect(proof == .attestation(keyID: "key-2", data: Data("attestation-2".utf8)))
+        #expect(proof == Self.proof(key: 2, assertion: 2, attestation: 2))
     }
 
     @Test func aWipeWhileTheStoreIsLockedStaysPendingAndForgetsTheKeyOnceItsUnlocked() async throws {

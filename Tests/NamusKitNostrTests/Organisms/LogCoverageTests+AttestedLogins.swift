@@ -4,6 +4,7 @@ import NamusKitIdentity
 @testable import NamusKitNostr
 import NamusKitRealtime
 import NamusKitTesting
+import NamusKitWire
 import Testing
 
 extension LogCoverageTests {
@@ -14,29 +15,39 @@ extension LogCoverageTests {
         let asserted = Data("alice's assertion".utf8)
         let service = FakeAppAttest(keyIDs: ["alice-install-key"], attestations: [attested], assertions: [asserted])
         let attestation = InstallAttestation(service: service, secrets: InMemorySecretStore())
+        let made = MadeProofs()
         let harness = RelayHarness(log: log)
         await harness.relay.setCredentials([
-            .attested(signer: LocalSigner(alice), attestation: attestation, tagName: "alice-proof", label: "alice-v1")
+            .attested(
+                signer: LocalSigner(alice),
+                attestation: attestation,
+                tagName: "alice-proof",
+                label: "alice-v1",
+                proofMade: made.keep
+            )
         ])
         let socket = try await harness.open()
 
-        // An attestation; once the relay knows the key, an assertion; then an assertion the device fails to make.
+        // An assertion beside the attestation; once the relay knows the key, an assertion alone; then an assertion
+        // the device fails to make.
         var logins = [try await acceptedLogin(answering: "alice-challenge-1", on: socket)]
-        try await attestation.serverKnowsKey("alice-install-key")
+        try await attestation.serverKnowsKey(try made.latestKeyID())
         logins.append(try await acceptedLogin(answering: "alice-challenge-2", on: socket))
         service.fail(.generateAssertion, with: .serverUnavailable)
         logins.append(try await acceptedLogin(answering: "alice-challenge-3", on: socket))
         await waitUntil { entries(saying: " accepted ").count == 3 }
 
-        let proofs = logins.map { login in login.tags.first { $0.name == "alice-proof" }?.values.first }
-        #expect(proofs == ["attestation", "assertion", nil])
+        let proofs = logins.map { login in login.tags.filter { $0.name == "alice-proof" }.compactMap(\.values.first) }
+        #expect(proofs == [["assertion", "attestation"], ["assertion"], []])
         let failure = "A credential's login tags for \(token(relayURL)) failed: AppAttestError.serverUnavailable"
         expectEntry(.warning, "nostr.relay", failure)
-        // "alice" covers the key ID, the tag's name, the label and the challenges; the proofs go in base64.
+        // "alice" covers the key ID, the tag's name, the label and the challenges; the proofs go in base64url.
         expectNothingPersonal(revealing: logins)
         for entry in sink.entries {
             for proof in [attested, asserted] {
-                #expect(entry.message.contains(proof.base64EncodedString()) == false, "\(entry.message)")
+                for encoded in [proof.base64EncodedString(), Base64URL.encode(proof)] {
+                    #expect(entry.message.contains(encoded) == false, "\(entry.message)")
+                }
             }
         }
     }

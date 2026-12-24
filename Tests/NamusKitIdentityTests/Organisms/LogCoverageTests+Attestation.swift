@@ -125,20 +125,19 @@ extension LogCoverageTests {
 
     // MARK: Apple's rules for keys
 
-    @Test func aKeyTheServiceDoesntHoldIsAWarning() async throws {
+    @Test func aKeptKeyTheServiceDoesntHoldIsAWarningWhetherOrNotTheServerKnowsIt() async throws {
         let service = makeAttestationService()
         let attestation = InstallAttestation(service: service, secrets: secrets, log: log)
         _ = try await proof(from: attestation)
-        try await attestation.serverKnowsKey("alice-key-1")
+        service.fail(.generateAssertion, with: .invalidKey)
+        _ = try await proof(from: attestation)
+        try await attestation.serverKnowsKey("alice-key-2")
         service.fail(.generateAssertion, with: .invalidKey)
 
         _ = try await proof(from: attestation)
 
-        expectEntry(
-            .warning,
-            Self.attestationCategory,
-            "The service doesn't hold the key the server knows: attesting a new one"
-        )
+        let warning = "The service doesn't hold the kept key: attesting a new one"
+        #expect(sink.entries.count { $0.level == .warning && $0.message == warning } == 2)
         expectNoAttestationSecrets()
     }
 
