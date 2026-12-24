@@ -202,6 +202,17 @@ struct DeletionTests {
         #expect(atApp[1].id == atApp[2].id)
     }
 
+    /// The pool sends no deletion the app's relay would refuse, as its published limits say: that's the relay's
+    /// refusal, not a relay nothing reaches, so the listing isn't taken for deleted there.
+    @Test func aDeletionThePoolDidntSendToTheAppsRelayIsNotAllowed() async throws {
+        let id = try await created()
+        await relays.makeUnreachable(FakeRelays.app)
+
+        await #expect(throws: ListingsError.notAllowed) {
+            try await service().delete(id, key: .sample("delete-1"))
+        }
+    }
+
     @Test func aRelayNothingReachesIsLeftOutRatherThanWaitedFor() async throws {
         let id = try await created(mirrors: [FakeRelays.mirror, FakeRelays.secondMirror])
         await relays.makeUnreachable(FakeRelays.secondMirror)
