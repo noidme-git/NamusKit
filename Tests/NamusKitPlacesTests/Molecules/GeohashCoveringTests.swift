@@ -4,32 +4,16 @@ import Testing
 @testable import NamusKitPlaces
 
 /// A cell's chain of parents, the cells of a chosen length that cover an area, and how far a cell's points can be from
-/// its centre, at latitudes from the equator to near the North Pole and across the 180th meridian. Relays match a cell
-/// exactly, so a post files itself under a chain, and a reader asks for the cells of one length that cover its area.
+/// its centre, at latitudes from the equator to near the North Pole, south of the equator and west of the prime
+/// meridian, and across the 180th meridian. Relays match a cell exactly, so a post files itself under a chain, and a
+/// reader asks for the cells of one length that cover its area.
 @Suite("Geohash chains, coverings at a chosen length, and half-diagonals")
 struct GeohashCoveringTests {
-    /// A point the suite works around, named for where it is.
-    struct Sample: Sendable, CustomTestStringConvertible {
-        let name: String
-        let point: Coordinate
-
-        var testDescription: String { name }
-    }
-
-    static let samples = [
-        Sample(name: "the equator", point: coordinate(0, 10)),
-        Sample(name: "13° north", point: coordinate(13, 10)),
-        Sample(name: "28.6° north", point: coordinate(28.6, 10)),
-        Sample(name: "60° north", point: coordinate(60, 10)),
-        Sample(name: "89° north", point: coordinate(89, 10)),
-        Sample(name: "the 180th meridian", point: coordinate(13, 179.99))
-    ]
-
     // MARK: Chains
 
     @Test("A chain is the cell's parents at the lengths asked for, coarsest first, each a prefix of the next",
-          arguments: samples)
-    func chainIsCoarsestFirstAndPrefixes(_ sample: Sample) {
+          arguments: GeohashSample.all)
+    func chainIsCoarsestFirstAndPrefixes(_ sample: GeohashSample) {
         let cell = Geohash(sample.point, length: 9)
         let chain = cell.chain(lengths: 3...9)
         #expect(chain.map(\.length) == Array(3...9))
@@ -44,8 +28,8 @@ struct GeohashCoveringTests {
         #expect(cell.chain(lengths: 3...6).map(\.rawValue) == ["u4p", "u4pr", "u4pru", "u4pruy"])
     }
 
-    @Test("A chain leaves out lengths longer than the cell's, and lengths no geohash has", arguments: samples)
-    func chainLeavesOutLongerLengths(_ sample: Sample) {
+    @Test("A chain leaves out lengths longer than the cell's, and lengths no geohash has", arguments: GeohashSample.all)
+    func chainLeavesOutLongerLengths(_ sample: GeohashSample) {
         let cell = Geohash(sample.point, length: 5)
         #expect(cell.chain(lengths: 3...8).map(\.length) == [3, 4, 5])
         #expect(cell.chain(lengths: 3...8).last == cell)
@@ -55,8 +39,9 @@ struct GeohashCoveringTests {
 
     // MARK: Coverings at a chosen length
 
-    @Test("Every point within the radius is in a cell of the covering, at each length that fits", arguments: samples)
-    func coveringAtLengthHoldsEveryPointWithinTheRadius(_ sample: Sample) {
+    @Test("Every point within the radius is in a cell of the covering, at each length that fits",
+          arguments: GeohashSample.all)
+    func coveringAtLengthHoldsEveryPointWithinTheRadius(_ sample: GeohashSample) {
         var random = SeededRandomNumberGenerator(seed: 31)
         var checked = 0
         for length in 3...6 {
@@ -84,8 +69,8 @@ struct GeohashCoveringTests {
     }
 
     @Test("A covering is the same for equal areas, starts at the centre's cell and grows through neighbours",
-          arguments: samples)
-    func coveringIsDeterministic(_ sample: Sample) throws {
+          arguments: GeohashSample.all)
+    func coveringIsDeterministic(_ sample: GeohashSample) throws {
         let region = Region(center: sample.point, radius: .kilometers(3))
         let decoded = try JSONDecoder().decode(Region.self, from: JSONEncoder().encode(region))
         let cells = try #require(Geohash.cells(covering: region, length: 5, limit: 2_000))
@@ -99,8 +84,8 @@ struct GeohashCoveringTests {
     }
 
     @Test("A covering that needs more cells than the limit gives nil, and one that needs just the limit is whole",
-          arguments: samples)
-    func overLimitGivesNil(_ sample: Sample) throws {
+          arguments: GeohashSample.all)
+    func overLimitGivesNil(_ sample: GeohashSample) throws {
         let region = Region(center: sample.point, radius: .kilometers(1))
         let whole = try #require(Geohash.cells(covering: region, length: 6, limit: 5_000))
         #expect(whole.count > 1)
@@ -187,8 +172,8 @@ struct GeohashCoveringTests {
     // MARK: Half-diagonals
 
     @Test("A cell's half-diagonal is the accuracy a location coarsened to the cell gets, and no point of it is farther",
-          arguments: samples)
-    func halfDiagonalMatchesCoarsening(_ sample: Sample) throws {
+          arguments: GeohashSample.all)
+    func halfDiagonalMatchesCoarsening(_ sample: GeohashSample) throws {
         var random = SeededRandomNumberGenerator(seed: 32)
         for precision in [LocationPrecision.district, .neighborhood] {
             let cell = Geohash(sample.point, length: try #require(precision.geohashLength))

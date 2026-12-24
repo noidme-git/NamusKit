@@ -7,7 +7,9 @@ import Testing
 /// snapping length, of the finest length that fits the budget, and holding the whole circle around the true position.
 @Suite("Area covers: the cells an area query asks for")
 struct AreaCoverTests {
-    static let latitudes = [13.0, 28.6]
+    /// The geohash samples the covers are checked around: north and south of the equator, east and west of the prime
+    /// meridian.
+    static let samples = [GeohashSample.north13, .north28, .southWest]
     static let radii: [Distance] = [.kilometers(1), .kilometers(5), .kilometers(50)]
 
     /// Two points just inside opposite corners of `cell`.
@@ -19,9 +21,9 @@ struct AreaCoverTests {
         )
     }
 
-    @Test("Two positions in one cell of the snapping length give the same cover", arguments: latitudes, radii)
-    func twoPositionsInOneCellGiveTheSameCover(latitude: Double, radius: Distance) {
-        let cell = Geohash(coordinate(latitude, 10), length: 6)
+    @Test("Two positions in one cell of the snapping length give the same cover", arguments: samples, radii)
+    func twoPositionsInOneCellGiveTheSameCover(_ sample: GeohashSample, radius: Distance) {
+        let cell = Geohash(sample.point, length: 6)
         let corners = Self.opposite(cornersOf: cell)
         let cover = AreaCover(Region(center: corners.southWest, radius: radius))
         #expect(cover.isEverywhere == false)
@@ -30,9 +32,9 @@ struct AreaCoverTests {
     }
 
     @Test("A cover holds every point within the radius of the true position, wherever in its cell that is",
-          arguments: latitudes, radii)
-    func coverHoldsTheTrueCircle(latitude: Double, radius: Distance) throws {
-        let cell = Geohash(coordinate(latitude, 10), length: 6)
+          arguments: samples, radii)
+    func coverHoldsTheTrueCircle(_ sample: GeohashSample, radius: Distance) throws {
+        let cell = Geohash(sample.point, length: 6)
         let bounds = cell.bounds
         let corners = [
             coordinate(bounds.north - bounds.height * 0.001, bounds.east - bounds.width * 0.001),

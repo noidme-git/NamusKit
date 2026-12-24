@@ -16,9 +16,9 @@
       "sha256": "e6fc9b96d939eb8bc5589f223400f638683fba05608df5e2a08243c9732475c0"
     },
     "geohash": {
-      "cases": 73,
+      "cases": 85,
       "madeOn": "macOS 27.2.1 (26B131)",
-      "sha256": "e3c93f3409c27e460a1f33225f6d757ab6352bb381925d1306b4938a413b0d9d"
+      "sha256": "d691c35b0aa1bfb1131fc9bb9de7432a0da9c76c9490cf136e249fd381f9144b"
     }
   },
   "v": 1
