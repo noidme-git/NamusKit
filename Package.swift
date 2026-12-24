@@ -141,7 +141,7 @@ let package = Package(
         .testTarget(name: "NamusKitOnboardingUITests", dependencies: ["NamusKitOnboardingUI", "NamusKitCore", "NamusKitUI", "NamusKitNotifications", "NamusKitPlaces"]),
         .testTarget(name: "NamusKitPlacesUITests", dependencies: ["NamusKitPlacesUI", "NamusKitCore", "NamusKitUI", "NamusKitPlaces", "NamusKitTesting"]),
         .testTarget(name: "NamusKitModerationUITests", dependencies: ["NamusKitModerationUI", "NamusKitModeration", "NamusKitUI", "NamusKitCore", "NamusKitCoreTesting"]),
-        .testTarget(name: "NamusKitTrustUITests", dependencies: ["NamusKitTrustUI", "NamusKitTrust", "NamusKitUI"]),
+        .testTarget(name: "NamusKitTrustUITests", dependencies: ["NamusKitTrustUI", "NamusKitTrust", "NamusKitUI", "NamusKitCore"]),
         .testTarget(name: "NamusKitLanguageTests", dependencies: ["NamusKitLanguage", "NamusKitCore", "NamusKitWire", "NamusKitIdentity", "NamusKitTesting", "NamusKitUI", "NamusKitOnboardingUI"]),
         .testTarget(name: "NamusKitRendererTests", dependencies: ["NamusKitRenderer", "NamusKitLanguage", "NamusKitUI", "NamusKitApp", "NamusKitCore", "NamusKitWire", "NamusKitIdentity", "NamusKitRealtime", "NamusKitAPI", "NamusKitTesting", "NamusKitRendererTesting"], resources: [.process("Resources")]),
         .testTarget(
