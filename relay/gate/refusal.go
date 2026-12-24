@@ -27,4 +27,6 @@ const (
 	WriteNeedsAuthor Refusal = "write.author"
 	// WriteNotTaken is a write of events the relay takes from no one.
 	WriteNotTaken Refusal = "write.none"
+	// WriteNeedsAttestation is a write its rule takes only with an attestation, from a connection that holds none.
+	WriteNeedsAttestation Refusal = "write.attest"
 )

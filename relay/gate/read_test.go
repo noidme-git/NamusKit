@@ -18,16 +18,23 @@ var (
 	id    = strings.Repeat("d", 64)
 )
 
-// claims is a relay's record of the keys that logged in to it: true for each that has.
+// claims is a relay's record of the keys that logged in to it: each that has, and whether it proved itself with an
+// attestation.
 type claims map[string]bool
 
 // Claimed reports whether key has logged in to the relay.
 func (c claims) Claimed(key string) bool {
+	_, found := c[key]
+	return found
+}
+
+// Proven reports whether key has logged in to the relay with an attestation.
+func (c claims) Proven(key string) bool {
 	return c[key]
 }
 
-// relayClaims are the keys that logged in to the tests' relay: own and other, never tag.
-var relayClaims = claims{own: true, other: true}
+// relayClaims are the keys that logged in to the tests' relay, none with an attestation: own and other, never tag.
+var relayClaims = claims{own: false, other: false}
 
 // guest is a connection that hasn't logged in; loggedIn is one logged in as own.
 var (

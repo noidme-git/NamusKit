@@ -11,6 +11,8 @@ type WriteRule struct {
 	Kinds []nostr.Kind
 	// Who may write them: Anyone, AnyLogin, Author or NoOne. Any other value refuses, as NoOne does.
 	Who Who
+	// Attest is how the rule asks for an attestation of the writes it lets through.
+	Attest AttestMode
 }
 
 // WritePolicy decides which events a connection may write (EVENT).
@@ -20,17 +22,24 @@ type WritePolicy struct {
 	Rules []WriteRule
 	// Operators are the keys whose connections every rule lets write: each a public key as 64 lowercase hex digits.
 	Operators []string
+	// Attest is how the relay takes the attestations the rules ask for.
+	Attest AttestPolicy
 }
 
 // WriteDecision is what a WritePolicy decides of one write.
 type WriteDecision struct {
 	// Refusal is why the write is refused; "" when it may go on.
 	Refusal Refusal
+	// Unattested says the write lacks the attestation its rule asks for: it's refused under AttestRequire, and goes
+	// on under AttestLog.
+	Unattested bool
 }
 
 // Check decides whether s may write event, the event as package nostr's ParseEvent read it: the rules read its kind
 // and its pubkey, and the relay behind the gate verifies it. A connection logged in as an operator may write any
-// event; any other meets the rule of the event's kind.
+// event, with no attestation; any other meets the rule of the event's kind: its who, and then its attestation. Under
+// NewKeys, a key's standing counts for an attestation: the author's, for an Author rule, and for another, that of
+// any key the connection logged in as.
 func (p WritePolicy) Check(s Session, event nostr.Event) WriteDecision {
 	if s.loggedInAsAny(p.Operators) {
 		return WriteDecision{}
@@ -39,7 +48,8 @@ func (p WritePolicy) Check(s Session, event nostr.Event) WriteDecision {
 	if !decided {
 		return WriteDecision{Refusal: WriteNotTaken}
 	}
-	switch p.Rules[index].Who {
+	rule, keys := p.Rules[index], s.Logins
+	switch rule.Who {
 	case Anyone:
 	case AnyLogin:
 		if !s.hasLogin() {
@@ -49,10 +59,11 @@ func (p WritePolicy) Check(s Session, event nostr.Event) WriteDecision {
 		if !s.loggedInAs(event.PubKey) {
 			return WriteDecision{Refusal: WriteNeedsAuthor}
 		}
+		keys = []string{event.PubKey}
 	default:
 		return WriteDecision{Refusal: WriteNotTaken}
 	}
-	return WriteDecision{}
+	return p.Attest.decide(rule.Attest, s, keys)
 }
 
 // decidedKinds are the kinds the rule decides; nil for every kind.
