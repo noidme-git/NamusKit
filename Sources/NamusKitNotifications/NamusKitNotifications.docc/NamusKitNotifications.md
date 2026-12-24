@@ -35,6 +35,9 @@ for it in tests, where it also acts as the person tapping and replying.
   holds none. A ``PushPassBook`` makes the ``PushPass`` each person gets to wake this device, one per
   ``PassAudience``, with the device's tokens sealed to the relay's key. It makes them again before they lapse, when the
   tokens change and when the relay moves to another key, and revokes them for a person the app no longer lets reach it.
+  It asks the relay to deny the passes of the people the app blocks, and in a data wipe, to take no pass made before
+  it. A ``PushSender`` wakes someone's device with the pass they gave, as a ``PushTemplate`` the relay knows, and
+  sends nothing the pass doesn't allow.
 
 Nothing in the kit is global: make each part once, where the app starts, and pass it on.
 
@@ -237,13 +240,48 @@ send(await passes.renewDue())            // when the app opens, and when the rel
 Each call that makes passes again gives them back by audience: send each to its holder. The book's log counts the
 passes and lines and says what the relay answered; it never writes a token, an audience, a pass or a key.
 
+Give the book the whole list of the people the app blocks each time it changes, most recently blocked first. The
+relay is asked to deny their passes, and answers a push it drops as it answers one it sends:
+
+```swift
+await passes.setBlocked(blocked.map(\.audience))   // the first 64; an empty list lifts every block
+```
+
+### Wake someone with the pass they gave
+
+Name each push the relay knows by its template and the classes it needs. A push the pass doesn't allow never leaves
+this device:
+
+```swift
+extension PushTemplate {
+    static let ring = PushTemplate(name: "ring", classes: .call)
+}
+
+let sender = PushSender(client: relay, log: log)
+
+switch await sender.wake(theirPass, as: .ring, hint: sealedCall, requestID: callID) {
+case .answered(let json):
+    handle(json)                   // "taken", or "gone" for a pass that lapsed
+case .notSent:
+    break                          // nothing left the device, as for a push the pass doesn't allow
+case .noAnswer(let mayHaveArrived):
+    retryLater(sameID: mayHaveArrived)
+}
+```
+
 ### Erase notifications in a data wipe
 
 ```swift
 notifier.register(into: &registry)   // first: takes everything off the lock screen, and holds back new ones
 mutes.register(into: &registry)
 push.register(into: &registry)       // asks the server to forget the token, waiting up to 10 seconds
+registry.add(passes.withdrawStep())  // no pass made before the wipe counts on the relay, then the lines go
+registry.add(installKeys.wipeStep()) // the install key, once the relay no longer needs it
 ```
+
+The passes' step runs in the wipe's withdraw phase, before anything is erased, while the network and the install key
+still work; the key ring's runs in the finish phase. Under the wipe's `DataWipe.WithdrawRule.mustSucceed`, a relay
+that can't be reached leaves the wipe pending, erasing nothing, until a resume finishes it.
 
 ### Test without the system
 
@@ -317,6 +355,8 @@ await scheduler.chooseAction("reply", on: "message-42", text: "On my way")
 - ``PushServerKey``
 - ``PushPassBook``
 - ``PushPass``
+- ``PushSender``
+- ``PushTemplate``
 - ``PushClasses``
 - ``PassAudience``
 - ``PassPolicy``
