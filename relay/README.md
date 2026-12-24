@@ -1,0 +1,61 @@
+# Relay parts
+
+Go packages for the server side of apps built on Nostr: the rules that decide which events a relay accepts, and the
+services around a relay. They're generic, so an operator composes them for any app and passes in the app's own
+values (hosts, word lists, keys, limits); the values in the packages are neutral defaults. MIT, as the rest of the
+repository.
+
+This folder is one Go module, kept outside the Swift package's sources. The repository's `go.work` uses it, so Go
+commands run from the repository's root as well as from here.
+
+## Levels
+
+Every package names its level in its doc comment, on a line of its own, and uses only its own level and those
+below. The layout tests check this on every run.
+
+| Level | Declared as | What it holds | Its rule |
+|---|---|---|---|
+| Atom | `Level: atom.` | a value, a rule, a parser or a seam (an interface) | no I/O, no logging, no clock and no shared randomness: the time and random bytes come in as values |
+| Molecule | `Level: molecule.` | a composition of atoms that gives the same result for the same input | takes the time as a `func() time.Time` and randomness as an `io.Reader`; no I/O |
+| Organism | `Level: organism.` | I/O and state: files, sockets, processes, the clock; every command and every seam's implementation | takes its clock, stores and network through its constructor |
+| Template | `Level: template.` | a ready-made wiring of organisms for one kind of use, with neutral values | uses any level below it |
+
+- **Test support** (fakes, a manual clock, fixtures) declares its level like any package, says so on the line beside
+  it, `Test support.`, and only tests and other test support import it.
+- **A deployment is not a level here.** An instance file, with its profiles, lists and secret paths, belongs to the
+  operator who runs it, and stays out of this tree.
+
+## Rules every package follows
+
+- **The standard library only.** A module from outside it comes with the maintainers' decision, which the layout
+  tests' allowlist names, and goes to the one package that needs it. Add or change one in this folder with the
+  workspace off (`GOWORK=off go get <module>@<version>`, then `GOWORK=off go mod tidy`), not with `GOFLAGS=-mod=mod`
+  from the root, and before committing go.mod check from the root that the module loads alone:
+  `GOWORK=off go -C relay list -deps -test ./...`.
+- **Nothing global.** No package-level state and no side effects at start: clocks, randomness, stores and the network
+  come in through constructors.
+- **No app inside.** No host, word list, key or product rule. An app's values are parameters.
+- **Secrets by reference.** A profile or an instance file names a secret's file, never its value, and refuses a value
+  shaped like a key.
+- **Private.** Nothing logs personal data or an event's contents.
+- **Documented.** A doc comment on every exported name; `gofmt` and `go vet` clean.
+
+## Tests
+
+Tests are table-driven and run on fakes and an injected clock: no network, no sleeps and no real keys. From the
+repository's root:
+
+```sh
+go vet ./relay/... && go test ./relay/...
+```
+
+or `go vet ./... && go test ./...` from this folder. On a machine several people build on, run them through its build
+queue, so heavy jobs take turns.
+
+The layout tests also check the tree against a list of app and host names kept outside it: set `RELAY_NAMES_FILE` to
+the list's path. Without it they say so and check the rest.
+
+## What stays out
+
+Nothing here deploys: no package or test reaches a server, a zone or a tunnel. An operator's instance pages, word
+lists, keys, deploy scripts and runbooks stay in the operator's own private repository, never in this tree.
