@@ -35,6 +35,10 @@ extension RelayPool {
     /// isn't sent there, and the answer is ``PublishOutcome/timedOut``, a retry: a slow relay holds the verdict no
     /// longer than that and its ``Relay/Configuration/publishTimeout``.
     ///
+    /// The pool's ``RelayHealth`` holds the event back from a relay whose writes are paused, and from a resting relay
+    /// the plan doesn't need while another relay takes it: the event isn't sent there, and that relay's answer is a
+    /// retry after its pause or rest. Every answer a relay gives counts toward its health.
+    ///
     /// With ``PublishPlan/Acceptance/anyOne`` the verdict is the most hopeful of the relays' answers: accepted, then
     /// a retry, a remake, held, refused, and refused locally. With ``PublishPlan/Acceptance/all`` and
     /// ``PublishPlan/Acceptance/these(_:)`` it's the least hopeful of the answers of the relays the plan needs:
@@ -63,6 +67,10 @@ extension RelayPool {
         for relay in chosen {
             verdicts[relay.url] = localVerdict(on: event, length: length, at: relay.url, now: date)
         }
+        let holds = await healthHolds(of: eventID, on: urls.filter { verdicts[$0] == nil }, acceptance: plan.acceptance)
+        for (url, wait) in holds {
+            verdicts[url] = .retry(after: wait)
+        }
         let sendable = chosen.filter { verdicts[$0.url] == nil }
         var allSendableAccepting = verdicts
         for relay in sendable {
@@ -80,7 +88,11 @@ extension RelayPool {
         for (url, outcome) in outcomes {
             let asked = publishedLimits(of: url).limits.minPowDifficulty
             let moreWork = plan.bitsToMine(asked: asked, credit: credit)
-            verdicts[url] = PublishVerdict(outcome, held: plan.heldAnswer, moreWork: moreWork)
+            let relayVerdict = PublishVerdict(outcome, held: plan.heldAnswer, moreWork: moreWork)
+            verdicts[url] = relayVerdict
+            if let health, let answer = RelayHealth.Answer(outcome, meaning: relayVerdict) {
+                await health.record(answer, from: url)
+            }
         }
         let verdict = Self.verdict(on: verdicts, of: urls, acceptance: plan.acceptance)
         let accepted = outcomes.values.filter(\.isAccepted).count
@@ -89,6 +101,22 @@ extension RelayPool {
             \(public: verdict)
             """, at: Self.level(of: verdict))
         return PublishResult(eventID: event.id, outcomes: outcomes, verdict: verdict)
+    }
+
+    /// The waits before the event with `eventID`, under `acceptance`, may go to those of `relays` the pool's health
+    /// holds it back from: none when the pool keeps no health. Every relay is needed for every one to accept it.
+    private func healthHolds(
+        of eventID: String,
+        on relays: [URL],
+        acceptance: PublishPlan.Acceptance
+    ) async -> [URL: Duration] {
+        guard let health else { return [:] }
+        let needed = acceptance == .all ? Set(relays) : acceptance.relays
+        let holds = await health.holds(onWritesTo: relays, needed: needed)
+        if !holds.isEmpty {
+            log.debug("Held \(redacted: eventID) back from \(holds.count) relay(s) for their health")
+        }
+        return holds
     }
 
     /// Sends `event` to `relays` at once, each taking its write at `priority`, paced no faster than the write buckets

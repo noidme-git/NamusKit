@@ -1,5 +1,6 @@
 import Foundation
 @testable import NamusKitNostr
+import NamusKitRealtime
 import NamusKitTesting
 import Testing
 
@@ -230,5 +231,61 @@ struct RelayHealthTests {
         await health.record(.success, from: unmeasured)
 
         #expect(await health.ranked(urls) == [fast, slow, unmeasured, failedLast, unknown])
+    }
+
+    // MARK: Following a connection
+
+    /// Follows a connection that moves through `states`, and returns once the health has taken each in.
+    func follow(_ states: [WebSocketConnection.State], in health: RelayHealth) async {
+        let (updates, continuation) = AsyncStream.makeStream(of: WebSocketConnection.State.self)
+        for state in states {
+            continuation.yield(state)
+        }
+        continuation.finish()
+        await health.follow(updates, of: relayURL).value
+    }
+
+    /// Three attempts that each end in `ending`.
+    func attempts(endingIn ending: WebSocketConnection.State) -> [WebSocketConnection.State] {
+        Array(repeating: [.connecting, ending], count: 3).flatMap(\.self)
+    }
+
+    @Test func aFollowedConnectionCountsEachAttemptThatFails() async {
+        let health = health()
+        await follow(attempts(endingIn: .waitingToRetry(until: fixedNow, after: .timedOut)), in: health)
+        #expect(await health.state(of: relayURL).restingUntil == inSeconds(60))
+    }
+
+    @Test func aFollowedConnectionStoppedCancelledOrWithoutARouteCountsAgainstNoRelay() async {
+        let health = health()
+        await follow(attempts(endingIn: .closed(.stopped)), in: health)
+        await follow(attempts(endingIn: .closed(.cancelled)), in: health)
+        await follow(attempts(endingIn: .waitingToRetry(until: fixedNow, after: .routeUnavailable)), in: health)
+        await follow(attempts(endingIn: .waitingForNetwork), in: health)
+        #expect(await health.state(of: relayURL).isHealthy)
+    }
+
+    @Test func aFollowedSocketThatDropsOnceOpenIsNoFailedAttempt() async {
+        let health = health()
+        let drop = WebSocketConnection.State.waitingToRetry(
+            until: fixedNow,
+            after: .connectionFailed(.networkConnectionLost)
+        )
+        await follow(Array(repeating: [.connecting, .open, drop], count: 3).flatMap(\.self), in: health)
+        #expect(await health.state(of: relayURL).isHealthy)
+    }
+
+    @Test func aHandshakeRefusedForGoodIsABrokenAnswerAndOneWorthRetryingAFailure() async {
+        let health = health()
+        await follow([.connecting, .closed(.handshakeRejected(statusCode: 404, retryAfter: nil))], in: health)
+        #expect(await health.state(of: relayURL).restingUntil == inSeconds(21_600))
+
+        let other = self.health()
+        let busy = WebSocketConnection.State.waitingToRetry(
+            until: fixedNow,
+            after: .handshakeRejected(statusCode: 503, retryAfter: nil)
+        )
+        await follow([.connecting, busy], in: other)
+        #expect(await other.state(of: relayURL).isHealthy)
     }
 }

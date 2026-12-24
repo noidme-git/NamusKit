@@ -46,7 +46,8 @@ enum LogCoverage {
         "BlossomClient": "nostr.blossom",
         "RelayInformationFetcher": "nostr.relay-information",
         "NostrAddressResolver": "nostr.addresses",
-        "RelayPoolTransport": "nostr.transport"
+        "RelayPoolTransport": "nostr.transport",
+        "RelayHealth": "nostr.health"
     ]
 
     /// The categories the parts a relay is built on write under: its connection's, NamusKitRealtime's own, and its
@@ -92,7 +93,8 @@ enum LogCoverage {
         "RelayInformation": "A value: what a relay says about itself; the fetcher logs what it reads.",
         "RelayLimits": "A value: a relay's limits, read and written as its information document says them.",
         "NostrAddress": "A value: a name at a domain, read from text; the resolver logs its lookups.",
-        "ProofOfWork": "Maths: mines and scores NIP-13 work; its caller logs what came of it."
+        "ProofOfWork": "Maths: mines and scores NIP-13 work; its caller logs what came of it.",
+        "RelayHealthPolicy": "A value: how long relays rest and pause; the health logs each rest and pause it decides."
     ]
 
     /// The logging lines that no test brings about, as they're written in the sources, each with the reason. Each
