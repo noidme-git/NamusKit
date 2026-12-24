@@ -19,7 +19,7 @@ relays together: it publishes to the ones you choose and merges subscriptions ac
 A ``ConversationKey`` seals and opens text between two keys with NIP-44 version 2, and ``GiftWrapping`` hides who
 sends what to whom, and when (NIP-59), as private messages need (NIP-17).
 
-An addressable event, such as a listing its author replaces, is known by its ``EventAddress``, `<kind>:<author>:<d>`,
+An addressable event, such as a listing its author replaces, is known by its ``Event/Address``, `<kind>:<author>:<d>`,
 which an `a` tag carries; a deletion (NIP-09) names the events and addresses it takes away. An ``EventSigner`` signs
 for a person, and seals and opens text with their key: their ``PrivateKey``, or a signer kept elsewhere. A
 ``ListEvent`` is a list a person keeps (NIP-51), such as their bookmarks, with private items sealed to their own key
@@ -59,7 +59,7 @@ checks; nothing from nostr-tools ships in the kit.
 - ``Event/ID``
 - ``Event/Kind``
 - ``Event/Tag``
-- ``EventAddress``
+- ``Event/Address``
 - ``EventSigner``
 - ``ListEvent``
 - ``SchnorrSignature``
