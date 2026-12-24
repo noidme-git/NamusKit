@@ -25,7 +25,7 @@ extension OperatorFeed {
             kept.denyList.updatedDate = max(kept.denyList.updatedDate ?? .distantPast, event.createdAt)
             hasUnkeptDenial = true
         }
-        noteRemoval(at: event.createdAt)
+        noteRemoval()
     }
 
     /// The values of the labels in `event` the feed takes, in order, and what they're on; nil when it takes none: for

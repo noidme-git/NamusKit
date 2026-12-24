@@ -14,7 +14,8 @@ import NamusKitNostr
 ///   operator took down, whatever's on screen. The list and the date removals were read up to are kept in the file
 ///   `deny-list` in the feed's directory, a versioned file, so a relaunch keeps them and asks only for removals since.
 ///   Relays send at most a page of stored removals for a request, so the feed reads them in pages, newest first, and
-///   that date moves only once the pages reach it, with no relay closing the subscription before its end.
+///   that date moves only once the pages reach it, with no relay closing the subscription before its end. Removals
+///   that come after are taken at once, and read again from that date as the feed next asks.
 /// - **What's on screen.** ``follow(_:)`` names the subjects the app shows, and the feed asks for their labels by
 ///   address, event ID and person, in the same subscription. ``labels(for:)`` gives a subject's labels, and those on
 ///   where it sits, until the app follows other subjects.

@@ -8,8 +8,9 @@ import NamusKitNostr
 /// of removals at a time and, while a page comes back full, for the page before it: up to the second its oldest
 /// removal was made, with room for the removals of that second it held (``PageMark``). A catch-up runs from a request
 /// for the removals since the date, until a page comes back short, or full down to the date's own second, which the
-/// catch-up that moved the date there read whole; only then does the date move, to the newest removal the catch-up
-/// read. After it, a removal moves the date at once.
+/// catch-up that moved the date there read whole; only then does the date move, to the newest removal its pages held.
+/// A removal that comes after it, new or as a relay sends the request again on a new socket, leaves the date, so the
+/// next catch-up reads it again, with any the request's limit left out.
 ///
 /// An end of stored events after a relay closed the subscription isn't a page's end: a relay pool sends it once every
 /// relay has answered, and a relay that closed counts as one that answered. What came stands, the date stays, and the
@@ -26,7 +27,7 @@ struct RemovalPages: Sendable {
         case caughtUp(newest: Date?, asksAgain: Bool)
     }
 
-    /// A catch-up under way: the newest removal it read, and where its next page starts.
+    /// A catch-up under way: the newest removal its pages held, and where its next page starts.
     private struct CatchUp: Sendable {
         var newest: Date?
         var mark: PageMark?
@@ -74,20 +75,13 @@ struct RemovalPages: Sendable {
         round = Round(removals: page)
     }
 
-    /// Notes an event the relays sent: it counts towards the page when the page matches it, whatever the feed makes
-    /// of it, as the relays count it.
+    /// Notes an event the relays sent: when the page asked for matches it, it counts towards the page, and towards
+    /// the newest removal the catch-up read, whatever the feed makes of it, as the relays count it.
     mutating func received(_ event: Event) {
         guard round?.removals.matches(event) == true else { return }
         round?.events.append(event)
-    }
-
-    /// Notes a removal dated `date` the feed took, and gives the date removals were read up to may move to at once:
-    /// `date`, once caught up; nil while a catch-up is under way, which moves the date at its end.
-    mutating func took(removalAt date: Date) -> Date? {
-        guard var underWay = catchUp else { return date }
-        underWay.newest = max(underWay.newest ?? .distantPast, date)
-        catchUp = underWay
-        return nil
+        let newest = max(catchUp?.newest ?? .distantPast, event.createdAt)
+        catchUp?.newest = newest
     }
 
     /// Notes that a relay closed the subscription.

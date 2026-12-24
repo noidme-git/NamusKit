@@ -55,12 +55,9 @@ extension OperatorFeed {
         }
     }
 
-    /// Notes a removal dated `date`: it moves the date removals were read up to at once when the feed has caught up,
-    /// and what changed is kept at once once the relays have sent what they stored, and at their end until then.
-    func noteRemoval(at date: Date) {
-        if let date = pages.took(removalAt: date) {
-            advanceCursor(to: date)
-        }
+    /// Notes a removal the feed took: what changed is kept at once once the relays have sent what they stored, and at
+    /// their end until then. The date removals were read up to moves only as a catch-up ends.
+    func noteRemoval() {
         if !pages.isReadingStored {
             keepChanges()
         }

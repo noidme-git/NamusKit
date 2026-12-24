@@ -120,6 +120,30 @@ struct OperatorFeedStorageTests {
         #expect(filters == [removals])
     }
 
+    @Test("A removal that comes once the feed has caught up joins the deny list, and leaves the date to a catch-up")
+    func liveRemovalLeavesTheDate() async throws {
+        let store = InMemoryFileStore()
+        let harness = FeedHarness(pageSize: 2, store: store)
+        var changes = await harness.feed.updates().makeAsyncIterator()
+        let started = try await harness.started()
+        let socket = started.socket
+
+        // Caught up on an empty page; then two removals come as new, as a relay's answer to the request sent again on
+        // a new socket does, the page's limit leaving out any older ones.
+        socket.answer(started.id, with: [])
+        socket.deliver(.event(
+            subscriptionID: started.id, try FeedHarness.label(["removed"], on: [.address(Samples.bicycle)], age: 60)
+        ))
+        socket.deliver(.event(
+            subscriptionID: started.id, try FeedHarness.label(["removed"], on: [.address(Samples.lamp)], age: 120)
+        ))
+        #expect(await changes.next() == .denyList)
+        #expect(await changes.next() == .denyList)
+
+        #expect(await harness.feed.denyList.subjects == Set([Samples.bicycle, Samples.lamp].map(Samples.contentID)))
+        #expect(try await Self.relaunchedRequest(over: store) == [FeedHarness.removals(limit: 2)])
+    }
+
     @Test("A file a newer version wrote is left as it is, and the feed starts with nothing")
     func newerFileLeftAlone() async throws {
         let store = InMemoryFileStore()
