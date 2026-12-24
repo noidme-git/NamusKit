@@ -41,6 +41,17 @@ struct SharedHelpersTests {
         #expect(SharedHelpers.copies(in: source) == [1])
     }
 
+    @Test("The check finds a copy of the latest-version reducer, and not a type built on it")
+    func findsLatestVersionsCopies() {
+        let source = """
+            struct LatestVersions<Version: Versioned>: Sendable {
+            struct CurrentItems {
+                var latest: LatestVersions<Item>
+            }
+            """
+        #expect(SharedHelpers.copies(in: source) == [1])
+    }
+
     @Test("The check finds a conversion of a duration to a number, and not a number another type keeps")
     func findsDurationConversions() {
         let source = """
@@ -79,11 +90,11 @@ struct SharedHelpersTests {
 /// number in an extension of `Duration`.
 enum SharedHelpers {
     /// What a file holding a copy says, to skip the files that can't.
-    static let names = ["StateBroadcast", "OwnedTasks", "extension Duration"]
+    static let names = ["StateBroadcast", "OwnedTasks", "LatestVersions", "extension Duration"]
 
     /// A declaration of a type Core shares.
     static var typeDeclaration: Regex<Substring> {
-        /\b(?:class|struct|enum|actor)\s+(?:StateBroadcast|OwnedTasks)\b/
+        /\b(?:class|struct|enum|actor)\s+(?:StateBroadcast|OwnedTasks|LatestVersions)\b/
     }
 
     /// A property that's a number, which in an extension of `Duration` converts it.

@@ -166,7 +166,8 @@ enum LogCoverage {
         "Locator": "places",
         "LocationShare": "places.sharing",
         "GeofenceMonitor": "places.geofences",
-        "SystemLocationSource": "places.system"
+        "SystemLocationSource": "places.system",
+        "AreaFeed": "places.area-feed"
     ]
 
     /// The public types that don't log, and why.
@@ -187,8 +188,14 @@ enum LogCoverage {
         "Geohash": "A value that's a location: encoding and decoding are pure, and never logged.",
         "AreaCover": "A value whose cells are a location: pure maths, which its callers log as counts if at all.",
         "AreaScope": "A value whose cells are a location: pure, and never logged.",
+        "AreaPost": "A value whose body, author and cells are personal: its readers log counts and redacted IDs.",
+        "AreaPostQuery": "A value that says what a person looks for: never logged.",
+        "AreaPostError": "A value: the error area posts fail with, which its callers log by its case alone.",
+        "AreaPostService": "A protocol: its implementations log by counts and codes; stand-ins don't log.",
+        "AreaFeedState": "A value: pure rules on dates that come with the updates, which its users log as counts.",
         "RoundedDistance": "A value: pure rounding for the app to show.",
         "PlacesError": "A value: the error this kit throws, which its callers log by its case and safe details.",
-        "ScriptedLocationSource": "A stand-in for tests and previews: like NamusKitTesting's fakes, it doesn't log."
+        "ScriptedLocationSource": "A stand-in for tests and previews: like NamusKitTesting's fakes, it doesn't log.",
+        "InMemoryAreaPostService": "A stand-in for tests and previews: like NamusKitTesting's fakes, it doesn't log."
     ]
 }
