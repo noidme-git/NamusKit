@@ -29,6 +29,9 @@ type QuotaConfig struct {
 	// while its newest version takes a slot in a category, until it lapses at its expiry (NIP-40), or a deletion or
 	// a moderator's takedown frees it.
 	ActivePerCategory *int `json:"activePerCategory"`
+	// PublishedAtFixed makes each version of an item say the published date its first version said, or none when
+	// that said none, so an edit can't move the item up a search that orders items by it.
+	PublishedAtFixed bool `json:"publishedAtFixed"`
 	// Words are its refusals' words; each left empty is the rule's own.
 	Words QuotaWords `json:"words"`
 }
@@ -37,27 +40,38 @@ type QuotaConfig struct {
 type QuotaWords struct {
 	// Active refuses an item over its key's cap in a category: "too many live items in this category".
 	Active string `json:"active"`
+	// Published refuses a version that moves its item's published date: "an edit must keep the item's first
+	// published date".
+	Published string `json:"published"`
 }
 
 // The words a Quota gives when its configuration gives none.
 const (
-	defaultActiveWords = "too many live items in this category"
+	defaultActiveWords    = "too many live items in this category"
+	defaultPublishedWords = "an edit must keep the item's first published date"
 )
 
 // Quota is the rule that caps what each author may keep and change. It reads the events of its kinds, and the
-// deletions (NIP-09) of their items. It refuses, blocked, with "<id>.active": a version that takes a slot in a category
-// in which its key has as many live items as the cap, unless its item holds a slot in that category already.
+// deletions (NIP-09) of their items. It refuses, blocked:
+//   - with "<id>.published@published_at", a version that says a published date other than its item's first version
+//     said, when its configuration fixes the date;
+//   - with "<id>.active", a version that takes a slot in a category in which its key has as many live items as the
+//     cap, unless its item holds a slot in that category already.
+//
+// An item is what the relay keeps at one address, from the first version it takes there until a deletion or a
+// moderator's takedown frees the address; a version the relay takes after that starts a new item.
 //
 // As its chain accepts an event, it records what the event teaches the relay (policy.FactsWriter.SetAddress): the slot
-// a version takes, which a sold or closed version gives up, when the version lapses, and which version is its item's
-// newest; and, for a deletion, the slot of each item of its author's it names by address, unless the item's newest
-// version was made after the deletion. A version older than the newest the relay keeps of its item is one the relay
+// a version takes, which a sold or closed version gives up, when the version lapses, which version is its item's
+// newest, and the published date its item's first version said; and, for a deletion, the slot of each item of its
+// author's it names by address, unless the item's newest version was made after the deletion. A version older than the newest the relay keeps of its item is one the relay
 // drops: the quota has no opinion on it, and records nothing.
 type Quota struct {
 	id      string
 	kinds   []nostr.Kind
 	read    func(nostr.Event) Version
 	active  *int
+	fixed   bool // whether each version must say its item's first published date
 	words   QuotaWords
 	pending plan // what Check worked out for the event it decided last
 }
@@ -80,8 +94,9 @@ type write struct {
 // NewQuota makes the Quota c configures, reading the versions of its items with read.
 func NewQuota(c QuotaConfig, read func(nostr.Event) Version) (*Quota, error) {
 	q := &Quota{id: or(c.ID, "quota"), kinds: slices.Clone(c.Kinds), read: read, active: c.ActivePerCategory,
-		words: c.Words}
+		fixed: c.PublishedAtFixed, words: c.Words}
 	q.words.Active = or(q.words.Active, defaultActiveWords)
+	q.words.Published = or(q.words.Published, defaultPublishedWords)
 	return q, nil
 }
 
@@ -127,13 +142,22 @@ func (q *Quota) planFor(in policy.Input, f policy.Facts) plan {
 		return p // a version the relay drops, as it keeps a newer one, or a deletion made after it
 	}
 	v := q.read(ev)
-	holds := known && kept.Category != "" && !kept.Freed && !lapsed(kept.Expires, in.Now)
+	edit := known && !kept.Freed // a newer version of the item the relay keeps there, not the first of a new one
+	published := v.Published
+	if edit {
+		published = kept.Published
+	}
+	if q.fixed && !v.Published.Equal(published) {
+		return refuse(p, nostr.Reason{Code: nostr.CodeBlocked, Words: q.words.Published, Rule: q.rule("published"),
+			Field: "published_at"})
+	}
+	holds := edit && kept.Category != "" && !lapsed(kept.Expires, in.Now)
 	takes := v.Category != "" && !(holds && kept.Category == v.Category)
 	if q.active != nil && takes && f.Live(ev.PubKey, v.Category) >= *q.active {
-		return q.refuse(p, nostr.CodeBlocked, q.words.Active, "active")
+		return refuse(p, nostr.Reason{Code: nostr.CodeBlocked, Words: q.words.Active, Rule: q.rule("active")})
 	}
-	p.writes = append(p.writes, write{a, policy.AddressFacts{Category: v.Category, Expires: expiry(ev),
-		Made: madeAt(ev), ID: ev.ID}})
+	p.writes = append(p.writes, write{a, policy.AddressFacts{Category: v.Category, Published: published,
+		Expires: expiry(ev), Made: madeAt(ev), ID: ev.ID}})
 	return p
 }
 
@@ -179,12 +203,14 @@ func expiry(ev nostr.Event) time.Time {
 	return time.Unix(seconds, 0).UTC()
 }
 
-// refuse is p refusing its event with code, in words, with the rule "<id>.<why>".
-func (q *Quota) refuse(p plan, code nostr.Code, words, why string) plan {
-	p.verdict = policy.Verdict{Action: policy.Reject, Reason: nostr.Reason{Code: code, Words: words,
-		Rule: q.id + "." + why}}
-	p.has = true
-	p.writes = nil
+// rule is the reference of the quota's refusal why: "<id>.<why>".
+func (q *Quota) rule(why string) string {
+	return q.id + "." + why
+}
+
+// refuse is p refusing its event for reason, recording nothing.
+func refuse(p plan, reason nostr.Reason) plan {
+	p.verdict, p.has, p.writes = policy.Verdict{Action: policy.Reject, Reason: reason}, true, nil
 	return p
 }
 
