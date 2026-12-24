@@ -31,8 +31,14 @@ func blobDraft() contract.TicketDraft {
 	}
 }
 
-// draftID is the ID a draft's case takes: the SHA-256 of the draft's JSON, as the spool names it.
+// draftID is the ID a draft's case takes: "draft:", then the SHA-256 of the draft's JSON, as the spool names it.
 func draftID(t *testing.T, draft contract.TicketDraft) string {
+	t.Helper()
+	return "draft:" + draftHash(t, draft)
+}
+
+// draftHash is the SHA-256 of a draft's JSON, as the spool names the draft.
+func draftHash(t *testing.T, draft contract.TicketDraft) string {
 	t.Helper()
 	data, err := draft.MarshalJSON()
 	if err != nil {
@@ -155,6 +161,9 @@ func TestEachSourceRefuses(t *testing.T) {
 		{"a report whose ID isn't a plain name", func(t *testing.T, f *fixture) (intake.Result, error) {
 			return f.intake.Wrap(ctx, wrapped(t, itemReport("my report, from home")), intake.Origin{})
 		}, intake.NotPlainID},
+		{"a report under a draft's name", func(t *testing.T, f *fixture) (intake.Result, error) {
+			return f.intake.Wrap(ctx, wrapped(t, itemReport(draftID(t, blobDraft()))), intake.Origin{})
+		}, intake.ReservedID},
 		{"a draft its contract refuses", func(t *testing.T, f *fixture) (intake.Result, error) {
 			draft := blobDraft()
 			draft.ReasonID = "Blob Report"

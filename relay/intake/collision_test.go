@@ -149,3 +149,27 @@ func TestACollisionWhenTheStoreFailsIsAnError(t *testing.T) {
 		t.Error("no error; want the sealed store's")
 	}
 }
+
+func TestNoReportTakesADraftsNumber(t *testing.T) {
+	ctx := context.Background()
+	hash := draftHash(t, blobDraft())
+	tests := []struct {
+		name string
+		id   string
+	}{
+		{"a report under the draft's hash", hash},
+		{"a report under the draft's hash, named as a draft", "draft:" + hash},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			f := newFixture(t)
+			if _, err := f.intake.Wrap(ctx, wrapped(t, reportOn(test.id, "bicycle")), intake.Origin{}); err != nil {
+				t.Fatal(err)
+			}
+			draft, err := f.intake.Draft(ctx, blobDraft())
+			if err != nil || draft.Outcome != intake.Opened {
+				t.Errorf("draft: outcome %q (%q), error %v; want opened", draft.Outcome, draft.Problem, err)
+			}
+		})
+	}
+}

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/netip"
+	"strings"
 	"sync"
 	"time"
 
@@ -23,6 +24,10 @@ import (
 // with its details, its contact and its proofs. The instance's schedule names it, with its class and how long it's
 // kept, as it names every kind of material the store keeps.
 const ReportMaterial = "report"
+
+// draftPrefix begins the ID of each case a draft opens, and no report's: a reporter picks a report's ID, so one who
+// could work out a draft's JSON before the relay's service writes it could otherwise take its ticket number first.
+const draftPrefix = "draft:"
 
 // Cases is the operator's case store, as intake opens cases in it and finds them: package casejournal's, through an
 // adapter the program writes, which opens each case as the actor "system:intake".
@@ -210,8 +215,9 @@ func (in *Intake) Public(ctx context.Context, event nostr.Event, from Origin) (R
 
 // Draft takes a draft one of the relay's own services wrote, such as a blob server's report, as the program reads
 // it from its spool. It opens a report case about the draft's subject, for its reason, on its class, under an ID
-// that names nothing: the SHA-256 of the draft's JSON, as the spool names it, so a draft taken again joins its case.
-// A draft keeps no material; its references are for the program to trace.
+// that names nothing: "draft:", then the SHA-256 of the draft's JSON, as the spool names it, so a draft taken again
+// joins its case, and no report takes its number first (ReservedID). A draft keeps no material; its references are
+// for the program to trace.
 //
 // It returns the Result, Refused with the draft's own refusals (contract.TicketDraft's Validate), those of the case
 // it would open (cases.Open), or Duplicate for a number another case holds; and an error when it can't finish, as
@@ -226,7 +232,7 @@ func (in *Intake) Draft(ctx context.Context, draft contract.TicketDraft) (Result
 	}
 	sum := sha256.Sum256(data)
 	c := cases.Case{
-		ID:      hex.EncodeToString(sum[:]),
+		ID:      draftPrefix + hex.EncodeToString(sum[:]),
 		Kind:    cases.Report,
 		Subject: cases.Subject{Type: subjectTypeOf(draft.Subject.Type), Value: draft.Subject.Value},
 		Reason:  draft.ReasonID,
@@ -260,6 +266,8 @@ func (in *Intake) takeEvent(ctx context.Context, event nostr.Event, from Origin,
 		return refused(result, NoReportID), nil
 	case !isPlainName(report.ID):
 		return refused(result, NotPlainID), nil
+	case strings.HasPrefix(report.ID, draftPrefix):
+		return refused(result, ReservedID), nil
 	case report.Reason == "":
 		return refused(result, NoReason), nil
 	}

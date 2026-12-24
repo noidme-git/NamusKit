@@ -13,10 +13,11 @@
 //
 // A report is read as NIP-56 reads it, with the tags the kits add to a report for an operator (ParseReport): its
 // subject, its reason in the operator's catalogue, and its ID, which the case's ticket number is worked out from
-// (cases.TicketNumberOf, AR21). Its ID must be a plain name, as the case store keeps it for good. Its reason must be
-// one the catalogue gives, for the kind of subject it reports, or it's refused (UnknownReason, WrongSubject): the
-// catalogue people's devices show, which ParseCatalogue reads from the document the operator signs, as the kits read
-// it. A draft's reason is the relay's own service's, which the catalogue doesn't list.
+// (cases.TicketNumberOf, AR21). Its ID must be a plain name, as the case store keeps it for good, and mustn't begin
+// with "draft:", which the cases of drafts take. Its reason must be one the catalogue gives, for the kind of subject
+// it reports, or it's refused (UnknownReason, WrongSubject): the catalogue people's devices show, which
+// ParseCatalogue reads from the document the operator signs, as the kits read it. A draft's reason is the relay's
+// own service's, which the catalogue doesn't list.
 //
 // Then the limits apply, by the key that made the report and, when the caller knows them, the device and the network
 // it came from (Limits). A report whose ticket number a case holds already joins it when it's the same report sent

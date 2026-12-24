@@ -25,6 +25,9 @@ const (
 	// NotPlainID is a report whose ID isn't a plain name: 1 to 128 ASCII letters, digits, and - _ . or :. A case
 	// keeps its ID for good, so it takes one that can't carry a contact or a message (package casejournal).
 	NotPlainID strict.Problem = "a report ID that isn't a plain name: 1 to 128 ASCII letters, digits, and - _ . or :"
+	// ReservedID is a report whose ID begins with "draft:", as the IDs of the cases the relay's own drafts open do, so
+	// no report takes a draft's ticket number (Intake.Draft).
+	ReservedID strict.Problem = `a report ID that begins with "draft:", which the relay's own drafts take`
 	// UnknownReason is a report for a reason the operator's catalogue doesn't give.
 	UnknownReason strict.Problem = "a reason the catalogue doesn't give"
 	// WrongSubject is a report about a kind of subject its reason isn't for, as the catalogue says.
