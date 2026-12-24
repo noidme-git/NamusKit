@@ -137,7 +137,7 @@ func TestAnExportHoldsWhatTheOperatorHoldsAboutTheKey(t *testing.T) {
 	}
 }
 
-func TestAnExportIsSealedFromTheOperatorToTheKeyAlone(t *testing.T) {
+func TestAnExportIsSealedFromTheOperatorAndAnotherKeyCantOpenIt(t *testing.T) {
 	w := newExportWorld(t)
 	link, err := w.ask(t, "alice")
 	if err != nil {

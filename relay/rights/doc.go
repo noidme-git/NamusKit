@@ -9,8 +9,8 @@
 //     request from then on.
 //   - Export answers a request for an export, a GET of ExportPath signed with the key (NIP-98), with a link that
 //     works for 7 days, unless Options gives another life. Download serves the export the link names: the cases
-//     about the key, with no reporter in them, its labels, its bans and its registration, sealed from the operator's
-//     key to the key alone.
+//     about the key, with no reporter in them, its labels, its bans and its registration, sealed (NIP-44) from the
+//     operator's key to the key, which both then open, and no other key.
 //   - Clocks adds to the table the case store opens cases on the clock for data-rights requests: each resolved
 //     within 30 days, the operator warned a week before and paged a day before, unless the operator publishes a
 //     clock of its own, whose period is 90 days at most.

@@ -65,8 +65,9 @@ func (l Link) Path() string {
 // either way. It returns the link the export is downloaded from, which works for the export's life, 7 days unless
 // Options gives another.
 //
-// An export is a JSON document, {"v", "key", "made", "cases", "labels", "bans", "registration"}, sealed from the
-// operator's key (the Mailbox's) to the key it's about, so only that key's holder opens it:
+// An export is a JSON document, {"v", "key", "made", "cases", "labels", "bans", "registration"}, sealed (NIP-44) from
+// the operator's key (the Mailbox's) to the key it's about. That key's holder opens it, and so does the operator's
+// key, as NIP-44's conversation key is the same from either side; no other key does:
 //
 //   - cases: the cases about the key, one of its addresses, or an event or a blob the case store traced to it, in
 //     the store's order, each with its ticket number, kind, subject, reason, class, state, due dates and trail;
