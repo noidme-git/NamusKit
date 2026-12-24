@@ -344,6 +344,11 @@ extension ScriptedSocket {
 }
 
 extension Relay {
+    /// Whether the subscription with `id` is holding a refusal for want of credentials.
+    func isHoldingRefusal(of id: String) -> Bool {
+        channels[id]?.heldRefusal != nil
+    }
+
     /// Whether the event with `id` is holding a refusal for want of credentials.
     func isHoldingRefusal(ofEvent id: Event.ID) -> Bool {
         publications[id]?.heldRefusal != nil
