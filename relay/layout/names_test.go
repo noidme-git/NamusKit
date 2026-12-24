@@ -121,29 +121,35 @@ func (s scanner) hasPublicAddress(line string) bool {
 	return false
 }
 
-// withoutModulePath lowers text's case and takes the module's own path out of it wherever the path ends there
-// ("…/relay/nostr", "…/relay\"", "…/relay."), so a list word the path holds, such as the account the module is
-// published under, counts only outside it. A longer path that only starts with it ("…/relayx") stays. A NUL takes
-// the path's place, which no list word holds, so no word forms from the text on either side of it.
+// withoutModulePath lowers text's case and takes the module's own path out of it wherever the path stands alone
+// ("\"…/relay/nostr\"", "pkg.go.dev/…/relay."), so a list word the path holds, such as the account the module is
+// published under, counts only outside it. A longer path that only holds it stays: one that carries on a host before
+// it ("x…", "www.…") or a path element after it ("…/relayx"). A NUL takes the path's place, which no list word holds,
+// so no word forms from the text on either side of it.
 func withoutModulePath(text string) string {
-	rest, own := strings.ToLower(text), strings.ToLower(modulePath)
+	lower, own := strings.ToLower(text), strings.ToLower(modulePath)
 	var kept strings.Builder
-	for {
-		before, after, found := strings.Cut(rest, own)
-		kept.WriteString(before)
-		switch {
-		case !found:
+	for start := 0; ; {
+		at := strings.Index(lower[start:], own)
+		if at < 0 {
+			kept.WriteString(lower[start:])
 			return kept.String()
-		case after != "" && isPathElementByte(after[0]):
+		}
+		at += start
+		end := at + len(own)
+		kept.WriteString(lower[start:at])
+		if at > 0 && (lower[at-1] == '.' || isPathElementByte(lower[at-1])) ||
+			end < len(lower) && isPathElementByte(lower[end]) {
 			kept.WriteString(own)
-		default:
+		} else {
 			kept.WriteByte(0)
 		}
-		rest = after
+		start = end
 	}
 }
 
-// isPathElementByte reports whether a byte, in lower case, carries on a path element past the module's path.
+// isPathElementByte reports whether a byte, in lower case, carries on a host name or a path element beside the
+// module's path.
 func isPathElementByte(c byte) bool {
 	return c == '-' || c == '_' || c == '~' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9'
 }
@@ -257,13 +263,20 @@ func TestNameRules(t *testing.T) {
 			[]string{"sampleapp"}, []problem{{"relay-vectors/area.json:1", ruleListedName, "entry 1"}}},
 		{"a listed word the module's own path holds, which counts only outside it", "relay/a.go",
 			"import \"" + modulePath + "/testkit\"\n// see https://pkg.go.dev/" + strings.ToUpper(modulePath) + ".\n" +
-				"// " + modulePath + "x is another module\n// ask " + account + "\n// sample" + modulePath + " app\n",
+				"// " + modulePath + "x is another module\n// ask " + account + "\n// sample " + modulePath + " app\n" +
+				"// x" + modulePath + " is another host\n// www." + modulePath + " too\n" +
+				"// (" + modulePath + ") and `" + modulePath + "/fold`\n",
 			[]string{account, "sample app"}, []problem{
 				{"relay/a.go:3", ruleListedName, "entry 1"},
 				{"relay/a.go:4", ruleListedName, "entry 1"},
+				{"relay/a.go:6", ruleListedName, "entry 1"},
+				{"relay/a.go:7", ruleListedName, "entry 1"},
 			}},
 		{"a listed word the module's own path holds, in a file's path", "relay/testdata/" + modulePath + "/a.txt",
 			"a fixture\n", []string{account}, nil},
+		{"a listed word in a longer path that only ends with the module's own", "relay/testdata/x" + modulePath +
+			"/a.txt", "a fixture\n", []string{account},
+			[]problem{{"relay/testdata/x" + modulePath + "/a.txt", ruleListedName, "entry 1, in the path"}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
