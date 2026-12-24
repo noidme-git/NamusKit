@@ -32,7 +32,9 @@ type ValueRule struct {
 	// gives of its own. RE2 reads any value in time that grows with its length, never faster.
 	Re *string `json:"re"`
 	// URL are the folders the value may be a URL in, which it starts with: each a URL with a scheme and a host, no
-	// user, no query and no fragment, ending in a slash, so a value in it is on that server.
+	// user, no query and no fragment, ending in a slash, so a value in it is on that server. A value with a backslash,
+	// or a dot segment in its path ("." or "..", plain or in percents), is in none, since a client may resolve it out
+	// of its folder.
 	URL []string `json:"url"`
 	// Set names the values it may be: one of the profile's sets, or a list file beside the profile with one value a
 	// line, where the spaces around a value, blank lines and lines starting with "#" give none.
@@ -153,8 +155,10 @@ func wholeMatch(o *profile.Options, path, pattern string) func(string) bool {
 	return whole.MatchString
 }
 
-// inFolders is the check that a value is a URL in one of folders, at path under the rule's options. It refuses no
-// folders with NoValues, and each that isn't a server's folder at its path with BadPrefix.
+// inFolders is the check that a value is a URL in one of folders, at path under the rule's options: it starts with
+// one, and stays in it, with no backslash, which a browser reads as a slash, and no dot segment in its path ("." or
+// "..", plain or in percents), which a client resolves away. It refuses no folders with NoValues, and each that isn't
+// a server's folder at its path with BadPrefix.
 func inFolders(o *profile.Options, path string, folders []string) func(string) bool {
 	if len(folders) == 0 {
 		o.Refuse(path, NoValues)
@@ -165,7 +169,8 @@ func inFolders(o *profile.Options, path string, folders []string) func(string) b
 		}
 	}
 	return func(value string) bool {
-		if _, err := url.Parse(value); err != nil {
+		address, err := url.Parse(value)
+		if err != nil || strings.Contains(value, `\`) || hasDotSegment(address.Path) {
 			return false
 		}
 		for _, folder := range folders {
@@ -178,11 +183,21 @@ func inFolders(o *profile.Options, path string, folders []string) func(string) b
 }
 
 // isFolder reports whether prefix is a server's folder: a URL with a scheme and a host, no user, no query and no
-// fragment, ending in a slash, so a value that starts with it is on that server and in that folder.
+// fragment, ending in a slash, so a value that starts with it is on that server.
 func isFolder(prefix string) bool {
 	address, err := url.Parse(prefix)
 	return err == nil && address.Scheme != "" && address.Host != "" && address.User == nil &&
 		address.Opaque == "" && !strings.ContainsAny(prefix, "?#") && strings.HasSuffix(prefix, "/")
+}
+
+// hasDotSegment reports whether a URL's path, as url.Parse decodes it, has a segment "." or "..".
+func hasDotSegment(path string) bool {
+	for segment := range strings.SplitSeq(path, "/") {
+		if segment == "." || segment == ".." {
+			return true
+		}
+	}
+	return false
 }
 
 // parseInteger reads text as an integer in decimal, as Nostr writes numbers in tags: digits, with a "-" before a
