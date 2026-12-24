@@ -32,7 +32,8 @@ type Source interface {
 }
 
 // Clock is the time a follower dates and waits by: package ws's clock, so one clock serves a follower and the
-// connections of its SocketSource.
+// connections of its SocketSource. A follower calls it from two goroutines at once, as it dates each event that
+// arrives while it hands others on, so it must be safe for concurrent use.
 type Clock = ws.Clock
 
 // systemClock is the computer's own clock.
