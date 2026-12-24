@@ -124,11 +124,3 @@ final class FakeAlertSender: AlertSender {
         }
     }
 }
-
-/// Lets other tasks run for a while, so a test can check that something didn't happen.
-@MainActor
-func settle() async {
-    for _ in 0..<500 {
-        await Task.yield()
-    }
-}
