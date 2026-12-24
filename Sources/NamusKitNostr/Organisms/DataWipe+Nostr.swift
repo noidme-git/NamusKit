@@ -48,6 +48,53 @@ extension DataWipe.Step {
             try await withdrawal.send(RelayWithdrawal.Request.deletions(of: try await posted(), by: signer.publicKey))
         }
     }
+
+    /// A withdraw step that asks relays to forget the person (NIP-62): it signs a request to vanish from `scope`
+    /// through `signer`, and sends it only to the relays `scope` names, or, for ``VanishScope/everywhere``, to every
+    /// relay of `relays`.
+    ///
+    /// The step succeeds once every one of them has taken it. One that refuses it, can't be reached or doesn't answer
+    /// in time fails the step, so the wipe erases nothing and stays pending, as for a deletion's step, which it follows
+    /// when it's registered after it. The request is kept in `journal` until they all have it, so a resumed wipe sends
+    /// the same one.
+    ///
+    /// ```swift
+    /// registry.add(DataWipe.Step.requestToVanish(
+    ///     from: .relays([appRelay]), relays: pool, signer: signer, journal: settings, log: log
+    /// ))
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - id: The step's ID; "nostr.vanish" by default.
+    ///   - scope: The relays that are to forget the person.
+    ///   - reason: Why, for the relays' operators to read; empty by default.
+    ///   - relays: Where the request is published, such as the app's ``RelayPool``.
+    ///   - signer: The person's signer.
+    ///   - journal: Where the step keeps the request it made until the relays have it, under "<id>.requests". It must
+    ///     outlive the app's process, as the wipe's own journal does.
+    ///   - timeLimit: How long the wipe waits for the step; 30 seconds by default.
+    ///   - now: The date the request is made at: the person's events dated before it go.
+    ///   - log: Where the step writes what it sends, under "nostr.data-wipe": counts, and relays' hosts redacted.
+    /// - Returns: A step in the ``DataWipe/Phase/withdraw`` phase.
+    public static func requestToVanish(
+        _ id: String = "nostr.vanish",
+        from scope: VanishScope,
+        reason: String = "",
+        relays: any RelayService,
+        signer: any NostrSigner,
+        journal: any KeyValueStore,
+        timeLimit: Duration? = .seconds(30),
+        now: @escaping @Sendable () -> Date = { Date() },
+        log: Log = .disabled
+    ) -> Self {
+        let withdrawal = RelayWithdrawal(
+            relays: relays, signer: signer, journal: journal, journalKey: "\(id).requests", now: now, log: log
+        )
+        let request = RelayWithdrawal.Request.requestToVanish(from: scope, reason: reason, by: signer.publicKey)
+        return Self(id, phase: .withdraw, timeLimit: timeLimit) {
+            try await withdrawal.send([request])
+        }
+    }
 }
 
 /// What a withdraw step sends: requests signed through the person's signer, each published to the relays it's for,
@@ -111,6 +158,17 @@ struct RelayWithdrawal: Sendable {
                         of: ids, kinds: kinds, addresses: sortedAddresses, by: author, createdAt: date
                     )
                 }
+            }
+        }
+
+        /// A request that the relays of `scope` forget `author`, for those relays, or for every relay at once.
+        static func requestToVanish(from scope: VanishScope, reason: String, by author: PublicKey) -> Self {
+            let destinations: Set<Destination> = switch scope {
+            case .relays(let urls): Set(urls.map(Destination.relay))
+            case .everywhere: [.everyRelay]
+            }
+            return Self(destinations: destinations) { date throws(NostrError) in
+                try UnsignedEvent.requestToVanish(from: scope, by: author, reason: reason, createdAt: date)
             }
         }
     }
