@@ -40,4 +40,15 @@ public protocol RelayService: Sendable {
 
     /// The relays connected now, so a reader can tell "nothing is stored" from "no relay answered".
     func connectedRelays() async -> Set<URL>
+
+    /// The relays that take an event now or once their socket opens, so a writer can tell whether to send now or wait:
+    /// by default, those connected.
+    func relaysTakingEvents() async -> Set<URL>
+}
+
+extension RelayService {
+    /// The relays connected now, as a service that can't tell a relay connecting from one that isn't names them.
+    public func relaysTakingEvents() async -> Set<URL> {
+        await connectedRelays()
+    }
 }

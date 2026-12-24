@@ -5,7 +5,7 @@ import NamusKitTesting
 import Testing
 
 /// Which items a relay transport can carry: those with a relay their plan needs that's connected, or connecting and
-/// so taking events once its socket opens.
+/// so taking events once its socket opens, and that isn't resting.
 extension RelayPoolTransportTests {
     /// A pool of the harness's relay, on the harness's clock.
     func pool(of harness: RelayHarness) -> RelayPool {
@@ -54,5 +54,26 @@ extension RelayPoolTransportTests {
 
         #expect(await elsewhere.canCarry(Self.item) == false)
         #expect(await here.canCarry(Self.item))
+    }
+
+    @Test func aRelayThatRestsCantCarryAnItemWhileItConnects() async throws {
+        let harness = RelayHarness()
+        let health = RelayHealth(clock: ManualClock(), now: { fixedNow })
+        let pool = RelayPool(relays: [harness.relay], health: health, clock: harness.clock, now: { fixedNow })
+        let transport = transport(over: pool, plan: PublishPlan(acceptance: .these([relayURL])))
+        await pool.start()
+        for _ in 1...3 {
+            try await harness.server.nextSocket().fail(with: .connectionFailed(.cannotConnectToHost))
+            await harness.relay.waitUntil { state in
+                if case .waitingToRetry = state { true } else { false }
+            }
+            await waitUntil { harness.clock.sleeperCount > 0 }
+            harness.clock.advance(by: .seconds(60))
+        }
+        _ = try await harness.server.nextSocket()
+        await harness.relay.waitUntil { $0 == .connecting }
+        await waitUntil { await health.state(of: relayURL).restingUntil != nil }
+
+        #expect(await transport.canCarry(Self.item) == false)
     }
 }
