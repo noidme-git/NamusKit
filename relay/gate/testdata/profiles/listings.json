@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "read": [
+    { "kinds": [0, 5, 1985, 10050, 30402], "who": "anyone" },
+    { "kinds": [1059], "who": "recipient" },
+    { "kinds": [1984], "who": "moderators" }
+  ],
+  "write": [
+    { "kinds": [0, 5, 62, 1984, 10050, 30402], "who": "author", "attest": "require" },
+    { "kinds": [1059], "who": "login", "attest": "require" },
+    { "kinds": [1985], "who": "none" }
+  ],
+  "exempt": "@lists/operators",
+  "moderators": "@lists/moderators",
+  "attest": { "scope": "new", "apps": ["ABCDE12345.org.example.listings"] },
+  "bans": "@bans"
+}
