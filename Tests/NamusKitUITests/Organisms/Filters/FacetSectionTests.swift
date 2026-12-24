@@ -272,7 +272,7 @@ extension FacetSectionTests {
             PluralWordsTests.Reading(language: "en", one: "1 and up", five: "5 and up"),
             PluralWordsTests.Reading(language: "hi", one: "1 और उससे ऊपर", five: "5 और उससे ऊपर"),
             PluralWordsTests.Reading(language: "ta", one: "1 மற்றும் அதற்கு மேல்", five: "5 மற்றும் அதற்கு மேல்"),
-            PluralWordsTests.Reading(language: "te", one: "1 మరియు అంతకంటే ఎక్కువ", five: "5 మరియు అంతకంటే ఎక్కువ")
+            PluralWordsTests.Reading(language: "te", one: "1 ఆపైన", five: "5 ఆపైన")
         ]
     )
     func andUpPlurals(reading: PluralWordsTests.Reading) throws {

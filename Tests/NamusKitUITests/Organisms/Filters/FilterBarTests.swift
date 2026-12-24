@@ -138,7 +138,7 @@ struct FilterBarTests {
             PluralWordsTests.Reading(language: "en", one: "1 applied", five: "5 applied"),
             PluralWordsTests.Reading(language: "hi", one: "1 लागू", five: "5 लागू"),
             PluralWordsTests.Reading(language: "ta", one: "1 பயன்படுத்தப்பட்டது", five: "5 பயன்படுத்தப்பட்டன"),
-            PluralWordsTests.Reading(language: "te", one: "1 వర్తించబడింది", five: "5 వర్తించబడ్డాయి")
+            PluralWordsTests.Reading(language: "te", one: "1 అప్లై అయింది", five: "5 అప్లై అయ్యాయి")
         ]
     )
     func appliedPlurals(reading: PluralWordsTests.Reading) throws {

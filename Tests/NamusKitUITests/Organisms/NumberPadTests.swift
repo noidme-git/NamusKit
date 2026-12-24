@@ -243,7 +243,7 @@ struct NumberPadTests {
             ("en", "1 of 6 digits entered", "2 of 6 digits entered"),
             ("hi", "6 में से 1 अंक दर्ज किया गया", "6 में से 2 अंक दर्ज किए गए"),
             ("ta", "6-இல் 1 இலக்கம் உள்ளிடப்பட்டது", "6-இல் 2 இலக்கங்கள் உள்ளிடப்பட்டன"),
-            ("te", "6 లో 1 అంకె నమోదు చేశారు", "6 లో 2 అంకెలు నమోదు చేశారు")
+            ("te", "6లో 1 అంకె నమోదు చేశారు", "6లో 2 అంకెలు నమోదు చేశారు")
         ]
     )
     func entered(language: String, one: String, several: String) throws {

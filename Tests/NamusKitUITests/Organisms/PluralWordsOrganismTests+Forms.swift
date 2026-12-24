@@ -39,8 +39,8 @@ extension PluralWordsOrganismTests {
                 language: "ta",
                 oneLeft: "1 எழுத்து மீதமுள்ளது",
                 manyLeft: "38 எழுத்துகள் மீதமுள்ளன",
-                oneOver: "வரம்பை 1 எழுத்து மீறியது",
-                manyOver: "வரம்பை 2 எழுத்துகள் மீறின"
+                oneOver: "வரம்பை விட 1 எழுத்து அதிகம்",
+                manyOver: "வரம்பை விட 2 எழுத்துகள் அதிகம்"
             ),
             Counter(
                 language: "te",
