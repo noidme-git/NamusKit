@@ -6,9 +6,9 @@ import NamusKitCore
 ///
 /// A ``RelayPool`` keeps its relays' health as it goes, on its own clock, as its ``RelayHealthPolicy`` says: every
 /// relay's answer to a write, and every attempt to open its connection. A relay that fails rests, and one that refuses
-/// writes has them paused; a success ends its rest and starts its ladder over. While a relay rests, reads and the
-/// writes that don't need it leave it out, as long as another relay can take them; while its writes are paused, no
-/// write goes to it, and reads go on.
+/// writes has them paused; a success ends its rest and starts its ladder over. While a relay rests, the writes that
+/// don't need it leave it out, and reads don't wait for its stored events, as long as another relay can take them;
+/// while its writes are paused, no write goes to it, and reads go on.
 ///
 /// Exempt relays, such as an app's own and those a person added by hand, never rest and never have their writes
 /// paused: only their write budget slows them.
@@ -26,7 +26,8 @@ import NamusKitCore
 public actor RelayHealth {
     /// A relay's health now.
     public struct State: Sendable, Equatable {
-        /// When the relay's rest ends, while it rests: reads, and writes that don't need it, leave it out until then.
+        /// When the relay's rest ends, while it rests: writes that don't need it leave it out, and reads don't wait for
+        /// its stored events, until then.
         public let restingUntil: Date?
 
         /// When the pause on writes to the relay ends, while one is on: no write goes to it until then.

@@ -179,17 +179,23 @@ struct PoolHealthTests {
 
     // MARK: Reads
 
-    @Test func aReadLeavesOutARestingRelayWhileAnotherCanTakeIt() async throws {
+    @Test func aSubscriptionHearsARelayThatRestedWhenItBeganOnceItAnswers() async throws {
         let harness = try Harness()
         let sockets = try await harness.open()
         try await restFirstRelay(in: harness, on: sockets)
-
-        let subscription = try await harness.pool.subscribe(to: [Filter(kinds: [.textNote])], id: "notes")
+        let notes = [Filter(kinds: [.textNote])]
+        let subscription = try await harness.pool.subscribe(to: notes, id: "notes")
         _ = try await sockets[1].nextClientMessage()
         sockets[1].deliver(.endOfStoredEvents(subscriptionID: "notes"))
-
         var updates = subscription.makeAsyncIterator()
         #expect(await updates.next() == .endOfStoredEvents)
+
+        #expect(try await sockets[0].nextClientMessage() == .request(subscriptionID: "notes", filters: notes))
+        let late = try makeEvent("late")
+        sockets[0].deliver(.event(subscriptionID: "notes", late))
+
+        #expect(await updates.next() == .event(late, relay: relayURL))
+        await harness.pool.unsubscribe(subscription)
     }
 
     // MARK: Connections

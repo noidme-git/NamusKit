@@ -60,7 +60,9 @@ extension LogCoverageTests {
         expectEntry(.warning, "nostr.health", "Resting \(token(relayURL)) for 60.0 seconds after 3 failure(s) in a row")
         let category = "nostr.pool"
         expectEntry(.debug, category, "Deferred \(token(held)) at 1 relay(s) for their health")
-        expectEntry(.debug, category, "Left 1 resting relay(s) out of \(token("alice-inbox"))")
+        expectEntry(
+            .debug, category, "Not waiting for the stored events of 1 resting relay(s) on \(token("alice-inbox"))"
+        )
         expectNothingPersonal(revealing: events + [held])
     }
 }

@@ -282,7 +282,9 @@ public actor RelayPool: RelayService {
 
     /// Subscribes on the chosen relays to the events that match any of `filters`, merged: each event comes once,
     /// whichever relays send it, and the end of stored events comes once, when every relay has sent it or closed the
-    /// subscription, or after ``Configuration/storedEventsTimeout``.
+    /// subscription, or after ``Configuration/storedEventsTimeout``. A relay the pool's ``health`` says rests when the
+    /// subscription starts is subscribed on too, but the end of stored events doesn't wait for it, unless every chosen
+    /// relay rests: what it sends once it answers again comes as it arrives.
     ///
     /// The subscription has the same ID on every relay. It ends when every relay has closed it, when it's no longer
     /// iterated, or with ``unsubscribe(_:)``.
@@ -312,7 +314,8 @@ public actor RelayPool: RelayService {
         }
         lastToken += 1
         let token = lastToken
-        let chosen = await readable(members.filter { urls?.contains($0.url) ?? true }, for: id)
+        let chosen = members.filter { urls?.contains($0.url) ?? true }
+        let awaited = await awaitedRelays(of: chosen, for: id)
         var sources: [(URL, Subscription)] = []
         for relay in chosen {
             sources.append((relay.url, try await relay.subscribe(to: filters, id: id)))
@@ -322,7 +325,7 @@ public actor RelayPool: RelayService {
             bufferingPolicy: .bufferingNewest(max(1, configuration.updateQueueCapacity))
         )
         let merge = SubscriptionMerge(
-            relayCount: sources.count,
+            awaiting: awaited,
             capacity: configuration.deduplicationCapacity,
             continuation: continuation,
             log: log
@@ -345,14 +348,17 @@ public actor RelayPool: RelayService {
         return Subscription(id: id, token: token, updates: updates)
     }
 
-    /// Those of `relays` a subscription with `id` reads from: those the pool's health doesn't say rest, or every one
-    /// when they all rest.
-    private func readable(_ relays: [Relay], for id: String) async -> [Relay] {
-        guard let health else { return relays }
-        let readable = await health.readable(relays.map(\.url))
-        guard readable.count < relays.count else { return relays }
-        log.debug("Left \(relays.count - readable.count) resting relay(s) out of \(redacted: id)")
-        return relays.filter { readable.contains($0.url) }
+    /// Those of `relays` a subscription with `id` waits for the stored events of: those the pool's health doesn't say
+    /// rest, or every one when they all rest.
+    private func awaitedRelays(of relays: [Relay], for id: String) async -> Set<URL> {
+        let urls = relays.map(\.url)
+        guard let health else { return Set(urls) }
+        let awaited = await health.awaitedByReads(urls)
+        if awaited.count < urls.count {
+            let resting = urls.count - awaited.count
+            log.debug("Not waiting for the stored events of \(resting) resting relay(s) on \(redacted: id)")
+        }
+        return awaited
     }
 
     /// Closes a subscription on every relay it's open on, and ends its sequence. Does nothing for one already

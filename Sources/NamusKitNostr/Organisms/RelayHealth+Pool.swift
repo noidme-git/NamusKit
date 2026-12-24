@@ -25,8 +25,8 @@ extension RelayHealth {
         return deferred
     }
 
-    /// Those of `relays` a read goes to: those not resting, or every one when they all rest.
-    func readable(_ relays: [URL]) -> Set<URL> {
+    /// Those of `relays` a read waits for the stored events of: those not resting, or every one when they all rest.
+    func awaitedByReads(_ relays: [URL]) -> Set<URL> {
         let reading = stopwatch.elapsed
         let awake = relays.filter { records[$0]?.isResting(at: reading) != true }
         return Set(awake.isEmpty ? relays : awake)
