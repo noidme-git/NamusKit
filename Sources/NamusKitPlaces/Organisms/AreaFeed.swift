@@ -43,6 +43,8 @@ public actor AreaFeed<Body: Sendable & Hashable> {
         case read
         /// Waiting to read again, after a read ended or failed.
         case resubscribe
+        /// Waiting for the next post to expire.
+        case expiry
     }
 
     /// Where the posts come from.
@@ -78,6 +80,8 @@ public actor AreaFeed<Body: Sendable & Hashable> {
     private var isStarted = false
     /// How many reads in a row have ended or failed before their stored posts all came: the backoff's count.
     private var failures = 0
+    /// The expiration date the expiry timer waits for, while it runs.
+    private var expiryDate: Date?
 
     /// Creates a feed. It reads nothing until ``start()``.
     ///
@@ -120,18 +124,61 @@ public actor AreaFeed<Body: Sendable & Hashable> {
 
     // MARK: Running
 
-    /// Starts reading the cover: the feed is loading until the stored posts have come, then live. Calling it while
-    /// started does nothing.
+    /// Starts reading the cover: the feed is loading until the stored posts have come, then live. The posts it
+    /// kept from before it stopped stay, but for those that have expired since. Calling it while started does
+    /// nothing.
     public func start() async {
         guard !isStarted else {
             log.debug("Asked to start while started: nothing to do")
             return
         }
         isStarted = true
-        log.info("Started reading an area of \(cover.cells.count) cells")
+        failures = 0
         phase = .loading
+        let expired = removeExpired()
+        log.info("Started reading an area of \(cover.cells.count) cells, with \(state.posts.count) posts kept")
+        if expired > 0 {
+            log.debug("\(expired) posts kept had expired")
+        }
         publish()
         read()
+    }
+
+    /// Stops reading, and the timers with it, until ``start()``. The snapshot stays as it is, posts and phase. Calling
+    /// it while stopped does nothing.
+    public func stop() async {
+        guard isStarted else {
+            log.debug("Asked to stop while stopped: nothing to do")
+            return
+        }
+        isStarted = false
+        tasks.cancelAll()
+        expiryDate = nil
+        log.info("Stopped reading, with \(state.posts.count) posts kept")
+    }
+
+    /// Reads another cover, and another query when one is given, from the start: the posts of the old one go, its
+    /// read and its timers end, and, while started, the feed reads the new one at once, loading.
+    ///
+    /// - Parameters:
+    ///   - cover: The cells to read from now on.
+    ///   - query: Which posts to read from now on; nil keeps the query.
+    public func move(to cover: AreaCover, query: AreaPostQuery? = nil) async {
+        tasks.cancelAll()
+        expiryDate = nil
+        self.cover = cover
+        if let query {
+            self.query = query
+        }
+        state = AreaFeedState(policy: policy)
+        phase = .loading
+        hasOlder = true
+        failures = 0
+        log.info("Moved to an area of \(cover.cells.count) cells")
+        publish()
+        if isStarted {
+            read()
+        }
     }
 
     // MARK: The snapshot
@@ -266,9 +313,56 @@ public actor AreaFeed<Body: Sendable & Hashable> {
         read()
     }
 
-    /// Hands the snapshot to its readers; the broadcast drops one equal to the last.
+    // MARK: Expiry
+
+    /// Removes the posts expired by now.
+    ///
+    /// - Returns: How many posts it removed.
+    private func removeExpired() -> Int {
+        let count = state.posts.count
+        guard state.advance(to: now()) else { return 0 }
+        return count - state.posts.count
+    }
+
+    /// While started, waits on the clock until the first post there expires, unless the timer already waits for that
+    /// date; with none to expire, ends the timer.
+    private func watchExpiry() {
+        guard isStarted, let next = state.nextExpirationDate else {
+            tasks.cancel(.expiry)
+            expiryDate = nil
+            return
+        }
+        guard next != expiryDate else { return }
+        expiryDate = next
+        let deadline = stopwatch.elapsed + .seconds(next.timeIntervalSince(now()))
+        let stopwatch = stopwatch
+        tasks.run(.expiry, Task { [weak self] in
+            do {
+                try await stopwatch.sleep(until: deadline)
+            } catch {
+                return
+            }
+            await self?.expiryDue()
+        })
+    }
+
+    /// Removes the posts expired by now, once the timer's date has come, and waits for the next.
+    private func expiryDue() {
+        guard !Task.isCancelled else { return }
+        tasks.finish(.expiry)
+        expiryDate = nil
+        let expired = removeExpired()
+        log.debug("\(expired) posts expired")
+        publish()
+    }
+
+    // MARK: Publishing
+
+    /// Hands the snapshot to its readers, where the broadcast drops one equal to the last, and waits for the next post
+    /// to expire.
     private func publish() {
         broadcast.publish(Snapshot(posts: state.posts, phase: phase, hasOlder: hasOlder))
+        watchExpiry()
     }
 }
 
