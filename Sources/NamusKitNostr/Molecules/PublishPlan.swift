@@ -37,8 +37,13 @@ public struct PublishPlan: Sendable, Equatable {
     /// for most, `.low` for bulk and sends again.
     public var priority: WriteBudget.Priority
 
-    /// The proof of work an app may do on the event when a relay asks for more (NIP-13), whose time limits bound
-    /// that mining; `nil`, the default, when it does none.
+    /// The most proof of work an app may do on the event when a relay asks for more (NIP-13); `nil`, the default,
+    /// when it does none, and a `pow:` answer is final.
+    ///
+    /// A `pow:` answer from a relay that publishes the work it asks for, ``RelayLimits/minPowDifficulty``, is then
+    /// ``PublishVerdict/RemakeReason/moreWork(bits:)`` at that difficulty, when it's more than the event has and no
+    /// more than ``ProofOfWork/targetBits``: mine the event to it within this value's time limits. Any other `pow:`
+    /// answer is final, so an event is never made again for work that wouldn't change the answer.
     public var proofOfWork: ProofOfWork?
 
     /// The answer that means a relay holds the event back, as for review, such as `restricted: held for review`; `nil`,
@@ -51,7 +56,7 @@ public struct PublishPlan: Sendable, Equatable {
     ///   - relays: The relays to send the event to; every relay of the pool by default.
     ///   - acceptance: Which of them must accept it; any one by default.
     ///   - priority: How urgent it is; `.normal` by default.
-    ///   - proofOfWork: The proof of work an app may do when a relay asks for more; none by default.
+    ///   - proofOfWork: The most proof of work an app may do when a relay asks for more; none by default.
     ///   - heldAnswer: The answer that means a relay holds it back; none by default.
     public init(
         relays: Set<URL>? = nil,
@@ -65,5 +70,15 @@ public struct PublishPlan: Sendable, Equatable {
         self.priority = priority
         self.proofOfWork = proofOfWork
         self.heldAnswer = heldAnswer
+    }
+}
+
+extension PublishPlan {
+    /// The zero bits to mine an event credited with `credit` to, when a relay that publishes `asked` as the work it asks
+    /// for answers `pow:`; `nil` when the answer is final: the plan does no work, the relay publishes none, the event
+    /// has that much already, or ``proofOfWork`` doesn't reach it.
+    func bitsToMine(asked: Int?, credit: Int) -> Int? {
+        guard let proofOfWork, let asked, asked > credit, asked <= proofOfWork.targetBits else { return nil }
+        return asked
     }
 }

@@ -9,7 +9,9 @@ extension RelayPool {
     /// ``RelayReason/meaning(held:)`` says, with the plan's ``PublishPlan/heldAnswer``: an acceptance or `duplicate:`
     /// is accepted, a held answer held, `rate-limited:`, `error:`, no answer or a failed socket a retry, after the wait
     /// the relay asked for if it gave one, an event too old for the relay's dates a remake, and any other refusal,
-    /// `auth-required:` and `pow:` among them, refused.
+    /// `auth-required:` among them, refused. A `pow:` answer is a remake for more work when the plan's
+    /// ``PublishPlan/proofOfWork`` reaches the work the relay publishes it asks for, ``RelayLimits/minPowDifficulty``,
+    /// and the event has less; otherwise it's refused.
     ///
     /// No relay is sent an event it would refuse, as the pool knows its published limits (``information(for:)``), or
     /// the ``RelayLimits/conservative`` ones before it does, judged on the relay's clock:
@@ -62,8 +64,11 @@ extension RelayPool {
             return PublishResult(eventID: event.id, outcomes: [:], verdict: bestCase)
         }
         let outcomes = await send(event, to: sendable)
+        let credit = ProofOfWork.credit(of: event)
         for (url, outcome) in outcomes {
-            verdicts[url] = PublishVerdict(outcome, held: plan.heldAnswer)
+            let asked = publishedLimits(of: url).limits.minPowDifficulty
+            let moreWork = plan.bitsToMine(asked: asked, credit: credit)
+            verdicts[url] = PublishVerdict(outcome, held: plan.heldAnswer, moreWork: moreWork)
         }
         let verdict = Self.verdict(on: verdicts, of: urls, acceptance: plan.acceptance)
         let accepted = outcomes.values.filter(\.isAccepted).count

@@ -17,7 +17,8 @@ public enum PublishVerdict: Sendable, Equatable {
         /// Its date is too old for a relay, or about to be: make it again with the date now.
         case tooOld
 
-        /// A relay asks for more proof of work (NIP-13): mine it again to `bits` zero bits, then sign it again.
+        /// A relay asks for more proof of work (NIP-13): mine it again to `bits` zero bits, within the time limits of
+        /// the plan's ``PublishPlan/proofOfWork``, then sign it again.
         case moreWork(bits: Int)
     }
 
@@ -50,8 +51,9 @@ public enum PublishVerdict: Sendable, Equatable {
     case refusedLocally(LocalRefusal)
 
     /// What one relay's `outcome` means for the event, as ``RelayReason/meaning(held:)`` reads a refusal; an
-    /// acceptance is accepted, and no answer is retried later.
-    init(_ outcome: PublishOutcome, held: RelayReason.Pattern?) {
+    /// acceptance is accepted, and no answer is retried later. A `pow:` answer is a remake for `moreWork` zero bits,
+    /// or final when that's `nil`.
+    init(_ outcome: PublishOutcome, held: RelayReason.Pattern?, moreWork: Int?) {
         switch outcome {
         case .accepted:
             self = .accepted
@@ -63,7 +65,8 @@ public enum PublishVerdict: Sendable, Equatable {
             case .retrySoon, .retryLater: self = .retry(after: reason.retryAfter)
             case .tooOld: self = .remake(.tooOld)
             case .held: self = .held(reason)
-            case .needsLogin, .needsWork, .refused: self = .refused(reason)
+            case .needsWork: self = moreWork.map { .remake(.moreWork(bits: $0)) } ?? .refused(reason)
+            case .needsLogin, .refused: self = .refused(reason)
             }
         }
     }
