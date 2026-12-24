@@ -10,22 +10,24 @@ import (
 // Delete decides on owner's delete of the blob (BUD-12), owner a key the request's auth proved: it returns record
 // without that owner, so a blob several keys uploaded stays for the others, and Retain's Effects for what's left,
 // which delete the blob as Unowned once no owner is left, unless a ticket holds it or it's quarantined; then it stays,
-// served to no one, until nothing holds it. A key that doesn't own the blob is refused with NotOwner, and record
-// comes back as it was.
+// served to no one, until nothing holds it. Once no owner is left, its Effects purge its copies either way. A key
+// that doesn't own the blob is refused with NotOwner, and record comes back as it was.
 func (l *Lifecycle) Delete(record Record, owner string) (Record, Effects, error) {
 	at, owns := slices.BinarySearch(record.Owners, owner)
 	if !owns {
 		return record, Effects{}, NotOwner
 	}
 	record.Owners = slices.Delete(slices.Clone(record.Owners), at, at+1)
-	return record, l.Retain(record), nil
+	effects := l.Retain(record)
+	effects.Purge = effects.Purge || len(record.Owners) == 0
+	return record, effects, nil
 }
 
 // Takedown decides on a moderator's takedown of the blob, as the relay's moderation orders one through the server's
-// control socket (contract.BlobRemover): its Effects delete it at once, as TakenDown, whoever owns it and whatever
-// holds it, since the takedown's plan has kept what its case needs.
+// control socket (contract.BlobRemover): its Effects delete it at once, as TakenDown, and purge its copies, whoever
+// owns it and whatever holds it, since the takedown's plan has kept what its case needs.
 func (l *Lifecycle) Takedown(record Record) Effects {
-	return Effects{Removal: TakenDown}
+	return removing(TakenDown)
 }
 
 // List returns the records of records that owner owns, newest first, and of blobs uploaded at one time, in the order

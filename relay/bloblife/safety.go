@@ -27,7 +27,7 @@ const SafetySource = "blob.safety"
 //   - flagged or blocked, which are quarantined, served to no one and kept for a moderator, labelled with the
 //     classifier's label, or "blob.flagged" or "blob.blocked" when that is no name. Its Effects hold a ticket draft
 //     about the blob from SafetySource, for that reason, of the clock class the policy gives the label, naming the
-//     owners' keys;
+//     owners' keys, and purge the blob's copies, which a namespace that serves pending blobs may have served;
 //   - pending still, when the classifier reached no verdict: it returned an error, which Check returns as it is, or
 //     an undecided verdict, or one with no state, for which Check returns ErrVerdict. The blob is due again after a
 //     wait that doubles with each try in a row, from the policy's RetryFirst up to its RetryLongest; the server runs
@@ -53,7 +53,7 @@ func (l *Lifecycle) Check(ctx context.Context, record Record) (Record, Effects, 
 		record.Safety, record.NextCheck, record.Tries = verdict.State, time.Time{}, 0
 		record.Label, record.Quarantined = reasonOf(verdict), true
 		draft := l.draft(record, record.Label, SafetySource, now, nil)
-		return record, Effects{Draft: &draft}, nil
+		return record, Effects{Draft: &draft, Purge: true}, nil
 	}
 	return l.retry(record, now), Effects{}, ErrVerdict
 }

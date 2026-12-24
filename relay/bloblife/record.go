@@ -48,6 +48,16 @@ type Effects struct {
 	Draft *contract.TicketDraft
 	// Removal, when it isn't empty, says why the server deletes the blob's bytes and its record now.
 	Removal Removal
+	// Purge says the server no longer serves a blob it may have served, deleted or quarantined: it drops the copies a
+	// cache keeps of the blob's URLs (Record.URLs) through its contract.CachePurger, last, once it has stored the
+	// record or deleted the bytes, so no request in between fills the cache again; and again, later, until the purge
+	// succeeds.
+	Purge bool
+}
+
+// removing is the effects of deleting a blob now, for why: its bytes and record deleted, and its copies purged.
+func removing(why Removal) Effects {
+	return Effects{Removal: why, Purge: true}
 }
 
 // draft is a ticket draft about record's blob for the moderators, for reason, from source, written at now: of the
@@ -85,8 +95,28 @@ type Descriptor struct {
 // "https://blobs.example", which its configuration checks. The URL is the origin, then the hash, then, for an image
 // a client opens by its name, the extension of its type: ".jpg" for a JPEG and ".png" for a PNG.
 func (r Record) Descriptor(server string) Descriptor {
-	url := strings.TrimSuffix(server, "/") + "/" + r.Blob.Hash + extension(r.Blob.Type)
+	url := r.address(server) + extension(r.Blob.Type)
 	return Descriptor{URL: url, SHA256: r.Blob.Hash, Size: r.Blob.Size, Type: r.Blob.Type, Uploaded: r.Stored.Unix()}
+}
+
+// URLs are the URLs the blob is served at, at each of origins, its namespace's, as Descriptor takes one: the origin
+// and the hash, and for a type with an extension, that URL with its extension too, the descriptor's. They're what a
+// purge drops, so a server answers with a blob only at these, which a cache keeps a copy of each of: at any other
+// extension, with a query or with the hash in capitals, it answers with none.
+func (r Record) URLs(origins ...string) []string {
+	var urls []string
+	for _, origin := range origins {
+		urls = append(urls, r.address(origin))
+		if extension := extension(r.Blob.Type); extension != "" {
+			urls = append(urls, r.address(origin)+extension)
+		}
+	}
+	return urls
+}
+
+// address is the blob's URL at origin without an extension: the origin, then the hash.
+func (r Record) address(origin string) string {
+	return strings.TrimSuffix(origin, "/") + "/" + r.Blob.Hash
 }
 
 // extension is the extension a URL of a blob of mediaType ends in: none for a type no client opens by its name.

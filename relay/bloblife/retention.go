@@ -61,8 +61,9 @@ func (l *Lifecycle) Release(record Record, ticket string) Record {
 // Retain decides whether the server keeps the blob now, by its record: never deleted while it's held (IsHeld);
 // otherwise deleted as unowned once no owner is left, and, by the policy's clocks, as expired once its Lifetime has
 // passed since its upload, as orphaned once OrphanAfter has passed with no live event naming it, and as unused once
-// UnusedAfter has passed since one last did. Its Effects' Removal says why, or is empty to keep it. The server's
-// sweeper asks of each blob, now and then, after it has recorded the references it found.
+// UnusedAfter has passed since one last did. Its Effects' Removal says why, and Purge drops the blob's copies, or both
+// are empty to keep it. The server's sweeper asks of each blob, now and then, after it has recorded the references it
+// found.
 func (l *Lifecycle) Retain(record Record) Effects {
 	if record.IsHeld() {
 		return Effects{}
@@ -73,13 +74,13 @@ func (l *Lifecycle) Retain(record Record) Effects {
 	}
 	switch {
 	case len(record.Owners) == 0:
-		return Effects{Removal: Unowned}
+		return removing(Unowned)
 	case passed(l.policy.Lifetime, record.Stored):
-		return Effects{Removal: Expired}
+		return removing(Expired)
 	case record.Referenced.IsZero() && passed(l.policy.OrphanAfter, record.Stored):
-		return Effects{Removal: Orphaned}
+		return removing(Orphaned)
 	case passed(l.policy.UnusedAfter, record.Referenced):
-		return Effects{Removal: Unused}
+		return removing(Unused)
 	}
 	return Effects{}
 }
