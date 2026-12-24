@@ -2,7 +2,7 @@ import Foundation
 import NamusKitCore
 import NamusKitCoreTesting
 import NamusKitModeration
-import NamusKitModerationNostr
+@testable import NamusKitModerationNostr
 import NamusKitNostr
 import NamusKitRealtime
 import NamusKitTesting
@@ -206,6 +206,44 @@ struct OperatorFeedTests {
         let feed = harness.feed
         #expect(await eventually { await !feed.labels(for: bicycle).isEmpty })
         #expect(await feed.labels(for: bicycle).map(\.value) == ["held"])
+        #expect(await feed.denyList == DenyList())
+    }
+
+    @Test("A removal in another namespace, on an event that names the operator's beside it, is the feed's to refuse")
+    func otherNamespaceRefusedByTheFeed() async throws {
+        let harness = FeedHarness()
+        let started = try await harness.started()
+        let bicycle = ReportSubject.item(Samples.contentID(Samples.bicycle), owner: nil)
+        await harness.feed.follow([bicycle])
+        _ = try await harness.relay.nextRequest(on: started.socket)
+        var foreign = LabelEvent(
+            labels: [LabelEvent.Label(namespace: "other.moderation", value: "removed")],
+            targets: [.address(Samples.bicycle)]
+        ).unsigned(author: Samples.operatorKey.publicKey, createdAt: Samples.now.addingTimeInterval(-60))
+        foreign.tags.append(Event.Tag("L", [Samples.namespace]))
+        let signed = try foreign.signed(with: Samples.operatorKey)
+        // The relay's filter of removals matches it: only the feed's own check of the namespace keeps it out.
+        #expect(FeedHarness.removals.matches(signed))
+
+        started.socket.answer(started.id, with: [
+            signed, try FeedHarness.label(["warning"], on: [.address(Samples.bicycle)], age: 30)
+        ])
+
+        let feed = harness.feed
+        #expect(await eventually { await !feed.labels(for: bicycle).isEmpty })
+        #expect(await feed.labels(for: bicycle).map(\.value) == ["warning"])
+        #expect(await feed.denyList == DenyList())
+    }
+
+    @Test("A label a key the app doesn't pin signed is dropped by the feed itself, whatever passed it on")
+    func strangersLabelDroppedByTheFeed() async throws {
+        let feed = FeedHarness().feed
+        let bicycle = ReportSubject.item(Samples.contentID(Samples.bicycle), owner: nil)
+        await feed.follow([bicycle])
+
+        await feed.take(try FeedHarness.label(["removed"], on: [.address(Samples.bicycle)], by: Samples.stranger))
+
+        #expect(await feed.labels(for: bicycle).isEmpty)
         #expect(await feed.denyList == DenyList())
     }
 
