@@ -9,7 +9,7 @@ import Testing
 /// chrome and how it comes back, the notices that stay, the call made small and its name, what it writes as the call
 /// moves on and is made small, and its layout in both directions and landscape.
 ///
-/// A tap can't be made off screen: the drawn tests activate the stage's "Show controls" as Voice Control does, and
+/// A tap can't be made off screen: the drawn tests activate the stage's "Show Controls" as Voice Control does, and
 /// what a tap and a touch do is checked through the chrome's rules, the value the template keeps. The tap itself is
 /// left to a device. The drawn tests on a clock wait for the template's own wait to start on it, with no time limit:
 /// in a whole-suite run, a test on the main actor can wait minutes for its turn.
@@ -56,13 +56,13 @@ struct CallTemplateTests {
         #expect(TemplateStageLook.chrome(isShown: true).element == .container)
     }
 
-    @Test("Show controls is one button, there only while the chrome is hidden, and Voice Control answers to its name")
+    @Test("Show Controls is one button, there only while the chrome is hidden, and Voice Control answers to its name")
     func showControlsReading() {
         let hidden = TemplateStageLook.showChrome(isChromeShown: false)
         #expect(!hidden.isHidden)
         #expect(hidden.traits.contains(.isButton))
         #expect(hidden.element == .ignoringParts)
-        #expect(AccessibilityWords(hidden).label == "Show controls")
+        #expect(AccessibilityWords(hidden).label == "Show Controls")
         #expect(TemplateStageLook.showChrome(isChromeShown: true).isHidden)
     }
 
@@ -176,7 +176,7 @@ struct CallTemplateTests {
         #expect(!applied(isMinimized: true).contains(TemplateFrameLook.frame))
     }
 
-    @Test("Made small, a tile of video alone is still named: Return to call, then any words the app put in it")
+    @Test("Made small, a tile of video alone is still named: Return to Call, then any words the app put in it")
     func minimizedTileNamed() throws {
         let applied = AppliedAccessibilityReading.values(
             in: CallTemplate(phase: .connected, isMinimized: .constant(true)) {
@@ -188,8 +188,8 @@ struct CallTemplateTests {
             .frame(width: 390, height: 844)
         )
         let tile = try #require(applied.first { AccessibilityStructure($0).label == .wordsThenOwn })
-        #expect(AccessibilityWords(tile).label == "Return to call")
-        #expect(AccessibilityWords(tile).inputLabels == ["Return to call"], "Voice Control answers to it")
+        #expect(AccessibilityWords(tile).label == "Return to Call")
+        #expect(AccessibilityWords(tile).inputLabels == ["Return to Call"], "Voice Control answers to it")
         #expect(!tile.isHidden)
     }
 
@@ -206,7 +206,7 @@ struct CallTemplateTests {
             }
             .frame(width: 390, height: 844)
         )
-        #expect(!applied.contains(CallTemplateLook.minimizedTile), "no Return to call with nothing in it")
+        #expect(!applied.contains(CallTemplateLook.minimizedTile), "no Return to Call with nothing in it")
     }
 
     @Test("A background the app leaves out through an `if` that's false is no media: no scrim under the chrome")

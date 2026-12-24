@@ -143,10 +143,10 @@ struct ConversationScreen: View {
     private var callBar: some View {
         if let call = thread.call, call.isMinimized {
             OngoingBar(
-                String("Return to call"),
+                String("Return to Call"),
                 systemImage: call.hasVideo ? "video.fill" : "phone.fill",
                 since: call.connectedSince,
-                stop: BarAction(Text(verbatim: "End call"), systemImage: "phone.down.fill", role: .destructive) {
+                stop: BarAction(Text(verbatim: "End Call"), systemImage: "phone.down.fill", role: .destructive) {
                     thread.call?.press(.end, at: .now)
                 }
             ) {

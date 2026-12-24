@@ -45,7 +45,7 @@ struct ShutterButtonGestureTests {
         #expect(gesture.touchEnded(isRecording: true).isEmpty, "no finger holds a video a tap started")
     }
 
-    @Test("In video mode activating it starts a video and stops it, and Record video isn't offered beside it")
+    @Test("In video mode activating it starts a video and stops it, and Record Video isn't offered beside it")
     func videoModeActivation() {
         #expect(ShutterButtonGesture.activation(isRecording: false, mode: .video) == [.videoStarted])
         #expect(ShutterButtonGesture.activation(isRecording: true, mode: .video) == [.videoStopped])

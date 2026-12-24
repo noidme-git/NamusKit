@@ -53,10 +53,10 @@ extension NumberPadLook {
         )
     }
 
-    /// "Delete digit": the delete key's name.
+    /// "Delete Digit": the delete key's name.
     static var deleteWords: LocalizedStringResource {
         LocalizedStringResource(
-            "Delete digit",
+            "Delete Digit",
             bundle: #bundle,
             comment: "The name of the key on a passcode pad that deletes the last digit entered."
         )

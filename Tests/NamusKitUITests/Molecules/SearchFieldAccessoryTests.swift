@@ -62,7 +62,7 @@ struct SearchFieldAccessoryTests {
     @Test("The accessories stay beside the clear button while there are words to clear")
     func besideTheClearButton() {
         let names = Self.accessoryNames(in: Self.field([Self.microphone()], text: "Red shoes"))
-        #expect(names == ["Clear text", "Microphone"])
+        #expect(names == ["Clear Text", "Microphone"])
     }
 
     @Test("An accessory the app can't use reads its name, then the app's reason, and does nothing when activated")

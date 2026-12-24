@@ -192,7 +192,7 @@ extension LogCoverageTests {
     }
 
     /// Draws offers in the app's text, in a group, with a last day, in use and ended, then shows every offer, opens an
-    /// offer's terms, applies one, which fails, and removes one through the seams Show all, View terms, Apply and
+    /// offer's terms, applies one, which fails, and removes one through the seams Show All, View Terms, Apply and
     /// Remove call, and returns what they write. A code's copy writes its own, and so does the section of offers that
     /// ended.
     static func drivePromotionList(_ log: Log) -> [Written] {
@@ -267,7 +267,7 @@ extension LogCoverageTests {
     }
 
     /// Draws a ``QuestionAnswerRow`` whose question is identified, asked and answered with the app's text, then turns
-    /// Helpful on and taps See all, Answer and Report through the seams its toggle and its buttons call, and returns
+    /// Helpful on and taps See All, Answer and Report through the seams its toggle and its buttons call, and returns
     /// what it writes.
     static func driveQuestionAnswerRow(_ log: Log) -> [Written] {
         let question = QuestionSummary(
@@ -400,7 +400,7 @@ extension LogCoverageTests {
         return [Written(.info, "opened"), Written(.info, "shareTapped")]
     }
 
-    /// Draws a ``Shelf`` loading, then with three cards, then failed; runs See all and Try Again through the seams its
+    /// Draws a ``Shelf`` loading, then with three cards, then failed; runs See All and Try Again through the seams its
     /// buttons call, and a scroll that brings its last card into view through the seam its scroll view calls; and
     /// returns what it writes: what it shows, with a band of how many cards, the failure at warning, each of those,
     /// and, as the drawing goes, that it went. Never its title, a card's words or an item's identifier; its heading

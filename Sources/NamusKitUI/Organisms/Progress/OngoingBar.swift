@@ -10,13 +10,13 @@ import SwiftUI
 /// shows it stopped where the app paused it, such as a call on hold.
 ///
 /// ```swift
-/// OngoingBar("Return to call", systemImage: "phone.fill", since: call.connectedAt) {
+/// OngoingBar("Return to Call", systemImage: "phone.fill", since: call.connectedAt) {
 ///     router.showCall()
 /// }
 /// OngoingBar(
 ///     "Sharing your location",
 ///     systemImage: "location.fill",
-///     stop: BarAction("Stop sharing", systemImage: "stop.fill", role: .destructive) { sharing.stop() }
+///     stop: BarAction("Stop Sharing", systemImage: "stop.fill", role: .destructive) { sharing.stop() }
 /// ) {
 ///     router.showMap()
 /// }
@@ -26,7 +26,7 @@ import SwiftUI
 /// - Interactions: a tap anywhere but the stop button, or VoiceOver's activation, runs `onReturn`; the stop button
 ///   runs its action.
 ///
-/// VoiceOver reads the bar as one button named by the app's title, with the time as its value, "Return to call, 4
+/// VoiceOver reads the bar as one button named by the app's title, with the time as its value, "Return to Call, 4
 /// minutes, 12 seconds"; Voice Control answers to the title alone, so the time never changes the name people say. The
 /// symbol is decoration and stays silent; the stop button follows, named by its action's title. The time keeps its
 /// digits steady as it counts. The padding comes from ``OngoingBarTokens``; the stop button sits at the trailing edge,
@@ -54,13 +54,13 @@ public struct OngoingBar: View {
     /// Creates a bar named by a localized string from the app's main bundle.
     ///
     /// - Parameters:
-    ///   - titleKey: What goes on, or what a tap does, such as "Return to call".
+    ///   - titleKey: What goes on, or what a tap does, such as "Return to Call".
     ///   - systemImage: The SF Symbol for what goes on.
     ///   - since: When it began, so the bar counts the time up; nil for no time.
     ///   - pausedAt: When the app paused it, such as a call on hold, so the bar shows the time it had then; nil, the
     ///     default, while it runs.
     ///   - tone: The tone of the symbol; success by default.
-    ///   - stop: The button that stops it, such as "End call"; nil, the default, for none.
+    ///   - stop: The button that stops it, such as "End Call"; nil, the default, for none.
     ///   - onReturn: What a tap does, such as showing the call again.
     public init(
         _ titleKey: LocalizedStringKey,
@@ -344,10 +344,10 @@ struct OngoingBarEvents: ShowingEvents {
     ThemesPreview {
         VStack(spacing: 0) {
             OngoingBar(
-                String("Return to call"),
+                String("Return to Call"),
                 systemImage: "phone.fill",
                 since: .now.addingTimeInterval(-252),
-                stop: BarAction(String("End call"), systemImage: "phone.down.fill", role: .destructive) {}
+                stop: BarAction(String("End Call"), systemImage: "phone.down.fill", role: .destructive) {}
             ) {}
             OngoingBar(
                 String("On hold"),

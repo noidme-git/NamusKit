@@ -1,7 +1,7 @@
 import NamusKitCore
 import SwiftUI
 
-/// What a poll's card says, when it shows its results and View votes, and what its taps do: pure value code, and the
+/// What a poll's card says, when it shows its results and View Votes, and what its taps do: pure value code, and the
 /// seams its view goes through.
 enum PollCardLook {
     /// What may be chosen, under the question: "Select one" or "Select one or more"; "Poll closed" once it has.
@@ -32,9 +32,9 @@ enum PollCardLook {
         isClosed ? "lock" : allowsMultiple ? "checklist" : "checkmark.circle"
     }
 
-    /// "View votes": the button under a poll's results that shows who voted for what.
+    /// "View Votes": the button under a poll's results that shows who voted for what.
     static let viewVotesWords = LocalizedStringResource(
-        "View votes",
+        "View Votes",
         bundle: #bundle,
         comment: "The button under a poll's results in a conversation or a group that shows who voted for each option."
     )
@@ -45,7 +45,7 @@ enum PollCardLook {
         options.contains { $0.voteCount != nil }
     }
 
-    /// Whether View votes shows: with the results, where the app can show the votes.
+    /// Whether View Votes shows: with the results, where the app can show the votes.
     static func offersVotes(_ options: [PollOption], canView: Bool) -> Bool {
         canView && showsResults(options)
     }
@@ -78,7 +78,7 @@ enum PollCardLook {
         return faces
     }
 
-    /// What View votes does: writes the tap, then runs the app's `open`.
+    /// What View Votes does: writes the tap, then runs the app's `open`.
     static func viewVotes(events: PollCardEvents, open: () -> Void) {
         events.viewVotesTapped()
         open()
@@ -86,7 +86,7 @@ enum PollCardLook {
 }
 
 /// What a poll's card writes to the log, under "ui.poll-card": votes and votes taken back, with the option's place;
-/// View votes; and whether the results show. Never the question, an option's words, the votes or who voted.
+/// View Votes; and whether the results show. Never the question, an option's words, the votes or who voted.
 struct PollCardEvents {
     private let log: Log
 
@@ -108,7 +108,7 @@ struct PollCardEvents {
         log.info("unvoted index=\(index)")
     }
 
-    /// A person tapped View votes.
+    /// A person tapped View Votes.
     func viewVotesTapped() {
         log.info("viewVotesTapped")
     }
@@ -121,7 +121,7 @@ struct PollCardEvents {
 
 /// The space between a poll card's parts where it's drawn: the poll card tokens over the theme's, at the density there.
 struct PollCardSpacing: Hashable {
-    /// The space between the question, the instruction, the options and View votes.
+    /// The space between the question, the instruction, the options and View Votes.
     let spacing: CGFloat
 
     /// The spacing of a card with `tokens` in `theme`.

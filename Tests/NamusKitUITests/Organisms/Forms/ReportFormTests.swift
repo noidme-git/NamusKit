@@ -142,7 +142,7 @@ struct ReportFormTests {
 
     /// While the app sent a report the form only dimmed: no spinner and no "In progress", so a person on a slow
     /// network couldn't tell sending from stuck, and VoiceOver said nothing until the thanks or the failure.
-    @Test("Send report sits on the screen's action bar, which waits, reading In progress, while the app sends")
+    @Test("Send Report sits on the screen's action bar, which waits, reading In progress, while the app sends")
     func bar() {
         let ready = AppliedAccessibilityReading.values(in: Self.form())
         #expect(ready.contains(ActionBarLook.accessibility))

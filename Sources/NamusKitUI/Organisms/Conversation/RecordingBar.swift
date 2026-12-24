@@ -35,7 +35,7 @@ import SwiftUI
 /// time is read when it's focused, never announced each second. Beside the app's player, the ring reads "Recording
 /// paused" alone, and the player reads the length. The slide hint is silent: it names a gesture, and the
 /// send button's own actions send and cancel. Each button is named by what it does to the recording, "Delete
-/// recording", "Pause recording", "Resume recording", "Send". The buttons go under the status, Delete at the leading
+/// recording", "Pause Recording", "Resume Recording", "Send". The buttons go under the status, Delete at the leading
 /// edge and Send at the trailing one, mirrored in right-to-left languages, so they keep their room at the largest
 /// text sizes. Its padding and spacing come from ``RecordingBarTokens``.
 ///

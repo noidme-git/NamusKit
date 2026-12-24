@@ -16,12 +16,12 @@ import SwiftUI
 /// the tokens' style. A step with a detail is a button that shows the detail under it and hides it again, unless
 /// `expandsDetails` is `false`, which shows every detail; the steps shown can be the app's, through `expanded`. With a
 /// `collapsedCount`, a long history shows only its newest steps reached, that many, with the steps still to come, under
-/// "Show all", which reveals the older ones in the theme's standard motion and stays open. The words take the width the
+/// "Show All", which reveals the older ones in the theme's standard motion and stays open. The words take the width the
 /// line leaves them and wrap at every text size.
 ///
 /// VoiceOver reads the timeline as a group named "History", and each step in it as one element, in order: its title,
 /// its date and, when shown, its detail, then its status, "Done", "Current", "Failed" or "Not started"; a step that
-/// shows its detail is a button that says it "Shows the details" or "Hides the details". "Show all" is a button above
+/// shows its detail is a button that says it "Shows the details" or "Hides the details". "Show All" is a button above
 /// the steps, which goes once it's used, so VoiceOver moves on to the oldest step it revealed. When the latest step
 /// changes while the timeline shows, VoiceOver says "Status updated". Hardware keyboards and Full Keyboard Access reach
 /// the buttons, which show the theme's focus ring and take taps over at least ``HitArea/minimumSize``.
@@ -33,7 +33,7 @@ import SwiftUI
 /// Don't use it for the few steps of a task people are working through: that's a ``StepProgress``.
 ///
 /// - Made of: a ``StepMarker`` and a vertical ``StepConnector`` for each step, with its title in a text role and its
-///   date as a ``TimestampText``, inside room for script marks; "Show all" in the ``TextButtonStyle``.
+///   date as a ``TimestampText``, inside room for script marks; "Show All" in the ``TextButtonStyle``.
 /// - Used by: ``ShipmentTimeline``'s stages, and an app's order tracking, application status and account history.
 public struct StatusTimeline: View {
     private let steps: [ProgressStep]
@@ -75,7 +75,7 @@ public struct StatusTimeline: View {
     @EnvironmentLog private var log
     @State private var ownExpanded: Set<ProgressStep.ID> = []
     @State private var isShowingAll = false
-    /// The step VoiceOver is moved to: the oldest one "Show all" revealed, as the button goes.
+    /// The step VoiceOver is moved to: the oldest one "Show All" revealed, as the button goes.
     @AccessibilityFocusState private var focusedStep: ProgressStep.ID?
 
     /// The steps whose details show: the app's, or the timeline's own.

@@ -27,7 +27,7 @@ import SwiftUI
 /// - Interactions: typing; the up and down buttons, Return, and the keyboard's shortcuts.
 ///
 /// VoiceOver reads the search field, then where it stands, "Result 2 of 12" or "No results", then the buttons,
-/// "Previous result" and "Next result", which it reads dimmed where there's no match that way. It announces where it
+/// "Previous Result" and "Next Result", which it reads dimmed where there's no match that way. It announces where it
 /// stands without the person moving there: a step at once; what the words found once typing has rested for a second,
 /// on the view's clock, so a person who types hears the count the words settled on, not one for each key; and Return
 /// at once, where there's no match after to go to. At accessibility text sizes the position and the buttons go under

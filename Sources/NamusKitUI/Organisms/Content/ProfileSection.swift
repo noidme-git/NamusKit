@@ -8,7 +8,7 @@ import SwiftUI
 /// The app passes the title, the words and the facts, each shown or concealed as ``Fact`` says; the section keeps their
 /// order, and shows nothing where it has neither words nor facts. A concealed fact reads as hidden, never its value,
 /// which the app keeps off the device until it may show it. Where a fact is hidden and the app gives a way to ask, the
-/// section ends with a button, "Request details" or the app's words; once asked, ``GateState/requested``, it says
+/// section ends with a button, "Request Details" or the app's words; once asked, ``GateState/requested``, it says
 /// "Requested" and takes no taps, and once allowed, ``GateState/unlocked``, it goes.
 ///
 /// ```swift
@@ -54,7 +54,7 @@ public struct ProfileSection: View {
     ///   - about: The person's own words about it; none by default.
     ///   - facts: Its labelled facts, in the order they show, each shown or concealed; none by default.
     ///   - access: Whether the hidden facts are hidden, asked for or allowed; hidden by default.
-    ///   - requestTitle: What the button that asks for the hidden facts says; the kit's "Request details" by default.
+    ///   - requestTitle: What the button that asks for the hidden facts says; the kit's "Request Details" by default.
     ///   - onRequest: What that button does; with none, the default, the section offers no way to ask.
     public init(
         _ title: Text,
@@ -119,7 +119,7 @@ enum ProfileSectionLook {
         return GatedContentLook.button(state: access, hasAction: canRequest)
     }
 
-    /// What the button says: the app's words, `given`, or the kit's "Request details", while the person may ask, and
+    /// What the button says: the app's words, `given`, or the kit's "Request Details", while the person may ask, and
     /// "Requested" once they asked.
     static func requestTitle(_ kind: GatedContentLook.ButtonKind, given: Text?) -> Text {
         switch kind {
@@ -134,10 +134,10 @@ enum ProfileSectionLook {
         onRequest()
     }
 
-    /// "Request details": the button that asks for the details hidden in a part of a profile.
+    /// "Request Details": the button that asks for the details hidden in a part of a profile.
     static var requestWords: LocalizedStringResource {
         LocalizedStringResource(
-            "Request details",
+            "Request Details",
             bundle: #bundle,
             comment: """
                 The button at the end of a part of a person's profile, such as Family, that asks them to let the \

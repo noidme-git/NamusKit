@@ -19,11 +19,11 @@ import SwiftUI
 /// ```
 ///
 /// - States: full or compact; with or without a picture, a title and a description; removable in the composer.
-/// - Interactions: a tap, or VoiceOver's activation, asks to open the link; "Remove preview" runs `onRemove`.
+/// - Interactions: a tap, or VoiceOver's activation, asks to open the link; "Remove Preview" runs `onRemove`.
 ///
 /// VoiceOver reads the card as one link: the page's title, then the host, as "A guide, example.com, link", or the host
 /// alone where the page has no title, then the picture's label and state, as the picture would read on its own; once
-/// the picture fails to load, "Try Again" is one of its actions. "Remove preview" is a button of its own. The question
+/// the picture fails to load, "Try Again" is one of its actions. "Remove Preview" is a button of its own. The question
 /// is the system's dialog, read as the system reads one. The title and the description show at most three lines each;
 /// a host too long for the card loses its start, never its end, which names the site. The space around and between the
 /// parts, the picture's shape and the thumbnail's side come from ``LinkCardTokens``.
@@ -55,7 +55,7 @@ public struct LinkCard: View {
     /// - Parameters:
     ///   - link: What the preview shows, as the app built it.
     ///   - style: Full, the default, or compact.
-    ///   - onRemove: What "Remove preview" does; nil, the default, for no button.
+    ///   - onRemove: What "Remove Preview" does; nil, the default, for no button.
     public init(_ link: LinkSummary, style: Style = .full, onRemove: (() -> Void)? = nil) {
         self.link = link
         self.style = style
@@ -206,10 +206,10 @@ enum LinkCardLook {
     /// "…attacker.example" rather than "accounts.bank.example…".
     static let hostTruncation = Text.TruncationMode.head
 
-    /// "Remove preview": the compact card's button that takes the preview away.
+    /// "Remove Preview": the compact card's button that takes the preview away.
     static var removeWords: LocalizedStringResource {
         LocalizedStringResource(
-            "Remove preview",
+            "Remove Preview",
             bundle: #bundle,
             comment: "The button on a link's preview above a message being written that takes the preview away."
         )
@@ -243,7 +243,7 @@ enum LinkCardLook {
         openURL(link.destination.url)
     }
 
-    /// What "Remove preview" does: writes it, then runs `onRemove`.
+    /// What "Remove Preview" does: writes it, then runs `onRemove`.
     static func remove(events: LinkCardEvents, onRemove: () -> Void) {
         events.removed()
         onRemove()

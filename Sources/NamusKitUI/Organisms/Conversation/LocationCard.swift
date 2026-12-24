@@ -10,10 +10,10 @@ import SwiftUI
 /// coordinates. Where the app gives the face of who's sharing, it's the pin, as a live location shows whose it is; else
 /// the place's symbol is, over the map on the theme's surface over media, so it shows on any map. A tap opens the
 /// place through the app, such as on its map. A live location turns ended at its end by itself, and the app can end it
-/// sooner. On one's own live location, the app gives `onStop`, and Stop sharing shows under it while it's live. A
+/// sooner. On one's own live location, the app gives `onStop`, and Stop Sharing shows under it while it's live. A
 /// courier's card says where they are in the app's own words, such as "3 stops away", "Nearby" or "Arrived", and when
 /// they're expected: the hours, "2:00 – 3:00 pm", for a window that day, else its days, "Tomorrow"; it never shows
-/// Stop sharing. The card draws on the surface it sits on, such as a ``Bubble``'s, and has none of its own.
+/// Stop Sharing. The card draws on the surface it sits on, such as a ``Bubble``'s, and has none of its own.
 ///
 /// ```swift
 /// LocationCard(message.place, sharing: .live(until: share.end, updated: share.lastMove)) {
@@ -23,28 +23,28 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// - States: a place; a live location, with Stop sharing on one's own; a live location that has ended; a courier on
+/// - States: a place; a live location, with Stop Sharing on one's own; a live location that has ended; a courier on
 ///   the way, nearby, or arrived, as the app's words say, with or without a window. With or without a snapshot, the
 ///   pin then leading the name.
-/// - Interactions: a tap on the card, or VoiceOver's activation of it, runs `onOpen`; Stop sharing runs `onStop`.
+/// - Interactions: a tap on the card, or VoiceOver's activation of it, runs `onOpen`; Stop Sharing runs `onStop`.
 ///
 /// VoiceOver reads the card as one button by the place's name, with whose location it is, where the app gives the
 /// sharer, its address and where a live location stands as its value, "Corner Café, Asha Rao, 12 Market Road, Live
 /// until 15:30, Updated 2 min. ago", or for a courier the app's words then the window, "Your order, 3 stops away,
 /// 2:00 – 3:00 pm"; Voice Control answers to the name.
-/// Stop sharing follows as its own button. Times are in the person's locale and time zone, and how long ago it moved
+/// Stop Sharing follows as its own button. Times are in the person's locale and time zone, and how long ago it moved
 /// updates once a minute without announcing it. Every line wraps and grows with Dynamic Type, and it mirrors in
 /// right-to-left languages. The space between its parts comes from ``LocationCardTokens``.
 ///
 /// It writes to the log under "ui.location-card": at debug where its sharing stands as it appears and as that
-/// changes, `courier` for a courier; at info each tap that opens it, and Stop sharing. Never the place's name or
+/// changes, `courier` for a courier; at info each tap that opens it, and Stop Sharing. Never the place's name or
 /// address, the app's words, a time, a distance, or where anyone is.
 ///
 /// Don't use it to pick a place from a list, which is a ``PlaceRow``, or to show a live map: the app keeps that.
 ///
 /// - Made of: a ``LoadedImage`` of the snapshot with an ``Icon`` on the surface over media, or the sharer's ``Avatar``,
 ///   over it, the name and the address in text roles, a `Label` in the ``CaptionLabelStyle``, a courier's days in the
-///   ``ArrivalText`` style, and Stop sharing in the ``TextButtonStyle``.
+///   ``ArrivalText`` style, and Stop Sharing in the ``TextButtonStyle``.
 /// - Used by: an app's shared places and live locations in conversations and groups, and its orders on their way.
 public struct LocationCard: View {
     /// What a card shares: a place, once, or where someone is as they move.
@@ -78,7 +78,7 @@ public struct LocationCard: View {
     ///   - sharer: The face of who's sharing, such as `Avatar(name, image: photo, size: .small)`, drawn as the pin and
     ///     read by its name first in the card's value; nil, the default, for the place's symbol.
     ///   - onOpen: What a tap on the card does, such as showing the place on the app's map.
-    ///   - onStop: What Stop sharing does on one's own live location; nil, the default, for no button.
+    ///   - onStop: What Stop Sharing does on one's own live location; nil, the default, for no button.
     public init(
         _ place: PlaceSummary,
         sharing: Sharing = .place,
@@ -111,7 +111,7 @@ public struct LocationCard: View {
     }
 }
 
-/// A location card at one moment: the map, the place's words, where its sharing stands, and Stop sharing.
+/// A location card at one moment: the map, the place's words, where its sharing stands, and Stop Sharing.
 private struct LocationCardFace: View {
     let place: PlaceSummary
     let sharing: LocationCard.Sharing

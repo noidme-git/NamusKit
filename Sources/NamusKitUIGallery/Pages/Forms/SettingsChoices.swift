@@ -53,7 +53,7 @@ enum SettingsDownload: SettingsChoice {
 struct SettingsFootnote: Equatable {
     /// The line under the section.
     let text: String
-    /// What "Learn more" opens; nil where the line says it all.
+    /// What "Learn More" opens; nil where the line says it all.
     let learnMore: String?
 }
 

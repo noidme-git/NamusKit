@@ -47,13 +47,13 @@ import SwiftUI
 /// - Interactions: a tap on a photo opens its menu: Make Main Photo, on a photo, Move Earlier, Move Later, Hide from
 ///   Others or Show to Others, Try Again after a failed upload, and Remove. A photo dragged onto another in the same
 ///   grid takes its place. A tap on a slot that adds runs `onAdd`; on the one slot that adds either kind, it opens a
-///   menu of Add Photo and Add video.
+///   menu of Add Photo and Add Video.
 ///
 /// VoiceOver reads each photo as a button, "Photo", with its place, whether it's the main one and whether it's hidden
 /// from others, as "Photo, 1 of 4, Main", and each video as "Video" with its length in words first, as "Video, 1
 /// minute, 2 seconds, 2 of 4"; its menu's actions are offered by name in the Actions rotor, so moving a photo needs no
-/// drag. The upload's control reads after it as its own button, and the slots that add as "Add Photo" and "Add video",
-/// or the one that adds either as "Add Photo, Add video", with "required" after them where the grid is, and how many
+/// drag. The upload's control reads after it as its own button, and the slots that add as "Add Photo" and "Add Video",
+/// or the one that adds either as "Add Photo, Add Video", with "required" after them where the grid is, and how many
 /// more fit as their value, "12 left". The help reads after the grid. Empty slots are skipped. At accessibility text
 /// sizes the photos take one column. Slots fill from the leading edge, so the grid mirrors in right-to-left languages,
 /// and Move Earlier's arrow points the reading way back. The columns, the slots' shape and the space between them come

@@ -239,7 +239,7 @@ private struct TipCardImage: View {
                 image: Image(systemName: "star"),
                 title: Text(verbatim: "Star a message"),
                 message: Text(verbatim: "Starred messages stay at the top of the chat."),
-                actions: [TipCardStyle.Action(id: "learn-more", title: Text(verbatim: "Learn more")) {}],
+                actions: [TipCardStyle.Action(id: "learn-more", title: Text(verbatim: "Learn More")) {}],
                 close: {}
             )
             TipCardStyle.Card(

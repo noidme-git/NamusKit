@@ -75,7 +75,7 @@ struct PriceBreakdownTests {
         #expect(AccessibilityWords(shown).hint == "Hides the price details")
         #expect(AccessibilityWords(PriceBreakdownLook.detailsAccessibility(isExpanded: false)).hint
             == "Shows the price details")
-        #expect(String(localized: PriceBreakdownLook.detailsWords) == "Price details")
+        #expect(String(localized: PriceBreakdownLook.detailsWords) == "Price Details")
         #expect(String(localized: PriceBreakdownLook.totalWords) == "Total")
         let savings = try #require(AccessibilityWords(PriceBreakdownLook.savingsAccessibility(Self.savings)).label)
         #expect(savings.contains("save") && savings.contains("200") && savings.contains("rupees"), "\(savings)")

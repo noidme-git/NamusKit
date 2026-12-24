@@ -208,7 +208,7 @@ extension LogCoverageTests {
         ]
     }
 
-    /// Draws a poll with its results, then votes, takes a vote back and opens View votes through the seams they call,
+    /// Draws a poll with its results, then votes, takes a vote back and opens View Votes through the seams they call,
     /// and returns what it writes.
     static func drivePollCard(_ log: Log) -> [Written] {
         let options = ShareSampleView.pollOptions(hasResults: true)

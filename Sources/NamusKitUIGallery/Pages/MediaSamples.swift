@@ -6,7 +6,7 @@ import SwiftUI
 /// button; a photo's or a video's thumbnail, ready, moving, view once and opened; a video's controls, paused and
 /// failed; a photo to zoom; a product's gallery; photos full screen, with their bars, and a view-once photo alone;
 /// albums of three and of six; a conversation's photos and videos by month, opening or selecting; its latest under a
-/// heading that counts them all, with See all, the last under the count of the rest; a camera's scan, aiming, with
+/// heading that counts them all, with See All, the last under the count of the rest; a camera's scan, aiming, with
 /// two codes found and one chosen, and with nothing found; a camera's controls, ready and recording; and people's
 /// updates full screen, the second of three showing, with a footer.
 enum MediaSample: String, CaseIterable {

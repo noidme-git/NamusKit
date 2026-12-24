@@ -42,7 +42,7 @@ struct RequestActionBarTests {
     @Test("Each action is named for what it does, neutrally; sending takes the app's words where it gives them")
     func titles() {
         #expect(RequestAction.allCases.map { String(localized: $0.title) } == [
-            "Send request", "Accept", "Decline", "Withdraw", "Remind"
+            "Send Request", "Accept", "Decline", "Withdraw", "Remind"
         ])
         let interest = Text(verbatim: "Send interest")
         #expect(Look.title(of: .send, sendTitle: interest) == interest)

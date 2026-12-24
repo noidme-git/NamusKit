@@ -101,7 +101,7 @@ enum FindBarLook {
 
     /// The name of the up button.
     static let previousWords = LocalizedStringResource(
-        "Previous result",
+        "Previous Result",
         bundle: #bundle,
         comment: """
             The name of a button on a bar that finds words in one conversation or one page: it shows the match \
@@ -111,7 +111,7 @@ enum FindBarLook {
 
     /// The name of the down button.
     static let nextWords = LocalizedStringResource(
-        "Next result",
+        "Next Result",
         bundle: #bundle,
         comment: """
             The name of a button on a bar that finds words in one conversation or one page: it shows the match \

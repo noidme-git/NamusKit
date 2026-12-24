@@ -21,7 +21,7 @@ import SwiftUI
 /// VoiceOver reads it as a group: the minus, the number as an adjustable element, "Quantity, 2", which a swipe up or
 /// down changes, and the plus. A swipe down stops at the lowest quantity and never removes the line: removing is the
 /// number's separate "Remove" action, where the app gives `onRemove`, or the trash can. While the app updates it, the
-/// number's value is "In progress". Voice Control answers to "Decrease quantity" and "Increase quantity", and to
+/// number's value is "In progress". Voice Control answers to "Decrease Quantity" and "Increase Quantity", and to
 /// "increment" and "decrement" with "Quantity"; each button shows the theme's focus ring under a keyboard. Its buttons'
 /// size, the number's role and the spacing come from ``QuantityStepperTokens`` and the theme.
 ///
@@ -164,7 +164,7 @@ public struct QuantityStepper: View {
 /// The stepper's first button at a quantity: the minus, disabled at the lowest quantity, or there the trash can
 /// where the app removes the line. Its values change between the two; the button stays one view.
 struct QuantityStepperDecrease {
-    /// Its spoken name and Voice Control's: "Decrease quantity" or "Remove".
+    /// Its spoken name and Voice Control's: "Decrease Quantity" or "Remove".
     let title: LocalizedStringResource
     /// Its symbol: a minus or a trash can.
     let systemImage: String
@@ -293,19 +293,19 @@ enum QuantityStepperLook {
         ViewAccessibility.NamedAction(.kit(KitWords.removeLine), runs: QuantityStepperAction.remove)
     }
 
-    /// "Decrease quantity".
+    /// "Decrease Quantity".
     static var decreaseWords: LocalizedStringResource {
         LocalizedStringResource(
-            "Decrease quantity",
+            "Decrease Quantity",
             bundle: #bundle,
             comment: "The spoken name of a stepper's minus button, which takes one item away."
         )
     }
 
-    /// "Increase quantity".
+    /// "Increase Quantity".
     static var increaseWords: LocalizedStringResource {
         LocalizedStringResource(
-            "Increase quantity",
+            "Increase Quantity",
             bundle: #bundle,
             comment: "The spoken name of a stepper's plus button, which adds one item."
         )

@@ -13,10 +13,10 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// VoiceOver reads the chip's words, then the button, "Remove filter Red"; Voice Control answers to that and to
+/// VoiceOver reads the chip's words, then the button, "Remove Filter Red"; Voice Control answers to that and to
 /// "Remove Red", and the button shows the theme's focus ring under a keyboard. A ``FilterBar`` token titled by a range
 /// or a rating, "500 – 2,000", reads its facet first, "Price, From 500 to 2,000", and its button is named by the
-/// facet, "Remove filter Price"; a rating's leads with a star, which VoiceOver skips.
+/// facet, "Remove Filter Price"; a rating's leads with a star, which VoiceOver skips.
 ///
 /// It writes to the log under "ui.filter-token", at info, each time a person removes it, with its identifier
 /// redacted when the app gives one; never its words. The button writes its own tap under "ui.icon-button".
@@ -67,7 +67,7 @@ public struct FilterToken: View {
     }
 
     /// A token whose `title` doesn't name the filter alone, such as a range's "500 – 2,000": VoiceOver reads its
-    /// chip by `reading`, such as "Price, From 500 to 2,000", and its remove button is named by `name`, "Remove filter
+    /// chip by `reading`, such as "Price, From 500 to 2,000", and its remove button is named by `name`, "Remove Filter
     /// Price", which Voice Control answers to; `systemImage`, such as a rating's star, leads its title as the chip's
     /// symbol, which VoiceOver skips. Internal: ``FilterBar`` titles a range's and a rating's tokens so.
     init(
@@ -114,12 +114,12 @@ enum FilterTokenLook {
     /// The remove button's symbol, unless the tokens give another: an X.
     static let removeSymbol = "xmark"
 
-    /// "Remove filter Red": the remove button's name, which VoiceOver reads and Voice Control shows.
+    /// "Remove Filter Red": the remove button's name, which VoiceOver reads and Voice Control shows.
     static func removeName(_ title: Text) -> Text {
         Text(
-            "Remove filter \(title)",
+            "Remove Filter \(title)",
             bundle: #bundle,
-            comment: "The spoken name of the X button on an applied filter, then the filter's words: Remove filter Red."
+            comment: "The spoken name of the X button on an applied filter, then the filter's words: Remove Filter Red."
         )
     }
 

@@ -12,19 +12,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "दूसरे डिवाइस पर जवाब दिया गया"
+            "state" : "translated",
+            "value" : "दूसरे डिवाइस पर कॉल उठाई गई"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "வேறொரு சாதனத்தில் பதிலளிக்கப்பட்டது"
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "మరో పరికరంలో సమాధానం ఇచ్చారు"
           }
         }
@@ -41,20 +41,20 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "कॉल अस्वीकार की गई"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "அழைப்பு நிராகரிக்கப்பட்டது"
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "కాల్ తిరస్కరించబడింది"
+            "state" : "translated",
+            "value" : "కాల్ నిరాకరించబడింది"
           }
         }
       }
@@ -70,19 +70,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "कॉल कट गई"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "அழைப்பு துண்டிக்கப்பட்டது"
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "కాల్ కట్ అయింది"
           }
         }
@@ -99,19 +99,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "कॉल समाप्त"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "அழைப்பு முடிந்தது"
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "కాల్ ముగిసింది"
           }
         }
@@ -128,19 +128,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "कॉल समाप्त · %@"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "அழைப்பு முடிந்தது · %@"
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "కాల్ ముగిసింది · %@"
           }
         }
@@ -157,19 +157,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "कॉल विफल रही"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "அழைப்பு தோல்வியடைந்தது"
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "కాల్ విఫలమైంది"
           }
         }
@@ -186,19 +186,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "कॉल किया जा रहा है…"
+            "state" : "translated",
+            "value" : "कॉल लग रही है…"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "அழைக்கிறது…"
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "కాల్ చేస్తోంది…"
           }
         }
@@ -215,19 +215,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "कनेक्ट हो रहा है…"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "இணைக்கிறது…"
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "కనెక్ట్ అవుతోంది…"
           }
         }
@@ -244,19 +244,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "कनेक्ट नहीं हो सका"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "இணைக்க முடியவில்லை"
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "కనెక్ట్ కాలేదు"
           }
         }
@@ -273,20 +273,20 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "दूसरे डिवाइस पर अस्वीकार किया गया"
+            "state" : "translated",
+            "value" : "दूसरे डिवाइस पर कॉल अस्वीकार की गई"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "வேறொரு சாதனத்தில் நிராகரிக்கப்பட்டது"
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "మరో పరికరంలో తిరస్కరించారు"
+            "state" : "translated",
+            "value" : "మరో పరికరంలో నిరాకరించారు"
           }
         }
       }
@@ -302,19 +302,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "आने वाली वीडियो कॉल"
+            "state" : "translated",
+            "value" : "इनकमिंग वीडियो कॉल"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "உள்வரும் வீடியோ அழைப்பு"
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "ఇన్‌కమింగ్ వీడియో కాల్"
           }
         }
@@ -331,19 +331,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "आने वाली वॉइस कॉल"
+            "state" : "translated",
+            "value" : "इनकमिंग वॉइस कॉल"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "உள்வரும் குரல் அழைப்பு"
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "ఇన్‌కమింగ్ వాయిస్ కాల్"
           }
         }
@@ -360,19 +360,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "मिस्ड कॉल"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "தவறிய அழைப்பு"
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "మిస్డ్ కాల్"
           }
         }
@@ -389,19 +389,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "कोई जवाब नहीं"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "பதில் இல்லை"
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "సమాధానం లేదు"
           }
         }
@@ -418,19 +418,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "दूसरी कॉल पर हैं"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "வேறொரு அழைப்பில் உள்ளார்"
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "మరో కాల్‌లో ఉన్నారు"
           }
         }
@@ -447,19 +447,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "होल्ड पर"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "காத்திருப்பில்"
+            "state" : "translated",
+            "value" : "ஹோல்டில்"
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "హోల్డ్‌లో ఉంది"
           }
         }
@@ -476,19 +476,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "फिर से कनेक्ट हो रहा है…"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "மீண்டும் இணைக்கிறது…"
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "మళ్లీ కనెక్ట్ అవుతోంది…"
           }
         }
@@ -505,19 +505,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "घंटी बज रही है…"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "ஒலிக்கிறது…"
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "రింగ్ అవుతోంది…"
           }
         }
@@ -534,19 +534,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "अब भी कनेक्ट हो रहा है…"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "இன்னும் இணைக்கிறது…"
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "ఇంకా కనెక్ట్ అవుతోంది…"
           }
         }
@@ -563,19 +563,19 @@
         },
         "hi" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "अज्ञात"
           }
         },
         "ta" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "தெரியாதவர்"
           }
         },
         "te" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "తెలియని వ్యక్తి"
           }
         }

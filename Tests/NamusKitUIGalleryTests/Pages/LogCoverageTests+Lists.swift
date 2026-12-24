@@ -5,7 +5,7 @@ import SwiftUI
 
 extension LogCoverageTests {
     /// Draws an ``OptionSearchList`` with a search that finds nothing, changes its selection as the app would, then
-    /// chooses, refuses and clears through the seams its rows and its "Clear all" call, and returns what it writes.
+    /// chooses, refuses and clears through the seams its rows and its "Clear All" call, and returns what it writes.
     static func driveOptionSearchList(_ log: Log) -> [Written] {
         let options = [
             FilterFacet.Option(id: appText, title: Text(verbatim: appText), isExclusive: true),
@@ -51,7 +51,7 @@ extension LogCoverageTests {
 
 extension LogCoverageTests {
     /// Draws a ``PeoplePicker`` with a search that finds no one, changes its selection as the app would, then chooses,
-    /// refuses, takes out and clears through the seams its rows, its chosen faces and its "Clear all" call, and returns
+    /// refuses, takes out and clears through the seams its rows, its chosen faces and its "Clear All" call, and returns
     /// what it writes.
     static func drivePeoplePicker(_ log: Log) -> [Written] {
         let people = [

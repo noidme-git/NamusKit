@@ -12,26 +12,26 @@ struct ShutterButtonTests {
 
     // MARK: - Words, actions and announcements
 
-    @Test("It reads Take photo, with Record video among its actions; Stop recording while it records, with none")
+    @Test("It reads Take Photo, with Record Video among its actions; Stop Recording while it records, with none")
     func words() {
         let idle = AccessibilityWords(ShutterButtonLook.accessibility(isRecording: false, isEnabled: true))
-        #expect(idle.label == "Take photo")
-        #expect(idle.actionNames == ["Record video"])
-        #expect(idle.inputLabels == ["Take photo"], "Voice Control answers to the same words")
+        #expect(idle.label == "Take Photo")
+        #expect(idle.actionNames == ["Record Video"])
+        #expect(idle.inputLabels == ["Take Photo"], "Voice Control answers to the same words")
         let recording = AccessibilityWords(ShutterButtonLook.accessibility(isRecording: true, isEnabled: true))
-        #expect(recording.label == "Stop recording")
+        #expect(recording.label == "Stop Recording")
         #expect(recording.actionNames.isEmpty)
-        #expect(recording.inputLabels == ["Stop recording"])
+        #expect(recording.inputLabels == ["Stop Recording"])
     }
 
-    @Test("In video mode it reads Record video, which its double tap does, with no action beside; Stop recording after")
+    @Test("In video mode it reads Record Video, which its double tap does, with no action beside; Stop Recording after")
     func videoModeWords() {
         let idle = AccessibilityWords(
             ShutterButtonLook.accessibility(isRecording: false, isEnabled: true, mode: .video)
         )
-        #expect(idle.label == "Record video")
+        #expect(idle.label == "Record Video")
         #expect(idle.actionNames.isEmpty)
-        #expect(idle.inputLabels == ["Record video"], "Voice Control answers to the same words")
+        #expect(idle.inputLabels == ["Record Video"], "Voice Control answers to the same words")
         let recording = ShutterButtonLook.accessibility(isRecording: true, isEnabled: true, mode: .video)
         #expect(recording == ShutterButtonLook.accessibility(isRecording: true, isEnabled: true))
     }
@@ -52,7 +52,7 @@ struct ShutterButtonTests {
         #expect(applied.contains(ButtonChromeLook.labelAccessibility))
     }
 
-    @Test("Disabled, it offers no Record video, so VoiceOver and Voice Control can't start a video either")
+    @Test("Disabled, it offers no Record Video, so VoiceOver and Voice Control can't start a video either")
     func disabledOffersNothing() throws {
         let isRecording = HeldValue(false)
         var started = 0
@@ -64,8 +64,8 @@ struct ShutterButtonTests {
         #expect(drawn.applied.contains(ShutterButtonLook.accessibility(isRecording: false, isEnabled: false)))
         #expect(ShutterButtonLook.accessibility(isRecording: false, isEnabled: false).actions.isEmpty)
         #expect(AccessibilityWords(ShutterButtonLook.accessibility(isRecording: false, isEnabled: false)).label
-            == "Take photo")
-        #expect(throws: DrawnAccessibility.Missing.self) { try drawn.performAction(named: "Record video") }
+            == "Take Photo")
+        #expect(throws: DrawnAccessibility.Missing.self) { try drawn.performAction(named: "Record Video") }
         #expect(started == 0)
         #expect(isRecording.value == false)
     }
@@ -77,7 +77,7 @@ struct ShutterButtonTests {
         #expect(ShutterButtonLook.allowed(all, isEnabled: false) == [.videoStopped])
     }
 
-    @Test("VoiceOver's Record video starts a video: the app's closure, the recording set, written as from the action")
+    @Test("VoiceOver's Record Video starts a video: the app's closure, the recording set, written as from the action")
     func namedActionRecords() throws {
         let log = ComponentLog()
         let isRecording = HeldValue(false)
@@ -87,7 +87,7 @@ struct ShutterButtonTests {
                 .environment(\.announcer, Announcer { _ in })
                 .log(log.log)
         )
-        try drawn.performAction(named: "Record video")
+        try drawn.performAction(named: "Record Video")
         #expect(started == 1)
         #expect(isRecording.value)
         #expect(log.written.contains(Written(.info, "videoStarted source=accessibilityAction")))

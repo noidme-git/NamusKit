@@ -95,7 +95,7 @@ struct SwatchPickerTests {
         )
         #expect(isShowingAll.value)
         #expect(log.written == [Written(.info, "showAll")])
-        #expect(AccessibilityWords(SwatchPickerLook.overflowAccessibility(3)).label == "Show 3 more")
+        #expect(AccessibilityWords(SwatchPickerLook.overflowAccessibility(3)).label == "Show 3 More")
     }
 
     @Test("Once +3 shows them all, VoiceOver moves to the first swatch it showed, as the chip goes")

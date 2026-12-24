@@ -113,7 +113,7 @@ struct QuotaMeterTests {
             ("en", "1 of 5 left", "3 of 5 left"),
             ("hi", "5 में से 1 बाकी", "5 में से 3 बाकी"),
             ("ta", "5-இல் 1 மீதம்", "5-இல் 3 மீதம்"),
-            ("te", "5 లో 1 మిగిలి ఉంది", "5 లో 3 మిగిలి ఉన్నాయి")
+            ("te", "5లో 1 మిగిలి ఉంది", "5లో 3 మిగిలి ఉన్నాయి")
         ]
     )
     func ofTotal(language: String, one: String, several: String) throws {

@@ -17,19 +17,19 @@ enum RecordingBarButton: Hashable, Sendable, CaseIterable {
         switch self {
         case .delete:
             LocalizedStringResource(
-                "Delete recording",
+                "Delete Recording",
                 bundle: #bundle,
                 comment: "The button beside a voice message being recorded that throws the recording away."
             )
         case .pause:
             LocalizedStringResource(
-                "Pause recording",
+                "Pause Recording",
                 bundle: #bundle,
                 comment: "The button beside a voice message being recorded that puts the recording on hold."
             )
         case .resume:
             LocalizedStringResource(
-                "Resume recording",
+                "Resume Recording",
                 bundle: #bundle,
                 comment: "The button beside a voice message on hold that goes on recording it."
             )

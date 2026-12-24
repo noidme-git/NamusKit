@@ -124,7 +124,7 @@ ListRow(Text(lastSeen, style: .relative))                      // formatted
 The kit's own words are in its String Catalog, in English, Hindi, Tamil and Telugu: the words its components show, such
 as the name of a banner's close button, a badge's count above its maximum, a stock status or a price of zero, and what
 VoiceOver and Voice Control hear of them, such as a placeholder's "Loading", an action offered in place of a gesture,
-"Move to top left", and the other name Voice Control answers to for a banner's close button, "Dismiss".
+"Move to Top Left", and the other name Voice Control answers to for a banner's close button, "Dismiss".
 A word that holds a count has a form for one and a form for several in each language, and so does a count with its
 total, by its count: "1 of 6 digits entered" and "2 of 6 digits entered" may read differently.
 To add a language, add it to every word in `Sources/NamusKitUI/Resources/Localizable.xcstrings`; the tests check that

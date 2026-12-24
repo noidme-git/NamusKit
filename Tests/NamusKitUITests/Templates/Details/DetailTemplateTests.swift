@@ -58,7 +58,7 @@ struct DetailTemplateTests {
                 Section {
                     Text(verbatim: "Fits well")
                 } header: {
-                    SectionHeader(Text(verbatim: "Reviews"), count: 120, actionTitle: Text(verbatim: "See all")) {}
+                    SectionHeader(Text(verbatim: "Reviews"), count: 120, actionTitle: Text(verbatim: "See All")) {}
                 }
             }
             .frame(width: 390, height: 640)
@@ -74,7 +74,7 @@ struct DetailTemplateTests {
                     Text(verbatim: "Fits well")
                 } header: {
                     Text(verbatim: "Reviews")
-                    Button("See all") {}
+                    Button("See All") {}
                 }
             }
             .frame(width: 390, height: 640)

@@ -12,7 +12,7 @@ import SwiftUI
 ///         provider: Text("Sold by \(offer.providerName)"),
 ///         rating: offer.providerRating,
 ///         highlight: offer.isFeatured ? Highlight(Text("Featured offer")) : nil,
-///         addTitle: Text("Add to cart"),
+///         addTitle: Text("Add to Cart"),
 ///         index: index,
 ///         isAvailable: offer.inStock,
 ///         isAdding: cart.isAdding(offer.id),
@@ -71,7 +71,7 @@ public struct ListingRow: View {
     ///   - provider: The app's words for who sells it, such as "Sold by Corner Shop".
     ///   - rating: How people rated the provider; none by default.
     ///   - highlight: The app's words for a featured offer, shown above its price; none by default.
-    ///   - addTitle: The app's words for the add button, such as "Add to cart", which VoiceOver reads and Voice Control
+    ///   - addTitle: The app's words for the add button, such as "Add to Cart", which VoiceOver reads and Voice Control
     ///     answers to.
     ///   - index: The row's place in the list, which the log writes in place of the provider.
     ///   - isAvailable: Whether the offer can be bought now: out of stock, its price shows as unavailable and it has
@@ -298,7 +298,7 @@ struct ListingRowEvents {
                 provider: Text(verbatim: "Sold by Corner Shop"),
                 rating: RatingSummary(average: 4.3, count: 1_204),
                 highlight: Highlight(Text(verbatim: "Featured offer")),
-                addTitle: Text(verbatim: "Add to cart"),
+                addTitle: Text(verbatim: "Add to Cart"),
                 index: 0,
                 onAdd: {},
                 onOpenProvider: {}
@@ -306,7 +306,7 @@ struct ListingRowEvents {
             ListingRow(
                 price: Price(amount: 81_500, currencyCode: "INR"),
                 provider: Text(verbatim: "Sold by Main Street Store"),
-                addTitle: Text(verbatim: "Add to cart"),
+                addTitle: Text(verbatim: "Add to Cart"),
                 index: 1,
                 isAdding: true,
                 onAdd: {},
@@ -315,7 +315,7 @@ struct ListingRowEvents {
             ListingRow(
                 price: Price(amount: 78_000, currencyCode: "INR"),
                 provider: Text(verbatim: "Sold by Hill Road Traders"),
-                addTitle: Text(verbatim: "Add to cart"),
+                addTitle: Text(verbatim: "Add to Cart"),
                 index: 2,
                 isAvailable: false,
                 onAdd: {},

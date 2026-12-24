@@ -28,7 +28,7 @@ extension View {
     /// }
     /// ```
     ///
-    /// VoiceOver, Voice Control and Full Keyboard Access offer "Move to top left" and the other corners it may move
+    /// VoiceOver, Voice Control and Full Keyboard Access offer "Move to Top Left" and the other corners it may move
     /// to, named as the screen shows them, so no one needs the drag; apply it to a view VoiceOver reads as one element.
     /// It writes nothing to the log; the view that owns `corner` writes where it went.
     ///
@@ -68,7 +68,7 @@ extension View {
     ///
     /// It moves as far as the finger moves, and rests where it's let go, kept inside the room in the theme's motion.
     /// Each new resting place plays the theme's selection haptic. VoiceOver, Voice Control and Full Keyboard Access
-    /// offer "Move to top left" and the other corners, named as the screen shows them, all four unless it rests in
+    /// offer "Move to Top Left" and the other corners, named as the screen shows them, all four unless it rests in
     /// one. It writes nothing to the log; the view that owns `position` writes where it went.
     ///
     /// - Parameter position: Where the view rests, as a share of its room from the leading and the top edges; a drop or
@@ -255,30 +255,30 @@ enum CornerSnap {
     /// while it floats, so its accessibility keeps one structure.
     static let inPlaceAccessibility = ViewAccessibility(minimumHitSide: HitArea.minimumSize)
 
-    /// The name of the move to `corner`, as the screen shows it in `layoutDirection`: "Move to top left" and so on.
+    /// The name of the move to `corner`, as the screen shows it in `layoutDirection`: "Move to Top Left" and so on.
     static func actionName(_ corner: ScreenCorner, layoutDirection: LayoutDirection) -> LocalizedStringResource {
         switch (corner.isTop, corner.isOnLeft(in: layoutDirection)) {
         case (true, true):
             LocalizedStringResource(
-                "Move to top left",
+                "Move to Top Left",
                 bundle: #bundle,
                 comment: "An action moving a floating view, such as your camera in a call, to the top left corner."
             )
         case (true, false):
             LocalizedStringResource(
-                "Move to top right",
+                "Move to Top Right",
                 bundle: #bundle,
                 comment: "An action moving a floating view, such as your camera in a call, to the top right corner."
             )
         case (false, true):
             LocalizedStringResource(
-                "Move to bottom left",
+                "Move to Bottom Left",
                 bundle: #bundle,
                 comment: "An action moving a floating view, such as your camera in a call, to the bottom left corner."
             )
         case (false, false):
             LocalizedStringResource(
-                "Move to bottom right",
+                "Move to Bottom Right",
                 bundle: #bundle,
                 comment: "An action moving a floating view, such as your camera in a call, to the bottom right corner."
             )

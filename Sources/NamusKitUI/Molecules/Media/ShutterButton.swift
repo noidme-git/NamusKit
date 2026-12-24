@@ -30,9 +30,9 @@ import SwiftUI
 /// - States: idle; pressed; recording, with or without its progress; disabled; in photo mode or video mode.
 /// - Interactions: tap; press and hold, then lift.
 ///
-/// VoiceOver reads it as a button, "Take photo", whose double tap takes one, with "Record video" among its actions
-/// while it's enabled, which starts a video that records until the button, then "Stop recording", is activated again;
-/// in video mode, as "Record video", whose double tap starts one, with no action beside it. Voice Control answers to
+/// VoiceOver reads it as a button, "Take Photo", whose double tap takes one, with "Record Video" among its actions
+/// while it's enabled, which starts a video that records until the button, then "Stop Recording", is activated again;
+/// in video mode, as "Record Video", whose double tap starts one, with no action beside it. Voice Control answers to
 /// the same words, and VoiceOver announces "Recording video" as a video starts and "Video recording stopped" as it
 /// stops, whoever stopped it. It shows the theme's focus ring and takes taps over at least ``HitArea/minimumSize``. It
 /// writes to the log under "ui.shutter-button", at info, each photo, each video started, with whether a touch or an

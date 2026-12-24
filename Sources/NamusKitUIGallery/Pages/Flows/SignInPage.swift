@@ -122,7 +122,7 @@ struct SignInDraft: Equatable {
 /// mark, which the sample leaves out, and Apple's own sign-in buttons would go in its alternatives; the sample has
 /// none to show.
 struct SignInPage: View {
-    /// The privacy notice in full, behind the note's Learn more: what the number is for, how long it's kept, and what
+    /// The privacy notice in full, behind the note's Learn More: what the number is for, how long it's kept, and what
     /// the person can do about it.
     private static let privacyNotice = """
         We use your mobile number only to sign you in: we text a code to it, and it tells us the account is yours. We \

@@ -159,7 +159,7 @@ struct RequestsPageTests {
         #expect(chosen == [.cancel, .remind, .send])
     }
 
-    /// An expired row said the kit's "Send request", while the profile said "Send Interest" for the same act.
+    /// An expired row said the kit's "Send Request", while the profile said "Send Interest" for the same act.
     @Test("A request that ran out is sent again under the words the profile uses for it", arguments: [
         (SampleRequestKind.interest, "Send Interest"),
         (.photos, "Request Photos"),

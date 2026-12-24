@@ -27,10 +27,10 @@ struct SearchSuggestionRowTests {
         #expect(accessibility.inputLabels.map(\.spokenEnglish) == ["Red shoes"])
     }
 
-    @Test("The fill button is named with the suggestion's words, and answers to \"Fill in\" too")
+    @Test("The fill button is named with the suggestion's words, and answers to \"Fill In\" too")
     func fillNames() {
-        #expect(SearchSuggestionRowLook.fillName("Red shoes").spokenWords == "Fill in Red shoes")
-        #expect(SearchSuggestionRowLook.otherFillName.spokenWords == "Fill in")
+        #expect(SearchSuggestionRowLook.fillName("Red shoes").spokenWords == "Fill In Red shoes")
+        #expect(SearchSuggestionRowLook.otherFillName.spokenWords == "Fill In")
         #expect(SearchSuggestionRowLook.deleteName.spokenWords == "Delete")
     }
 

@@ -58,9 +58,9 @@ struct RecordingBarTests {
 
     @Test("Each button names what it does to the recording, never a gesture")
     func buttonNames() {
-        #expect(String(localized: RecordingBarButton.delete.title) == "Delete recording")
-        #expect(String(localized: RecordingBarButton.pause.title) == "Pause recording")
-        #expect(String(localized: RecordingBarButton.resume.title) == "Resume recording")
+        #expect(String(localized: RecordingBarButton.delete.title) == "Delete Recording")
+        #expect(String(localized: RecordingBarButton.pause.title) == "Pause Recording")
+        #expect(String(localized: RecordingBarButton.resume.title) == "Resume Recording")
         #expect(String(localized: RecordingBarButton.send.title) == "Send")
     }
 

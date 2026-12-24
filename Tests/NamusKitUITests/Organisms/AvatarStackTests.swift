@@ -65,7 +65,7 @@ struct AvatarStackTests {
         arguments: [
             PluralWordsTests.Reading(language: "en", one: "1 more person", five: "5 more people"),
             PluralWordsTests.Reading(language: "hi", one: "1 और व्यक्ति", five: "5 और लोग"),
-            PluralWordsTests.Reading(language: "ta", one: "மேலும் 1 பேர்", five: "மேலும் 5 பேர்"),
+            PluralWordsTests.Reading(language: "ta", one: "மேலும் 1 நபர்", five: "மேலும் 5 பேர்"),
             PluralWordsTests.Reading(language: "te", one: "మరో 1 వ్యక్తి", five: "మరో 5 మంది")
         ]
     )

@@ -24,15 +24,15 @@ import SwiftUI
 ///   under the title, or nothing at all where the app gives none; failed, which shows the app's `failure` line with
 ///   Try Again where the app gives `onRetry`, or nothing at all where it gives no line. Offline, it keeps the cards
 ///   the app last had.
-/// - Interactions: scroll; See all, at the heading's trailing edge, over the cards and only where the app gives
+/// - Interactions: scroll; See All, at the heading's trailing edge, over the cards and only where the app gives
 ///   `onSeeAll`; Try Again; the cards' own taps.
 ///
-/// VoiceOver reads the title, with the app's count where it gives one, as a heading, then See all as a button, then
+/// VoiceOver reads the title, with the app's count where it gives one, as a heading, then See All as a button, then
 /// the cards as a group named by the title, with how many items it holds: "Picks for you, 12 items". Each card reads
 /// as it reads anywhere, and the row scrolls to the card VoiceOver moves to. While loading, the placeholders read as
 /// one "Loading" element. Try Again moves VoiceOver's focus to the heading, which stays as the button goes, and where
 /// loading again fails, VoiceOver announces "Still couldn't load"; a failure nobody asked for, such as a refresh's, is
-/// read when VoiceOver reaches its line. At the accessibility text sizes the heading wraps and puts See all under the
+/// read when VoiceOver reaches its line. At the accessibility text sizes the heading wraps and puts See All under the
 /// title, and the failure line puts Try Again under it. The row starts at the leading edge, so it starts on the right
 /// in right-to-left languages.
 ///
@@ -42,7 +42,7 @@ import SwiftUI
 ///
 /// It writes to the log under "ui.shelf": at debug, what it shows and how many cards, in a band, as it appears and as
 /// either changes, that it went, and each scroll that brings its last card into view; at warning, each time its
-/// failure line shows; at info, See all and Try Again. Never its title, the app's words or an item's identifier; its
+/// failure line shows; at info, See All and Try Again. Never its title, the app's words or an item's identifier; its
 /// heading writes its own action, and each card its own.
 ///
 /// Don't use it for photos to swipe through one at a time: that's a ``Carousel``. Don't use it for a section's photos
@@ -75,7 +75,7 @@ public struct Shelf<Data: RandomAccessCollection, Card: View>: View where Data.E
     ///     then.
     ///   - card: The card for an item.
     ///   - onRetry: Loads the items again; with it and `failure`, the failure line has Try Again.
-    ///   - onSeeAll: Shows every item; with it, the heading has See all over the cards.
+    ///   - onSeeAll: Shows every item; with it, the heading has See All over the cards.
     public init(
         _ titleKey: LocalizedStringKey,
         count: Int? = nil,
@@ -165,7 +165,7 @@ public struct Shelf<Data: RandomAccessCollection, Card: View>: View where Data.E
     ///     then.
     ///   - card: The card for an item.
     ///   - onRetry: Loads the items again; with it and `failure`, the failure line has Try Again.
-    ///   - onSeeAll: Shows every item; with it, the heading has See all over the cards.
+    ///   - onSeeAll: Shows every item; with it, the heading has See All over the cards.
     public init(
         _ title: Text,
         count: Int? = nil,

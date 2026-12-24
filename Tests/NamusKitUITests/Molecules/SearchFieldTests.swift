@@ -14,7 +14,7 @@ struct SearchFieldTests {
         #expect(SearchFieldLook.trailing(text: "", isSubmitting: true) == .progress)
     }
 
-    @Test("VoiceOver hears a search field; the clear button is \"Clear text\", and Voice Control's \"Clear\" too")
+    @Test("VoiceOver hears a search field; the clear button is \"Clear Text\", and Voice Control's \"Clear\" too")
     func spokenWords() {
         #expect(SearchFieldLook.fieldAccessibility.traits.contains(.isSearchField))
         #expect(SearchFieldLook.fieldAccessibility.label == .own, "the field reads its prompt and its words itself")
@@ -25,8 +25,8 @@ struct SearchFieldTests {
             style: .borderless,
             role: nil
         ) {}
-        #expect(clear.accessibility.spokenGivenLabel == "Clear text")
-        #expect(clear.accessibility.inputLabels.map(\.spokenEnglish) == ["Clear text", "Clear"])
+        #expect(clear.accessibility.spokenGivenLabel == "Clear Text")
+        #expect(clear.accessibility.inputLabels.map(\.spokenEnglish) == ["Clear Text", "Clear"])
     }
 
     @Test("Submitting writes how long the search is at info, never the words; clearing empties them and writes it")

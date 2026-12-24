@@ -22,7 +22,7 @@ import SwiftUI
 ///   `onMore`, where the app shows every emoji.
 ///
 /// VoiceOver reads each choice as a button, "React with 👍", which it names, or with a symbol's words, and the chosen
-/// one as selected; then "More reactions". Voice Control answers to the same words, and each choice shows the theme's
+/// one as selected; then "More Reactions". Voice Control answers to the same words, and each choice shows the theme's
 /// focus ring and takes taps over at least ``HitArea/minimumSize``. It writes to the log under "ui.reaction-picker", at
 /// info, a choice made, with its place in the row, a choice taken back, and "+" tapped: never the emoji.
 ///
@@ -192,10 +192,10 @@ enum ReactionPickerLook {
         )
     }
 
-    /// "More reactions": the name of "+".
+    /// "More Reactions": the name of "+".
     static var more: LocalizedStringResource {
         LocalizedStringResource(
-            "More reactions",
+            "More Reactions",
             bundle: #bundle,
             comment: "VoiceOver's name for the + button after the quick reactions, which shows every emoji."
         )

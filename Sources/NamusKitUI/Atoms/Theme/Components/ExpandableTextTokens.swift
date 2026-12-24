@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Values that change how expandable text looks: the role of its words and the tone of its "Read more" button.
+/// Values that change how expandable text looks: the role of its words and the tone of its "Read More" button.
 /// ``ExpandableText`` draws with them.
 ///
 /// Every value is optional: nil keeps the theme's own.

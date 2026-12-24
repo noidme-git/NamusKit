@@ -5,7 +5,7 @@ import SwiftUI
 /// about them, their photos, how many people it helped, and ways to say it helped and to report it.
 ///
 /// The row draws the app's ``ReviewSummary`` as it is: the rating as a ``RatingIndicator``'s symbols, the title, then
-/// the writer, the date and a ``VerificationBadge`` with its words; the words cut to a few lines with "Read more"; and
+/// the writer, the date and a ``VerificationBadge`` with its words; the words cut to a few lines with "Read More"; and
 /// the photos in a strip of small pictures. A tap on a photo shows the review's photos full screen, from that one, to
 /// zoom into and to change between, with a swipe or their small pictures under them. A tap on a video asks the app to
 /// play it, through `onPlayVideo`, as a ``ProductGallery``'s page does; without it, a video's frame shows full screen
@@ -23,7 +23,7 @@ import SwiftUI
 ///
 /// - States: with or without a title, words or photos; verified or not; with the variant reviewed or without;
 ///   helpful to others, and to this person; reported.
-/// - Interactions: "Read more" and "Read less"; Helpful on and off; a tap on a photo, which opens it full screen, or
+/// - Interactions: "Read More" and "Read Less"; Helpful on and off; a tap on a photo, which opens it full screen, or
 ///   on a video, which the app plays where it can; Report.
 ///
 /// The variant the writer reviewed, such as "Size M, Navy", shows as a caption under the writer and the date.

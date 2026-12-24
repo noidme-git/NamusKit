@@ -2,7 +2,7 @@ import NamusKitCore
 import SwiftUI
 
 /// A button with an ellipsis in a circle that opens a menu of the app's actions, such as Edit, Share and Delete on a
-/// row, a card or a header that has more actions than it shows. Its name is "More actions", unless the app gives its
+/// row, a card or a header that has more actions than it shows. Its name is "More Actions", unless the app gives its
 /// own.
 ///
 /// ```swift
@@ -20,7 +20,7 @@ import SwiftUI
 /// drawn in the menu's destructive colour. With no items it draws nothing, so there's never a button that opens an
 /// empty menu. The look is the kit's, the same as every component's menu of more actions.
 ///
-/// VoiceOver and Voice Control know it as one button, named "More actions" or the app's name, and its items by their
+/// VoiceOver and Voice Control know it as one button, named "More Actions" or the app's name, and its items by their
 /// titles. It takes taps over at least ``HitArea/minimumSize``, shows the theme's focus ring, a circle, under a
 /// keyboard, mirrors in right-to-left languages, and has no motion.
 ///
@@ -33,7 +33,7 @@ public struct OverflowMenu: View {
     private let name: ViewAccessibility.Words
     private let items: [MenuAction]
 
-    /// Creates a menu of more actions named "More actions".
+    /// Creates a menu of more actions named "More Actions".
     ///
     /// - Parameter items: The app's actions, in the order the menu shows them.
     public init(items: [MenuAction]) {
@@ -97,7 +97,7 @@ public struct OverflowMenu: View {
 ///
 /// The button takes taps over at least ``HitArea/minimumSize`` and shows the theme's focus ring, a circle, under a
 /// keyboard; it has no indicator of its own. Its symbol is decoration, as an ``Icon`` without a name is. It's named
-/// More actions unless the component names it. A component that offers the items as its own actions makes the button
+/// More Actions unless the component names it. A component that offers the items as its own actions makes the button
 /// part of its element, as ``AddressCard`` does. The component writes what's chosen in it to its own log; the button
 /// writes nothing.
 ///
@@ -136,7 +136,7 @@ enum OverflowMenuLook {
     /// The symbol on the button: an ellipsis in a circle, as a menu of more actions shows.
     static let symbol = "ellipsis.circle"
 
-    /// What VoiceOver and Voice Control hear of the button: `name`, More actions by default, as a button.
+    /// What VoiceOver and Voice Control hear of the button: `name`, More Actions by default, as a button.
     static func accessibility(name: ViewAccessibility.Words = .kit(nameWords)) -> ViewAccessibility {
         ViewAccessibility(label: .words(name))
     }
@@ -148,10 +148,10 @@ enum OverflowMenuLook {
         items.run(id) { events.menuItemChosen(index: $0) }
     }
 
-    /// "More actions": what VoiceOver and Voice Control call the button of a menu of more actions.
+    /// "More Actions": what VoiceOver and Voice Control call the button of a menu of more actions.
     static var nameWords: LocalizedStringResource {
         LocalizedStringResource(
-            "More actions",
+            "More Actions",
             bundle: #bundle,
             comment: """
                 What VoiceOver and Voice Control call a button with an ellipsis that opens a menu of more actions, \

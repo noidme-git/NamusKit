@@ -3,7 +3,7 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// The strip's last picture under the count of the items it doesn't show, "+21", which opens See all.
+/// The strip's last picture under the count of the items it doesn't show, "+21", which opens See All.
 extension ThumbnailStripTests {
     @Test("The last picture counts the items past those the strip shows; none where it shows them all or none")
     func moreCount() {
@@ -15,7 +15,7 @@ extension ThumbnailStripTests {
         #expect(ThumbnailStripLook.more(count: 24, shown: 0) == nil, "no picture to cover")
     }
 
-    @Test("With See all and more items than it shows, VoiceOver reads the last picture as one button, \"21 more\"")
+    @Test("With See All and more items than it shows, VoiceOver reads the last picture as one button, \"21 more\"")
     func moreReading() {
         let covered = ThumbnailStripLook.accessibility(Self.reading(Self.clip), at: 2, of: 3, isSelected: false)
         let more = ThumbnailStripLook.moreAccessibility(21)
@@ -32,7 +32,7 @@ extension ThumbnailStripTests {
         #expect(ThumbnailStripLook.pictureCount(0, hasMore: true) == 0)
         #expect(values.contains(more))
         #expect(!values.contains(covered), "the covered picture reads as the count")
-        // Without See all there's nowhere to open the rest; with every item shown there's no rest.
+        // Without See All there's nowhere to open the rest; with every item shown there's no rest.
         let withoutSeeAll = AppliedAccessibilityReading.values(in: Self.titled(count: 24))
         #expect(withoutSeeAll.contains(covered) && !withoutSeeAll.contains(more))
         let whole = AppliedAccessibilityReading.values(in: Self.titled(count: 3, seeAll: {}))
@@ -40,7 +40,7 @@ extension ThumbnailStripTests {
         #expect(!whole.contains { $0.label == more.label })
     }
 
-    @Test("Activating the count runs See all, written at info as overflowTapped; the picture under it isn't opened")
+    @Test("Activating the count runs See All, written at info as overflowTapped; the picture under it isn't opened")
     func moreOpensSeeAll() throws {
         let log = ComponentLog()
         var seen = 0
@@ -62,7 +62,7 @@ extension ThumbnailStripTests {
         #expect(!log.written.contains { $0.message.contains("clip") || $0.message.contains("Media") })
     }
 
-    @Test("Opening the rest from the count is written, then runs the app's See all")
+    @Test("Opening the rest from the count is written, then runs the app's See All")
     func openMore() {
         let log = ComponentLog()
         var seen = 0

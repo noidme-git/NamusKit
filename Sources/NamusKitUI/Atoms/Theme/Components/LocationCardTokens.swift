@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Values that change how a shared location's card spaces its parts: the map, the place's words, where a live location
-/// stands and Stop sharing. ``LocationCard`` draws with them.
+/// stands and Stop Sharing. ``LocationCard`` draws with them.
 ///
 /// Every value is optional: nil keeps the theme's own, worked out where the card is drawn. Lengths are in points at the
 /// regular density, before the theme's density scales them.

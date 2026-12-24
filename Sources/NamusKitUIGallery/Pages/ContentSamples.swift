@@ -73,7 +73,7 @@ struct ContentSampleView: View {
             TagList(["Waterproof", "Vegan leather", "Machine washable"])
                 .frame(width: Self.width)
         case .sectionHeader:
-            SectionHeader(String("Similar items"), count: 24, actionTitle: String("See all")) {}
+            SectionHeader(String("Similar items"), count: 24, actionTitle: String("See All")) {}
                 .frame(width: Self.width)
         case .sectionHeaderPlain:
             SectionHeader(String("Recent"))

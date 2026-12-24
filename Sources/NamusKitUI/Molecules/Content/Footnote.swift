@@ -13,7 +13,7 @@ import SwiftUI
 /// ```
 ///
 /// The line is in the footnote role unless the ``FootnoteTokens`` say otherwise, and wraps rather than being cut
-/// short. Given `learnMore`, a "Learn more" button follows it, a ``TextButtonStyle`` button in the accent, which
+/// short. Given `learnMore`, a "Learn More" button follows it, a ``TextButtonStyle`` button in the accent, which
 /// takes taps over at least ``HitArea/minimumSize``, shows the theme's focus ring under a keyboard and answers to its
 /// words in Voice Control. It opens a sheet with the full explanation, which scrolls when it's long, and a "Done"
 /// button to close it, on the theme's ``SurfaceRole/sheet`` surface: the kit's sheet chrome, the one a
@@ -22,7 +22,7 @@ import SwiftUI
 /// VoiceOver reads the line, then the button; in the sheet, "Done", then the explanation, and its escape closes the
 /// sheet as "Done" does.
 ///
-/// It writes to the log under "ui.footnote": at info each tap on "Learn more", and at notice as the sheet shows and as
+/// It writes to the log under "ui.footnote": at info each tap on "Learn More", and at notice as the sheet shows and as
 /// it's dismissed. Never its words.
 ///
 /// Don't put more than a line or two in it: the rest belongs in `learnMore`. Don't use it for an error about what
@@ -58,7 +58,7 @@ public struct Footnote: View {
     ///
     /// - Parameters:
     ///   - text: The short line.
-    ///   - learnMore: The full explanation, shown in a sheet from a "Learn more" button; none, the default, for no
+    ///   - learnMore: The full explanation, shown in a sheet from a "Learn More" button; none, the default, for no
     ///     button.
     public init(_ text: Text, learnMore: Text? = nil) {
         self.text = text
@@ -120,10 +120,10 @@ struct FootnoteSheet: View {
 
 /// A footnote's words, and what its button does.
 enum FootnoteLook {
-    /// "Learn more": the button that opens the full explanation.
+    /// "Learn More": the button that opens the full explanation.
     static var learnMore: LocalizedStringResource {
         LocalizedStringResource(
-            "Learn more",
+            "Learn More",
             bundle: #bundle,
             comment: """
                 A button after a short note under a setting or a form; \
@@ -142,14 +142,14 @@ enum FootnoteLook {
         )
     }
 
-    /// What a tap on "Learn more" does: writes it to `events`, then shows the sheet.
+    /// What a tap on "Learn More" does: writes it to `events`, then shows the sheet.
     static func learnMore(_ isShowingMore: Binding<Bool>, events: FootnoteEvents) {
         events.learnMoreTapped()
         isShowingMore.wrappedValue = true
     }
 }
 
-/// What a footnote writes to the log, under "ui.footnote": a tap on "Learn more", and its sheet showing and going.
+/// What a footnote writes to the log, under "ui.footnote": a tap on "Learn More", and its sheet showing and going.
 struct FootnoteEvents {
     private let log: Log
 
@@ -161,7 +161,7 @@ struct FootnoteEvents {
         self.log = log.component(Self.category)
     }
 
-    /// A person tapped "Learn more".
+    /// A person tapped "Learn More".
     func learnMoreTapped() {
         log.info("learnMoreTapped")
     }

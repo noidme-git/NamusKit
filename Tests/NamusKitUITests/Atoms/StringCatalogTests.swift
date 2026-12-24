@@ -64,7 +64,7 @@ struct StringCatalogTests {
     /// agrees with: each is one string.
     @Test("Every word that holds a count has a form for one and a form for others, in every language")
     func countsArePlural() throws {
-        for (key, entry) in catalog.strings where Self.numberCount(in: key) == 1 {
+        for (key, entry) in catalog.strings where StringPlaceholderTests.numberCount(in: key) == 1 {
             for (language, localization) in entry.localizations {
                 #expect(localization.stringUnit == nil, "\(key) in \(language) has a form for every count")
                 #expect(Set(localization.plural?.keys ?? [:].keys) == ["one", "other"], "\(key) in \(language)")

@@ -18,7 +18,7 @@ extension View {
     ///
     /// - Used by: ``PollCard``, ``VoiceClipPlayer`` and ``MediaMosaic``; ``TransferOverlay`` while it draws its button,
     ///   beside the file's or the picture's own; ``SharedContactCard`` while it offers actions; ``OfferCard`` while it
-    ///   offers answers; and ``LocationCard`` while it offers Stop sharing.
+    ///   offers answers; and ``LocationCard`` while it offers Stop Sharing.
     func holdsControls(_ holds: Bool = true) -> some View {
         transformPreference(HoldsControlsKey.self) { $0 = $0 || holds }
     }

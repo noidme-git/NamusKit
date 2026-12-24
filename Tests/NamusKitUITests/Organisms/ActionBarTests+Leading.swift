@@ -30,10 +30,10 @@ struct ActionBarLeadingTests {
         let roomy = ActionBar(leading: [Self.store(), Self.chat()], primary: BarAction(String("Buy")) {})
         let names = Self.names(in: roomy.frame(width: 390))
         #expect(names.contains("Store") && names.contains("Chat"))
-        #expect(!names.contains("More actions"))
+        #expect(!names.contains("More Actions"))
         let three = ActionBar(leading: [Self.store(), Self.chat(), Self.store()], primary: BarAction(String("Buy")) {})
         let menu = Self.names(in: three.frame(width: 390))
-        #expect(menu.contains("More actions"))
+        #expect(menu.contains("More Actions"))
         #expect(!menu.contains("Store"))
     }
 
@@ -45,7 +45,7 @@ struct ActionBarLeadingTests {
             secondary: BarAction(String("Add this one to the cart")) {}
         )
         let narrow = Self.names(in: bar.frame(width: 300))
-        #expect(narrow.contains("More actions"))
+        #expect(narrow.contains("More Actions"))
         #expect(!narrow.contains("Store") && !narrow.contains("Chat"))
     }
 
@@ -59,7 +59,7 @@ struct ActionBarLeadingTests {
         let applied = AppliedAccessibilityReading.values(in: bar.frame(width: 390))
         #expect(applied.contains(ActionBarLook.leadingAccessibility))
         #expect(applied.contains(ActionBarLook.summaryAccessibility))
-        #expect(AccessibilityWords(OverflowMenuLook.accessibility()).label == "More actions")
+        #expect(AccessibilityWords(OverflowMenuLook.accessibility()).label == "More Actions")
     }
 
     @Test(
@@ -148,7 +148,7 @@ struct ActionBarLeadingTests {
         let summaryAppeared = HeldValue(0)
         let primaryAppeared = HeldValue(0)
         func bar(width: CGFloat) -> some View {
-            ActionBar(leading: [Self.store(), Self.chat()], secondary: BarAction(String("Add to cart")) {}) {
+            ActionBar(leading: [Self.store(), Self.chat()], secondary: BarAction(String("Add to Cart")) {}) {
                 Color.clear
                     .frame(width: 60, height: 20)
                     .onAppear { primaryAppeared.value += 1 }
@@ -159,7 +159,7 @@ struct ActionBarLeadingTests {
             .frame(width: width)
         }
         #expect(Self.names(in: bar(width: 600)).contains("Store"), "inline where there's room")
-        #expect(Self.names(in: bar(width: 160)).contains("More actions"), "the menu where there isn't")
+        #expect(Self.names(in: bar(width: 160)).contains("More Actions"), "the menu where there isn't")
         summaryAppeared.value = 0
         primaryAppeared.value = 0
         let stage = Stage(bar(width: 600))

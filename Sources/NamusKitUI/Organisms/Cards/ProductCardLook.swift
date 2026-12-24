@@ -262,10 +262,10 @@ enum ProductCardLook {
         )
     }
 
-    /// "Add to cart": the add button's name, and the action that puts the product in the cart.
+    /// "Add to Cart": the add button's name, and the action that puts the product in the cart.
     static var addToCart: LocalizedStringResource {
         LocalizedStringResource(
-            "Add to cart",
+            "Add to Cart",
             bundle: #bundle,
             comment: """
                 The name of the plus button on a product's card, and of its menu item and VoiceOver action, which \

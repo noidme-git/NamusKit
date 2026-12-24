@@ -21,7 +21,7 @@ extension MatchBreakdownTests {
             ("en", "1 of 9 matches", "5 of 9 match"),
             ("hi", "9 में से 1 मेल खाता है", "9 में से 5 मेल खाते हैं"),
             ("ta", "9-இல் 1 பொருந்துகிறது", "9-இல் 5 பொருந்துகின்றன"),
-            ("te", "9 లో 1 సరిపోలింది", "9 లో 5 సరిపోలాయి")
+            ("te", "9లో 1 సరిపోలింది", "9లో 5 సరిపోలాయి")
         ]
     )
     func countOfTotal(language: String, one: String, several: String) throws {

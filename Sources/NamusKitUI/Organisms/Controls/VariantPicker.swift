@@ -9,7 +9,7 @@ import SwiftUI
 /// style, with a discount badge where it's on sale; one at the product's price shows none. An option that can't be
 /// had, a colour or a size alike, is struck through, its own price with it on a chip, and can still be chosen, so the
 /// app can say when it's back. Under each, the chosen
-/// option's stock shows where few are left or it can't be had, "Only 2 left", and "Size chart" where the dimension
+/// option's stock shows where few are left or it can't be had, "Only 2 left", and "Size Chart" where the dimension
 /// offers one and the app opens it, for that dimension. Asked to show what's missing, such as after a tap on "Add to
 /// cart", each required dimension with nothing chosen is marked "Choose one".
 ///
@@ -21,7 +21,7 @@ import SwiftUI
 ///
 /// - States: chosen; unavailable; few left; required but missing; an option at the product's price, at its own, or on
 ///   sale.
-/// - Interactions: a tap chooses an option; "Size chart" opens the app's chart.
+/// - Interactions: a tap chooses an option; "Size Chart" opens the app's chart.
 ///
 /// VoiceOver reads each dimension as its picker does: a container named by its title, with a button for each swatch or
 /// a toggle for each chip, by its name, then its own price and discount where it shows them, "256 GB, 79,900 Indian
@@ -38,7 +38,7 @@ import SwiftUI
 /// ``FilterBar``.
 ///
 /// - Made of: a ``SwatchPicker`` or a ``ChipGroup`` for each dimension, each option's price in an ``OptionPriceLine``,
-///   a ``StockStatusText``, "Choose one" in the ``CaptionLabelStyle`` with an ``Icon``, and "Size chart" in the
+///   a ``StockStatusText``, "Choose one" in the ``CaptionLabelStyle`` with an ``Icon``, and "Size Chart" in the
 ///   ``TextButtonStyle``.
 /// - Used by: an app's product pages and quick-add sheets.
 public struct VariantPicker: View {
@@ -54,8 +54,8 @@ public struct VariantPicker: View {
     ///   - selection: The chosen option of each dimension, by the dimension's identifier; a dimension with none chosen
     ///     has no entry.
     ///   - showsMissing: Whether each required dimension with nothing chosen is marked "Choose one", such as after a
-    ///     tap on "Add to cart". False by default.
-    ///   - onSizeChart: What "Size chart" does, beside each dimension that offers one: open that dimension's chart,
+    ///     tap on "Add to Cart". False by default.
+    ///   - onSizeChart: What "Size Chart" does, beside each dimension that offers one: open that dimension's chart,
     ///     given its identifier. Nil, the default, shows none.
     public init(
         _ dimensions: [VariantDimension],
@@ -124,7 +124,7 @@ public struct VariantPicker: View {
 }
 
 /// One dimension of a variant picker: its options, as swatches or chips, then the chosen option's stock, "Choose one"
-/// where it's missing, and "Size chart".
+/// where it's missing, and "Size Chart".
 private struct VariantDimensionSection: View {
     let dimension: VariantDimension
     let choice: Binding<String?>
@@ -207,7 +207,7 @@ private struct VariantDimensionSection: View {
         Button {
             showsMissing = true
         } label: {
-            Text(verbatim: "Add to cart")
+            Text(verbatim: "Add to Cart")
         }
     }
     .padding()

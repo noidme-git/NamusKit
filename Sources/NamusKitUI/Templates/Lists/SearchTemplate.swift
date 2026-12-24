@@ -10,7 +10,7 @@ import SwiftUI
 /// - Nothing typed: the app's `suggestions`, such as recent searches and suggested ones, each a
 ///   ``SearchSuggestionRow``, in sections under their headers.
 /// - Typed, while `phase` is loading: placeholders where the results go.
-/// - Results: the app's sections, each under its header, such as a ``SectionHeader`` with "See all"; while offline,
+/// - Results: the app's sections, each under its header, such as a ``SectionHeader`` with "See All"; while offline,
 ///   under a bar that says so, which stays while a new search runs or finds nothing, until results show that aren't
 ///   offline or people clear the search; failed, the app's `failure` content. The results are built as they come near
 ///   the screen, so a section of hundreds of them costs only the rows people see.
@@ -38,7 +38,7 @@ import SwiftUI
 ///                 NavigationLink(value: result) { ResultRow(result) }
 ///             }
 ///         } header: {
-///             SectionHeader(group.title, actionTitle: "See all") { search.showAll(group) }
+///             SectionHeader(group.title, actionTitle: "See All") { search.showAll(group) }
 ///         }
 ///     }
 /// } suggestions: {

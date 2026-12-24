@@ -9,7 +9,7 @@ import Testing
 /// and what it writes.
 @MainActor
 struct ListingRowTests {
-    static let addWords = Text(verbatim: "Add to cart")
+    static let addWords = Text(verbatim: "Add to Cart")
 
     static func row(
         provider: Text = Text(verbatim: "Sold by Corner Shop"),
@@ -44,8 +44,8 @@ struct ListingRowTests {
         #expect(offer.actions.isEmpty, "the add is a button of its own")
         #expect(offer.value == nil)
         let add = ListingRowLook.addAccessibility(addTitle: Self.addWords, isAdding: false)
-        #expect(add.label.words?.spokenEnglish == "Add to cart")
-        #expect(add.inputLabels.map(\.spokenEnglish) == ["Add to cart"])
+        #expect(add.label.words?.spokenEnglish == "Add to Cart")
+        #expect(add.inputLabels.map(\.spokenEnglish) == ["Add to Cart"])
         #expect(add.activation == ViewAccessibility.ActionValue(ListingRowLook.Action.add))
         #expect(add.value == nil)
         let adding = ListingRowLook.addAccessibility(addTitle: Self.addWords, isAdding: true)
@@ -68,19 +68,19 @@ struct ListingRowTests {
     }
 
     /// The add button was hidden from VoiceOver, its add offered only as an action on the offer, so Voice Control's
-    /// "Tap Add to cart", Full Keyboard Access and VoiceOver found no button by the words it shows.
+    /// "Tap Add to Cart", Full Keyboard Access and VoiceOver found no button by the words it shows.
     @Test("Drawn, the add button is a button of its own, by the app's words, which Voice Control answers to; it adds")
     func addButton() throws {
         let log = ComponentLog()
         let added = HeldValue(0)
         let drawn = DrawnAccessibility(Self.row(onAdd: { added.value += 1 }).log(log.log))
-        try drawn.activate(named: "Add to cart")
+        try drawn.activate(named: "Add to Cart")
         #expect(added.value == 1)
-        #expect(drawn.applied.contains { $0.inputLabels.map(\.spokenEnglish) == ["Add to cart"] })
+        #expect(drawn.applied.contains { $0.inputLabels.map(\.spokenEnglish) == ["Add to Cart"] })
         let own = log.sink.entries.filter { $0.category == ListingRowEvents.category }
         #expect(own.map(Written.init) == [Written(.info, "addTapped index=2")])
         #expect(throws: DrawnAccessibility.Missing.self, "no second add on the offer") {
-            try drawn.performAction(named: "Add to cart")
+            try drawn.performAction(named: "Add to Cart")
         }
     }
 
@@ -88,9 +88,9 @@ struct ListingRowTests {
     func addButtonWhileAdding() throws {
         let added = HeldValue(0)
         let drawn = DrawnAccessibility(Self.row(isAdding: true, onAdd: { added.value += 1 }))
-        let add = try #require(drawn.applied.first { $0.label.words?.spokenEnglish == "Add to cart" })
+        let add = try #require(drawn.applied.first { $0.label.words?.spokenEnglish == "Add to Cart" })
         #expect(add.value?.spokenEnglish == "In progress")
-        try drawn.activate(named: "Add to cart")
+        try drawn.activate(named: "Add to Cart")
         #expect(added.value == 0)
     }
 
@@ -110,7 +110,7 @@ struct ListingRowTests {
             Self.row(onAdd: { added.value += 1 }, onOpenProvider: { opened.value += 1 }).log(log.log)
         )
         try drawn.activate { $0.inputLabels.map(\.spokenEnglish) == ["Sold by Corner Shop"] }
-        try drawn.activate(named: "Add to cart")
+        try drawn.activate(named: "Add to Cart")
         #expect(opened.value == 1)
         #expect(added.value == 1)
         let own = log.sink.entries.filter { $0.category == ListingRowEvents.category }
@@ -126,7 +126,7 @@ struct ListingRowTests {
     @Test("Out of stock it has no add button, and an add asked for while it can't add runs nothing and writes nothing")
     func noAdd() throws {
         #expect(throws: DrawnAccessibility.Missing.self) {
-            try DrawnAccessibility(Self.row(isAvailable: false)).activate(named: "Add to cart")
+            try DrawnAccessibility(Self.row(isAvailable: false)).activate(named: "Add to Cart")
         }
         let log = ComponentLog()
         let ran = HeldValue<[ListingRowLook.Action]>([])

@@ -7,7 +7,7 @@ import SwiftUI
 ///
 /// Each fact is a ``FactRow``, label and value, divided from the next by a separator; a concealed fact reads as hidden,
 /// as its row does. Each line is the app's words after a bullet, with no label and no separator. With a
-/// `collapsedCount`, only that many show at first, and the header offers "Show all", which reveals the rest, in the
+/// `collapsedCount`, only that many show at first, and the header offers "Show All", which reveals the rest, in the
 /// theme's standard motion, for as long as the list shows. The list keeps the order the app gives: the kit never sorts,
 /// drops or adds a fact or a line.
 ///
@@ -17,11 +17,11 @@ import SwiftUI
 /// FactList("Highlights", lines: product.highlights.map { Text(verbatim: $0) }, collapsedCount: 4)
 /// ```
 ///
-/// - States: every fact or line shown; collapsed, with "Show all"; facts concealed.
-/// - Interactions: "Show all" reveals the facts or lines beyond `collapsedCount`.
+/// - States: every fact or line shown; collapsed, with "Show All"; facts concealed.
+/// - Interactions: "Show All" reveals the facts or lines beyond `collapsedCount`.
 ///
 /// VoiceOver reads the title as a heading, then each fact as one element, its label then its value, or "Hidden", and
-/// each line as one element, its words without the bullet; "Show all" is a button in the header, which goes once it's
+/// each line as one element, its words without the bullet; "Show All" is a button in the header, which goes once it's
 /// used, so VoiceOver moves on to the first fact or line it revealed. The facts and lines wrap rather than being cut
 /// short, and at the accessibility text sizes each value goes under its label. A line's bullet starts at the leading
 /// edge, so it mirrors in right-to-left languages. Its padding and row spacing come from ``FactListTokens``.
@@ -103,7 +103,7 @@ public struct FactList: View {
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
     @State private var isShowingAll = false
-    /// The fact or line VoiceOver is moved to: the first one "Show all" revealed, as the button goes.
+    /// The fact or line VoiceOver is moved to: the first one "Show All" revealed, as the button goes.
     @AccessibilityFocusState private var focusedRow: FactListRow.ID?
 
     /// The list.
@@ -176,14 +176,14 @@ enum FactListLook {
         rows.count - shown(rows, collapsedCount: collapsedCount, isShowingAll: isShowingAll).count
     }
 
-    /// The row VoiceOver moves to once "Show all" reveals the rest: the first that was hidden, since the button that
+    /// The row VoiceOver moves to once "Show All" reveals the rest: the first that was hidden, since the button that
     /// held the focus goes; nil where none was.
     static func firstRevealed<Row: Identifiable>(_ rows: [Row], collapsedCount: Int?) -> Row.ID? {
         let shownCollapsed = shown(rows, collapsedCount: collapsedCount, isShowingAll: false).count
         return rows.indices.contains(shownCollapsed) ? rows[shownCollapsed].id : nil
     }
 
-    /// What "Show all" does: writes it, and how many facts it reveals, then shows them all in the standard motion of
+    /// What "Show All" does: writes it, and how many facts it reveals, then shows them all in the standard motion of
     /// `motion`.
     static func showAll(
         _ isShowingAll: Binding<Bool>,

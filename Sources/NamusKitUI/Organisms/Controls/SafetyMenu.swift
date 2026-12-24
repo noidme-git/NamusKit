@@ -33,7 +33,7 @@ import SwiftUI
 /// - Interactions: a tap opens the menu; choosing an action; sending or leaving the report; confirming or cancelling
 ///   a block.
 ///
-/// VoiceOver hears the menu as a button named "More actions", and its items by their names, Block as destructive; the
+/// VoiceOver hears the menu as a button named "More Actions", and its items by their names, Block as destructive; the
 /// block dialog reads its question, what blocking does, and its buttons; a failure is an alert it reads. The menu's
 /// button takes taps over at least ``HitArea/minimumSize`` and shows the theme's focus ring under a keyboard. It
 /// mirrors in right-to-left languages.

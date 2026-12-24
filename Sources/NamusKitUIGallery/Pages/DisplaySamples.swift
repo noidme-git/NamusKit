@@ -233,20 +233,20 @@ struct DisplaySampleView: View {
             .imageLoader(loader)
         case .actionBar:
             ActionBar(
-                primary: BarAction(Text(verbatim: "Buy now")) {},
-                secondary: BarAction(Text(verbatim: "Add to cart")) {}
+                primary: BarAction(Text(verbatim: "Buy Now")) {},
+                secondary: BarAction(Text(verbatim: "Add to Cart")) {}
             ) {
                 PriceLabel(Self.price)
             }
             .frame(width: Self.barWidth)
         case .actionBarLoading:
-            ActionBar(isLoading: true, primary: BarAction(Text(verbatim: "Send request")) {})
+            ActionBar(isLoading: true, primary: BarAction(Text(verbatim: "Send Request")) {})
                 .frame(width: Self.barWidth)
         case .actionBarPrimaryDisabled:
             // The primary action waits, such as for an address, while the secondary stays live.
             ActionBar(
                 primary: BarAction(Text(verbatim: "Place order"), isEnabled: false) {},
-                secondary: BarAction(Text(verbatim: "Save for later")) {}
+                secondary: BarAction(Text(verbatim: "Save for Later")) {}
             ) {
                 PriceLabel(Self.price)
             }
@@ -553,8 +553,8 @@ private struct LeadingActionsBarSample: View {
                 BarAction(Text(verbatim: "Store"), systemImage: "storefront") {},
                 BarAction(Text(verbatim: "Chat"), systemImage: "bubble.left") {}
             ],
-            primary: BarAction(Text(verbatim: "Buy now")) {},
-            secondary: BarAction(Text(verbatim: "Add to cart")) {}
+            primary: BarAction(Text(verbatim: "Buy Now")) {},
+            secondary: BarAction(Text(verbatim: "Add to Cart")) {}
         )
     }
 }

@@ -13,7 +13,7 @@ import SwiftUI
 /// Give every other option its words: one without any shows while nothing is typed, but no search finds it, so the
 /// list writes a warning with how many such options it has.
 ///
-/// With several allowed, "Clear all" clears every choice, and a `limit` caps how many: past it a tap is refused with
+/// With several allowed, "Clear All" clears every choice, and a `limit` caps how many: past it a tap is refused with
 /// the theme's warning haptic and an announcement, "You can choose up to 5", and "3 of 5" shows beside the title. With
 /// one allowed, a tap moves the choice, and a tap on the chosen row keeps it, as a radio button does. An option that
 /// can't be chosen now is dimmed and says "Unavailable"; once chosen, it can still be cleared where several may be.
@@ -35,11 +35,11 @@ import SwiftUI
 ///
 /// - States: none, one or several chosen; one that stands alone chosen; searching; nothing found; at the limit;
 ///   unavailable options; in groups, with an index or without.
-/// - Interactions: typing in the search; a tap on a row chooses or clears it; "Clear all"; a tap or a drag on the
+/// - Interactions: typing in the search; a tap on a row chooses or clears it; "Clear All"; a tap or a drag on the
 ///   index.
 ///
 /// VoiceOver reads the list as a container named by its title, with how many are chosen, such as "3 chosen", where
-/// several may be with no limit, then the count and "Clear all", the search, and each row as one button, its words
+/// several may be with no limit, then the count and "Clear All", the search, and each row as one button, its words
 /// then why it can't be chosen, heard as selected while it's chosen. Each row shows the theme's focus ring under a
 /// keyboard and takes taps across its whole width, at least the theme's row height tall. Its spacing comes from
 /// ``OptionSearchListTokens``.
@@ -58,7 +58,7 @@ import SwiftUI
 /// - Made of: the kit's one list people search, as ``PeoplePicker`` is: a ``SearchField``; a ``ChoiceRow`` for each
 ///   option shown, between ``Separator``s on the card `surface(_:)`, a card for each group under its
 ///   ``SectionHeader``, with an index of words in the accent's colour; an ``EmptyState`` where nothing is found; and
-///   above them the title and the count in text roles, with a ``TextMarkRoom``, and "Clear all" in the
+///   above them the title and the count in text roles, with a ``TextMarkRoom``, and "Clear All" in the
 ///   ``TextButtonStyle``.
 /// - Used by: ``FacetSection``, and an app's filters, preferences and pickers of long lists, such as communities,
 ///   languages or countries.

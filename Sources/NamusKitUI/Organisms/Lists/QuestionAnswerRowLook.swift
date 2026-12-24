@@ -7,7 +7,7 @@ import SwiftUI
 enum QuestionAnswerRowLook {
     /// A button under a question.
     enum Action: CaseIterable, Equatable {
-        /// "See all 4 answers": the app shows every answer.
+        /// "See All 4 Answers": the app shows every answer.
         case seeAll
         /// "Answer": the app starts the person's own answer.
         case answer
@@ -31,7 +31,7 @@ enum QuestionAnswerRowLook {
         canVote && question.topAnswer != nil
     }
 
-    /// How many answers "See all" counts, where it shows: an answer is shown, more are behind it, and the app shows
+    /// How many answers "See All" counts, where it shows: an answer is shown, more are behind it, and the app shows
     /// them (`canSeeAll`); nil otherwise.
     static func moreAnswers(_ question: QuestionSummary, canSeeAll: Bool) -> Int? {
         guard canSeeAll, question.topAnswer != nil, question.answerCount > 1 else { return nil }
@@ -68,15 +68,15 @@ enum QuestionAnswerRowLook {
         )
     }
 
-    /// "See all 4 answers": the button under a question's top answer that shows every answer, in the form the count
+    /// "See All 4 Answers": the button under a question's top answer that shows every answer, in the form the count
     /// needs.
     static func seeAllWords(_ count: Int) -> LocalizedStringResource {
         LocalizedStringResource(
-            "See all \(count) answers",
+            "See All \(count) Answers",
             bundle: #bundle,
             comment: """
                 A button under the top answer to a question about a product, which shows all its answers, such as \
-                See all 4 answers.
+                See All 4 Answers.
                 """
         )
     }
@@ -96,7 +96,7 @@ enum QuestionAnswerRowLook {
 }
 
 /// What a question's row writes to the log, under "ui.question-answer-row": a person turning Helpful on or off, and
-/// tapping See all, Answer and Report, each with the question's identifier redacted. Never the question, its answer or
+/// tapping See All, Answer and Report, each with the question's identifier redacted. Never the question, its answer or
 /// who gave it; its parts write their own.
 struct QuestionAnswerRowEvents {
     private let log: Log

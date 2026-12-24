@@ -64,7 +64,7 @@ struct ProductDeclarationsTests {
         #expect(facts.allSatisfy { $0.value != .concealed })
     }
 
-    @Test("Folded, it still shows all four declarations; only the app's other facts wait for Show all")
+    @Test("Folded, it still shows all four declarations; only the app's other facts wait for Show All")
     func foldingKeepsTheDeclarations() {
         #expect(ProductDeclarationsLook.collapsedCount(nil) == nil)
         #expect(ProductDeclarationsLook.collapsedCount(0) == 4)
@@ -73,13 +73,13 @@ struct ProductDeclarationsTests {
         #expect(ProductDeclarationsLook.collapsedCount(5) == 5)
     }
 
-    @Test("Drawn folded, it reads four facts and offers Show all; drawn whole, every fact and no button")
+    @Test("Drawn folded, it reads four facts and offers Show All; drawn whole, every fact and no button")
     func drawn() {
         let folded = AppliedAccessibilityReading.values(
             in: Self.declarations(more: [Self.returns, Self.bestBefore], collapsedCount: 1).frame(width: 340)
         )
         #expect(folded.filter { $0 == FactRowLook.accessibility }.count == 4)
-        #expect(folded.contains(ButtonChromeLook.labelAccessibility), "Show all, for the app's two")
+        #expect(folded.contains(ButtonChromeLook.labelAccessibility), "Show All, for the app's two")
         let whole = AppliedAccessibilityReading.values(
             in: Self.declarations(more: [Self.returns]).frame(width: 340)
         )
@@ -87,7 +87,7 @@ struct ProductDeclarationsTests {
         #expect(!whole.contains(ButtonChromeLook.labelAccessibility))
     }
 
-    @Test("Drawn, it writes nothing of its own, and never the app's words: its list writes Show all")
+    @Test("Drawn, it writes nothing of its own, and never the app's words: its list writes Show All")
     func writesNothingItself() {
         let log = ComponentLog()
         _ = Stage(Self.declarations(more: [Self.returns], collapsedCount: 4).frame(width: 340).log(log.log))

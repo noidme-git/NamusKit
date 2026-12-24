@@ -7,7 +7,7 @@ import Testing
 /// Choosing a line in the cart, such as to buy some of the lines now, with a mark at the row's leading edge, while its
 /// stepper and its buttons go on working.
 extension CartRowTests {
-    /// The shirt in the cart with a mark, chosen or not, and the app's Save for later and Remove.
+    /// The shirt in the cart with a mark, chosen or not, and the app's Save for Later and Remove.
     static func marked(_ isSelected: Binding<Bool>, removed: @escaping () -> Void = {}) -> some View {
         CartRow(shirt, quantity: .constant(1), isSelected: isSelected, onSaveForLater: {}, onRemove: removed)
             .frame(width: 360)

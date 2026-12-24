@@ -46,7 +46,7 @@ struct QuestionAnswerRowTests {
         #expect(Look.helpfulCount(of: question, isHelpful: false) == helpfulVotes - 1)
     }
 
-    @Test("What it offers: Helpful only on an answer; See all only where there are more answers than the one shown")
+    @Test("What it offers: Helpful only on an answer; See All only where there are more answers than the one shown")
     func offers() {
         #expect(Look.offersHelpful(Self.answered, canVote: true))
         #expect(!Look.offersHelpful(Self.answered, canVote: false), "the app gave no binding, as on its own answer")
@@ -59,7 +59,7 @@ struct QuestionAnswerRowTests {
         #expect(Look.moreAnswers(Self.unanswered, canSeeAll: true) == nil)
     }
 
-    @Test("Helpful, See all, Answer and Report are each written at info with the question redacted, then run")
+    @Test("Helpful, See All, Answer and Report are each written at info with the question redacted, then run")
     func actions() {
         let log = ComponentLog()
         let events = QuestionAnswerRowEvents(log: log.log)
@@ -79,10 +79,10 @@ struct QuestionAnswerRowTests {
         ])
     }
 
-    @Test("Its words: No answers yet, See all with the count, Answer keyed apart from a call's; a review's Helpful")
+    @Test("Its words: No answers yet, See All with the count, Answer keyed apart from a call's; a review's Helpful")
     func words() {
         #expect(String(localized: Look.noAnswersWords) == "No answers yet")
-        #expect(String(localized: Look.seeAllWords(12)) == "See all 12 answers")
+        #expect(String(localized: Look.seeAllWords(12)) == "See All 12 Answers")
         #expect(String(localized: Look.answerWords) == "Answer")
         #expect(Look.answerWords.key == "question-answer-row.answer")
         #expect(String(localized: HelpfulLook.words) == "Helpful")
@@ -103,7 +103,7 @@ struct QuestionAnswerRowTests {
             .frame(width: 360)
         )
         #expect(answered.filter { $0 == Look.questionAccessibility }.count == 1)
-        #expect(answered.contains(ButtonChromeLook.labelAccessibility), "See all, Answer and Report are buttons")
+        #expect(answered.contains(ButtonChromeLook.labelAccessibility), "See All, Answer and Report are buttons")
         let unanswered = AppliedAccessibilityReading.values(
             in: QuestionAnswerRow(Self.unanswered, onAnswer: {}).frame(width: 360)
         )

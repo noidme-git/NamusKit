@@ -19,10 +19,10 @@ struct FilterSheetTests {
 
     @Test("The main button says how many results the choice shows, in the plural that fits; while counting, no number")
     func showTitle() {
-        #expect(String(localized: Look.showTitle(resultCount: nil)) == "Show results")
-        #expect(String(localized: Look.showTitle(resultCount: 1)) == "Show 1 result")
-        #expect(String(localized: Look.showTitle(resultCount: 128)) == "Show 128 results")
-        #expect(String(localized: Look.showTitle(resultCount: 0)) == "Show 0 results")
+        #expect(String(localized: Look.showTitle(resultCount: nil)) == "Show Results")
+        #expect(String(localized: Look.showTitle(resultCount: 1)) == "Show 1 Result")
+        #expect(String(localized: Look.showTitle(resultCount: 128)) == "Show 128 Results")
+        #expect(String(localized: Look.showTitle(resultCount: 0)) == "Show 0 Results")
     }
 
     @Test("A choice that shows nothing can't be applied; one still counting can")
@@ -32,7 +32,7 @@ struct FilterSheetTests {
         #expect(Look.canApply(resultCount: 3))
     }
 
-    @Test("Applying writes how many facets are chosen, then runs the app's; Clear all empties the choice and says so")
+    @Test("Applying writes how many facets are chosen, then runs the app's; Clear All empties the choice and says so")
     func applyAndClear() {
         let log = ComponentLog()
         let events = FilterSheetEvents(log: log.log)
@@ -46,7 +46,7 @@ struct FilterSheetTests {
     }
 
     /// A sheet given one facet, as a quick chip opens, emptied the whole draft: every facet the list had, unseen.
-    @Test("Clear all clears only the sheet's own facets, and is offered only while one of them has a choice")
+    @Test("Clear All clears only the sheet's own facets, and is offered only while one of them has a choice")
     func clearOnlyItsFacets() {
         let log = ComponentLog()
         let colour = FilterFacet(id: "colour", title: Text(verbatim: "Colour"), kind: .options([
@@ -105,7 +105,7 @@ struct FilterSheetTests {
         ])
     }
 
-    @Test("VoiceOver reads its title, each facet's heading, then the bar: Clear all and the button with the count")
+    @Test("VoiceOver reads its title, each facet's heading, then the bar: Clear All and the button with the count")
     func accessibility() {
         let sheet = FilterSheet(Self.facets, selection: .constant(Self.chosen()), resultCount: 3) {}
         let applied = AppliedAccessibilityReading.values(in: sheet.frame(width: 360, height: 640))

@@ -83,7 +83,7 @@ enum VariantPickerLook {
         selection.wrappedValue[dimension.id] = id
     }
 
-    /// What "Size chart" beside `dimension`, at `index` among the picker's, does: writes it to `events` by position,
+    /// What "Size Chart" beside `dimension`, at `index` among the picker's, does: writes it to `events` by position,
     /// then runs the app's `open` with the dimension's identifier, so the app opens that dimension's chart; nil where
     /// the dimension offers no chart, or the app opens none.
     static func sizeChart(
@@ -116,10 +116,10 @@ enum VariantPickerLook {
         announcer.announce(missingAnnouncement, in: locale)
     }
 
-    /// "Size chart": the button beside a dimension that opens the app's size chart.
+    /// "Size Chart": the button beside a dimension that opens the app's size chart.
     static var sizeChart: LocalizedStringResource {
         LocalizedStringResource(
-            "Size chart",
+            "Size Chart",
             bundle: #bundle,
             comment: """
                 The name of a button beside a product's sizes, or another way it varies, that opens a chart of the \

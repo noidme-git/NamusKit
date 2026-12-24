@@ -92,7 +92,7 @@ struct SnapsToCornersFreeTests {
         let between = CornerSnap.accessibility(resting: nil, allowed: .all, layoutDirection: .leftToRight)
         #expect(between.actions.map { $0.action.value(as: ScreenCorner.self) } == ScreenCorner.allCases)
         #expect(between.actions.map(\.name.english)
-            == ["Move to top left", "Move to top right", "Move to bottom left", "Move to bottom right"])
+            == ["Move to Top Left", "Move to Top Right", "Move to Bottom Left", "Move to Bottom Right"])
         #expect(between.label == .own, "the view keeps its own label")
         let inCorner = CornerSnap.accessibility(
             resting: CornerSnap.corner(at: .topTrailing),
@@ -102,7 +102,7 @@ struct SnapsToCornersFreeTests {
         #expect(inCorner.actions.map { $0.action.value(as: ScreenCorner.self) }
             == [.topLeading, .bottomLeading, .bottomTrailing])
         #expect(inCorner.actions.map(\.name.english)
-            == ["Move to top right", "Move to bottom right", "Move to bottom left"])
+            == ["Move to Top Right", "Move to Bottom Right", "Move to Bottom Left"])
     }
 
     @MainActor
