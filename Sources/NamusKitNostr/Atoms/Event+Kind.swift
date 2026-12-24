@@ -42,12 +42,19 @@ extension Event {
         public static let directMessage: Kind = 14
         /// 1059: a gift wrap, a seal encrypted again under a one-time key (NIP-59).
         public static let giftWrap: Kind = 1059
+        /// 1985: a label about other events, people or things, in a namespace (NIP-32), as moderators publish.
+        public static let label: Kind = 1985
         /// 10002: the relays a person reads from and writes to (NIP-65).
         public static let relayList: Kind = 10002
+        /// 10003: the things a person bookmarked, such as notes and listings, as a list (NIP-51).
+        public static let bookmarks: Kind = 10003
         /// 10050: the relays a person receives private messages on (NIP-17).
         public static let directMessageRelays: Kind = 10050
         /// 22242: a client's response to a relay's challenge, presenting the key that signs it (NIP-42).
         public static let challengeResponse: Kind = 22242
+        /// 24242: an authorization for a Blossom server to take or delete one blob, by the key that signs it
+        /// (BUD-01).
+        public static let blobAuthorization: Kind = 24242
 
         /// Whether a relay keeps only the newest event of this kind for each author: 0, 3 and 10000–19999.
         public var isReplaceable: Bool {

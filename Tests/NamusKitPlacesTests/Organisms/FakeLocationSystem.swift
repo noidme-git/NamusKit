@@ -61,12 +61,12 @@ final class FakeLocationSystem: LocationSystem {
 
     @MainActor
     func makePermissionManager(onChange: @escaping @Sendable (SystemAuthorization) -> Void) -> any PermissionManager {
-        let present = state.withLock { state in
+        // Core Location's manager reports the permission as soon as it's made. Reporting it under the lock that adds
+        // the manager puts it ahead of any change: once `managers` isn't empty, the present permission is reported.
+        state.withLock { state in
+            onChange(state.authorization)
             state.managers.append(onChange)
-            return state.authorization
         }
-        // Core Location's manager reports the permission as soon as it's made.
-        onChange(present)
         return FakePermissionManager(system: self)
     }
 
