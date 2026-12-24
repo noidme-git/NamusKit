@@ -102,7 +102,8 @@ type header struct {
 	Salt string `json:"salt"`
 }
 
-// Journal is one journal file, open to append to, of records of type R. Several goroutines may use it at once.
+// Journal is one journal file, open to append to, of records of type R. Several goroutines may use it at once, and
+// each call waits for the one before it to finish with the file.
 type Journal[R any] struct {
 	files      Files
 	dir, path  string
@@ -227,14 +228,21 @@ func (j *Journal[R]) Replay(fn func(R) error) error {
 }
 
 // Compact replaces every record the journal holds with snapshot's, in snapshot's order, under the same header, and
-// appends after them from then on. Appends wait while it runs. The snapshot must hold every record appended before
-// Compact is called that the state still needs: Compact can't tell which records the snapshot stands for.
+// appends after them from then on. Every other call waits from the moment Compact begins until it returns, while it
+// reads the snapshot too, so an Append that comes meanwhile lands after the snapshot and is never lost. So snapshot
+// must not call the journal: it would wait for itself. The snapshot must hold every record appended before Compact is
+// called that the state still needs: Compact can't tell which records the snapshot stands for.
 //
 // It writes the new file beside the journal's name, syncs it and renames it over that name, then syncs the folder. An
 // error before the rename leaves the old file in place, and the journal appending to it; an error syncing the folder
 // leaves the new file in place, and the journal appending to it. Either way, a crash leaves one whole file, the old or
 // the new.
 func (j *Journal[R]) Compact(snapshot iter.Seq[R]) error {
+	j.lock.Lock()
+	defer j.lock.Unlock()
+	if j.file == nil {
+		return ErrClosed
+	}
 	data, err := j.headerLine()
 	if err != nil {
 		return err
@@ -245,11 +253,6 @@ func (j *Journal[R]) Compact(snapshot iter.Seq[R]) error {
 			return err
 		}
 		data = append(data, line...)
-	}
-	j.lock.Lock()
-	defer j.lock.Unlock()
-	if j.file == nil {
-		return ErrClosed
 	}
 	return j.install(data)
 }
