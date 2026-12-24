@@ -10,7 +10,7 @@ const (
 	// Missing is a value the instance must give and doesn't.
 	Missing strict.Problem = "required"
 	// Repeated is a value given again where each must be different: a hostname, a module, a port, a route, an app,
-	// or an event kind in the relay's prunes.
+	// an event kind in the relay's prunes, or the canaries' refused kind, given as their accepted one.
 	Repeated strict.Problem = "given more than once"
 	// BadName is a name that isn't a plain name, as config.IsName takes one: 1 to 64 ASCII letters, digits, ".",
 	// "_" and "-", starting with a letter or a digit.

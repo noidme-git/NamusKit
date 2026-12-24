@@ -64,7 +64,8 @@ type Canaries struct {
 	Every config.Duration `json:"every"`
 	// Accepted is a kind the relay accepts, which a canary writes with a short expiry and reads back, or nil.
 	Accepted *int `json:"accepted"`
-	// Refused is a kind the relay refuses, which a canary expects its profile's refusal for, or nil.
+	// Refused is a kind the relay refuses, which a canary expects its profile's refusal for, or nil. It isn't
+	// Accepted's kind, which both canaries can't pass on.
 	Refused *int `json:"refused"`
 }
 
@@ -181,7 +182,7 @@ func (i Instance) checkBackup(c *checker) {
 	}
 }
 
-// check checks the monitor's interval and kinds.
+// check checks the monitor's interval and kinds, and that it doesn't expect one kind both accepted and refused.
 func (k Canaries) check(c *checker) {
 	if k.Every <= 0 {
 		c.refuse("$.canaries.every", Missing)
@@ -189,8 +190,8 @@ func (k Canaries) check(c *checker) {
 	if k.Accepted != nil {
 		c.kind("$.canaries.accepted", *k.Accepted)
 	}
-	if k.Refused != nil {
-		c.kind("$.canaries.refused", *k.Refused)
+	if k.Refused != nil && c.kind("$.canaries.refused", *k.Refused) && k.Accepted != nil && *k.Accepted == *k.Refused {
+		c.refuse("$.canaries.refused", Repeated)
 	}
 }
 

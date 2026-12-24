@@ -164,6 +164,8 @@ func TestParseRefusals(t *testing.T) {
 		{"canaries", `"secrets"`, `"canaries":{"every":"5m","accepted":20001,"refused":1},"secrets"`, nil},
 		{"canaries with no interval", `"secrets"`, `"canaries":{"accepted":20001},"secrets"`,
 			strict.Errors{{Path: "$.canaries.every", Problem: instance.Missing}}},
+		{"canaries that accept and refuse one kind", `"secrets"`, `"canaries":{"every":"5m","accepted":1,"refused":1},"secrets"`,
+			strict.Errors{{Path: "$.canaries.refused", Problem: instance.Repeated}}},
 		{"a canary of no kind", `"secrets"`, `"canaries":{"every":"5m","refused":70000},"secrets"`,
 			strict.Errors{{Path: "$.canaries.refused", Problem: instance.BadKind}}},
 	}
