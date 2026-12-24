@@ -33,7 +33,7 @@ struct GroupMember: Identifiable, Equatable {
 /// the page keeps; muting, blocking and leaving go through it, and what the page shows is worked out from it.
 struct ChatInfo: Equatable {
     /// Who the conversation is with: a person, or a group.
-    let subject: SampleChatSubject
+    let party: SampleChatParty
     /// Whether the conversation's alerts are off.
     var isMuted: Bool
     /// Whether the person using the app blocked the person.
@@ -47,18 +47,18 @@ struct ChatInfo: Equatable {
     /// Whether a call is going on, made small over the conversation the info was opened from.
     private let isInCall: Bool
 
-    /// The info of the conversation with `subject`, muted where its conversation is, opened under a call made small
+    /// The info of the conversation with `party`, muted where its conversation is, opened under a call made small
     /// where `isInCall`.
-    init(subject: SampleChatSubject, isInCall: Bool = false) {
-        self.subject = subject
+    init(party: SampleChatParty, isInCall: Bool = false) {
+        self.party = party
         self.isInCall = isInCall
         // Whether a conversation is muted doesn't change with the time, so the sample's own moment finds it.
-        isMuted = SampleChats.chats(at: SampleChats.moment).first { $0.id == subject.id }?.isMuted ?? false
+        isMuted = SampleChats.chats(at: SampleChats.moment).first { $0.id == party.id }?.isMuted ?? false
     }
 
     /// The info in `state`.
     init(_ state: InfoState) {
-        self.init(subject: Self.subject(for: state))
+        self.init(party: Self.party(for: state))
         switch state {
         case .blocked: isBlocked = true
         case .failed: phase = .failed
@@ -68,7 +68,7 @@ struct ChatInfo: Equatable {
     }
 
     /// Who a state's info is about: the featured person, the walking group, a person who's blocked, or the family.
-    private static func subject(for state: InfoState) -> SampleChatSubject {
+    private static func party(for state: InfoState) -> SampleChatParty {
         switch state {
         case .group: .group(SampleChats.group("g201"))
         case .blocked: .person(SampleChats.contact("c107"))
@@ -79,12 +79,12 @@ struct ChatInfo: Equatable {
 
     /// The person's title or the group's name.
     var title: String {
-        subject.title
+        party.title
     }
 
     /// The person's profile photo, where they have one; nil for a group, which shows its initials.
     var photo: ImageReference? {
-        if case .person(let contact) = subject {
+        if case .person(let contact) = party {
             return contact.photo
         }
         return nil
@@ -92,12 +92,12 @@ struct ChatInfo: Equatable {
 
     /// A group's kind and size; nil for a person, whose number shows instead.
     var subtitle: String? {
-        subject.isGroup ? "Group · \(members.count) members" : nil
+        party.isGroup ? "Group · \(members.count) members" : nil
     }
 
     /// The person's own line, or what the group is for.
     var about: String {
-        switch subject {
+        switch party {
         case .person(let contact): contact.about
         case .group(let group): group.about
         }
@@ -105,7 +105,7 @@ struct ChatInfo: Equatable {
 
     /// The person's number, to copy; nil for a group.
     var identifier: String? {
-        if case .person(let contact) = subject {
+        if case .person(let contact) = party {
             return contact.phone
         }
         return nil
@@ -114,7 +114,7 @@ struct ChatInfo: Equatable {
     /// A group's members in the order they joined, its admins marked, and the person using the app last while they're
     /// in it; none for a person.
     var members: [GroupMember] {
-        guard case .group(let group) = subject else { return [] }
+        guard case .group(let group) = party else { return [] }
         let others = group.members.map(SampleChats.contact).map { contact in
             GroupMember(
                 id: contact.id,
@@ -130,7 +130,7 @@ struct ChatInfo: Equatable {
     /// What the destructive button says: Block or Unblock for a person, Exit Group for a group; nil once the person
     /// left the group, when the info only shows it.
     var destructiveTitle: String? {
-        switch subject {
+        switch party {
         case .person: isBlocked ? "Unblock \(title)" : "Block \(title)"
         case .group: hasLeft ? nil : "Exit Group"
         }
@@ -161,7 +161,7 @@ struct ChatInfo: Equatable {
     /// closed first, so a dialog that clears its question before it runs its button still blocks or leaves.
     mutating func confirm() {
         isConfirming = false
-        if subject.isGroup {
+        if party.isGroup {
             hasLeft = true
         } else {
             isBlocked = true

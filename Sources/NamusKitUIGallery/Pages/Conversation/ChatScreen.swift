@@ -146,7 +146,7 @@ struct ChatScreen<Header: View, Banners: View, Intro: View, Accessory: View, Emp
     private var typing: some View {
         if let typist = thread.typing.map(thread.contact) {
             let words = "\(typist.title) is typing"
-            if thread.subject.isGroup {
+            if thread.party.isGroup {
                 TypingIndicator(words, author: typist.title, colorSeed: typist.id)
             } else {
                 TypingIndicator(words)

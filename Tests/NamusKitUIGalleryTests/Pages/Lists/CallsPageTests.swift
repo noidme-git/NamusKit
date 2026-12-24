@@ -39,9 +39,9 @@ struct CallsPageTests {
     func callingBack() throws {
         let history = CallHistory(.recent, now: now)
         let priya = try #require(history.call("k1"))
-        #expect(priya.subject == .person(SampleChats.featured))
+        #expect(priya.party == .person(SampleChats.featured))
         #expect(priya.hasVideo)
-        #expect(history.call("k7")?.subject == .group(SampleChats.group("g201")))
+        #expect(history.call("k7")?.party == .group(SampleChats.group("g201")))
     }
 
     @Test("Each state is shown in its phase; a failed load loads again", arguments: [

@@ -135,7 +135,7 @@ struct ChatSearch: Equatable {
             }
         }
         return ChatSearchResults(
-            chats: chats.filter { search.finds([$0.thread.subject.title]) },
+            chats: chats.filter { search.finds([$0.thread.party.title]) },
             messages: messages.sorted { $0.message.date > $1.message.date }
         )
     }

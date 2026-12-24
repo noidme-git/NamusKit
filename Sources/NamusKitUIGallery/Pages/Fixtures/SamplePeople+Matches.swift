@@ -21,7 +21,7 @@ struct SampleMatch: Sendable, Equatable, Identifiable {
     /// The match as a conversation, as its row shows it and as it opens.
     var chat: SampleChat {
         SampleChat(
-            subject: .person(
+            party: .person(
                 SampleContact(id: person.id, name: person.name, about: person.headline, presence: person.presence)
             ),
             messages: messages,

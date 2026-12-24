@@ -49,7 +49,7 @@ struct SampleGroup: Sendable, Equatable, Identifiable {
 }
 
 /// What a conversation is with: one person, or a group.
-enum SampleChatSubject: Sendable, Equatable {
+enum SampleChatParty: Sendable, Equatable {
     case person(SampleContact)
     case group(SampleGroup)
 
@@ -83,7 +83,7 @@ enum SampleChatSubject: Sendable, Equatable {
 /// info page reads it, so they agree.
 struct SampleChat: Sendable, Equatable, Identifiable {
     /// Who it's with.
-    let subject: SampleChatSubject
+    let party: SampleChatParty
     /// Its items, oldest first.
     var messages: [SampleMessage]
     /// The first item the person using the app hasn't read; nil where they've read everything.
@@ -104,7 +104,7 @@ struct SampleChat: Sendable, Equatable, Identifiable {
     var isReadOnly = false
 
     var id: String {
-        subject.id
+        party.id
     }
 
     /// How many of `messages` the person using the app hasn't read: those from others from `firstUnread` on. The one

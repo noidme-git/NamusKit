@@ -22,19 +22,19 @@ struct InfoPage: View {
         _info = State(initialValue: ChatInfo(state))
     }
 
-    /// The info of the conversation with `subject`, as its conversation or the calls list opens it, offering no call
+    /// The info of the conversation with `party`, as its conversation or the calls list opens it, offering no call
     /// where `isInCall`, as a conversation holding its call opens it. The values seed the page once, as it opens: from
     /// then on the page keeps the info, and later values are never read; a parent whose call ends opens the info
     /// afresh.
-    init(subject: SampleChatSubject, isInCall: Bool = false) {
-        _info = State(initialValue: ChatInfo(subject: subject, isInCall: isInCall))
+    init(party: SampleChatParty, isInCall: Bool = false) {
+        _info = State(initialValue: ChatInfo(party: party, isInCall: isInCall))
     }
 
     var body: some View {
         InfoTemplate(info.title, subtitle: info.subtitle.map { Text(verbatim: $0) }, phase: info.phase) {
             sections
         } photo: {
-            Avatar(info.title, colorSeed: info.subject.id, size: .extraLarge)
+            Avatar(info.title, colorSeed: info.party.id, size: .extraLarge)
                 .photo(info.photo)
         } identifier: {
             if let number = info.identifier {
@@ -60,10 +60,10 @@ struct InfoPage: View {
             }
         }
         .navigationDestination(item: $call) { call in
-            CallPage(calling: info.subject, hasVideo: call == .video)
+            CallPage(calling: info.party, hasVideo: call == .video)
         }
         .confirmationDialog(Text(verbatim: question), isPresented: isConfirming, titleVisibility: .visible) {
-            Button(String(info.subject.isGroup ? "Exit Group" : "Block"), role: .destructive) {
+            Button(String(info.party.isGroup ? "Exit Group" : "Block"), role: .destructive) {
                 confirm()
             }
             Button(String("Cancel"), role: .cancel) { info.cancelConfirming() }
@@ -117,12 +117,12 @@ struct InfoPage: View {
 
     /// What the destructive button asks.
     private var question: String {
-        info.subject.isGroup ? "Exit \(info.title)?" : "Block \(info.title)?"
+        info.party.isGroup ? "Exit \(info.title)?" : "Block \(info.title)?"
     }
 
     /// What it warns of.
     private var warning: String {
-        info.subject.isGroup
+        info.party.isGroup
             ? "You'll no longer get its messages, and its members will see that you left."
             : "Blocked contacts can't call you or send you messages."
     }

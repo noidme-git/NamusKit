@@ -46,7 +46,7 @@ struct ChatInbox: Equatable {
             case .archived: chat.isArchived
             case .all: !chat.isArchived
             case .unread: !chat.isArchived && (chat.unreadCount > 0 || chat.isMarkedUnread)
-            case .groups: !chat.isArchived && chat.thread.subject.isGroup
+            case .groups: !chat.isArchived && chat.thread.party.isGroup
             }
         }
     }

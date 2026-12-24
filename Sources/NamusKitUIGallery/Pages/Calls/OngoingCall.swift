@@ -50,7 +50,7 @@ struct OngoingCall: Equatable {
     static let chromeWait = Duration.seconds(5)
 
     /// Who the call is with: a person, or a group.
-    let subject: SampleChatSubject
+    let party: SampleChatParty
     /// The other people on it, in the order they joined.
     private(set) var others: [Participant]
     /// Where the call is.
@@ -72,11 +72,11 @@ struct OngoingCall: Equatable {
     /// Whether the call is made small, a bar over the rest of the app.
     var isMinimized = false
 
-    /// A call the person makes to `subject`, ringing everyone in a group, with their camera on where `hasVideo`.
-    init(calling subject: SampleChatSubject, hasVideo: Bool) {
-        self.subject = subject
+    /// A call the person makes to `party`, ringing everyone in a group, with their camera on where `hasVideo`.
+    init(calling party: SampleChatParty, hasVideo: Bool) {
+        self.party = party
         isCameraOn = hasVideo
-        others = switch subject {
+        others = switch party {
         case .person(let contact): [Participant(id: contact.id, name: contact.title, photo: contact.photo)]
         case .group(let group):
             group.members.map(SampleChats.contact).map { Participant(id: $0.id, name: $0.title, photo: $0.photo) }
@@ -86,7 +86,7 @@ struct OngoingCall: Equatable {
     /// The call in `state`, at `now`.
     init(_ state: CallPageState, now: Date) {
         let video = state == .video || state == .videoPaused
-        self.init(calling: Self.subject(for: state), hasVideo: video)
+        self.init(calling: Self.party(for: state), hasVideo: video)
         phase = .connected
         connectedSince = now.addingTimeInterval(video ? -95 : -272)
         switch state {
@@ -116,7 +116,7 @@ struct OngoingCall: Equatable {
     }
 
     /// Who a state's call is with: the featured person, a friend it rings, a friend on video, or the walking group.
-    private static func subject(for state: CallPageState) -> SampleChatSubject {
+    private static func party(for state: CallPageState) -> SampleChatParty {
         switch state {
         case .ringing: .person(SampleChats.contact("c102"))
         case .video, .videoPaused: .person(SampleChats.contact("c103"))
@@ -127,7 +127,7 @@ struct OngoingCall: Equatable {
 
     /// The person's or the group's name.
     var title: String {
-        subject.title
+        party.title
     }
 
     /// The person, last among the tiles.
@@ -142,7 +142,7 @@ struct OngoingCall: Equatable {
 
     /// Whether the call shows everyone's tiles, as with video or in a group, rather than one header.
     var showsStage: Bool {
-        hasVideo || subject.isGroup
+        hasVideo || party.isGroup
     }
 
     /// The controls the call offers now: Decline and Accept while it rings here; Close and Call Again once it's over;

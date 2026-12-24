@@ -62,7 +62,7 @@ struct CallScreen: View {
     private var header: some View {
         CallHeader(
             call.title,
-            colorSeed: call.subject.id,
+            colorSeed: call.party.id,
             status: call.status.map { Text(verbatim: $0) },
             connectedSince: call.connectedSince,
             endedAt: call.endedAt,

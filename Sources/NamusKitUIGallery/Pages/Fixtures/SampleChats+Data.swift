@@ -80,19 +80,19 @@ enum SampleChats {
     private static func busy(_ messages: Messages) -> [SampleChat] {
         [
             SampleChat(
-                subject: .person(featured),
+                party: .person(featured),
                 messages: messages.featured(upTo: "m14"),
                 firstUnread: "m12",
                 isPinned: true
             ),
             SampleChat(
-                subject: .group(group("g201")),
+                party: .group(group("g201")),
                 messages: messages.trek,
                 firstUnread: "g7",
                 typing: "c104"
             ),
             SampleChat(
-                subject: .person(contact("c103")),
+                party: .person(contact("c103")),
                 messages: [
                     messages.from("c103", "d1", minutesAgo: 70, .text("Did the photos from the coast come through?")),
                     messages.mine("d2", minutesAgo: 62, .text("Thanks for the photos!"), .read)
@@ -100,13 +100,13 @@ enum SampleChats {
                 typing: "c103"
             ),
             SampleChat(
-                subject: .person(contact("c104")),
+                party: .person(contact("c104")),
                 messages: [messages.from("c104", "j1", minutesAgo: 180, .text("I've got the tent and the stove"))],
                 draft: "Can you send the trail map"
             ),
-            SampleChat(subject: .group(group("g202")), messages: messages.family, firstUnread: "f2", isMuted: true),
+            SampleChat(party: .group(group("g202")), messages: messages.family, firstUnread: "f2", isMuted: true),
             SampleChat(
-                subject: .group(group("g203")),
+                party: .group(group("g203")),
                 messages: messages.volunteers,
                 isReadOnly: true
             )
@@ -117,14 +117,14 @@ enum SampleChats {
     private static func quiet(_ messages: Messages) -> [SampleChat] {
         [
             SampleChat(
-                subject: .person(contact("c106")),
+                party: .person(contact("c106")),
                 messages: [
                     messages.from("c106", "a1", minutesAgo: 1_210, .text("Did you record the recipe for me?")),
                     messages.mine("a2", minutesAgo: 1_150, .voice(length: .seconds(42)), .read)
                 ]
             ),
             SampleChat(
-                subject: .person(contact("c107")),
+                party: .person(contact("c107")),
                 messages: [
                     messages.mine("v1", minutesAgo: 1_320, .text("Could you send me the itinerary?"), .read),
                     messages.from(
@@ -135,13 +135,13 @@ enum SampleChats {
                 isMarkedUnread: true
             ),
             SampleChat(
-                subject: .person(contact("c108")),
+                party: .person(contact("c108")),
                 messages: [
                     messages.from("c108", "n1", minutesAgo: 2_900, .text("How was the coast road?")),
                     messages.mine("n2", minutesAgo: 2_880, .photo("coast-road"), .delivered)
                 ]
             ),
-            SampleChat(subject: .person(contact("c110")), messages: messages.stranger)
+            SampleChat(party: .person(contact("c110")), messages: messages.stranger)
         ]
     }
 
@@ -149,12 +149,12 @@ enum SampleChats {
     private static func archived(_ messages: Messages) -> [SampleChat] {
         [
             SampleChat(
-                subject: .group(group("g204")),
+                party: .group(group("g204")),
                 messages: [messages.from("c108", "o1", minutesAgo: 14_400, .text("Reunion next year, same place?"))],
                 isArchived: true
             ),
             SampleChat(
-                subject: .person(contact("c105")),
+                party: .person(contact("c105")),
                 messages: [messages.from("c105", "l1", minutesAgo: 8_700, .text("Call me when you're free"))],
                 isArchived: true
             )

@@ -89,7 +89,7 @@ struct InfoPageTests {
 
     @Test("Info opened from a conversation is about who the conversation is with")
     func opening() {
-        let info = ChatInfo(subject: .group(SampleChats.group("g202")))
+        let info = ChatInfo(party: .group(SampleChats.group("g202")))
         #expect(info.title == "Family")
         #expect(info.isMuted, "the family's conversation is muted")
         #expect(info.members.map(\.name) == ["Lakshmi", "Anita", "You"])
@@ -97,9 +97,9 @@ struct InfoPageTests {
 
     @Test("Info opened under a call made small offers no second call, as a blocked person's offers none")
     func oneCallAtATime() {
-        let person = SampleChatSubject.person(SampleChats.featured)
-        #expect(ChatInfo(subject: person).canCall)
-        #expect(!ChatInfo(subject: person, isInCall: true).canCall)
+        let person = SampleChatParty.person(SampleChats.featured)
+        #expect(ChatInfo(party: person).canCall)
+        #expect(!ChatInfo(party: person, isInCall: true).canCall)
         #expect(!ChatInfo(.blocked).canCall)
     }
 

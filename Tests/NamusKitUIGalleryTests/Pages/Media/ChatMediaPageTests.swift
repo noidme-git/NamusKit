@@ -98,7 +98,7 @@ struct ChatMediaPageTests {
     @Test("Who sent each is named as the conversation names them, even someone outside the person's contacts")
     func senders() throws {
         let tara = SampleContact(id: "s900", name: "Tara", about: "Sells what she made")
-        var thread = ChatThread(SampleChat(subject: .person(tara), messages: [
+        var thread = ChatThread(SampleChat(party: .person(tara), messages: [
             SampleMessage(id: "p1", author: "s900", date: now, content: .photo("pick-1")),
             SampleMessage(id: "p2", author: nil, date: now, content: .photo("pick-2"))
         ]))

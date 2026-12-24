@@ -25,11 +25,11 @@ struct CallPage: View {
         opening = .inConversation(conversation)
     }
 
-    /// A call the person makes to `subject`, from the calls list or an info, with their camera on where `hasVideo`.
+    /// A call the person makes to `party`, from the calls list or an info, with their camera on where `hasVideo`.
     /// The values seed the page once, as it opens: from then on the page keeps the call, and later values are never
     /// read.
-    init(calling subject: SampleChatSubject, hasVideo: Bool) {
-        opening = .alone(OngoingCall(calling: subject, hasVideo: hasVideo))
+    init(calling party: SampleChatParty, hasVideo: Bool) {
+        opening = .alone(OngoingCall(calling: party, hasVideo: hasVideo))
     }
 
     var body: some View {

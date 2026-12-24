@@ -47,7 +47,7 @@ struct SellerChat: Equatable {
             product.stock = .outOfStock
         }
         self.product = product
-        let chat = SampleChat(subject: .person(SampleShop.seller), messages: SampleShop.sellerMessages(state, now: now))
+        let chat = SampleChat(party: .person(SampleShop.seller), messages: SampleShop.sellerMessages(state, now: now))
         thread = ChatThread(chat)
         let safety = "Pay only in the app, and never share a code someone sends you"
         thread.notes = [ChatNote(words: safety, systemImage: "checkmark.shield")]

@@ -62,12 +62,12 @@ struct CallsPage: View {
         .navigationTitle(Text(verbatim: "Calls"))
         .navigationDestination(item: $calling) { id in
             if let call = history.call(id) {
-                CallPage(calling: call.subject, hasVideo: call.hasVideo)
+                CallPage(calling: call.party, hasVideo: call.hasVideo)
             }
         }
         .navigationDestination(item: $showingInfo) { id in
             if let call = history.call(id) {
-                InfoPage(subject: call.subject)
+                InfoPage(party: call.party)
             }
         }
     }

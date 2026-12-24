@@ -87,7 +87,7 @@ struct ConversationScreen: View {
         } onAttach: {
             asksWhatToAttach = true
         }
-        .navigationTitle(Text(verbatim: thread.subject.title))
+        .navigationTitle(Text(verbatim: thread.party.title))
         .toolbarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -108,7 +108,7 @@ struct ConversationScreen: View {
             }
         }
         .navigationDestination(isPresented: $showsInfo) {
-            InfoPage(subject: thread.subject, isInCall: thread.isInCall)
+            InfoPage(party: thread.party, isInCall: thread.isInCall)
         }
         .confirmationDialog(Text(verbatim: "Share"), isPresented: $asksWhatToAttach, titleVisibility: .visible) {
             Button(String("Photos and Videos")) { attaching = .media }
@@ -119,7 +119,7 @@ struct ConversationScreen: View {
             attaching = nil
         } content: {
             NavigationStack {
-                MediaSendPage(send: MediaSend(picked: picked, to: thread.subject)) { contents in
+                MediaSendPage(send: MediaSend(picked: picked, to: thread.party)) { contents in
                     pickedCount += Self.pickCount
                     thread.send(contents, at: .now)
                 }
@@ -178,7 +178,7 @@ struct ConversationScreen: View {
     /// The person, with whether they're around or typing; or the group, with who's in it or who's typing.
     @ViewBuilder
     private var header: some View {
-        switch thread.subject {
+        switch thread.party {
         case .person(let contact):
             PersonTitle(
                 contact.title,

@@ -38,7 +38,7 @@ struct ListedChat: Equatable, Identifiable {
     }
 
     var id: String {
-        thread.subject.id
+        thread.party.id
     }
 
     /// The items the person hasn't read: those from others from the first unread on.
@@ -76,7 +76,7 @@ struct ListedChat: Equatable, Identifiable {
         var image: ImageReference?
         var presence = Presence.hidden
         var isGroup = false
-        switch thread.subject {
+        switch thread.party {
         case .person(let contact):
             image = contact.photo
             presence = contact.presence
@@ -89,7 +89,7 @@ struct ListedChat: Equatable, Identifiable {
         }
         return ThreadSummary(
             id: id,
-            title: thread.subject.title,
+            title: thread.party.title,
             image: image,
             colorSeed: id,
             isGroup: isGroup,

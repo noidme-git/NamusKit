@@ -40,10 +40,10 @@ struct MediaSend: Equatable {
     /// Whether the conversation keeps its media in the app, so how they go can't change.
     let isProtected: Bool
     /// Who they go to.
-    let recipient: SampleChatSubject
+    let recipient: SampleChatParty
 
     /// `picked`, to go to `recipient`, in a conversation that keeps its media in the app where `isProtected`.
-    init(picked: [GalleryItem], to recipient: SampleChatSubject, isProtected: Bool = false) {
+    init(picked: [GalleryItem], to recipient: SampleChatParty, isProtected: Bool = false) {
         items = picked
         self.recipient = recipient
         self.isProtected = isProtected
@@ -52,7 +52,7 @@ struct MediaSend: Equatable {
     /// The sample's picks in `state`: to the featured person, the album captioned, or to the walking group for a
     /// protected send.
     init(_ state: MediaSendState) {
-        let person = SampleChatSubject.person(SampleChats.featured)
+        let person = SampleChatParty.person(SampleChats.featured)
         switch state {
         case .onePhoto:
             self.init(picked: Self.picked(1), to: person)

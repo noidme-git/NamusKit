@@ -72,12 +72,12 @@ struct CallHistory: Equatable {
 
     /// The row for `call`: a person by their name or number, with their photo; a group by its name.
     private static func summary(of call: SampleCall) -> CallSummary {
-        let photo: ImageReference? = if case .person(let contact) = call.subject { contact.photo } else { nil }
+        let photo: ImageReference? = if case .person(let contact) = call.party { contact.photo } else { nil }
         return CallSummary(
             id: call.id,
-            name: call.subject.title,
+            name: call.party.title,
             image: photo,
-            colorSeed: call.subject.id,
+            colorSeed: call.party.id,
             direction: call.direction,
             hasVideo: call.hasVideo,
             outcome: call.outcome,

@@ -32,7 +32,7 @@ struct ChatScreenTests {
     private var outsider: SampleChat {
         let seller = SampleContact(id: "s900", name: "Tara", about: "Sells what she made")
         return SampleChat(
-            subject: .person(seller),
+            party: .person(seller),
             messages: [SampleMessage(id: "q1", author: nil, date: now, content: .text("Is it still there?"))],
             typing: "s900"
         )
@@ -70,7 +70,7 @@ struct ChatScreenTests {
         #expect(try #require(thread.messages.last).replyTo == "prompt")
     }
 
-    @Test("A conversation opens with its subject's notes, and a page's own notes take their place")
+    @Test("A conversation opens with its party's notes, and a page's own notes take their place")
     func notes() {
         var thread = ChatThread(outsider)
         #expect(thread.notes == [
@@ -116,7 +116,7 @@ struct ChatScreenTests {
     @Test("What the send screen and the place picker hand back comes in as the person's newest items, in order")
     func attached() {
         var thread = ChatThread(.oneToOne, now: now)
-        var send = MediaSend(picked: MediaSend.picked(2), to: thread.subject)
+        var send = MediaSend(picked: MediaSend.picked(2), to: thread.party)
         send.caption = "From today"
         thread.send(send.contents, at: now)
         thread.send([PlacePicker(.placeChosen).content(at: now)], at: now)

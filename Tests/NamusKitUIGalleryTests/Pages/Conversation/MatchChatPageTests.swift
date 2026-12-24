@@ -140,8 +140,8 @@ struct MatchChatPageTests {
         let opened = list.open("u103")
         #expect(opened)
         let chat = try #require(list[chat: "u103"])
-        #expect(chat.thread.subject.id == "u103")
-        #expect(chat.thread.subject.title == SamplePeople.person("u103").name)
+        #expect(chat.thread.party.id == "u103")
+        #expect(chat.thread.party.title == SamplePeople.person("u103").name)
         #expect(chat.suggestions(at: list.now) == MatchChat.icebreakers)
     }
 

@@ -63,7 +63,7 @@ extension ChatThread {
 
     /// Whether it's with someone who isn't in the person's contacts.
     var isStranger: Bool {
-        guard case .person(let contact) = subject else { return false }
+        guard case .person(let contact) = party else { return false }
         return !contact.isSaved
     }
 
@@ -74,14 +74,14 @@ extension ChatThread {
 
     /// The line under a group's name: who's in it, the person last; nil with one person.
     var subtitle: String? {
-        guard case .group(let group) = subject else { return nil }
+        guard case .group(let group) = party else { return nil }
         return (group.members.map { contact($0).title } + ["You"]).joined(separator: ", ")
     }
 
     /// The person with the identifier `id`: who the conversation is with, where it's them, else one of the people the
     /// person using the app writes to.
     func contact(_ id: String) -> SampleContact {
-        if case .person(let contact) = subject, contact.id == id {
+        if case .person(let contact) = party, contact.id == id {
             return contact
         }
         return SampleChats.contact(id)
@@ -89,7 +89,7 @@ extension ChatThread {
 
     /// Who wrote the item `id`, named over it: someone else, in a group; nil for the person's own and with one person.
     func author(of id: String) -> SampleContact? {
-        guard case .group = subject, let author = messages.first(where: { $0.id == id })?.author else { return nil }
+        guard case .group = party, let author = messages.first(where: { $0.id == id })?.author else { return nil }
         return contact(author)
     }
 
@@ -147,10 +147,10 @@ extension ChatThread {
         }
     }
 
-    /// The notes a conversation with `subject` opens with: a group's making, or that a conversation with one person is
+    /// The notes a conversation with `party` opens with: a group's making, or that a conversation with one person is
     /// private.
-    static func notes(for subject: SampleChatSubject) -> [ChatNote] {
-        switch subject {
+    static func notes(for party: SampleChatParty) -> [ChatNote] {
+        switch party {
         case .group(let group):
             let maker = group.members.first.map { SampleChats.contact($0).title } ?? "Someone"
             return [

@@ -198,7 +198,7 @@ struct ChatThreadTests {
         #expect(thread.canStartCall)
         thread.startCall(hasVideo: false)
         let call = try #require(thread.call)
-        #expect(call.subject == thread.subject)
+        #expect(call.party == thread.party)
         #expect(!call.hasVideo)
         #expect(thread.isInCall)
         #expect(!thread.canStartCall)

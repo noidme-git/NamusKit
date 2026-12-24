@@ -14,7 +14,7 @@ struct ChatThread: Equatable {
     static let unreadRow = "unread"
 
     /// Who the conversation is with.
-    let subject: SampleChatSubject
+    let party: SampleChatParty
     /// Its items, oldest first.
     private(set) var messages: [SampleMessage]
     /// What the person is writing.
@@ -42,7 +42,7 @@ struct ChatThread: Equatable {
     private(set) var voices: [String: ChatVoice] = [:]
     /// Who wrote each item the person deleted, so a quote of one still names its author.
     private(set) var removedAuthors: [String: String?] = [:]
-    /// The notes over its items: by default what a conversation with its subject says, such as who made a group.
+    /// The notes over its items: by default what a conversation with its party says, such as who made a group.
     var notes: [ChatNote]
     /// What its items may answer from outside the conversation, such as a match's voice prompt, by identity: a reply
     /// to one is a comment on it.
@@ -53,13 +53,13 @@ struct ChatThread: Equatable {
 
     /// The conversation `chat`, opened at its first unread item.
     init(_ chat: SampleChat) {
-        subject = chat.subject
+        party = chat.party
         messages = chat.messages
         draft = chat.draft ?? ""
         firstUnread = chat.firstUnread
         typing = chat.typing
         isReadOnly = chat.isReadOnly
-        notes = Self.notes(for: chat.subject)
+        notes = Self.notes(for: chat.party)
     }
 
     /// The conversation in `state`, at `now`.
@@ -129,7 +129,7 @@ struct ChatThread: Equatable {
     /// ``canStartCall`` is false, so a second call never takes the place of one going on.
     mutating func startCall(hasVideo: Bool) {
         guard canStartCall else { return }
-        call = OngoingCall(calling: subject, hasVideo: hasVideo)
+        call = OngoingCall(calling: party, hasVideo: hasVideo)
     }
 
     /// Whether the person may change the words of `message`: their own, in words alone.
