@@ -99,6 +99,29 @@ struct LogCoverageTests {
         }
     }
 
+    @Test func aSignerThatSignsAnotherEventSendsNoChangeAndNoDeletion() async throws {
+        let id = try await service().create(in: Samples.bicycles, Samples.content(), key: .sample("write-1")).id
+        let sent = await relays.sentEvents(to: FakeRelays.app)
+        let moment = moment
+        let service = NostrListingService.testing(
+            relays: relays, store: store, categories: categories,
+            signer: FakeSigner(Samples.seller, fallback: .wrongSignature), now: { moment.now }, log: log
+        )
+
+        await #expect(throws: ListingsError.unexpected) {
+            try await service.apply(.pause, to: id, closing: nil, key: .sample("move-1"))
+        }
+        await #expect(throws: ListingsError.unexpected) {
+            try await service.delete(id, key: .sample("delete-1"))
+        }
+
+        #expect(await relays.sentEvents(to: FakeRelays.app) == sent)
+        #expect(sink.entries.suffix(2).map(Written.init) == [
+            Written(.error, "The signer signed another event than the change \(token("move-1"))"),
+            Written(.error, "The signer signed another event than the deletion of \(token(id.rawValue))")
+        ])
+    }
+
     @Test func savedListingsSealedInAFormTheKitCantOpenAreLoggedAsLeftAsTheyAre() async throws {
         let theirs = try UnsignedEvent(
             author: Samples.seller.publicKey, kind: .bookmarks,
