@@ -96,6 +96,52 @@ struct PushSenderTests {
         #expect(pushes(fixture).map(\.id) == [pushID, pushID])
     }
 
+    // MARK: The proof a public pass needs
+
+    /// The public pass of the device the sender wakes, bound to 32 bytes no one uses.
+    func publicPass(on fixture: PushPassBookFixture) async throws -> PushPass {
+        await fixture.giveTokens()
+        let boundKey = Data(repeating: 0xC0, count: 32)
+        return try await fixture.book.pass(for: .everyone, classes: Self.messages, boundTo: boundKey)
+    }
+
+    @Test func aWakeThroughThePublicPassCarriesTheProof() async throws {
+        let fixture = PushPassBookFixture(replies: [.answer("taken")])
+        let pass = try await publicPass(on: fixture)
+        let proof = Data((0..<32).map { UInt8($0) })
+
+        let outcome = await PushSender(client: fixture.client).wake(pass, as: Self.message, proof: proof)
+
+        #expect(try result(of: outcome) == "taken")
+        let push = try #require(pushes(fixture).only)
+        #expect(push.fields["proof"] == .string(Base64URL.encode(proof)))
+        #expect(push.fields["t"] == .string("message"))
+        #expect(Set(push.fields.keys) == ["id", "ts", "op", "to", "t", "proof"])
+    }
+
+    @Test func aWakeThroughAPassForOnePersonGoesWithoutAProof() async throws {
+        let fixture = PushPassBookFixture(replies: [.answer("taken")])
+        let (pass, _) = try await pass(on: fixture)
+
+        let outcome = await PushSender(client: fixture.client).wake(pass, as: Self.ring)
+
+        #expect(try result(of: outcome) == "taken")
+        #expect(try #require(pushes(fixture).only).fields["proof"] == nil)
+    }
+
+    @Test(arguments: [0, 31, 33])
+    func aProofThatIsntThe32BytesOfAnIDNeverLeavesTheDevice(byteCount: Int) async throws {
+        let fixture = PushPassBookFixture()
+        let pass = try await publicPass(on: fixture)
+
+        let proof = Data(count: byteCount)
+
+        let outcome = await PushSender(client: fixture.client).wake(pass, as: Self.message, proof: proof)
+
+        #expect(outcome == .notSent(reason: .invalidProof))
+        #expect(pushes(fixture).isEmpty)
+    }
+
     // MARK: What the pass allows
 
     @Test func aPushThePassDoesntAllowNeverLeavesTheDevice() async throws {

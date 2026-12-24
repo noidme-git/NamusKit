@@ -67,6 +67,8 @@ public actor PushRelayClient {
         case sealingFailed
         /// The push pass doesn't allow the classes the push needs, so a ``PushSender`` sent nothing.
         case notAllowedByPass
+        /// The proof a push through a public pass carries isn't 32 bytes, so a ``PushSender`` sent nothing.
+        case invalidProof
     }
 
     /// What a request's fields are made for: its operation, its ID and the time it's stamped with, which a request
@@ -381,6 +383,7 @@ extension PushRelayClient.NotSentReason {
         case .invalidEndpoint: "invalid endpoint"
         case .sealingFailed: "sealing failed"
         case .notAllowedByPass: "not allowed by the pass"
+        case .invalidProof: "invalid proof"
         }
     }
 }
