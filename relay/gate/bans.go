@@ -37,7 +37,10 @@ func (b Bans) Login(key, device string, now time.Time) (Refusal, bool) {
 	if _, banned := b.List.Match(bans.Key, key, now); banned {
 		return LoginBanned, true
 	}
-	if _, banned := b.List.Match(bans.Device, device, now); banned && device != "" {
+	if device == "" {
+		return "", false
+	}
+	if _, banned := b.List.Match(bans.Device, device, now); banned {
 		return LoginBanned, true
 	}
 	return "", false

@@ -2,9 +2,6 @@ package gate
 
 import "github.com/noidme-git/NamusKit/relay/nostr"
 
-// Author is, for writes, a connection logged in as the event's author: its pubkey.
-const Author Who = "author"
-
 // WriteRule says who may write the events of some kinds.
 type WriteRule struct {
 	// Kinds are the kinds the rule decides; nil for every kind.
