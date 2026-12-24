@@ -9,6 +9,7 @@ import (
 	"math/rand/v2"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/noidme-git/NamusKit/relay/contract"
 	"github.com/noidme-git/NamusKit/relay/nostr"
@@ -114,6 +115,9 @@ func (m *Mailbox) Wrap(ctx context.Context, rumor nostr.Event, to string) (nostr
 	rumor.PubKey, rumor.Sig = m.PublicKey(), ""
 	rumor.ID = rumor.ComputeID()
 	rumorJSON := rumor.MarshalRumor()
+	if !utf8.Valid(rumorJSON) {
+		return nostr.Event{}, fmt.Errorf("rumor: %w", seal.NotText)
+	}
 	if _, err := nostr.ParseRumor(rumorJSON); err != nil {
 		return nostr.Event{}, fmt.Errorf("rumor: %w", err)
 	}

@@ -197,14 +197,18 @@ func TestWrapRefusesARumorNoOneReads(t *testing.T) {
 	reporter := newMailbox("reporter", testkit.Random("reporter"))
 	to := sealtest.NewHolder("report key").PublicKey()
 	tests := []struct {
-		name   string
-		change func(*nostr.Event)
-		want   strict.Errors
+		name     string
+		change   func(*nostr.Event)
+		refusals strict.Errors // nostr.ParseRumor's, or nil for problem alone
+		problem  error
 	}{
 		{"a tag with no name", func(e *nostr.Event) { e.Tags = append(e.Tags, []string{}) },
-			strict.Errors{{Path: "$.tags[1]", Problem: nostr.UnnamedTag}}},
+			strict.Errors{{Path: "$.tags[1]", Problem: nostr.UnnamedTag}}, nil},
 		{"a kind past 65,535", func(e *nostr.Event) { e.Kind = 65536 },
-			strict.Errors{{Path: "$.kind", Problem: nostr.OutOfRange}}},
+			strict.Errors{{Path: "$.kind", Problem: nostr.OutOfRange}}, nil},
+		{"content that isn't UTF-8", func(e *nostr.Event) { e.Content = "bad \xff" }, nil, seal.NotText},
+		{"a tag that isn't UTF-8", func(e *nostr.Event) { e.Tags = append(e.Tags, []string{"t", "\xc3"}) }, nil,
+			seal.NotText},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -212,8 +216,11 @@ func TestWrapRefusesARumorNoOneReads(t *testing.T) {
 			test.change(&rumor)
 			_, err := reporter.Wrap(ctx, rumor, to)
 			var refusals strict.Errors
-			if !errors.As(err, &refusals) || !reflect.DeepEqual(refusals, test.want) {
-				t.Errorf("got %v, want %v", err, test.want)
+			if test.refusals != nil && (!errors.As(err, &refusals) || !reflect.DeepEqual(refusals, test.refusals)) {
+				t.Errorf("got %v, want %v", err, test.refusals)
+			}
+			if test.problem != nil && !errors.Is(err, test.problem) {
+				t.Errorf("got %v, want %v", err, test.problem)
 			}
 		})
 	}
