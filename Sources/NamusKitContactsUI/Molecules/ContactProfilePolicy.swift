@@ -4,7 +4,6 @@
 /// ```swift
 /// let profile = ContactProfileModel(
 ///     id: contact.id,
-///     ownIdentity: identity.publicIdentity,
 ///     contacts: store,
 ///     blocks: blocks,
 ///     delivery: outbox,

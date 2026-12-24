@@ -144,7 +144,6 @@ struct ContactProfileModelTests {
         let newKeys = Shared(false)
         let profile = ContactProfileModel(
             id: Cast.ada.id,
-            ownIdentity: Cast.person.publicIdentity,
             contacts: world.store,
             blocks: world.blocks,
             delivery: world.delivery,
