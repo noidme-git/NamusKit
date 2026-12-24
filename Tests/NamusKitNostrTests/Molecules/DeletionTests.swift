@@ -4,7 +4,7 @@ import Testing
 
 /// Deletion requests (NIP-09): what they name, in the tags NIP-09 spells, and the requests that can't be made.
 struct DeletionTests {
-    let listing = EventAddress(kind: 30402, author: alice.publicKey, identifier: "bike")!
+    let listing = Event.Address(kind: 30402, author: alice.publicKey, identifier: "bike")!
 
     @Test func aDeletionNamesEventsByIDAndAddressesWithTheirKinds() throws {
         let note = try makeEvent("old words")
@@ -65,7 +65,7 @@ struct DeletionTests {
     }
 
     @Test func aDeletionOfAnotherAuthorsAddressIsRefused() {
-        let bobs = EventAddress(kind: 30402, author: bob.publicKey, identifier: "bike")!
+        let bobs = Event.Address(kind: 30402, author: bob.publicKey, identifier: "bike")!
         #expect(throws: NostrError.invalidDeletion) {
             try UnsignedEvent.deletion(addresses: [listing, bobs], by: alice.publicKey, createdAt: fixedNow)
         }

@@ -16,7 +16,7 @@ kit has one row in [The kits](#the-kits), in the layer this table gives it.
 | Scaffold | App, Renderer, Testing, CoreTesting, RendererTesting, UITesting |
 | Screens | ChatUI, ChatsUI, ChatMessaging, CallsUI, ContactsUI, MediaUI, SettingsUI, OnboardingUI, PlacesUI, ListingsUI |
 | Design | UI |
-| Domain | Messaging, Contacts, Groups, Media, Calls, CallsRTC, Notifications, Search, Places, Safety, AI, Purchases, Listings, ListingsNostr |
+| Domain | Messaging, Contacts, Groups, Media, Calls, CallsRTC, Notifications, Search, Places, Safety, AI, Purchases, Listings, ListingsNostr, Moderation, ModerationNostr |
 | Network | API, Realtime, Nostr, Mesh, Tor, RTC, Sync |
 | Identity | Identity, Language |
 | Base | Core, Wire |
@@ -47,7 +47,7 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 3 | NamusKitIdentity | Identity | keys, signing and verifying, sealing and opening (CryptoKit), identities and their storage | 1 |
 | 4 | NamusKitAPI | Network | HTTP API clients: endpoints, requests, retries with backoff, auth hooks, decoding, a network route (direct or private), a write budget | 1 |
 | 5 | NamusKitRealtime | Network | WebSocket connections: reconnect with backoff, heartbeats, make-before-break handover on network changes | 2 |
-| 6 | NamusKitNostr | Network | the Nostr protocol: events, signatures, relay pool, subscriptions, encrypted direct messages and gift wraps, addresses and deletions, lists with private items, and a Blossom client for blobs | 2 |
+| 6 | NamusKitNostr | Network | the Nostr protocol: events, signatures, relay pool, subscriptions, encrypted direct messages and gift wraps, addresses and deletions, lists with private items, reports, labels and content warnings, documents a service's operator signs, and a Blossom client for blobs | 2 |
 | 7 | NamusKitMesh | Network | a Bluetooth LE mesh: peers, announces, fragments, relaying | 3 |
 | 8 | NamusKitTor | Network | a private network route through Tor, for API and Realtime | 3 |
 | 9 | NamusKitRTC | Network | WebRTC helpers: peer connections, ICE ordering, codecs, audio session | 3 |
@@ -85,6 +85,8 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 41 | NamusKitListingsUI | Screens | wiring: listings onto NamusKitUI's values (cards, facets, filters, facts, quotas, requests, chat subjects, form problems) and NamusKitChatUI's (a conversation's subject, an offer's steps), the posting form's model, the saved hearts' model, the owner's moves and the listing's offer rules in a conversation about it, and the listings' default words, which an app replaces; no views of its own | 8 |
 | 42 | NamusKitUIGallery | Gallery | no product, for the package itself: NamusKitUI's Pages level, every component's samples in the states worth seeing, the runnable pages that wire templates to state and logs, and their sample data, for the previews, the website gallery and the UI kit's tests | 1 |
 | 43 | NamusKitUITesting | Scaffold | no product, for the package's tests: draws NamusKitUI's views off screen and reads what they draw, what they apply for VoiceOver and touch, the haptics they play and the entries they write, with a phone's screen to draw a screen in | 1 |
+| 44 | NamusKitModeration | Domain | reports and their tickets, moderation decisions, blocks, what to show or hide, and text screens; no backend and no screens | 8 |
+| 45 | NamusKitModerationNostr | Domain | wiring: Moderation's catalogue, labels, deny list, reports and blocks over Nostr | 8 |
 
 ## Naming and API design
 
