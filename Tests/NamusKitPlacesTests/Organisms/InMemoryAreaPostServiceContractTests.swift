@@ -165,8 +165,11 @@ struct InMemoryAreaPostServiceContractTests {
         #expect(try await service.posts([.address(address)]) == [third])
     }
 
-    @Test("A write that failed in a way that may pass has no answer yet: sent again with its key, it's made, once")
-    func failedWriteTriedAgain() async throws {
+    @Test(
+        "A write that throws leaves its key without an answer: sent again with its key, it's made, once",
+        arguments: [AreaPostError.unauthorized, .limitReached, .refused, .rateLimited(retryAfter: nil)]
+    )
+    func failedWriteTriedAgain(error: AreaPostError) async throws {
         let service = makeService()
         let draft = AreaSample.draft("Found: a blue umbrella")
         let key = AreaSample.writeKey("umbrella")
@@ -175,8 +178,8 @@ struct InMemoryAreaPostServiceContractTests {
             try await service.publish(draft, key: key)
         }
         await service.setReachable(true)
-        await service.setError(.rateLimited(retryAfter: nil), for: .publish)
-        await #expect(throws: AreaPostError.rateLimited(retryAfter: nil)) {
+        await service.setError(error, for: .publish)
+        await #expect(throws: error) {
             try await service.publish(draft, key: key)
         }
         await service.setError(nil, for: .publish)
