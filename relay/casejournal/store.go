@@ -3,6 +3,7 @@ package casejournal
 import (
 	"crypto/ed25519"
 	"io"
+	"strconv"
 	"sync"
 	"time"
 
@@ -69,8 +70,10 @@ type Options struct {
 	// Random is where a new journal's generation and salt come from, as package journal takes it; nil means
 	// crypto/rand.
 	Random io.Reader
-	// Log takes a line for each thing the store recovers from: what package journal writes, and a checkpoint that
-	// couldn't be written, which the next line tries again. A line never holds a line of the journal. Nil means none.
+	// Log takes a line for each thing the store recovers from: what package journal writes; how many lines Open found
+	// after the journal's last checkpoint, as a crash leaves them, which it takes unsigned for the next checkpoint to
+	// sign; and a checkpoint that couldn't be written, which the next line tries again. A line never holds a line of the
+	// journal. Nil means none.
 	Log func(line string)
 }
 
@@ -96,7 +99,8 @@ type Store struct {
 
 // Open opens the store whose journal o names, making the journal when it isn't there, and rebuilds the index from
 // it. It refuses an audit key that isn't one (ErrAuditKey); with a *Break, a journal that doesn't check (see the
-// package's documentation); and with package journal's refusals, a file it can't keep.
+// package's documentation); and with package journal's refusals, a file it can't keep. Lines after the journal's last
+// checkpoint are taken as they check, and the next checkpoint signs them; it logs how many there are.
 func Open(o Options) (*Store, error) {
 	if o.Now == nil {
 		o.Now = time.Now
@@ -118,6 +122,10 @@ func Open(o Options) (*Store, error) {
 	if err := walk.replay(j); err != nil {
 		j.Close()
 		return nil, err
+	}
+	if unsigned := walk.report.Lines - walk.vouched.Lines; unsigned > 0 && o.Log != nil {
+		o.Log("casejournal: lines after the last checkpoint, taken unsigned for the next to sign: " +
+			strconv.Itoa(unsigned))
 	}
 	return &Store{journal: j, now: o.Now, table: o.Table, signer: audit, keys: keys, log: o.Log, index: walk.index,
 		head: walk.report.Last, checkpointed: walk.checkpoint, first: walk.first.At}, nil

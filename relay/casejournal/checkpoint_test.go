@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -416,5 +417,61 @@ func TestACheckpointThatFailsIsTriedAgainWithTheNextLine(t *testing.T) {
 	if got := verified(t, store); got.Last.Seq != 4 || got.Checkpoint.Seq != 4 {
 		t.Errorf("after the next line: the last line is numbered %d and the last checkpoint %d, want 4 for both",
 			got.Last.Seq, got.Checkpoint.Seq)
+	}
+}
+
+func TestOpenLogsTheLinesAfterTheLastCheckpoint(t *testing.T) {
+	tests := []struct {
+		name     string
+		journal  func(t *testing.T, h *harness) // writes the journal in the harness's folder, its store closed
+		unsigned int
+	}{
+		{"a journal closed as it should be", func(t *testing.T, h *harness) { closeStore(t, checkpointed(t, h)) }, 0},
+		{"a journal a crash stopped before its last checkpoint", func(t *testing.T, h *harness) {
+			closeStore(t, threeLines(t, h))
+			lines := h.lines()
+			h.write(lines[:len(lines)-1])
+		}, 3},
+		{"a line added after the last checkpoint, as the store never wrote it", func(t *testing.T, h *harness) {
+			closeStore(t, checkpointed(t, h))
+			// Line 7 moves the case to decided, by staff:carol, and line 8 is the checkpoint Close made.
+			lines := h.lines()
+			added := strings.Replace(lines[6], `"seq":6,`, `"seq":8,`, 1)
+			added = prevKey.ReplaceAllString(added, `"prev":"`+hashKey.FindStringSubmatch(lines[7])[1]+`"`)
+			h.write(append(lines, rehash(strings.Replace(added, `"to":"decided"`, `"to":"closed"`, 1))))
+		}, 1},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			h := newHarness(t)
+			test.journal(t, h)
+			var logged []string
+			o := h.options()
+			o.Log = func(line string) { logged = append(logged, line) }
+			store, err := casejournal.Open(o)
+			if err != nil {
+				t.Fatalf("Open: %v", err)
+			}
+			defer store.Close()
+			// The documentation's way to tell the store's own lines from others': Verify right after Open.
+			if report := verified(t, store); int(report.Last.Seq-report.Checkpoint.Seq) != test.unsigned {
+				t.Errorf("after Open, Verify gives the last line %d and the last checkpoint %d, want %d lines between",
+					report.Last.Seq, report.Checkpoint.Seq, test.unsigned)
+			}
+			if test.unsigned == 0 {
+				if len(logged) > 0 {
+					t.Errorf("the log has %q, want nothing", logged)
+				}
+				return
+			}
+			if len(logged) != 1 || !strings.HasSuffix(logged[0], ": "+strconv.Itoa(test.unsigned)) {
+				t.Fatalf("the log has %q, want one line giving %d lines taken unsigned", logged, test.unsigned)
+			}
+			for _, leak := range []string{"R-", "staff:", "carol", "system:", "sealed:", "spam", keyA[:16]} {
+				if strings.Contains(logged[0], leak) {
+					t.Errorf("the log line %q holds %q, from the journal", logged[0], leak)
+				}
+			}
+		})
 	}
 }

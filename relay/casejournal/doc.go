@@ -69,9 +69,12 @@
 // or more after the last checkpoint, or after the journal's first line when it has none; Checkpoint makes one at once,
 // for a program that writes rarely to call on a timer, and Close makes one before it closes. A checkpoint vouches for
 // what an edit made with every hash after it made again can't: whoever rewrites lines before a checkpoint must sign
-// it again, which takes the audit key. Nor can the file alone show lines removed from its end, since no line follows
-// the last: a program that keeps the last checkpoint Verify reports, somewhere the journal's writer can't reach,
-// compares the next report with it.
+// it again, which takes the audit key. It vouches for the lines the store found in its file, too: Open takes the lines
+// after the journal's last checkpoint as they check, as a crash before a checkpoint leaves them, and logs how many it
+// took, and the next checkpoint signs them with the rest. A program that must tell its own lines from others', as in
+// a restored backup, calls Verify right after Open and compares the Report's Last with its Checkpoint. Nor can the
+// file alone show lines removed from its end, since no line follows the last: a program that keeps the last
+// checkpoint Verify reports, somewhere the journal's writer can't reach, compares the next report with it.
 //
 // # Compaction
 //
@@ -108,8 +111,8 @@
 // written before keep theirs, which name nothing once the key is gone, so every line still checks; and a compaction
 // after it leaves no reference to the material in the file.
 //
-// It logs only what it recovers from, through Options.Log: what package journal recovers from, and a checkpoint that
-// couldn't be written. It never logs a line, a case or a key.
+// It logs only what it recovers from, through Options.Log: what package journal recovers from, how many lines Open
+// took after the last checkpoint, and a checkpoint that couldn't be written. It never logs a line, a case or a key.
 //
 // Level: organism.
 package casejournal
