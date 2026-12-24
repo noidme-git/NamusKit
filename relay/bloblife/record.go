@@ -13,7 +13,9 @@ import (
 type Record struct {
 	// Blob names the blob: its hash, its type and its size.
 	Blob contract.BlobRef
-	// Owners are the keys that uploaded the blob and haven't deleted it, as 64 lowercase hex digits each, in order.
+	// Owners are the keys that uploaded the blob and haven't deleted it, as 64 lowercase hex digits each, once each,
+	// sorted ascending, as a Lifecycle returns them. A decision finds an owner in any order, so a store that rebuilds
+	// the record in another loses none, and the next change sorts them again.
 	Owners []string
 	// Stored is when the blob was first uploaded.
 	Stored time.Time
@@ -31,7 +33,8 @@ type Record struct {
 	Tries int
 	// Referenced is when a live event last named the blob; zero for never.
 	Referenced time.Time
-	// Holds are the tickets that hold the blob, by their names, in order.
+	// Holds are the tickets that hold the blob, by their names, once each, sorted ascending, as a Lifecycle returns
+	// them; as with Owners, a decision finds one in any order.
 	Holds []string
 }
 

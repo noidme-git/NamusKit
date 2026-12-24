@@ -110,3 +110,40 @@ func TestAnOwnerListsTheirBlobs(t *testing.T) {
 		})
 	}
 }
+
+// TestARecordRebuiltInAnotherOrderLosesNothing: a store may rebuild a record with its owners and holds in another
+// order than the sorted one a Lifecycle keeps, as from a journal replayed in upload order, and every decision still
+// finds each of them: a delete removes the owner, an owner's upload adds no second copy, a hold isn't taken twice, a
+// release lets the blob go, and List finds the blob for each owner. A change sorts them again.
+func TestARecordRebuiltInAnotherOrderLosesNothing(t *testing.T) {
+	life, _ := lifecycle(t, sealedOptions())
+	keys := sortedKeys(alice, bob)
+	rebuilt := heldBy(t, alice, sealed)
+	rebuilt.Owners, rebuilt.Holds = []string{keys[1], keys[0]}, []string{"T-2", "T-1"}
+
+	for _, owner := range keys {
+		left, _, err := life.Delete(rebuilt, owner)
+		if err != nil || slices.Contains(left.Owners, owner) || len(left.Owners) != 1 {
+			t.Fatalf("a delete by %s: %v, owners %v; want one owner left, without it", owner[:8], err, left.Owners)
+		}
+		if again := upload(t, life, owner, sealed, rebuilt); len(again.Owners) != 2 {
+			t.Fatalf("an upload by %s, an owner: owners %v; want the two as they were", owner[:8], again.Owners)
+		}
+		if owned := bloblife.List(slices.Values([]bloblife.Record{rebuilt}), owner); len(owned) != 1 {
+			t.Fatalf("List for %s: %d records; want the blob", owner[:8], len(owned))
+		}
+	}
+	if added := upload(t, life, carol, sealed, rebuilt); !slices.Equal(added.Owners, sortedKeys(alice, bob, carol)) {
+		t.Fatalf("an upload by a new owner: owners %v; want all three, sorted", added.Owners)
+	}
+	if held, err := life.Hold(rebuilt, "T-1"); err != nil || len(held.Holds) != 2 {
+		t.Fatalf("a hold by T-1 again: %v, holds %v; want the two as they were", err, held.Holds)
+	}
+	if held, err := life.Hold(rebuilt, "T-3"); err != nil || !slices.Equal(held.Holds, []string{"T-1", "T-2", "T-3"}) {
+		t.Fatalf("a hold by T-3: %v, holds %v; want all three, sorted", err, held.Holds)
+	}
+	released := life.Release(life.Release(rebuilt, "T-1"), "T-2")
+	if released.IsHeld() {
+		t.Fatalf("released by both its tickets: holds %v; want none", released.Holds)
+	}
+}

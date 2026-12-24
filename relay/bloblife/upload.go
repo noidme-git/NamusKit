@@ -34,15 +34,14 @@ func (l *Lifecycle) Upload(uploader string, blob contract.BlobRef, known Record)
 	if known.Blob.Hash == "" {
 		return Record{Blob: blob, Owners: []string{uploader}, Stored: now}, nil
 	}
-	at, owns := slices.BinarySearch(known.Owners, uploader)
-	if owns {
+	if slices.Contains(known.Owners, uploader) {
 		return known, nil
 	}
 	if len(known.Owners) >= l.policy.MaxOwners {
 		return Record{}, OwnersFull
 	}
 	record := known
-	record.Owners = slices.Insert(slices.Clone(known.Owners), at, uploader)
+	record.Owners = slices.Sorted(slices.Values(append(slices.Clone(known.Owners), uploader)))
 	return record, nil
 }
 

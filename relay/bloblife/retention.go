@@ -42,16 +42,16 @@ func (l *Lifecycle) Hold(record Record, ticket string) (Record, error) {
 	if !bans.IsTicket(ticket) {
 		return record, fmt.Errorf("%w: a ticket that isn't a ticket's name", ErrInput)
 	}
-	if at, holds := slices.BinarySearch(record.Holds, ticket); !holds {
-		record.Holds = slices.Insert(slices.Clone(record.Holds), at, ticket)
+	if !slices.Contains(record.Holds, ticket) {
+		record.Holds = slices.Sorted(slices.Values(append(slices.Clone(record.Holds), ticket)))
 	}
 	return record, nil
 }
 
 // Release returns record no longer held by ticket; one it doesn't hold changes nothing.
 func (l *Lifecycle) Release(record Record, ticket string) Record {
-	if at, holds := slices.BinarySearch(record.Holds, ticket); holds {
-		record.Holds = slices.Delete(slices.Clone(record.Holds), at, at+1)
+	if slices.Contains(record.Holds, ticket) {
+		record.Holds = slices.DeleteFunc(slices.Clone(record.Holds), func(held string) bool { return held == ticket })
 	}
 	return record
 }

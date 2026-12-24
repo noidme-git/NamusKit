@@ -13,11 +13,10 @@ import (
 // served to no one, until nothing holds it. Once no owner is left, its Effects purge its copies either way. A key
 // that doesn't own the blob is refused with NotOwner, and record comes back as it was.
 func (l *Lifecycle) Delete(record Record, owner string) (Record, Effects, error) {
-	at, owns := slices.BinarySearch(record.Owners, owner)
-	if !owns {
+	if !slices.Contains(record.Owners, owner) {
 		return record, Effects{}, NotOwner
 	}
-	record.Owners = slices.Delete(slices.Clone(record.Owners), at, at+1)
+	record.Owners = slices.DeleteFunc(slices.Clone(record.Owners), func(key string) bool { return key == owner })
 	effects := l.Retain(record)
 	effects.Purge = effects.Purge || len(record.Owners) == 0
 	return record, effects, nil
@@ -35,7 +34,7 @@ func (l *Lifecycle) Takedown(record Record) Effects {
 func List(records iter.Seq[Record], owner string) []Record {
 	var owned []Record
 	for record := range records {
-		if _, owns := slices.BinarySearch(record.Owners, owner); owns {
+		if slices.Contains(record.Owners, owner) {
 			owned = append(owned, record)
 		}
 	}
