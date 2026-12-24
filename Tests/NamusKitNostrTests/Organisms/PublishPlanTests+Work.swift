@@ -53,16 +53,33 @@ extension PublishPlanTests {
         #expect(result.verdict == .refused(RelayReason("pow: not enough work")))
     }
 
-    @Test func aPowAnswerFromARelayThatPublishesNoDifficultyIsFinal() async throws {
+    @Test func aPowAnswerFromARelayThatPublishesNoDifficultyIsARemakeForTheWholeBudget() async throws {
         let harness = PlanHarness([relayURL])
         let sockets = try await harness.open()
         let event = try makeEvent()
 
         let result = try await publish(
-            event, plan: Self.workUpTo16Bits, in: harness, on: sockets, answers: [ok(event, "pow: not enough work")]
+            event, plan: Self.workUpTo16Bits, in: harness, on: sockets,
+            answers: [ok(event, "pow: difficulty 0 is less than 12")]
         )
 
-        #expect(result.verdict == .refused(RelayReason("pow: not enough work")))
+        #expect(result.verdict == .remake(.moreWork(bits: 16)))
+    }
+
+    /// Once the event has all the work the plan may do, another `pow:` answer can't be made good, so it's final.
+    @Test func aPowAnswerToAnEventWithTheWholeBudgetsWorkIsFinal() async throws {
+        let harness = PlanHarness([relayURL])
+        let sockets = try await harness.open()
+        let unsigned = UnsignedEvent(author: alice.publicKey, kind: .textNote, content: "worked", createdAt: fixedNow)
+        let event = try await ProofOfWork(targetBits: 4).mine(unsigned, clock: ManualClock()).signed(with: alice)
+        #expect(ProofOfWork.credit(of: event) == 4)
+
+        let result = try await publish(
+            event, plan: PublishPlan(proofOfWork: ProofOfWork(targetBits: 4)), in: harness, on: sockets,
+            answers: [ok(event, "pow: difficulty 4 is less than 12")]
+        )
+
+        #expect(result.verdict == .refused(RelayReason("pow: difficulty 4 is less than 12")))
     }
 
     @Test func aPowAnswerToAnEventThatHasTheWorkTheRelayAsksForIsFinal() async throws {

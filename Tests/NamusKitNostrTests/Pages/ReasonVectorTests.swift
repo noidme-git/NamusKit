@@ -30,7 +30,8 @@ struct ReasonVectorTests {
     /// The held pattern of a plan whose relay holds events for review: `restricted: held …`.
     static let held = RelayReason.Pattern(code: .restricted, wordsStartingWith: "held")
 
-    /// A message for each code, in the forms NIP-01 and NIP-42 give.
+    /// A message for each code, in the forms NIP-01 and NIP-42 give, and in the words relays commonly use for a version
+    /// older than the one they keep and for an event its author deleted.
     static let prefixes = [
         Sample("prefix-duplicate", "duplicate: already have this event"),
         Sample("prefix-pow", "pow: difficulty 26 is less than 30"),
@@ -42,6 +43,8 @@ struct ReasonVectorTests {
         Sample("prefix-error", "error: the database is down"),
         Sample("prefix-auth-required", "auth-required: log in to publish"),
         Sample("prefix-unsupported", "unsupported: kind 4 isn't taken here"),
+        Sample("prefix-replaced", "replaced: have newer event"),
+        Sample("prefix-deleted", "deleted: user requested deletion"),
         Sample("no-message", ""),
         Sample("no-code", "something went wrong"),
         Sample("a-code-the-kit-doesnt-know", "busy: try again")

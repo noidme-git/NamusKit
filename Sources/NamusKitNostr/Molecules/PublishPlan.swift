@@ -42,8 +42,9 @@ public struct PublishPlan: Sendable, Equatable {
     ///
     /// A `pow:` answer from a relay that publishes the work it asks for, ``RelayLimits/minPowDifficulty``, is then
     /// ``PublishVerdict/RemakeReason/moreWork(bits:)`` at that difficulty, when it's more than the event has and no
-    /// more than ``ProofOfWork/targetBits``: mine the event to it within this value's time limits. Any other `pow:`
-    /// answer is final, so an event is never made again for work that wouldn't change the answer.
+    /// more than ``ProofOfWork/targetBits``: mine the event to it within this value's time limits. From a relay that
+    /// publishes none, it's a remake at ``ProofOfWork/targetBits`` itself, when the event has less. Any other `pow:`
+    /// answer is final: the relay asks for more than this value allows, or the event has the work already.
     public var proofOfWork: ProofOfWork?
 
     /// The answer that means a relay holds the event back, as for review, such as `restricted: held for review`; `nil`,
@@ -75,10 +76,12 @@ public struct PublishPlan: Sendable, Equatable {
 
 extension PublishPlan {
     /// The zero bits to mine an event credited with `credit` to, when a relay that publishes `asked` as the work it
-    /// asks for answers `pow:`; `nil` when the answer is final: the plan does no work, the relay publishes none, the
-    /// event has that much already, or ``proofOfWork`` doesn't reach it.
+    /// asks for answers `pow:`: `asked`, or the whole of ``proofOfWork`` when the relay publishes none. `nil` when the
+    /// answer is final: the plan does no work, the event has that much already, or ``proofOfWork`` doesn't reach it.
     func bitsToMine(asked: Int?, credit: Int) -> Int? {
-        guard let proofOfWork, let asked, asked > credit, asked <= proofOfWork.targetBits else { return nil }
-        return asked
+        guard let proofOfWork else { return nil }
+        let bits = asked ?? proofOfWork.targetBits
+        guard bits > credit, bits <= proofOfWork.targetBits else { return nil }
+        return bits
     }
 }

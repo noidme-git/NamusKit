@@ -2,8 +2,8 @@ import Foundation
 
 /// The relays a request to vanish (NIP-62) asks to forget its author.
 public enum VanishScope: Sendable, Hashable {
-    /// The relays at these URLs, each named in a `relay` tag. Send the request to them and no others, as NIP-62 asks of
-    /// a request that names its relays.
+    /// The relays at these URLs, each a `ws` or `wss` URL named in a `relay` tag. Send the request to them and no
+    /// others, as NIP-62 asks of a request that names its relays.
     case relays([URL])
 
     /// Every relay: the request's one `relay` tag says `ALL_RELAYS`. Send it to as many relays as can be reached.
@@ -29,7 +29,8 @@ extension UnsignedEvent {
     ///   - author: Whom they're to forget, who signs the request.
     ///   - reason: Why, for the relays' operators to read; empty by default.
     ///   - createdAt: When the request is made: `author`'s events dated before it go.
-    /// - Throws: ``NostrError/invalidRequestToVanish`` when `scope` names no relay.
+    /// - Throws: ``NostrError/invalidRequestToVanish`` when `scope` names no relay, or names something other than a
+    ///   relay's `ws` or `wss` URL, such as `ALL_RELAYS`, which would widen the request to every relay.
     public static func requestToVanish(
         from scope: VanishScope,
         by author: PublicKey,
@@ -39,7 +40,7 @@ extension UnsignedEvent {
         let relays: [String]
         switch scope {
         case .relays(let urls):
-            guard !urls.isEmpty else { throw .invalidRequestToVanish }
+            guard !urls.isEmpty, urls.allSatisfy(\.isRelayURL) else { throw .invalidRequestToVanish }
             relays = urls.map(\.absoluteString).uniqued()
         case .everywhere:
             relays = ["ALL_RELAYS"]
