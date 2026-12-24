@@ -128,6 +128,9 @@ const (
 type Options struct {
 	// Mode is which events the follower reads; the zero value backfills, then follows live.
 	Mode Mode
+	// Stored is the source the follower reads stored events from, in its backfill; nil means the source it follows.
+	// A source that reads only stored events, such as a ScanSource, serves here, beside a source that reads live.
+	Stored Source
 	// Resume is the journal the follower keeps its resume point in, which it alone appends to; nil means none, and
 	// each Run backfills from the filter's since. A follower that reads live only takes none.
 	Resume *journal.Journal[ResumePoint]
@@ -164,6 +167,7 @@ type Options struct {
 // Follower reads one filter's events from a source. Make one with New.
 type Follower struct {
 	source  Source
+	stored  Source // where the backfill reads
 	filter  nostr.Filter
 	mode    Mode
 	margin  time.Duration
@@ -224,7 +228,10 @@ func New(source Source, filter nostr.Filter, opts Options) (*Follower, error) {
 	if opts.Random == nil {
 		opts.Random = rand.Reader
 	}
-	f := &Follower{source: source, filter: filter, mode: opts.Mode, margin: opts.Margin, page: opts.Page,
+	if opts.Stored == nil {
+		opts.Stored = source
+	}
+	f := &Follower{source: source, stored: opts.Stored, filter: filter, mode: opts.Mode, margin: opts.Margin, page: opts.Page,
 		queue: opts.Queue, backoff: opts.Backoff, clock: opts.Clock, random: opts.Random, onState: opts.OnState,
 		log: opts.Log, seen: newWindow(opts.Window), resume: opts.Resume, name: fingerprint(filter)}
 	if f.resume != nil {
@@ -336,7 +343,7 @@ func (f *Follower) backfill(ctx context.Context, handle func(nostr.Event) error)
 		page := f.filter
 		limit := int64(f.page)
 		page.Since, page.Until, page.Limit = floor, until, &limit
-		events, err := f.source.Events(ctx, page, false)
+		events, err := f.stored.Events(ctx, page, false)
 		if err != nil {
 			return err
 		}

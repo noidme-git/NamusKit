@@ -33,7 +33,10 @@
 // Reconnecting, and Stopped while Run doesn't run.
 //
 // A SocketSource reads a relay over a WebSocket with NIP-01's REQ and CLOSE, each read a connection of its own:
-// a service beside the relay reads the relay's own port on loopback, without the gate in front of it.
+// a service beside the relay reads the relay's own port on loopback, without the gate in front of it. A ScanSource
+// runs a command that prints stored events as JSON lines, such as the relay's own scan of its database, never
+// through a shell; it reads no live event, so a follower takes it as Options.Stored, for its backfill, beside a
+// SocketSource for what arrives.
 //
 // Every bound is a count: the events a page asks for, the arriving events held while it backfills, and the IDs it
 // remembers. It logs what it does through Options.Log: its states' changes, its backfills' counts and its failures,
