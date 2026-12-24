@@ -3,7 +3,7 @@
 //
 //	{
 //	  "v": 1,
-//	  "reasons": {"ruleRefs": true, "failed": "the relay's write policy failed"},
+//	  "reasons": {"ruleRefs": true, "failed": "the relay's write policy failed", "held": "held for review"},
 //	  "sets": {"refused-words": ["…"]},
 //	  "rules": [
 //	    {"rule": "kinds", "options": {…}},
@@ -21,8 +21,9 @@
 // strict.Errors, within strict's bounds; Build's include what chain.New refuses.
 //
 // "reasons" say how the chain answers (chain.Options): "ruleRefs" gives a refusal's rule, field and retry to its
-// sender, and "failed" are the words of the error a rule's failure gives. "sets" are lists of text a rule's options
-// name by "@name"; "@" and a path beside the profile names a list file instead (config.Ref).
+// sender, "failed" are the words of the error a rule's failure gives, and "held" are the words of every hold. "sets"
+// are lists of text a rule's options name by "@name"; "@" and a path beside the profile names a list file instead
+// (config.Ref).
 //
 // It reads through the fs.FS its caller gives, and keeps no clock: a program loads a profile again when it changes,
 // as package reload does, and keeps the chain it had when a new one fails to build.
@@ -106,6 +107,7 @@ func (n *setName) UnmarshalText(text []byte) error {
 type reasons struct {
 	RuleRefs bool   `json:"ruleRefs"`
 	Failed   string `json:"failed"`
+	Held     string `json:"held"`
 }
 
 // entry is one rule of a profile: its name in the Registry, and its options.
@@ -126,6 +128,20 @@ func Load(fsys fs.FS, name string) (*Profile, error) {
 		return nil, err
 	}
 	return &Profile{fsys: fsys, name: name, file: file}, nil
+}
+
+// faultPath is where in the profile a fault chain.New found is: the entry of the rule at fault, made from the entry
+// at madeFrom[fault.Rule], or the reason words at fault.
+func faultPath(fault chain.Error, madeFrom []int) string {
+	switch {
+	case fault.Rule >= 0:
+		return "$.rules[" + strconv.Itoa(madeFrom[fault.Rule]) + "]"
+	case fault.Fault == chain.BadHeldWords:
+		return "$.reasons.held"
+	case fault.Fault == chain.BadFailedWords:
+		return "$.reasons.failed"
+	}
+	return "$.reasons"
 }
 
 // Deps are what Build makes a profile's chain with, beside the profile.
@@ -171,14 +187,11 @@ func Build(p *Profile, deps Deps) (*chain.Chain, error) {
 			madeFrom = append(madeFrom, index)
 		}
 	}
-	c, err := chain.New(made, chain.Options{RuleRefs: p.file.Reasons.RuleRefs, Failed: p.file.Reasons.Failed})
+	answers := p.file.Reasons
+	c, err := chain.New(made, chain.Options{RuleRefs: answers.RuleRefs, Failed: answers.Failed, Held: answers.Held})
 	faults, _ := errors.AsType[chain.Errors](err)
 	for _, fault := range faults {
-		at := "$.reasons.failed"
-		if fault.Rule >= 0 {
-			at = "$.rules[" + strconv.Itoa(madeFrom[fault.Rule]) + "]"
-		}
-		refusals.Refuse(at, strict.Problem(fault.Fault))
+		refusals.Refuse(faultPath(fault, madeFrom), strict.Problem(fault.Fault))
 	}
 	if err := refusals.Err(); err != nil {
 		return nil, err

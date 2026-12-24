@@ -108,6 +108,7 @@ func TestGoldenProfiles(t *testing.T) {
 		{"answers.json", "blocked: not on this relay [named]", []string{"listed", "named"}},
 		{"lists.json", "blocked: not by this relay", []string{"from-file"}},
 		{"failure.json", "error: try again later [broken]", []string{"broken"}},
+		{"holds.json", "restricted: waiting for a moderator [hold.first]", []string{"first", "second"}},
 	}
 	golden := os.DirFS("testdata/golden")
 	for _, test := range tests {
@@ -247,6 +248,12 @@ func TestProfileFaults(t *testing.T) {
 			strict.Errors{{Path: "$.rules[0]", Problem: profile.NotMade}}},
 		{"a rule whose ID isn't a rule's name", `{"v": 1, "rules": [{"rule": "capital"}]}`,
 			strict.Errors{{Path: "$.rules[0]", Problem: strict.Problem(chain.BadRuleID)}}},
+		{"held words on two lines", `{"v": 1, "reasons": {"held": "held\nfor review"}, "rules": [{"rule": "count"}]}`,
+			strict.Errors{{Path: "$.reasons.held", Problem: strict.Problem(chain.BadHeldWords)}}},
+		{"failure and held words a client can't read",
+			`{"v": 1, "reasons": {"failed": "\t", "held": "held [hold.x]"}, "rules": [{"rule": "count"}]}`,
+			strict.Errors{{Path: "$.reasons.failed", Problem: strict.Problem(chain.BadFailedWords)},
+				{Path: "$.reasons.held", Problem: strict.Problem(chain.BadHeldWords)}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
