@@ -58,9 +58,89 @@ func TestScanWarnsThenPagesThenMisses(t *testing.T) {
 	}
 	for index, step := range steps {
 		clock.Advance(step.advance)
-		if got := cases.Scan(clock.Now(), open, table); !reflect.DeepEqual(got, step.want) {
+		if got := cases.Scan(clock.Now(), open, table, nil); !reflect.DeepEqual(got, step.want) {
 			t.Errorf("step %d, at %v: Scan =\n %v\nwant %v", index, clock.Now(), got, step.want)
 		}
+	}
+}
+
+func TestScanTellsEachPointOnce(t *testing.T) {
+	table := readTable(t, sampleTable)
+	clock := testkit.NewManualClock(at(1_800_000_000))
+	open := []cases.Case{moved(t, openCase(t, "report-1", "urgent", clock.Now()), cases.Acknowledged)}
+	resolveBy := at(1_800_007_200) // two hours on: the urgent class's promise
+	alert := func(level cases.Level) []cases.Alert {
+		return []cases.Alert{{Number: cases.TicketNumberOf("report-1"), Class: "urgent", Promise: cases.Resolution,
+			Due: resolveBy, Level: level}}
+	}
+	steps := []struct {
+		advance time.Duration
+		want    []cases.Alert
+	}{
+		{time.Hour, alert(cases.Warn)}, // an hour before
+		{time.Second, nil},
+		{29*time.Minute + 59*time.Second, alert(cases.Page)}, // half an hour before
+		{29*time.Minute + 59*time.Second, nil},
+		{time.Second, alert(cases.Missed)}, // at the due time
+		{24 * time.Hour, nil},
+	}
+	var sent []cases.Alert
+	for index, step := range steps {
+		clock.Advance(step.advance)
+		got := cases.Scan(clock.Now(), open, table, sent)
+		if !reflect.DeepEqual(got, step.want) {
+			t.Errorf("step %d, at %v: Scan =\n %v\nwant %v", index, clock.Now(), got, step.want)
+		}
+		sent = append(sent, got...)
+	}
+}
+
+func TestScanLeavesOutWhatWasSent(t *testing.T) {
+	table := readTable(t, sampleTable)
+	received := openCase(t, "report-2", "complaint", at(1_800_000_000))
+	acknowledgeBy, resolveBy := at(1_800_086_400), at(1_800_604_800) // a day on, and a week
+	alert := func(promise cases.Promise, due time.Time, level cases.Level) cases.Alert {
+		return cases.Alert{Number: cases.TicketNumberOf("report-2"), Class: "complaint", Promise: promise, Due: due,
+			Level: level}
+	}
+	warnAt := at(1_800_064_800) // six hours before the acknowledgement is due
+	warning := alert(cases.Acknowledgement, acknowledgeBy, cases.Warn)
+	anotherCase := warning
+	anotherCase.Number = cases.TicketNumberOf("report-3")
+	readBack := warning
+	readBack.Due = acknowledgeBy.In(time.FixedZone("", 19800))
+	tests := []struct {
+		name string
+		now  time.Time
+		sent []cases.Alert
+		want []cases.Alert
+	}{
+		{"nothing sent", warnAt, nil, []cases.Alert{warning}},
+		{"the warning sent", warnAt, []cases.Alert{warning}, nil},
+		{"the warning sent, its due time read back in another zone", warnAt, []cases.Alert{readBack}, nil},
+		{"the warning sent for another case", warnAt, []cases.Alert{anotherCase}, []cases.Alert{warning}},
+		{"the warning sent for the other promise", warnAt,
+			[]cases.Alert{alert(cases.Resolution, acknowledgeBy, cases.Warn)}, []cases.Alert{warning}},
+		{"a warning sent for another due time", warnAt,
+			[]cases.Alert{alert(cases.Acknowledgement, acknowledgeBy.Add(-time.Hour), cases.Warn)},
+			[]cases.Alert{warning}},
+		{"a later point sent, as when a page's points have moved", warnAt,
+			[]cases.Alert{alert(cases.Acknowledgement, acknowledgeBy, cases.Page)}, nil},
+		{"an earlier point sent", acknowledgeBy, []cases.Alert{warning},
+			[]cases.Alert{alert(cases.Acknowledgement, acknowledgeBy, cases.Missed)}},
+		{"one promise's point sent, the other's told", resolveBy,
+			[]cases.Alert{alert(cases.Acknowledgement, acknowledgeBy, cases.Missed)},
+			[]cases.Alert{alert(cases.Resolution, resolveBy, cases.Missed)}},
+		{"a point no clock has sent", warnAt,
+			[]cases.Alert{alert(cases.Acknowledgement, acknowledgeBy, "due")}, []cases.Alert{warning}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got := cases.Scan(test.now, []cases.Case{received}, table, test.sent)
+			if !reflect.DeepEqual(got, test.want) {
+				t.Errorf("Scan =\n %v\nwant %v", got, test.want)
+			}
+		})
 	}
 }
 
@@ -99,7 +179,7 @@ func TestScanFollowsEachPromise(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if got := cases.Scan(test.now, []cases.Case{test.c}, table); !reflect.DeepEqual(got, test.want) {
+			if got := cases.Scan(test.now, []cases.Case{test.c}, table, nil); !reflect.DeepEqual(got, test.want) {
 				t.Errorf("Scan =\n %v\nwant %v", got, test.want)
 			}
 		})
@@ -120,7 +200,7 @@ func TestScanGivesEachCasesAlertsInTurn(t *testing.T) {
 		{Number: cases.TicketNumberOf("report-4"), Class: "urgent", Promise: cases.Resolution,
 			Due: at(1_800_007_200), Level: cases.Page},
 	}
-	if got := cases.Scan(at(1_800_005_400), open, table); !reflect.DeepEqual(got, want) {
+	if got := cases.Scan(at(1_800_005_400), open, table, nil); !reflect.DeepEqual(got, want) {
 		t.Errorf("Scan =\n %v\nwant %v", got, want)
 	}
 }
@@ -131,28 +211,28 @@ func TestScanWithNoClock(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
-	if got := cases.Scan(at(1_900_000_000), []cases.Case{noClock}, nil); got != nil {
+	if got := cases.Scan(at(1_900_000_000), []cases.Case{noClock}, nil, nil); got != nil {
 		t.Errorf("Scan of a case opened on an empty table: %v, want nothing", got)
 	}
 	// A promise made stands when the page's table no longer names its class: it's missed at its due time, with no
 	// points to warn or page before it.
 	promised := openCase(t, "report-1", "urgent", opened)
-	if got := cases.Scan(at(1_800_007_199), []cases.Case{promised}, nil); got != nil {
+	if got := cases.Scan(at(1_800_007_199), []cases.Case{promised}, nil, nil); got != nil {
 		t.Errorf("Scan before the due time, with no table: %v, want nothing", got)
 	}
 	want := []cases.Alert{{Number: cases.TicketNumberOf("report-1"), Class: "urgent", Promise: cases.Resolution,
 		Due: at(1_800_007_200), Level: cases.Missed}}
-	if got := cases.Scan(at(1_800_007_200), []cases.Case{promised}, nil); !reflect.DeepEqual(got, want) {
+	if got := cases.Scan(at(1_800_007_200), []cases.Case{promised}, nil, nil); !reflect.DeepEqual(got, want) {
 		t.Errorf("Scan at the due time, with no table: %v, want %v", got, want)
 	}
-	if got := cases.Scan(opened, nil, nil); got != nil {
+	if got := cases.Scan(opened, nil, nil, nil); got != nil {
 		t.Errorf("Scan of no cases: %v, want nothing", got)
 	}
 	// A case with no class takes no clock's points, even from a table built with an unnamed class.
 	classless := promised
 	classless.Class = ""
 	unnamed := cases.Table{"": {ResolveWithin: 2 * time.Hour, WarnBefore: time.Hour}}
-	if got := cases.Scan(at(1_800_007_199), []cases.Case{classless}, unnamed); got != nil {
+	if got := cases.Scan(at(1_800_007_199), []cases.Case{classless}, unnamed, nil); got != nil {
 		t.Errorf("Scan of a case with no class before its due time: %v, want nothing", got)
 	}
 }

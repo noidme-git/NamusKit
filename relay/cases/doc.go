@@ -13,7 +13,8 @@
 //
 // Clocks are data, never code: a Table names each class's Clock, which an operator's page sets with counsel, and the
 // table the package gives is empty, so a case runs on no clock until a page names one. Scan says which of the open
-// cases' clocks have come to their points to warn and to page, and which have been missed.
+// cases' clocks have come to their points to warn and to page, and which have been missed, leaving out the alerts
+// already sent, so each point is told once.
 //
 // It works on values only: no I/O, no logging, and no clock of its own; the time comes in as a value.
 //

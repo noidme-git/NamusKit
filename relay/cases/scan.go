@@ -45,17 +45,27 @@ const (
 	Missed Level = "missed"
 )
 
-// Scan is an alert for each promise of the open cases that isn't kept and has come to a point on its clock at now:
-// Warn from the class's WarnBefore before its due time, Page from its PageBefore, and Missed from the due time on.
-// It takes the due times a case was opened with and the points from its class's clock in table; a promise whose
-// class the table no longer names is still Missed at its due time, with no points before it. A held case's
-// resolution keeps running. The alerts come in the order of the cases, each case's acknowledgement before its
-// resolution; nil when there are none. It tells every point each time it's asked: the caller keeps which alerts it
-// has sent.
-func Scan(now time.Time, open []Case, table Table) []Alert {
+// Scan is an alert for each promise of the open cases that isn't kept, has come to a point on its clock at now, and
+// hasn't been told at that point: Warn from the class's WarnBefore before its due time, Page from its PageBefore, and
+// Missed from the due time on. It takes the due times a case was opened with and the points from its class's clock
+// in table; a promise whose class the table no longer names is still Missed at its due time, with no points before
+// it. A held case's resolution keeps running.
+//
+// sent is the alerts already sent, as the caller keeps them: at least the last one for each case's promise and
+// level, and any more change nothing. An alert is left out when one sent names the same case, promise and due time
+// at its point or a later one, so each point is told once, and none after a later one, as when a page has moved its
+// class's points. The alerts come in the order of the cases, each case's acknowledgement before its resolution; nil
+// when there are none.
+func Scan(now time.Time, open []Case, table Table, sent []Alert) []Alert {
+	told := map[promiseAt]int{}
+	for _, a := range sent {
+		at := promiseAt{a.Number, a.Promise, a.Due.Unix()}
+		told[at] = max(told[at], a.Level.rank())
+	}
 	var alerts []Alert
 	for _, c := range open {
 		clock := table.clockFor(c.Class)
+		number := TicketNumberOf(c.ID)
 		for _, promise := range []struct {
 			promise Promise
 			due     time.Time
@@ -67,13 +77,34 @@ func Scan(now time.Time, open []Case, table Table) []Alert {
 			if promise.due.IsZero() || c.hasBeen(promise.keptBy) {
 				continue
 			}
-			if level, isAt := clock.level(now, promise.due); isAt {
-				alerts = append(alerts, Alert{Number: TicketNumberOf(c.ID), Class: c.Class, Promise: promise.promise,
+			level, isAt := clock.level(now, promise.due)
+			if isAt && level.rank() > told[promiseAt{number, promise.promise, promise.due.Unix()}] {
+				alerts = append(alerts, Alert{Number: number, Class: c.Class, Promise: promise.promise,
 					Due: promise.due, Level: level})
 			}
 		}
 	}
 	return alerts
+}
+
+// promiseAt names one of a case's promises, by its ticket number, what it promises and its due time in seconds.
+type promiseAt struct {
+	number  TicketNumber
+	promise Promise
+	due     int64
+}
+
+// rank orders the levels as a promise comes to them, from 1 for Warn; 0 for a level that isn't one.
+func (l Level) rank() int {
+	switch l {
+	case Warn:
+		return 1
+	case Page:
+		return 2
+	case Missed:
+		return 3
+	}
+	return 0
 }
 
 // hasBeen reports whether the case's trail has been in state.
