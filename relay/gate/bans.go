@@ -9,9 +9,8 @@ import (
 
 // Bans is what the gate reads of a relay's ban list (package bans): a connection from a banned network is closed, and
 // a login as a banned key, or from a banned device, is refused. The list's other entries are for events and blobs,
-// which the write policy refuses and the serve filter doesn't send: a ban of an address, an event or a blob, a hold,
-// and a key's vanishing, which refuses only the events it dated before it vanished, leave connections and logins
-// alone.
+// which the write policy refuses and ServeFilter doesn't send: a ban of an address, an event or a blob, a hold, and a
+// key's vanishing, which refuses only the events it dated before it vanished, leave connections and logins alone.
 type Bans struct {
 	// List is the ban list in force; nil bans nothing.
 	List *bans.List

@@ -1,8 +1,9 @@
 // Package gate holds the rules a relay's gate applies to each connection, before what it asks reaches the relay
 // behind it: who may read which kinds of events (ReadPolicy); who may write them, and with what attestation
-// (WritePolicy and AttestPolicy); and which bans close a connection or refuse a login (Bans, over package bans). Each
-// rule is a pure function from what a connection asks and what the gate knows of it (Session) to a Refusal, or none,
-// and Words gives a refusal the code and words a relay sends it with, as package nostr's Reason writes them.
+// (WritePolicy and AttestPolicy); which bans close a connection or refuse a login (Bans, over package bans); and which
+// events the relay sends a connection are dropped on their way (ServeFilter). Each rule is a pure function from what a
+// connection asks and what the gate knows of it (Session) to a Refusal, or none, and Words gives a refusal the code
+// and words a relay sends it with, as package nostr's Reason writes them.
 //
 // An operator's profile gives the rules, the sets of keys they name (moderators, operators), the apps whose
 // attestations the relay takes, and the words; an app's values are parameters, and the package's own words are
