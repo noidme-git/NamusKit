@@ -199,3 +199,31 @@ func TestAnEventDecodesItselfStrictly(t *testing.T) {
 		t.Errorf("strict.Decode: got %+v, %v", inMessage.Event, err)
 	}
 }
+
+// IsEventID takes an event ID's form alone, as NIP-01 writes it: 64 lowercase hex digits.
+func TestIsEventID(t *testing.T) {
+	tests := []struct {
+		name string
+		text string
+		want bool
+	}{
+		{"an event's ID", sampleID, true},
+		{"the least", strings.Repeat("0", 64), true},
+		{"the greatest", strings.Repeat("f", 64), true},
+		{"in upper case", strings.ToUpper(sampleID), false},
+		{"one upper-case digit", "E" + sampleID[1:], false},
+		{"a digit short", sampleID[:63], false},
+		{"a digit over", sampleID + "0", false},
+		{"a signature's length", sampleSig, false},
+		{"a digit past f", "g" + sampleID[1:], false},
+		{"a space", " " + sampleID[1:], false},
+		{"empty", "", false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := nostr.IsEventID(test.text); got != test.want {
+				t.Errorf("IsEventID(%q) = %v, want %v", test.text, got, test.want)
+			}
+		})
+	}
+}

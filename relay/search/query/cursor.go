@@ -5,6 +5,8 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"math"
+
+	"github.com/noidme-git/NamusKit/relay/nostr"
 )
 
 // Cursor is where a page of results ended, so the next page starts just after it: the last result's value in the
@@ -42,7 +44,7 @@ func cursorEncoding() *base64.Encoding {
 // all. It refuses with ErrCursor a cursor ParseCursor wouldn't read back: an ID that isn't 64 lowercase hex digits,
 // or a NaN score.
 func (c Cursor) Encode() (string, error) {
-	if math.IsNaN(c.Score) || !isLowercaseHex(c.ID, 2*idSize) {
+	if math.IsNaN(c.Score) || !nostr.IsEventID(c.ID) {
 		return "", ErrCursor
 	}
 	data := make([]byte, 0, cursorSize)
@@ -74,17 +76,4 @@ func ParseCursor(text string) (Cursor, error) {
 		Published: int64(binary.BigEndian.Uint64(data[9:17])),
 		ID:        hex.EncodeToString(data[17:]),
 	}, nil
-}
-
-// isLowercaseHex reports whether text is exactly length lowercase hex digits.
-func isLowercaseHex(text string, length int) bool {
-	if len(text) != length {
-		return false
-	}
-	for index := range len(text) {
-		if c := text[index]; (c < '0' || c > '9') && (c < 'a' || c > 'f') {
-			return false
-		}
-	}
-	return true
 }
