@@ -24,6 +24,13 @@ var (
 	bob   = policytest.NewSender("bob")
 )
 
+// atHome is the sender whose key seed works out, on a home network that others share.
+func atHome(seed string) policytest.Sender {
+	s := policytest.NewSender(seed)
+	s.Source.Network = "network:home"
+	return s
+}
+
 // itemKind is the addressable kind of the items the tests' rules count.
 const itemKind nostr.Kind = 30402
 

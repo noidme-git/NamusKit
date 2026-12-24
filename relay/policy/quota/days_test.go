@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/config"
+	"github.com/noidme-git/NamusKit/relay/nostr"
+	"github.com/noidme-git/NamusKit/relay/policy"
 	"github.com/noidme-git/NamusKit/relay/policy/policytest"
 	"github.com/noidme-git/NamusKit/relay/policy/quota"
 )
@@ -99,12 +101,7 @@ func TestQuotaCapsNewKeysFromEachNetworkADay(t *testing.T) {
 	over := func(retry string) string {
 		return "rate-limited: too many new keys from this network today [quota.network retry=" + retry + "]"
 	}
-	home := func(seed string) policytest.Sender {
-		s := policytest.NewSender(seed)
-		s.Source.Network = "network:home"
-		return s
-	}
-	carol, dave, erin, frank := home("carol"), home("dave"), home("erin"), home("frank")
+	carol, dave, erin, frank := atHome("carol"), atHome("dave"), atHome("erin"), atHome("frank")
 	r := newRelay(t, newQuota(t, quota.QuotaConfig{Kinds: counted, NewKeysPerNetworkPerDay: atMost(2)}),
 		refuser{d: "refused"})
 	imported := frank.Input(item("one", "bikes", noon), noon)
@@ -119,6 +116,25 @@ func TestQuotaCapsNewKeysFromEachNetworkADay(t *testing.T) {
 		{"a new key from another network", policytest.NewSender("erin").Input(item("two", "bikes", noon), noon),
 			""},
 		{"an event from no client's network counts for nothing", imported, ""},
-		{"at midnight the day starts again", home("grace").Input(item("one", "bikes", day(1)), day(1)), ""},
+		{"at midnight the day starts again", atHome("grace").Input(item("one", "bikes", day(1)), day(1)), ""},
+	})
+}
+
+func TestQuotaCountsAKeyNewToItsNetworkAtItsFirstItem(t *testing.T) {
+	over := "rate-limited: too many new keys from this network today [quota.network retry=43200]"
+	r := newRelay(t, newQuota(t, quota.QuotaConfig{Kinds: counted, NewKeysPerNetworkPerDay: atMost(1)}))
+	carol, dave, erin := atHome("carol"), atHome("dave"), atHome("erin")
+	r.facts.Seen = map[string]time.Time{erin.Signer.PublicKey(): noon.Add(-30 * 24 * time.Hour)}
+	profile := func(s policytest.Sender) policy.Input {
+		return s.Input(nostr.Event{CreatedAt: noon.Unix(), Kind: 0, Content: "{}"}, noon)
+	}
+	r.play(t, []step{
+		{"carol's profile, of a kind the quota doesn't count", profile(carol), ""},
+		{"then her first item, from home", carol.Input(item("one", "bikes", noon), noon), ""},
+		{"dave's profile", profile(dave), ""},
+		{"then his first item, over home's cap", dave.Input(item("one", "bikes", noon), noon), over},
+		{"the first item of a key the relay took events by a month ago", erin.Input(item("one", "bikes", noon), noon),
+			over},
+		{"carol's next: her key isn't new to the quota any more", carol.Input(item("two", "bikes", noon), noon), ""},
 	})
 }

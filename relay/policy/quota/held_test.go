@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/policy"
-	"github.com/noidme-git/NamusKit/relay/policy/policytest"
 	"github.com/noidme-git/NamusKit/relay/policy/quota"
 )
 
@@ -45,18 +44,13 @@ func TestHeldItemsCountTowardTheDailyCaps(t *testing.T) {
 
 	t.Run("a network's new keys", func(t *testing.T) {
 		over := "rate-limited: too many new keys from this network today [quota.network retry=43200]"
-		home := func(seed string) policytest.Sender {
-			s := policytest.NewSender(seed)
-			s.Source.Network = "network:home"
-			return s
-		}
 		r := newRelay(t, newHold(t, newKeysHeld), newQuota(t, quota.QuotaConfig{Kinds: counted,
 			NewKeysPerNetworkPerDay: atMost(1)}))
 		r.play(t, []step{
-			{"a new key's first item from home, held", home("carol").Input(item("one", "bikes", noon), noon),
+			{"a new key's first item from home, held", atHome("carol").Input(item("one", "bikes", noon), noon),
 				heldNew},
 			{"a second new key's, over the network's cap: refused, not held",
-				home("dave").Input(item("one", "bikes", noon), noon), over},
+				atHome("dave").Input(item("one", "bikes", noon), noon), over},
 		})
 	})
 }

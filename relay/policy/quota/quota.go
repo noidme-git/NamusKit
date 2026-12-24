@@ -45,9 +45,11 @@ type QuotaConfig struct {
 	// RenewalsPerAddress is how many versions of one item may put its expiry later, or take it away. A version that
 	// takes no slot always passes, and counts.
 	RenewalsPerAddress *int `json:"renewalsPerAddress"`
-	// NewKeysPerNetworkPerDay is how many keys the relay never took an event by may send their first item from one
-	// network a day. A key isn't new once the relay has accepted or held any event by it, of any kind; and an event
-	// that came by no client's network, such as an import, counts for none.
+	// NewKeysPerNetworkPerDay is how many keys may start their first item from one network a day. A key is new until
+	// its first item of these kinds, whether the relay takes it or holds it for review, whatever else it sent first,
+	// such as a profile; an event that came by no client's network, such as an import, counts for none. The quota
+	// knows a key's items from when this cap is configured: a key with items from before is new once more, at its
+	// next one.
 	NewKeysPerNetworkPerDay *int `json:"newKeysPerNetworkPerDay"`
 	// PublishedAtFixed makes each version of an item say the published date its first version said, or none when
 	// that said none, so an edit can't move the item up a search that orders items by it.
@@ -124,8 +126,8 @@ const (
 //     renewals as the cap;
 //
 // and rate-limited, until the next midnight in UTC, which its retry gives:
-//   - "<id>.network": the first item of a key the relay never took an event by, from a network that has sent as many
-//     new keys' first items today as the cap;
+//   - "<id>.network": a key's first item of the quota's kinds, from a network that has sent as many keys' first
+//     items today as the cap;
 //   - "<id>.new-key" and "<id>.new": a new item, once its key has started as many today as the cap, the new key's
 //     cap while its key is new;
 //   - "<id>.edits": a newer version of an item that has had as many today as the cap.
@@ -144,9 +146,11 @@ const (
 // which version is its item's newest, its item's first published date and its renewals; or, for a deletion, the slot
 // of each item of its author's it names by address, unless that item's newest version was made after it; and,
 // through policy.FactsWriter.SetTally, what its daily caps count, in tallies named "<id>:new:<key>",
-// "<id>:edits:<address>" and "<id>:network:<network>". As its chain holds an event for review, it records only those
-// counts (policy.HoldCommitter), so the events a key sends for review count toward its caps as those the relay takes
-// do, and a key, or a network, can't send more for review a day than it could have had taken.
+// "<id>:edits:<address>" and "<id>:network:<network>", and, from a key's first item on, a tally named
+// "<id>:started:<key>" that never lapses, by which it knows the key is new no more. As its chain holds an event for
+// review, it records only those tallies (policy.HoldCommitter), so the events a key sends for review count toward its
+// caps as those the relay takes do, and a key, or a network, can't send more for review a day than it could have had
+// taken.
 type Quota struct {
 	id       string
 	kinds    []nostr.Kind
@@ -359,13 +363,16 @@ func (q *Quota) planFor(in policy.Input, f policy.Facts) plan {
 // its address, and v is what the quota's reader read of it.
 func (q *Quota) countToday(p plan, in policy.Input, f policy.Facts, edit bool, v Version) plan {
 	ev := in.Event
-	if _, seen := f.FirstSeen(ev.PubKey); !seen && q.network != nil && in.Source.Network != "" {
-		name := "network:" + in.Source.Network
-		n := q.today(f, name, in.Now)
-		if n >= *q.network {
-			return q.later(p, in.Now, q.words.Network, "network")
+	if started := q.id + ":started:" + ev.PubKey; q.network != nil && f.Tally(started).N == 0 {
+		if !edit && in.Source.Network != "" { // the key's first item, which its network brings in
+			name := "network:" + in.Source.Network
+			n := q.today(f, name, in.Now)
+			if n >= *q.network {
+				return q.later(p, in.Now, q.words.Network, "network")
+			}
+			q.add(&p, name, n, in.Now)
 		}
-		q.add(&p, name, n, in.Now)
+		p.tallies = append(p.tallies, tally{started, policy.Tally{N: 1}}) // for good: the key is new no more
 	}
 	switch {
 	case !edit && (q.daily != nil || q.fresh != nil):
