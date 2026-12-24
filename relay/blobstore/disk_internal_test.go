@@ -6,9 +6,14 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
+
+	"github.com/noidme-git/NamusKit/relay/nostr"
 )
 
 // These tests give a Disk a folder that records each step it takes and fails at a chosen one, as a full disk or a
@@ -228,4 +233,55 @@ func openDisk(t *testing.T, dir string) *Disk {
 	}
 	t.Cleanup(func() { _ = disk.Close() })
 	return disk
+}
+
+// TestAHashThatIsntOneIsRefusedBeforeAnyFileIsTouched: a name that isn't 64 lowercase hex digits, as a request that
+// tries to leave the store's folder gives, is refused with nostr.NotLowercaseHex by Open, Remove and Commit before
+// the store takes a step in its folder.
+func TestAHashThatIsntOneIsRefusedBeforeAnyFileIsTouched(t *testing.T) {
+	zeros := strings.Repeat("0", 64)
+	names := []string{
+		"",
+		"../../../../etc/passwd",
+		"../" + zeros[3:],
+		"ab/cd/" + zeros[6:],
+		"/" + zeros[1:],
+		"..",
+		".",
+		uploads,
+		strings.Repeat("A", 64),
+		zeros[1:],
+		zeros + "0",
+		zeros[1:] + "\x00",
+		zeros[2:] + "/.",
+		zeros[1:] + "g",
+	}
+	disk, faulty := openFaulty(t, t.TempDir())
+	written, err := disk.Create()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer written.Discard()
+	faulty.steps = nil
+	for _, name := range names {
+		calls := map[string]func() error{
+			"Open": func() error {
+				blob, err := disk.Open(name)
+				if blob != nil {
+					_ = blob.Close()
+				}
+				return err
+			},
+			"Remove": func() error { return disk.Remove(name) },
+			"Commit": func() error { return written.Commit(name) },
+		}
+		for _, method := range slices.Sorted(maps.Keys(calls)) {
+			if err := calls[method](); !errors.Is(err, nostr.NotLowercaseHex) {
+				t.Errorf("%s(%q): %v, want nostr.NotLowercaseHex", method, name, err)
+			}
+		}
+	}
+	if len(faulty.steps) != 0 {
+		t.Fatalf("the store took %q in its folder for names that aren't hashes, want no step", faulty.steps)
+	}
 }
