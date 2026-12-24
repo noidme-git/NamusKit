@@ -43,15 +43,15 @@ struct SamplePhoneNumberSourceTests {
     @Test("The check finds a number written in full, typed after its code, or as a link, and nothing else")
     func finds() {
         let text = """
-            Text(verbatim: "+91 98765 43210")
-            var phone = "9000000100"
-            tap("tel:+919876543210")
+            Text(verbatim: "+44 20 7946 0123")
+            var phone = "7700900123"
+            tap("tel:+442079460123")
             let digits = "0123456789"
             let code = "135791"
             let price = "+₹1,299"
             /// Shows "+44 20 7946 0000" in a comment.
             """
-        #expect(Self.phoneNumbers(in: text) == ["+91 98765 43210", "9000000100", "tel:+919876543210"])
+        #expect(Self.phoneNumbers(in: text) == ["+44 20 7946 0123", "7700900123", "tel:+442079460123"])
     }
 
     @Test("No source of the kit, the gallery or their tests writes a phone number of its own")
