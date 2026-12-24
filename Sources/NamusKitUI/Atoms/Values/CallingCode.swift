@@ -45,7 +45,7 @@ public struct CallingCode: Sendable, Hashable {
 
     /// The code as it's drawn: ``digits(in:)`` inside a left-to-right isolate (U+2066 to U+2069), so the "+" leads the
     /// digits in a right-to-left layout too, never "91+", whatever surrounds it.
-    func shown(in locale: Locale) -> String {
+    package func shown(in locale: Locale) -> String {
         "\u{2066}" + digits(in: locale) + "\u{2069}"
     }
 }

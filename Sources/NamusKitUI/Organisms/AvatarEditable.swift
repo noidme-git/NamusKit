@@ -84,7 +84,7 @@ enum AvatarEditableLook {
 
 #Preview("Avatar editable") {
     ThemesPreview {
-        Avatar("Ada Lovelace", size: .large).editable {}
-        Avatar("Grace Hopper", size: .extraLarge).editable {}
+        Avatar("Anya Lal", size: .large).editable {}
+        Avatar("Gita Hegde", size: .extraLarge).editable {}
     }
 }

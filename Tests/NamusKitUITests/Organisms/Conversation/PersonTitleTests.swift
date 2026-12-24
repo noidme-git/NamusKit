@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -67,7 +68,7 @@ struct PersonTitleTests {
         var opened = 0
         try DrawnAccessibility(PersonTitle("Asha", presence: .online) { opened += 1 }.log(log.log)).activate()
         #expect(opened == 1)
-        #expect(log.written == [LogCoverageTests.Written(.info, "tapped")])
+        #expect(log.written == [Written(.info, "tapped")])
     }
 
     @Test("A bar doesn't grow with the text: at the accessibility sizes the title stays as at the largest standard one")

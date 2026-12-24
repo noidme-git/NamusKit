@@ -336,7 +336,7 @@ struct ToastEvents {
 #Preview("Toast") {
     ThemesPreview {
         Toast(String("Added to cart"), actionTitle: String("View")) {}
-        Toast(String("Ada sent a photo"), action: {}, leading: { Avatar("Ada Lovelace", size: .small) })
+        Toast(String("Anya sent a photo"), action: {}, leading: { Avatar("Anya Lal", size: .small) })
         Toast(String("Saved"))
             .frame(width: 240)
     }

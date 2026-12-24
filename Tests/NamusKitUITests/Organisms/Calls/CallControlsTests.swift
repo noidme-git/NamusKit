@@ -1,5 +1,6 @@
 import NamusKitCore
 import NamusKitTesting
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -119,9 +120,9 @@ struct CallControlsTests {
         CallControls.toggle(.camera, to: true, events: events) { performed.append($0) }
         #expect(performed == [.end, .mute, .camera])
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "tapped control=end"),
-            LogCoverageTests.Written(.info, "toggled control=mute isOn=false"),
-            LogCoverageTests.Written(.info, "toggled control=camera isOn=true")
+            Written(.info, "tapped control=end"),
+            Written(.info, "toggled control=mute isOn=false"),
+            Written(.info, "toggled control=camera isOn=true")
         ])
         #expect(log.sink.entries.allSatisfy { $0.category == "ui.call-controls" })
     }
@@ -133,14 +134,14 @@ struct CallControlsTests {
         let events = CallControlsEvents(log: log.log)
         CallControls.choose("speaker", in: Self.outputs, events: events) { chosen.append($0) }
         #expect(chosen == ["speaker"])
-        #expect(log.written == [LogCoverageTests.Written(.info, "audioOutputChosen index=1")])
+        #expect(log.written == [Written(.info, "audioOutputChosen index=1")])
         let tileLog = ComponentLog()
         let selection = HeldValue("headphones")
         let choices = Self.outputs.map { ActionTile.Choice(id: $0.id, title: $0.title, systemImage: $0.systemImage) }
         let tileEvents = ActionTileEvents(log: tileLog.log)
         ActionTile.choose("receiver", in: choices, selection: selection.binding, events: tileEvents)
         #expect(selection.value == "receiver")
-        #expect(tileLog.written == [LogCoverageTests.Written(.info, "chosen index=0")])
+        #expect(tileLog.written == [Written(.info, "chosen index=0")])
     }
 
     @Test("Hiding and showing again are written at debug; hidden, they leave nothing for VoiceOver to read")
@@ -154,7 +155,7 @@ struct CallControlsTests {
         let stage = Stage(controls(isShown: true))
         stage.show(controls(isShown: false))
         stage.show(controls(isShown: true))
-        #expect(log.written == [LogCoverageTests.Written(.debug, "hidden"), LogCoverageTests.Written(.debug, "shown")])
+        #expect(log.written == [Written(.debug, "hidden"), Written(.debug, "shown")])
         #expect(AppliedAccessibilityReading.values(in: controls(isShown: false)).isEmpty)
     }
 

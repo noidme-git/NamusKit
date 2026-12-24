@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -62,7 +63,7 @@ struct LinkCardTests {
             drawn.redraw()
         }
         #expect(loader.pixelSizes.count == asked + 1, "Try Again loads the picture again")
-        #expect(log.written.filter { $0.level == .info } == [LogCoverageTests.Written(.info, "retryTapped")])
+        #expect(log.written.filter { $0.level == .info } == [Written(.info, "retryTapped")])
     }
 
     @Test("Opening writes the tap and goes through the openURL action around it, never naming the address")
@@ -76,7 +77,7 @@ struct LinkCardTests {
         }
         LinkCardLook.open(link, with: recording, events: LinkCardEvents(log: log.log))
         #expect(opened == [link.destination.url])
-        #expect(log.written == [LogCoverageTests.Written(.info, "tapped")])
+        #expect(log.written == [Written(.info, "tapped")])
     }
 
     @Test("A tap on the card asks before the link opens: the app's openURL isn't reached until the person chooses")
@@ -90,10 +91,10 @@ struct LinkCardTests {
         #expect(opened.isEmpty)
         // The card's picture writes its own loads, under its own category.
         let categories = [LinkCardEvents.category, LinkConfirmationEvents.category]
-        let written = log.sink.entries.filter { categories.contains($0.category) }.map(LogCoverageTests.Written.init)
+        let written = log.sink.entries.filter { categories.contains($0.category) }.map(Written.init)
         #expect(written == [
-            LogCoverageTests.Written(.info, "tapped"),
-            LogCoverageTests.Written(.notice, "asked punycode=false userInfo=false")
+            Written(.info, "tapped"),
+            Written(.notice, "asked punycode=false userInfo=false")
         ])
     }
 
@@ -138,7 +139,7 @@ struct LinkCardTests {
         var removed = 0
         LinkCardLook.remove(events: LinkCardEvents(log: log.log)) { removed += 1 }
         #expect(removed == 1)
-        #expect(log.written == [LogCoverageTests.Written(.info, "removed")])
+        #expect(log.written == [Written(.info, "removed")])
     }
 
     @Test(

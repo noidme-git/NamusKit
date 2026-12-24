@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -52,7 +53,7 @@ struct CodeFieldTests {
         code.value = ""
         stage.show(field())
         #expect(code.value.isEmpty, "the field never writes back a code the app cleared")
-        #expect(log.written == [LogCoverageTests.Written(.debug, "filled count=0 length=6")])
+        #expect(log.written == [Written(.debug, "filled count=0 length=6")])
     }
 
     @Test("The next box is where the next character goes, and the last once the code is full")
@@ -119,7 +120,7 @@ struct CodeFieldTests {
         let stage = Stage(field(isInvalid: false))
         stage.show(field(isInvalid: true))
         #expect(heard.words == ["Code not accepted"])
-        #expect(log.written == [LogCoverageTests.Written(.warning, "invalid")])
+        #expect(log.written == [Written(.warning, "invalid")])
     }
 
     @Test(

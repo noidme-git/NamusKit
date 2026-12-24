@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -8,8 +9,6 @@ import Testing
 /// them, the device's settings it reads, and the view that keeps it.
 @MainActor
 struct AutoplayTests {
-    typealias Written = LogCoverageTests.Written
-
     /// A video that may play by itself: shown, at least half in view, on a device whose settings let it.
     static var open: AutoplayState {
         var state = AutoplayState()

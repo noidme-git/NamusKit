@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -34,9 +35,9 @@ struct OnboardingTemplateTests {
         events.skipped(atPage: 1)
         events.completed()
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "page index=2"),
-            LogCoverageTests.Written(.info, "skipped atPage=1"),
-            LogCoverageTests.Written(.info, "completed")
+            Written(.debug, "page index=2"),
+            Written(.info, "skipped atPage=1"),
+            Written(.info, "completed")
         ])
         #expect(log.sink.entries.map(\.category) == Array(repeating: OnboardingTemplateEvents.category, count: 3))
     }
@@ -46,8 +47,8 @@ struct OnboardingTemplateTests {
         let log = ComponentLog()
         func onboarding(page: Int) -> some View {
             OnboardingTemplate(page: .constant(page)) {
-                Text(verbatim: LogCoverageTests.appText)
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
+                Text(verbatim: Written.appText)
             } complete: {}
             .frame(width: 390, height: 640)
             .log(log.log)
@@ -55,12 +56,12 @@ struct OnboardingTemplateTests {
         let stage = Stage(onboarding(page: 0))
         stage.show(onboarding(page: 1))
         let written = log.sink.entries.filter { $0.category == OnboardingTemplateEvents.category }
-        #expect(written.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "appeared phase=loaded"),
-            LogCoverageTests.Written(.debug, "page index=0"),
-            LogCoverageTests.Written(.debug, "page index=1")
+        #expect(written.map(Written.init) == [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.debug, "page index=0"),
+            Written(.debug, "page index=1")
         ])
-        #expect(!log.sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!log.sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("Through its proxy, Continue moves the page on, Skip goes to the last page, and Continue there completes")
@@ -86,13 +87,13 @@ struct OnboardingTemplateTests {
         #expect(host.completions == 1)
         #expect(host.page.value == 2)
         let written = log.sink.entries.filter { $0.category == OnboardingTemplateEvents.category }
-        #expect(written.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "appeared phase=loaded"),
-            LogCoverageTests.Written(.debug, "page index=0"),
-            LogCoverageTests.Written(.debug, "page index=1"),
-            LogCoverageTests.Written(.info, "skipped atPage=1"),
-            LogCoverageTests.Written(.debug, "page index=2"),
-            LogCoverageTests.Written(.info, "completed")
+        #expect(written.map(Written.init) == [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.debug, "page index=0"),
+            Written(.debug, "page index=1"),
+            Written(.info, "skipped atPage=1"),
+            Written(.debug, "page index=2"),
+            Written(.info, "completed")
         ])
     }
 
@@ -274,10 +275,10 @@ struct OnboardingHost: View {
 
     var body: some View {
         OnboardingTemplate(page: state.page.binding) {
-            Text(verbatim: LogCoverageTests.appText)
-            Text(verbatim: LogCoverageTests.appText)
+            Text(verbatim: Written.appText)
+            Text(verbatim: Written.appText)
         } finalPage: { _ in
-            Text(verbatim: LogCoverageTests.appText)
+            Text(verbatim: Written.appText)
         } bar: { onboarding in
             state.keep(onboarding)
         } complete: {

@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -6,7 +7,6 @@ import Testing
 /// each only as the app gives it, in the phase the moment puts it in.
 @MainActor
 struct DealCardTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = DealCardLook
 
     static let now = Date(timeIntervalSinceReferenceDate: 820_000_000)

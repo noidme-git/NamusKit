@@ -4,15 +4,15 @@ import Testing
 
 struct AvatarTests {
     @Test("Initials are the first letters of the first two words, in upper case", arguments: [
-        ("Ada Lovelace", "AL"),
-        ("ada lovelace", "AL"),
+        ("Anya Lal", "AL"),
+        ("anya lal", "AL"),
         ("Ada", "A"),
-        ("Ada Augusta King Lovelace", "AA"),
-        ("  Ada   Lovelace  ", "AL"),
+        ("Anya Amara Kaur Lal", "AA"),
+        ("  Anya   Lal  ", "AL"),
         ("jean-luc picard", "JL"),
         ("john.doe", "JD"),
         ("user_42", "U4"),
-        ("(Ada) Lovelace", "AL"),
+        ("(Anya) Lal", "AL"),
         ("123 Main Street", "1M"),
         ("Émile Zola", "ÉZ"),
         ("山田太郎", "山"),
@@ -32,8 +32,8 @@ struct AvatarTests {
     @Test("VoiceOver reads an avatar as one element, its name, as an image, never its initials")
     @MainActor
     func accessibility() {
-        let named = AvatarLook.accessibility(name: "Ada Lovelace")
-        #expect(named.label == .words(.given(Text(verbatim: "Ada Lovelace"))))
+        let named = AvatarLook.accessibility(name: "Anya Lal")
+        #expect(named.label == .words(.given(Text(verbatim: "Anya Lal"))))
         #expect(named.element == .ignoringParts)
         #expect(named.traits == .isImage)
         #expect(!named.isHidden)
@@ -82,7 +82,7 @@ struct AvatarTests {
 
     @Test("An avatar's circle is the person's surface, and its initials the person's colour on it")
     func personColorsAgree() {
-        let hue = PersonColor.hue(for: "Ada Lovelace")
+        let hue = PersonColor.hue(for: "Anya Lal")
         for family in Theme.Family.allCases {
             let theme = family.theme
             for appearance in Appearance.allCases {

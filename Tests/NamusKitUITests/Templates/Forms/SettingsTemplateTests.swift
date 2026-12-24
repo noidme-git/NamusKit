@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -19,8 +20,8 @@ struct SettingsTemplateTests {
             action: { opened = true }
         )
         #expect(opened)
-        #expect(sink.entries.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.info, "rowTapped section=1 index=2")
+        #expect(sink.entries.map(Written.init) == [
+            Written(.info, "rowTapped section=1 index=2")
         ])
         #expect(sink.entries.map(\.category) == [SettingsTemplateEvents.category])
         // Settings write no section coming into view.
@@ -34,11 +35,11 @@ struct SettingsTemplateTests {
         func settings() -> some View {
             SettingsTemplate {
                 Section {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 }
                 Section {
-                    Text(verbatim: LogCoverageTests.appText)
-                    Button {} label: { Text(verbatim: LogCoverageTests.appText) }
+                    Text(verbatim: Written.appText)
+                    Button {} label: { Text(verbatim: Written.appText) }
                 }
             }
             .frame(width: 390, height: 640)
@@ -53,7 +54,7 @@ struct SettingsTemplateTests {
         tapped()
         let written = sink.entries.filter { $0.category == SettingsTemplateEvents.category && $0.level == .info }
         #expect(written.map(\.message) == ["rowTapped section=1 index=1"])
-        #expect(!sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!sink.entries.contains { $0.message.contains(Written.appText) })
         // The button's row is drawn as the row; the rows of words aren't buttons.
         let applied = AppliedAccessibilityReading.values(in: settings())
         #expect(applied.filter { $0 == ButtonChromeLook.labelAccessibility }.count == 1)
@@ -66,8 +67,8 @@ struct SettingsTemplateTests {
         func settings() -> some View {
             SettingsTemplate {
                 Section {
-                    PlaceRow(LogCoverageTests.appText, index: 0) {}
-                    Button {} label: { Text(verbatim: LogCoverageTests.appText) }
+                    PlaceRow(Written.appText, index: 0) {}
+                    Button {} label: { Text(verbatim: Written.appText) }
                 }
             }
             .frame(width: 390, height: 640)
@@ -94,27 +95,27 @@ struct SettingsTemplateTests {
             SettingsTemplate(searchText: .constant(query)) {
                 Section {
                     ForEach(0..<rows, id: \.self) { row in
-                        Text(verbatim: "\(LogCoverageTests.appText) \(row)")
+                        Text(verbatim: "\(Written.appText) \(row)")
                     }
                 } header: {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 }
             } header: {
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             }
             .frame(width: 390, height: 640)
             .log(log)
         }
         let stage = Stage(settings(query: "", rows: 5))
-        stage.show(settings(query: LogCoverageTests.appText, rows: 2))
+        stage.show(settings(query: Written.appText, rows: 2))
         // More typed, the same rows: nothing new to write.
-        stage.show(settings(query: "\(LogCoverageTests.appText) more", rows: 2))
-        stage.show(settings(query: LogCoverageTests.appText, rows: 3))
+        stage.show(settings(query: "\(Written.appText) more", rows: 2))
+        stage.show(settings(query: Written.appText, rows: 3))
         // The search cleared: every row is back, and no search is written.
         stage.show(settings(query: "", rows: 5))
         let searches = sink.entries.filter { $0.category == SettingsTemplateEvents.category && $0.level == .debug }
         #expect(searches.map(\.message) == ["searched resultCount=2", "searched resultCount=3"])
-        #expect(!sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("Drawn, a search that finds nothing writes no phase: the app's settings are still loaded; the app's own do")
@@ -125,22 +126,22 @@ struct SettingsTemplateTests {
             SettingsTemplate(searchText: .constant(query), phase: phase) {
                 Section {
                     ForEach(0..<rows, id: \.self) { row in
-                        Text(verbatim: "\(LogCoverageTests.appText) \(row)")
+                        Text(verbatim: "\(Written.appText) \(row)")
                     }
                 }
             }
             .frame(width: 390, height: 640)
             .log(log)
         }
-        let stage = Stage(settings(query: LogCoverageTests.appText, rows: 0))
+        let stage = Stage(settings(query: Written.appText, rows: 0))
         stage.show(settings(query: "", rows: 2))
-        stage.show(settings(query: LogCoverageTests.appText, rows: 0))
-        stage.show(settings(query: LogCoverageTests.appText, rows: 0, phase: .failed))
+        stage.show(settings(query: Written.appText, rows: 0))
+        stage.show(settings(query: Written.appText, rows: 0, phase: .failed))
         let written = sink.entries.filter { $0.category == SettingsTemplateEvents.category }
-        #expect(written.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "appeared phase=loaded"),
-            LogCoverageTests.Written(.notice, "phaseChanged phase=failed"),
-            LogCoverageTests.Written(.warning, "failedShown")
+        #expect(written.map(Written.init) == [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.notice, "phaseChanged phase=failed"),
+            Written(.warning, "failedShown")
         ])
     }
 

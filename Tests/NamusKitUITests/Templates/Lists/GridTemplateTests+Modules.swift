@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -122,11 +123,11 @@ extension GridTemplateTests {
         let sink = InMemoryLogSink()
         func grid(_ phase: ContentPhase) -> some View {
             GridTemplate(phase: phase) {
-                ForEach(0..<4, id: \.self) { card in Text(verbatim: "\(LogCoverageTests.appText) \(card)") }
+                ForEach(0..<4, id: \.self) { card in Text(verbatim: "\(Written.appText) \(card)") }
             } modules: {
                 ForEach(0..<3, id: \.self) { module in
                     // Two modules fill the screen, so the third is out of view.
-                    Text(verbatim: "\(LogCoverageTests.appText) \(module)")
+                    Text(verbatim: "\(Written.appText) \(module)")
                         .frame(height: 400)
                 }
             }

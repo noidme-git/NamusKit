@@ -1,5 +1,6 @@
 import NamusKitCore
 import NamusKitTesting
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -22,7 +23,7 @@ struct DiscoveryTemplateTests {
     func entries() {
         let log = ComponentLog()
         DiscoveryTemplateEvents(log: log.log).stackEmptied()
-        #expect(log.written == [LogCoverageTests.Written(.notice, "stackEmptied")])
+        #expect(log.written == [Written(.notice, "stackEmptied")])
         #expect(log.sink.entries.map(\.category) == [DiscoveryTemplateEvents.category])
     }
 
@@ -31,9 +32,9 @@ struct DiscoveryTemplateTests {
         let log = ComponentLog()
         func discovery(_ phase: ContentPhase) -> some View {
             DiscoveryTemplate(phase: phase) {
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             } empty: {
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             }
             .frame(width: 390, height: 844)
             .log(log.log)
@@ -44,7 +45,7 @@ struct DiscoveryTemplateTests {
         stage.show(discovery(.empty))
         let messages = log.sink.entries.filter { $0.category == DiscoveryTemplateEvents.category }.map(\.message)
         #expect(messages.filter { $0 == "stackEmptied" }.count == 1, "\(messages)")
-        #expect(!log.sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!log.sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("With nothing left, the app's empty content takes the stack's place")

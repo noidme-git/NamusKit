@@ -12,14 +12,19 @@ extension EnvironmentValues {
 ///
 /// Internal: the kit's pages draw their cards in a ``TabbedTemplate``'s panes with it, so a store's items take the
 /// columns a grid of products takes; the one rule for the columns is ``GridTemplateLook/columns(_:)``.
-struct TemplateGrid<Content: View>: View {
+package struct TemplateGrid<Content: View>: View {
     /// The cards, in order.
     @ViewBuilder let content: Content
+
+    /// The grid of `content`'s cards.
+    package init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
 
     @Environment(\.paneArrangement) private var arrangement
     @Environment(\.resolvedTheme) private var theme
 
-    var body: some View {
+    package var body: some View {
         LazyVGrid(
             columns: TemplateGridLook.columns(arrangement),
             alignment: .leading,

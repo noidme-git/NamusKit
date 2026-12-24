@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -76,8 +77,8 @@ struct QuoteBarTests {
         let drawn = DrawnAccessibility(QuoteBar(Self.text, kind: .edit) { closed += 1 }.log(log.log))
         try drawn.activate(named: "Cancel Editing")
         #expect(closed == 1)
-        let bar = log.sink.entries.filter { $0.category == QuoteBarEvents.category }.map(LogCoverageTests.Written.init)
-        #expect(bar == [LogCoverageTests.Written(.info, "closed kind=edit")])
+        let bar = log.sink.entries.filter { $0.category == QuoteBarEvents.category }.map(Written.init)
+        #expect(bar == [Written(.info, "closed kind=edit")])
         #expect(!log.sink.entries.contains { $0.message.contains("Asha") || $0.message.contains("See you") })
     }
 
@@ -112,7 +113,7 @@ struct QuoteBarTests {
         }
         #expect(loader.pixelSizes.count == asked + 1, "Try Again loads the thumbnail again")
         let retries = log.sink.entries.filter { $0.category == LoadedImageEvents.category && $0.level == .info }
-        #expect(retries.map { LogCoverageTests.Written($0) } == [LogCoverageTests.Written(.info, "retryTapped")])
+        #expect(retries.map { Written($0) } == [Written(.info, "retryTapped")])
     }
 
     @Test(

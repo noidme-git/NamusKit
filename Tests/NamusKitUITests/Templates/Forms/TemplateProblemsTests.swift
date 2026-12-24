@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -10,8 +11,8 @@ struct TemplateProblemsTests {
     static func problem(_ field: FormHostField, _ reason: ValidationMessage.Reason) -> FormProblem<FormHostField> {
         FormProblem(
             field,
-            name: Text(verbatim: LogCoverageTests.appText),
-            ValidationMessage(LogCoverageTests.appText, reason: reason)
+            name: Text(verbatim: Written.appText),
+            ValidationMessage(Written.appText, reason: reason)
         )
     }
 

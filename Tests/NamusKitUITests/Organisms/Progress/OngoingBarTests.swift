@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -34,8 +35,8 @@ struct OngoingBarTests {
     }
 
     /// The entries the bar wrote, leaving out its parts'.
-    private static func barEntries(_ log: ComponentLog) -> [LogCoverageTests.Written] {
-        log.sink.entries.filter { $0.category == OngoingBarEvents.category }.map(LogCoverageTests.Written.init)
+    private static func barEntries(_ log: ComponentLog) -> [Written] {
+        log.sink.entries.filter { $0.category == OngoingBarEvents.category }.map(Written.init)
     }
 
     @Test("Activating the drawn bar returns to what runs, and its stop button stops it, each written without words")
@@ -51,8 +52,8 @@ struct OngoingBarTests {
         #expect(returned == 1)
         #expect(ended == 1)
         #expect(Self.barEntries(log).filter { $0.level == .info } == [
-            LogCoverageTests.Written(.info, "returnTapped"),
-            LogCoverageTests.Written(.info, "stopTapped")
+            Written(.info, "returnTapped"),
+            Written(.info, "stopTapped")
         ])
     }
 
@@ -75,10 +76,10 @@ struct OngoingBarTests {
         stage.show(bar(since: nil, isShown: true))
         stage.show(bar(since: nil, isShown: false))
         #expect(log.written == [
-            LogCoverageTests.Written(.notice, "appeared time=running stop=false"),
-            LogCoverageTests.Written(.notice, "changed time=paused stop=false"),
-            LogCoverageTests.Written(.notice, "changed time=none stop=false"),
-            LogCoverageTests.Written(.notice, "disappeared")
+            Written(.notice, "appeared time=running stop=false"),
+            Written(.notice, "changed time=paused stop=false"),
+            Written(.notice, "changed time=none stop=false"),
+            Written(.notice, "disappeared")
         ])
     }
 

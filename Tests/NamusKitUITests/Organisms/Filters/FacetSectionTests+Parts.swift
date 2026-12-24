@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -104,6 +105,6 @@ extension FacetSectionTests {
         #expect(Self.sectionEntries(log).isEmpty, "a step refused at the lower bound moves nothing")
         try drawn.adjust(.increment)
         #expect(selection.value.choice(for: Self.price) == .range(100...5_000))
-        #expect(Self.sectionEntries(log) == [LogCoverageTests.Written(.debug, "changed facet=<redacted>")])
+        #expect(Self.sectionEntries(log) == [Written(.debug, "changed facet=<redacted>")])
     }
 }

@@ -1,11 +1,11 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct FileCardTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = FileCardLook
 
     /// The file's name: what the log never holds.

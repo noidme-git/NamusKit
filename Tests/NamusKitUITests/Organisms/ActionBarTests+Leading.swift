@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -7,8 +8,6 @@ import Testing
 /// where the row has room, read first, and one menu of them where it hasn't.
 @MainActor
 struct ActionBarLeadingTests {
-    typealias Written = LogCoverageTests.Written
-
     static func store(_ perform: @escaping () -> Void = {}) -> BarAction {
         BarAction(String("Store"), systemImage: "storefront", action: perform)
     }
@@ -195,10 +194,5 @@ struct ActionBarLeadingTests {
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { summary in
             ActionBar(leading: [Self.store(), Self.chat()], primary: BarAction(String(sample.label)) {}) { summary }
         }
-    }
-
-    @Test("The gallery shows a bar with a shop's Store and Chat before its buttons")
-    func sample() {
-        #expect(DisplaySample.allCases.contains(.actionBarLeading))
     }
 }

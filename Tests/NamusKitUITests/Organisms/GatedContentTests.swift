@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -53,7 +54,7 @@ struct GatedContentTests {
         var tapped = 0
         GatedContentLook.tap({ tapped += 1 }, reason: .plan, events: GatedContentEvents(log: log.log))
         #expect(tapped == 1)
-        #expect(log.written == [LogCoverageTests.Written(.info, "actionTapped reason=plan")])
+        #expect(log.written == [Written(.info, "actionTapped reason=plan")])
     }
 
     @Test("It's written at notice as it shows, as its state changes and as it goes, with its state and reason")
@@ -72,11 +73,11 @@ struct GatedContentTests {
         stage.show(gated(.unlocked, isShown: false))
         let own = log.sink.entries
             .filter { $0.category == GatedContentEvents.category }
-            .map(LogCoverageTests.Written.init)
+            .map(Written.init)
         #expect(own == [
-            LogCoverageTests.Written(.notice, "appeared state=locked reason=request"),
-            LogCoverageTests.Written(.notice, "changed state=unlocked reason=request"),
-            LogCoverageTests.Written(.notice, "disappeared")
+            Written(.notice, "appeared state=locked reason=request"),
+            Written(.notice, "changed state=unlocked reason=request"),
+            Written(.notice, "disappeared")
         ])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("Photos") && !$0.message.contains("Hidden") })
     }
@@ -93,7 +94,7 @@ struct GatedContentTests {
             message: message,
             actionTitle: Text(verbatim: "Send Request"),
             action: {},
-            content: { Text(verbatim: "+91 98765 43210") }
+            content: { Text(verbatim: SamplePhoneNumber.full) }
         )
         let applied = AppliedAccessibilityReading.values(in: gated.frame(width: 340))
         let hidesContent = ConcealedLook.contentAccessibility(isConcealed: true)
@@ -116,7 +117,7 @@ struct GatedContentTests {
                     state: state,
                     reason: .acceptance,
                     message: ComponentDirection.probe(ComponentDirection.red),
-                    content: { Text(verbatim: "+91 98765 43210") }
+                    content: { Text(verbatim: SamplePhoneNumber.full) }
                 )
                 .frame(width: 300),
                 in: .solid,

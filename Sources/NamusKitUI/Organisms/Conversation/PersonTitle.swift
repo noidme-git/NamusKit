@@ -296,10 +296,10 @@ struct PersonTitleEvents {
 #Preview("Person title") {
     ThemesPreview {
         VStack(alignment: .leading) {
-            PersonTitle("Ada Lovelace", presence: .online, accessibilityHint: Text(verbatim: "Shows contact info")) {}
-            PersonTitle("Ada Lovelace", presence: .composing(.audio)) {}
-            PersonTitle("Grace Hopper", presence: .lastSeen(.now.addingTimeInterval(-3_600)))
-            PersonTitle("Design team", subtitle: Text(verbatim: "Ada, Grace, Alan"))
+            PersonTitle("Anya Lal", presence: .online, accessibilityHint: Text(verbatim: "Shows contact info")) {}
+            PersonTitle("Anya Lal", presence: .composing(.audio)) {}
+            PersonTitle("Gita Hegde", presence: .lastSeen(.now.addingTimeInterval(-3_600)))
+            PersonTitle("Design team", subtitle: Text(verbatim: "Anya, Gita, Arun"))
         }
     }
 }

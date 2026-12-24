@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -44,9 +45,9 @@ struct SuggestionChipsTests {
         stage.show(chips(3))
         #expect(chosen == [2])
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "chosen index=2"),
-            LogCoverageTests.Written(.debug, "shown count=2"),
-            LogCoverageTests.Written(.debug, "shown count=3")
+            Written(.info, "chosen index=2"),
+            Written(.debug, "shown count=2"),
+            Written(.debug, "shown count=3")
         ])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("available") })
     }
@@ -63,8 +64,8 @@ struct SuggestionChipsTests {
         stage.show(chips(next))
         stage.show(chips(next))
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "shown count=3"),
-            LogCoverageTests.Written(.debug, "shown count=3")
+            Written(.debug, "shown count=3"),
+            Written(.debug, "shown count=3")
         ])
     }
 

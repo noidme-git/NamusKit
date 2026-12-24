@@ -1,12 +1,11 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct DeliveryCheckTests {
-    typealias Written = LogCoverageTests.Written
-
     /// A postal code the tests check, which no entry may hold.
     static let code = "560001"
     /// Tomorrow to the day after, from a fixed moment.

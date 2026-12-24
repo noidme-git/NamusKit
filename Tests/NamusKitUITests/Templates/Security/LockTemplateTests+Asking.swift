@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -94,7 +95,7 @@ extension LockTemplateTests {
             LockTemplate { lock in
                 kept.keep(lock)
             } biometrics: {
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             } unlock: { _ in false }
             .frame(width: 390, height: 640)
             .environment(\.scenePhase, .active)

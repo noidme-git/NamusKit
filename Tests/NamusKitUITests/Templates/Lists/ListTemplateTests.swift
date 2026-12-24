@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -23,18 +24,18 @@ struct ListTemplateTests {
                 ForEach(days, id: \.self) { day in
                     Section {
                         ForEach(0..<day, id: \.self) { row in
-                            Text(verbatim: "\(LogCoverageTests.appText) \(row)")
+                            Text(verbatim: "\(Written.appText) \(row)")
                         }
                     } header: {
-                        Text(verbatim: LogCoverageTests.appText)
+                        Text(verbatim: Written.appText)
                     }
                 }
             } pinnedRows: {
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             } header: {
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             } summary: {
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             }
             .frame(width: 390, height: 640)
             .log(log)
@@ -45,7 +46,7 @@ struct ListTemplateTests {
             .filter { $0.category == ListTemplateEvents.category && $0.level == .debug }
             .map(\.message)
         #expect(counts == ["rowCount count=5", "rowCount count=9"])
-        #expect(!sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("A list writes nothing about its rows while it loads, is empty or failed")
@@ -99,7 +100,7 @@ struct ListTemplateTests {
         let refresh: @MainActor () async -> Void = { refreshes.count += 1 }
         _ = Stage(
             ListTemplate(refresh: refresh) {
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             } filters: {
                 RefreshReader(kept: kept)
             }
@@ -112,7 +113,7 @@ struct ListTemplateTests {
         await pull()
         #expect(refreshes.count == 1)
         let written = sink.entries.filter { $0.category == ListTemplateEvents.category }
-        #expect(written.map(LogCoverageTests.Written.init).last == LogCoverageTests.Written(.info, "refreshPulled"))
+        #expect(written.map(Written.init).last == Written(.info, "refreshPulled"))
     }
 
     #if os(macOS)

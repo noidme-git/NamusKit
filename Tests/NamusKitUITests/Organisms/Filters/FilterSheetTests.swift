@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -9,8 +10,6 @@ struct FilterSheetTests {
     static let rating = FilterFacet(id: "rating", title: Text(verbatim: "Rating"), kind: .minimumRating())
     static let facets = [verified, rating]
     private typealias Look = FilterSheetLook
-    private typealias Written = LogCoverageTests.Written
-
     static func chosen() -> FilterSelection {
         var selection = FilterSelection()
         selection.set(.toggledOn, for: verified)

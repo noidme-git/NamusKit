@@ -1,5 +1,6 @@
 import NamusKitCore
 import NamusKitTesting
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -32,8 +33,8 @@ struct AvatarPhotoTests {
         #expect(loaded?.id == "person-42-photo")
         #expect(loader.pixelSizes == [CGSize(width: 80, height: 80)])
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "loading ref=<redacted>"),
-            LogCoverageTests.Written(.debug, "loaded ms=80")
+            Written(.debug, "loading ref=<redacted>"),
+            Written(.debug, "loaded ms=80")
         ])
         #expect(log.sink.entries.allSatisfy { $0.category == LoadedImageEvents.category })
         #expect(!log.written.contains { $0.message.contains(Self.photo.id) })
@@ -41,13 +42,13 @@ struct AvatarPhotoTests {
 
     /// What a load that ends in each outcome writes after its start: a failure's summary at warning; nothing for a
     /// load the view cancelled.
-    nonisolated static let outcomes: [(FakeImageLoader.Outcome, [LogCoverageTests.Written])] = [
-        (.failure, [LogCoverageTests.Written(.warning, "loadFailed error=FakeLoadFailure.offline")]),
+    nonisolated static let outcomes: [(FakeImageLoader.Outcome, [Written])] = [
+        (.failure, [Written(.warning, "loadFailed error=FakeLoadFailure.offline")]),
         (.cancelled, [])
     ]
 
     @Test("The initials stay where the photo fails, written at warning, or its load is cancelled", arguments: outcomes)
-    func keepsInitials(outcome: FakeImageLoader.Outcome, outcomeWritten: [LogCoverageTests.Written]) async {
+    func keepsInitials(outcome: FakeImageLoader.Outcome, outcomeWritten: [Written]) async {
         let log = ComponentLog()
         let loaded = await AvatarPhotoLook.load(
             Self.photo,
@@ -57,7 +58,7 @@ struct AvatarPhotoTests {
             events: LoadedImageEvents(log: log.log)
         )
         #expect(loaded == nil)
-        #expect(log.written == [LogCoverageTests.Written(.debug, "loading ref=<redacted>")] + outcomeWritten)
+        #expect(log.written == [Written(.debug, "loading ref=<redacted>")] + outcomeWritten)
     }
 
     @Test("Without a loader the initials stay and the fallback is written at notice; without a photo nothing is")
@@ -74,7 +75,7 @@ struct AvatarPhotoTests {
             events: events
         )
         #expect(noLoader == nil)
-        #expect(log.written == [LogCoverageTests.Written(.notice, "fallback reason=noLoader")])
+        #expect(log.written == [Written(.notice, "fallback reason=noLoader")])
         let noPhoto = await AvatarPhotoLook.load(
             nil,
             loader: FakeImageLoader(.image),

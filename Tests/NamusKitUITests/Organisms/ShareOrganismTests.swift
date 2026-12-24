@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -65,7 +66,7 @@ struct ShareOrganismTests {
         var chosen = 0
         PlaceRowLook.choose(index: 3, events: PlaceRowEvents(log: log.log)) { chosen += 1 }
         #expect(chosen == 1)
-        #expect(log.written == [LogCoverageTests.Written(.info, "chosen index=3")])
+        #expect(log.written == [Written(.info, "chosen index=3")])
     }
 
     @Test(
@@ -137,13 +138,13 @@ struct ShareOrganismTests {
         #expect(AccessibilityWords(group).label == "Contact, Asha Rao")
         let card = SharedContactCardLook.openAccessibility(
             name: "Asha Rao",
-            subtitle: Text(verbatim: "+91 98765 43210"),
+            subtitle: Text(verbatim: SamplePhoneNumber.full),
             relation: .unknown
         )
         let words = AccessibilityWords(card)
         #expect(card.element == .ignoringParts)
         #expect(words.label == "Asha Rao")
-        #expect(words.value == "+91 98765 43210")
+        #expect(words.value == SamplePhoneNumber.full)
         #expect(words.inputLabels == ["Asha Rao"], "Voice Control matches the name as people say it")
         let mine = SharedContactCardLook.openAccessibility(name: "Ada", subtitle: nil, relation: .you)
         #expect(AccessibilityWords(mine).value == "You")
@@ -186,9 +187,9 @@ struct ShareOrganismTests {
         #expect(opened == 1)
         #expect(actions == [.add, .message])
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "opened"),
-            LogCoverageTests.Written(.info, "actionTapped kind=add"),
-            LogCoverageTests.Written(.info, "actionTapped kind=message")
+            Written(.info, "opened"),
+            Written(.info, "actionTapped kind=add"),
+            Written(.info, "actionTapped kind=message")
         ])
     }
 

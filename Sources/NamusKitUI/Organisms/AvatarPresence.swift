@@ -73,10 +73,10 @@ enum AvatarPresenceLook {
 
 #Preview("Avatar presence") {
     ThemesPreview {
-        Avatar("Ada Lovelace", size: .small).presence(.online)
-        Avatar("Ada Lovelace").presence(.composing(.text))
-        Avatar("Grace Hopper", size: .large).presence(.online)
-        Avatar("Grace Hopper", size: .extraLarge).presence(.online)
-        Avatar("Alan Turing").presence(.recentlyActive)
+        Avatar("Anya Lal", size: .small).presence(.online)
+        Avatar("Anya Lal").presence(.composing(.text))
+        Avatar("Gita Hegde", size: .large).presence(.online)
+        Avatar("Gita Hegde", size: .extraLarge).presence(.online)
+        Avatar("Arun Thomas").presence(.recentlyActive)
     }
 }

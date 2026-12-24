@@ -1,5 +1,6 @@
 import NamusKitCore
 import NamusKitTesting
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI

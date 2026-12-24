@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -76,7 +77,7 @@ struct FormFieldValueTests {
         let taken = FormFieldLook.typed("12a", entry: entry, locale: english, events: events)
         #expect(taken.text == "12")
         _ = FormFieldLook.typed("12", entry: entry, locale: english, events: events)
-        #expect(log.written == [LogCoverageTests.Written(.debug, "trimmed")])
+        #expect(log.written == [Written(.debug, "trimmed")])
         #expect(log.sink.entries.allSatisfy { $0.category == FormFieldEvents.category })
     }
 

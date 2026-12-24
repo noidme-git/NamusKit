@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -52,8 +53,8 @@ struct HistogramRowTests {
         HistogramRowEvents(log: log.log).selected(bucket: 4, isSelected: true)
         #expect(taps == 1)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "tapped bucket=4"),
-            LogCoverageTests.Written(.debug, "selected bucket=4 isSelected=true")
+            Written(.info, "tapped bucket=4"),
+            Written(.debug, "selected bucket=4 isSelected=true")
         ])
         #expect(log.sink.entries.allSatisfy { $0.category == HistogramRowEvents.category })
     }

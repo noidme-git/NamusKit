@@ -327,7 +327,7 @@ private struct VoiceClipMicrophone: View {
                 position: .constant(state == .idle || state == .loading ? .zero : .seconds(12)),
                 rate: .constant(state == .playing ? 1.5 : 1),
                 isPlayed: state != .idle,
-                speaker: state == .playing ? Avatar("Ada Lovelace") : nil,
+                speaker: state == .playing ? Avatar("Anya Lal") : nil,
                 onPlay: {},
                 onPause: {}
             )

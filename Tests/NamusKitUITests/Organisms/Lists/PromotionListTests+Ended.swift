@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -33,7 +34,7 @@ extension PromotionListTests {
         ),
         ended[0],
         Promotion(id: "cashback", title: Text(verbatim: "5% cashback on this order")),
-        Promotion(id: "upi", title: Text(verbatim: "₹25 off paying by UPI"), group: Text(verbatim: "Bank offers")),
+        Promotion(id: "bank", title: Text(verbatim: "₹25 off by bank app"), group: Text(verbatim: "Bank offers")),
         ended[1]
     ]
 
@@ -67,10 +68,10 @@ extension PromotionListTests {
     @Test("Offers that can be used come first, those in no group, then each group where its first comes; ended, last")
     func arranged() {
         let arrangement = PromotionListLook.arranged(Self.grouped)
-        #expect(arrangement.live.map(\.id) == ["cashback", "card", "upi", "first"])
+        #expect(arrangement.live.map(\.id) == ["cashback", "card", "bank", "first"])
         #expect(arrangement.ended.map(\.id) == ["welcome", "festive"], "in the app's order, out of their groups")
         let groups = PromotionListLook.groups(of: arrangement.live)
-        #expect(groups.map { $0.promotions.map(\.id) } == [["cashback"], ["card", "upi"], ["first"]])
+        #expect(groups.map { $0.promotions.map(\.id) } == [["cashback"], ["card", "bank"], ["first"]])
         #expect(groups.map(\.title) == [nil, Text(verbatim: "Bank offers"), Text(verbatim: "Coupons")])
         #expect(groups.map(\.id) == ["cashback", "card", "first"], "each run by the offer that starts it")
         #expect(PromotionListLook.groups(of: Self.offers).count == 1, "no group: one run under the list's title")
@@ -94,10 +95,10 @@ extension PromotionListTests {
         let offers = [
             Promotion(id: "card", title: Text(verbatim: "10% off with credit cards"), group: Text("Bank offers")),
             Promotion(id: "wallet", title: Text(verbatim: "₹50 off by wallet"), group: Text(verbatim: "Bank offers")),
-            Promotion(id: "upi", title: Text(verbatim: "₹25 off paying by UPI"), group: Text("Bank offers"))
+            Promotion(id: "bank", title: Text(verbatim: "₹25 off by bank app"), group: Text("Bank offers"))
         ]
         let groups = PromotionListLook.groups(of: PromotionListLook.arranged(offers).live)
-        #expect(groups.map { $0.promotions.map(\.id) } == [["card", "upi"], ["wallet"]])
+        #expect(groups.map { $0.promotions.map(\.id) } == [["card", "bank"], ["wallet"]])
         #expect(groups.map(\.title) == [Text("Bank offers"), Text(verbatim: "Bank offers")])
     }
 
@@ -105,8 +106,8 @@ extension PromotionListTests {
     func endedCollapse() {
         let arrangement = PromotionListLook.arranged(Self.grouped)
         let open = arrangement.ordered(endedInSection: false)
-        #expect(open.map(\.id) == ["cashback", "card", "upi", "first", "welcome", "festive"])
-        #expect(arrangement.ordered(endedInSection: true).map(\.id) == ["cashback", "card", "upi", "first"])
+        #expect(open.map(\.id) == ["cashback", "card", "bank", "first", "welcome", "festive"])
+        #expect(arrangement.ordered(endedInSection: true).map(\.id) == ["cashback", "card", "bank", "first"])
         #expect(PromotionListLook.hiddenCount(open, collapsedCount: 2, isShowingAll: false) == 4)
         let revealed = PromotionListLook.firstRevealed(open, collapsedCount: 4)
         #expect(revealed == "welcome", "VoiceOver moves there as Show All goes")

@@ -1,12 +1,12 @@
 import NamusKitCore
 import NamusKitTesting
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct FindBarTests {
-    typealias Written = LogCoverageTests.Written
     typealias Look = FindBarLook
     typealias Position = FindBarLook.Position
 

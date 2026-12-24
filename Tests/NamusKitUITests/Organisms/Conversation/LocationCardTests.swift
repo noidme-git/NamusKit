@@ -1,11 +1,11 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct LocationCardTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = LocationCardLook
 
     /// Monday, 30 November 2026, 00:53:20 UTC: the injected clock.

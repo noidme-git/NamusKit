@@ -1,10 +1,10 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct PromotionListTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = PromotionListLook
 
     /// A bank card offer in use, a coupon with a code and terms, and a coupon the order isn't big enough for yet.

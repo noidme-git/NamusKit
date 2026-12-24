@@ -1,5 +1,6 @@
 import NamusKitCore
 import NamusKitTesting
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -109,9 +110,9 @@ struct ConversationTemplateTests {
         events.keptToNewest(isOn: true)
         events.jumped(target: .unread)
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "keptToNewest isOn=false"),
-            LogCoverageTests.Written(.debug, "keptToNewest isOn=true"),
-            LogCoverageTests.Written(.info, "jumped target=unread")
+            Written(.debug, "keptToNewest isOn=false"),
+            Written(.debug, "keptToNewest isOn=true"),
+            Written(.info, "jumped target=unread")
         ])
         #expect(Set(log.sink.entries.map(\.category)) == [ConversationTemplateEvents.category])
     }
@@ -122,7 +123,7 @@ struct ConversationTemplateTests {
         let taps = ConversationTaps()
         let stage = Stage(
             ConversationTemplate(items: [1, 2, 3]) { item, proxy in
-                Text(verbatim: "\(LogCoverageTests.appText) \(item)")
+                Text(verbatim: "\(Written.appText) \(item)")
                     .onAppear { taps.proxy = proxy }
             }
             .frame(width: 390, height: 844)
@@ -135,10 +136,10 @@ struct ConversationTemplateTests {
         proxy.scroll(to: 9)
         _ = stage
         #expect(log.written.filter { $0.message.hasPrefix("jumped") } == [
-            LogCoverageTests.Written(.info, "jumped target=newest"),
-            LogCoverageTests.Written(.info, "jumped target=item")
+            Written(.info, "jumped target=newest"),
+            Written(.info, "jumped target=item")
         ])
-        #expect(!log.sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!log.sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("Drawn under a log, it writes its phase as every template does, and nothing of the app's words")
@@ -147,11 +148,11 @@ struct ConversationTemplateTests {
         func conversation(_ phase: ContentPhase, isShown: Bool = true) -> some View {
             Shown(isShown: isShown) {
                 ConversationTemplate(items: [1, 2], phase: phase) { item, _ in
-                    Text(verbatim: "\(LogCoverageTests.appText) \(item)")
+                    Text(verbatim: "\(Written.appText) \(item)")
                 } banners: {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 } composer: {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 }
                 .frame(width: 390, height: 844)
             }
@@ -161,12 +162,12 @@ struct ConversationTemplateTests {
         stage.show(conversation(.loaded))
         stage.show(conversation(.loaded, isShown: false))
         let written = log.sink.entries.filter { $0.category == ConversationTemplateEvents.category }
-        #expect(written.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "appeared phase=loading"),
-            LogCoverageTests.Written(.notice, "phaseChanged phase=loaded"),
-            LogCoverageTests.Written(.notice, "disappeared")
+        #expect(written.map(Written.init) == [
+            Written(.notice, "appeared phase=loading"),
+            Written(.notice, "phaseChanged phase=loaded"),
+            Written(.notice, "disappeared")
         ])
-        #expect(!log.sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!log.sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("The selection bar takes the composer's place while people select items")

@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -9,8 +10,6 @@ struct RequestActionBarTests {
     static let all = Set(RequestAction.allCases)
     private typealias Look = RequestActionBarLook
     private typealias Buttons = RequestActionBarLook.Buttons
-    private typealias Written = LogCoverageTests.Written
-
     @Test("Each status offers the actions that apply to it, the main one as the primary button")
     func buttonsByStatus() {
         #expect(Look.buttons(status: .notSent, offered: Self.all, working: nil) == Buttons(primary: .send))

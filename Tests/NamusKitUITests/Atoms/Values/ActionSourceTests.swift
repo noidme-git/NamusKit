@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import Testing
 @testable import NamusKitUI
 
@@ -9,7 +10,7 @@ struct ActionSourceTests {
         #expect(ActionSource.accessibilityAction.description == "accessibilityAction")
         #expect(Set(ActionSource.allCases.map(\.description)).count == ActionSource.allCases.count)
         for source in ActionSource.allCases {
-            #expect(LogCoverageTests.hasEntryShape("replied source=\(source)"), "\(source)")
+            #expect(Written.hasEntryShape("replied source=\(source)"), "\(source)")
         }
     }
 }

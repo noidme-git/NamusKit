@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -7,8 +8,6 @@ import Testing
 struct SafetyMenuTests {
     static let reasons = [ReportForm.Reason(id: "fake", title: Text(verbatim: "Fake profile"))]
     private typealias Look = SafetyMenuLook
-    private typealias Written = LogCoverageTests.Written
-
     static func menu(block: (@MainActor () async throws -> Void)? = {}) -> SafetyMenu<EmptyView> {
         SafetyMenu(
             name: "Asha",

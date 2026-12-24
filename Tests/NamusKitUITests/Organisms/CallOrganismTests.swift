@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -39,7 +40,7 @@ struct CallOrganismTests {
         try DrawnAccessibility(ActionTile(Text(verbatim: "Flip"), systemImage: "camera") { taps += 1 }.log(log.log))
             .activate()
         #expect(taps == 1)
-        #expect(log.written == [LogCoverageTests.Written(.info, "tapped")])
+        #expect(log.written == [Written(.info, "tapped")])
         let isOn = HeldValue(false)
         try DrawnAccessibility(ActionTile(Text(verbatim: "Mute"), systemImage: "mic.slash.fill", isOn: isOn.binding))
             .activate()

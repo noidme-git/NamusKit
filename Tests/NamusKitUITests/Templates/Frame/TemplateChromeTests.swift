@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -106,9 +107,9 @@ struct TemplateChromeTests {
         events.chrome(isFolded: false)
         events.barShown()
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "chrome state=folded"),
-            LogCoverageTests.Written(.debug, "chrome state=shown"),
-            LogCoverageTests.Written(.debug, "barShown")
+            Written(.debug, "chrome state=folded"),
+            Written(.debug, "chrome state=shown"),
+            Written(.debug, "barShown")
         ])
     }
 }

@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -39,10 +40,10 @@ extension LinkConfirmationTests {
         question.open()
         #expect(opened == [url], "opened once, through the app's openURL")
         let written = log.sink.entries.filter { $0.category == LinkConfirmationEvents.category }
-            .map(LogCoverageTests.Written.init)
+            .map(Written.init)
         #expect(written == [
-            LogCoverageTests.Written(.notice, "asked punycode=false userInfo=false"),
-            LogCoverageTests.Written(.info, "opened asked=true")
+            Written(.notice, "asked punycode=false userInfo=false"),
+            Written(.info, "opened asked=true")
         ])
     }
 
@@ -81,10 +82,10 @@ extension LinkConfirmationTests {
         // Open goes through the action around the outer view, which doesn't take the link again: one "opened".
         #expect(opened == (opens ? [url] : []))
         let written = log.sink.entries.filter { $0.category == LinkConfirmationEvents.category }
-            .map(LogCoverageTests.Written.init)
+            .map(Written.init)
         #expect(written == [
-            LogCoverageTests.Written(.notice, "asked punycode=false userInfo=false"),
-            LogCoverageTests.Written(.info, opens ? "opened asked=true" : "cancelled")
+            Written(.notice, "asked punycode=false userInfo=false"),
+            Written(.info, opens ? "opened asked=true" : "cancelled")
         ])
     }
 
@@ -121,10 +122,10 @@ extension LinkConfirmationTests {
         #expect(between.value == [destination.url], "after Open, through the action around the card, once")
         #expect(outer.value.isEmpty, "the outer confirmation hands it on to nobody else")
         let written = log.sink.entries.filter { $0.category == LinkConfirmationEvents.category }
-            .map(LogCoverageTests.Written.init)
+            .map(Written.init)
         #expect(written == [
-            LogCoverageTests.Written(.notice, "asked punycode=true userInfo=false"),
-            LogCoverageTests.Written(.info, "opened asked=true")
+            Written(.notice, "asked punycode=true userInfo=false"),
+            Written(.info, "opened asked=true")
         ])
     }
 
@@ -133,7 +134,7 @@ extension LinkConfirmationTests {
         let log = ComponentLog()
         let between = HeldValue<[URL]>([])
         let drawn = DrawnAccessibility(
-            OpensLink(url: try Self.url("tel:+919876543210"))
+            OpensLink(url: try Self.url(SamplePhoneNumber.link))
                 .confirmsOpeningLinks(.whenUntrusted)
                 .environment(\.openURL, OpenURLAction { between.value.append($0); return .handled })
                 .confirmsOpeningLinks(.whenUntrusted)
@@ -142,7 +143,7 @@ extension LinkConfirmationTests {
         try drawn.activate()
         #expect(between.value.isEmpty, "never handed to the app's action")
         #expect(log.sink.entries.filter { $0.category == LinkConfirmationEvents.category }
-            .map(LogCoverageTests.Written.init) == [LogCoverageTests.Written(.warning, "refused")])
+            .map(Written.init) == [Written(.warning, "refused")])
     }
 
     @Test(

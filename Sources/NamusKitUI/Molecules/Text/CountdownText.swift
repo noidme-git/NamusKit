@@ -130,9 +130,9 @@ enum CountdownPhase: String, Sendable, Hashable, CaseIterable {
 /// warns, then the end itself.
 ///
 /// The whole steps are counted back from the end, so the time left VoiceOver reads changes as the shown time does.
-struct CountdownSchedule: TimelineSchedule {
+package struct CountdownSchedule: TimelineSchedule {
     /// How often the view updates before the end.
-    enum Step: Sendable {
+    package enum Step: Sendable {
         /// Each whole minute: a countdown, whose words for VoiceOver are in minutes.
         case minute
         /// Each whole second: a cooldown button, whose words for VoiceOver are in seconds.
@@ -163,14 +163,14 @@ struct CountdownSchedule: TimelineSchedule {
 
     /// The schedule to `end`, updating each `step`, and at the moment it starts warning, `warning` seconds before the
     /// end, where there is one.
-    init(end: Date, step: Step, warning: TimeInterval? = nil) {
+    package init(end: Date, step: Step, warning: TimeInterval? = nil) {
         self.end = end
         self.step = step
         self.warning = warning
     }
 
     /// The dates from `startDate`.
-    func entries(from startDate: Date, mode: TimelineScheduleMode) -> Entries {
+    package func entries(from startDate: Date, mode: TimelineScheduleMode) -> Entries {
         Entries(upcoming: startDate, schedule: self)
     }
 
@@ -185,13 +185,13 @@ struct CountdownSchedule: TimelineSchedule {
     }
 
     /// The dates a view counting down updates at, from a start to its end.
-    struct Entries: Sequence, IteratorProtocol {
+    package struct Entries: Sequence, IteratorProtocol {
         /// The date the next call returns.
         var upcoming: Date?
         /// The schedule the dates follow.
         let schedule: CountdownSchedule
 
-        mutating func next() -> Date? {
+        package mutating func next() -> Date? {
             guard let date = upcoming else { return nil }
             upcoming = schedule.update(after: date)
             return date

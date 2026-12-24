@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -80,10 +81,10 @@ struct QuotaMeterTests {
         stage.show(meter(.limited(remaining: 1, total: 5)))
         stage.show(meter(.limited(remaining: 0, total: 5)))
         let written = log.sink.entries.filter { $0.category == QuotaMeterEvents.category }
-        #expect(written.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.debug, "shown band=some"),
-            LogCoverageTests.Written(.debug, "shown band=none"),
-            LogCoverageTests.Written(.warning, "exhaustedShown")
+        #expect(written.map(Written.init) == [
+            Written(.debug, "shown band=some"),
+            Written(.debug, "shown band=none"),
+            Written(.warning, "exhaustedShown")
         ])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("Highlights") && !$0.message.contains("5") })
     }

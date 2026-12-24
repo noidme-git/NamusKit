@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -118,10 +119,10 @@ struct LabelledInputTests {
         let stage = Stage(Self.fuel(error: nil, log: log))
         stage.show(Self.fuel(error: Self.missing, log: log))
         stage.show(Self.fuel(error: nil, log: log))
-        let own = log.sink.entries.filter { $0.category == FormFieldEvents.category }.map(LogCoverageTests.Written.init)
+        let own = log.sink.entries.filter { $0.category == FormFieldEvents.category }.map(Written.init)
         #expect(own == [
-            LogCoverageTests.Written(.warning, "invalid reason=missing"),
-            LogCoverageTests.Written(.debug, "valid")
+            Written(.warning, "invalid reason=missing"),
+            Written(.debug, "valid")
         ])
         #expect(!log.sink.entries.contains { $0.message.contains("Choose a rating") })
     }

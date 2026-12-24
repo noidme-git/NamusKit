@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -232,11 +233,11 @@ struct DataTableTests {
         #expect(tapped == [1])
         #expect(unit.value == "in")
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "shown rows=2 columns=3"),
-            LogCoverageTests.Written(.debug, "changed rows=4 columns=3"),
-            LogCoverageTests.Written(.info, "rowTapped index=1"),
-            LogCoverageTests.Written(.info, "unitChanged index=1"),
-            LogCoverageTests.Written(.debug, "disappeared")
+            Written(.debug, "shown rows=2 columns=3"),
+            Written(.debug, "changed rows=4 columns=3"),
+            Written(.info, "rowTapped index=1"),
+            Written(.info, "unitChanged index=1"),
+            Written(.debug, "disappeared")
         ])
         #expect(String(localized: DataTableLook.unitsName) == "Units")
     }

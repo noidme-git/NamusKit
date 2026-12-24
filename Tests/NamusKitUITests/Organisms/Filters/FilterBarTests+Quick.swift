@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -118,7 +119,7 @@ extension FilterBarTests {
         var opened: [FilterFacet] = []
         FilterBarLook.showFacet(Self.price, at: 1, events: FilterBarEvents(log: log.log)) { opened.append($0) }
         #expect(opened == [Self.price])
-        #expect(log.written == [LogCoverageTests.Written(.info, "quickFacetOpened index=1")])
+        #expect(log.written == [Written(.info, "quickFacetOpened index=1")])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("price") })
     }
 

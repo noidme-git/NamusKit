@@ -1,5 +1,6 @@
 import NamusKitCore
 import NamusKitTesting
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -105,9 +106,9 @@ struct CallTemplateTests {
         events.minimized()
         events.restored()
         #expect(log.written == [
-            LogCoverageTests.Written(.notice, "callPhase phase=reconnecting"),
-            LogCoverageTests.Written(.notice, "minimized"),
-            LogCoverageTests.Written(.notice, "restored")
+            Written(.notice, "callPhase phase=reconnecting"),
+            Written(.notice, "minimized"),
+            Written(.notice, "restored")
         ])
         #expect(log.sink.entries.map(\.category) == Array(repeating: CallTemplateEvents.category, count: 3))
     }
@@ -117,9 +118,9 @@ struct CallTemplateTests {
         let log = ComponentLog()
         func call(_ phase: CallPhase) -> some View {
             CallTemplate(phase: phase) {
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             } header: {
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             }
             .frame(width: 390, height: 844)
             .log(log.log)
@@ -129,13 +130,13 @@ struct CallTemplateTests {
         stage.show(call(.connected))
         let written = log.sink.entries.filter { $0.category == CallTemplateEvents.category }
         // The first phase is written as the call is first drawn, before the frame writes that it appeared.
-        #expect(written.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "callPhase phase=outgoing"),
-            LogCoverageTests.Written(.notice, "appeared phase=loaded"),
-            LogCoverageTests.Written(.notice, "callPhase phase=connecting"),
-            LogCoverageTests.Written(.notice, "callPhase phase=connected")
+        #expect(written.map(Written.init) == [
+            Written(.notice, "callPhase phase=outgoing"),
+            Written(.notice, "appeared phase=loaded"),
+            Written(.notice, "callPhase phase=connecting"),
+            Written(.notice, "callPhase phase=connected")
         ])
-        #expect(!log.sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!log.sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("Made small it draws only the app's tile, and writes so; made full again, it writes that it's restored")
@@ -143,9 +144,9 @@ struct CallTemplateTests {
         let log = ComponentLog()
         func call(isMinimized: Bool) -> some View {
             CallTemplate(phase: .connected, isMinimized: .constant(isMinimized)) {
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             } minimizedTile: {
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             }
             .frame(width: 390, height: 844)
             .log(log.log)

@@ -2,7 +2,7 @@ import NamusKitCore
 import SwiftUI
 
 /// Where a deal stands at a moment: the phase its card draws.
-enum DealCardPhase: String, Sendable, Hashable, CaseIterable {
+package enum DealCardPhase: String, Sendable, Hashable, CaseIterable {
     /// Before the deal's start.
     case upcoming
     /// Open, with more than a few left.
@@ -18,7 +18,7 @@ enum DealCardPhase: String, Sendable, Hashable, CaseIterable {
 /// The phase a deal's card is in, what each phase shows, and what its tap does.
 ///
 /// Pure value code but ``open(_:events:onOpen:)``, which writes what a person does to the log.
-enum DealCardLook {
+package enum DealCardLook {
     /// What the card's time counts down to.
     enum CountdownTarget: Hashable {
         /// The deal's start, with the app's words before it.
@@ -30,7 +30,7 @@ enum DealCardLook {
     /// The phase of a deal at `now` that opens at `opens`, where it doesn't now, ends at `ends`, with `stock`: ended at
     /// its end, whatever is left; sold out once nothing is; upcoming before its start; almost gone while the stock is
     /// limited; live otherwise.
-    static func phase(at now: Date, opens: Date?, ends: Date, stock: StockStatus) -> DealCardPhase {
+    package static func phase(at now: Date, opens: Date?, ends: Date, stock: StockStatus) -> DealCardPhase {
         if now >= ends {
             return .ended
         }

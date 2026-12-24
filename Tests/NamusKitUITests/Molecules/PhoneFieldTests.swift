@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -56,9 +57,10 @@ struct PhoneFieldTests {
 
     @Test("As drawn, the code button takes taps over the minimum with the focus ring, and the number keeps its name")
     func drawn() {
-        let field = PhoneField(code: Self.india, number: .constant("98765 43210")) {}.frame(width: 340)
+        let code = SamplePhoneNumber.callingCode
+        let field = PhoneField(code: code, number: .constant(SamplePhoneNumber.national)) {}.frame(width: 340)
         let applied = AppliedAccessibilityReading.values(in: field)
-        #expect(applied.contains(PhoneFieldLook.codeAccessibility(Self.india)))
+        #expect(applied.contains(PhoneFieldLook.codeAccessibility(code)))
         #expect(applied.contains(PhoneFieldLook.numberAccessibility))
         #expect(applied.contains(ButtonChromeLook.labelAccessibility))
     }
@@ -69,7 +71,7 @@ struct PhoneFieldTests {
         var asked = 0
         PhoneFieldLook.chooseCode({ asked += 1 }, events: PhoneFieldEvents(log: log.log))
         #expect(asked == 1)
-        #expect(log.written == [LogCoverageTests.Written(.info, "codeTapped")])
+        #expect(log.written == [Written(.info, "codeTapped")])
     }
 
     @Test("Its focus and validity are written under its own category, through the fields' events")
@@ -81,9 +83,9 @@ struct PhoneFieldTests {
         events.validityChanged(from: true, to: false)
         #expect(log.sink.entries.allSatisfy { $0.category == PhoneFieldEvents.category })
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "focusChanged isFocused=true"),
-            LogCoverageTests.Written(.warning, "invalid"),
-            LogCoverageTests.Written(.debug, "valid")
+            Written(.debug, "focusChanged isFocused=true"),
+            Written(.warning, "invalid"),
+            Written(.debug, "valid")
         ])
     }
 

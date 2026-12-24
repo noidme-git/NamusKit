@@ -10,8 +10,8 @@ import SwiftUI
 /// The colours follow the appearance they're drawn in.
 ///
 /// ```swift
-/// Avatar("Ada Lovelace")
-/// Avatar("Ada Lovelace", image: photo, colorSeed: user.id, size: .large)
+/// Avatar("Anya Lal")
+/// Avatar("Anya Lal", image: photo, colorSeed: user.id, size: .large)
 /// Avatar("Design team", systemImage: "person.3.fill")
 /// ```
 ///
@@ -193,11 +193,11 @@ private extension Character {
 
 #Preview("Avatar") {
     ThemesPreview {
-        Avatar("Ada Lovelace", size: .small)
-        Avatar("Ada Lovelace")
-        Avatar("Grace Hopper", colorSeed: "person-2", size: .large)
+        Avatar("Anya Lal", size: .small)
+        Avatar("Anya Lal")
+        Avatar("Gita Hegde", colorSeed: "person-2", size: .large)
         Avatar("Design team", systemImage: "person.3.fill")
         Avatar("", size: .small)
-        Avatar("Ada Lovelace", size: .custom(diameter: 64))
+        Avatar("Anya Lal", size: .custom(diameter: 64))
     }
 }

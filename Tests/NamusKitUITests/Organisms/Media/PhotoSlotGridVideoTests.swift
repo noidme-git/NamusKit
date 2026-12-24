@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -7,7 +8,6 @@ import Testing
 /// what VoiceOver reads, the app's help under the grid, and the form's required mark on the slots that add.
 @MainActor
 struct PhotoSlotGridVideoTests {
-    typealias Written = LogCoverageTests.Written
     typealias Look = PhotoSlotGridLook
     typealias Photo = PhotoSlotGrid.Photo
 

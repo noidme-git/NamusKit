@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -39,8 +40,8 @@ struct FactListTests {
         )
         #expect(isShowingAll.value)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "showAll"),
-            LogCoverageTests.Written(.debug, "revealed count=2")
+            Written(.info, "showAll"),
+            Written(.debug, "revealed count=2")
         ])
     }
 

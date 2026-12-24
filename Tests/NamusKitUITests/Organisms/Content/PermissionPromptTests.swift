@@ -1,12 +1,11 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct PermissionPromptTests {
-    typealias Written = LogCoverageTests.Written
-
     static func prompt(_ status: PermissionStatus, title: Text = Text(verbatim: "Take photos")) -> some View {
         PermissionPrompt(title, systemImage: "camera.fill", status: status) {
             FeatureRow(Text(verbatim: "Share a moment"), systemImage: "photo")
@@ -69,7 +68,7 @@ struct PermissionPromptTests {
         let own = log.written.filter { !$0.message.hasPrefix("footnote") }
         #expect(own.contains(Written(.notice, "shown status=notDetermined")))
         #expect(own.contains(Written(.debug, "statusChanged from=notDetermined to=denied")))
-        #expect(log.written.allSatisfy { LogCoverageTests.hasEntryShape($0.message) })
+        #expect(log.written.allSatisfy { Written.hasEntryShape($0.message) })
     }
 
     @Test("VoiceOver reads the title as a heading first, skips the symbol, then the reasons and the action")

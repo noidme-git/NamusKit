@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -27,8 +28,8 @@ struct FacetSectionTests {
     static let delivery = FilterFacet(id: "delivery", title: Text(verbatim: "Pay on delivery"), kind: .toggle)
 
     /// The entries the section itself wrote, leaving out its parts'.
-    static func sectionEntries(_ log: ComponentLog) -> [LogCoverageTests.Written] {
-        log.sink.entries.filter { $0.category == FacetSectionEvents.category }.map(LogCoverageTests.Written.init)
+    static func sectionEntries(_ log: ComponentLog) -> [Written] {
+        log.sink.entries.filter { $0.category == FacetSectionEvents.category }.map(Written.init)
     }
 
     @Test("An options facet's chips choose into the app's selection by the one rule, and choosing none clears it")
@@ -164,8 +165,8 @@ struct FacetSectionTests {
         isOn.wrappedValue = false
         #expect(selection.value.isEmpty)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "toggled facet=<redacted> isOn=true"),
-            LogCoverageTests.Written(.info, "toggled facet=<redacted> isOn=false")
+            Written(.info, "toggled facet=<redacted> isOn=true"),
+            Written(.info, "toggled facet=<redacted> isOn=false")
         ])
     }
 
@@ -178,7 +179,7 @@ struct FacetSectionTests {
         FacetSectionLook.clear(selection.binding, facet: Self.colour, events: FacetSectionEvents(log: log.log))
         #expect(selection.value.choice(for: Self.colour) == nil)
         #expect(selection.value.choice(for: Self.delivery) == .toggledOn, "the other facets keep their choices")
-        #expect(log.written == [LogCoverageTests.Written(.info, "cleared facet=<redacted>")])
+        #expect(log.written == [Written(.info, "cleared facet=<redacted>")])
     }
 
     @Test("A change of the facet's choice is written at debug, with the facet redacted; a change elsewhere isn't")
@@ -193,7 +194,7 @@ struct FacetSectionTests {
         stage.show(section(chosen))
         chosen.set(.options(["blue"]), for: Self.colour)
         stage.show(section(chosen))
-        #expect(Self.sectionEntries(log) == [LogCoverageTests.Written(.debug, "changed facet=<redacted>")])
+        #expect(Self.sectionEntries(log) == [Written(.debug, "changed facet=<redacted>")])
     }
 
     @Test("The long list a searchable facet opens is written at notice as it shows and goes")
@@ -215,8 +216,8 @@ struct FacetSectionTests {
         let stage = Stage(list(isShown: true))
         stage.show(list(isShown: false))
         #expect(Self.sectionEntries(log) == [
-            LogCoverageTests.Written(.notice, "listShown facet=<redacted>"),
-            LogCoverageTests.Written(.notice, "listDismissed facet=<redacted>")
+            Written(.notice, "listShown facet=<redacted>"),
+            Written(.notice, "listDismissed facet=<redacted>")
         ])
     }
 

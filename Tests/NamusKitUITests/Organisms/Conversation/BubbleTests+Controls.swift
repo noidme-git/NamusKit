@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -35,7 +36,7 @@ extension BubbleTests {
             .frame(width: 360)
             .log(log.log)
         )
-        await PageChecks.settle(drawn) { drawn.applied.contains(Self.group) }
+        await settle(drawn) { drawn.applied.contains(Self.group) }
         #expect(drawn.applied.contains(Self.group), "a group whose parts are read one at a time")
         #expect(!drawn.applied.contains(where: Self.isOneElement))
         let time = BubbleLook.timeAccessibility(offersRetry: true, offersReply: true, holdsControls: true)
@@ -65,7 +66,7 @@ extension BubbleTests {
             }
             .frame(width: 360)
         )
-        await PageChecks.settle(drawn) { drawn.applied.contains(Self.group) }
+        await settle(drawn) { drawn.applied.contains(Self.group) }
         #expect(drawn.applied.contains(Self.group))
         #expect(!drawn.applied.contains(where: Self.isOneElement))
         try drawn.adjust(.increment)
@@ -81,11 +82,11 @@ extension BubbleTests {
             .frame(width: 360)
         }
         let waiting = DrawnAccessibility(message(.notStarted(byteCount: 2_400_000)))
-        await PageChecks.settle(waiting) { waiting.applied.contains(Self.group) }
+        await settle(waiting) { waiting.applied.contains(Self.group) }
         #expect(waiting.applied.contains(Self.group))
         let arrived = DrawnAccessibility(message(.complete))
         // The settle window: as long as the bubble above took to keep its parts apart, and more.
-        await PageChecks.settle(arrived) { arrived.applied.contains(Self.group) }
+        await settle(arrived) { arrived.applied.contains(Self.group) }
         #expect(!arrived.applied.contains(Self.group))
         #expect(arrived.applied.contains(where: Self.isOneElement))
     }
@@ -103,7 +104,7 @@ extension BubbleTests {
             })
             .frame(width: 360)
         )
-        await PageChecks.settle(poll) { poll.applied.contains(Self.group) }
+        await settle(poll) { poll.applied.contains(Self.group) }
         let time = BubbleLook.timeAccessibility(offersRetry: false, offersReply: true, holdsControls: true)
         #expect(poll.applied.filter(offersReply) == [time])
         let words = DrawnAccessibility(
@@ -128,11 +129,11 @@ extension BubbleTests {
             .frame(width: 360)
         }
         let stranger = DrawnAccessibility(message(.unknown))
-        await PageChecks.settle(stranger) { stranger.applied.contains(Self.group) }
+        await settle(stranger) { stranger.applied.contains(Self.group) }
         #expect(stranger.applied.contains(Self.group), "Message and Add, each reached on its own")
         let own = DrawnAccessibility(message(.you))
         // The settle window: as long as the bubble above took to keep its parts apart, and more.
-        await PageChecks.settle(own) { own.applied.contains(Self.group) }
+        await settle(own) { own.applied.contains(Self.group) }
         #expect(!own.applied.contains(Self.group))
         #expect(own.applied.contains(where: Self.isOneElement), "the card and the time, one stop")
     }
@@ -145,7 +146,7 @@ extension BubbleTests {
             })
             .frame(width: 360)
         )
-        await PageChecks.settle(drawn) { drawn.applied.contains(Self.group) }
+        await settle(drawn) { drawn.applied.contains(Self.group) }
         #expect(!drawn.applied.contains(Self.group))
         #expect(drawn.applied.contains(BubbleLook.accessibility(offersRetry: true, offersReply: true)))
         let time = BubbleLook.timeAccessibility(offersRetry: true, offersReply: true, holdsControls: true)

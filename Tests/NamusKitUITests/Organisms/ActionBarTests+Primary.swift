@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -7,8 +8,6 @@ import Testing
 /// the height of its own buttons, and never restyles it.
 @MainActor
 struct ActionBarPrimaryViewTests {
-    typealias Written = LogCoverageTests.Written
-
     /// The app's view: a block of one colour, which shows whether the bar tints, dims or reshapes it.
     static var probe: some View {
         Color(ComponentDirection.red)
@@ -143,10 +142,5 @@ struct ActionBarPrimaryViewTests {
         let applied = AppliedAccessibilityReading.values(in: bar.frame(width: 390))
         #expect(applied.contains(ActionBarLook.leadingAccessibility))
         #expect(applied.contains(ActionBarLook.summaryAccessibility))
-    }
-
-    @Test("The gallery shows a bar whose primary is a system button")
-    func sample() {
-        #expect(DisplaySample.allCases.contains(.actionBarSystemPrimary))
     }
 }

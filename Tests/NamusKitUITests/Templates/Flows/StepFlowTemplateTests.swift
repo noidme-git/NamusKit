@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -59,9 +60,9 @@ struct StepFlowTemplateTests {
         let state = FlowState(step: 0)
         func flow() -> some View {
             StepFlowTemplate(step: state.binding, count: 3) {
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             } bar: { proxy in
-                Button(LogCoverageTests.appText) { proxy.next() }
+                Button(Written.appText) { proxy.next() }
             }
             .frame(width: 390, height: 640)
             .log(Log(category: "app", sink: sink, minimumLevel: .debug))
@@ -74,12 +75,12 @@ struct StepFlowTemplateTests {
         state.proxy(count: 3).back()
         stage.show(flow())
         let written = sink.entries.filter { $0.category == StepFlowTemplateEvents.category }
-        #expect(written.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "appeared phase=loaded"),
-            LogCoverageTests.Written(.notice, "navigated from=1 to=2"),
-            LogCoverageTests.Written(.notice, "navigated from=2 to=1")
+        #expect(written.map(Written.init) == [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.notice, "navigated from=1 to=2"),
+            Written(.notice, "navigated from=2 to=1")
         ])
-        #expect(!sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("A try to go on from a step that doesn't let people, through the proxy the bar is given, is written")
@@ -88,7 +89,7 @@ struct StepFlowTemplateTests {
         let kept = KeptStepFlowProxy()
         func flow() -> some View {
             StepFlowTemplate(step: .constant(1), count: 3, canContinue: false) {
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             } bar: { proxy in
                 kept.keep(proxy)
             }
@@ -99,9 +100,9 @@ struct StepFlowTemplateTests {
         kept.proxy?.next()
         stage.show(flow())
         let written = sink.entries.filter { $0.category == StepFlowTemplateEvents.category }
-        #expect(written.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "appeared phase=loaded"),
-            LogCoverageTests.Written(.warning, "stepBlocked step=2")
+        #expect(written.map(Written.init) == [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.warning, "stepBlocked step=2")
         ])
     }
 
@@ -112,10 +113,10 @@ struct StepFlowTemplateTests {
         events.stepBlocked(1)
         events.navigated(from: 0, to: 1)
         events.navigated(from: -2, to: 0)
-        #expect(sink.entries.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.warning, "stepBlocked step=2"),
-            LogCoverageTests.Written(.notice, "navigated from=1 to=2"),
-            LogCoverageTests.Written(.notice, "navigated from=1 to=1")
+        #expect(sink.entries.map(Written.init) == [
+            Written(.warning, "stepBlocked step=2"),
+            Written(.notice, "navigated from=1 to=2"),
+            Written(.notice, "navigated from=1 to=1")
         ])
     }
 

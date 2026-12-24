@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -13,10 +14,10 @@ struct DetailTemplateTests {
         func detail(header: String) -> some View {
             DetailTemplate {
                 Section {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 }
                 Section {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 }
             } header: {
                 Text(verbatim: header)
@@ -90,12 +91,12 @@ struct DetailTemplateTests {
                     Color.clear
                         .frame(height: 2_800)
                 } header: {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 }
                 Section {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 } header: {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 }
             }
             .frame(width: 390, height: 640)
@@ -128,23 +129,23 @@ struct DetailTemplateTests {
         _ = Stage(
             DetailTemplate {
                 Section {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 } header: {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 }
             } media: {
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             } header: {
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             }
             .frame(width: 390, height: 640)
             .log(Log(category: "app", sink: sink, minimumLevel: .notice))
         )
         let written = sink.entries.filter { $0.category == DetailTemplateEvents.category }
-        let first = written.first.map(LogCoverageTests.Written.init)
-        #expect(first == LogCoverageTests.Written(.notice, "appeared phase=loaded"))
+        let first = written.first.map(Written.init)
+        #expect(first == Written(.notice, "appeared phase=loaded"))
         #expect(written.map(\.message).filter { $0.hasPrefix("sectionVisible") } == ["sectionVisible index=0"])
-        #expect(!sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test(

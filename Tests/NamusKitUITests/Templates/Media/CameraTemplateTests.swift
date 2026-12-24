@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -8,8 +9,6 @@ import Testing
 /// can't use and of the results; the results' count announced once; in both directions and at the largest text size.
 @MainActor
 struct CameraTemplateTests {
-    typealias Written = LogCoverageTests.Written
-
     /// A camera screen whose controls are the red probe, its overlay the blue one, and the app's content for a camera
     /// it can't use a word of the app's.
     static func camera(
@@ -28,7 +27,7 @@ struct CameraTemplateTests {
                 Text(verbatim: "Shades")
             }
         } unavailable: {
-            Text(verbatim: LogCoverageTests.appText)
+            Text(verbatim: Written.appText)
         }
         .frame(width: 390, height: 640)
     }
@@ -98,7 +97,7 @@ struct CameraTemplateTests {
             Written(.notice, "appeared phase=loaded"),
             Written(.notice, "disappeared")
         ])
-        #expect(!log.sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!log.sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("A camera the person or the device doesn't allow is a warning, with the permission; before asking, none")

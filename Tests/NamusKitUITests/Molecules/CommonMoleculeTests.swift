@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -23,9 +24,9 @@ struct CommonMoleculeTests {
         let stage = Stage(sheet(isShown: true))
         stage.show(sheet(isShown: false))
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "learnMoreTapped"),
-            LogCoverageTests.Written(.notice, "sheetShown"),
-            LogCoverageTests.Written(.notice, "sheetDismissed")
+            Written(.info, "learnMoreTapped"),
+            Written(.notice, "sheetShown"),
+            Written(.notice, "sheetDismissed")
         ])
     }
 
@@ -92,7 +93,7 @@ struct CommonMoleculeTests {
         var explained = 0
         SponsoredMarkLook.explain({ explained += 1 }, events: SponsoredMarkEvents(log: log.log))
         #expect(explained == 1)
-        #expect(log.written == [LogCoverageTests.Written(.info, "explainTapped")])
+        #expect(log.written == [Written(.info, "explainTapped")])
     }
 
     @Test(

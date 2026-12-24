@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -7,7 +8,6 @@ import Testing
 /// title, and still a button people reach and tap.
 @MainActor
 struct CategoryTileMarkTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = CategoryTileLook
 
     @Test("VoiceOver reads the title, then the badge's words, then Unavailable where it is, as the tile's value")
@@ -109,10 +109,5 @@ struct CategoryTileMarkTests {
             textSize: textSize,
             locale: sample.nativeDigits
         )
-    }
-
-    @Test("The gallery shows a badged tile and an unavailable one")
-    func sample() {
-        #expect(DisplaySample.allCases.contains(.categoryTileMarked))
     }
 }

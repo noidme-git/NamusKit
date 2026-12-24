@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -99,9 +100,9 @@ struct ParticipantGridTests {
         ParticipantGridLook.tap("Asha", at: 0, focused: focused.binding, events: events)
         #expect(focused.value == nil)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "pinned index=1"),
-            LogCoverageTests.Written(.info, "pinned index=0"),
-            LogCoverageTests.Written(.info, "unpinned")
+            Written(.info, "pinned index=1"),
+            Written(.info, "pinned index=0"),
+            Written(.info, "unpinned")
         ])
         #expect(log.sink.entries.allSatisfy { $0.category == "ui.participant-grid" })
     }
@@ -115,7 +116,7 @@ struct ParticipantGridTests {
         )
         try drawn.activate { $0 == ParticipantGridLook.tileAccessibility(isFocused: false) }
         #expect(focused.value == "Asha")
-        #expect(log.written.contains(LogCoverageTests.Written(.info, "pinned index=0")))
+        #expect(log.written.contains(Written(.info, "pinned index=0")))
         // The app's state holds the focus: the grid drawn from it shows Asha large, read as focused.
         let shown = DrawnAccessibility(Self.grid(3, focused: focused.binding).frame(width: 360, height: 640))
         #expect(shown.applied.contains(ParticipantGridLook.tileAccessibility(isFocused: true)))
@@ -167,9 +168,9 @@ struct ParticipantGridTests {
         stage.show(Self.grid(1, corner: .constant(.topLeading)).log(log.log))
         stage.show(Self.grid(3, corner: .constant(.topLeading)).log(log.log))
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "layout count=2 arrangement=oneToOne"),
-            LogCoverageTests.Written(.info, "selfMoved corner=topLeading"),
-            LogCoverageTests.Written(.debug, "layout count=4 arrangement=grid")
+            Written(.debug, "layout count=2 arrangement=oneToOne"),
+            Written(.info, "selfMoved corner=topLeading"),
+            Written(.debug, "layout count=4 arrangement=grid")
         ])
         #expect(!log.sink.entries.contains { $0.message.contains("Asha") })
     }
@@ -187,7 +188,7 @@ struct ParticipantGridTests {
             drawn.redraw()
         }
         #expect(drawn.applied.contains(moved))
-        #expect(log.written.contains(LogCoverageTests.Written(.info, "selfMoved corner=topLeading")))
+        #expect(log.written.contains(Written(.info, "selfMoved corner=topLeading")))
     }
 
     @Test("A tile that focuses is a button saying whether it's focused; the count reads how many more people there are")

@@ -45,7 +45,7 @@ extension Theme {
         }
 
         /// The shape of a surface in `role`.
-        func shape(for role: SurfaceRole) -> SurfaceShape {
+        package func shape(for role: SurfaceRole) -> SurfaceShape {
             switch role {
             case .background: .rectangle
             case .card: .roundedRectangle(radius: large)
@@ -93,7 +93,7 @@ extension Theme {
 
 /// A surface's shape as its theme draws it: a rectangle, a continuous rounded rectangle, a capsule or a circle. One
 /// shape type for all of them, so a surface keeps its identity when its theme changes its corners.
-struct SurfaceShape: InsettableShape, Hashable {
+package struct SurfaceShape: InsettableShape, Hashable {
     enum Kind: Hashable {
         case rectangle
         case roundedRectangle(radius: CGFloat)
@@ -122,7 +122,7 @@ struct SurfaceShape: InsettableShape, Hashable {
         SurfaceShape(.roundedRectangle(radius: radius))
     }
 
-    nonisolated func path(in rect: CGRect) -> Path {
+    package nonisolated func path(in rect: CGRect) -> Path {
         let rect = rect.insetBy(dx: inset, dy: inset)
         switch kind {
         case .rectangle:
@@ -136,7 +136,7 @@ struct SurfaceShape: InsettableShape, Hashable {
         }
     }
 
-    nonisolated func inset(by amount: CGFloat) -> SurfaceShape {
+    package nonisolated func inset(by amount: CGFloat) -> SurfaceShape {
         var shape = self
         shape.inset += amount
         return shape

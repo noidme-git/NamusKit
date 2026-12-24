@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -105,12 +106,7 @@ struct ActionTileImageTests {
         ).activate()
         #expect(paid == 1)
         let tile = log.sink.entries.filter { $0.category == ActionTileEvents.category }
-        #expect(tile.map(LogCoverageTests.Written.init) == [LogCoverageTests.Written(.info, "tapped")])
-    }
-
-    @Test("The gallery shows a tile with the app's picture")
-    func sample() {
-        #expect(CallSample.allCases.contains(.actionTileImage))
+        #expect(tile.map(Written.init) == [Written(.info, "tapped")])
     }
 }
 

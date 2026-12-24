@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import Synchronization
 import SwiftUI
 import Testing

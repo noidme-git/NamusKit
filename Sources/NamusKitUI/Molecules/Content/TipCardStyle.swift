@@ -61,17 +61,24 @@ public struct TipCardStyle: TipViewStyle {
 
 extension TipCardStyle {
     /// One of a tip's actions, as the card draws it.
-    struct Action: Identifiable {
+    package struct Action: Identifiable {
         /// The action's identifier, which TipKit keeps from one drawing of the tip to the next.
-        let id: String
+        package let id: String
         /// The action's words.
         let title: Text
         /// What the action does.
         let perform: @MainActor () -> Void
+
+        /// An action identified by `id`, titled `title`, that does `perform`.
+        package init(id: String, title: Text, perform: @escaping @MainActor () -> Void) {
+            self.id = id
+            self.title = title
+            self.perform = perform
+        }
     }
 
     /// A tip on the theme's card, drawn from plain values: what the style draws for each tip.
-    struct Card: View {
+    package struct Card: View {
         /// The tip's identifier, which the log writes only redacted.
         let tipID: String
         let image: Image?
@@ -84,7 +91,24 @@ extension TipCardStyle {
         @Environment(\.resolvedTheme) private var theme
         @EnvironmentLog private var log
 
-        var body: some View {
+        /// The tip `tipID`, with `image`, `title`, `message` and `actions`, closed for good by `close`.
+        package init(
+            tipID: String,
+            image: Image?,
+            title: Text?,
+            message: Text?,
+            actions: [Action],
+            close: @escaping @MainActor () -> Void
+        ) {
+            self.tipID = tipID
+            self.image = image
+            self.title = title
+            self.message = message
+            self.actions = actions
+            self.close = close
+        }
+
+        package var body: some View {
             // The close button sits on the title's first line, as a banner's does; the image's top is level with the
             // words', since a picture has no text baseline of its own. Stacked, the three go one under another.
             let line = theme.sideBySideLayout(

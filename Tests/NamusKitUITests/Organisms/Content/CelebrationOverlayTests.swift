@@ -1,11 +1,11 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct CelebrationOverlayTests {
-    typealias Written = LogCoverageTests.Written
     typealias Look = CelebrationOverlayLook
 
     static let people = [Avatar("Asha", size: .extraLarge), Avatar("Ravi", size: .extraLarge)]

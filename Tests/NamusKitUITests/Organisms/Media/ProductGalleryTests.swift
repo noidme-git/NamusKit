@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -52,9 +53,9 @@ struct ProductGalleryTests {
         #expect(played == [2])
         #expect(shown == 2)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "videoTapped index=2"),
-            LogCoverageTests.Written(.notice, "fullScreenShown index=2"),
-            LogCoverageTests.Written(.notice, "fullScreenShown index=1")
+            Written(.info, "videoTapped index=2"),
+            Written(.notice, "fullScreenShown index=2"),
+            Written(.notice, "fullScreenShown index=1")
         ])
     }
 
@@ -70,8 +71,8 @@ struct ProductGalleryTests {
         ProductGalleryLook.tapThumbnail(2, selection: selection.binding, events: events, moves: &moves)
         #expect(selection.value == 2)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "thumbnailTapped index=2"),
-            LogCoverageTests.Written(.info, "thumbnailTapped index=2")
+            Written(.info, "thumbnailTapped index=2"),
+            Written(.info, "thumbnailTapped index=2")
         ])
         #expect(!log.sink.entries.contains { $0.message.contains("clip") })
     }
@@ -103,9 +104,9 @@ struct ProductGalleryTests {
         events.fullScreenDismissed()
         events.videoTapped(index: 2)
         #expect(log.written == [
-            LogCoverageTests.Written(.notice, "fullScreenShown index=1"),
-            LogCoverageTests.Written(.notice, "fullScreenDismissed"),
-            LogCoverageTests.Written(.info, "videoTapped index=2")
+            Written(.notice, "fullScreenShown index=1"),
+            Written(.notice, "fullScreenDismissed"),
+            Written(.info, "videoTapped index=2")
         ])
         #expect(log.sink.entries.allSatisfy { $0.category == ProductGalleryEvents.category })
     }
@@ -204,7 +205,7 @@ struct ProductGalleryTests {
             $0 == ThumbnailStripLook.accessibility(Self.reading(Self.clip), at: 2, of: 3, isSelected: false)
         }
         #expect(selection.value == 2)
-        #expect(log.written.contains(LogCoverageTests.Written(.info, "thumbnailTapped index=2")))
+        #expect(log.written.contains(Written(.info, "thumbnailTapped index=2")))
     }
 
     @Test(

@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -35,7 +36,7 @@ struct LinkConfirmationTests {
 
     @Test(
         "A link of any other scheme does nothing, whatever the confirmation",
-        arguments: ["tel:+919876543210", "javascript:alert(1)", "file:///etc/hosts", "mailto:someone@example.com"],
+        arguments: [SamplePhoneNumber.link, "javascript:alert(1)", "file:///etc/hosts", "mailto:someone@example.com"],
         LinkConfirmation.allCases
     )
     func refused(address: String, confirmation: LinkConfirmation) throws {
@@ -61,7 +62,7 @@ struct LinkConfirmationTests {
         // Neither asks: it opens at once.
         #expect(try decision(plain, .whenUntrusted, around: .whenUntrusted) == .open(try Self.destination(plain)))
         // Not a web link: refused here, never handed to the action around it.
-        #expect(try decision("tel:+919876543210", .whenUntrusted, around: .always) == .refuse)
+        #expect(try decision(SamplePhoneNumber.link, .whenUntrusted, around: .always) == .refuse)
         #expect(try decision("javascript:alert(1)", .always, around: .whenUntrusted) == .refuse)
         // What its own inside asks of: the strictest of the two.
         #expect(LinkConfirmation.always.strictest(.whenUntrusted) == .always)
@@ -118,10 +119,10 @@ struct LinkConfirmationTests {
             "https://someone@example.com/"
         )])
         #expect(log.written == [
-            LogCoverageTests.Written(.notice, "asked punycode=false userInfo=false"),
-            LogCoverageTests.Written(.notice, "asked punycode=false userInfo=true"),
-            LogCoverageTests.Written(.info, "opened asked=false"),
-            LogCoverageTests.Written(.warning, "refused")
+            Written(.notice, "asked punycode=false userInfo=false"),
+            Written(.notice, "asked punycode=false userInfo=true"),
+            Written(.info, "opened asked=false"),
+            Written(.warning, "refused")
         ])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("example") && !$0.message.contains("someone") })
     }
@@ -142,7 +143,7 @@ struct LinkConfirmationTests {
             events: LinkConfirmationEvents(log: log.log)
         )
         #expect(opened.value == destination.url)
-        #expect(log.written == [LogCoverageTests.Written(.info, "opened asked=true")])
+        #expect(log.written == [Written(.info, "opened asked=true")])
     }
 
     @Test(

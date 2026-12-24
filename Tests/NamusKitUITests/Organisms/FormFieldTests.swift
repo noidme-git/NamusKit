@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -60,9 +61,9 @@ struct FormFieldTests {
         events.limitChanged(from: true, to: false)
         events.limitChanged(from: false, to: true)
         #expect(log.written == [
-            LogCoverageTests.Written(.warning, "overLimit"),
-            LogCoverageTests.Written(.debug, "withinLimit"),
-            LogCoverageTests.Written(.warning, "overLimit")
+            Written(.warning, "overLimit"),
+            Written(.debug, "withinLimit"),
+            Written(.warning, "overLimit")
         ])
     }
 
@@ -143,8 +144,8 @@ struct FormFieldTests {
         #expect(heard.words == ["Use letters and numbers", "That name is taken"])
         stage.show(Self.userName(error: ValidationMessage(String("That name is taken")), heard: heard, log: log))
         #expect(heard.words == ["Use letters and numbers", "That name is taken"], "the same words, made again")
-        let own = log.sink.entries.filter { $0.category == FormFieldEvents.category }.map(LogCoverageTests.Written.init)
-        #expect(own == [LogCoverageTests.Written(.warning, "invalid reason=other")], "the reason, written once")
+        let own = log.sink.entries.filter { $0.category == FormFieldEvents.category }.map(Written.init)
+        #expect(own == [Written(.warning, "invalid reason=other")], "the reason, written once")
     }
 
     /// A message made from a string literal took the `LocalizedStringKey` init, whose words the kit can't read, so two
@@ -190,8 +191,8 @@ struct FormFieldTests {
         events.validationChanged(from: .tooShort, to: nil)
         #expect(log.sink.entries.allSatisfy { $0.category == FormFieldEvents.category })
         #expect(log.written == [
-            LogCoverageTests.Written(.warning, "invalid reason=tooShort"),
-            LogCoverageTests.Written(.debug, "valid")
+            Written(.warning, "invalid reason=tooShort"),
+            Written(.debug, "valid")
         ])
     }
 
@@ -207,8 +208,8 @@ struct FormFieldTests {
         FormFieldLook.toggleReveal(isRevealed.binding, events: FormFieldEvents(log: log.log))
         #expect(!isRevealed.value)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "revealToggled isOn=true"),
-            LogCoverageTests.Written(.info, "revealToggled isOn=false")
+            Written(.info, "revealToggled isOn=true"),
+            Written(.info, "revealToggled isOn=false")
         ])
     }
 
@@ -289,10 +290,10 @@ extension FormFieldTests {
         let error = ValidationMessage(String("Use letters"), reason: .format)
         stage.show(Self.userName(error: error, heard: heard, log: log))
         stage.show(Self.userName(error: nil, heard: heard, log: log))
-        let own = log.sink.entries.filter { $0.category == FormFieldEvents.category }.map(LogCoverageTests.Written.init)
+        let own = log.sink.entries.filter { $0.category == FormFieldEvents.category }.map(Written.init)
         #expect(own == [
-            LogCoverageTests.Written(.warning, "invalid reason=format"),
-            LogCoverageTests.Written(.debug, "valid")
+            Written(.warning, "invalid reason=format"),
+            Written(.debug, "valid")
         ])
     }
 }

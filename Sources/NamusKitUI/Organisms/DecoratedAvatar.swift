@@ -235,8 +235,8 @@ enum DecoratedAvatarLook {
 
 #Preview("Decorated avatar") {
     ThemesPreview {
-        Avatar("Ada Lovelace").ring(.segments(seen: [true, false])).presence(.online)
-        Avatar("Grace Hopper", size: .large).presence(.online).ring(.progress(0.4, tone: .warning))
-        Avatar("Alan Turing", size: .extraLarge).presence(.online).editable {}
+        Avatar("Anya Lal").ring(.segments(seen: [true, false])).presence(.online)
+        Avatar("Gita Hegde", size: .large).presence(.online).ring(.progress(0.4, tone: .warning))
+        Avatar("Arun Thomas", size: .extraLarge).presence(.online).editable {}
     }
 }

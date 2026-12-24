@@ -92,6 +92,21 @@ struct PackageLayoutTests {
         )
     }
 
+    @Test("A kit that splits the levels with another holds only its own, and a level it gave away is a stray folder")
+    func splitLevels() {
+        let kit = ["Atoms/A.swift", "Molecules/.gitkeep", "Organisms/O.swift", "Templates/T.swift"]
+        let below = PackageLayout.levels(of: "NamusKitUI")
+        #expect(below == ["Atoms", "Molecules", "Organisms", "Templates"])
+        #expect(PackageLayout.problems(in: kit, allowing: [], levels: below) == [])
+        #expect(PackageLayout.problems(in: kit + ["Pages/P.swift"], allowing: [], levels: below)
+            == [.folderOutsideLevels("Pages")])
+        let gallery = PackageLayout.levels(of: "NamusKitUIGallery")
+        #expect(gallery == ["Pages"])
+        #expect(PackageLayout.problems(in: ["Pages/Shell/PageShell.swift"], allowing: [], levels: gallery) == [])
+        #expect(PackageLayout.problems(in: [], allowing: [], levels: gallery) == [.missingLevel("Pages")])
+        #expect(PackageLayout.levels(of: "NamusKitCore") == PackageLayout.levels)
+    }
+
     @Test("Every level is there, and holds a placeholder only while it's empty")
     func levelsAndPlaceholders() {
         #expect(
@@ -108,6 +123,18 @@ struct PackageLayoutTests {
 enum PackageLayout {
     /// The levels, smallest first.
     static let levels = ["Atoms", "Molecules", "Organisms", "Templates", "Pages"]
+
+    /// The kits that split the levels between them: NamusKitUI holds the four below Pages, and its gallery,
+    /// NamusKitUIGallery, the Pages level, so an app that links the kit builds none of its samples.
+    static let splitLevels: [String: [String]] = [
+        "NamusKitUI": ["Atoms", "Molecules", "Organisms", "Templates"],
+        "NamusKitUIGallery": ["Pages"]
+    ]
+
+    /// The levels `kit`'s sources and tests hold: all five, unless it splits them with another kit.
+    static func levels(of kit: String) -> [String] {
+        splitLevels[kit] ?? levels
+    }
 
     /// The empty file that keeps an empty level in git, which keeps no empty folders.
     static let placeholder = ".gitkeep"
@@ -133,18 +160,22 @@ enum PackageLayout {
     /// What breaks the layout in a kit's sources.
     static func sourceProblems(of kit: String, in root: URL) throws -> Set<Problem> {
         let folder = root.appending(path: "Sources").appending(path: kit)
-        return problems(in: try files(in: folder), allowing: ["\(kit).docc", "Resources"])
+        return problems(in: try files(in: folder), allowing: ["\(kit).docc", "Resources"], levels: levels(of: kit))
     }
 
     /// What breaks the layout in a kit's tests.
     static func testProblems(of kit: String, in root: URL) throws -> Set<Problem> {
         let folder = root.appending(path: "Tests").appending(path: "\(kit)Tests")
-        return problems(in: try files(in: folder), allowing: ["Resources"])
+        return problems(in: try files(in: folder), allowing: ["Resources"], levels: levels(of: kit))
     }
 
-    /// What breaks the layout in a folder holding `files`, given as paths relative to it, when it may hold
-    /// `extraFolders` beside the levels.
-    static func problems(in files: [String], allowing extraFolders: Set<String>) -> Set<Problem> {
+    /// What breaks the layout in a folder holding `files`, given as paths relative to it, when it holds `levels`, all
+    /// five unless its kit splits them, and may hold `extraFolders` beside them.
+    static func problems(
+        in files: [String],
+        allowing extraFolders: Set<String>,
+        levels: [String] = PackageLayout.levels
+    ) -> Set<Problem> {
         var problems: Set<Problem> = []
         var kept: Set<String> = []
         var filled: Set<String> = []

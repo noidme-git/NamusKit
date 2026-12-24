@@ -40,7 +40,7 @@ struct ClockUseTests {
             "the views' clock by default, which a test replaces through the environment",
         "NamusKitUI/Organisms/LoadedImage.swift":
             "the previews' image loader, whose slow load waits an hour so the loading state shows",
-        "NamusKitUI/Pages/":
+        "NamusKitUIGallery/Pages/":
             "the gallery's samples, which show the system's time as a person sees it, as previews do"
     ]
 

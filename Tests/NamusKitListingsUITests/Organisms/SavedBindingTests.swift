@@ -29,7 +29,7 @@ struct SavedBindingTests {
         try await self.init(policy: .standard)
     }
 
-    /// A model over a started centre with `policy`, whose backend holds ``listings``, and `saved` saved already.
+    /// A model over a started centre with `policy`, whose backend holds ``listings``, and `saved` already.
     init(policy: ListingCenter.Policy, saved: [SavedListing] = [], log: Log = .disabled) async throws {
         let clock = ManualClock(startDate: Samples.now)
         service = InMemoryListingService(

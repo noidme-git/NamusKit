@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -13,7 +14,7 @@ extension GridTemplateTests {
         let loadMore: @MainActor () async -> Void = { await gate.load() }
         func grid(_ phase: ContentPhase) -> some View {
             GridTemplate(phase: phase, loadMore: loadMore) {
-                ForEach(0..<4, id: \.self) { card in Text(verbatim: "\(LogCoverageTests.appText) \(card)") }
+                ForEach(0..<4, id: \.self) { card in Text(verbatim: "\(Written.appText) \(card)") }
             }
             .frame(width: 390, height: 640)
             .log(Log(category: "app", sink: sink, minimumLevel: .debug))
@@ -35,7 +36,7 @@ extension GridTemplateTests {
         let loadMore: @MainActor () async -> Void = { await gate.load() }
         func grid(cards: Int) -> some View {
             GridTemplate(loadMore: loadMore) {
-                ForEach(0..<cards, id: \.self) { card in Text(verbatim: "\(LogCoverageTests.appText) \(card)") }
+                ForEach(0..<cards, id: \.self) { card in Text(verbatim: "\(Written.appText) \(card)") }
             }
             .frame(width: 390, height: 640)
             .log(Log(category: "app", sink: sink, minimumLevel: .debug))
@@ -62,7 +63,7 @@ extension GridTemplateTests {
         func grid() -> some View {
             GridTemplate(loadMore: loadMore) {
                 ForEach(0..<source.cards, id: \.self) { card in
-                    Text(verbatim: "\(LogCoverageTests.appText) \(card)")
+                    Text(verbatim: "\(Written.appText) \(card)")
                 }
             }
             .frame(width: 390, height: 640)
@@ -121,7 +122,7 @@ extension GridTemplateTests {
         func grid() -> some View {
             GridTemplate(loadMore: loadMore) {
                 ForEach(0..<source.cards, id: \.self) { card in
-                    Text(verbatim: "\(LogCoverageTests.appText) \(card)")
+                    Text(verbatim: "\(Written.appText) \(card)")
                 }
             }
             .frame(width: 390, height: 640)
@@ -144,7 +145,7 @@ extension GridTemplateTests {
         let loadMore: @MainActor () async -> Void = { await pages.load() }
         func grid(_ phase: ContentPhase = .loaded) -> some View {
             GridTemplate(phase: phase, loadMore: loadMore) {
-                ForEach(0..<2, id: \.self) { card in Text(verbatim: "\(LogCoverageTests.appText) \(card)") }
+                ForEach(0..<2, id: \.self) { card in Text(verbatim: "\(Written.appText) \(card)") }
                 if pages.showsRetry {
                     Text(verbatim: "Couldn't load more")
                 }

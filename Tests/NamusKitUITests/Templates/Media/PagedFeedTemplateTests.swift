@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -63,7 +64,7 @@ struct PagedFeedTemplateTests {
         PagedFeedTemplateLook.run("share", in: actions, events: events)
         PagedFeedTemplateLook.run("gone", in: actions, events: events)
         #expect(ran.ids == ["share"])
-        #expect(log.written == [LogCoverageTests.Written(.info, "menuItemChosen index=1")])
+        #expect(log.written == [Written(.info, "menuItemChosen index=1")])
     }
 
     @Test("It writes the page at debug, and the pinned sheet opened and the sound turned off or on at info")
@@ -75,10 +76,10 @@ struct PagedFeedTemplateTests {
         events.muted(false)
         events.muted(true)
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "page index=2"),
-            LogCoverageTests.Written(.info, "pinnedOpened index=1"),
-            LogCoverageTests.Written(.info, "muted isOn=false"),
-            LogCoverageTests.Written(.info, "muted isOn=true")
+            Written(.debug, "page index=2"),
+            Written(.info, "pinnedOpened index=1"),
+            Written(.info, "muted isOn=false"),
+            Written(.info, "muted isOn=true")
         ])
         #expect(PagedFeedTemplateEvents.category == "ui.paged-feed-template")
     }
@@ -145,9 +146,9 @@ struct PagedFeedTemplateTests {
         let log = ComponentLog()
         _ = ImageRenderer(content: Self.feed(position: nil).frame(width: 390, height: 844).log(log.log)).cgImage
         let written = log.sink.entries.filter { $0.category == PagedFeedTemplateEvents.category }
-        #expect(written.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "appeared phase=loaded"),
-            LogCoverageTests.Written(.debug, "page index=0")
+        #expect(written.map(Written.init) == [
+            Written(.notice, "appeared phase=loaded"),
+            Written(.debug, "page index=0")
         ])
         #expect(!log.sink.entries.contains { $0.message.contains("Clip") })
     }

@@ -323,7 +323,7 @@ enum TimestampDay: Hashable, CaseIterable {
 
 /// When a timestamp's text updates: now, then as each new minute, day or year starts in the calendar's time zone,
 /// whichever changes how its date is written; or only now, for a time of day. A countdown in days updates on its days.
-struct CalendarBoundarySchedule: TimelineSchedule {
+package struct CalendarBoundarySchedule: TimelineSchedule {
     /// The unit whose starts the text updates at; nil for none after the first.
     let component: Calendar.Component?
     /// The calendar the units are counted in, in the time zone the date is shown in.
@@ -336,7 +336,7 @@ struct CalendarBoundarySchedule: TimelineSchedule {
     }
 
     /// The dates from `startDate`.
-    func entries(from startDate: Date, mode: TimelineScheduleMode) -> Entries {
+    package func entries(from startDate: Date, mode: TimelineScheduleMode) -> Entries {
         Entries(upcoming: startDate, schedule: self)
     }
 
@@ -346,13 +346,13 @@ struct CalendarBoundarySchedule: TimelineSchedule {
     }
 
     /// A start, then the start of each unit after it.
-    struct Entries: Sequence, IteratorProtocol {
+    package struct Entries: Sequence, IteratorProtocol {
         /// The date the next call returns.
         var upcoming: Date?
         /// The schedule the dates follow.
         let schedule: CalendarBoundarySchedule
 
-        mutating func next() -> Date? {
+        package mutating func next() -> Date? {
             guard let date = upcoming else { return nil }
             upcoming = schedule.start(after: date)
             return date

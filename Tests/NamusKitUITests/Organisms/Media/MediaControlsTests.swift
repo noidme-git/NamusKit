@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -78,9 +79,9 @@ struct MediaControlsTests {
         #expect(plays == 2)
         #expect(pauses == 1)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "playTapped"),
-            LogCoverageTests.Written(.info, "retryTapped"),
-            LogCoverageTests.Written(.info, "pauseTapped")
+            Written(.info, "playTapped"),
+            Written(.info, "retryTapped"),
+            Written(.info, "pauseTapped")
         ])
     }
 
@@ -96,7 +97,7 @@ struct MediaControlsTests {
         position.value = .milliseconds(40_300)
         MediaControlsLook.seek(position.binding, to: 40, events: events)
         #expect(position.value == .milliseconds(40_300))
-        #expect(log.written == [LogCoverageTests.Written(.info, "seeked to=underOneMinute")])
+        #expect(log.written == [Written(.info, "seeked to=underOneMinute")])
     }
 
     @Test("A swipe up on the scrubber seeks the tokens' step on, once")
@@ -111,7 +112,7 @@ struct MediaControlsTests {
         .adjust(.increment, where: { $0.element == .ignoringParts })
         #expect(position.value == .seconds(17))
         let own = log.sink.entries.filter { $0.category == MediaControlsEvents.category }
-        #expect(own.map(LogCoverageTests.Written.init) == [LogCoverageTests.Written(.info, "seeked to=underOneMinute")])
+        #expect(own.map(Written.init) == [Written(.info, "seeked to=underOneMinute")])
     }
 
     @Test("The scrubber's bounds are the whole length, in whole seconds; with no length, or once failed, it can't move")
@@ -138,8 +139,8 @@ struct MediaControlsTests {
         MediaControlsLook.toggleMute(isMuted.binding, events: MediaControlsEvents(log: log.log))
         #expect(!isMuted.value)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "muteToggled to=on"),
-            LogCoverageTests.Written(.info, "muteToggled to=off")
+            Written(.info, "muteToggled to=on"),
+            Written(.info, "muteToggled to=off")
         ])
         #expect(Self.labels(in: Self.controls(.paused, isMuted: .constant(true))).contains("Unmute"))
         let silent = Self.labels(in: Self.controls(.paused, isMuted: nil))
@@ -154,7 +155,7 @@ struct MediaControlsTests {
         var taps = 0
         MediaControlsLook.pictureInPicture(events: MediaControlsEvents(log: log.log)) { taps += 1 }
         #expect(taps == 1)
-        #expect(log.written == [LogCoverageTests.Written(.info, "pictureInPictureTapped")])
+        #expect(log.written == [Written(.info, "pictureInPictureTapped")])
     }
 
     @Test("Once it can't play it says so once, and writes a warning; each change of state is written at debug")
@@ -172,9 +173,9 @@ struct MediaControlsTests {
         stage.show(drawn(.failed))
         #expect(heard.words == ["Couldn't play"])
         let own = log.sink.entries.filter { $0.category == MediaControlsEvents.category }
-        #expect(own.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.debug, "stateChanged state=failed"),
-            LogCoverageTests.Written(.warning, "playbackFailed")
+        #expect(own.map(Written.init) == [
+            Written(.debug, "stateChanged state=failed"),
+            Written(.warning, "playbackFailed")
         ])
     }
 

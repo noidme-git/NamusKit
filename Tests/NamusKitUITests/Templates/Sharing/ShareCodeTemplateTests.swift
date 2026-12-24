@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -8,8 +9,6 @@ import Testing
 /// layout in both directions and at the largest text size.
 @MainActor
 struct ShareCodeTemplateTests {
-    typealias Written = LogCoverageTests.Written
-
     @Test("The events write each share, scan and confirmed reset at info, and a failed reset at error")
     func entries() {
         let log = ComponentLog()
@@ -90,14 +89,14 @@ struct ShareCodeTemplateTests {
         func shareCode(isShown: Bool) -> some View {
             Shown(isShown: isShown) {
                 ShareCodeTemplate(
-                    resetTitle: Text(verbatim: LogCoverageTests.appText),
-                    resetMessage: Text(verbatim: LogCoverageTests.appText)
+                    resetTitle: Text(verbatim: Written.appText),
+                    resetMessage: Text(verbatim: Written.appText)
                 ) {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 } header: {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 } link: {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 } reset: {}
                 .frame(width: 390, height: 640)
             }
@@ -110,7 +109,7 @@ struct ShareCodeTemplateTests {
             Written(.notice, "appeared phase=loaded"),
             Written(.notice, "disappeared")
         ])
-        #expect(!log.sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!log.sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("It draws the app's code and its link")

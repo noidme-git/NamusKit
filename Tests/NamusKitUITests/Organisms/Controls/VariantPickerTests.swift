@@ -1,12 +1,11 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct VariantPickerTests {
-    typealias Written = LogCoverageTests.Written
-
     /// A shirt's colours, the second out of stock.
     static let colour = VariantDimension(
         id: "colour",

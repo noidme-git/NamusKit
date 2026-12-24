@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -102,8 +103,8 @@ struct PollOptionRowTests {
         PollOptionRowEvents(log: log.log).chosen(false, index: 3)
         #expect(votes == 1)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "tapped index=3"),
-            LogCoverageTests.Written(.debug, "chosen isOn=false index=3")
+            Written(.info, "tapped index=3"),
+            Written(.debug, "chosen isOn=false index=3")
         ])
     }
 

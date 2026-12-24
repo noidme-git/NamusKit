@@ -1,5 +1,6 @@
 import NamusKitCore
 import NamusKitTesting
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -8,8 +9,6 @@ import Testing
 /// never while motion is reduced, VoiceOver or Switch Control runs, or a person has taken over.
 @MainActor
 struct CarouselAutoAdvanceTests {
-    typealias Written = LogCoverageTests.Written
-
     /// A page of the carousels drawn here.
     struct Page: Identifiable {
         let id: String

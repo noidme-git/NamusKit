@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -117,7 +118,7 @@ struct QuoteBlockTests {
             drawn.redraw()
         }
         #expect(loader.pixelSizes.count == asked + 1, "Try Again loads the thumbnail again")
-        #expect(log.written.filter { $0.level == .info } == [LogCoverageTests.Written(.info, "retryTapped")])
+        #expect(log.written.filter { $0.level == .info } == [Written(.info, "retryTapped")])
         try drawn.activate { $0.activation == ViewAccessibility.ActionValue(QuoteBlockLook.Action.jump) }
         #expect(jumped == 1)
         // A quote that only shows takes no tap: its thumbnail keeps a button of its own, and VoiceOver its action.
@@ -141,7 +142,7 @@ struct QuoteBlockTests {
         var jumped = 0
         try DrawnAccessibility(QuoteBlock(Self.text) { jumped += 1 }.log(log.log)).activate()
         #expect(jumped == 1)
-        #expect(log.written == [LogCoverageTests.Written(.info, "tapped")])
+        #expect(log.written == [Written(.info, "tapped")])
     }
 
     @Test(

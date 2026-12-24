@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -75,16 +76,16 @@ extension DeliveryCheckTests {
     }
 
     /// The view took the code an estimate answers from changes in the estimate's value, so a saved address whose kept
-    /// estimate equals the last one, as the sample shop's home and work do, was hidden as the old code's behind the
+    /// estimate equals the last one, as two saved addresses served alike do, was hidden as the old code's behind the
     /// field and Check.
     @Test("Drawn, a saved address's code and the answer kept for it show at once, even one equal to the last")
     func savedAddress() async {
         let heard = HeardAnnouncements()
+        // Both codes keep the one estimate, equal by value.
         let home = "560034", work = "411014"
-        #expect(SampleShop.estimate(for: home) == SampleShop.estimate(for: work), "equal by value")
         let page = DeliveryPage(
             postalCode: home,
-            answer: DeliveryCheck.Answer(postalCode: home, estimate: SampleShop.estimate(for: home)),
+            answer: DeliveryCheck.Answer(postalCode: home, estimate: Self.deliverable),
             estimate: Self.deliverable
         )
         let drawn = DrawnAccessibility(
@@ -94,7 +95,7 @@ extension DeliveryCheckTests {
         )
         #expect(drawn.applied.contains(DeliveryCheckLook.deliverToAccessibility(home)), "the first address")
         page.postalCode = work
-        page.answer = DeliveryCheck.Answer(postalCode: work, estimate: SampleShop.estimate(for: work))
+        page.answer = DeliveryCheck.Answer(postalCode: work, estimate: Self.deliverable)
         let other = DeliveryCheckLook.deliverToAccessibility(work)
         await Self.settle(drawn) { drawn.applied.contains(other) }
         #expect(drawn.applied.contains(other), "the code the answer is for")
@@ -115,7 +116,7 @@ extension DeliveryCheckTests {
         let home = "560034", work = "411014"
         let page = DeliveryPage(
             postalCode: home,
-            answer: DeliveryCheck.Answer(postalCode: home, estimate: SampleShop.estimate(for: home)),
+            answer: DeliveryCheck.Answer(postalCode: home, estimate: Self.deliverable),
             estimate: Self.deliverable
         )
         let drawn = DrawnAccessibility(
@@ -128,11 +129,11 @@ extension DeliveryCheckTests {
         await Self.settle(drawn) { drawn.applied.contains(check) }
         try #require(drawn.applied.contains(check), "Change brings the field back")
         #expect(!drawn.applied.contains(FactRowLook.accessibility), "and hides the estimate it changes")
-        page.answer = DeliveryCheck.Answer(postalCode: home, estimate: SampleShop.estimate(for: home))
+        page.answer = DeliveryCheck.Answer(postalCode: home, estimate: Self.deliverable)
         drawn.redraw()
         #expect(drawn.applied.contains(check), "the code being changed stays open, whatever the app passes for it")
         page.postalCode = work
-        page.answer = DeliveryCheck.Answer(postalCode: work, estimate: SampleShop.estimate(for: work))
+        page.answer = DeliveryCheck.Answer(postalCode: work, estimate: Self.deliverable)
         let other = DeliveryCheckLook.deliverToAccessibility(work)
         await Self.settle(drawn) { drawn.applied.contains(other) }
         #expect(drawn.applied.contains(other), "the saved address's code")
@@ -140,7 +141,7 @@ extension DeliveryCheckTests {
         #expect(!drawn.applied.contains(check), "no field and Check")
         // Back to the code Change was tapped on, with its kept answer: the Change ended as the field closed.
         page.postalCode = home
-        page.answer = DeliveryCheck.Answer(postalCode: home, estimate: SampleShop.estimate(for: home))
+        page.answer = DeliveryCheck.Answer(postalCode: home, estimate: Self.deliverable)
         let back = DeliveryCheckLook.deliverToAccessibility(home)
         await Self.settle(drawn) { drawn.applied.contains(back) }
         #expect(drawn.applied.contains(back), "the first code again, with its kept answer")

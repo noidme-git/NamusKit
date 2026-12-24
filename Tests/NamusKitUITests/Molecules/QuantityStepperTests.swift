@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -79,12 +80,12 @@ struct QuantityStepperTests {
         #expect(removed == 1)
         #expect(value.value == 1)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "incremented source=button"),
-            LogCoverageTests.Written(.warning, "atMaximum"),
-            LogCoverageTests.Written(.info, "decremented source=button"),
-            LogCoverageTests.Written(.warning, "atMinimum"),
-            LogCoverageTests.Written(.warning, "atMinimum"),
-            LogCoverageTests.Written(.info, "removeTapped source=button")
+            Written(.info, "incremented source=button"),
+            Written(.warning, "atMaximum"),
+            Written(.info, "decremented source=button"),
+            Written(.warning, "atMinimum"),
+            Written(.warning, "atMinimum"),
+            Written(.info, "removeTapped source=button")
         ])
     }
 
@@ -98,8 +99,8 @@ struct QuantityStepperTests {
         try drawn.performAction(named: "Remove")
         #expect(removed == 1)
         #expect(log.written == [
-            LogCoverageTests.Written(.warning, "atMinimum"),
-            LogCoverageTests.Written(.info, "removeTapped source=accessibility")
+            Written(.warning, "atMinimum"),
+            Written(.info, "removeTapped source=accessibility")
         ])
     }
 
@@ -115,7 +116,7 @@ struct QuantityStepperTests {
         }
         #expect(value.value == 4)
         #expect(removed == 0)
-        let refused = LogCoverageTests.Written(.warning, "refused reason=updating")
+        let refused = Written(.warning, "refused reason=updating")
         #expect(log.written == [refused, refused, refused])
         let updating = QuantityStepperLook.valueAccessibility(value: 4, canRemove: true, isUpdating: true)
         #expect(AccessibilityWords(updating).value == "In progress")
@@ -140,8 +141,8 @@ struct QuantityStepperTests {
         )
         #expect(heard.words == ["In progress"])
         #expect(changes.written == [
-            LogCoverageTests.Written(.debug, "updating isOn=true"),
-            LogCoverageTests.Written(.debug, "updating isOn=false")
+            Written(.debug, "updating isOn=true"),
+            Written(.debug, "updating isOn=false")
         ])
     }
 

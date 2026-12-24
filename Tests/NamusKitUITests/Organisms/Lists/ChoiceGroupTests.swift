@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -11,7 +12,7 @@ struct ChoiceGroupTests {
         var reason: String?
     }
 
-    static let methods = [Method(id: "upi"), Method(id: "card"), Method(id: "cash", reason: "Not for this order")]
+    static let methods = [Method(id: "bank"), Method(id: "card"), Method(id: "cash", reason: "Not for this order")]
 
     static func reason(_ method: Method) -> Text? {
         method.reason.map { Text(verbatim: $0) }
@@ -34,7 +35,7 @@ struct ChoiceGroupTests {
     func single() {
         let log = ComponentLog()
         let events = ChoiceGroupEvents(log: log.log)
-        let chosen = HeldValue<String?>("upi")
+        let chosen = HeldValue<String?>("bank")
         let selection = OptionSelection.single(chosen.binding)
         let options = Self.options()
         func choose(_ id: String, at index: Int) -> OptionSelection<String>.Outcome {
@@ -46,27 +47,27 @@ struct ChoiceGroupTests {
         #expect(chosen.value == "card", "a tap on the chosen row keeps it, as a radio button does")
         #expect(choose("cash", at: 2) == .unchanged)
         #expect(chosen.value == "card")
-        #expect(log.written == [LogCoverageTests.Written(.info, "chosen index=1")])
+        #expect(log.written == [Written(.info, "chosen index=1")])
     }
 
     @Test("Of several, a tap chooses or clears its row; a disabled row that's chosen can be cleared, not chosen again")
     func multiple() {
         let log = ComponentLog()
         let events = ChoiceGroupEvents(log: log.log)
-        let chosen = HeldValue<Set<String>>(["upi", "cash"])
+        let chosen = HeldValue<Set<String>>(["bank", "cash"])
         let selection = OptionSelection.multiple(chosen.binding, limit: nil)
         let options = Self.options()
         func choose(_ id: String, at index: Int) -> OptionSelection<String>.Outcome {
             ChoiceGroupLook.choose(id, at: index, selection: selection, options: options, events: events)
         }
         choose("card", at: 1)
-        #expect(chosen.value == ["upi", "card", "cash"])
+        #expect(chosen.value == ["bank", "card", "cash"])
         choose("cash", at: 2)
-        #expect(chosen.value == ["upi", "card"])
+        #expect(chosen.value == ["bank", "card"])
         #expect(choose("cash", at: 2) == .unchanged)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "chosen index=1"),
-            LogCoverageTests.Written(.info, "cleared index=2")
+            Written(.info, "chosen index=1"),
+            Written(.info, "cleared index=2")
         ])
         #expect(ChoiceRowLook.isTakingTaps(isEnabled: false, isSelected: true, allowsMultiple: true))
         #expect(!ChoiceRowLook.isTakingTaps(isEnabled: false, isSelected: true, allowsMultiple: false))
@@ -79,7 +80,7 @@ struct ChoiceGroupTests {
         let container = ChoiceGroupLook.accessibility(title: Text(verbatim: "Pay with"))
         #expect(container.element == .container)
         #expect(AccessibilityWords(container).label == "Pay with")
-        let applied = AppliedAccessibilityReading.values(in: Self.group(selection: .constant("upi")))
+        let applied = AppliedAccessibilityReading.values(in: Self.group(selection: .constant("bank")))
         #expect(applied.contains(ChoiceGroupLook.accessibility(title: Text(String("Pay with")))))
         #expect(applied.contains(ChoiceRowLook.accessibility(isSelected: true, index: 0, isTakingTaps: true)))
         #expect(applied.contains(ChoiceRowLook.accessibility(isSelected: false, index: 1, isTakingTaps: true)))
@@ -103,7 +104,7 @@ struct ChoiceGroupTests {
     func disabledReason() throws {
         let log = ComponentLog()
         _ = Stage(Self.group(selection: .constant(nil)).log(log.log))
-        #expect(log.written.contains(LogCoverageTests.Written(.debug, "disabledShown index=2")))
+        #expect(log.written.contains(Written(.debug, "disabledShown index=2")))
         #expect(!log.written.contains { $0.message.contains("Not for this order") })
         let probed = ChoiceGroup(String("Pay with"), options: Self.methods, selection: .constant(nil)) { method in
             Text(verbatim: method.id)
@@ -122,12 +123,12 @@ struct ChoiceGroupTests {
     @Test("A change of the selection is written at debug: of one, its identifier redacted; of several, how many")
     func selectionWritten() {
         let log = ComponentLog()
-        let stage = Stage(Self.group(selection: .constant("upi")).log(log.log))
+        let stage = Stage(Self.group(selection: .constant("bank")).log(log.log))
         stage.show(Self.group(selection: .constant("card")).log(log.log))
         let selection = log.written.filter { $0.message.hasPrefix("selection") }
         #expect(selection.count == 1)
         #expect(selection.first?.level == .debug)
-        #expect(selection.first.map { LogCoverageTests.hasEntryShape($0.message) } == true)
+        #expect(selection.first.map { Written.hasEntryShape($0.message) } == true)
         #expect(selection.first?.message.contains("card") == false, "the identifier is redacted")
         let several = ComponentLog()
         func group(_ chosen: Set<String>) -> some View {
@@ -136,9 +137,9 @@ struct ChoiceGroupTests {
             }
             .log(several.log)
         }
-        let multiple = Stage(group(["upi"]))
-        multiple.show(group(["upi", "card"]))
-        #expect(several.written == [LogCoverageTests.Written(.debug, "selection count=2")])
+        let multiple = Stage(group(["bank"]))
+        multiple.show(group(["bank", "card"]))
+        #expect(several.written == [Written(.debug, "selection count=2")])
     }
 
     @Test(
@@ -146,7 +147,7 @@ struct ChoiceGroupTests {
         arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
-        let group = ChoiceGroup(String("Pay with"), options: [Method(id: "upi")], selection: .constant("upi")) { _ in
+        let group = ChoiceGroup(String("Pay with"), options: [Method(id: "bank")], selection: .constant("bank")) { _ in
             ComponentDirection.probe(ComponentDirection.red)
         }
         .frame(width: 280)
@@ -164,16 +165,16 @@ struct ChoiceGroupTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        let one = [Method(id: "upi")]
+        let one = [Method(id: "bank")]
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
-            ChoiceGroup(title, options: one, selection: .constant(nil)) { _ in Text(verbatim: "UPI") }
+            ChoiceGroup(title, options: one, selection: .constant(nil)) { _ in Text(verbatim: "Bank app") }
         }
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
-            ChoiceGroup(Text(verbatim: "Pay"), options: one, selection: .constant("upi")) { _ in title }
+            ChoiceGroup(Text(verbatim: "Pay"), options: one, selection: .constant("bank")) { _ in title }
         }
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { reason in
             ChoiceGroup(Text(verbatim: "Pay"), options: one, selection: .constant(nil)) { _ in
-                Text(verbatim: "UPI")
+                Text(verbatim: "Bank app")
             } disabledReason: { _ in
                 reason
             }
@@ -194,7 +195,7 @@ struct ChoiceGroupTests {
         arguments: Theme.Family.allCases, ComponentDirection.directions
     )
     func accessoryFollows(family: Theme.Family, direction: LayoutDirection) throws {
-        let group = ChoiceGroup(String("Pay with"), options: [Method(id: "upi")], selection: .constant("upi")) { _ in
+        let group = ChoiceGroup(String("Pay with"), options: [Method(id: "bank")], selection: .constant("bank")) { _ in
             ComponentDirection.probe(ComponentDirection.red)
         }
         .rowAccessory { _ in

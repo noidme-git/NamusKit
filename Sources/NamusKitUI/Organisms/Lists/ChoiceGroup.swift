@@ -130,12 +130,13 @@ public struct ChoiceGroup<Option: Identifiable, Row: View, Accessory: View, Expa
         )
     }
 
-    /// This group with `content` under each chosen row, such as the apps to pay from under UPI, or a card's security
-    /// code under the card: it opens as the row is chosen and closes as another is, in the theme's standard motion, as
-    /// a disclosure's content does. Only the group's rows move, and only as what's open under them changes: a choice
-    /// between rows with nothing to open moves nothing, and nothing of the app's that reads the selection moves with
-    /// it. It sits outside the button that chooses the row, so its own controls take their own taps, and lines up with
-    /// the row's content. A row that can't be chosen opens nothing, even where the app chose it.
+    /// This group with `content` under each chosen row, such as the field for a payment ID under the bank app, or a
+    /// card's security code under the card: it opens as the row is chosen and closes as another is, in the theme's
+    /// standard motion, as a disclosure's content does. Only the group's rows move, and only as what's open under them
+    /// changes: a choice between rows with nothing to open moves nothing, and nothing of the app's that reads the
+    /// selection moves with it. It sits outside the button that chooses the row, so its own controls take their own
+    /// taps, and lines up with the row's content. A row that can't be chosen opens nothing, even where the app chose
+    /// it.
     ///
     /// VoiceOver hears the row as expanded while its content shows, and a person's choice of the row moves VoiceOver
     /// into the content, a group read in its own order.

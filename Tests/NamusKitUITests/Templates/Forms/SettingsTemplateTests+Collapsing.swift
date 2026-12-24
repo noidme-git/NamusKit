@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -31,19 +32,19 @@ extension SettingsTemplateTests {
     @ViewBuilder
     static func collapsingSections(isExpanded: Binding<Bool>, hasHeader: Bool) -> some View {
         Section {
-            Text(verbatim: LogCoverageTests.appText)
+            Text(verbatim: Written.appText)
         } header: {
-            Text(verbatim: LogCoverageTests.appText)
+            Text(verbatim: Written.appText)
         }
         Section {
-            Toggle(isOn: .constant(true)) { Text(verbatim: LogCoverageTests.appText) }
+            Toggle(isOn: .constant(true)) { Text(verbatim: Written.appText) }
                 .toggleStyle(.selectionMark)
         } header: {
             if hasHeader {
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             }
         } footer: {
-            Text(verbatim: LogCoverageTests.appText)
+            Text(verbatim: Written.appText)
         }
         .collapsibleSection(isExpanded: isExpanded)
     }
@@ -106,9 +107,9 @@ extension SettingsTemplateTests {
         let toggled = try #require(report.sectionToggled)
         toggled(1, false)
         toggled(1, true)
-        #expect(sink.entries.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.info, "sectionToggled section=1 isExpanded=false"),
-            LogCoverageTests.Written(.info, "sectionToggled section=1 isExpanded=true")
+        #expect(sink.entries.map(Written.init) == [
+            Written(.info, "sectionToggled section=1 isExpanded=false"),
+            Written(.info, "sectionToggled section=1 isExpanded=true")
         ])
         #expect(sink.entries.map(\.category) == Array(repeating: SettingsTemplateEvents.category, count: 2))
     }
@@ -145,9 +146,9 @@ extension SettingsTemplateTests {
         #expect(isExpanded.value)
         let own = log.sink.entries
             .filter { $0.category == SettingsTemplateEvents.category && $0.message.hasPrefix("sectionToggled") }
-            .map(LogCoverageTests.Written.init)
-        #expect(own == [LogCoverageTests.Written(.info, "sectionToggled section=1 isExpanded=true")])
-        #expect(!log.sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+            .map(Written.init)
+        #expect(own == [Written(.info, "sectionToggled section=1 isExpanded=true")])
+        #expect(!log.sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test(

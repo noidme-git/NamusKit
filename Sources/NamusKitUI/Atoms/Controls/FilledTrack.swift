@@ -20,7 +20,7 @@ import SwiftUI
 ///
 /// - Used by: ``RangeSlider``'s track, ``CapacityGaugeStyle``'s bar, ``PageIndicator``'s segments and
 ///   ``ScaleIndicator``'s track.
-struct FilledTrack: View {
+package struct FilledTrack: View {
     private let filled: ClosedRange<Double>
     private let tone: Tone
 
@@ -30,7 +30,7 @@ struct FilledTrack: View {
     ///   - filled: The part that's filled, as shares of the track from 0 (its leading end) to 1 (its trailing end).
     ///     Shares outside that range are kept to it.
     ///   - tone: The colour of the filled part: the accent by default.
-    init(filled: ClosedRange<Double>, tone: Tone = .accent) {
+    package init(filled: ClosedRange<Double>, tone: Tone = .accent) {
         self.filled = filled
         self.tone = tone
     }
@@ -39,7 +39,7 @@ struct FilledTrack: View {
     @Environment(\.isEnabled) private var isEnabled
     @TextScale(relativeTo: .body) private var textScale
 
-    var body: some View {
+    package var body: some View {
         let thickness = TrackLook.thickness(theme.components.filledTrack, textScale: textScale)
         let shape = theme.corners.smallControl
         let span = TrackLook.span(filled)

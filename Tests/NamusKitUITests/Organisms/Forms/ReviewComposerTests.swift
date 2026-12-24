@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -94,9 +95,9 @@ struct ReviewComposerTests {
         events.validationFailed(part: ReviewComposerLook.logName(of: .rating), reason: .missing)
         events.edited(part: ReviewComposerLook.logName(of: .text))
         #expect(log.written == [
-            LogCoverageTests.Written(.notice, "shown parts=4"),
-            LogCoverageTests.Written(.warning, "validationFailed part=rating reason=missing"),
-            LogCoverageTests.Written(.debug, "edited part=text")
+            Written(.notice, "shown parts=4"),
+            Written(.warning, "validationFailed part=rating reason=missing"),
+            Written(.debug, "edited part=text")
         ])
         #expect(log.sink.entries.allSatisfy { $0.category == "ui.review-composer" })
     }
@@ -112,16 +113,16 @@ struct ReviewComposerTests {
     @Test("Drawn, it writes that it shows, each part in error, and each change of rating, never the review's words")
     func drawnLogs() {
         let log = ComponentLog()
-        let appText = LogCoverageTests.appText
+        let appText = Written.appText
         let draft = ReviewDraft(rating: 0, title: appText, text: appText)
         let stage = Stage(Host(draft, fields: Self.everyPart(ratingError: Self.missing)).frame(width: 360).log(log.log))
         stage.show(Host(ReviewDraft(rating: 0, title: appText, text: appText), fields: Self.everyPart())
             .frame(width: 360)
             .log(log.log))
         let own = log.sink.entries.filter { $0.category == ReviewComposerEvents.category }
-        #expect(own.map(LogCoverageTests.Written.init) == [
-            LogCoverageTests.Written(.notice, "shown parts=4"),
-            LogCoverageTests.Written(.warning, "validationFailed part=rating reason=missing")
+        #expect(own.map(Written.init) == [
+            Written(.notice, "shown parts=4"),
+            Written(.warning, "validationFailed part=rating reason=missing")
         ])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains(appText) })
     }

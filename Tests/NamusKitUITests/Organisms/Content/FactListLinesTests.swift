@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -66,8 +67,8 @@ struct FactListLinesTests {
             events: FactListEvents(log: log.log)
         )
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "showAll"),
-            LogCoverageTests.Written(.debug, "revealed count=1")
+            Written(.info, "showAll"),
+            Written(.debug, "revealed count=1")
         ])
         #expect(!log.sink.entries.contains { $0.message.contains("line-words") })
     }

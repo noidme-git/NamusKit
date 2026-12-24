@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -154,9 +155,9 @@ struct SelectionMarkToggleMixedTests {
         stage.show(toggle([true, true]))
         stage.show(toggle([false, false]))
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "changed isOn=false isMixed=true"),
-            LogCoverageTests.Written(.debug, "changed isOn=true"),
-            LogCoverageTests.Written(.debug, "changed isOn=false")
+            Written(.debug, "changed isOn=false isMixed=true"),
+            Written(.debug, "changed isOn=true"),
+            Written(.debug, "changed isOn=false")
         ])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("Select") })
     }

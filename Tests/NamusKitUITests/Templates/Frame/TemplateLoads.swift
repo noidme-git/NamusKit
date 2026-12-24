@@ -48,13 +48,3 @@ final class LoadGate {
         }
     }
 }
-
-/// Lets the main actor run the work a drawing left queued on it, such as a template's request for more, before a test
-/// looks at what it did: everything here runs on the main actor, so a bounded number of turns runs it all, with no
-/// clock and no sleep.
-@MainActor
-func settle() async {
-    for _ in 0..<20 {
-        await Task.yield()
-    }
-}

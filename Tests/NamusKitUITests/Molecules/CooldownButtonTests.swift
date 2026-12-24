@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -63,12 +64,12 @@ struct CooldownButtonTests {
         change(.ready, .ready, title: nil)
         #expect(heard.words == ["Resend code is available", "Available now"])
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "phaseChanged phase=cooling"),
-            LogCoverageTests.Written(.debug, "phaseChanged phase=ready"),
-            LogCoverageTests.Written(.debug, "phaseChanged phase=working"),
-            LogCoverageTests.Written(.debug, "phaseChanged phase=ready"),
-            LogCoverageTests.Written(.debug, "phaseChanged phase=ready"),
-            LogCoverageTests.Written(.debug, "phaseChanged phase=ready")
+            Written(.debug, "phaseChanged phase=cooling"),
+            Written(.debug, "phaseChanged phase=ready"),
+            Written(.debug, "phaseChanged phase=working"),
+            Written(.debug, "phaseChanged phase=ready"),
+            Written(.debug, "phaseChanged phase=ready"),
+            Written(.debug, "phaseChanged phase=ready")
         ])
     }
 
@@ -78,7 +79,7 @@ struct CooldownButtonTests {
         let events = CooldownButtonEvents(log: log.log)
         #expect(CooldownButtonLook.tap(isWorking: false, events: events), "the action starts")
         #expect(!CooldownButtonLook.tap(isWorking: true, events: events), "one at a time: none while it works")
-        #expect(log.written == [LogCoverageTests.Written(.info, "tapped")])
+        #expect(log.written == [Written(.info, "tapped")])
     }
 
     /// Activating the button, as VoiceOver's double tap, Voice Control's "Tap" and Full Keyboard Access do, pressed the

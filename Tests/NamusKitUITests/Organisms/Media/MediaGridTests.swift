@@ -1,11 +1,11 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct MediaGridTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = MediaGridLook
 
     /// Two months: three photos in December, then a video and a photo in November.

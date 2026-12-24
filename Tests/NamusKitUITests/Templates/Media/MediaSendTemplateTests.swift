@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -8,8 +9,6 @@ import Testing
 /// and its bars in both directions and at the largest text size.
 @MainActor
 struct MediaSendTemplateTests {
-    typealias Written = LogCoverageTests.Written
-
     @Test("The events write each option toggled, item removed and send at info, by position and count")
     func entries() {
         let log = ComponentLog()
@@ -132,13 +131,13 @@ struct MediaSendTemplateTests {
         func mediaSend(isShown: Bool) -> some View {
             Shown(isShown: isShown) {
                 MediaSendTemplate(itemCount: 2) {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 } tools: {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 } caption: { _ in
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 } recipients: {
-                    Text(verbatim: LogCoverageTests.appText)
+                    Text(verbatim: Written.appText)
                 } send: {}
                 .frame(width: 390, height: 640)
             }
@@ -151,7 +150,7 @@ struct MediaSendTemplateTests {
             Written(.notice, "appeared phase=loaded"),
             Written(.notice, "disappeared")
         ])
-        #expect(!log.sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })
+        #expect(!log.sink.entries.contains { $0.message.contains(Written.appText) })
     }
 
     @Test("A protected send hides the app's options; any other shows them", arguments: [false, true])

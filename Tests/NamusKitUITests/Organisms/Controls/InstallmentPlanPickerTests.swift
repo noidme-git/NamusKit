@@ -1,10 +1,10 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct InstallmentPlanPickerTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = InstallmentPlanPickerLook
 
     static func rupees(_ amount: Decimal) -> Price {

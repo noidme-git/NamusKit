@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -167,9 +168,9 @@ struct SwipeActionBarTests {
         let mine = SwipeActionBar.Kind.custom(id: "account-42", systemImage: "star", title: Text(verbatim: "Star"))
         events.quotaChanged(mine, band: .some)
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "quota kind=highlight band=none"),
-            LogCoverageTests.Written(.debug, "quota kind=boost band=unlimited"),
-            LogCoverageTests.Written(.debug, "quota kind=custom id=<redacted> band=some")
+            Written(.debug, "quota kind=highlight band=none"),
+            Written(.debug, "quota kind=boost band=unlimited"),
+            Written(.debug, "quota kind=custom id=<redacted> band=some")
         ])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("account-42") })
     }
@@ -249,8 +250,8 @@ struct SwipeActionBarTests {
         SwipeActionBarLook.tap(mine, events: events) { tapped.append($0) }
         #expect(tapped == [.highlight, mine])
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "actionTapped kind=highlight"),
-            LogCoverageTests.Written(.info, "actionTapped kind=custom id=<redacted>")
+            Written(.info, "actionTapped kind=highlight"),
+            Written(.info, "actionTapped kind=custom id=<redacted>")
         ])
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("account-42") })
     }

@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -89,7 +90,7 @@ struct ShutterButtonTests {
         try drawn.performAction(named: "Record Video")
         #expect(started == 1)
         #expect(isRecording.value)
-        #expect(log.written.contains(LogCoverageTests.Written(.info, "videoStarted source=accessibilityAction")))
+        #expect(log.written.contains(Written(.info, "videoStarted source=accessibilityAction")))
     }
 
     @Test("A video starting and stopping is announced, whoever stopped it")
@@ -116,7 +117,7 @@ struct ShutterButtonTests {
         }
         let stage = Stage(button(isRecording: true))
         stage.show(button(isRecording: false))
-        #expect(log.written == [LogCoverageTests.Written(.info, "videoStopped source=app")])
+        #expect(log.written == [Written(.info, "videoStopped source=app")])
     }
 
     @Test("A change to isRecording the button made itself was written as it made it, so it isn't written again")
@@ -130,8 +131,8 @@ struct ShutterButtonTests {
         ShutterButtonLook.recordingChanged(to: false, setByButton: nil, events: events)
         ShutterButtonLook.recordingChanged(to: false, setByButton: true, events: events)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "videoStopped source=app"),
-            LogCoverageTests.Written(.info, "videoStopped source=app")
+            Written(.info, "videoStopped source=app"),
+            Written(.info, "videoStopped source=app")
         ])
     }
 
@@ -155,9 +156,9 @@ struct ShutterButtonTests {
         #expect(isRecording.value == false)
         #expect(ran == [.photo, .videoStarted, .videoStopped])
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "photoTapped"),
-            LogCoverageTests.Written(.info, "videoStarted source=gesture"),
-            LogCoverageTests.Written(.info, "videoStopped")
+            Written(.info, "photoTapped"),
+            Written(.info, "videoStarted source=gesture"),
+            Written(.info, "videoStopped")
         ])
     }
 

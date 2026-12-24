@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -145,9 +146,9 @@ extension TemplatePagerTests {
         let sink = InMemoryLogSink()
         _ = Stage(
             GridTemplate {
-                ForEach(0..<4, id: \.self) { card in Text(verbatim: "\(LogCoverageTests.appText) \(card)") }
+                ForEach(0..<4, id: \.self) { card in Text(verbatim: "\(Written.appText) \(card)") }
             } end: {
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             }
             .frame(width: 390, height: 640)
             .log(Log(category: "app", sink: sink, minimumLevel: .debug))
@@ -160,7 +161,7 @@ extension TemplatePagerTests {
             GridTemplate(loadMore: loadMore) {
                 ForEach(0..<4, id: \.self) { card in Text(verbatim: "Card \(card)") }
             } end: {
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             }
             .frame(width: 390, height: 640)
             .log(Log(category: "app", sink: more, minimumLevel: .debug))
@@ -177,7 +178,7 @@ extension TemplatePagerTests {
         let attempts = HeldValue(0)
         let failing = Self.hosted(
             ListTemplate(loadMore: Self.load(failing: 5, attempts: attempts)) {
-                ForEach(0..<4, id: \.self) { row in Text(verbatim: "\(LogCoverageTests.appText) \(row)") }
+                ForEach(0..<4, id: \.self) { row in Text(verbatim: "\(Written.appText) \(row)") }
             }
             .log(log)
         )
@@ -185,9 +186,9 @@ extension TemplatePagerTests {
         failing.contentView = nil
         let ending = Self.hosted(
             ListTemplate {
-                ForEach(0..<4, id: \.self) { row in Text(verbatim: "\(LogCoverageTests.appText) \(row)") }
+                ForEach(0..<4, id: \.self) { row in Text(verbatim: "\(Written.appText) \(row)") }
             } end: {
-                Text(verbatim: LogCoverageTests.appText)
+                Text(verbatim: Written.appText)
             }
             .log(log)
         )

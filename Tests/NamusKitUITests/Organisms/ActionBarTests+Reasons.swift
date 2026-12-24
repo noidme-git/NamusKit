@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -85,8 +86,8 @@ struct ActionBarReasonTests {
         stage.show(bar(primaryReason: nil, secondaryEnabled: true))
         stage.show(bar(primaryReason: nil, secondaryEnabled: false))
         #expect(log.written == [
-            LogCoverageTests.Written(.debug, "disabledShown kind=primary hasReason=true"),
-            LogCoverageTests.Written(.debug, "disabledShown kind=secondary hasReason=false")
+            Written(.debug, "disabledShown kind=primary hasReason=true"),
+            Written(.debug, "disabledShown kind=secondary hasReason=false")
         ])
         #expect(!log.sink.entries.contains { $0.message.contains("Return") })
     }
@@ -99,10 +100,5 @@ struct ActionBarReasonTests {
         try ComponentScripts.checkNarrowTitle(sample.title, textSize: textSize) { reason in
             ActionBar(primary: BarAction(String(sample.label), disabledReason: reason) {})
         }
-    }
-
-    @Test("The gallery shows a bar whose action says why it can't be taken")
-    func sample() {
-        #expect(DisplaySample.allCases.contains(.actionBarDisabledReason))
     }
 }

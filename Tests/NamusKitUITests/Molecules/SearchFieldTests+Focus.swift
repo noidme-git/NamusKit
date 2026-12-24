@@ -1,5 +1,6 @@
 #if os(macOS)
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -64,7 +65,7 @@ extension SearchFieldTests {
         defer { drawn.close() }
         drawn.settle { drawn.isEditingText }
         #expect(drawn.isEditingText)
-        #expect(log.written == [LogCoverageTests.Written(.debug, "focusChanged isFocused=true")])
+        #expect(log.written == [Written(.debug, "focusChanged isFocused=true")])
     }
 
     /// The field's accessories came through initialisers of their own, which took no focus: a field with a camera
@@ -76,7 +77,7 @@ extension SearchFieldTests {
         defer { drawn.close() }
         drawn.settle { drawn.isEditingText }
         #expect(drawn.isEditingText)
-        #expect(log.written == [LogCoverageTests.Written(.debug, "focusChanged isFocused=true")])
+        #expect(log.written == [Written(.debug, "focusChanged isFocused=true")])
     }
 
     /// The field kept its focus to itself: an app had no way to put the keyboard in it.
@@ -87,7 +88,7 @@ extension SearchFieldTests {
         defer { drawn.close() }
         drawn.settle { drawn.isEditingText }
         #expect(drawn.isEditingText)
-        #expect(log.written == [LogCoverageTests.Written(.debug, "focusChanged isFocused=true")])
+        #expect(log.written == [Written(.debug, "focusChanged isFocused=true")])
     }
 }
 #endif

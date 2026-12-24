@@ -1,3 +1,4 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -70,8 +71,8 @@ struct FilterBarTests {
         #expect(selection.value.choice(for: Self.price) == nil)
         #expect(selection.value.appliedCount == 2)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "tokenRemoved index=0"),
-            LogCoverageTests.Written(.info, "tokenRemoved index=2")
+            Written(.info, "tokenRemoved index=0"),
+            Written(.info, "tokenRemoved index=2")
         ])
     }
 
@@ -86,8 +87,8 @@ struct FilterBarTests {
         FilterBarLook.showFilters(events: events) { opened = true }
         #expect(opened)
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "clearedAll count=3"),
-            LogCoverageTests.Written(.info, "filtersOpened")
+            Written(.info, "clearedAll count=3"),
+            Written(.info, "filtersOpened")
         ])
     }
 
@@ -101,8 +102,8 @@ struct FilterBarTests {
         stage.show(bar(FilterSelection()))
         let written = log.written.filter { $0.message.hasPrefix("appliedCount") }
         #expect(written == [
-            LogCoverageTests.Written(.debug, "appliedCount count=3"),
-            LogCoverageTests.Written(.debug, "appliedCount count=0")
+            Written(.debug, "appliedCount count=3"),
+            Written(.debug, "appliedCount count=0")
         ])
     }
 

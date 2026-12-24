@@ -1,10 +1,10 @@
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 @MainActor
 struct CollectionCardTests {
-    typealias Written = LogCoverageTests.Written
     private typealias Look = CollectionCardLook
 
     static let covers = (0..<6).map { ImageReference(id: "cover-\($0)") }

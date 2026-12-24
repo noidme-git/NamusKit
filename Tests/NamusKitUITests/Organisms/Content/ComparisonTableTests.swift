@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -180,8 +181,8 @@ struct ComparisonTableTests {
         try drawn.activate(named: "Remove Plus")
         #expect(removed.value == ["plus"])
         let removals = log.sink.entries.filter { $0.message.hasPrefix("columnRemoved") }
-        let written = removals.map { LogCoverageTests.Written($0) }
-        #expect(written == [LogCoverageTests.Written(.info, "columnRemoved index=2")])
+        let written = removals.map { Written($0) }
+        #expect(written == [Written(.info, "columnRemoved index=2")])
         #expect(removals.allSatisfy { $0.category == DataTableEvents.category })
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("plus") && !$0.message.contains("Plus") })
     }

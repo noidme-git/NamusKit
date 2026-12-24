@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitUITesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -44,10 +45,10 @@ struct SearchSuggestionRowTests {
         SearchSuggestionRowLook.delete(index: 3, source: .accessibilityAction, events: events) { ran.append("action") }
         #expect(ran == ["choose", "fill", "swipe", "action"])
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "chosen kind=category index=0"),
-            LogCoverageTests.Written(.info, "filled index=1"),
-            LogCoverageTests.Written(.info, "recentDeleted index=2 source=gesture"),
-            LogCoverageTests.Written(.info, "recentDeleted index=3 source=accessibilityAction")
+            Written(.info, "chosen kind=category index=0"),
+            Written(.info, "filled index=1"),
+            Written(.info, "recentDeleted index=2 source=gesture"),
+            Written(.info, "recentDeleted index=3 source=accessibilityAction")
         ])
     }
 

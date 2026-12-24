@@ -1,5 +1,6 @@
 import NamusKitCore
 import NamusKitTesting
+import NamusKitUITesting
 import Synchronization
 import SwiftUI
 import Testing
@@ -53,7 +54,7 @@ struct LoadedImageTests {
         let failure = log.sink.entries.last
         #expect(failure?.level == .warning)
         #expect(failure?.message == "loadFailed error=FakeLoadFailure.offline")
-        #expect(LogCoverageTests.hasEntryShape(failure?.message ?? ""))
+        #expect(Written.hasEntryShape(failure?.message ?? ""))
     }
 
     @Test("A cancelled load stays loading and writes no outcome")
@@ -142,7 +143,7 @@ struct LoadedImageTests {
         #expect(loader.pixelSizes.isEmpty)
         let fallbackLog = ComponentLog()
         #expect(await Self.run(Self.reference, loader: nil, log: fallbackLog) == .empty)
-        #expect(fallbackLog.written == [LogCoverageTests.Written(.notice, "fallback reason=noLoader")])
+        #expect(fallbackLog.written == [Written(.notice, "fallback reason=noLoader")])
     }
 
     @Test("A preview that fails writes so at debug and shows nothing; a cancelled one writes nothing")
@@ -163,7 +164,7 @@ struct LoadedImageTests {
             events: events
         )
         #expect(cancelled == nil)
-        #expect(log.written == [LogCoverageTests.Written(.debug, "previewFailed")])
+        #expect(log.written == [Written(.debug, "previewFailed")])
     }
 
     @Test("A preview shows only for the reference it came from: a new preview, or none, drops the last one's")
@@ -191,7 +192,7 @@ struct LoadedImageTests {
         let attempt = HeldValue(0)
         LoadedImageLook.retry(attempt: attempt.binding, events: LoadedImageEvents(log: log.log))
         #expect(attempt.value == 1)
-        #expect(log.written == [LogCoverageTests.Written(.info, "retryTapped")])
+        #expect(log.written == [Written(.info, "retryTapped")])
         let pixels = LoadedImageRequest.pixelSize(CGSize(width: 72.2, height: 96), scale: 3)
         #expect(pixels == CGSize(width: 217, height: 288))
         let first = LoadedImageRequest(referenceID: "a", previewID: nil, attempt: 0, pixelSize: Self.size)

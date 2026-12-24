@@ -324,7 +324,7 @@ struct GatedContentEvents: ShowingEvents {
                 message: Text(verbatim: "Contact details show once she accepts"),
                 actionTitle: Text(verbatim: "Send Request")
             ) {} content: {
-                Text(verbatim: "+91 98765 43210")
+                Text(verbatim: SamplePhoneNumber.full)
             }
             GatedContent(
                 state: .requested,
