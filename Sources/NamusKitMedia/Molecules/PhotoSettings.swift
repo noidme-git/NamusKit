@@ -78,19 +78,31 @@ public struct PhotoSettings: Sendable, Hashable {
     )
 }
 
-/// A photo ready to send: the photo itself, and the smaller copies its settings asked for.
+/// A photo ready to send: the photo itself, the smaller copies its settings asked for, and which metadata it kept.
+///
+/// An app gets one only from ``PhotoProcessor``, so a prepared photo is always upright, downscaled and re-encoded,
+/// and its ``metadata`` says truly what it kept. A ``PhotoHost`` publishes only one that kept none.
 public struct PreparedPhoto: Sendable, Hashable {
     /// The photo: upright, downscaled, re-encoded, with only the metadata its settings keep.
-    public var image: EncodedImage
+    public internal(set) var image: EncodedImage
     /// A small copy for lists and previews, without metadata; nil when the settings asked for none.
-    public var thumbnail: EncodedImage?
+    public internal(set) var thumbnail: EncodedImage?
     /// A tiny copy for the receiver to show blurred while the photo arrives; nil when the settings asked for none.
-    public var placeholder: Placeholder?
+    public internal(set) var placeholder: Placeholder?
+    /// Which metadata ``image`` kept: the ``PhotoSettings/metadata`` it was prepared with. The thumbnail and the
+    /// placeholder keep none, whatever it says.
+    public internal(set) var metadata: MetadataPolicy
 
-    /// A prepared photo of `image`, with its `thumbnail` and `placeholder`.
-    public init(image: EncodedImage, thumbnail: EncodedImage? = nil, placeholder: Placeholder? = nil) {
+    /// A prepared photo of `image`, which kept the metadata `metadata` says, with its `thumbnail` and `placeholder`.
+    package init(
+        image: EncodedImage,
+        thumbnail: EncodedImage? = nil,
+        placeholder: Placeholder? = nil,
+        metadata: MetadataPolicy
+    ) {
         self.image = image
         self.thumbnail = thumbnail
         self.placeholder = placeholder
+        self.metadata = metadata
     }
 }
