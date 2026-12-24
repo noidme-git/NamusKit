@@ -12,7 +12,8 @@
 /// a time limit.
 ///
 /// It can't tell that something didn't happen: wait instead for a sign that the work has finished, such as the
-/// ``ManualClock``'s next sleep or a count a fake keeps with its own wait, and check after it.
+/// ``ManualClock``'s next sleep or a count a fake keeps with its own wait, or for work that leaves none, the settle
+/// window, ``settle(isolation:)``, and check after it.
 ///
 /// - Parameters:
 ///   - isolation: Where the condition runs: the caller's actor, by default, so it can read the caller's state.
