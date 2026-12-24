@@ -105,7 +105,7 @@ public struct ListingEventCodec: Sendable {
         tags += try photoTags(content.photos)
         tags += Self.specTags(content.attributes)
         if content.pricing?.isNegotiable == true {
-            tags += [Event.Tag("L", [format.labelNamespace]), Event.Tag("l", ["negotiable", format.labelNamespace])]
+            tags += [.labelNamespace(format.labelNamespace), .label(negotiable)]
         }
         if let expirationDate = listing.expirationDate {
             tags.append(.expiration(expirationDate))
@@ -119,6 +119,12 @@ public struct ListingEventCodec: Sendable {
         )
         guard Self.signedSize(of: event) <= format.maximumEventBytes else { throw .limitReached }
         return event
+    }
+
+    /// The label a listing carries about itself when its owner takes offers: "negotiable" in the format's
+    /// ``ListingEventFormat/labelNamespace``.
+    var negotiable: LabelEvent.Label {
+        LabelEvent.Label(namespace: format.labelNamespace, value: "negotiable")
     }
 
     /// The person who owns the key, as the kit names people: the key in lowercase hex.
