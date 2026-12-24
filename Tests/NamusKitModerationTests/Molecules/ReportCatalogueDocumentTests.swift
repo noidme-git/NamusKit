@@ -161,7 +161,7 @@ struct ReportCatalogueDocumentTests {
         case noFormat, formatAsText, fractionalFormat, olderFormat, noVersion, fractionalVersion, dateAsText,
              noLanguages, emptyLanguages, repeatedLanguage, titleAsText, titleWithoutTheFirstLanguage,
              titleWordAsNumber, unknownSubjectKind, unknownAsk, flagAsText, nullSummary, extrasWithNumber,
-             relativeURL, longIdentifier, emptyIdentifier, clockAsText, clockFraction
+             relativeLink, longIdentifier, emptyIdentifier, clockAsText, clockFraction
 
         var original: String {
             switch self {
@@ -176,7 +176,7 @@ struct ReportCatalogueDocumentTests {
             case .flagAsText: #""requiresDetails": true, "isAnonymous": true"#
             case .nullSummary: #""summary": {"en": "Asking for money or details under false pretences"}"#
             case .extrasWithNumber: #""extras": {"category": "rights"}"#
-            case .relativeURL: #""appealRoute": "https://example.org/appeals""#
+            case .relativeLink: #""appealRoute": "https://example.org/appeals""#
             case .longIdentifier, .emptyIdentifier: #""id": "scam""#
             case .clockAsText, .clockFraction: #""acknowledgeWithin": 3600"#
             }
@@ -202,7 +202,7 @@ struct ReportCatalogueDocumentTests {
             case .flagAsText: #""requiresDetails": "yes", "isAnonymous": true"#
             case .nullSummary: #""summary": null"#
             case .extrasWithNumber: #""extras": {"category": 7}"#
-            case .relativeURL: #""appealRoute": "appeals""#
+            case .relativeLink: #""appealRoute": "appeals""#
             case .longIdentifier: #""id": "\#(String(repeating: "a", count: 129))""#
             case .emptyIdentifier: #""id": """#
             case .clockAsText: #""acknowledgeWithin": "3600""#
