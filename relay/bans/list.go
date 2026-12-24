@@ -18,6 +18,7 @@ type List struct {
 	lengths  []prefixLength  // every prefix length a network has, once each, the longest first
 	problems []Problem       // the lines left out, and those that don't follow the line before them
 	head     string          // the hash the next line follows: the last line's, or genesis
+	torn     int             // the bytes of a torn last line, left out
 }
 
 // prefixLength is a network's length, in bits, and which family it is of.
@@ -65,18 +66,27 @@ func (p Problem) String() string {
 // documentation gives them. A line it can't read, or that its hash doesn't cover, is left out; a line that doesn't
 // follow the line before it is kept. Problems lists each, so one bad line never loses the rest, and an edit by hand
 // shows up where it is, but for lines removed from the file's start or end, which the file alone can't show (see the
-// package's documentation). The first line may follow any hash: 64 zeros for a new list, or a compacted list's last. A
-// last line with no newline is still being written, or was cut short, so it's left out too, and isn't a problem.
-// Parse(nil) is the empty list, which a new file starts from.
+// package's documentation). The first line may follow any hash: 64 zeros for a new list, or a compacted list's last. An
+// empty line is nothing, neither an entry nor a problem, and the line after it must follow the line before it.
+//
+// A last line with no newline is read as a line when it ends with its hash: a whole line, which only its newline is
+// missing from, as an editor may save it. When it's the start of a line, it's torn: a writer is still writing it, or
+// was stopped in the middle, so it's left out, isn't a problem, and Torn gives its length. Anything else is a problem,
+// so another file, of one line with no newline, isn't taken for an empty list. Parse(nil) is the empty list, which a
+// new file starts from, as does a file of an empty line.
 func Parse(data []byte) *List {
 	l := &List{latest: map[valueOf]int{}, head: genesis}
 	follows := "" // the hash the next line must follow; "" for any, as the first may
-	for number := 1; ; number++ {
+	for number := 1; len(data) > 0; number++ {
 		text, rest, whole := bytes.Cut(data, []byte("\n"))
-		if !whole {
-			return l
-		}
 		data = rest
+		if len(text) == 0 {
+			continue
+		}
+		if !whole && isTorn(text) {
+			l.torn = len(text)
+			break
+		}
 		e, prev, hash, fault := decodeLine(text)
 		if fault == "" && follows != "" && prev != follows {
 			fault = Unlinked
@@ -91,6 +101,7 @@ func Parse(data []byte) *List {
 			l.head = hash
 		}
 	}
+	return l
 }
 
 // add puts e, which check takes, at the list's end: the latest entry for its value.
@@ -110,6 +121,13 @@ func (l *List) add(e Entry) {
 // Problems are the lines Parse left out, in the file's order.
 func (l *List) Problems() []Problem {
 	return slices.Clone(l.problems)
+}
+
+// Torn is the length, in bytes, of the torn last line Parse left out: the start of a line, with no newline, that a
+// writer is still writing or was stopped in the middle of. It's zero when the file ends with a newline, or with a
+// last line that isn't torn. A writer cuts a torn line off before it appends.
+func (l *List) Torn() int {
+	return l.torn
 }
 
 // Entries are every entry Parse read, in the file's order: those in force, and those a later entry or time has
