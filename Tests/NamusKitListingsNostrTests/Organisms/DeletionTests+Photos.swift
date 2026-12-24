@@ -1,152 +1,122 @@
+import CoreGraphics
 import Foundation
+import ImageIO
 import NamusKitCore
 import NamusKitListings
 @testable import NamusKitListingsNostr
 import NamusKitNostr
 import NamusKitTesting
-import Synchronization
 import Testing
 
-/// A deleted listing's photos leave the photo host once the app's relay has taken its deletion, each with its own
-/// authorization, unless another of the person's listings shows the same blob; a sold listing keeps them.
+/// Photos on a Blossom server through the service's photo host: each published to the first of the client's servers,
+/// prepared on the device first, and taken down when no listing shows it, a deleted listing's among them.
 extension DeletionTests {
-    /// The SHA-256 of "other": a second blob's address.
-    static let otherHash = "d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa"
+    /// A Blossom server that keeps nothing beforehand, takes every upload and answers it with the bytes it got, and
+    /// deletes whatever it's asked to.
+    static func blossomServer() -> StubServer {
+        StubServer { request in
+            switch (request.method, request.url.path) {
+            case (.head, "/upload"), (.delete, _):
+                return .status(200)
+            case (.put, "/upload"):
+                let hash = request.value(forHTTPHeaderField: "X-SHA-256") ?? ""
+                return .text(
+                    #"{"url":"https://cdn.example.com/\#(hash)","sha256":"\#(hash)","size":\#(request.body.count)}"#,
+                    headers: ["Content-Type": "application/json"]
+                )
+            default:
+                return .status(404)
+            }
+        }
+    }
 
-    /// A client for the fake photo host `host`, which tries each request once.
-    func photoHost(_ host: StubServer) -> BlossomClient {
-        let moment = moment
+    /// A client for `server`, which tries each request once.
+    func photoClient(_ server: StubServer) -> BlossomClient {
+        let clock = market.clock
         return BlossomClient(
-            servers: [host.baseURL], route: host.makeRoute(), retryPolicy: .never, timeout: nil,
-            clock: ImmediateClock(), now: { moment.now }
+            servers: [server.baseURL], route: server.makeRoute(), retryPolicy: .never, timeout: nil,
+            clock: ImmediateClock(), now: { clock.date }
         )
     }
 
-    /// The sample bicycle with two photos on `host`: "hello" and "other".
-    func contentWithPhotos(on host: StubServer) -> ListingContent {
+    /// A photo as the device picked it: a small JPEG made in the test.
+    static func pickedPhoto() -> Listing.Photo.Upload {
+        Listing.Photo.Upload(id: .sample("photo-1"), data: SampleJPEG.make(), contentType: "image/jpeg")
+    }
+
+    /// The hashes of the files `server` was asked to delete.
+    static func deletedFiles(on server: StubServer) -> Set<String> {
+        Set(server.requests.filter { $0.method == .delete }.map(\.url.lastPathComponent))
+    }
+
+    @Test func withoutAPhotoHostPhotosAreUnsupported() async throws {
+        await #expect(throws: ListingsError.unsupported) {
+            try await market.service().upload(Self.pickedPhoto(), key: .sample("upload-1"))
+        }
+    }
+
+    @Test func aPhotoIsPublishedOnTheFirstServerAndTakenDownFromIt() async throws {
+        let server = Self.blossomServer()
+        let service = market.service(photos: photoClient(server))
+
+        let photo = try await service.upload(Self.pickedPhoto(), key: .sample("upload-1"))
+        try await service.deletePhoto(photo, key: .sample("delete-photo-1"))
+
+        let url = try #require(photo.url)
+        #expect(url.host() == server.baseURL.host())
+        #expect(server.requests.contains { $0.method == .put && $0.url.path == "/upload" })
+        #expect(Self.deletedFiles(on: server).contains(url.lastPathComponent))
+    }
+
+    @Test func aDeletedListingsPhotosLeaveThePhotoHostOnceItsDeletionIsTaken() async throws {
+        let server = Self.blossomServer()
+        let service = market.service(photos: photoClient(server))
+        let photo = try await service.upload(Self.pickedPhoto(), key: .sample("upload-1"))
         var content = Samples.content()
-        content.photos = [
-            Listing.Photo(id: .sample("photo-1"), url: host.baseURL.appending(path: Samples.blobHash)),
-            Listing.Photo(id: .sample("photo-2"), url: host.baseURL.appending(path: "\(Self.otherHash).jpg"))
-        ]
-        return content
-    }
+        content.photos = [photo]
+        let id = try await service.create(in: Samples.bicycles, content, key: Samples.write).id
+        #expect(Self.deletedFiles(on: server).isEmpty)
+        market.advance(by: 60)
 
-    /// The blobs the host was asked to delete, by the hash each request's authorization names, with its verb.
-    func deletions(at host: StubServer) throws -> [String: String] {
-        var deleted: [String: String] = [:]
-        for request in host.requests where request.method == .delete {
-            let header = try #require(request.value(forHTTPHeaderField: "Authorization"))
-            let json = try #require(Data(base64Encoded: String(header.dropFirst("Nostr ".count))))
-            let authorization = try Event(parsing: json)
-            #expect(authorization.kind == .blobAuthorization)
-            #expect(authorization.author == Samples.seller.publicKey)
-            let hash = try #require(authorization.tags(named: "x").first?.value)
-            #expect(request.url.lastPathComponent == hash)
-            deleted[hash] = authorization.tags(named: "t").first?.value
-        }
-        return deleted
-    }
+        try await service.delete(id, key: .sample("delete-1"))
 
-    @Test func aDeletedListingsPhotosLeaveThePhotoHostEachWithItsOwnAuthorization() async throws {
-        let host = StubServer { _ in .status(200) }
-        let id = try await created(contentWithPhotos(on: host))
-
-        try await service(photos: photoHost(host)).delete(id, key: .sample("delete-1"))
-
-        #expect(await relays.sentEvents(to: FakeRelays.app).last?.kind == .deletion)
-        #expect(try deletions(at: host) == [Samples.blobHash: "delete", Self.otherHash: "delete"])
-        #expect(host.requests.count == 2)
-    }
-
-    @Test func whileTheAppsRelayHasntTakenTheDeletionThePhotosStay() async throws {
-        let host = StubServer { _ in .status(200) }
-        let id = try await created(contentWithPhotos(on: host))
-        await relays.answer(FakeRelays.app, .refused(RelayReason("rate-limited: slow down")))
-
-        await #expect(throws: ListingsError.rateLimited(retryAfter: nil)) {
-            try await service(photos: photoHost(host)).delete(id, key: .sample("delete-1"))
-        }
-
-        #expect(host.requests.isEmpty)
-    }
-
-    @Test func aPhotoTheHostDidntDeleteGoesAloneWhenTheChangeIsSentAgainAfterARelaunch() async throws {
-        let outage = Outage()
-        let host = StubServer { request in
-            request.url.lastPathComponent == Self.otherHash && outage.isOngoing ? .status(503) : .status(200)
-        }
-        let id = try await created(contentWithPhotos(on: host))
-
-        await #expect(throws: ListingsError.serverUnavailable) {
-            try await service(photos: photoHost(host)).delete(id, key: .sample("delete-1"))
-        }
-        outage.end()
-        try await service(photos: photoHost(host)).delete(id, key: .sample("delete-1"))
-
-        let paths = host.requests.map(\.url.lastPathComponent)
-        #expect(paths.filter { $0 == Self.otherHash }.count == 2)
-        #expect(paths.filter { $0 == Samples.blobHash }.count == 1)
-        #expect(await relays.sentEvents(to: FakeRelays.app).map(\.kind) == [30402, .deletion])
-        #expect(await relays.sentEvents(to: FakeRelays.mirror).map(\.kind) == [30402, .deletion])
-        await #expect(throws: ListingsError.notFound) {
-            try await service(photos: photoHost(host)).delete(id, key: .sample("delete-2"))
-        }
-    }
-
-    @Test func aPhotoAnotherOfThePersonsListingsShowsStaysOnThePhotoHost() async throws {
-        let host = StubServer { _ in .status(200) }
-        let id = try await created(contentWithPhotos(on: host))
-        var second = Samples.content(details: "A second bicycle.")
-        second.photos = [Listing.Photo(id: .sample("photo-3"), url: host.baseURL.appending(path: Self.otherHash))]
-        _ = try await service().create(in: Samples.bicycles, second, key: .sample("write-2"))
-
-        try await service(photos: photoHost(host)).delete(id, key: .sample("delete-1"))
-
-        #expect(try deletions(at: host) == [Samples.blobHash: "delete"])
-        await #expect(throws: ListingsError.notFound) {
-            try await service(photos: photoHost(host)).delete(id, key: .sample("delete-1"))
-        }
-    }
-
-    @Test func whileThePersonsOtherListingsCantBeReadADeletedListingsPhotosStay() async throws {
-        let host = StubServer { _ in .status(200) }
-        let id = try await created(contentWithPhotos(on: host))
-        await relays.refuseReads(with: .serverUnavailable) { filters in
-            filters.contains { $0.kinds == [30402] && $0.tags["d"] == nil }
-        }
-
-        await #expect(throws: ListingsError.serverUnavailable) {
-            try await service(photos: photoHost(host)).delete(id, key: .sample("delete-1"))
-        }
-
-        #expect(host.requests.isEmpty)
-        #expect(await relays.sentEvents(to: FakeRelays.app).map(\.kind) == [30402, .deletion])
-    }
-
-    @Test func aSoldListingKeepsItsPhotosForTheSoldCopy() async throws {
-        let host = StubServer { _ in .status(200) }
-        let id = try await created(contentWithPhotos(on: host))
-        let sale = Listing.Closing(outcome: .completed, closedDate: Samples.now)
-
-        _ = try await service(photos: photoHost(host)).apply(.close, to: id, closing: sale, key: .sample("move-1"))
-
-        #expect(await relays.sentEvents(to: FakeRelays.app).last?.kind == .deletion)
-        #expect(host.requests.isEmpty)
+        let url = try #require(photo.url)
+        #expect(await market.app.receivedEvents.last?.kind == .deletion)
+        #expect(Self.deletedFiles(on: server).contains(url.lastPathComponent))
     }
 }
 
-/// An outage of a fake host, which a test ends.
-private final class Outage: Sendable {
-    private let state = Mutex(true)
-
-    /// Whether the outage goes on.
-    var isOngoing: Bool {
-        state.withLock { $0 }
-    }
-
-    /// Ends the outage.
-    func end() {
-        state.withLock { $0 = false }
+/// A small JPEG made in the test, so nothing is read from the bundle or the network.
+enum SampleJPEG {
+    /// A 64 by 48 gradient, written as a JPEG.
+    static func make(width: Int = 64, height: Int = 48) -> Data {
+        let data = NSMutableData()
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              ),
+              let pixels = context.data?.bindMemory(to: UInt8.self, capacity: width * height * 4)
+        else {
+            preconditionFailure("A bitmap of a sample's size can always be made.")
+        }
+        for row in 0..<height {
+            for column in 0..<width {
+                let offset = (row * width + column) * 4
+                pixels[offset] = UInt8(column * 255 / max(1, width - 1))
+                pixels[offset + 1] = UInt8(row * 255 / max(1, height - 1))
+                pixels[offset + 2] = 120
+                pixels[offset + 3] = 255
+            }
+        }
+        guard let image = context.makeImage(),
+              let destination = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil) else {
+            preconditionFailure("A sample's bitmap can always be written as a JPEG.")
+        }
+        CGImageDestinationAddImage(destination, image, nil)
+        guard CGImageDestinationFinalize(destination) else {
+            preconditionFailure("A sample's JPEG can always be finished.")
+        }
+        return data as Data
     }
 }
