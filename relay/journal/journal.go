@@ -64,9 +64,18 @@ const (
 	// ErrDamaged is a line after the header that isn't a record of the journal's type. Replay names its line,
 	// counted from 1 for the header, and never its text.
 	ErrDamaged Error = "journal: a line that isn't a record"
+	// ErrShort is a file shorter than what the journal wrote to it, as when lines were removed from its end while it
+	// was open. Replay names the first line the file no longer holds whole. It's a kind of ErrDamaged, which
+	// errors.Is matches too, so a program that refuses a damaged journal refuses a short one.
+	ErrShort Error = "journal: a file shorter than what was written to it"
 	// ErrClosed is a journal used after Close.
 	ErrClosed Error = "journal: closed"
 )
+
+// Is reports whether e is a kind of target: ErrShort is a kind of ErrDamaged.
+func (e Error) Is(target error) bool {
+	return e == ErrShort && target == ErrDamaged
+}
 
 // The header's format.
 const (
@@ -194,7 +203,9 @@ func (j *Journal[R]) Append(r R) error {
 
 // Replay gives fn each record the journal holds, in the order they were appended, and stops at the first error fn
 // returns, which it returns. It reads the file whole while appends wait, then calls fn with none waiting, so fn may
-// use the journal. A line that isn't a record stops it with ErrDamaged, naming the line.
+// use the journal. A line that isn't a record stops it with ErrDamaged, naming the line. A file shorter than what the
+// journal wrote to it gives fn the whole records it still holds, then stops with ErrShort, naming the first line it
+// no longer holds whole.
 func (j *Journal[R]) Replay(fn func(R) error) error {
 	j.lock.Lock()
 	if j.file == nil {
@@ -207,11 +218,14 @@ func (j *Journal[R]) Replay(fn func(R) error) error {
 	if err != nil {
 		return err
 	}
-	if int64(len(data)) < size {
-		return fmt.Errorf("journal %s: the file is shorter than what was written: %w", j.name, ErrDamaged)
+	// What the journal wrote, or of a file cut shorter, the whole lines it still holds.
+	written := data[:min(int64(len(data)), size)]
+	written = written[:bytes.LastIndexByte(written, '\n')+1]
+	_, records, isHeaderWhole := bytes.Cut(written, []byte("\n"))
+	number := 0 // the last line read, the header line 1
+	if isHeaderWhole {
+		number = 1
 	}
-	_, records, _ := bytes.Cut(data[:size], []byte("\n"))
-	number := 1
 	for len(records) > 0 {
 		var line []byte
 		line, records, _ = bytes.Cut(records, []byte("\n"))
@@ -223,6 +237,9 @@ func (j *Journal[R]) Replay(fn func(R) error) error {
 		if err := fn(r); err != nil {
 			return err
 		}
+	}
+	if int64(len(written)) < size {
+		return fmt.Errorf("journal %s: line %d: %w", j.name, number+1, ErrShort)
 	}
 	return nil
 }
