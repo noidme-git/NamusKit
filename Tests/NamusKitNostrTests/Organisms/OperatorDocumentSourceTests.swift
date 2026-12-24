@@ -40,10 +40,9 @@ struct DocumentHarness {
             timeLimit: Self.timeLimit,
             clock: clock,
             now: { clock.date },
-            log: log
-        ) { event in
-            try JSONDecoder().decode(TestCatalogue.self, from: Data(event.content.utf8))
-        }
+            log: log,
+            decode: { event in try JSONDecoder().decode(TestCatalogue.self, from: Data(event.content.utf8)) }
+        )
     }
 
     /// Starts the pool, and returns its relay's socket once it's open.
@@ -221,7 +220,8 @@ struct OperatorDocumentSourceTests {
         let harness = DocumentHarness()
         let socket = try await harness.open()
         _ = try await harness.load(answering: [try DocumentHarness.document(1, age: 60)], on: socket)
-        let kept = String(decoding: try #require(try harness.store.load(DocumentHarness.path)), as: UTF8.self)
+        let data = try #require(try harness.store.load(DocumentHarness.path))
+        let kept = try #require(String(bytes: data, encoding: .utf8))
         let changed = kept.replacingOccurrences(of: #"\"version\":1"#, with: #"\"version\":7"#)
         #expect(changed != kept)
         try harness.store.save(Data(changed.utf8), to: DocumentHarness.path)

@@ -143,11 +143,11 @@ public actor OperatorDocumentSource<Document: Sendable> {
         let relays = relays
         let filter = Filter(authors: operators, kinds: [.applicationData], tags: ["d": [identifier]])
         let received = ReceivedEvents()
+        let collect: @Sendable () async throws(Deadline.Ending) -> Void = {
+            await received.collect(filter, from: pool, on: relays)
+        }
         do throws(Deadline.Ending) {
-            try await Deadline.run(within: timeLimit, on: stopwatch, orThrow: { $0 }) {
-                () async throws(Deadline.Ending) in
-                await received.collect(filter, from: pool, on: relays)
-            }
+            try await Deadline.run(within: timeLimit, on: stopwatch, orThrow: { $0 }, collect)
         } catch {
             switch error {
             case .timedOut:

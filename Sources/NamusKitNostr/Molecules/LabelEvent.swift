@@ -147,24 +147,16 @@ extension LabelEvent.Target {
     /// The target a tag names; nil for a tag of another name, or one that names nothing of its kind.
     fileprivate init?(_ tag: Event.Tag) {
         guard let value = tag.value else { return nil }
-        switch tag.name {
-        case "e":
-            guard let id = try? Event.ID(hexEncoded: value) else { return nil }
-            self = .event(id)
-        case "p":
-            guard let key = try? PublicKey(hexEncoded: value) else { return nil }
-            self = .person(key)
-        case "a":
-            guard let address = Event.Address(tagValue: value) else { return nil }
-            self = .address(address)
-        case "r":
-            guard let url = URL(string: value) else { return nil }
-            self = .relay(url)
-        case "t" where !value.isEmpty:
-            self = .topic(value)
-        default:
-            return nil
+        let target: Self? = switch tag.name {
+        case "e": (try? Event.ID(hexEncoded: value)).map(Self.event)
+        case "p": (try? PublicKey(hexEncoded: value)).map(Self.person)
+        case "a": Event.Address(tagValue: value).map(Self.address)
+        case "r": URL(string: value).map(Self.relay)
+        case "t": value.isEmpty ? nil : .topic(value)
+        default: nil
         }
+        guard let target else { return nil }
+        self = target
     }
 
     /// The tag that names the target.

@@ -53,7 +53,7 @@ public struct ReportEvent: Sendable, Hashable {
 
         /// A blob, such as a photo, by its SHA-256 in 64 lowercase hex digits: with the event that holds it and the
         /// server it's kept on, when the reporter knows them, and the person who published it.
-        case blob(sha256: String, in: Event.ID?, server: URL?, author: PublicKey)
+        case blob(sha256: String, event: Event.ID?, server: URL?, author: PublicKey)
 
         /// The person reported: the key the report's `p` tag names.
         public var person: PublicKey {
@@ -124,7 +124,7 @@ public struct ReportEvent: Sendable, Hashable {
                 holder = try Self.eventID(in: holderTag)
             }
             let server = reading.take("server") { $0.value.flatMap(URL.init(string:)) != nil }?.value
-            target = .blob(sha256: hash, in: holder, server: server.flatMap(URL.init(string:)), author: person)
+            target = .blob(sha256: hash, event: holder, server: server.flatMap(URL.init(string:)), author: person)
             targetTag = hashTag
         } else if let addressTag = reading.take("a") {
             guard let address = addressTag.value.flatMap(Event.Address.init(tagValue:)),

@@ -15,10 +15,14 @@ struct ReportEventTests {
     }
 
     /// The report as `alice` sends it, read back from its signed form and from its unsigned one.
-    func roundTrips(_ report: ReportEvent) throws -> (signed: ReportEvent, rumor: ReportEvent, tags: [[String]]) {
+    func roundTrips(_ report: ReportEvent) throws -> (signed: ReportEvent, rumor: ReportEvent) {
         let unsigned = report.unsigned(author: alice.publicKey, createdAt: fixedNow)
-        let signed = try unsigned.signed(with: alice)
-        return (try ReportEvent(parsing: signed), try ReportEvent(parsing: unsigned), unsigned.tags.map(\.fields))
+        return (try ReportEvent(parsing: unsigned.signed(with: alice)), try ReportEvent(parsing: unsigned))
+    }
+
+    /// The fields of the tags of the report as `alice` sends it.
+    func tags(of report: ReportEvent) -> [[String]] {
+        report.unsigned(author: alice.publicKey, createdAt: fixedNow).tags.map(\.fields)
     }
 
     @Test func aReportIsOfTheTablesReportKind() {
@@ -33,9 +37,9 @@ struct ReportEventTests {
 
     @Test func aPersonIsReportedInTheirPTagWithTheCategory() throws {
         let report = ReportEvent(target: .person(bob.publicKey), category: .impersonation, comment: "Not who they say")
-        let (signed, rumor, tags) = try roundTrips(report)
+        let (signed, rumor) = try roundTrips(report)
 
-        #expect(tags == [["p", bob.publicKey.hexEncodedString(), "impersonation"]])
+        #expect(tags(of: report) == [["p", bob.publicKey.hexEncodedString(), "impersonation"]])
         #expect(report.unsigned(author: alice.publicKey, createdAt: fixedNow).content == "Not who they say")
         #expect(signed == report)
         #expect(rumor == report)
@@ -43,18 +47,21 @@ struct ReportEventTests {
 
     @Test func anEventIsReportedInItsETagWithItsAuthorsPTag() throws {
         let report = ReportEvent(target: .event(note, author: bob.publicKey), category: .illegal)
-        let (signed, rumor, tags) = try roundTrips(report)
+        let (signed, rumor) = try roundTrips(report)
 
-        #expect(tags == [["e", note.hexEncodedString(), "illegal"], ["p", bob.publicKey.hexEncodedString()]])
+        #expect(tags(of: report) == [
+            ["e", note.hexEncodedString(), "illegal"],
+            ["p", bob.publicKey.hexEncodedString()]
+        ])
         #expect(signed == report)
         #expect(rumor == report)
     }
 
     @Test func anAddressIsReportedInItsATagWithItsAuthorsPTag() throws {
         let report = ReportEvent(target: .address(listing), category: .spam)
-        let (signed, rumor, tags) = try roundTrips(report)
+        let (signed, rumor) = try roundTrips(report)
 
-        #expect(tags == [
+        #expect(tags(of: report) == [
             ["a", "30402:\(bob.publicKey.hexEncodedString()):bike", "spam"],
             ["p", bob.publicKey.hexEncodedString()]
         ])
@@ -64,11 +71,11 @@ struct ReportEventTests {
 
     @Test func aBlobIsReportedInItsXTagWithTheEventThatHoldsItItsServerAndItsAuthor() throws {
         let report = ReportEvent(
-            target: .blob(sha256: blobHash, in: note, server: server, author: bob.publicKey), category: .malware
+            target: .blob(sha256: blobHash, event: note, server: server, author: bob.publicKey), category: .malware
         )
-        let (signed, rumor, tags) = try roundTrips(report)
+        let (signed, rumor) = try roundTrips(report)
 
-        #expect(tags == [
+        #expect(tags(of: report) == [
             ["x", blobHash, "malware"],
             ["e", note.hexEncodedString(), "malware"],
             ["server", "https://media.example.com"],
@@ -80,11 +87,11 @@ struct ReportEventTests {
 
     @Test func aBlobWithNoEventOrServerNamesOnlyItsHashAndAuthor() throws {
         let report = ReportEvent(
-            target: .blob(sha256: blobHash, in: nil, server: nil, author: bob.publicKey), category: .nudity
+            target: .blob(sha256: blobHash, event: nil, server: nil, author: bob.publicKey), category: .nudity
         )
-        let (signed, _, tags) = try roundTrips(report)
+        let (signed, _) = try roundTrips(report)
 
-        #expect(tags == [["x", blobHash, "nudity"], ["p", bob.publicKey.hexEncodedString()]])
+        #expect(tags(of: report) == [["x", blobHash, "nudity"], ["p", bob.publicKey.hexEncodedString()]])
         #expect(signed == report)
     }
 
@@ -167,9 +174,9 @@ struct ReportEventTests {
             Event.Tag("report", ["r-1"])
         ]
         let report = ReportEvent(target: .event(note, author: bob.publicKey), category: .spam, tags: own)
-        let (signed, rumor, tags) = try roundTrips(report)
+        let (signed, rumor) = try roundTrips(report)
 
-        #expect(Array(tags.dropFirst(2)) == own.map(\.fields))
+        #expect(Array(tags(of: report).dropFirst(2)) == own.map(\.fields))
         #expect(signed.tags == own)
         #expect(rumor == report)
     }
