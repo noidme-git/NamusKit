@@ -228,3 +228,53 @@ func TestARefusedChangeWritesNothing(t *testing.T) {
 		})
 	}
 }
+
+func TestEveryCallAfterCloseIsRefused(t *testing.T) {
+	tests := []struct {
+		name  string
+		blank bool // the journal has no lines
+		call  func(store *casejournal.Store, n cases.TicketNumber) error
+	}{
+		{"OpenCase", false, func(store *casejournal.Store, _ cases.TicketNumber) error {
+			_, err := store.OpenCase(report("report-2"), "system:intake")
+			return err
+		}},
+		{"Apply", false, func(store *casejournal.Store, n cases.TicketNumber) error {
+			_, err := store.Apply(n, casejournal.Move(cases.Acknowledged), "staff:alice")
+			return err
+		}},
+		{"Checkpoint, with nothing to sign", false, func(store *casejournal.Store, _ cases.TicketNumber) error {
+			return store.Checkpoint()
+		}},
+		{"Compact", false, func(store *casejournal.Store, _ cases.TicketNumber) error { return store.Compact() }},
+		{"Compact, of a journal with no lines", true, func(store *casejournal.Store, _ cases.TicketNumber) error {
+			return store.Compact()
+		}},
+		{"Verify", false, func(store *casejournal.Store, _ cases.TicketNumber) error {
+			_, err := store.Verify()
+			return err
+		}},
+		{"Close", false, func(store *casejournal.Store, _ cases.TicketNumber) error { return store.Close() }},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			h := newHarness(t)
+			store := h.open()
+			n := cases.TicketNumberOf("report-1")
+			if !test.blank {
+				openCase(t, store, report("report-1"), "system:intake")
+			}
+			closeStore(t, store)
+			before := h.lines()
+			if err := test.call(store, n); !errors.Is(err, journal.ErrClosed) {
+				t.Errorf("after Close it gave %v, want %v", err, journal.ErrClosed)
+			}
+			if after := h.lines(); len(after) != len(before) {
+				t.Errorf("after Close it wrote %d lines, want none", len(after)-len(before))
+			}
+			if _, found := store.Get(n); found == test.blank {
+				t.Errorf("after Close, Get finds the case: %v, want %v, as it stood", found, !test.blank)
+			}
+		})
+	}
+}

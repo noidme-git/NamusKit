@@ -45,7 +45,7 @@ func snapshotOf(file CaseFile) snapshotData {
 func (s *Store) Compact() error {
 	s.lock.Lock()
 	defer s.lock.Unlock()
-	if err := s.settle(); err != nil {
+	if err := s.writable(); err != nil {
 		return err
 	}
 	if s.head.Seq == 0 {

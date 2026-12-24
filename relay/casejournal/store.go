@@ -95,6 +95,7 @@ type Store struct {
 	// unsettled is a failed compaction's closing checkpoint, while the store can't tell whether the journal in place
 	// ends with it or with head; nil when it can.
 	unsettled *line
+	closed    bool // Close has closed the journal
 }
 
 // Open opens the store whose journal o names, making the journal when it isn't there, and rebuilds the index from
@@ -186,6 +187,9 @@ func (s *Store) Get(n cases.TicketNumber) (CaseFile, bool) {
 func (s *Store) Checkpoint() error {
 	s.lock.Lock()
 	defer s.lock.Unlock()
+	if err := s.writable(); err != nil {
+		return err
+	}
 	if s.head.Seq == s.checkpointed.Seq {
 		return nil
 	}
@@ -193,10 +197,16 @@ func (s *Store) Checkpoint() error {
 }
 
 // Close signs the lines written since the last checkpoint, as Checkpoint does, and closes the store's journal, even
-// when the checkpoint fails. Every call after it returns package journal's ErrClosed.
+// when the checkpoint fails. After it, OpenCase, Apply, Checkpoint, Compact, Verify and Close write and read nothing,
+// and return package journal's ErrClosed for what they don't refuse first, such as an actor a change can't be by;
+// Get, Query and Queue answer from the cases as they stood.
 func (s *Store) Close() error {
 	s.lock.Lock()
 	defer s.lock.Unlock()
+	if s.closed {
+		return journal.ErrClosed
+	}
+	s.closed = true
 	var err error
 	if s.head.Seq != s.checkpointed.Seq {
 		err = s.appendLine(s.checkpointLine())
@@ -219,7 +229,7 @@ func (s *Store) write(l line) (CaseFile, error) {
 	if !isTime(l.At) {
 		return CaseFile{}, cases.BadTime
 	}
-	if err := s.settle(); err != nil {
+	if err := s.writable(); err != nil {
 		return CaseFile{}, err
 	}
 	file, err := s.index.next(l)
@@ -236,6 +246,15 @@ func (s *Store) write(l line) (CaseFile, error) {
 		}
 	}
 	return file.clone(), nil
+}
+
+// writable readies the store to write: it returns package journal's ErrClosed once Close has closed it, and after a
+// compaction that failed, settles which journal is in place, or returns settle's error. The caller holds the lock.
+func (s *Store) writable() error {
+	if s.closed {
+		return journal.ErrClosed
+	}
+	return s.settle()
 }
 
 // isCheckpointDue reports whether a checkpoint is due after the last line written: lines were written since the last
