@@ -58,8 +58,10 @@ that carries either is refused before any key is made.
 A reason the operator's catalogue marks `isAnonymous` has its reports sealed, or signed when they go publicly, by a
 one-time key instead of the reporter's. Each ticket has its own key, made for it and never a person's, kept in the
 secret store the service is given, such as the keychain. A report filed again, as after a lost answer, is sealed by the
-same key, so the operator takes it as the same report without learning who filed it. When the key can't be kept, as
-while the device is locked, the report isn't sent: it's never sealed by a key the device would then forget.
+same key, so the operator takes it as the same report without learning who filed it. A ticket sealed so once stays
+so, whatever a later catalogue says: the catalogue is the operator's, whom the key hides the reporter from, so neither
+a new copy nor a relay that has the report sent again ties it to the reporter. While the keys can't be read or kept,
+as before the device's first unlock, no report is sent, rather than one that might go under the person's key.
 
 The one-time key hides the person's key, and no more:
 

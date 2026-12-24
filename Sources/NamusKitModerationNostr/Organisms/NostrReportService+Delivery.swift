@@ -7,16 +7,26 @@ extension NostrReportService {
     /// The signer that seals or signs `report`: a one-time key of its ticket's own for an anonymous reason, else the
     /// reporter's.
     ///
-    /// - Throws: ``ModerationError/storeFailed`` when the one-time key can't be read or kept.
+    /// A ticket sealed by its one-time key once stays so: filed again, its report is sealed by that key whatever the
+    /// catalogue says now. The catalogue is the operator's, whom the key hides the reporter from, so a new copy, or a
+    /// relay that answers so the report is sent again, never ties a report filed anonymously to the reporter.
+    ///
+    /// - Throws: ``ModerationError/storeFailed`` when the one-time keys can't be read, or a new one kept: the report
+    ///   waits, rather than go under the reporter's key.
     func sealer(for report: Report, isAnonymous: Bool) async throws(ModerationError) -> any NostrSigner {
-        guard isAnonymous else { return signer }
+        let number = ReportTicket.Number(report.id)
+        let key: PrivateKey?
         do {
-            let key = try await oneTimeKeys.key(for: ReportTicket.Number(report.id))
-            return LocalSigner(key, limits: wrapping.limits)
+            key = isAnonymous ? try await oneTimeKeys.key(for: number) : try await oneTimeKeys.keptKey(for: number)
         } catch {
-            log.error("Couldn't keep the one-time key of an anonymous report: \(error)")
+            log.error("Couldn't read or keep the one-time keys of anonymous reports: \(error)")
             throw .storeFailed
         }
+        guard let key else { return signer }
+        if !isAnonymous {
+            log.notice("A report filed anonymously is sealed by its one-time key again, though its reason no longer is")
+        }
+        return LocalSigner(key, limits: wrapping.limits)
     }
 
     /// Sends `event`, the NIP-56 report of `report`, as the delivery says, sealed or signed by the reporter's signer,
@@ -158,6 +168,13 @@ actor OneTimeKeys {
         keys[number.rawValue] = key.rawRepresentation
         try store.save(JSONEncoder().encode(keys), to: Self.entry)
         return key
+    }
+
+    /// The key kept for the report with ticket `number`; nil when none is, as for a report never filed anonymously.
+    ///
+    /// - Throws: What ``key(for:)`` throws.
+    func keptKey(for number: ReportTicket.Number) throws -> PrivateKey? {
+        try kept()[number.rawValue].map { try PrivateKey(rawRepresentation: $0) }
     }
 
     /// Removes every key kept, for a data wipe.

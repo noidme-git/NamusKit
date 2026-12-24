@@ -29,7 +29,8 @@ import NamusKitNostr
 ///   the operator's relay alone. The report key is the one the operator's signed catalogue announces, read by
 ///   `CatalogueSource.reportKey()`, so the operator can rotate it, and the key the app pinned while it announces none.
 ///   A reason marked `isAnonymous` is sealed by a one-time key instead of the reporter's, one for each ticket, kept in
-///   the secret store, so the operator can tell a report filed again from a new one but never who filed it. The
+///   the secret store, so the operator can tell a report filed again from a new one but never who filed it. A ticket
+///   sealed so once stays so, whatever a later catalogue says, and while the keys can't be read no report is sent. The
 ///   report goes on the pool's connection to the operator's relay, so for anonymous reports give it a pool whose
 ///   relay doesn't log in with the person's key (NIP-42): the relay would know whose connection sent it.
 /// - ``Delivery/publicly``: the report is an event anyone can read, signed by the reporter, for other Nostr clients.
@@ -140,7 +141,8 @@ public struct NostrReportService: ReportService {
     ///   ``ModerationError/refused`` for a subject no report can name on Nostr, an anonymous report with a contact, a
     ///   public one with a contact or evidence, a signer that won't sign, or a relay that won't take it;
     ///   ``ModerationError/rateLimited(retryAfter:)`` and ``ModerationError/unavailable`` for a report to send again
-    ///   later; ``ModerationError/storeFailed`` when an anonymous report's one-time key can't be kept.
+    ///   later; ``ModerationError/storeFailed`` when the one-time keys of anonymous reports can't be read or kept, as
+    ///   before the device's first unlock, so the report waits rather than go under the reporter's key.
     public func file(_ report: Report) async throws(ModerationError) -> ReportTicket.Update {
         let catalogue = await source.load()
         guard let reason = catalogue.reasons.first(where: { $0.id == report.reasonID }) else {

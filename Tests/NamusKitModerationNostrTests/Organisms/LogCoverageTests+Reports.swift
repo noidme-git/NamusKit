@@ -44,6 +44,30 @@ extension LogCoverageTests {
         }
     }
 
+    @Test("A report sealed again by its one-time key logs it, and one-time keys that can't be read are an error")
+    func reportServiceLogsTheOneTimeKeys() async throws {
+        let harness = ReportHarness(log: log)
+        let sockets = try await harness.open()
+        let report = try ReportHarness.report("child-safety")
+        let named = try CatalogueHarness.copy(NostrReportServiceTests.childSafetyNamed)
+
+        _ = try await harness.file(report, on: sockets)
+        _ = try await harness.file(report, copies: [named], on: sockets)
+        harness.secrets.fail([.load], with: CoreError.deviceLocked)
+        let another = try ReportHarness.report("child-safety", id: "report-2")
+        _ = try await harness.file(another, on: sockets, answering: [])
+
+        #expect(reportEntries == [
+            Written(.info, "Sent a report privately: accepted"),
+            Written(
+                .notice,
+                "A report filed anonymously is sealed by its one-time key again, though its reason no longer is"
+            ),
+            Written(.info, "Sent a report privately: accepted"),
+            Written(.error, "Couldn't read or keep the one-time keys of anonymous reports: CoreError.deviceLocked")
+        ])
+    }
+
     @Test("A data wipe logs the one-time keys' removal, and a secret store that can't remove them as an error")
     func reportServiceWipeLogs() async {
         let harness = ReportHarness(log: log)
