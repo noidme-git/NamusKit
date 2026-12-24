@@ -23,7 +23,7 @@ extension ProductCardTests {
         let items = Self.menuItems(MenuRuns())
         let plain = ProductCardLook.accessibility(offers: [.save, .add, .explain], isSaved: false, menuItems: items)
         #expect(AccessibilityWords(plain).actionNames == [
-            "Save", "Add to cart", "Why am I seeing this ad?", "Find similar", "Hide"
+            "Save", "Why am I seeing this ad?", "Find similar", "Hide"
         ])
         #expect(plain.actions.last?.action == ViewAccessibility.ActionValue(ProductCardLook.Choice.menuItem("hide")))
         let failed = ProductCardLook.accessibility(

@@ -11,7 +11,7 @@ extension StoryViewerTests {
     )
     func directions(family: Theme.Family, direction: LayoutDirection) throws {
         let record = Record(Self.at("asha", 1))
-        let viewer = StoryViewer(Self.stories, position: record.binding, progress: 0.4) { _, item in
+        let viewer = StoryViewer(Self.stories, position: record.binding) { _, item in
             Text(verbatim: item.id)
         } footer: { _ in
             Text(verbatim: "Reply")
@@ -43,7 +43,7 @@ extension StoryViewerTests {
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         let story = Story(id: "s", name: sample.title, items: [Story.Item(id: "1", date: Self.now)])
-        let viewer = StoryViewer([story], position: .constant(Self.at("s")), progress: 0.5) { _, _ in
+        let viewer = StoryViewer([story], position: .constant(Self.at("s"))) { _, _ in
             Color.clear
         } onPauseChange: { _ in
         } onDismiss: {

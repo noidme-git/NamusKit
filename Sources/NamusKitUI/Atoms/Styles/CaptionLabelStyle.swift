@@ -22,13 +22,16 @@ import SwiftUI
 ///
 /// - Made of: the label's own icon and words, in the caption text role or a tone's text colour.
 /// - Used by: ``Bubble``'s forwarded mark, ``CallHeader``'s note, ``CartRow``'s highlights, offers note, price
-///   change and issue, ``CheckedField``'s answers, ``DeliveryCheck``'s errors, ``FormField``'s error,
+///   change and issue, ``CheckedField``'s answers, ``CouponField``'s outcome, ``DeliveryCheck``'s errors,
+///   ``FormField``'s error,
+///   ``LabelledInput``'s error,
 ///   ``LocationCard``'s live location,
 ///   ``AddressForm``'s errors,
 ///   ``ReviewComposer``'s errors,
 ///   ``BidPanel``'s errors,
 ///   ``PollCard``'s instruction, ``ProductCard``'s highlights and "In cart",
 ///   ``ProfileCard``'s and ``ProfileTile``'s highlights, ``SponsoredMark``, ``VariantPicker``'s "Choose one",
+///   ``PersonTitle``'s and ``ThreadRow``'s status after the name,
 ///   ``GeneratedAnswerCard``'s disclosure,
 ///   ``RequestRow``'s warning,
 ///   ``PromotionTile``'s "Applied",

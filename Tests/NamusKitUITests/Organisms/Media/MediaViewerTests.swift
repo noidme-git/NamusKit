@@ -196,28 +196,6 @@ struct MediaViewerTests {
         #expect(closed == 1)
     }
 
-    @Test("A photo zoomed in tells the viewer, which stops paging so a drag moves the photo")
-    func zoomStopsPaging() async throws {
-        let heard = HeldValue<[Bool]>([])
-        let drawn = DrawnAccessibility(
-            ZoomableImage(Self.beach.image)
-                .frame(width: 300, height: 400)
-                .onZoomChange { heard.value.append($0) }
-        )
-        try drawn.adjust(.increment)
-        for _ in 0..<20 where heard.value.last != true {
-            await Task.yield()
-            drawn.redraw()
-        }
-        #expect(heard.value.last == true)
-        try drawn.adjust(.decrement)
-        for _ in 0..<20 where heard.value.last != false {
-            await Task.yield()
-            drawn.redraw()
-        }
-        #expect(heard.value.last == false)
-    }
-
     @Test("Its bars' room comes from its tokens: the theme's small space by default, scaled by density")
     func tokens() {
         let theme = ResolvedTheme(theme: .solid, settings: .standard)

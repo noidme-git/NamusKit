@@ -8,7 +8,8 @@ import SwiftUI
 /// their switches; Save hands them to the app's `save`, and the bar waits on it, with a spinner in its button. Save
 /// turns on once the person changed something since the form showed, last saved, or the app last set what it holds,
 /// such as once the person's saved preferences arrive, and off again once the app kept it. Where
-/// `save` throws, the bar says "Couldn't do that. Try again.", VoiceOver announces it, and Save stays on to try again.
+/// `save` throws, the bar says "Couldn't do that. Try again.", VoiceOver announces it, and Save stays on to try again;
+/// a `CancellationError` the app throws where it stopped the save itself isn't a failure, and says nothing.
 /// The app's `save` runs to its end even where the form goes first, and the form tells how it went only while it's
 /// there. The form brings no navigation of its own: push it, or put it in a sheet, under the app's own title.
 ///
@@ -51,7 +52,8 @@ public struct PreferenceForm: View {
     ///   - facets: The facets to choose in, in the order they show.
     ///   - selection: The choice the form edits.
     ///   - mustMatch: The identifiers of the facets that must match, which their switches edit.
-    ///   - save: How the app keeps the choice and the musts; throw to say it couldn't. The bar waits on it.
+    ///   - save: How the app keeps the choice and the musts; throw to say it couldn't, or `CancellationError` where
+    ///     the app stopped it itself, which isn't a failure. The bar waits on it.
     public init(
         _ facets: [FilterFacet],
         selection: Binding<FilterSelection>,

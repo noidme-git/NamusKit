@@ -47,9 +47,9 @@ import SwiftUI
 /// Don't use it for a person in a grid, which is a ``ProfileTile``, or for the whole profile, which is made of
 /// ``ProfileSection``s.
 ///
-/// - Made of: a ``ProfilePhotoGallery`` whose photos page by taps, the name and age with ``VerificationBadge``s, the
-///   presence in words with an ``IndicatorDot``, a ``DistanceText``, highlights, the headline, a ``TagList``,
-///   ``FactRow``s, and an ``IconButton``.
+/// - Made of: a ``ProfilePhotoGallery`` whose photos page by taps, the name and age with ``VerificationBadge``s, each
+///   kind once, the presence in words with an ``IndicatorDot``, a ``DistanceText``, highlights, the headline, a
+///   ``TagList``, ``FactRow``s, and an ``IconButton``.
 /// - Used by: an app's decks and feeds of profiles.
 public struct ProfileCard: View {
     private let profile: ProfileSummary
@@ -133,9 +133,7 @@ public struct ProfileCard: View {
             profile.nameAndAge
                 .textRole(.title)
                 .fixedSize(horizontal: false, vertical: true)
-            ForEach(profile.verifications, id: \.self) { kind in
-                VerificationBadge(kind)
-            }
+            NameMarks(profile.verifications, spacing: theme.spacing.xSmall)
             Spacer(minLength: 0)
             if onExpand != nil {
                 IconButton(ProfileCardLook.viewProfileWords, systemImage: "chevron.up") {

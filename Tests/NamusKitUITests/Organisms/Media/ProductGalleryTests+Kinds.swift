@@ -124,12 +124,11 @@ extension ProductGalleryTests {
         #expect(MediaViewerLook.content(of: Self.clip, playsVideo: true) == .video)
         #expect(MediaViewerLook.content(of: Self.clip, playsVideo: false) == .picture)
         #expect(MediaViewerLook.content(of: Self.front, playsVideo: true) == .picture)
-        // The pages move under a picture, not under a zoomed one, nor under a turntable.
-        #expect(MediaViewerLook.pagesMove(isZoomed: false, showing: .picture))
-        #expect(!MediaViewerLook.pagesMove(isZoomed: true, showing: .picture))
+        // The pages move under a picture and a video, not under a turntable; a zoomed picture stops its carousel.
+        #expect(MediaViewerLook.pagesMove(showing: .picture))
         let turning = MediaViewerLook.Content.turntable(frames: frames, label: Self.turntableLabel)
-        #expect(!MediaViewerLook.pagesMove(isZoomed: false, showing: turning))
-        #expect(MediaViewerLook.pagesMove(isZoomed: false, showing: .video))
+        #expect(!MediaViewerLook.pagesMove(showing: turning))
+        #expect(MediaViewerLook.pagesMove(showing: .video))
     }
 
     @Test("Drawn full screen, a turntable's page is the turntable, named by the app, its frames loading")

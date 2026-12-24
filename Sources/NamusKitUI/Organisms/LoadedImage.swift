@@ -57,6 +57,7 @@ import SwiftUI
 ///   items, ``SwatchPicker``'s image swatches,
 ///   ``ThumbnailStrip``,
 ///   ``ZoomableImage``,
+///   ``ThreadRow``'s subject photo,
 ///   ``SearchSuggestionRow/photo(_:)``, and an app's product photos, profile photos, thumbnails and media.
 public struct LoadedImage: View {
     private let reference: ImageReference?

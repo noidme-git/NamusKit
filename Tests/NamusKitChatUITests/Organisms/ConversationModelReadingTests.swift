@@ -1,6 +1,5 @@
 import Foundation
 import NamusKitChatUI
-import NamusKitMessaging
 import Testing
 
 /// Read marks go through the service only when something from others is unread, one at a time, the latest asked
@@ -22,11 +21,11 @@ struct ConversationModelReadingTests {
         ])
         let model = makeModel(service)
         await model.start()
-        await model.markRead(through: id("2"))
-        #expect(await readMarks(service) == [.markRead(through: id("2"))])
-        #expect(await eventually { model.message(id("2"))?.isRead == true })
-        #expect(model.message(id("1"))?.isRead == true)
-        #expect(model.message(id("3"))?.isRead == false)
+        await model.markRead(through: key("2"))
+        #expect(await readMarks(service) == [.markRead(through: key("2"))])
+        #expect(await eventually { model.message(key("2"))?.isRead == true })
+        #expect(model.message(key("1"))?.isRead == true)
+        #expect(model.message(key("3"))?.isRead == false)
     }
 
     @Test("The unread line stays while the person reads")
@@ -35,7 +34,7 @@ struct ConversationModelReadingTests {
         let model = makeModel(service)
         await model.start()
         await model.markAllRead()
-        #expect(await eventually { model.message(id("1"))?.isRead == true })
+        #expect(await eventually { model.message(key("1"))?.isRead == true })
         #expect(model.timeline.contains(.unreadDivider(count: 1)))
     }
 
@@ -49,8 +48,8 @@ struct ConversationModelReadingTests {
         ])
         let model = makeModel(service)
         await model.start()
-        await model.markRead(through: id("3"))
-        await model.markRead(through: id("nowhere"))
+        await model.markRead(through: key("3"))
+        await model.markRead(through: key("nowhere"))
         #expect(await readMarks(service).isEmpty)
     }
 
@@ -63,7 +62,7 @@ struct ConversationModelReadingTests {
         let model = makeModel(service)
         await model.start()
         await model.markAllRead()
-        #expect(await readMarks(service) == [.markRead(through: id("2"))])
+        #expect(await readMarks(service) == [.markRead(through: key("2", from: you))])
     }
 
     @Test("An empty conversation has nothing to mark")
@@ -82,13 +81,13 @@ struct ConversationModelReadingTests {
         let model = makeModel(service)
         await model.start()
         await service.hold(.markRead)
-        let first = Task { await model.markRead(through: id("1")) }
+        let first = Task { await model.markRead(through: key("1")) }
         #expect(await eventually { await service.heldCount(.markRead) == 1 })
-        await model.markRead(through: id("3"))
-        await model.markRead(through: id("2"))
+        await model.markRead(through: key("3"))
+        await model.markRead(through: key("2"))
         await service.release(.markRead)
         await first.value
-        #expect(await readMarks(service) == [.markRead(through: id("1")), .markRead(through: id("3"))])
+        #expect(await readMarks(service) == [.markRead(through: key("1")), .markRead(through: key("3"))])
     }
 
     @Test("A mark that fails is logged, not shown, and the next one goes")
@@ -97,9 +96,9 @@ struct ConversationModelReadingTests {
         let model = makeModel(service)
         await model.start()
         await service.fail(.markRead, with: ScriptedError())
-        await model.markRead(through: id("1"))
+        await model.markRead(through: key("1"))
         #expect(model.failure == nil)
-        await model.markRead(through: id("1"))
+        await model.markRead(through: key("1"))
         #expect(await readMarks(service).count == 2)
     }
 
@@ -107,10 +106,10 @@ struct ConversationModelReadingTests {
     func notOpen() async {
         let service = ScriptedConversationService(messages: [incoming("New", id: "1", at: 1)])
         let model = makeModel(service)
-        await model.markRead(through: id("1"))
+        await model.markRead(through: key("1"))
         await model.start()
         model.stop()
-        await model.markRead(through: id("1"))
+        await model.markRead(through: key("1"))
         #expect(await readMarks(service).isEmpty)
     }
 }

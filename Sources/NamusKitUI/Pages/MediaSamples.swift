@@ -86,7 +86,6 @@ struct MediaSampleView: View {
             controls(.failed)
         case .zoomableImage:
             ZoomableImage(Self.photo) {}
-                .onZoomChange { _ in }
                 .frame(width: Self.width, height: Self.width * 4 / 3)
         case .productGallery:
             ProductGallery(Self.galleryItems, selection: .constant(0)) { _ in } onOpenModel: { _ in }
@@ -322,7 +321,7 @@ private struct StorySample: View {
     @State private var position = Story.Position(story: "asha", item: 1)
 
     var body: some View {
-        StoryViewer(Self.stories, position: $position, progress: 0.4) { _, _ in
+        StoryViewer(Self.stories, position: $position) { _, _ in
             // The app names what each item shows: VoiceOver reads the item by it.
             MediaBackdrop { Color.clear }
                 .accessibilityLabel(Text(verbatim: "Tea on a balcony at dawn"))

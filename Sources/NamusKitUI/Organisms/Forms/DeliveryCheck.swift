@@ -3,14 +3,15 @@ import SwiftUI
 
 /// A postal code field that checks whether, when and for how much a product can be delivered there.
 ///
-/// People type a code and tap Check, or press Return. Where the app's `isValid` refuses the code, the field takes
-/// danger's edge, says "Enter a valid postal code" and plays the theme's warning haptic. Otherwise the app's `check`
-/// runs: the button gives way to a spinner, the field waits, and VoiceOver announces "In progress"; a check still
-/// running when the view goes away is cancelled. The app then passes its ``Answer``: the code it checked, and its
-/// ``DeliveryEstimate`` for it. Where it delivers, the arrival, the fee, "Free" for none, and whether payment on
-/// delivery is taken show as facts; where it doesn't, "Not available here"; the app's notes follow either way.
-/// VoiceOver announces "Delivery available" or "Delivery not available here" as each check ends, even the same as the
-/// last. Where `check` throws, as when the network fails, the field says "Couldn't check delivery. Try again."
+/// People type a code under the field's label and tap Check, or press Return. Where the app's `isValid` refuses the
+/// code, the field takes danger's edge, says "Enter a valid postal code" and plays the theme's warning haptic.
+/// Otherwise the app's `check` runs: the button gives way to a spinner, the field waits, and VoiceOver announces "In
+/// progress"; the check runs to its end, even where the view goes first. The app then passes its ``Answer``: the code
+/// it checked, and its ``DeliveryEstimate`` for it. Where it delivers, the arrival, the fee, "Free" for none, and
+/// whether payment on delivery is taken show as facts; where it doesn't, "Not available here"; the app's notes follow
+/// either way. VoiceOver announces "Delivery available" or "Delivery not available here" as each check ends, even the
+/// same as the last. Where `check` throws, as when the network fails, the field says "Couldn't check delivery. Try
+/// again."
 ///
 /// An answer shows only while its code, trimmed, is the code shown: as "Deliver to 560001" with Change, which brings
 /// the field back, and the estimate under it. Where the app sets another code, the field and Check come back. Where it
@@ -86,8 +87,9 @@ public struct DeliveryCheck: View {
         let events = DeliveryCheckEvents(log: log)
         let code = DeliveryCheckLook.trimmed(postalCode.wrappedValue)
         let estimate = DeliveryCheckLook.estimate(of: answer, for: code)
+        let showsEntry = progress.showsEntry(for: code, isAnswered: estimate != nil)
         VStack(alignment: .leading, spacing: metrics.spacing) {
-            if progress.showsEntry(for: code, isAnswered: estimate != nil) {
+            if showsEntry {
                 entry(metrics: metrics)
             } else {
                 checked(code, metrics: metrics, events: events)
@@ -97,6 +99,11 @@ public struct DeliveryCheck: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .onChange(of: showsEntry) { _, showsEntry in
+            // The field gave way to a code's answer: a Change made before it is over.
+            guard !showsEntry else { return }
+            progress.closed()
+        }
         .onChange(of: progress.finishedChecks) {
             // Each check that ends tells the app's estimate for the code shown, even the same as the last; an answer
             // the app passes on its own tells nothing.
@@ -109,15 +116,16 @@ public struct DeliveryCheck: View {
     /// failed, each in the check's own words; the button goes under the field at accessibility text sizes.
     private func entry(metrics: DeliveryCheckMetrics) -> some View {
         CheckedField(
-            label ?? Text(DeliveryCheckLook.postalCodeWords),
+            label ?? Text(KitWords.postalCode),
             text: postalCode,
+            prompt: nil,
             actionTitle: Text(DeliveryCheckLook.checkWords),
             validate: { code in
                 isValid(code) ? nil : ValidationMessage(DeliveryCheckLook.invalidWords, reason: .format)
             },
             failureWords: DeliveryCheckLook.failedWords,
             spacing: metrics.spacing,
-            check: { code in try await DeliveryCheckLook.check(code, with: check, progress: $progress) }
+            answers: .checked { code in try await DeliveryCheckLook.check(code, with: check, progress: $progress) }
         )
         .focused($isFocused)
         .postalCodeEntry()

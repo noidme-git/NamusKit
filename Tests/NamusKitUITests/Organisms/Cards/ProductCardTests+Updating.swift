@@ -37,6 +37,26 @@ extension ProductCardTests {
         }
     }
 
+    /// The plus waited dimmed and silent: VoiceOver heard neither that the card took the add nor that it's working.
+    @Test("While the app updates the cart, the plus reads \"In progress\", announced once as it starts")
+    func plusInProgress() {
+        let heard = HeardAnnouncements()
+        func card(isUpdating: Bool) -> some View {
+            ProductCard(Self.shirt, isUpdatingCart: isUpdating, onAdd: {}, onOpen: {})
+                .frame(width: 180)
+                .environment(\.announcer, Announcer { heard.announce($0) })
+                .environment(\.locale, Locale(identifier: "en"))
+        }
+        let inProgress = ButtonLoadingLook.accessibility(isLoading: true)
+        #expect(AppliedAccessibilityReading.values(in: card(isUpdating: true)).contains(inProgress))
+        #expect(!AppliedAccessibilityReading.values(in: card(isUpdating: false)).contains(inProgress))
+        let stage = Stage(card(isUpdating: false))
+        stage.show(card(isUpdating: true))
+        stage.show(card(isUpdating: true))
+        stage.show(card(isUpdating: false))
+        #expect(heard.words == ["In progress"], "once, as the wait starts; not while it lasts, nor as it ends")
+    }
+
     /// VoiceOver doesn't reliably read an element's value again after one of its actions, so a step left the person
     /// hearing nothing of how many the cart holds now.
     @Test("Each of VoiceOver's steps is announced with how many the cart holds, or that it's out; a tap, nothing")

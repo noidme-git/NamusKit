@@ -207,7 +207,7 @@ private final class KeptRefresh {
 
 /// The rows an app holds as chosen.
 @MainActor
-private final class ChosenRows {
+final class ChosenRows {
     var ids: Set<Int> = []
 }
 

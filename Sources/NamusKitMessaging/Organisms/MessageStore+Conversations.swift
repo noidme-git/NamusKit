@@ -1,25 +1,26 @@
 import Foundation
 import NamusKitCore
+import NamusKitIdentity
 
 extension MessageStore {
     // MARK: Conversations
 
-    /// Adds a conversation, or saves changes to one the store holds, such as its title, participants or flags.
+    /// Adds a conversation, or saves changes to one the store holds, such as its title or flags. Whether the person
+    /// muted it is the app's mute list's to keep, not the store's.
     ///
     /// It replaces all the conversation holds. To change one flag or the title of a conversation that may change
     /// elsewhere meanwhile, use ``updateConversation(_:_:)``, so as not to undo another change.
     ///
-    /// - Throws: ``MessagingError/invalidConversation`` for a conversation that isn't well formed: one with a person
-    ///   must hold exactly that person, and a group's needs a valid identifier, no participant twice, and can't be a
-    ///   request.
+    /// - Throws: ``MessagingError/invalidConversation`` for a conversation that isn't well formed: a group's needs a
+    ///   valid identifier, and can't be a request.
     public func save(_ conversation: Conversation) throws {
         try log.recordingFailure(to: "save conversation", conversation.id) {
             guard conversation.isValid else { throw MessagingError.invalidConversation }
             try write(conversation)
         }
         log.debug("""
-            Saved conversation \(redacted: conversation.id): \(conversation.participants.count) participants, muted \
-            \(conversation.isMuted), archived \(conversation.isArchived), a request \(conversation.isRequest)
+            Saved conversation \(redacted: conversation.id): archived \(conversation.isArchived), a request \
+            \(conversation.isRequest)
             """)
         publish([.conversationSaved(conversation)])
     }
@@ -31,6 +32,24 @@ extension MessageStore {
         }
         log.debug("Loaded conversation \(redacted: id): found \(conversation != nil)")
         return conversation
+    }
+
+    /// The conversations with the person whose fingerprint is `person`: the one with them first, then the threads
+    /// with them about a subject, in the order of their subjects' bytes.
+    ///
+    /// The threads' IDs share a prefix, so they're read as a range of the conversations' primary key.
+    public func loadConversations(with person: Fingerprint) throws -> [Conversation] {
+        let scope = MessageScope.person(person)
+        let condition = scope.condition(on: "id")
+        let conversations = try log.recordingFailure(to: "load the conversations with", person) {
+            try database.query(
+                "SELECT \(Rows.conversationColumns) FROM conversations WHERE \(condition.sql) ORDER BY id <> ?, id",
+                condition.values + [.text(scope.firstConversationID.description)],
+                Rows.conversation
+            )
+        }
+        log.debug("Loaded \(conversations.count) conversations with \(redacted: person)")
+        return conversations
     }
 
     /// Changes the conversation with `id` as the store holds it now, and saves it if `change` changed anything, in one
@@ -69,15 +88,15 @@ extension MessageStore {
             return value
         }
         log.debug("""
-            Updated conversation \(redacted: id): \(updated.participants.count) participants, muted \
-            \(updated.isMuted), archived \(updated.isArchived), a request \(updated.isRequest)
+            Updated conversation \(redacted: id): archived \(updated.isArchived), a request \(updated.isRequest)
             """)
         publish([.conversationSaved(updated)])
         return value
     }
 
-    /// Every conversation as a list shows it, the most recently active first: by the sent date of each one's latest
-    /// message, then those without messages, the most recently added first.
+    /// Every conversation as a list shows it, the most recently active first: by the history date of each one's
+    /// latest message, and of two filed at the same moment, the one added later first; then those without messages,
+    /// the most recently added first.
     ///
     /// - Parameter includingArchived: Whether to list archived conversations too; true by default.
     public func loadSummaries(includingArchived: Bool = true) throws -> [ConversationSummary] {
@@ -108,10 +127,11 @@ extension MessageStore {
                 \(messageColumns)
             FROM conversations c
             LEFT JOIN messages m ON m.seq = (
-                SELECT l.seq FROM messages l WHERE l.conversation_id = c.id ORDER BY l.sent_ms DESC, l.seq DESC LIMIT 1
+                SELECT l.seq FROM messages l WHERE l.conversation_id = c.id
+                ORDER BY l.history_ms DESC, l.seq DESC LIMIT 1
             )
             WHERE ? OR c.is_archived = 0
-            ORDER BY m.seq IS NULL, m.sent_ms DESC, c.rowid DESC
+            ORDER BY m.seq IS NULL, m.history_ms DESC, m.seq DESC, c.rowid DESC
             """,
             [.integer(includingArchived ? 1 : 0)]
         ) { cursor in
@@ -133,10 +153,10 @@ extension MessageStore {
     public func removeConversation(_ id: Conversation.ID) throws {
         let removed = try log.recordingFailure(to: "remove conversation", id) {
             try database.transaction {
-                let ids = try remember(removalsWhere: "conversation_id = ?", [.text(id.description)])
+                let keys = try remember(removalsWhere: "conversation_id = ?", [.text(id.description)])
                 try database.run("DELETE FROM messages WHERE conversation_id = ?", [.text(id.description)])
                 try database.run("DELETE FROM conversations WHERE id = ?", [.text(id.description)])
-                return (ids.map(\.id), database.changeCount > 0)
+                return (keys, database.changeCount > 0)
             }
         }
         if removed.1 {
@@ -169,9 +189,9 @@ extension MessageStore {
     private func write(_ conversation: Conversation) throws {
         try database.run(
             """
-            INSERT INTO conversations (\(Rows.conversationColumns)) VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO conversations (\(Rows.conversationColumns)) VALUES (?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET participants = excluded.participants, title = excluded.title,
-                is_muted = excluded.is_muted, is_archived = excluded.is_archived, is_request = excluded.is_request
+                is_archived = excluded.is_archived, is_request = excluded.is_request
             """,
             Rows.values(of: conversation)
         )

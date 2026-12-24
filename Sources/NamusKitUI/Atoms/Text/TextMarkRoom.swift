@@ -26,6 +26,7 @@ import SwiftUI
 /// - Used by: ``ListRow``, ``SectionHeader``, ``ExpandableText``, ``FactRow``, ``Countdown``, ``StepProgress``,
 ///   ``StatusTimeline``, ``PriceLabel``, ``SortMenu``, ``RatingIndicator``, ``RangeSlider``, ``ChipGroup``,
 ///   ``CallRow``, ``CooldownButton``, ``CouponField``, ``FacetSection``, ``FeatureRow``, ``FileCard``, ``Footnote``,
+///   ``LabelledInput``,
 ///   ``FormField``, ``GatedContent``, ``LinkCard``, ``MediaThumbnail``, ``NumberPad``, ``OngoingBar``, ``PersonTitle``,
 ///   ``QuoteBlock``, ``ReceiptRow``, ``RingGaugeStyle``, ``RingProgressViewStyle``, ``SelectionMarkToggleStyle``,
 ///   ``SharedContactCard``, ``SponsoredMark``, ``ThreadRow``, ``VerificationBadge``,
@@ -39,7 +40,8 @@ import SwiftUI
 ///   ``SearchField``'s accessories' reasons,
 ///   ``RatingPicker``'s words, ``CheckedField``'s answers, ``SheetTemplate``'s header, ``ListingRow``'s
 ///   provider, ``AddressForm``, ``BidHistoryList``, ``BidPanel``, ``DealCard``, ``OrderRow``, ``ProviderCard``,
-///   ``ReviewComposer``, ``CartRow``'s line of an order and ``LocationCard``'s words.
+///   ``ReviewComposer``, ``CartRow``'s line of an order, ``LocationCard``'s words and ``CaptureControls``' choice of
+///   photo or video.
 struct TextMarkRoom: ViewModifier {
     /// The edges words may meet.
     let edges: Edge.Set

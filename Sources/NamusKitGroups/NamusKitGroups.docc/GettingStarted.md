@@ -148,6 +148,19 @@ after your store learned they were out, since they held its key, and after that 
 ``GroupsError/senderNotAMember``, so someone out of the group can't go on sending under a key they kept. A copy of a
 message opens as often as it's delivered: give your messages identifiers of your own and drop repeats.
 
+## With NamusKitMessaging
+
+NamusKitMessaging seals a group's messages to each member in turn, and reads who they are from the store: give its
+`Messenger` a `GroupStoreMembership` over your store, and name a group's conversation by its ``GroupID``. The messenger
+then sends to the group's members as the store holds them, and takes in what a sender sends while
+``GroupStore/admitsMessage(from:in:)`` says the group admits them, by the same grace ``GroupStore/open(_:)`` gives.
+
+```swift
+let membership = GroupStoreMembership(store: groups)
+let messenger = Messenger(identity: identity, store: messages, outbox: outbox, groups: membership)
+try await messenger.send(Message.Body(text: "Lunch?"), in: Conversation.ID(group: state.id))
+```
+
 ## Keep old keys from lingering
 
 Each read of a group drops the keys of earlier epochs once ``GroupStore/Limits`` no longer keeps them. A group nobody

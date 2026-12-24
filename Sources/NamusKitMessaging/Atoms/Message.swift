@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import NamusKitIdentity
 import NamusKitSync
 
@@ -12,33 +13,24 @@ public struct Message: Sendable, Hashable, Identifiable {
     /// The author picks it, so it's unique among one author's messages in a conversation: a store keeps a message by
     /// its conversation, its author and its ID, and a copy that arrives twice is recognised by all three. Receipts,
     /// replies, edits and reactions name a message by it.
-    public struct ID: Sendable, Hashable, RawRepresentable, CustomStringConvertible {
+    ///
+    /// It's coded as its text, checked as ``init(rawValue:)`` checks it, so values an app keeps by message, such as a
+    /// `[Message.ID: Int]`, are coded as an object keyed by the text.
+    public struct ID: TextIdentifier, RawRepresentable, Sendable, Hashable, Codable, CodingKeyRepresentable,
+        CustomStringConvertible {
         /// The identifier's text: 1 to 128 bytes of UTF-8.
         public let rawValue: String
 
         /// Creates a new, random identifier.
         public init() {
-            rawValue = UUID().uuidString.lowercased()
+            self = .random()
         }
 
         /// Creates an identifier from its text, as one that came from elsewhere; nil for empty text or text longer
         /// than 128 bytes of UTF-8.
         public init?(rawValue: String) {
-            guard Self.isValid(rawValue) else { return nil }
+            guard IdentifierLimits.wire.admits(rawValue) else { return nil }
             self.rawValue = rawValue
-        }
-
-        /// The identifier's text.
-        public var description: String {
-            rawValue
-        }
-
-        /// The longest identifier, in UTF-8 bytes.
-        static let maximumByteCount = 128
-
-        /// Whether `rawValue` can be an identifier.
-        static func isValid(_ rawValue: String) -> Bool {
-            !rawValue.isEmpty && rawValue.utf8.count <= maximumByteCount
         }
     }
 
@@ -50,27 +42,35 @@ public struct Message: Sendable, Hashable, Identifiable {
         case outgoing
     }
 
-    /// What a message says: its text, and the files it carries by reference.
+    /// What a message says: its text, the files it carries by reference, and a part the app defines.
     public struct Body: Sendable, Hashable {
-        /// The text; empty for a message that only carries attachments.
+        /// The text; empty for a message that only carries attachments. With a part, it's what stands for the part
+        /// where it isn't understood, so it's never blank.
         public var text: String
 
         /// The files the message carries, by reference: a media kit or the app keeps the files themselves.
         public var attachments: [Attachment]
 
+        /// A part the app defines, such as an offer, if any: an app that knows its kind and version shows it, and
+        /// others show ``text``.
+        public var part: Part?
+
         /// Creates a body.
         ///
         /// - Parameters:
-        ///   - text: The text; empty for attachments alone.
+        ///   - text: The text; empty for attachments alone. With a part, the text that stands for it.
         ///   - attachments: The files the message carries; none by default.
-        public init(text: String, attachments: [Attachment] = []) {
+        ///   - part: A part the app defines; none by default.
+        public init(text: String, attachments: [Attachment] = [], part: Part? = nil) {
             self.text = text
             self.attachments = attachments
+            self.part = part
         }
 
-        /// Whether there's nothing to show: no text beyond white space, and no attachment.
+        /// Whether there's nothing to send: no text beyond white space and no attachment, or a part without text to
+        /// stand for it.
         public var isEmpty: Bool {
-            attachments.isEmpty && text.allSatisfy(\.isWhitespace)
+            text.allSatisfy(\.isWhitespace) && (attachments.isEmpty || part != nil)
         }
     }
 
@@ -86,10 +86,19 @@ public struct Message: Sendable, Hashable, Identifiable {
     /// Whether the message was written here or came from someone else.
     public var direction: Direction
 
-    /// When the author sent it, by their clock, or when it arrived if their clock ran ahead of this device's.
-    ///
-    /// History is ordered by it.
+    /// When the author sent it, by their clock, or when it arrived if their clock ran ahead of this device's: the time
+    /// to show with it.
     public var sentDate: Date
+
+    /// Where it sits in its conversation's history, which is ordered by it: its sent date, but never earlier than the
+    /// latest message its conversation held when it was added, so a message from a sender whose clock runs behind
+    /// comes after those before it.
+    public var historyDate: Date
+
+    /// When this device took it in: when it arrived, or, for a message from here, when it was sent.
+    ///
+    /// Retention goes by it, so a message that arrives late is kept as long as one that arrived on time.
+    public var receivedDate: Date
 
     /// What the message says now, after any edit. Empty once it's deleted.
     public var body: Body
@@ -130,6 +139,10 @@ public struct Message: Sendable, Hashable, Identifiable {
     ///   - author: The fingerprint of whoever wrote it.
     ///   - direction: Whether it was written here or came from someone else.
     ///   - sentDate: When it was sent.
+    ///   - historyDate: Where it sits in its conversation's history; its sent date by default.
+    ///     ``MessageStore/add(_:)`` sets it as it adds the message.
+    ///   - receivedDate: When this device took it in; its sent date by default. ``MessageStore/add(_:)`` sets it as it
+    ///     adds the message.
     ///   - body: What it says.
     ///   - inReplyTo: The message it replies to; none by default.
     ///   - editDate: When it was last edited; nil by default.
@@ -144,6 +157,8 @@ public struct Message: Sendable, Hashable, Identifiable {
         author: Fingerprint,
         direction: Direction,
         sentDate: Date,
+        historyDate: Date? = nil,
+        receivedDate: Date? = nil,
         body: Body,
         inReplyTo: ID? = nil,
         editDate: Date? = nil,
@@ -157,6 +172,8 @@ public struct Message: Sendable, Hashable, Identifiable {
         self.author = author
         self.direction = direction
         self.sentDate = sentDate
+        self.historyDate = historyDate ?? sentDate
+        self.receivedDate = receivedDate ?? sentDate
         self.body = body
         self.inReplyTo = inReplyTo
         self.editDate = editDate

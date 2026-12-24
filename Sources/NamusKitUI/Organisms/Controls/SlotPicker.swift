@@ -159,10 +159,10 @@ public struct SlotPicker: View {
             }),
             layout: .wrapping,
             accessory: EmptyView(),
-            showsTitle: false,
             unavailable: SlotPickerLook.fullWindows(of: day, in: slots),
             unavailableWords: SlotPickerLook.fullWords
         )
+        .labelsHidden()
     }
 
     /// The day shown, as the days' chip group reads and sets it: the chip of the day at `shown` is on, and a tap on

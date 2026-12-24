@@ -52,9 +52,9 @@ import SwiftUI
 ///
 /// Don't use it for a profile people swipe through one at a time: that's a card in a ``CardStack``.
 ///
-/// - Made of: a ``LoadedImage`` or an ``ImagePlaceholder``, words with a ``VerificationBadge`` over a legibility
-///   scrim, the presence with an ``IndicatorDot`` and a ``DistanceText``, a highlight, a ``CountdownText``, a
-///   ``Badge``, and the ``CardSurfaceButtonStyle``; ``GatedContent`` while it's hidden.
+/// - Made of: a ``LoadedImage`` or an ``ImagePlaceholder``, words with ``VerificationBadge``s, each kind once, over a
+///   legibility scrim, the presence with an ``IndicatorDot`` and a ``DistanceText``, a highlight, a
+///   ``CountdownText``, a ``Badge``, and the ``CardSurfaceButtonStyle``; ``GatedContent`` while it's hidden.
 /// - Used by: an app's grids of likes, saved profiles, picks and new matches.
 public struct ProfileTile: View {
     private let profile: ProfileSummary
@@ -213,9 +213,7 @@ public struct ProfileTile: View {
                 .textStyle(.headline)
                 .lineLimit(theme.labelLineLimit)
                 .fixedSize(horizontal: false, vertical: true)
-            ForEach(profile.verifications, id: \.self) { kind in
-                VerificationBadge(kind)
-            }
+            NameMarks(profile.verifications, spacing: metrics.spacing)
         }
         .padding(metrics.padding)
         .frame(maxWidth: .infinity, alignment: .leading)

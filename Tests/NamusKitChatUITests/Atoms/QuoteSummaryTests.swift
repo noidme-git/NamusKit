@@ -1,5 +1,4 @@
-import NamusKitMessaging
-import NamusKitTesting
+import NamusKitCoreTesting
 import NamusKitUI
 import SwiftUI
 import Testing
@@ -7,11 +6,11 @@ import Testing
 
 /// A quote shows who wrote the message quoted, its kind, the start of its words and a thumbnail of a photo or video.
 struct QuoteSummaryTests {
-    let photo = Message.Attachment(reference: "photo-1", contentType: "image/jpeg")
+    let photo = MessageRecord.Attachment(reference: "photo-1", contentType: "image/jpeg")
 
     @Test("A message's words quote with its author's name and colour")
     func words() {
-        let author = AuthorSummary(id: asha.fingerprint, name: "Asha", colorSeed: "seed")
+        let author = AuthorSummary(id: asha.id, name: "Asha", colorSeed: "seed")
         let quote = QuoteSummary(incoming("See you at 5"), author: author)
         #expect(quote.author == Text(verbatim: "Asha"))
         #expect(quote.colorSeed == "seed")
@@ -30,14 +29,14 @@ struct QuoteSummaryTests {
 
     @Test("A file that isn't a picture has no thumbnail, and no words make no excerpt")
     func documentWithoutWords() {
-        let pdf = Message.Attachment(reference: "doc", contentType: "application/pdf")
+        let pdf = MessageRecord.Attachment(reference: "doc", contentType: "application/pdf")
         let quote = QuoteSummary(incoming("  \n ", attachments: [pdf]), author: asha.author)
         #expect(quote.content == .available(kind: .document, excerpt: nil, thumbnail: nil))
     }
 
     @Test("A photo's description on a drawing gives no thumbnail")
     func drawingIsNoPicture() throws {
-        let drawing = Message.Attachment(reference: "drawing", contentType: "image/svg+xml")
+        let drawing = MessageRecord.Attachment(reference: "drawing", contentType: "image/svg+xml")
         let media = TestMedia(descriptors: ["drawing": try descriptor(.photo)])
         let quote = QuoteSummary(incoming("", attachments: [drawing]), author: asha.author, media: media)
         #expect(quote.content == .available(kind: .document, excerpt: nil, thumbnail: nil))
@@ -51,7 +50,7 @@ struct QuoteSummaryTests {
 
     @Test("The media directory tells a voice note from a song")
     func voiceNote() throws {
-        let clip = Message.Attachment(reference: "clip", contentType: "audio/mp4")
+        let clip = MessageRecord.Attachment(reference: "clip", contentType: "audio/mp4")
         let media = TestMedia(descriptors: ["clip": try descriptor(.voiceNote, duration: .seconds(9))])
         let quote = QuoteSummary(incoming("", attachments: [clip]), author: asha.author, media: media)
         #expect(quote.content == .available(kind: .voice(.seconds(9)), excerpt: nil, thumbnail: nil))

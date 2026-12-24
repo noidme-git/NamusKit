@@ -140,3 +140,30 @@ struct PersonTitleTests {
         #expect(custom.spacing == TokenSafety.length((6 * theme.density.scale).rounded()))
     }
 }
+
+/// The marks after the person's name: what was checked and one status, kept on the name's line.
+extension PersonTitleTests {
+    static let topRated = Highlight(Text(verbatim: "Top rated"), systemImage: "star.fill")
+
+    @Test("It draws the checks and the status after the name, read as one part, and the title reads as before")
+    func marks() {
+        let title = PersonTitle("Asha Rao", verifications: [.phone, .identity], highlight: Self.topRated) {}
+        let drawn = AppliedAccessibilityReading.values(in: title)
+        #expect(drawn.contains(NameMarksLook.accessibility([.phone, .identity], highlight: Self.topRated)))
+        #expect(drawn.contains(PersonTitleLook.accessibility(name: "Asha Rao", hint: nil, isTappable: true)))
+    }
+
+    @Test(
+        "A long name with two checks and a status stays on one line, inside the bar, as tall as without them",
+        arguments: Theme.Family.allCases, ComponentDirection.directions
+    )
+    func marksStayOnOneLine(family: Theme.Family, direction: LayoutDirection) throws {
+        let name = String(repeating: "Asha Rao ", count: 7)
+        let marked = PersonTitle(name, verifications: [.phone, .identity], highlight: Self.topRated) {}
+        try ComponentDirection.expectDraws(marked, width: 260, height: 44, family: family, direction: direction)
+        func height(_ title: PersonTitle) throws -> Int {
+            try ComponentScripts.expectInside(title, textSize: .large, width: 260).frame.height
+        }
+        #expect(try height(marked) == height(PersonTitle(name) {}))
+    }
+}

@@ -1,14 +1,13 @@
 import Foundation
-import NamusKitIdentity
-import NamusKitMessaging
+import NamusKitChatUI
 import Testing
 @testable import NamusKitChatsUI
 
 /// The person's pins, unread marks and folders, and their stored form.
 struct InboxPreferencesTests {
-    let ana = Conversation.ID.direct(Cast.ana.fingerprint)
-    let ben = Conversation.ID.direct(Cast.ben.fingerprint)
-    let team = Conversation.ID.group("team")
+    let ana = ConversationRecord.ID.direct(Cast.ana)
+    let ben = ConversationRecord.ID.direct(Cast.ben)
+    let team = ConversationRecord.ID.group("team")
 
     // MARK: Changes
 
@@ -159,10 +158,10 @@ struct InboxPreferencesTests {
     @Test func unreadableAndRepeatedEntriesAreLeftOut() throws {
         let folderID = UUID()
         let json = """
-            {"pins": ["\(ana)", "nonsense", "\(ana)", "group:"],
-             "unreadMarks": ["\(ben)", "direct:00"],
+            {"pins": ["\(ana)", "", "\(ana)"],
+             "unreadMarks": ["\(ben)", ""],
              "folders": [
-                {"id": "\(folderID)", "name": "  Close   friends ", "conversations": ["\(ana)", "\(ana)", "x"]},
+                {"id": "\(folderID)", "name": "  Close   friends ", "conversations": ["\(ana)", "\(ana)", ""]},
                 {"id": "\(folderID)", "name": "Repeated", "conversations": []},
                 {"id": "\(UUID())", "name": "   ", "conversations": ["\(ben)"]}
              ]}
@@ -171,5 +170,19 @@ struct InboxPreferencesTests {
         #expect(preferences.pins == [ana])
         #expect(preferences.unreadMarks == [ben])
         #expect(preferences.folders == [InboxFolder(id: folderID, name: "Close friends", conversations: [ana])])
+    }
+
+    @Test func storedIDsReadBackUnchanged() throws {
+        let texts = ["order:42/chat", "a b", "Ünïcødé 💬", String(repeating: "x", count: 300)]
+        let ids = texts.map(Sample.conversationID)
+        var preferences = InboxPreferences()
+        for id in ids {
+            preferences.pin(id)
+            preferences.setUnreadMark(true, for: id)
+        }
+        preferences.add(InboxFolder(id: familyID, name: "Orders", conversations: ids))
+        let decoded = try InboxPreferences.decoded(from: preferences.encoded())
+        #expect(decoded == preferences)
+        #expect(decoded.pins.map(\.rawValue) == ids.reversed().map(\.rawValue))
     }
 }

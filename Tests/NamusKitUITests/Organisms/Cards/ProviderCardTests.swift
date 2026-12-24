@@ -28,13 +28,13 @@ struct ProviderCardTests {
     }
 
     static func card(
-        verification: VerificationKind? = .seller,
+        verifications: [VerificationKind] = [.seller],
         rating: RatingSummary? = rating,
         actions: [MenuAction] = []
     ) -> some View {
         ProviderCard(
             "Asha Textiles",
-            verification: verification,
+            verifications: verifications,
             rating: rating,
             facts: facts,
             actions: actions
@@ -91,7 +91,7 @@ struct ProviderCardTests {
         let full = AppliedAccessibilityReading.values(in: Self.card())
         #expect(full.contains(VerificationKind.seller.badgeAccessibility))
         #expect(full.contains(RatingIndicatorLook.accessibility(Self.rating, style: .compact)))
-        let plain = AppliedAccessibilityReading.values(in: Self.card(verification: nil, rating: nil))
+        let plain = AppliedAccessibilityReading.values(in: Self.card(verifications: [], rating: nil))
         #expect(!plain.contains(VerificationKind.seller.badgeAccessibility))
         #expect(!plain.contains { $0 == RatingIndicatorLook.accessibility(Self.rating, style: .compact) })
         let empty = RatingSummary(average: 0, count: 0)
@@ -112,7 +112,7 @@ struct ProviderCardTests {
     func directions(family: Theme.Family, direction: LayoutDirection) throws {
         let cards = VStack(spacing: 8) {
             Self.card(actions: Self.actions(Runs()))
-            Self.card(verification: nil, rating: nil)
+            Self.card(verifications: [], rating: nil)
         }
         .padding(20)
         try ComponentDirection.expectDraws(cards, width: 380, height: 520, family: family, direction: direction)
@@ -123,7 +123,7 @@ struct ProviderCardTests {
         try ComponentScripts.expectInside(
             ProviderCard(
                 "Asha Textiles",
-                verification: .seller,
+                verifications: [.seller],
                 rating: Self.rating,
                 facts: Self.facts,
                 actions: Self.actions(Runs())
@@ -140,7 +140,7 @@ struct ProviderCardTests {
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         let facts = [Fact(id: "s", label: Text(verbatim: sample.label), value: .shown(Text(verbatim: sample.title)))]
         try ComponentScripts.expectInside(
-            ProviderCard(sample.title, verification: .seller, rating: Self.rating, facts: facts),
+            ProviderCard(sample.title, verifications: [.seller], rating: Self.rating, facts: facts),
             textSize: textSize,
             locale: sample.nativeDigits,
             width: ComponentScripts.narrowWidth

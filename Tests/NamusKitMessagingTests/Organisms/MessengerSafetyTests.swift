@@ -19,9 +19,9 @@ struct MessengerSafetyTests {
         try await Person.make(isSending: true, now: now, senderPolicy: senderPolicy)
     }
 
-    /// A group with Alice and Mallory in it.
-    private var team: Conversation {
-        Conversation(group: "team", participants: [alice.publicIdentity, mallory.publicIdentity])
+    /// Makes Bob a member of a group with Alice and Mallory in it.
+    func joinTeam(_ bob: Person) {
+        bob.join("team", with: [alice.publicIdentity, mallory.publicIdentity])
     }
 
     func sealed(_ event: Event, from sender: Identity? = nil, to bob: Person) throws -> Data {
@@ -41,7 +41,7 @@ struct MessengerSafetyTests {
 
     @Test func anIDAnotherSenderUsedFirstDoesNotHideTheRealMessage() async throws {
         let bob = try await makeBob()
-        try await bob.store.save(team)
+        joinTeam(bob)
         var sent = bob.sent.makeAsyncIterator()
         let id = Message.ID()
 
@@ -61,7 +61,7 @@ struct MessengerSafetyTests {
 
     @Test func anEditReachesOnlyItsAuthorsMessageWhenAnIDIsReused() async throws {
         let bob = try await makeBob()
-        try await bob.store.save(team)
+        joinTeam(bob)
         let id = Message.ID()
         let decoy = Event.message("Decoy", id: id.rawValue, group: "team")
         try await bob.messenger.receive(sealed(decoy, from: mallory, to: bob))
@@ -109,7 +109,8 @@ struct MessengerSafetyTests {
         // Held in memory alone: answered now, it would be lost for good on a relaunch.
         #expect(await bob.messenger.receiptItems.isEmpty)
         try await bob.messenger.receive(sealed(.message("Original", id: id.rawValue, date: at(10)), to: bob))
-        #expect(try await bob.store.loadMessage(id)?.body.text == "Edited")
+        let key = id.key(in: .direct(alice.fingerprint), by: alice.fingerprint)
+        #expect(try await bob.store.loadMessage(key)?.body.text == "Edited")
         // The message's receipt, and the edit's.
         #expect(await bob.messenger.receiptItems.count == 2)
     }
@@ -117,11 +118,11 @@ struct MessengerSafetyTests {
     @Test func aChangeToAMessageRemovedHereIsAnsweredAndNotHeld() async throws {
         // An outbox that never sends, so every receipt the messenger makes stays among its receipt items.
         let bob = try await Person.make(now: now)
-        try await bob.store.save(team)
+        joinTeam(bob)
         let id = Message.ID()
         let message = Event.message("Delete me here", id: id.rawValue, group: "team", date: at(10))
         try await bob.messenger.receive(sealed(message, to: bob))
-        try await bob.messenger.removeMessage(id)
+        try await bob.messenger.removeMessage(id.key(in: .group("team"), by: alice.fingerprint))
 
         // Alice edits her message, and Mallory reacts to it: neither can apply here, as the message never comes again.
         let edit = Event.change(.edit(id, text: "Edited"), group: "team", date: at(20))
@@ -134,19 +135,23 @@ struct MessengerSafetyTests {
         #expect(await bob.messenger.receiptItems.count == 3)
     }
 
-    @Test func anEditOlderThanTheRetentionCutoffIsAnsweredWhileAReactionWaits() async throws {
+    @Test func aChangeToAMessageRetentionRemovedIsAnsweredWhileOneToAMessageNotYetHereWaits() async throws {
         let bob = try await Person.make(now: now)
-        try await bob.messenger.removeMessages(sentBefore: at(500))
+        let message = Event.message("Old news", date: at(100))
+        try await bob.messenger.receive(sealed(message, to: bob))
+        now.advance(by: 60)
+        try await bob.messenger.removeMessages(before: now.now)
 
-        // Its author edits a message after sending it, so a message edited before the cutoff was sent before it too.
-        let edit = Event.change(.edit(Message.ID(), text: "Edited"), date: at(100))
+        // Retention removed the message, so it never comes again: the edit is answered and dropped.
+        let edit = Event.change(.edit(Message.ID(message.id), text: "Edited"), date: at(200))
         #expect(try await bob.messenger.receive(sealed(edit, to: bob)) == .unchanged)
-        // Anyone reacts, by their own clock: a reaction's date says nothing of when its message was sent.
+        // A message sent as long ago may still arrive, late, and be kept: a reaction to it waits.
         let reaction = Event.change(.reaction(Message.ID(), emoji: "👍"), date: at(100))
         #expect(try await bob.messenger.receive(sealed(reaction, to: bob)) == .deferred)
 
         #expect(await bob.messenger.heldEvents.count == 1)
-        #expect(await bob.messenger.receiptItems.count == 1)
+        // The message's receipt, and the edit's.
+        #expect(await bob.messenger.receiptItems.count == 2)
     }
 
     @Test func aHeldChangeIsAnsweredOnceItsMessageComes() async throws {
@@ -194,9 +199,10 @@ struct MessengerSafetyTests {
         let late = try await bob.messenger.receive(sealed(.change(.reaction(id, emoji: "👍"), date: at(30)), to: bob))
 
         #expect(late == .unchanged)
-        #expect(try await bob.store.loadMessage(id)?.reactions.isEmpty == true)
+        let key = id.key(in: .direct(alice.fingerprint), by: alice.fingerprint)
+        #expect(try await bob.store.loadMessage(key)?.reactions.isEmpty == true)
         try await bob.messenger.receive(sealed(.change(.reaction(id, emoji: "❤️"), date: at(50)), to: bob))
-        #expect(try await bob.store.loadMessage(id)?.reactions.map(\.emoji) == ["❤️"])
+        #expect(try await bob.store.loadMessage(key)?.reactions.map(\.emoji) == ["❤️"])
     }
 
     @Test func aTakeBackHeldWithItsReactionWinsWhateverTheOrder() async throws {
@@ -207,7 +213,8 @@ struct MessengerSafetyTests {
 
         try await bob.messenger.receive(sealed(.message("Lunch?", id: id.rawValue, date: at(10)), to: bob))
 
-        #expect(try await bob.store.loadMessage(id)?.reactions.isEmpty == true)
+        let key = id.key(in: .direct(alice.fingerprint), by: alice.fingerprint)
+        #expect(try await bob.store.loadMessage(key)?.reactions.isEmpty == true)
     }
 
     // MARK: Sender policy
@@ -247,14 +254,15 @@ struct MessengerSafetyTests {
     @Test func aGroupIsNeverARequest() async throws {
         let bob = try await makeBob { _ in .holdAsRequest }
         var sent = bob.sent.makeAsyncIterator()
-        try await bob.store.save(Conversation(group: "team", participants: [alice.publicIdentity]))
+        bob.join("team", with: [alice.publicIdentity])
         let event = Event.message("Hi team", group: "team")
 
         try await bob.messenger.receive(sealed(event, to: bob))
 
         #expect(try await nextReceipt(&sent) == .receipt(.delivered, ids: [event.id]))
+        #expect(try await bob.store.loadConversation(.group("team"))?.isRequest == false)
         await #expect(throws: MessagingError.invalidConversation) {
-            var group = Conversation(group: "other", participants: [])
+            var group = Conversation(group: "other")
             group.isRequest = true
             try await bob.store.save(group)
         }
@@ -264,7 +272,7 @@ struct MessengerSafetyTests {
 
     @Test func anEditFromSomeoneElseIsAnsweredSoItIsNotSentAgain() async throws {
         let bob = try await makeBob()
-        try await bob.store.save(team)
+        joinTeam(bob)
         var sent = bob.sent.makeAsyncIterator()
         let id = Message.ID()
         try await bob.messenger.receive(sealed(.message("Mine", id: id.rawValue, group: "team"), to: bob))
@@ -278,17 +286,16 @@ struct MessengerSafetyTests {
         #expect(try await nextReceipt(&sent, openedBy: mallory) == .receipt(.delivered, ids: [edit.id]))
     }
 
-    @Test func aGroupMessageThatComesBeforeItsGroupIsTakenInOnceTheGroupIsSaved() async throws {
+    @Test func aGroupMessageThatComesBeforeItsGroupIsTakenInOnceTheGroupAdmitsItsSender() async throws {
         let bob = try await makeBob()
         var sent = bob.sent.makeAsyncIterator()
         let event = Event.message("Welcome", group: "team")
         #expect(try await bob.messenger.receive(sealed(event, to: bob)) == .deferred)
         var updates = await bob.store.updates(in: .group("team")).makeAsyncIterator()
 
-        try await bob.store.save(Conversation(group: "team", participants: [alice.publicIdentity]))
+        bob.join("team", with: [alice.publicIdentity])
 
-        let group = Conversation(group: "team", participants: [alice.publicIdentity])
-        #expect(try await updates.expectNext() == .conversationSaved(group))
+        #expect(try await updates.expectNext() == .conversationSaved(Conversation(group: "team")))
         guard case .messagesSaved(let messages, _) = try await updates.expectNext() else {
             Issue.record("Expected the held message")
             return
@@ -308,7 +315,7 @@ extension MessengerSafetyTests {
         try await bob.messenger.receive(sealed(first, to: bob))
         let chat = Conversation.ID.direct(alice.fingerprint)
 
-        let read = try await bob.messenger.markRead(in: chat, through: Message.ID(first.id))
+        let read = try await bob.messenger.markRead(through: Message.ID(first.id).key(in: chat, by: alice.fingerprint))
 
         #expect(read.map(\.id.rawValue) == [first.id])
         #expect(await bob.messenger.receiptItems.isEmpty)
@@ -325,7 +332,7 @@ extension MessengerSafetyTests {
         try await bob.messenger.receive(sealed(first, to: bob))
         try await bob.messenger.receive(sealed(second, to: bob))
         let chat = Conversation.ID.direct(alice.fingerprint)
-        try await bob.messenger.markRead(in: chat, through: Message.ID(first.id))
+        try await bob.messenger.markRead(through: Message.ID(first.id).key(in: chat, by: alice.fingerprint))
 
         try await bob.messenger.acceptRequest(chat)
 
@@ -340,7 +347,7 @@ extension MessengerSafetyTests {
         let first = Event.message("Hi, we met yesterday", date: at(10))
         try await bob.messenger.receive(sealed(first, to: bob))
         let chat = Conversation.ID.direct(alice.fingerprint)
-        try await bob.messenger.markRead(in: chat, through: Message.ID(first.id))
+        try await bob.messenger.markRead(through: Message.ID(first.id).key(in: chat, by: alice.fingerprint))
 
         try await bob.messenger.acceptRequest(chat)
 

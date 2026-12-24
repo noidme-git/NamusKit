@@ -73,7 +73,9 @@ extension CheckedFieldTests {
             theme: Theme.Family.solid.theme
         )
         try drawn.activate { $0 == CheckedFieldLook.actionAccessibility(isChecking: false) }
-        await Self.settle(drawn) { model.checked.count == 1 }
+        let answer = ViewAccessibility.reading(.given(probe))
+        await Self.settle(drawn) { drawn.applied.contains(answer) }
+        #expect(model.checked.count == 1)
         let image = try #require(drawn.draw())
         let pixels = try #require(Pixels(image))
         let placement = try PartPlacement.of(
@@ -91,6 +93,74 @@ extension CheckedFieldTests {
         let middle = Double(pixels.width) / 2
         let isLeading = direction == .leftToRight ? Double(line) < middle : Double(line) > middle
         #expect(isLeading, "the line starts at the leading edge, \(direction)")
+    }
+
+    @Test(
+        "Its label shows above the field and its button, drawn only, as VoiceOver reads the field by it",
+        arguments: ComponentDirection.directions
+    )
+    func labelAbove(direction: LayoutDirection) throws {
+        let drawn = DrawnAccessibility(
+            CheckedField(
+                ComponentDirection.probe(ComponentDirection.red),
+                text: .constant(""),
+                prompt: Text(verbatim: "name@bank"),
+                actionTitle: ComponentDirection.probe(ComponentDirection.blue)
+            ) { _ in .accepted() }
+                .frame(width: 360)
+                .padding(8)
+                .environment(\.colorScheme, .light)
+                .environment(\.layoutDirection, direction)
+                .environment(\._accessibilityReduceTransparency, true),
+            theme: Theme.Family.solid.theme
+        )
+        let image = try #require(drawn.draw())
+        let pixels = try #require(Pixels(image))
+        let placement = try PartPlacement.of(
+            ComponentDirection.blue,
+            against: ComponentDirection.red,
+            in: pixels,
+            direction: direction,
+            tolerance: PartPlacement.textTolerance
+        )
+        guard case .below = placement else {
+            Issue.record("the button is \(placement) the label, \(direction)")
+            return
+        }
+        #expect(drawn.applied.contains(.hidden), "the label above is drawn only: the field is read by it")
+    }
+
+    /// The app's check, sending a value to its server, went on although the person left the screen: the field, gone,
+    /// cut it off, as a coupon applied on the server but never told.
+    @Test("A check runs to its end though the field goes first, and the field, gone, tells nothing of it")
+    func runsToItsEnd() async throws {
+        let gate = LoadGate()
+        let heard = HeardAnnouncements()
+        func field(isShown: Bool) -> some View {
+            Shown(isShown: isShown) {
+                CheckedField(
+                    Text(verbatim: "Payment ID"),
+                    text: .constant(Self.value),
+                    actionTitle: Text(verbatim: "Verify")
+                ) { _ in
+                    await gate.load()
+                    return .rejected(ValidationMessage(Self.unknownWords, reason: .unavailable))
+                }
+                .environment(\.announcer, Announcer { heard.announce($0) })
+                .environment(\.locale, Self.english)
+            }
+        }
+        let drawn = DrawnAccessibility(field(isShown: true))
+        try drawn.activate { $0 == CheckedFieldLook.actionAccessibility(isChecking: false) }
+        await Self.settle(drawn) { gate.started == 1 }
+        try #require(gate.started == 1, "the app is checking")
+        drawn.show(field(isShown: false))
+        gate.open()
+        await Self.settle(drawn) { gate.finished == 1 }
+        #expect(gate.finished == 1, "the check went on")
+        #expect(gate.cancelled == 0, "never cut off as the field went")
+        #expect(heard.words == ["In progress"], "nothing more: the field that would say so has gone")
+        #expect(drawn.playedHaptics.isEmpty)
     }
 
     @Test(

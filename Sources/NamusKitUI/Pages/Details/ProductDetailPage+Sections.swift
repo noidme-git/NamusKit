@@ -209,7 +209,7 @@ struct ProductStore: View {
         ProviderCard(
             Store.name,
             photo: Store.photo,
-            verification: .seller,
+            verifications: [.seller],
             rating: Store.rating,
             facts: [Store.shipsFrom],
             actions: [MenuAction(id: "visit", String("Visit Store"), systemImage: "storefront") { visit() }]

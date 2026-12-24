@@ -277,3 +277,22 @@ struct FormFieldTests {
         #expect(Theme.Components().names(differingFrom: Theme.Components(formField: custom)) == ["formField"])
     }
 }
+
+/// A form field draws through the frame every input shares, which writes its validity.
+extension FormFieldTests {
+    /// The frame writes a field's validity for every input it holds; the field writing it too would write each twice.
+    @Test("A form field writes each change of its error once")
+    func validityWrittenOnce() {
+        let heard = HeardAnnouncements()
+        let log = ComponentLog()
+        let stage = Stage(Self.userName(error: nil, heard: heard, log: log))
+        let error = ValidationMessage(String("Use letters"), reason: .format)
+        stage.show(Self.userName(error: error, heard: heard, log: log))
+        stage.show(Self.userName(error: nil, heard: heard, log: log))
+        let own = log.sink.entries.filter { $0.category == FormFieldEvents.category }.map(LogCoverageTests.Written.init)
+        #expect(own == [
+            LogCoverageTests.Written(.warning, "invalid reason=format"),
+            LogCoverageTests.Written(.debug, "valid")
+        ])
+    }
+}

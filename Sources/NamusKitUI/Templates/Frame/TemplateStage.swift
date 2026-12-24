@@ -38,7 +38,7 @@ struct TemplateStage<Media: View, Content: View, Top: View, Bottom: View>: View 
     var body: some View {
         // The media told by what it holds, as a slot is, with no branch: the content and the chrome keep their state as
         // the media comes and goes, as a call's video does.
-        Group(subviews: media) { parts in
+        SlotReader(media) { parts in
             stage(media: parts)
         }
     }

@@ -27,6 +27,17 @@ enum ThreadRowLook {
         }
     }
 
+    /// What the row's VoiceOver actions run: one of the app's actions, loading the subject's photo again, or one of
+    /// the app's menu items.
+    enum Choice: Hashable, Sendable {
+        /// One of the app's actions on the conversation.
+        case own(ThreadAction)
+        /// Loading the subject's photo again, once it failed.
+        case retry
+        /// The app's menu item with this identifier.
+        case menuItem(MenuAction.ID)
+    }
+
     /// What the row's second line shows.
     enum Preview: Equatable {
         /// What the other person is composing, which shows in place of anything else.
@@ -71,6 +82,13 @@ enum ThreadRowLook {
         return .nothing
     }
 
+    /// Runs the app's menu item `id` among `menuItems`, written to `events` by its place first; nothing, and nothing
+    /// written, for one the menu no longer holds.
+    @MainActor
+    static func run(menuItem id: MenuAction.ID, in menuItems: [MenuAction], events: ThreadRowEvents) {
+        menuItems.run(id) { events.menuItemChosen(index: $0) }
+    }
+
     /// What a tap on the row does: writes it, with the conversation's identifier redacted, then runs `onOpen`.
     static func open(_ id: String, events: ThreadRowEvents, onOpen: () -> Void) {
         events.opened(id: id)
@@ -94,11 +112,19 @@ enum ThreadRowLook {
     }
 
     /// What VoiceOver and Voice Control get of the row's button, beyond its words: the menu's `actions` among its own,
-    /// by name, as a swipe offers them in a list; and the conversation's `title` as the name Voice Control answers to,
-    /// where the button's words are long.
-    static func accessibility(title: String, actions: [ThreadAction]) -> ViewAccessibility {
-        ViewAccessibility(
-            actions: actions.map { ViewAccessibility.NamedAction(.kit($0.title), runs: $0) },
+    /// by name, as a swipe offers them in a list, then "Try Again" where the subject's `photo` failed to load, then the
+    /// app's `menuItems` under their titles, in order; and the conversation's `title` as the name Voice Control answers
+    /// to, where the button's words are long.
+    static func accessibility(
+        title: String,
+        actions: [ThreadAction],
+        photo: LoadedImageReading? = nil,
+        menuItems: [MenuAction] = []
+    ) -> ViewAccessibility {
+        let own = actions.map { ViewAccessibility.NamedAction(.kit($0.title), runs: Choice.own($0)) }
+        let items = menuItems.map { ViewAccessibility.NamedAction(.given($0.title), runs: Choice.menuItem($0.id)) }
+        return ViewAccessibility(
+            actions: own + (photo?.actions(retry: Choice.retry) ?? []) + items,
             inputLabels: [.given(Text(verbatim: title))]
         )
     }
@@ -106,6 +132,22 @@ enum ThreadRowLook {
     /// What VoiceOver hears of the picture: its "Online" after the row's words, which name the conversation, by a
     /// lower sort priority within the row's one button, as a list row's leading content is.
     static let leadingAccessibility = ViewAccessibility(sortPriority: -1)
+
+    /// What VoiceOver hears of the name, the marks after it, and the subject: read after the unread count and before
+    /// the time, by a sort priority between theirs, so a subject on the line under the name still comes with it.
+    static let titleAccessibility = ViewAccessibility(sortPriority: 0.5)
+
+    /// What VoiceOver hears of the subject's line: one part, its title then its price, read with the name.
+    static let subjectAccessibility = ViewAccessibility(element: .combined, sortPriority: 0.5)
+
+    /// How many lines the preview takes: one under a subject, so the row stays about as tall as without one, two
+    /// otherwise, and as many as it needs at accessibility text sizes (`stacksContent`).
+    static func previewLineLimit(hasSubject: Bool, stacksContent: Bool) -> Int? {
+        if stacksContent {
+            return nil
+        }
+        return hasSubject ? 1 : 2
+    }
 
     /// What VoiceOver hears of the last item's line, as one part of the row: who wrote it where the app names them,
     /// then what it is as a quote of it reads, the kind's word with its words or length, and its delivery mark's
@@ -233,8 +275,8 @@ enum ThreadRowLook {
 }
 
 /// What a conversation's row writes to the log, under "ui.thread-row": a person opening it, with its identifier
-/// redacted, and each action they choose, by its kind and where they chose it. Never its title, its words, or who
-/// it's with.
+/// redacted, each action they choose, by its kind and where they chose it, and each of the app's menu items they
+/// choose, by its place. Never its title, its words, who it's with or what it's about, or an item's words.
 struct ThreadRowEvents {
     private let log: Log
 
@@ -259,6 +301,11 @@ struct ThreadRowEvents {
     /// A person chose `action` from the row's menu.
     func contextAction(_ action: ThreadAction) {
         log.info("contextAction kind=\(name: action)")
+    }
+
+    /// A person chose the app's menu item at `index`, from 0, from the menu or by its name.
+    func menuItemChosen(index: Int) {
+        log.info("menuItemChosen index=\(index)")
     }
 }
 

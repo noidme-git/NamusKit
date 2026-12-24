@@ -28,7 +28,8 @@ import SwiftUI
 ///   accent until the clip is played, and an outline in the colour for marks after, so it shows by shape as well as
 ///   colour. Live, for a clip still arriving: a "Live" badge, and no seeking past what has arrived.
 /// - Interactions: play and pause; a tap or a sideways drag on the waveform moves the position there, by whole seconds;
-///   the speed chip steps through 1×, 1.5× and 2×. The time shows the position once the clip has started, its length
+///   the speed chip steps through 1×, 1.5× and 2×, with the theme's selection haptic, which a speed the app sets
+///   doesn't play. The time shows the position once the clip has started, its length
 ///   before. The bars fill from the leading edge, the right in right-to-left languages. At accessibility text sizes
 ///   its parts stack: the button over the waveform, and the time, the badge and the chip under one another.
 ///   ``VoiceClipPlayerTokens`` change the speeds and the step.
@@ -105,6 +106,8 @@ public struct VoiceClipPlayer: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
+    /// The speeds a person chose, each marked with the theme's selection haptic: a speed the app sets plays none.
+    @State private var speedChanges = 0
 
     /// The clip's length in whole seconds, the last position people can move to.
     private var lastSecond: Int {
@@ -163,7 +166,7 @@ public struct VoiceClipPlayer: View {
             perform(action)
         }
         .holdsControls()
-        .haptic(.selection, trigger: rate.wrappedValue)
+        .haptic(.selection, trigger: speedChanges)
         .onChange(of: state) { previous, state in
             stateChanged(from: previous, to: state)
         }
@@ -219,8 +222,9 @@ public struct VoiceClipPlayer: View {
         Self.seek(position, to: seconds, events: VoiceClipPlayerEvents(log: log))
     }
 
-    /// Steps the speed to the next of the tokens' speeds.
+    /// Steps the speed to the next of the tokens' speeds, as a person asked, by the chip or VoiceOver's action.
     private func changeRate() {
+        speedChanges += 1
         let rates = theme.components.voiceClipPlayer.resolvedRates
         Self.changeRate(rate, among: rates, events: VoiceClipPlayerEvents(log: log))
     }

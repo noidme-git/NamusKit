@@ -29,12 +29,12 @@ enum BidPanelLook {
     }
 
     /// Whether `bid` can be placed in `state` at `now`: the auction is open, nothing is being placed, and the bid is
-    /// more than nothing and, where the app gives a least next bid, at least that, in its money. The rest of the rules
-    /// are the app's, which refuses what they don't allow.
+    /// more than nothing and, where the app gives a least next bid, at least that, in its money, compared as every
+    /// price is (``Price/isHigher(than:)``). The rest of the rules are the app's, which refuses what they don't allow.
     static func canPlace(_ bid: Price?, state: AuctionState, at now: Date, isPlacing: Bool) -> Bool {
         guard !isPlacing, !state.hasEnded(at: now), let bid, bid.amount > 0 else { return false }
         guard let minimum = state.minimumNextBid else { return true }
-        return bid.currencyCode == minimum.currencyCode && bid.amount >= minimum.amount
+        return bid.currencyCode == minimum.currencyCode && !minimum.isHigher(than: bid)
     }
 
     /// Whether the panel counts down to `state`'s end: until the app's server closes the auction or decides it, after
@@ -60,9 +60,16 @@ enum BidPanelLook {
         }
     }
 
-    /// An amount as the kit writes money: the confirmation's question, a suggestion's chip and the field's prompt.
+    /// An amount as the kit writes money: the confirmation's question and a suggestion's chip.
     static func amountText(_ price: Price) -> Text {
         Text(PriceFormat.shownAmount(of: price), format: PriceFormat.shownStyle(for: price))
+    }
+
+    /// The field's prompt, the least next bid, `price`, in digits alone, as the field writes a number: its currency's
+    /// symbol is beside them.
+    static func promptText(_ price: Price) -> Text {
+        let amount = PriceFormat.shownAmount(of: price)
+        return Text(amount, format: NumberEntry.writtenStyle(of: amount, format: .currency(code: price.currencyCode)))
     }
 
     /// The identifier of the suggested bid at `index`, as its chip knows it.

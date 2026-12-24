@@ -109,17 +109,27 @@ public struct EmptyState<Actions: View>: View {
 
     @Environment(\.resolvedTheme) private var theme
 
-    /// What the log may say about the empty state: which parts it has.
-    var summary: EmptyStateSummary {
+    /// What the log may say about the empty state, where the app's actions hold something (`holdsActions`): which
+    /// parts it has.
+    func summary(holdsActions: Bool) -> EmptyStateSummary {
         EmptyStateSummary(
             isFailure: retry != nil,
             hasDescription: description != nil,
-            hasActions: Actions.self != EmptyView.self || retry != nil
+            hasActions: holdsActions || retry != nil
         )
     }
 
     /// The empty state.
     public var body: some View {
+        // The app's actions told by what they hold, so actions filled with an `if` that's false are logged as none.
+        SlotReader(actions) { actionParts in
+            content
+                .logsShowing(summary(holdsActions: !actionParts.isEmpty), as: EmptyStateEvents.self)
+        }
+    }
+
+    /// The system's view for content that isn't there, with the empty state's art, words and actions.
+    private var content: some View {
         ContentUnavailableView {
             Label {
                 title
@@ -150,7 +160,6 @@ public struct EmptyState<Actions: View>: View {
                 EmptyStateRetryButton(retry: retry)
             }
         }
-        .logsShowing(summary, as: EmptyStateEvents.self)
     }
 }
 

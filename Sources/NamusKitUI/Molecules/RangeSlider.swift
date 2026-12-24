@@ -9,9 +9,11 @@ import SwiftUI
 /// ``FilterFacet``'s range does; the lower thumb never passes the upper. Where the two touch, even at a bound, a drag
 /// moves the one its direction points to, so they always part. Its title and its values, written by `format` in the
 /// locale, show above the track, with room above and beside them for the marks Devanagari, Tamil and Telugu draw past
-/// their lines. The track fills from the leading edge and a drag follows the finger, so the slider
-/// mirrors in right-to-left languages. With steps, each change of a value plays the theme's selection haptic; with a
-/// step of zero, none, since a value then changes as often as the finger moves.
+/// their lines. Under `labelsHidden()`, as inside a ``LabelledInput`` or under a heading that names it, it draws no
+/// title, its values alone over the track; VoiceOver names it by its title either way. The track fills from the
+/// leading edge and a drag follows the finger, so the slider mirrors in right-to-left languages. With steps, each
+/// change of a value plays the theme's selection haptic; with a step of zero, none, since a value then changes as
+/// often as the finger moves.
 ///
 /// ```swift
 /// RangeSlider("Price", value: $priceRange, in: 0...10_000, step: 100, format: .currency(code: "INR"))
@@ -47,8 +49,6 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
     private let spokenFormat: Format
     /// How it behaves as a part of another control; nil for a slider of its own.
     private let part: RangeSliderPart?
-    /// Whether its title shows beside its values over the track.
-    private let showsTitle: Bool
     /// Runs once each time a person moved a value and it settled somewhere new; nil for nothing.
     private let onAdjusted: (() -> Void)?
 
@@ -159,9 +159,7 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
     }
 
     /// Creates a slider of `selection`, titled by `title`, its values within `bounds` on steps of `step`, written by
-    /// `format`; `part` says how it behaves as a part of another control, nil for a slider of its own. With
-    /// `showsTitle` false its values show over the track without its title, under a heading that already names it, as
-    /// a facet's section is; VoiceOver names its thumbs by the title either way.
+    /// `format`; `part` says how it behaves as a part of another control, nil for a slider of its own.
     ///
     /// - Parameters:
     ///   - spokenFormat: How VoiceOver reads the values, where it reads them otherwise than they show, as money with
@@ -177,7 +175,6 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
         format: Format,
         spokenFormat: Format? = nil,
         part: RangeSliderPart? = nil,
-        showsTitle: Bool = true,
         onAdjusted: (() -> Void)? = nil
     ) {
         self.title = title
@@ -186,13 +183,13 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
         self.format = format
         self.spokenFormat = spokenFormat ?? format
         self.part = part
-        self.showsTitle = showsTitle
         self.onAdjusted = onAdjusted
     }
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.controlSize) private var controlSize
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.labelsVisibility) private var labelsVisibility
     @TextScale(relativeTo: .body) private var textScale
     @EnvironmentLog private var log
     /// The drags in progress: one for each thumb a finger is on.
@@ -208,7 +205,7 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
             if metrics.showsValues {
                 // Its top and sides are the slider's; the spacing under it already holds its marks.
                 RangeSliderHeader(
-                    title: showsTitle ? title : nil,
+                    title: labelsVisibility.showsTitle ? title : nil,
                     values: values,
                     format: format,
                     isRange: selection.isRange

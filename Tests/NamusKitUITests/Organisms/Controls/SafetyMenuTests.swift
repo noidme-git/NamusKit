@@ -40,6 +40,12 @@ struct SafetyMenuTests {
                 throw FakeSafetyFailure.offline
             }
         }
+        // A report the app cancelled writes nothing, and goes back to the sheet as it came.
+        await #expect(throws: CancellationError.self) {
+            try await Look.submit(reasonID: "fake", details: "", events: events) { _, _ in
+                throw CancellationError()
+            }
+        }
         #expect(log.written == [
             Written(.info, "completed action=report"),
             Written(.error, "failed action=report error=FakeSafetyFailure.offline")
@@ -87,79 +93,19 @@ struct SafetyMenuTests {
         #expect(Look.isEnabled(.block, in: state), "and can be tried again")
     }
 
-    /// The sheet closed while a report was on its way: it was written as cancelled, and a failure then went unsaid,
-    /// since the form that says it had gone.
-    @Test("A report's sheet stays open while it sends; a failure once the sheet has gone goes to the menu's alert")
-    func reportSending() async throws {
-        let log = ComponentLog()
-        let events = SafetyMenuEvents(log: log.log)
-        let state = HeldValue(SafetyMenuState())
-        state.value.openReport()
-        #expect(state.value.isReporting)
-        #expect(state.value.canCloseReport)
-        try await Look.send(reasonID: "fake", details: "", state: state.binding, events: events) { _, _ in
-            #expect(!state.value.canCloseReport, "no closing while it sends")
-        }
-        #expect(state.value.canCloseReport, "closing once it's sent")
-        // A failure while the form shows is the form's to say, which keeps what the person chose and wrote.
-        await #expect(throws: FakeSafetyFailure.self) {
-            try await Look.send(reasonID: "fake", details: "", state: state.binding, events: events) { _, _ in
-                throw FakeSafetyFailure.offline
-            }
-        }
-        #expect(!state.value.hasFailed)
-        #expect(state.value.canCloseReport, "closing once it failed")
-        // The app took the sheet away while the report was on its way, then the report failed.
-        await #expect(throws: FakeSafetyFailure.self) {
-            try await Look.send(reasonID: "fake", details: "", state: state.binding, events: events) { _, _ in
-                state.value.isReporting = false
-                throw FakeSafetyFailure.offline
-            }
-        }
-        #expect(state.value.hasFailed, "the menu's alert says it")
-        #expect(log.written == [
-            Written(.info, "completed action=report"),
-            Written(.error, "failed action=report error=FakeSafetyFailure.offline"),
-            Written(.error, "failed action=report error=FakeSafetyFailure.offline")
-        ])
-    }
-
-    @Test("Leaving the report's sheet with nothing sent or sending is written as cancelled; once sent or sending, not")
-    func reportDismissed() async throws {
-        let log = ComponentLog()
-        let events = SafetyMenuEvents(log: log.log)
-        let state = HeldValue(SafetyMenuState())
-        state.value.openReport()
-        Look.reportDismissed(state.value, events: events)
-        try await Look.send(reasonID: "fake", details: "", state: state.binding, events: events) { _, _ in
-            Look.reportDismissed(state.value, events: events)
-        }
-        Look.reportDismissed(state.value, events: events)
-        state.value.openReport()
-        #expect(state.value.report == .notSent, "a form opened again starts over")
-        events.confirmed(.block)
-        events.cancelled(.block)
-        #expect(log.written == [
-            Written(.info, "cancelled action=report"),
-            Written(.info, "completed action=report"),
-            Written(.info, "confirmed action=block"),
-            Written(.info, "cancelled action=block")
-        ])
-    }
-
-    @Test("Its words: the menu's name, Report… for the form it opens, Block, and the question naming the person")
+    @Test("Its words: Report… for the form it opens, Block, and the question naming the person")
     func words() {
-        #expect(String(localized: Look.labelWords) == "More options")
         #expect(String(localized: Look.reportWords) == "Report…")
         #expect(String(localized: Look.blockWords) == "Block")
         #expect(String(localized: Look.blockQuestion(name: "Asha")) == "Block Asha?")
     }
 
-    @Test("VoiceOver hears the menu by its name, as a button, and the app's actions keep their own words")
+    /// Its button said "More options", where every other ellipsis button says "More actions" (owner, 23 Dec).
+    @Test("VoiceOver hears the menu as More actions, as every menu of more actions, and as a button")
     func accessibility() {
-        #expect(AccessibilityWords(Look.labelAccessibility).label == "More options")
         let applied = AppliedAccessibilityReading.values(in: Self.menu())
-        #expect(applied.contains(Look.labelAccessibility))
+        #expect(applied.contains(OverflowMenuLook.accessibility()))
+        #expect(AccessibilityWords(OverflowMenuLook.accessibility()).label == "More actions")
     }
 
     @Test("It offers Block only where the app can block")

@@ -1,6 +1,6 @@
 # The NamusKit map
 
-NamusKit is a family of 38 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
+NamusKit is a family of 39 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
 Every kit is one library product in one package, with one version for all of them.
 
 ## Layers
@@ -14,7 +14,7 @@ kit has one row in [The kits](#the-kits), in the layer this table gives it.
 | Scaffold | App, Renderer, Testing, CoreTesting, RendererTesting |
 | Screens | ChatUI, ChatsUI, CallsUI, ContactsUI, MediaUI, SettingsUI, OnboardingUI, PlacesUI |
 | Design | UI |
-| Domain | Messaging, Contacts, Groups, Media, Calls, CallsRTC, Notifications, Search, Places, Safety, AI, Purchases, Listings |
+| Domain | Messaging, Contacts, Groups, Media, Calls, CallsRTC, Notifications, Search, Places, Safety, AI, Purchases, Listings, ListingsNostr |
 | Network | API, Realtime, Nostr, Mesh, Tor, RTC, Sync |
 | Identity | Identity, Language |
 | Base | Core, Wire |
@@ -38,12 +38,12 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 3 | NamusKitIdentity | Identity | keys, signing and verifying, sealing and opening (CryptoKit), identities and their storage | 1 |
 | 4 | NamusKitAPI | Network | HTTP API clients: endpoints, requests, retries with backoff, auth hooks, decoding, a network route (direct or private), a write budget | 1 |
 | 5 | NamusKitRealtime | Network | WebSocket connections: reconnect with backoff, heartbeats, make-before-break handover on network changes | 2 |
-| 6 | NamusKitNostr | Network | the Nostr protocol: events, signatures, relay pool, subscriptions, encrypted direct messages and gift wraps | 2 |
+| 6 | NamusKitNostr | Network | the Nostr protocol: events, signatures, relay pool, subscriptions, encrypted direct messages and gift wraps, addresses and deletions, lists with private items, and a Blossom client for blobs | 2 |
 | 7 | NamusKitMesh | Network | a Bluetooth LE mesh: peers, announces, fragments, relaying | 3 |
 | 8 | NamusKitTor | Network | a private network route through Tor, for API and Realtime | 3 |
 | 9 | NamusKitRTC | Network | WebRTC helpers: peer connections, ICE ordering, codecs, audio session | 3 |
 | 10 | NamusKitSync | Network | an outbox: send once, retry, acknowledge, route across transports | 2 |
-| 11 | NamusKitMessaging | Domain | conversations, messages, receipts, history storage | 3 |
+| 11 | NamusKitMessaging | Domain | conversations with a person, a group, or a person about a subject; messages, with offers and parts an app defines; receipts, history storage; a group's members from NamusKitGroups, or the app's own `GroupMembership` | 3 |
 | 12 | NamusKitContacts | Domain | contacts, requests, invites by link or QR | 3 |
 | 13 | NamusKitGroups | Domain | group membership and group keys with epochs | 4 |
 | 14 | NamusKitMedia | Domain | photos, videos and voice notes, with no interface: prepare (compress, thumbnail, strip metadata), describe, and chunk and reassemble for transfer | 3 |
@@ -55,8 +55,8 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 20 | NamusKitAI | Domain | on-device AI through Apple's Foundation Models: availability, prompts, tools, fakes for tests | 1 |
 | 21 | NamusKitPurchases | Domain | StoreKit 2: products, purchases, subscriptions, entitlements | 4 |
 | 22 | NamusKitUI | Design | the design system: switchable themes from a brand, surfaces by role, tokens, atoms, molecules, organisms | 1 |
-| 23 | NamusKitChatUI | Screens | wiring: screen models that connect Messaging and Media to NamusKitUI's conversation views (bubbles, composer, reactions, replies) | 5 |
-| 24 | NamusKitChatsUI | Screens | wiring: screen models that connect Messaging, Contacts, Groups and Search to NamusKitUI's inbox views (rows, filters, search) | 5 |
+| 23 | NamusKitChatUI | Screens | wiring: screen models that connect a conversation service in the app's own identifiers, and Media's descriptions of attachments, to NamusKitUI's conversation views (bubbles, composer, reactions, replies); NamusKitChatMessaging puts Messaging behind that service | 5 |
+| 24 | NamusKitChatsUI | Screens | wiring: screen models that connect an inbox service, a directory of people, groups and subjects, and a message search, all in the app's own identifiers, to NamusKitUI's inbox views (rows, filters, folders, search); NamusKitSearch's index is one such search, and a wiring kit puts Messaging, Contacts and Groups behind the rest | 5 |
 | 25 | NamusKitCallsUI | Screens | wiring: screen models that connect Calls and Contacts to NamusKitUI's call views (call screen, call bar) | 5 |
 | 26 | NamusKitContactsUI | Screens | wiring: screen models that connect Contacts and Identity to NamusKitUI's people views (lists, profiles, invites) | 5 |
 | 27 | NamusKitMediaUI | Screens | wiring: screen models that connect Media to NamusKitUI's media views (viewer, picker); editing stays in apps | 5 |
@@ -71,6 +71,7 @@ Identity because it verifies signed remote settings with Identity's keys.
 | 36 | NamusKitRendererTesting | Scaffold | for tests and tools, never an app: an outline of what the renderer draws for a screen, as text, for goldens, and the work drawing it takes, which its tests hold to a measured baseline | 7 |
 | 37 | NamusKitCoreTesting | Scaffold | test doubles for Core's seams, built with Core alone: clocks, stores that fail on demand, sample data and a wait until a condition holds; NamusKitTesting gives them too | 2 |
 | 38 | NamusKitListings | Domain | listings for any marketplace: a listing's life and its moves, category schemas and their checks, offers, allowances and packages, saved listings, saved searches with alerts, moderation outcomes; a service seam neutral of any backend, and the centre that caches, queues writes and works offline; no UI | 8 |
+| 39 | NamusKitListingsNostr | Domain | wiring: NamusKitListings' service seam over Nostr relays and Blossom photo hosts: a listing as an addressable event (NIP-99 by default) checked before it's signed, with its price, status, expiry (NIP-40) and geohash tags at several lengths; the relays' answers mapped onto the kit's errors, deletions (NIP-09) to every relay a listing reached, moderators' labels (NIP-32) as decisions, and saved listings as a private list (NIP-51) | 8 |
 
 ## Naming and API design
 

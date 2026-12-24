@@ -1,13 +1,12 @@
 import Foundation
 import NamusKitChatUI
-import NamusKitMessaging
-import NamusKitSync
+import NamusKitUI
 import Testing
 
 /// Which actions each kind of message allows, and when the edit and deletion windows close.
 struct MessageActionPolicyTests {
     let policy = MessageActionPolicy()
-    let photo = Message.Attachment(reference: "p", contentType: "image/jpeg")
+    let photo = MessageRecord.Attachment(reference: "p", contentType: "image/jpeg")
 
     @Test("Someone else's message can be replied to, reacted to, copied, forwarded and removed")
     func incomingMessage() {
@@ -22,23 +21,31 @@ struct MessageActionPolicyTests {
 
     @Test("The person's delivered message allows everything but resend")
     func ownDelivered() {
-        let actions = policy.actions(for: outgoing("Hi", state: .delivered), in: chat, at: at(60))
+        let actions = policy.actions(for: outgoing("Hi", status: .delivered), in: chat, at: at(60))
         #expect(actions == [.reply, .react, .copy, .forward, .edit, .info, .delete, .remove])
+    }
+
+    @Test("A message with a part offers no edit, which would change its words alone, and everything else as before")
+    func partMessagesOfferNoEdit() {
+        var message = outgoing("An offer of 5", status: .delivered)
+        message.body.part = offer
+        let actions = policy.actions(for: message, in: chat, at: at(60))
+        #expect(actions == [.reply, .react, .copy, .forward, .info, .delete, .remove])
+        #expect(!policy.allows(.edit, for: message, in: chat, at: at(60)))
     }
 
     @Test(
         "An edit waits until the message has left the device",
         arguments: [
-            (DeliveryState.queued, false),
-            (.sending, false),
-            (.accepted, true),
+            (DeliveryStatus.pending, false),
+            (.sent, true),
             (.delivered, true),
             (.read, true),
-            (.failed(.refused), false)
+            (.failed, false)
         ]
     )
-    func editNeedsTheMessageToHaveLeft(state: DeliveryState, allowsEdit: Bool) {
-        #expect(policy.allows(.edit, for: outgoing("Hi", state: state), in: chat, at: at(0)) == allowsEdit)
+    func editNeedsTheMessageToHaveLeft(status: DeliveryStatus, allowsEdit: Bool) {
+        #expect(policy.allows(.edit, for: outgoing("Hi", status: status), in: chat, at: at(0)) == allowsEdit)
     }
 
     @Test("The edit window is 15 minutes by default, and ends after its last moment")
@@ -82,15 +89,13 @@ struct MessageActionPolicyTests {
 
     @Test("A failed message can be retried, deleted and removed, not replied to or reacted to")
     func failedMessage() {
-        let actions = policy.actions(for: outgoing("Hi", state: .failed(.expired)), in: chat, at: at(0))
+        let actions = policy.actions(for: outgoing("Hi", status: .failed), in: chat, at: at(0))
         #expect(actions == [.copy, .forward, .info, .resend, .delete, .remove])
     }
 
-    @Test("A group message that failed for one member can be retried")
+    @Test("A group message that failed can be retried")
     func groupFailure() {
-        var message = outgoing("Hi", in: team, state: .delivered)
-        message.deliveryStates[ravi.fingerprint] = .failed(.refused)
-        #expect(policy.allows(.resend, for: message, in: team, at: at(0)))
+        #expect(policy.allows(.resend, for: outgoing("Hi", in: team, status: .failed), in: team, at: at(0)))
     }
 
     @Test("A deleted message can only be removed")
@@ -101,7 +106,7 @@ struct MessageActionPolicyTests {
 
     @Test("In a request, nothing answers the stranger: only copy, forward and remove")
     func request() {
-        let request = Conversation(with: asha.publicIdentity, isRequest: true)
+        let request = ConversationRecord(id: chat.id, kind: .direct, person: asha.id, isRequest: true)
         #expect(policy.actions(for: incoming("Hi"), in: request, at: at(0)) == [.copy, .forward, .remove])
         #expect(policy.actions(for: incoming("", attachments: [photo]), in: request, at: at(0)) == [.forward, .remove])
         #expect(!policy.allowsSending(in: request))
@@ -111,7 +116,7 @@ struct MessageActionPolicyTests {
     @Test("A policy that allows answering requests treats a request as any conversation")
     func answeringRequests() {
         let open = MessageActionPolicy(allowsAnsweringRequests: true)
-        let request = Conversation(with: asha.publicIdentity, isRequest: true)
+        let request = ConversationRecord(id: chat.id, kind: .direct, person: asha.id, isRequest: true)
         #expect(open.allowsSending(in: request))
         #expect(open.actions(for: incoming("Hi"), in: request, at: at(0)) == [.reply, .react, .copy, .forward, .remove])
     }

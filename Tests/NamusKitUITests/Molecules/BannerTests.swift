@@ -35,7 +35,7 @@ struct BannerTests {
             isClosable: true,
             announces: .whenPresented
         )
-        #expect(full.summary(announces: .whenPresented) == announced)
+        #expect(full.summary(announces: .whenPresented, holdsActions: true) == announced)
         let plain = Banner("Saved", tone: .success)
         let quiet = BannerSummary(
             tone: .success,
@@ -44,7 +44,28 @@ struct BannerTests {
             isClosable: false,
             announces: .never
         )
-        #expect(plain.summary(announces: .never) == quiet)
+        #expect(plain.summary(announces: .never, holdsActions: false) == quiet)
+    }
+
+    /// It told its actions by their type, so actions the app filled with an `if` that's false were logged as there.
+    @Test("Actions the app fills with nothing, as an `if` that's false, are written as none, as no actions are")
+    func unfilledActions() {
+        let showsSettings = false
+        let log = ComponentLog()
+        _ = Stage(
+            Banner(String("Offline"), tone: .warning) {
+                if showsSettings {
+                    Button(String("Settings")) {}
+                }
+            }
+            .log(log.log)
+        )
+        _ = Stage(Banner(String("Offline"), tone: .warning) { Button(String("Settings")) {} }.log(log.log))
+        let appeared = log.sink.entries.filter { $0.category == BannerEvents.category }.map(\.message)
+            .filter { $0.hasPrefix("appeared ") }
+        #expect(appeared.count == 2)
+        #expect(appeared.first?.contains(" actions=false ") == true)
+        #expect(appeared.last?.contains(" actions=true ") == true)
     }
 
     /// The X was a small glyph in the secondary text colour. It's the kit's borderless icon button now, small, in the

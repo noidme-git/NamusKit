@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The samples of the controls, layout and overlays: the scrim, concealed content, the flow, the slider's parts
-/// and its filled track, swatches, the symbol toggle, the gauges, a code's boxes, the rings, the checkbox toggle and a
-/// button disabled for a reason.
+/// and its filled track, swatches, the symbol toggle, the gauges, a code's boxes, the rings, the checkbox toggle, a
+/// button disabled for a reason and a menu of more actions.
 enum ControlSample: String, CaseIterable {
     case legibilityScrim
     case concealed
@@ -32,6 +32,7 @@ enum ControlSample: String, CaseIterable {
     case selectionMarkToggleMixed
     case scoreGauge
     case disabledReason
+    case overflowMenu
 }
 
 /// One of the controls' samples, drawn with the theme above it.
@@ -265,6 +266,13 @@ struct ControlSampleView: View {
                 .buttonStyle(.secondary)
                 .disabledReason(Text(verbatim: "Return window closed on 2 Dec"))
                 .frame(width: Self.rowWidth)
+        case .overflowMenu:
+            // A row's more actions: two plain items, then a destructive one.
+            OverflowMenu(items: [
+                MenuAction(id: "edit", String("Edit"), systemImage: "pencil") {},
+                MenuAction(id: "share", String("Share"), systemImage: "square.and.arrow.up") {},
+                MenuAction(id: "delete", String("Delete"), systemImage: "trash", role: .destructive) {}
+            ])
         }
     }
 }

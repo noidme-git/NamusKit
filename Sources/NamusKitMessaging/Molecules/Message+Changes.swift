@@ -44,14 +44,27 @@ extension Message {
         return true
     }
 
-    /// Applies an edit from `author`, unless the message is deleted or shows a later edit already.
+    /// Whether an edit may leave the message with `part`: not when it's a step of an offer, whose part is of
+    /// `offerKind`, nor when it would become one, as a step is answered or withdrawn but never edited.
+    func admitsEdit(to part: Part?, offerKind: Part.Kind) -> Bool {
+        body.part?.kind != offerKind && part?.kind != offerKind
+    }
+
+    /// Applies an edit from `author`, which replaces the text and the part, unless the message is deleted or shows a
+    /// later edit already.
     ///
     /// - Returns: Whether anything changed.
     /// - Throws: ``MessagingError/notEditable`` when `author` didn't write the message.
-    mutating func applyEdit(_ text: String, by author: Fingerprint, at date: Date) throws(MessagingError) -> Bool {
+    mutating func applyEdit(
+        _ text: String,
+        part: Part?,
+        by author: Fingerprint,
+        at date: Date
+    ) throws(MessagingError) -> Bool {
         guard self.author == author, direction == .incoming else { throw .notEditable }
         guard !isDeleted, editDate.map({ $0 < date }) ?? true else { return false }
         body.text = text
+        body.part = part
         editDate = date
         return true
     }
