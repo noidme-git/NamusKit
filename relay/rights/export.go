@@ -86,6 +86,10 @@ func (l Link) Path() string {
 // A request is a data-rights case of the key's, for ReasonExport, which the export is the evidence of, decided once
 // it's made. While a key's export lasts, Export answers each request for another with its link, and makes none.
 //
+// Each call writes for good: a request from a key with no lasting export, even one the relay never saw, opens a case
+// in the case store and keeps an export in the sealed store; one while an export lasts reads it, a read the sealed
+// store's index keeps. So the program that serves the route limits its requests per network.
+//
 // A credential that doesn't pass is ErrCredential, wrapping httpauth's or nostr's problem, and nothing is made. A case
 // the store opened off the request's period, on a table Clocks didn't make, is ErrPeriod; the export is kept, and the
 // next request gets its link. Any other error is the stores' or the mailbox's, and the request is to be made again.
@@ -135,7 +139,11 @@ func (r *Rights) Export(ctx context.Context, header string, request httpauth.Req
 // {"v", "from", "expires", "parts"}, the key it's sealed from, when its link stops working, in seconds since 1970,
 // and its sealed parts (NIP-44 version 2, in base64), in order. It serves nothing but an export: it returns
 // ErrNoExport for a path that doesn't name the export of a request's case, as its evidence, or an export the
-// sealed store no longer keeps, and ErrExpired for one whose link has stopped working.
+// sealed store no longer keeps; ErrExpired for one whose link has stopped working; ErrDamaged for one the sealed store
+// keeps damaged, which the key's next request for an export replaces; and the stores' own errors.
+//
+// Each call whose path names an export reads it, whoever has the link, and the sealed store's index keeps the read
+// for good; so the program that serves the route limits its requests per network, as Export's.
 func (r *Rights) Download(ctx context.Context, path string) ([]byte, error) {
 	number, ref, named := parseLink(path)
 	if !named {
