@@ -9,7 +9,7 @@ struct AddressCardTests {
     static let home = PostalAddress(
         id: "home-1",
         label: "Home",
-        recipientName: "Ada Lovelace",
+        recipientName: "Anya Lal",
         phoneNumber: SamplePhoneNumber.full,
         lines: ["Flat 4B", "", "2nd Cross Road"],
         landmark: "Near the post office",
@@ -23,7 +23,7 @@ struct AddressCardTests {
     @Test("The recipient leads, the postal lines follow as the country writes them, then the landmark and the phone")
     func parts() throws {
         let parts = AddressCardLook.parts(of: Self.home)
-        #expect(parts.first == AddressCardLook.Part(text: "Ada Lovelace", role: .headline))
+        #expect(parts.first == AddressCardLook.Part(text: "Anya Lal", role: .headline))
         #expect(parts.suffix(2) == [
             AddressCardLook.Part(text: "Near the post office", role: .secondary),
             AddressCardLook.Part(text: SamplePhoneNumber.full, role: .secondary)
@@ -54,7 +54,7 @@ struct AddressCardTests {
         )
         #expect(accessibility.element == .ignoringParts)
         let label = try #require(accessibility.spokenGivenLabel)
-        #expect(label.hasPrefix("Home, Ada Lovelace, "), "\(label)")
+        #expect(label.hasPrefix("Home, Anya Lal, "), "\(label)")
         #expect(label.hasSuffix("Near the post office, \(SamplePhoneNumber.full)"), "\(label)")
         #expect(accessibility.value?.spokenEnglish == "Default, Delivers tomorrow")
         #expect(!accessibility.traits.contains(.isButton), "the card itself is read, not pressed")
@@ -65,7 +65,7 @@ struct AddressCardTests {
 
     @Test("A card that offers nothing has no actions and nothing to activate; it answers to the recipient's name")
     func display() {
-        let address = PostalAddress(id: "w", recipientName: "Grace Hopper", city: "Kolkata")
+        let address = PostalAddress(id: "w", recipientName: "Gita Hegde", city: "Kolkata")
         let accessibility = AddressCardLook.accessibility(
             address,
             parts: AddressCardLook.parts(of: address),
@@ -76,7 +76,7 @@ struct AddressCardTests {
         #expect(accessibility.activation == nil)
         #expect(accessibility.actions.isEmpty)
         #expect(accessibility.value == nil)
-        #expect(accessibility.inputLabels.map(\.spokenEnglish) == ["Grace Hopper"])
+        #expect(accessibility.inputLabels.map(\.spokenEnglish) == ["Gita Hegde"])
     }
 
     /// The card's menu takes the keyboard's focus ring and taps over the minimum area, as every kit button's label does

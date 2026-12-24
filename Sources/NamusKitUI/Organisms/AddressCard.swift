@@ -355,7 +355,7 @@ enum AddressCardLook {
 #Preview("Address card") {
     @Previewable @State var chosen: String? = "home"
     let home = PostalAddress(
-        id: "home", label: "Home", recipientName: "Ada Lovelace", phoneNumber: SamplePhoneNumber.full,
+        id: "home", label: "Home", recipientName: "Anya Lal", phoneNumber: SamplePhoneNumber.full,
         lines: ["Flat 4B", "2nd Cross Road"], landmark: "Near the post office", city: "Bengaluru",
         region: "Karnataka", postalCode: "560001", countryCode: "IN", isDefault: true
     )

@@ -79,7 +79,7 @@ struct ChatSampleView: View {
     @Environment(\.resolvedTheme) private var theme
 
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
-    static let author = "Ada Lovelace"
+    static let author = "Anya Lal"
     /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the dated samples draw the same each time.
     static let moment = Date(timeIntervalSince1970: 1_796_000_000)
     private static let levels = (0..<48).map { abs(sin(Double($0) / 3)) }
@@ -114,15 +114,15 @@ struct ChatSampleView: View {
             InlineNotice(day: Self.moment)
         case .inlineNoticeAction:
             InlineNotice(
-                String("Ada changed their safety number"),
+                String("Anya changed their safety number"),
                 systemImage: "shield",
                 action: InlineNotice.Action(String("Verify")) {}
             )
             .frame(width: Self.width)
         case .typingIndicator:
-            TypingIndicator(String("Ada is typing"))
+            TypingIndicator(String("Anya is typing"))
         case .typingIndicatorGroup:
-            TypingIndicator(String("Ada is typing"), author: Self.author)
+            TypingIndicator(String("Anya is typing"), author: Self.author)
         case .reactionStrip:
             ReactionStrip(
                 [
@@ -382,7 +382,7 @@ extension ChatSample {
         }
     }
 
-    /// The quote of Ada's this sample shows: a message, a photo, or one not on the device; nil for the samples of
+    /// The quote of Anya's this sample shows: a message, a photo, or one not on the device; nil for the samples of
     /// other components. The one place the gallery and the tests that read it take each quote from.
     var quote: QuoteSummary? {
         let content: QuoteSummary.Content
@@ -393,6 +393,6 @@ extension ChatSample {
         case .quoteBlockUnavailable: content = .unavailable
         default: return nil
         }
-        return QuoteSummary(author: Text(verbatim: "Ada Lovelace"), colorSeed: "Ada Lovelace", content: content)
+        return QuoteSummary(author: Text(verbatim: "Anya Lal"), colorSeed: "Anya Lal", content: content)
     }
 }

@@ -53,9 +53,9 @@ struct AvatarOrganismTests {
         #expect(noUpdates.englishValue == "Online", "a ring of no updates says nothing")
         // Each method returns the same decorated avatar, so the three chain in any order.
         let chained: [DecoratedAvatar] = [
-            Avatar("Ada Lovelace").presence(.online).ring(ring).editable {},
-            Avatar("Ada Lovelace").ring(ring).editable {}.presence(.online),
-            Avatar("Ada Lovelace").editable {}.presence(.online).ring(ring)
+            Avatar("Anya Lal").presence(.online).ring(ring).editable {},
+            Avatar("Anya Lal").ring(ring).editable {}.presence(.online),
+            Avatar("Anya Lal").editable {}.presence(.online).ring(ring)
         ]
         #expect(chained.count == 3)
     }
@@ -66,9 +66,9 @@ struct AvatarOrganismTests {
     )
     func dotTrails(family: Theme.Family, direction: LayoutDirection) throws {
         // A plain avatar and one with a dot differ only where the dot is drawn.
-        let plain = try ComponentDirection.draw(Avatar("Ada Lovelace", size: .large), in: family, direction: direction)
+        let plain = try ComponentDirection.draw(Avatar("Anya Lal", size: .large), in: family, direction: direction)
         let marked = try ComponentDirection.draw(
-            Avatar("Ada Lovelace", size: .large).presence(.online),
+            Avatar("Anya Lal", size: .large).presence(.online),
             in: family,
             direction: direction
         )
@@ -121,10 +121,10 @@ struct AvatarOrganismTests {
     )
     func draws(family: Theme.Family, direction: LayoutDirection) throws {
         let avatars = HStack {
-            Avatar("Ada Lovelace").presence(.online)
-            Avatar("Ada Lovelace", size: .large).editable {}
-            Avatar("Ada Lovelace").ring(.progress(0.4, tone: .warning))
-            Avatar("Ada Lovelace").ring(.segments(seen: [true])).presence(.online)
+            Avatar("Anya Lal").presence(.online)
+            Avatar("Anya Lal", size: .large).editable {}
+            Avatar("Anya Lal").ring(.progress(0.4, tone: .warning))
+            Avatar("Anya Lal").ring(.segments(seen: [true])).presence(.online)
         }
         try ComponentDirection.expectDraws(avatars, width: 300, height: 80, family: family, direction: direction)
     }
@@ -178,7 +178,7 @@ struct AvatarOrganismTests {
     /// middle row's leading side, drawn in `theme` at two pixels a point with `forced` on.
     private func ringInnerEdge(theme: Theme, forced: ForcedAccessibility) throws -> Int {
         func draw(_ seen: [Bool]) throws -> Pixels {
-            let view = Avatar("Ada Lovelace", size: .large)
+            let view = Avatar("Anya Lal", size: .large)
                 .ring(.segments(seen: seen))
                 .forcingAccessibility(forced)
                 .padding(8)
@@ -208,10 +208,10 @@ struct AvatarOrganismTests {
     func fitsNarrowPhone(textSize: DynamicTypeSize) throws {
         let ring = AvatarRing.progress(0.4, tone: .warning)
         for avatar in [
-            Avatar("Ada Lovelace", size: .extraLarge).presence(.online),
-            Avatar("Ada Lovelace", size: .extraLarge).editable {},
-            Avatar("Ada Lovelace", size: .extraLarge).ring(ring),
-            Avatar("Ada Lovelace", size: .extraLarge).ring(ring).presence(.online).editable {}
+            Avatar("Anya Lal", size: .extraLarge).presence(.online),
+            Avatar("Anya Lal", size: .extraLarge).editable {},
+            Avatar("Anya Lal", size: .extraLarge).ring(ring),
+            Avatar("Anya Lal", size: .extraLarge).ring(ring).presence(.online).editable {}
         ] {
             try ComponentScripts.expectInside(avatar, textSize: textSize, width: ComponentScripts.narrowWidth)
         }

@@ -279,7 +279,7 @@ struct DisplaySampleView: View {
             ReceiptRow(.read, date: Self.moment)
                 .frame(width: Self.rowWidth)
         case .receiptRowMember:
-            ReceiptRow(member: "Ada Lovelace", date: Self.moment)
+            ReceiptRow(member: "Anya Lal", date: Self.moment)
                 .frame(width: Self.rowWidth)
         case .priceBreakdown:
             PriceBreakdown(lines: Self.lines, total: Price(amount: 1_240, currencyCode: "INR"), savings: Self.savings)

@@ -66,7 +66,7 @@ struct BaseSampleView: View {
     @Environment(\.theme) private var theme
 
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
-    private static let name = "Ada Lovelace"
+    private static let name = "Anya Lal"
     private static let team = "Design team"
     private static let design = "Design"
     private static let hiking = "Hiking"

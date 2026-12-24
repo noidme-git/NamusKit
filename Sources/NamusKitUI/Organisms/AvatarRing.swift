@@ -85,8 +85,8 @@ enum AvatarRingLook {
 
 #Preview("Avatar ring") {
     ThemesPreview {
-        Avatar("Ada Lovelace").ring(.segments(seen: [true, false, false]))
-        Avatar("Grace Hopper").ring(.segments(seen: [true]))
-        Avatar("Alan Turing", size: .large).ring(.progress(0.4, tone: .warning))
+        Avatar("Anya Lal").ring(.segments(seen: [true, false, false]))
+        Avatar("Gita Hegde").ring(.segments(seen: [true]))
+        Avatar("Arun Thomas", size: .large).ring(.progress(0.4, tone: .warning))
     }
 }

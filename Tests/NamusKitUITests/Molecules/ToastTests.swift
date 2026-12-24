@@ -81,7 +81,7 @@ struct ToastTests {
         let beside = AppliedAccessibilityReading.values(in: Toast(String("Removed"), actionTitle: String("Undo")) {})
         #expect(beside.contains(ToastLook.wordsAccessibility), "its words, with Dismiss")
         #expect(beside.contains(ButtonChromeLook.labelAccessibility), "its button")
-        let whole = AppliedAccessibilityReading.values(in: Toast(String("Ada sent a photo")) {})
+        let whole = AppliedAccessibilityReading.values(in: Toast(String("Anya sent a photo")) {})
         #expect(whole.contains(ToastLook.wholeAccessibility))
         #expect(whole.contains(ButtonChromeLook.labelAccessibility), "the toast that's one button")
     }

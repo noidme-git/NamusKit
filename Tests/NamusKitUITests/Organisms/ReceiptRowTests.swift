@@ -25,12 +25,12 @@ struct ReceiptRowTests {
         )
         #expect(status.englishValue == spoken)
         let member = ReceiptRowLook.accessibility(
-            subject: .member(name: "Ada Lovelace", image: nil, colorSeed: nil),
+            subject: .member(name: "Anya Lal", image: nil, colorSeed: nil),
             date: Self.moment,
             calendar: Self.calendar,
             timeZone: Self.utc
         )
-        #expect(member.spokenGivenLabel == "Ada Lovelace")
+        #expect(member.spokenGivenLabel == "Anya Lal")
         #expect(member.englishValue == spoken)
     }
 
@@ -62,7 +62,7 @@ struct ReceiptRowTests {
     )
     func draws(family: Theme.Family, direction: LayoutDirection) throws {
         try ComponentDirection.expectDraws(
-            ReceiptRow(member: "Ada Lovelace", date: Self.moment),
+            ReceiptRow(member: "Anya Lal", date: Self.moment),
             width: 280,
             height: 52,
             family: family,
@@ -81,7 +81,7 @@ struct ReceiptRowTests {
         try ComponentDirection.expect(
             ComponentDirection.red,
             before: time,
-            in: ReceiptRow(member: "Ada Lovelace", image: face, date: Self.moment).frame(width: 280),
+            in: ReceiptRow(member: "Anya Lal", image: face, date: Self.moment).frame(width: 280),
             family: family,
             direction: direction
         )

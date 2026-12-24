@@ -25,7 +25,7 @@ struct GestureSampleView: View {
     @Environment(\.resolvedTheme) private var theme
 
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
-    private static let name = "Ada Lovelace"
+    private static let name = "Anya Lal"
     private static let message = "See you at six"
     private static var reply: Text { Text(verbatim: "Reply") }
     private static let replySymbol = "arrowshape.turn.up.backward"

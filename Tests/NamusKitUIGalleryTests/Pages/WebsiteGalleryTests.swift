@@ -200,7 +200,7 @@ struct WebsiteGalleryTests {
 
     @Test("A sample's alt text has the labels its components give VoiceOver, and a sample VoiceOver skips has none")
     func altTextFromAccessibility() throws {
-        #expect(WebsiteGallery.spoken(.base(.avatar)) == "Ada Lovelace")
+        #expect(WebsiteGallery.spoken(.base(.avatar)) == "Anya Lal")
         #expect(WebsiteGallery.spoken(.base(.badgeOverflow)) == "More than 99")
         // 00:53 UTC, wherever the tests run.
         #expect(try #require(WebsiteGallery.spoken(.text(.timestampTime))).contains("12:53"))
@@ -215,7 +215,7 @@ struct WebsiteGalleryTests {
             #expect(banner.contains(words), "\(banner)")
         }
         let row = try #require(WebsiteGallery.spoken(.base(.listRow)))
-        #expect(row.hasPrefix("Ada Lovelace; Online"), "\(row)")
+        #expect(row.hasPrefix("Anya Lal; Online"), "\(row)")
         #expect(WebsiteGallery.shownWords(.base(.primaryButton)) == ["Continue"])
         #expect(WebsiteGallery.shownWords(.base(.avatar)).isEmpty, "an avatar's name is its label, not text it holds")
     }

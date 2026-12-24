@@ -8,13 +8,13 @@ import SwiftUI
 /// if contact.isTyping {
 ///     TypingIndicator("\(contact.name) is typing")
 /// }
-/// TypingIndicator("Ada is typing", author: "Ada Lovelace", image: photo)  // in a group
+/// TypingIndicator("Anya is typing", author: "Anya Lal", image: photo)  // in a group
 /// ```
 ///
 /// - States: shown while someone types, which the app knows, and gone when they stop; with an avatar in a group. It
 ///   comes in and goes in the theme's motion, and its dots stand still where motion is reduced.
 ///
-/// VoiceOver reads it as one element, by the words the app gives, such as "Ada is typing", and announces them once,
+/// VoiceOver reads it as one element, by the words the app gives, such as "Anya is typing", and announces them once,
 /// when it appears, so someone who can't see it hears that a reply is coming. A literal or an interpolation is a
 /// localized string resource from the app's main bundle, which the kit speaks; so are a resource and a string. Words
 /// given as a `LocalizedStringKey` or a `Text` can't be read back: they're read when people reach it, but not
@@ -37,7 +37,7 @@ public struct TypingIndicator: View {
     /// literal or an interpolation from the app's main bundle, or a resource from a package's own bundle.
     ///
     /// - Parameters:
-    ///   - labelResource: Who is typing, in words, such as "Ada is typing".
+    ///   - labelResource: Who is typing, in words, such as "Anya is typing".
     ///   - author: The writer's name, for the avatar beside the bubble in a group; nil, the default, for none.
     ///   - image: The writer's photo, already loaded; their initials show without one.
     ///   - colorSeed: What picks the avatar's colour; the name by default.
@@ -89,7 +89,7 @@ public struct TypingIndicator: View {
     /// quiet.
     ///
     /// - Parameters:
-    ///   - label: Who is typing, in words, such as "Ada is typing".
+    ///   - label: Who is typing, in words, such as "Anya is typing".
     ///   - author: The writer's name, for the avatar beside the bubble in a group; nil, the default, for none.
     ///   - image: The writer's photo, already loaded; their initials show without one.
     ///   - colorSeed: What picks the avatar's colour; the name by default.
@@ -195,9 +195,9 @@ struct TypingIndicatorEvents {
 
 #Preview("Typing indicator") {
     ThemesPreview {
-        TypingIndicator(String("Ada is typing"))
-        TypingIndicator(String("Ada is typing"), author: "Ada Lovelace")
-        TypingIndicator(String("Ada is typing"))
+        TypingIndicator(String("Anya is typing"))
+        TypingIndicator(String("Anya is typing"), author: "Anya Lal")
+        TypingIndicator(String("Anya is typing"))
             .forcingAccessibility(.reducesMotion)
     }
 }

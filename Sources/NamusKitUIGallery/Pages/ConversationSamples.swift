@@ -41,7 +41,7 @@ struct ConversationSampleView: View {
 
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
     private static let message = "See you at six"
-    private static let author = "Ada Lovelace"
+    private static let author = "Anya Lal"
     /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the dated samples draw the same each time.
     private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
     private static let levels = (0..<48).map { abs(sin(Double($0) / 3)) }
@@ -171,7 +171,7 @@ struct ConversationSampleView: View {
 
     /// How wide the bubbles' samples are: a phone's conversation.
     private static let bubbleWidth: CGFloat = 320
-    /// Ada, who wrote the deleted and the translated items.
+    /// Anya, who wrote the deleted and the translated items.
     private static let sender = BubbleSender(Text(verbatim: author), colorSeed: author)
 
     /// A photo in a bubble, as the kit's placeholder draws it where the app sets no loader.

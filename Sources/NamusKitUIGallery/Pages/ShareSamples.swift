@@ -85,7 +85,7 @@ struct ShareSampleView: View {
             SharedContactCard("Ravi Kumar", relation: .known) {} onAction: { _ in }
                 .frame(width: Self.width)
         case .sharedContactCardYou:
-            SharedContactCard("Ada Lovelace", relation: .you) {} onAction: { _ in }
+            SharedContactCard("Anya Lal", relation: .you) {} onAction: { _ in }
                 .frame(width: Self.width)
         case .securityCodeCard:
             SecurityCodeCard(code: Self.code, payload: Self.payload) {} onMarkVerified: {}

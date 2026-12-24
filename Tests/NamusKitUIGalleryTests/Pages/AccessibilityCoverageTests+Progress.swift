@@ -398,7 +398,7 @@ extension AccessibilityCoverageTests {
         case .receiptRow:
             receipt(.status(.read))
         case .receiptRowMember:
-            receipt(.member(name: "Ada Lovelace", image: nil, colorSeed: nil))
+            receipt(.member(name: "Anya Lal", image: nil, colorSeed: nil))
         case .priceBreakdown:
             .element(PriceBreakdownLook.detailsAccessibility(isExpanded: true))
         case .ratingBreakdown:

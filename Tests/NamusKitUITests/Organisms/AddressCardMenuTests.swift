@@ -11,7 +11,7 @@ struct AddressCardMenuTests {
     static let home = PostalAddress(
         id: "home-1",
         label: "Home",
-        recipientName: "Ada Lovelace",
+        recipientName: "Anya Lal",
         lines: ["Flat 4B"],
         city: "Bengaluru",
         postalCode: "560001",

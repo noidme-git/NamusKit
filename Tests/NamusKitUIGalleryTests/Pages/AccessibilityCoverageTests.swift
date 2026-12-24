@@ -161,7 +161,7 @@ struct AccessibilityCoverageTests {
     static func baseReading(of sample: BaseSample) -> Reading {
         switch sample {
         case .avatar:
-            .element(AvatarLook.accessibility(name: "Ada Lovelace"))
+            .element(AvatarLook.accessibility(name: "Anya Lal"))
         case .avatarSymbol:
             .element(AvatarLook.accessibility(name: "Design team"))
         case .avatarWithoutName:

@@ -36,12 +36,12 @@ struct CallSampleView: View {
     @State private var loader = SampleImageLoader()
 
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
-    private static let name = "Ada Lovelace"
+    private static let name = "Anya Lal"
     /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the dated samples draw the same each time.
     private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
     private static let width: CGFloat = 320
     /// The people in the grid's samples, besides you.
-    private static let people = ["Ada Lovelace", "Grace Hopper", "Katherine Johnson", "Alan Turing", "Mary Jackson"]
+    private static let people = ["Anya Lal", "Gita Hegde", "Kavya Joshi", "Arun Thomas", "Maya Jain"]
         .map(SamplePerson.init)
 
     var body: some View {

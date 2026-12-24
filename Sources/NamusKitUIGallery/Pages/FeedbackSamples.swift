@@ -26,8 +26,8 @@ struct FeedbackSampleView: View {
     private static let saved = "Saved"
     private static let added = "Added to cart"
     private static let view = "View"
-    private static let arrival = "Ada sent a photo"
-    private static let name = "Ada Lovelace"
+    private static let arrival = "Anya sent a photo"
+    private static let name = "Anya Lal"
     private static let width: CGFloat = 240
 
     var body: some View {

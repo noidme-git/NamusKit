@@ -31,7 +31,7 @@ struct MarkSampleView: View {
     @Environment(\.theme) private var theme
 
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
-    private static let name = "Ada Lovelace"
+    private static let name = "Anya Lal"
     private static let checked = "Background checked"
     private static let like = "Like"
     private static let pass = "Pass"

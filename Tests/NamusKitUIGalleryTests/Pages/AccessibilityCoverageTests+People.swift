@@ -33,7 +33,7 @@ extension AccessibilityCoverageTests {
         case .addressCardMenu:
             addressMenu
         case .avatarStack:
-            .element(AvatarStackLook.accessibility(names: ["Ada Lovelace", "Grace Hopper"], overflow: 0, label: nil))
+            .element(AvatarStackLook.accessibility(names: ["Anya Lal", "Gita Hegde"], overflow: 0, label: nil))
         case .avatarStackOverflow:
             .element(AvatarStackLook.accessibility(
                 names: Array(PeopleSampleView.crowd.prefix(3)),

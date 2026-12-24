@@ -310,7 +310,7 @@ struct SharedContactCardEvents {
         .frame(width: 280)
         SharedContactCard("Ravi Kumar", relation: .known) {} onAction: { _ in }
             .frame(width: 280)
-        SharedContactCard("Ada Lovelace", relation: .you) {} onAction: { _ in }
+        SharedContactCard("Anya Lal", relation: .you) {} onAction: { _ in }
             .frame(width: 280)
         SharedContactCard("Sara Cohen", relation: .unknown, actions: [.add]) {} onAction: { _ in }
             .frame(width: 280)

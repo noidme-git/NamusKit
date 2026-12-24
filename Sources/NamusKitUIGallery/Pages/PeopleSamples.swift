@@ -27,13 +27,13 @@ struct PeopleSampleView: View {
     let sample: PeopleSample
 
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
-    private static let name = "Ada Lovelace"
-    private static let other = "Grace Hopper"
+    private static let name = "Anya Lal"
+    private static let other = "Gita Hegde"
     /// Why the unavailable address can't be chosen, under its card.
     static var unavailable: Text { Text(verbatim: "Doesn't deliver here") }
     private static let width: CGFloat = 320
     /// The people the stack with more than it shows is drawn from.
-    static let crowd = ["Ada Lovelace", "Grace Hopper", "Alan Turing", "Katherine Johnson", "Edsger Dijkstra"]
+    static let crowd = ["Anya Lal", "Gita Hegde", "Arun Thomas", "Kavya Joshi", "Esha Dutta"]
     /// The people the picker offers: the crowd, the last of them already in the group.
     static let members = crowd.map { name in
         PeoplePicker.Person(

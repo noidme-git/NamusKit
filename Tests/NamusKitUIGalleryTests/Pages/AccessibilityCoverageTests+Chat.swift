@@ -14,7 +14,7 @@ extension AccessibilityCoverageTests {
         case .inlineNoticeDay:
             .element(InlineNoticeLook.wordsAccessibility(isDay: true))
         case .typingIndicator, .typingIndicatorGroup:
-            .element(TypingIndicatorLook.accessibility(label: Text(verbatim: "Ada is typing")))
+            .element(TypingIndicatorLook.accessibility(label: Text(verbatim: "Anya is typing")))
         case .reactionStrip:
             .control(
                 name: ReactionStripLook.accessibility(of: ReactionSummary(.emoji("👍"), count: 3, includesYou: true)),
@@ -68,8 +68,8 @@ extension AccessibilityCoverageTests {
                 return .element(QuoteBlockLook.accessibility(quote, relation: relation, isTappable: false))
             } ?? .addsNothing("no quote")
         case .personTitle, .personTitleComposing:
-            // One button that reads the name then the line; the gallery's person is Ada Lovelace.
-            .element(PersonTitleLook.accessibility(name: "Ada Lovelace", hint: nil, isTappable: true))
+            // One button that reads the name then the line; the gallery's person is Anya Lal.
+            .element(PersonTitleLook.accessibility(name: "Anya Lal", hint: nil, isTappable: true))
         case .personTitleMarks:
             // The marks after the name, said in words: the number checked, then Top rated.
             .element(NameMarksLook.accessibility([.phone], highlight: ChatSampleView.topRated))
@@ -139,12 +139,12 @@ extension AccessibilityCoverageTests {
             .control(name: CallRowLook.accessibility, target: ButtonChromeLook.labelAccessibility)
         case .participantTile:
             .element(ParticipantTileLook.accessibility(
-                name: "Ada Lovelace",
+                name: "Anya Lal",
                 state: ParticipantTileLook.State(video: .on, isSpeaking: true, isPinned: true)
             ))
         case .participantTileVideoOff:
             .element(ParticipantTileLook.accessibility(
-                name: "Ada Lovelace",
+                name: "Anya Lal",
                 state: ParticipantTileLook.State(video: .off, isMuted: true)
             ))
         case .callControls:
