@@ -68,9 +68,9 @@ type Canaries struct {
 	Refused *int `json:"refused"`
 }
 
-// Parse reads an instance file. It refuses, with strict.Errors listing every refusal at its JSON path, a file strict
-// refuses, a value shaped like a key wherever it stands (config.InlineKey), and a file that breaks one of the
-// format's rules.
+// Parse reads an instance file. It refuses, with strict.Errors listing every refusal at its JSON path within the
+// bounds a strict.Collector keeps, a file strict refuses, a value shaped like a key wherever it stands
+// (config.InlineKey), and a file that breaks one of the format's rules.
 func Parse(data []byte) (Instance, error) {
 	var read Instance
 	if err := strict.DecodeFile(data, &read, config.RefuseInlineKeys()); err != nil {
@@ -78,8 +78,8 @@ func Parse(data []byte) (Instance, error) {
 	}
 	var check checker
 	read.check(&check)
-	if len(check.refusals) > 0 {
-		return Instance{}, check.refusals
+	if err := check.refusals.Err(); err != nil {
+		return Instance{}, err
 	}
 	return read, nil
 }
@@ -94,14 +94,19 @@ func (i Instance) Scope(profile string, sets []string) config.Scope {
 	return config.Scope{Profile: profile, Sets: sets, Secrets: secrets}
 }
 
-// checker collects an instance's refusals.
+// checker collects an instance's refusals, within the bounds a strict.Collector keeps.
 type checker struct {
-	refusals strict.Errors
+	refusals strict.Collector
 }
 
-// refuse records a problem at a JSON path.
+// refuse records a problem at a JSON path, unless the refusals are full.
 func (c *checker) refuse(path string, problem strict.Problem) {
-	c.refusals = append(c.refusals, strict.Error{Path: path, Problem: problem})
+	c.refusals.Refuse(path, problem)
+}
+
+// isFull reports whether the refusals take no more, so that a check over a list stops there.
+func (c *checker) isFull() bool {
+	return c.refusals.IsFull()
 }
 
 // required refuses an empty value with Missing, and reports whether it was given.
@@ -131,6 +136,9 @@ func (i Instance) check(c *checker) {
 	c.required("$.host.region", i.Host.Region)
 	c.required("$.host.size", i.Host.Size)
 	for index, address := range i.Host.Addresses {
+		if c.isFull() {
+			break
+		}
 		if !address.IsValid() {
 			c.refuse("$.host.addresses"+item(index), Missing)
 		}
@@ -139,6 +147,9 @@ func (i Instance) check(c *checker) {
 		c.refuse("$.hostnames", Missing)
 	}
 	for index, hostname := range i.Hostnames {
+		if c.isFull() {
+			break
+		}
 		switch {
 		case !isHostname(hostname):
 			c.refuse("$.hostnames"+item(index), BadHostname)
@@ -190,6 +201,9 @@ func (i Instance) checkSecrets(c *checker) {
 	}
 	slices.Sort(names)
 	for _, name := range names {
+		if c.isFull() {
+			break
+		}
 		var secret config.Secret
 		if secret.UnmarshalText([]byte("#secret:"+name)) != nil {
 			c.refuse("$.secrets", BadName)
