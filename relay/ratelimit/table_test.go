@@ -228,27 +228,34 @@ func TestNewTableRefuses(t *testing.T) {
 		return []ratelimit.Limit{valid}
 	}
 	tests := []struct {
-		name   string
-		config ratelimit.Config
+		name    string
+		config  ratelimit.Config
+		noClock bool
 	}{
-		{"no class", ratelimit.Config{Limits: limit(func(l *ratelimit.Limit) { l.Class = "" })}},
-		{"no scope", ratelimit.Config{Limits: limit(func(l *ratelimit.Limit) { l.Scope = "" })}},
-		{"a burst of zero", ratelimit.Config{Limits: limit(func(l *ratelimit.Limit) { l.Burst = 0 })}},
-		{"no rate", ratelimit.Config{Limits: limit(func(l *ratelimit.Limit) { l.PerSecond = 0 })}},
-		{"a negative rate", ratelimit.Config{Limits: limit(func(l *ratelimit.Limit) { l.PerSecond = -1 })}},
+		{"no clock", ratelimit.Config{Limits: limit(func(*ratelimit.Limit) {})}, true},
+		{"no class", ratelimit.Config{Limits: limit(func(l *ratelimit.Limit) { l.Class = "" })}, false},
+		{"no scope", ratelimit.Config{Limits: limit(func(l *ratelimit.Limit) { l.Scope = "" })}, false},
+		{"a burst of zero", ratelimit.Config{Limits: limit(func(l *ratelimit.Limit) { l.Burst = 0 })}, false},
+		{"no rate", ratelimit.Config{Limits: limit(func(l *ratelimit.Limit) { l.PerSecond = 0 })}, false},
+		{"a negative rate", ratelimit.Config{Limits: limit(func(l *ratelimit.Limit) { l.PerSecond = -1 })}, false},
 		{"a rate that isn't a number", ratelimit.Config{Limits: limit(func(l *ratelimit.Limit) {
 			l.PerSecond = math.NaN()
-		})}},
-		{"an infinite rate", ratelimit.Config{Limits: limit(func(l *ratelimit.Limit) { l.PerSecond = math.Inf(1) })}},
+		})}, false},
+		{"an infinite rate", ratelimit.Config{Limits: limit(func(l *ratelimit.Limit) {
+			l.PerSecond = math.Inf(1)
+		})}, false},
 		{"a class and scope twice", ratelimit.Config{Limits: []ratelimit.Limit{
 			{Class: "write", Scope: ratelimit.ScopeNetwork64, Burst: 60, PerSecond: 3},
 			{Class: "write", Scope: ratelimit.ScopeNetwork64, Burst: 30, PerSecond: 1},
-		}}},
+		}}, false},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			clock := testkit.NewManualClock(start())
-			if _, err := ratelimit.NewTable(test.config, clock.Now); !errors.Is(err, ratelimit.ErrConfig) {
+			now := testkit.NewManualClock(start()).Now
+			if test.noClock {
+				now = nil
+			}
+			if _, err := ratelimit.NewTable(test.config, now); !errors.Is(err, ratelimit.ErrConfig) {
 				t.Fatalf("NewTable = %v, want ErrConfig", err)
 			}
 		})
