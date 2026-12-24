@@ -3,8 +3,8 @@
 /// The defaults suit a relay that keeps a pass's every class for 90 days, takes a pass for 400 and keeps a line for up
 /// to 400: passes are made again after 40 to 50 days, each person's on a day of their own, and lines are sent again 60
 /// days before the relay would drop them, until every pass made before the revoke has lapsed, at most 64 to a request
-/// and one request every 5 seconds. While lines matter, the book asks the relay at
-/// most once a day whether it has started afresh and forgotten them.
+/// and one request every 5 seconds. While lines matter, the book asks the relay at most once a day whether it has
+/// started afresh and forgotten them.
 ///
 /// ```swift
 /// var policy = PassPolicy()
