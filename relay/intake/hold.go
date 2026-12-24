@@ -44,8 +44,8 @@ type holding struct {
 // look returns what the holds weigh a case by, but the case itself: who reported it, as the records know reporter,
 // the key the report came from, and as origin, where it came from, shows them; and where subject, the case's
 // subject, is. It returns the rules as they stand now too, and asks the records nothing when there are none.
-// reporter is empty for a case with no reporter to weigh, a draft's, which has the zero holds.Reporter. The error is
-// the records'.
+// reporter is empty for a case with no reporter to weigh, a draft's or an anonymous report's, which has the zero
+// holds.Reporter. The error is the records'.
 func (h *holding) look(ctx context.Context, reporter string, subject cases.Subject, origin Origin) (holds.Report,
 	holds.Rules, error) {
 	var rules holds.Rules

@@ -32,6 +32,10 @@ const (
 	UnknownReason strict.Problem = "a reason the catalogue doesn't give"
 	// WrongSubject is a report about a kind of subject its reason isn't for, as the catalogue says.
 	WrongSubject strict.Problem = "a subject of a kind its reason isn't for"
+	// ContactOnAnonymous is a report that gives a contact for a reason the catalogue gives as anonymous, which asks
+	// for none: such a report keeps no way to reach its reporter, so intake keeps none of it.
+	ContactOnAnonymous strict.Problem = "a contact on a report for an anonymous reason, which keeps no way to reach " +
+		"its reporter"
 	// Duplicate is a report or a draft whose case's ticket number another case holds (AR21): a case of another
 	// report under the same ID, or of another ID whose number is the same. The reporter's device files it again,
 	// under a new ID.
@@ -39,6 +43,13 @@ const (
 	// RateLimited is a report from a key, a device or a network the limits take no more from for now (Limits):
 	// Result.RetryAfter says when they take another.
 	RateLimited strict.Problem = "more reports than the limits take from one key, device or network for now"
+)
+
+// The problem ParseReporter refuses a reporter's material with, beside strict's own and nostr's NotLowercaseHex for
+// a key that isn't one.
+const (
+	// NoReporter is a reporter's material that gives no way to reach them: neither a key nor a contact.
+	NoReporter strict.Problem = "a reporter with no way to reach them: a key, a contact or both"
 )
 
 // The problems ParseCatalogue refuses a catalogue's document with, beside strict's own and the ones it shares with

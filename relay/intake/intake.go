@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -332,6 +333,12 @@ func (in *Intake) takeEvent(ctx context.Context, event nostr.Event, from Origin,
 		return refused(result, UnknownReason), nil
 	case !reason.Covers(report.Subject.Kind):
 		return refused(result, WrongSubject), nil
+	case reason.Anonymous && report.Contact != "":
+		return refused(result, ContactOnAnonymous), nil
+	}
+	var reporter Reporter
+	if !reason.Anonymous {
+		reporter = Reporter{Key: report.From, Contact: report.Contact}
 	}
 	c := cases.Case{ID: report.ID, Kind: cases.Report, Subject: report.Subject.Case(), Reason: report.Reason,
 		Class: reason.ClockID}
@@ -346,24 +353,26 @@ func (in *Intake) takeEvent(ctx context.Context, event nostr.Event, from Origin,
 	record, _ := event.MarshalJSON()
 	in.lock.Lock()
 	defer in.lock.Unlock()
-	return in.openReport(ctx, result, c, record, from)
+	return in.openReport(ctx, result, c, record, reporter, from)
 }
 
-// openReport opens c, the case of the report result holds, keeping record, the report as it came, as its evidence:
-// unless a case holds c's number already (taken), or the report repeats an earlier one (Repeats). from is where the
-// report came from. It looks up what the holds weigh the case by before it keeps or opens anything, so records that
-// fail leave nothing behind. The caller holds the lock.
-func (in *Intake) openReport(ctx context.Context, result Result, c cases.Case, record []byte,
+// openReport opens c, the case of the report result holds, keeping record, the report as it came, as its evidence,
+// and reporter, how to reach the person who made it, as its reporter: unless a case holds c's number already (taken),
+// or the report repeats an earlier one (Repeats). reporter is the zero Reporter for a report that keeps none, as one
+// for an anonymous reason, which the repeats and the holds then know nothing of either. from is where the report
+// came from. It looks up what the holds weigh the case by before it keeps or opens anything, so records that fail
+// leave nothing behind. The caller holds the lock.
+func (in *Intake) openReport(ctx context.Context, result Result, c cases.Case, record []byte, reporter Reporter,
 	from Origin) (Result, error) {
 	result, isTaken, err := in.taken(ctx, result, c, record)
 	switch {
 	case err != nil:
 		return Result{}, err
 	case isTaken:
-		return in.joined(ctx, result, result.Report.From, from)
+		return in.joined(ctx, result, reporter.Key, from)
 	}
 	now := in.now()
-	repeat := in.repeats.keyOf(result.Report.From, c.Subject, c.Reason)
+	repeat := in.repeats.keyOf(reporter.Key, c.Subject, c.Reason)
 	if number, isRepeat := in.repeats.first(repeat, now); isRepeat {
 		first, found, err := in.cases.Find(ctx, number)
 		if err != nil {
@@ -374,15 +383,13 @@ func (in *Intake) openReport(ctx context.Context, result Result, c cases.Case, r
 			return result, nil
 		}
 	}
-	weighed, rules, err := in.holding.look(ctx, result.Report.From, c.Subject, from)
+	weighed, rules, err := in.holding.look(ctx, reporter.Key, c.Subject, from)
 	if err != nil {
 		return Result{}, err
 	}
-	ref, err := in.material.Keep(ctx, ReportMaterial, record)
-	if err != nil {
+	if c, err = in.keep(ctx, c, record, reporter); err != nil {
 		return Result{}, err
 	}
-	c.Evidence = []cases.SealedRef{ref}
 	result, err = in.open(ctx, result, c)
 	if err != nil {
 		return Result{}, err
@@ -391,6 +398,27 @@ func (in *Intake) openReport(ctx context.Context, result Result, c cases.Case, r
 	result.Acknowledgement = acknowledgementOf(result.Report, result.Case)
 	result.Hold = in.holding.decide(weighed, rules, result.Case, true)
 	return result, nil
+}
+
+// keep keeps c's material in the sealed store and gives c its references: record, the report as it came, as its
+// evidence; then reporter, as its reporter, unless it's the zero Reporter. The error is the store's.
+func (in *Intake) keep(ctx context.Context, c cases.Case, record []byte, reporter Reporter) (cases.Case, error) {
+	ref, err := in.material.Keep(ctx, ReportMaterial, record)
+	if err != nil {
+		return cases.Case{}, err
+	}
+	c.Evidence = []cases.SealedRef{ref}
+	if reporter == (Reporter{}) {
+		return c, nil
+	}
+	written, err := json.Marshal(reporter)
+	if err != nil {
+		return cases.Case{}, err
+	}
+	if c.Reporter, err = in.material.Keep(ctx, ReporterMaterial, written); err != nil {
+		return cases.Case{}, err
+	}
+	return c, nil
 }
 
 // joined gives result, when it's of a report or draft that joined its case, what the program may still owe that

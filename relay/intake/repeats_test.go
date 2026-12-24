@@ -3,6 +3,7 @@ package intake_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -63,8 +64,8 @@ func TestRepeatsJoinTheFirstCase(t *testing.T) {
 				t.Errorf("second: number %s, case %q, report %q; want the first's case, %s", second.Number,
 					second.Case.ID, second.Report.ID, first.Number)
 			}
-			if len(f.cases.opened) != 1 || len(f.material.order) != 1 {
-				t.Errorf("cases %v, material %v; want the first's alone", f.cases.opened, f.material.order)
+			if len(f.cases.opened) != 1 || !slices.Equal(f.material.kinds(), oneReport) {
+				t.Errorf("cases %v, material %q; want the first's alone", f.cases.opened, f.material.kinds())
 			}
 		})
 	}

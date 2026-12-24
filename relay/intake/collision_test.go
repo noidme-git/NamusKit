@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/cases"
@@ -28,8 +29,8 @@ func TestTheSameReportAgainJoinsItsCase(t *testing.T) {
 		t.Errorf("outcome %q (%q), number %s, case %q; want joined, %s", again.Outcome, again.Problem,
 			again.Number, again.Case.ID, first.Number)
 	}
-	if len(f.cases.opened) != 1 || len(f.material.order) != 1 {
-		t.Errorf("cases %v, material %v; want the first's alone", f.cases.opened, f.material.order)
+	if len(f.cases.opened) != 1 || !slices.Equal(f.material.kinds(), oneReport) {
+		t.Errorf("cases %v, material %q; want the first's alone", f.cases.opened, f.material.kinds())
 	}
 	if len(f.material.reads) != 1 || f.material.reads[0] != first.Number {
 		t.Errorf("material read for %v; want the case's own, %s", f.material.reads, first.Number)
@@ -71,8 +72,8 @@ func TestACollisionIsADuplicate(t *testing.T) {
 				t.Errorf("outcome %q (%q), case %q; want refused (%q), with no case", result.Outcome, result.Problem,
 					result.Case.ID, intake.Duplicate)
 			}
-			if len(f.cases.opened) != 1 || len(f.material.order) != 1 {
-				t.Errorf("cases %v, material %v; want the first's alone", f.cases.opened, f.material.order)
+			if len(f.cases.opened) != 1 || !slices.Equal(f.material.kinds(), oneReport) {
+				t.Errorf("cases %v, material %q; want the first's alone", f.cases.opened, f.material.kinds())
 			}
 		})
 	}

@@ -12,7 +12,8 @@ import (
 // earlier one, about the same subject, for the same reason, within Window of that first one, joins the first one's
 // case and opens none, as Repeated. The window runs on the intake's clock, from when the first report came. It
 // remembers the Most most recent first reports, so its memory stays bounded, and none from before it started: a
-// repeat of a report it doesn't remember opens a case of its own.
+// repeat of a report it doesn't remember opens a case of its own. A report for an anonymous reason keeps no reporter,
+// so it repeats none, and none repeats it.
 type Repeats struct {
 	// Window is how long after a first report its repeats join its case; DefaultRepeatWindow when zero.
 	Window time.Duration
@@ -77,8 +78,12 @@ func newRepeats(r Repeats, keyer ratelimit.Keyer) (*repeats, error) {
 	return &repeats{window: r.Window, most: r.Most, keyer: keyer, byKey: map[repeatKey]firstReport{}}, nil
 }
 
-// keyOf is the key of a report by the key reporter about subject for reason.
+// keyOf is the key of a report by the key reporter about subject for reason; the zero repeatKey, which is never
+// remembered, for a report with no reporter, as one for an anonymous reason.
 func (r *repeats) keyOf(reporter string, subject cases.Subject, reason string) repeatKey {
+	if reporter == "" {
+		return repeatKey{}
+	}
 	return repeatKey{reporter: r.keyer.Key(limitClass, scopeReporter, reporter).ID, subject: subject, reason: reason}
 }
 
@@ -93,8 +98,12 @@ func (r *repeats) first(key repeatKey, now time.Time) (cases.TicketNumber, bool)
 }
 
 // remember remembers a first report key names, whose case is numbered number, as coming at now: in place of any it
-// remembered for key, and forgetting the oldest it remembers when it would remember more than its most.
+// remembered for key, and forgetting the oldest it remembers when it would remember more than its most. It remembers
+// nothing for the zero repeatKey, a report's with no reporter.
 func (r *repeats) remember(key repeatKey, number cases.TicketNumber, now time.Time) {
+	if key == (repeatKey{}) {
+		return
+	}
 	r.turns++
 	r.byKey[key] = firstReport{number: number, at: now, turn: r.turns}
 	r.order = append(r.order, remembered{key: key, turn: r.turns})

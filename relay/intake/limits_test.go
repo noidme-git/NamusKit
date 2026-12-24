@@ -3,6 +3,7 @@ package intake_test
 import (
 	"context"
 	"net/netip"
+	"slices"
 	"testing"
 	"time"
 
@@ -42,8 +43,8 @@ func TestTheLimitPerKey(t *testing.T) {
 		t.Errorf("outcome %q (%q), retry after %v; want refused (%q) for a minute", result.Outcome, result.Problem,
 			result.RetryAfter, intake.RateLimited)
 	}
-	if len(f.cases.opened) != 2 || len(f.material.order) != 2 {
-		t.Errorf("cases %d, material %d; want the first two's alone", len(f.cases.opened), len(f.material.order))
+	if len(f.cases.opened) != 2 || !slices.Equal(f.material.kinds(), slices.Concat(oneReport, oneReport)) {
+		t.Errorf("cases %d, material %q; want the first two's alone", len(f.cases.opened), f.material.kinds())
 	}
 	f.clock.Advance(result.RetryAfter)
 	if result, err := f.intake.Wrap(ctx, third, intake.Origin{}); err != nil || result.Outcome != intake.Opened {

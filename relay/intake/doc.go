@@ -26,7 +26,16 @@
 // first one's case as Repeated (Repeats). Any other opens a case: the report as it came, the rumor a wrap held or the
 // public event, with its details, its contact and its proofs as the reporter sent them, is kept in the operator's
 // sealed store as ReportMaterial, and its case opens with a reference to it as its evidence, on the clock class its
-// reason names. The case names no reporter.
+// reason names. How to reach the reporter, the key the report came from and the contact it gave, is kept sealed too,
+// as ReporterMaterial (Reporter), and the case's Reporter references it; the case itself names no one.
+//
+// # Anonymous reasons
+//
+// A reason the catalogue gives as anonymous keeps no reporter: its report is sealed by a key the reporter's device
+// made for it alone, and its case has no Reporter, sealed or not. The repeats don't remember who made it, and the
+// holds weigh it with no reporter, so it counts toward no number of reporters; only the limits count the key it came
+// from, for as long as their buckets last. Its acknowledgement still goes to that key, which the device follows for
+// the answer. Such a report that gives a contact anyway is refused (ContactOnAnonymous), so none is kept.
 //
 // # Refusals and errors
 //

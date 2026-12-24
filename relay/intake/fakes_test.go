@@ -110,6 +110,18 @@ func (m *materialStore) Read(ctx context.Context, ref cases.SealedRef, n cases.T
 	return bytes.Clone(kept.data), nil
 }
 
+// kinds are the kinds of the pieces the store keeps, in the order it kept them.
+func (m *materialStore) kinds() []string {
+	kinds := make([]string, 0, len(m.order))
+	for _, ref := range m.order {
+		kinds = append(kinds, m.kept[ref].kind)
+	}
+	return kinds
+}
+
+// oneReport is the material one report for a reason that isn't anonymous keeps: the report, then its reporter.
+var oneReport = []string{intake.ReportMaterial, intake.ReporterMaterial}
+
 // The keys the tests use: the operator's report key, the person who reports, and the seller they report.
 var (
 	reportKey = contracttest.NewMailbox("report key", nil)

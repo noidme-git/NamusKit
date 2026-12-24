@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -99,17 +100,20 @@ func TestEachSourceOpensOneCase(t *testing.T) {
 				t.Errorf("result %+v, %v; want the case the store holds, %+v", result.Case, result.Number, got)
 			}
 			if got.ID != test.want.ID || got.Kind != test.want.Kind || got.Subject != test.want.Subject ||
-				got.Reason != test.want.Reason || got.Class != test.want.Class || got.Reporter != "" {
+				got.Reason != test.want.Reason || got.Class != test.want.Class {
 				t.Errorf("case %+v; want %+v", got, test.want)
 			}
 			if test.kept == nil {
-				if len(got.Evidence) != 0 || len(f.material.order) != 0 {
-					t.Errorf("evidence %v, material %v; want none", got.Evidence, f.material.order)
+				if len(got.Evidence) != 0 || got.Reporter != "" || len(f.material.order) != 0 {
+					t.Errorf("evidence %v, reporter %q, material %v; want none", got.Evidence, got.Reporter,
+						f.material.order)
 				}
 				return
 			}
-			if len(got.Evidence) != 1 || len(f.material.order) != 1 || got.Evidence[0] != f.material.order[0] {
-				t.Fatalf("evidence %v, material %v; want the one report kept", got.Evidence, f.material.order)
+			if !slices.Equal(f.material.kinds(), oneReport) || len(got.Evidence) != 1 ||
+				got.Evidence[0] != f.material.order[0] || got.Reporter != f.material.order[1] {
+				t.Fatalf("evidence %v, reporter %q, material %q; want the report as its evidence, then its reporter",
+					got.Evidence, got.Reporter, f.material.kinds())
 			}
 			kept := f.material.kept[got.Evidence[0]]
 			if kept.kind != intake.ReportMaterial || !bytes.Equal(kept.data, test.kept) {
