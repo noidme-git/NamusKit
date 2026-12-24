@@ -26,9 +26,6 @@ const (
 	BadOrderID strict.Problem = "not an order's ID: 1 to 128 ASCII letters, digits, and - _ . or :"
 )
 
-// ErrErasureOptions is ErasureOptions NewErasures refuses. The error it wraps says which.
-const ErrErasureOptions Error = "rights: erasure options refused"
-
 // orderLine is the line that begins what a rights system signs for each erasure order, so no signature its key makes
 // for anything else passes for an order's.
 const orderLine = "rights erasure order v1\n"
