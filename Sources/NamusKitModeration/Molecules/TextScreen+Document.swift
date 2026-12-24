@@ -1,56 +1,7 @@
 import Foundation
-import NamusKitCore
 import NamusKitWire
 
 extension TextScreen {
-    /// Why a text screen's document, or a screen built in code, is refused: the problem, and the JSON Pointer
-    /// (RFC 6901) of the value it's at in the document, such as `/detectors/0/minRun`.
-    ///
-    /// A log writes it as its problem alone: the path can hold a list's name or a key someone wrote.
-    public struct DocumentError: Error, Sendable, Hashable, CustomStringConvertible {
-        /// Where the problem is, as a JSON Pointer; empty for the whole document.
-        public let path: String
-        /// What the problem is.
-        public let problem: DocumentProblem
-
-        /// An error for `problem` at `path`.
-        public init(path: String, problem: DocumentProblem) {
-            self.path = path
-            self.problem = problem
-        }
-
-        /// The path and the problem, for a person reading the document.
-        public var description: String {
-            "\(path.isEmpty ? "the document" : path): \(problem.rawValue)"
-        }
-    }
-
-    /// What's wrong at a path of a text screen's document.
-    public enum DocumentProblem: String, Sendable, Hashable, CaseIterable {
-        /// The bytes aren't one strict JSON document.
-        case malformed
-        /// `v` names a newer format than this kit reads.
-        case newerVersion
-        /// A key the format requires is missing.
-        case missingKey
-        /// A key the format doesn't have there.
-        case unexpectedKey
-        /// A value of the wrong kind: not a string, a whole number, an array or an object where one is needed.
-        case wrongType
-        /// A number outside the range its key allows.
-        case outOfRange
-        /// An ID, a class or a list's name that isn't lowercase letters and digits in words joined by `.` or `-`.
-        case invalidName
-        /// A string its key can't take, such as a host that isn't one, or an entry with no words.
-        case invalidValue
-        /// A detector type the format doesn't have.
-        case unknownDetectorType
-        /// A detector's ID that an earlier detector has.
-        case repeatedID
-        /// A list a detector names that the document doesn't hold.
-        case unknownList
-    }
-
     /// The version of the format this kit reads and writes.
     static let formatVersion = 1
 
@@ -68,8 +19,7 @@ extension TextScreen {
         } catch {
             throw DocumentError(path: "", problem: .malformed)
         }
-        let read = try DocumentReader.screen(from: value)
-        try self.init(detectors: read.detectors, lists: read.lists)
+        self = try DocumentReader.screen(from: value)
     }
 
     /// The screen's document, in the text screen format: canonical JSON (RFC 8785), so one screen is always written
@@ -77,7 +27,8 @@ extension TextScreen {
     public func document() -> Data {
         var root: [String: JSONValue] = [
             "v": .number(Double(Self.formatVersion)),
-            "detectors": .array(detectors.map { DocumentWriter.value(of: $0) })
+            "detectors": .array(detectors.map { DocumentWriter.value(of: $0) }),
+            "limits": DocumentWriter.value(of: limits)
         ]
         if !lists.isEmpty {
             root["lists"] = .object(lists.mapValues { entries in .array(entries.map { DocumentWriter.value(of: $0) }) })
@@ -136,17 +87,16 @@ extension TextScreen {
         }
     }
 
-    /// Reads a document's JSON into detectors and lists, checking each value's kind and refusing keys the format
-    /// doesn't have. What the values may be is checked as the screen is made.
+    /// Reads a document's JSON into a screen's detectors, lists and limits, checking each value's kind and refusing
+    /// keys the format doesn't have. What the values may be is checked as the screen is made.
     enum DocumentReader {
-        static func screen(from value: JSONValue) throws(DocumentError)
-            -> (detectors: [Detector], lists: [String: [Entry]]) {
+        static func screen(from value: JSONValue) throws(DocumentError) -> TextScreen {
             let root = DocumentPath.root
             let object = try Self.object(value, at: root)
             let version = try integer(try required("v", in: object, at: root), at: root.appending("v"))
             guard version <= TextScreen.formatVersion else { throw root.appending("v").error(.newerVersion) }
             guard version >= 1 else { throw root.appending("v").error(.outOfRange) }
-            try expectOnly(["v", "detectors", "lists"], in: object, at: root)
+            try expectOnly(["v", "detectors", "lists", "limits"], in: object, at: root)
 
             let detectorsPath = root.appending("detectors")
             var detectors: [Detector] = []
@@ -167,11 +117,20 @@ extension TextScreen {
                     lists[name] = entries
                 }
             }
-            return (detectors, lists)
+
+            var limits = Limits()
+            if let value = object["limits"] {
+                let path = root.appending("limits")
+                let fields = Fields(object: try Self.object(value, at: path), path: path)
+                try expectOnly(["maxLength", "maxFindings"], in: fields.object, at: path)
+                limits.maximumLength = try fields.number("maxLength", default: limits.maximumLength)
+                limits.maximumFindings = try fields.number("maxFindings", default: limits.maximumFindings)
+            }
+            return try TextScreen(detectors: detectors, lists: lists, limits: limits)
         }
 
         private static func detector(from value: JSONValue, at path: DocumentPath) throws(DocumentError) -> Detector {
-            let fields = DetectorFields(object: try object(value, at: path), path: path)
+            let fields = Fields(object: try object(value, at: path), path: path)
             let id = try fields.string("id")
             let `class` = try fields.string("class")
             guard let type = DetectorType(rawValue: try fields.string("type")) else {
@@ -278,8 +237,9 @@ extension TextScreen {
             return integer
         }
     }
-    /// A detector's keys, read at their paths.
-    struct DetectorFields {
+
+    /// An object's keys, such as a detector's, read at their paths.
+    struct Fields {
         let object: [String: JSONValue]
         let path: DocumentPath
 
@@ -367,6 +327,14 @@ extension TextScreen {
             return .object(object)
         }
 
+        /// The limits, with both their numbers.
+        static func value(of limits: Limits) -> JSONValue {
+            .object([
+                "maxLength": .number(Double(limits.maximumLength)),
+                "maxFindings": .number(Double(limits.maximumFindings))
+            ])
+        }
+
         /// An entry as its text alone when it has nothing else, or as an object.
         static func value(of entry: Entry) -> JSONValue {
             guard entry.value != nil || entry.class != nil || entry.mode != nil else { return .string(entry.text) }
@@ -376,12 +344,5 @@ extension TextScreen {
             object["mode"] = entry.mode.map { .string($0.rawValue) }
             return .object(object)
         }
-    }
-}
-
-extension TextScreen.DocumentError: LoggableError {
-    /// The type and the problem, never the path, which can hold a list's name or a key someone wrote.
-    public var logDescription: String {
-        "TextScreen.DocumentError.\(problem.rawValue)"
     }
 }

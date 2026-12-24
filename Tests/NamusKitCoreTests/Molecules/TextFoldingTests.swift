@@ -61,7 +61,7 @@ struct TextFoldingTests {
 
     @Test(arguments: corpus + readInContext)
     func thePiecesFoldToWhatTheFoldMakes(_ text: String) {
-        let pieces = TextFolding.pieces(of: text, locale: nil)
+        let pieces = TextFolding.pieces(of: text[...], locale: nil)
         #expect(pieces.map(\.folded).joined() == fold(text))
     }
 
@@ -69,7 +69,7 @@ struct TextFoldingTests {
     /// before it (see the tests below).
     @Test(arguments: corpus)
     func eachPieceIsOneCharacterOfTheTextFoldedAlone(_ text: String) {
-        let pieces = TextFolding.pieces(of: text, locale: nil)
+        let pieces = TextFolding.pieces(of: text[...], locale: nil)
         #expect(pieces.map { String(text[$0.source]) } == text.map { String($0) })
         for piece in pieces {
             let character = String(text[piece.source])
@@ -77,15 +77,25 @@ struct TextFoldingTests {
         }
     }
 
+    @Test func thePiecesOfAPartOfATextPointIntoTheWholeText() {
+        let text = "Ｃafé ＬＯＴ\u{00AD}ＴＥＲＹ \u{1F469}\u{200D}\u{1F467}9"
+        let part = text.dropFirst(5)
+        let pieces = TextFolding.pieces(of: part, locale: nil)
+        #expect(pieces.map { String(text[$0.source]) } == part.map { String($0) })
+        #expect(pieces.first?.source.lowerBound == part.startIndex)
+        #expect(pieces.last?.source.upperBound == text.endIndex)
+        #expect(pieces.map(\.folded).joined() == "lottery \u{1F469}\u{1F467}9")
+    }
+
     @Test func aMarkAfterALineBreakFoldsAsItDoesInTheText() {
         // A mark after a line break is a character of its own; the fold of the whole text drops an accent there, and
         // keeps one at the start of the text, where nothing comes before it.
-        #expect(TextFolding.pieces(of: "\n\u{0301}x", locale: nil).map(\.folded) == ["\n", "", "x"])
-        #expect(TextFolding.pieces(of: "\u{0301}x", locale: nil).map(\.folded) == ["\u{0301}", "x"])
+        #expect(TextFolding.pieces(of: "\n\u{0301}x"[...], locale: nil).map(\.folded) == ["\n", "", "x"])
+        #expect(TextFolding.pieces(of: "\u{0301}x"[...], locale: nil).map(\.folded) == ["\u{0301}", "x"])
     }
 
     @Test func aPieceFoldsInTheLocaleItsGiven() {
-        let pieces = TextFolding.pieces(of: "Marāthi", locale: Locale(identifier: "en_IN"))
+        let pieces = TextFolding.pieces(of: "Marāthi"[...], locale: Locale(identifier: "en_IN"))
         #expect(pieces.map(\.folded).joined() == TextFolding.fold("Marāthi", locale: Locale(identifier: "en_IN")))
     }
 
@@ -93,7 +103,7 @@ struct TextFoldingTests {
         // A non-joiner ends a character, so the nasal and the consonant it joins sit in two pieces: the anusvara the
         // fold writes for the nasal is the first piece's.
         let text = "\u{0928}\u{094D}\u{200C}\u{0926}"
-        let pieces = TextFolding.pieces(of: text, locale: nil)
+        let pieces = TextFolding.pieces(of: text[...], locale: nil)
         #expect(pieces.map(\.folded) == ["\u{0902}", "\u{0926}"])
         #expect(pieces.map(\.folded).joined() == fold(text))
     }

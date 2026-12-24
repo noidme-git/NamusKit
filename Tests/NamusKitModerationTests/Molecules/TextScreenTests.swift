@@ -219,3 +219,124 @@ struct TextScreenTests {
         #expect(screen.found(in: "see you at 5.30").isEmpty, "a time isn't a domain")
     }
 }
+
+/// The bounds on the work a text takes.
+extension TextScreenTests {
+    // MARK: Bounds
+
+    @Test("A screen reads a text up to its maximum length, counted as a person sees the characters")
+    func maximumLength() throws {
+        // A family emoji is five code points and one character.
+        let text = "\u{1F469}\u{200D}\u{1F469}\u{200D}\u{1F467} 1234567890 87654321"
+        let number = TextScreen.Detector.digits(id: "number", class: "contact")
+        let twelve = try TextScreen(detectors: [number], limits: .init(maximumLength: 12))
+        #expect(twelve.found(in: text) == [Found("number", "contact", "1234567890")])
+        let nine = try TextScreen(detectors: [number], limits: .init(maximumLength: 9))
+        #expect(nine.found(in: text).isEmpty, "the run read up to the limit is seven digits")
+    }
+
+    @Test("A screen gives at most its maximum findings: the first, in their order")
+    func maximumFindings() throws {
+        let screen = try TextScreen(
+            detectors: [.digits(id: "number", class: "contact"), .email(id: "email", class: "contact")],
+            limits: .init(maximumFindings: 2)
+        )
+        #expect(screen.found(in: "name@example.com 11111111, 22222222, 33333333") == [
+            Found("email", "contact", "name@example.com"), Found("number", "contact", "11111111")
+        ])
+    }
+
+    @Test("A screen reads 20,000 characters and gives 100 findings unless told otherwise")
+    func defaultLimits() throws {
+        #expect(TextScreen.Limits().maximumLength == 20_000)
+        #expect(TextScreen.Limits().maximumFindings == 100)
+        #expect(try TextScreen(detectors: []).limits == TextScreen.Limits())
+    }
+
+    /// A screen with every detector and every form, set to read as far as the format lets it: the most separators
+    /// between digits, number words and multipliers, prefixes, spelled-out forms, and words in every mode.
+    static func everything() throws -> TextScreen {
+        try TextScreen(
+            detectors: [
+                .digits(
+                    id: "number", class: "contact", minRun: 8, maxGap: 16, numberWords: ["numbers"],
+                    multipliers: ["multipliers"], prefixes: ["0", "44"], leading: [7]
+                ),
+                .checkedNumber(id: "card", class: "payment-card", length: 16, checksum: .luhn, maxGap: 16),
+                .checkedNumber(id: "identity", class: "identity-number", length: 12, checksum: .verhoeff),
+                .links(
+                    id: "links", class: "contact", schemes: ["http", "https"], tlds: ["tlds"], spelledForms: ["dots"],
+                    hosts: ["hosts"], allowedHosts: ["example.org"]
+                ),
+                .email(id: "email", class: "contact", spelledForms: ["ats"]),
+                .words(id: "words", class: "listed", lists: ["words"]),
+                .reservedNames(id: "reserved", class: "reserved-name", lists: ["reserved"])
+            ],
+            lists: [
+                "numbers": [TextScreen.Entry("one", value: 1), TextScreen.Entry("nine", value: 9)],
+                "multipliers": [TextScreen.Entry("double", value: 2), TextScreen.Entry("triple", value: 3)],
+                "tlds": ["com", "co.uk"],
+                "dots": ["dot com", "(dot) org"],
+                "hosts": ["go.example.com"],
+                "ats": ["at", "at the rate"],
+                "words": [
+                    "lottery", TextScreen.Entry("a a a a", mode: .phrase),
+                    TextScreen.Entry("easy money", mode: .phrase),
+                    TextScreen.Entry("a", mode: .prefix), TextScreen.Entry("aaaa", mode: .prefix),
+                    TextScreen.Entry("sweet", class: "sweet", mode: .skeleton)
+                ],
+                "reserved": ["support", "a a"]
+            ]
+        )
+    }
+
+    /// Texts that would make a screen that backtracks read the same characters again and again: each a pattern
+    /// repeated, cut to its length.
+    static let adversarial: [(String, String)] = [
+        ("digits split by separators and emoji", "1 \u{1F642}2-3.(4)\u{200D}5\u{1F469}\u{200D}\u{1F467}"),
+        ("number words and multipliers", "double nine triple one "),
+        ("at signs", "a.b@ @c.d "),
+        ("spelled-out at signs", "x at at the rate "),
+        ("schemes", "https://a.b.c"),
+        ("one long host", "a."),
+        ("one long word", "a"),
+        ("one word again and again", "a "),
+        ("spelled-out endings", "x dot com (dot) "),
+        ("mixed scripts", "\u{096F}\u{096E}7\u{0966}5 \u{0939}\u{093F}\u{0928}\u{094D}\u{0926}\u{0940} "),
+        ("zero-width joiners", "l\u{200D}o\u{200D}t\u{200D}1\u{200D}2 ")
+    ]
+
+    @Test("Screening a 10 KB text takes steps linear in its length, however it's made", arguments: adversarial)
+    func stepsAreLinear(_ name: String, _ pattern: String) throws {
+        let screen = try Self.everything()
+        let text = String(String(repeating: pattern, count: 10_240 / pattern.count + 1).prefix(10_240))
+        var steps = 0
+        _ = screen.findings(in: text, steps: &steps)
+        // Each detector reads a character a few times (its digit, its role, the piece it came from); reading the text
+        // again from each character, as backtracking does, would be thousands of steps a character.
+        #expect(steps >= text.count)
+        #expect(steps <= 4 * screen.detectors.count * text.count, "\(steps) steps for \(text.count) characters")
+    }
+
+    @Test("A screen's maximum length bounds its steps, however long the text")
+    func maximumLengthBoundsTheSteps() throws {
+        let everything = try Self.everything()
+        let screen = try TextScreen(
+            detectors: everything.detectors, lists: everything.lists, limits: .init(maximumLength: 1_000)
+        )
+        var steps = 0
+        _ = screen.findings(in: String(repeating: "1 a.b@c.d ", count: 100_000), steps: &steps)
+        #expect(steps <= 4 * screen.detectors.count * 1_000)
+    }
+
+    @Test("The steps of one screening add to the count it's given")
+    func stepsAdd() throws {
+        let screen = try TextScreen(detectors: [.digits(id: "number", class: "contact")])
+        var steps = 0
+        _ = screen.findings(in: "call 12345678", steps: &steps)
+        let once = steps
+        _ = screen.findings(in: "call 12345678", steps: &steps)
+        #expect(once > 0)
+        #expect(steps == 2 * once)
+    }
+}

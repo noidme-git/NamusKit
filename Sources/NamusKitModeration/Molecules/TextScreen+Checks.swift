@@ -3,11 +3,19 @@ import Foundation
 // MARK: - Checking and making ready
 
 extension TextScreen.Matcher {
-    /// The matchers for `detectors` over `lists`, once every value is checked as the format allows.
+    /// The matchers for `detectors` over `lists`, once every value, and `limits`, is checked as the format allows.
     static func make(
         detectors: [TextScreen.Detector],
-        lists: [String: [TextScreen.Entry]]
+        lists: [String: [TextScreen.Entry]],
+        limits: TextScreen.Limits
     ) throws(TextScreen.DocumentError) -> [TextScreen.Matcher] {
+        let limitsPath = TextScreen.DocumentPath.root.appending("limits")
+        guard TextScreen.FormatRules.maxLength.contains(limits.maximumLength) else {
+            throw limitsPath.appending("maxLength").error(.outOfRange)
+        }
+        guard TextScreen.FormatRules.maxFindings.contains(limits.maximumFindings) else {
+            throw limitsPath.appending("maxFindings").error(.outOfRange)
+        }
         let listsPath = TextScreen.DocumentPath.root.appending("lists")
         var folded: [String: [TextScreen.FoldedEntry]] = [:]
         for (name, entries) in lists.sorted(by: { $0.key < $1.key }) {
@@ -40,6 +48,8 @@ extension TextScreen {
         static let prefixLength = 1...8
         static let schemeLength = 1...32
         static let nameLength = 1...64
+        static let maxLength = 1...1_000_000
+        static let maxFindings = 1...10_000
 
         /// Whether `name` is lowercase ASCII letters and digits in words joined by `.` or `-`, at most 64 bytes.
         static func isName(_ name: String) -> Bool {
@@ -75,7 +85,7 @@ extension TextScreen {
         /// `host`'s labels, folded, when it's labels of letters, digits and hyphens joined by single dots; nil
         /// otherwise.
         static func hostLabels(of host: String) -> [String]? {
-            let text = ScreenedText(host)
+            let text = ScreenedText(host[...])
             let labels = text.hostLabels(at: 0)
             guard let last = labels.last, last.upperBound == text.count else { return nil }
             return labels.map { String(text.characters[$0]) }

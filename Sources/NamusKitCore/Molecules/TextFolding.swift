@@ -44,7 +44,12 @@ package enum TextFolding {
     /// A piece is the character folded alone, except where the fold reads it with the character before it: a mark that
     /// starts a character, as one can after a line break, is folded after that character, and a nasal and the virama
     /// after it, written as an anusvara because a consonant follows in the next character, are the nasal's piece.
-    package static func pieces(of text: String, locale: Locale?) -> [Piece] {
+    ///
+    /// - Parameters:
+    ///   - text: The text, or the part of a text that's folded (`text[...]` for all of it): the ranges are in the
+    ///     text it's part of.
+    ///   - locale: The language whose case rules apply, or nil for none, as for ``fold(_:locale:)``.
+    package static func pieces(of text: Substring, locale: Locale?) -> [Piece] {
         var scalars: [Unicode.Scalar] = []
         var owners: [Int] = []
         var sources: [Range<String.Index>] = []

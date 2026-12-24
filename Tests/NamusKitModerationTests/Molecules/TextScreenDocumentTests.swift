@@ -7,7 +7,7 @@ import Testing
 struct TextScreenDocumentTests {
     // MARK: Golden documents
 
-    /// A document with every kind of detector, each field set, and lists of every shape.
+    /// A document with every kind of detector, each field set, lists of every shape, and limits.
     static let golden = """
         {
           "v": 1,
@@ -24,6 +24,7 @@ struct TextScreenDocumentTests {
             {"id": "scams", "type": "words", "class": "scam", "lists": ["scams.en"]},
             {"id": "reserved", "type": "reservedNames", "class": "reserved-name", "lists": ["reserved.en"]}
           ],
+          "limits": {"maxLength": 5000, "maxFindings": 20},
           "lists": {
             "numbers.en": [{"text": "zero", "value": 0}, {"text": "nine", "value": 9}],
             "multipliers.en": [{"text": "double", "value": 2}],
@@ -68,7 +69,8 @@ struct TextScreenDocumentTests {
                     TextScreen.Entry("prize", class: "prize", mode: .prefix)
                 ],
                 "reserved.en": ["support"]
-            ]
+            ],
+            limits: TextScreen.Limits(maximumLength: 5_000, maximumFindings: 20)
         )
     }
 
@@ -85,13 +87,14 @@ struct TextScreenDocumentTests {
         #expect(written == golden)
     }
 
-    @Test("A screen is written as canonical JSON: keys sorted, no spaces, a plain entry as its text")
+    @Test("A screen is written as canonical JSON: keys sorted, no spaces, its limits, a plain entry as its text")
     func writesCanonicalJSON() throws {
         let screen = try TextScreen(
             detectors: [.words(id: "scams", class: "scam", lists: ["scams.en"])],
             lists: ["scams.en": ["lottery", TextScreen.Entry("prize", mode: .prefix)]]
         )
         let expected = #"{"detectors":[{"class":"scam","id":"scams","lists":["scams.en"],"type":"words"}],"#
+            + #""limits":{"maxFindings":100,"maxLength":20000},"#
             + #""lists":{"scams.en":["lottery",{"mode":"prefix","text":"prize"}]},"v":1}"#
         #expect(String(bytes: screen.document(), encoding: .utf8) == expected)
     }
@@ -106,11 +109,17 @@ struct TextScreenDocumentTests {
     func defaults() throws {
         let document = #"{"v":1,"detectors":[{"id":"number","type":"digits","class":"contact"},"#
             + #"{"id":"card","type":"checkedNumber","class":"card","length":16,"checksum":"luhn"}]}"#
-        let expected = try TextScreen(detectors: [
-            .digits(id: "number", class: "contact", minRun: 8, maxGap: 1),
-            .checkedNumber(id: "card", class: "card", length: 16, checksum: .luhn, maxGap: 1)
-        ])
+        let expected = try TextScreen(
+            detectors: [
+                .digits(id: "number", class: "contact", minRun: 8, maxGap: 1),
+                .checkedNumber(id: "card", class: "card", length: 16, checksum: .luhn, maxGap: 1)
+            ],
+            limits: TextScreen.Limits(maximumLength: 20_000, maximumFindings: 100)
+        )
         #expect(try TextScreen(document: Data(document.utf8)) == expected)
+        let oneLimit = #"{"v":1,"detectors":[],"limits":{"maxFindings":5}}"#
+        let limits = try TextScreen(document: Data(oneLimit.utf8)).limits
+        #expect(limits == TextScreen.Limits(maximumLength: 20_000, maximumFindings: 5))
     }
 
     @Test("A screen read from a document finds what the screen built in code finds")
@@ -146,7 +155,38 @@ struct TextScreenDocumentTests {
     static let digits = #""id":"d","type":"digits","class":"c""#
     static let words = #""id":"w","type":"words","class":"c","lists":["w"]"#
 
-    static let broken: [Broken] = documentProblems + detectorProblems + listProblems
+    @Test("A document with a problem is refused with the problem's JSON path", arguments: broken)
+    func refused(_ broken: Broken) {
+        #expect(throws: TextScreen.DocumentError(path: broken.path, problem: broken.problem)) {
+            try TextScreen(document: Data(broken.document.utf8))
+        }
+    }
+
+    @Test("A screen built in code is refused at the path its problem would have in its document")
+    func refusedInCode() {
+        #expect(throws: TextScreen.DocumentError(path: "/detectors/1/minRun", problem: .outOfRange)) {
+            try TextScreen(detectors: [
+                .email(id: "email", class: "contact"), .digits(id: "number", class: "contact", minRun: 0)
+            ])
+        }
+        #expect(throws: TextScreen.DocumentError(path: "/detectors/0/lists/0", problem: .unknownList)) {
+            try TextScreen(detectors: [.words(id: "words", class: "listed", lists: ["missing"])])
+        }
+        #expect(throws: TextScreen.DocumentError(path: "/limits/maxFindings", problem: .outOfRange)) {
+            try TextScreen(detectors: [], limits: .init(maximumFindings: 0))
+        }
+    }
+
+    @Test("A document error is logged by its problem alone, never its path")
+    func logDescription() {
+        let error = TextScreen.DocumentError(path: "/lists/private.names/0", problem: .invalidValue)
+        #expect(error.logDescription == "TextScreen.DocumentError.invalidValue")
+    }
+}
+
+/// The documents with a problem, each at its path.
+extension TextScreenDocumentTests {
+    static let broken: [Broken] = documentProblems + detectorProblems + listProblems + limitProblems
 
     static let documentProblems: [Broken] = [
         Broken("{", "", .malformed),
@@ -239,28 +279,13 @@ struct TextScreenDocumentTests {
                "/lists/h/0", .invalidValue)
     ]
 
-    @Test("A document with a problem is refused with the problem's JSON path", arguments: broken)
-    func refused(_ broken: Broken) {
-        #expect(throws: TextScreen.DocumentError(path: broken.path, problem: broken.problem)) {
-            try TextScreen(document: Data(broken.document.utf8))
-        }
-    }
-
-    @Test("A screen built in code is refused at the path its problem would have in its document")
-    func refusedInCode() {
-        #expect(throws: TextScreen.DocumentError(path: "/detectors/1/minRun", problem: .outOfRange)) {
-            try TextScreen(detectors: [
-                .email(id: "email", class: "contact"), .digits(id: "number", class: "contact", minRun: 0)
-            ])
-        }
-        #expect(throws: TextScreen.DocumentError(path: "/detectors/0/lists/0", problem: .unknownList)) {
-            try TextScreen(detectors: [.words(id: "words", class: "listed", lists: ["missing"])])
-        }
-    }
-
-    @Test("A document error is logged by its problem alone, never its path")
-    func logDescription() {
-        let error = TextScreen.DocumentError(path: "/lists/private.names/0", problem: .invalidValue)
-        #expect(error.logDescription == "TextScreen.DocumentError.invalidValue")
-    }
+    static let limitProblems: [Broken] = [
+        Broken(#"{"v":1,"detectors":[],"limits":[]}"#, "/limits", .wrongType),
+        Broken(#"{"v":1,"detectors":[],"limits":{"maxLength":"5"}}"#, "/limits/maxLength", .wrongType),
+        Broken(#"{"v":1,"detectors":[],"limits":{"maxLength":0}}"#, "/limits/maxLength", .outOfRange),
+        Broken(#"{"v":1,"detectors":[],"limits":{"maxLength":1000001}}"#, "/limits/maxLength", .outOfRange),
+        Broken(#"{"v":1,"detectors":[],"limits":{"maxFindings":0}}"#, "/limits/maxFindings", .outOfRange),
+        Broken(#"{"v":1,"detectors":[],"limits":{"maxFindings":10001}}"#, "/limits/maxFindings", .outOfRange),
+        Broken(#"{"v":1,"detectors":[],"limits":{"maxWords":5}}"#, "/limits/maxWords", .unexpectedKey)
+    ]
 }
