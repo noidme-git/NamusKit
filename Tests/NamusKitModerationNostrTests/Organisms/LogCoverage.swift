@@ -3,7 +3,8 @@ enum LogCoverage {
     /// The public types that log, and the category each writes under.
     static let categories: [String: String] = [
         "CatalogueSource": "moderation-nostr.catalogue",
-        "OperatorFeed": "moderation-nostr.feed"
+        "OperatorFeed": "moderation-nostr.feed",
+        "NostrReportService": "moderation-nostr.reports"
     ]
 
     /// The category the catalogue's signed document is read under, NamusKitNostr's own.
