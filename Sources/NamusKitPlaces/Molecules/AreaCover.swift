@@ -70,7 +70,7 @@ public struct AreaCover: Sendable, Hashable {
     }
 
     /// This cover with the cells its cells are in at `lengths` added after them, each once, so posts filed only more
-    /// coarsely are found too. It asks for more cells than the budget it was made with.
+    /// coarsely are found too. It may ask for more cells than the budget it was made with.
     ///
     /// - Parameter lengths: The lengths of the parents to add; lengths no coarser than a cell add nothing for it.
     public func addingParents(lengths: ClosedRange<Int>) -> AreaCover {
