@@ -6,14 +6,14 @@ import NamusKitCore
 /// cost nothing to send.
 ///
 /// The work is a nonce tag, `["nonce", <nonce>, <target>]`, tried with one nonce after another until the event's ID
-/// begins with as many zero bits as the target. The target the tag commits is part of the ID, so nobody can claim
-/// more work than they set out to do, and a lucky ID earns no more than its commitment: an event's ``credit(of:)`` is
-/// the lower of its committed target and the zero bits its ID begins with.
+/// begins with as many zero bits as the target. The ID covers the target the tag commits, so it can't be raised once
+/// the work is done, and an event's ``credit(of:)`` is the lower of the two: a claim above the work earns only the
+/// work, and a lucky ID earns no more than its commitment.
 ///
 /// Ask for the work an app's relays want, then mine each event before it's signed:
 ///
 /// ```swift
-/// let mined = await ProofOfWork().mine(note)   // 8 bits, in at most 2 seconds
+/// let mined = await ProofOfWork().mine(note)   // 8 bits, given up to 2 seconds
 /// let event = try mined.signed(with: key)
 /// ```
 public struct ProofOfWork: Sendable, Hashable {
