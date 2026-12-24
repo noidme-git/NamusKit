@@ -13,7 +13,8 @@ import (
 // all: no reader sees one until its upload is committed, and a writer that dies first leaves none. Several goroutines
 // may use a store at once.
 //
-// Disk is the store on a mounted volume; another kind, such as object storage, is an adapter of its own.
+// Disk is the store on a mounted volume; another kind, such as object storage, is an adapter of its own, and
+// blobstoretest.Contract checks each against the same rules.
 type Store interface {
 	// Create begins a new blob: an Upload the server writes the bytes to, which no reader sees until it's committed.
 	Create() (Upload, error)

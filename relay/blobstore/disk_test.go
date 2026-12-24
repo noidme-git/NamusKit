@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/noidme-git/NamusKit/relay/blobstore"
+	"github.com/noidme-git/NamusKit/relay/blobstore/blobstoretest"
 )
 
 // hashOf is the address a store keeps data under: its SHA-256, as 64 lowercase hex digits.
@@ -48,6 +49,14 @@ func files(t *testing.T, dir string) []string {
 		t.Fatal(err)
 	}
 	return found
+}
+
+// TestDiskKeepsTheContract: the store on a disk keeps every rule a blobstore.Store keeps, as the store in memory a
+// server's tests use does.
+func TestDiskKeepsTheContract(t *testing.T) {
+	blobstoretest.Contract(t, func(t *testing.T) blobstore.Store {
+		return openDisk(t, filepath.Join(t.TempDir(), "blobs"))
+	})
 }
 
 // TestACrashMidWriteLeavesNoPartialBlob: a server that dies while it writes a blob, before it commits it, leaves no
