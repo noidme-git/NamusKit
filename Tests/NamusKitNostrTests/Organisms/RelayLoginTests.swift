@@ -207,6 +207,32 @@ struct RelayLoginTests {
         #expect(await handover.relay.acceptedKeys.isEmpty)
     }
 
+    // MARK: How many keys
+
+    @Test func atMostSixteenKeysGoOnOneSocket() async throws {
+        let harness = RelayHarness(configuration: Self.challengedAtConnect)
+        let keys = (1...17).map { PrivateKey(testSeed: "key \($0)") }
+        await harness.relay.setCredentials(keys.map { RelayCredential(signer: LocalSigner($0)) })
+        let subscription = try await harness.relay.subscribe(to: [Filter()], id: "inbox")
+        await harness.relay.start()
+        let socket = try await harness.server.nextSocket()
+        socket.deliver(.challenge("challenge-1"))
+        socket.accept()
+
+        // The first 16 keys log in; once the relay accepts them, no verdict is left to wait for, and the subscription
+        // goes out: the 17th key was left out.
+        let presented = Array(keys.prefix(16))
+        let logins = try await readChallengeResponses(on: socket, challenge: "challenge-1", keys: presented)
+        for login in logins.values {
+            socket.acknowledge(login)
+        }
+        #expect(try await socket.nextClientMessage() == .request(subscriptionID: "inbox", filters: [Filter()]))
+        #expect(await harness.relay.acceptedKeys == Set(presented.map(\.publicKey)))
+        #expect(try socket.sentClientMessages().filter(\.isLogin).count == 16)
+        #expect(Relay.Configuration().maxCredentialsPerSocket == 16)
+        withExtendedLifetime(subscription) {}
+    }
+
     // MARK: Support
 
     /// A relay whose new sockets wait 2 seconds for a challenge, with no pings.

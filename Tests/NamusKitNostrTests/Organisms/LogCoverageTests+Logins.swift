@@ -68,4 +68,17 @@ extension LogCoverageTests {
         expectEntry(.warning, "nostr.relay", "1 credentials' logins to \(relay) weren't signed in time")
         expectNothingPersonal()
     }
+
+    @Test func keysLeftOutOfASocketAreCountedOnly() async throws {
+        let harness = RelayHarness(configuration: Relay.Configuration(maxCredentialsPerSocket: 1), log: log)
+        await harness.relay.setCredentials([alice, bob, alice].map { RelayCredential(signer: LocalSigner($0)) })
+
+        expectEntry(
+            .warning,
+            "nostr.relay",
+            "Left out 2 of 3 credentials for \(token(relayURL)): a socket presents at most 1 key(s), each once"
+        )
+        expectEntry(.notice, "nostr.relay", "Credentials for \(token(relayURL)) changed: 1 key(s)")
+        expectNothingPersonal()
+    }
 }

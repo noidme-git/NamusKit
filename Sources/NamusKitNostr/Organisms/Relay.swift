@@ -250,7 +250,9 @@ public actor Relay {
     /// Sets the keys to present when the relay next challenges the client (NIP-42), replacing any given before.
     ///
     /// The relay learns every key presented to it, so give only the keys whose events this relay should serve, such
-    /// as those private messages are addressed to. A key given twice is presented once, with its first credential.
+    /// as those private messages are addressed to. A key given twice is presented once, with its first credential,
+    /// and only the first ``Configuration/maxCredentialsPerSocket`` keys are presented: the rest are left out, and
+    /// logged.
     public func setCredentials(_ credentials: [RelayCredential]) {
         let count = keep(credentials)
         log.notice("Credentials for \(redacted: url.absoluteString) changed: \(count) key(s)")
@@ -267,11 +269,19 @@ public actor Relay {
         setCredentials(keys.map { RelayCredential(signer: LocalSigner($0)) })
     }
 
-    /// Keeps `credentials` for the challenges to come, the first for each key, and returns how many it keeps.
+    /// Keeps `credentials` for the challenges to come: the first for each key, and at most
+    /// ``Configuration/maxCredentialsPerSocket`` of them, logging those it leaves out. Returns how many it keeps.
     @discardableResult
     private nonisolated func keep(_ credentials: [RelayCredential]) -> Int {
-        let presentable = RelayCredential.presentable(credentials, limit: .max)
+        let limit = configuration.maxCredentialsPerSocket
+        let presentable = RelayCredential.presentable(credentials, limit: limit)
         session.withState { $0.credentials = presentable }
+        if presentable.count < credentials.count {
+            log.warning("""
+                Left out \(credentials.count - presentable.count) of \(credentials.count) credentials for \
+                \(redacted: url.absoluteString): a socket presents at most \(limit) key(s), each once
+                """)
+        }
         return presentable.count
     }
 }

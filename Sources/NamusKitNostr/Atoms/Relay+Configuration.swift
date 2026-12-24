@@ -31,6 +31,12 @@ extension Relay {
         /// the relay challenges again.
         public var credentialTimeout: Duration
 
+        /// How many keys one socket presents at most when the relay challenges it: the first given, each once.
+        ///
+        /// A relay may refuse a socket that presents more than it takes, and learns every key presented, so keys beyond
+        /// this are left out, and logged.
+        public var maxCredentialsPerSocket: Int
+
         /// How many event IDs each subscription remembers to deliver each event once.
         public var deduplicationCapacity: Int
 
@@ -50,6 +56,7 @@ extension Relay {
         ///   - challengeTimeout: How long a new socket waits for a challenge; zero by default.
         ///   - credentialTimeout: How long the logins to a challenge may take, signing and verdicts, or how long a
         ///     refusal for want of credentials waits for a challenge; 10 seconds by default.
+        ///   - maxCredentialsPerSocket: How many keys one socket presents at most; 16 by default.
         ///   - deduplicationCapacity: How many event IDs each subscription remembers; 10,000 by default.
         ///   - updateQueueCapacity: How many updates each subscription keeps for its reader; 1,000 by default.
         public init(
@@ -57,6 +64,7 @@ extension Relay {
             publishTimeout: Duration = .seconds(10),
             challengeTimeout: Duration = .zero,
             credentialTimeout: Duration = .seconds(10),
+            maxCredentialsPerSocket: Int = 16,
             deduplicationCapacity: Int = 10_000,
             updateQueueCapacity: Int = 1_000
         ) {
@@ -64,6 +72,7 @@ extension Relay {
             self.publishTimeout = publishTimeout
             self.challengeTimeout = challengeTimeout
             self.credentialTimeout = credentialTimeout
+            self.maxCredentialsPerSocket = maxCredentialsPerSocket
             self.deduplicationCapacity = deduplicationCapacity
             self.updateQueueCapacity = updateQueueCapacity
         }
