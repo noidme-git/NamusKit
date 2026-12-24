@@ -17,8 +17,12 @@ type Record struct {
 	// sorted ascending, as a Lifecycle returns them. A decision finds an owner in any order, so a store that rebuilds
 	// the record in another loses none, and the next change sorts them again.
 	Owners []string
-	// Stored is when the blob was first uploaded.
+	// Stored is when the blob was first uploaded, as its Descriptor gives it and its Lifetime counts from.
 	Stored time.Time
+	// LastUploaded is when the blob was last uploaded, by a new owner or one again: Stored, until another upload comes.
+	// Each upload gives its uploader the policy's OrphanAfter to name the blob, so the retention clocks of a blob no
+	// live event has named since count from it. It never moves back.
+	LastUploaded time.Time
 	// Safety is where the blob stands in its safety check.
 	Safety contract.SafetyState
 	// Label names what a classifier found in a flagged or blocked blob, as a reason ID: its label, or, for one that
@@ -51,6 +55,14 @@ func removed(list []string, value string) []string {
 	return slices.Sorted(slices.Values(slices.DeleteFunc(slices.Clone(list), func(item string) bool {
 		return item == value
 	})))
+}
+
+// later is the later of a and b.
+func later(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
 }
 
 // IsHeld reports whether the blob is kept for a moderator, past every retention clock: a ticket holds it, or it's

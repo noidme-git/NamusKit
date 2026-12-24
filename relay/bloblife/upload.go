@@ -12,8 +12,9 @@ import (
 // once the server has the bytes and their hash; known is the server's record of the blob, or the zero Record when it
 // holds none. It returns the record the server keeps: for a new blob, one stored now with uploader its owner,
 // pending, and due for its check at once when the namespace has a classifier; for a known one, known with uploader
-// among its owners, and the server keeps the bytes it holds and drops the copy. Either way the server answers with
-// the record's Descriptor.
+// among its owners, uploaded again now (LastUploaded), which gives the uploader the policy's OrphanAfter to name it,
+// and the server keeps the bytes it holds and drops the copy. Either way the server answers with the record's
+// Descriptor, which gives the first upload's time.
 //
 // It refuses, and returns no record, with BannedKey for an uploader the ban list bans now; with Banned for a hash it
 // bans now, or a blob blocked on the server, which the ban list may not name yet; and with OwnersFull for a new
@@ -32,16 +33,16 @@ func (l *Lifecycle) Upload(uploader string, blob contract.BlobRef, known Record)
 		return Record{}, Banned
 	}
 	if known.Blob.Hash == "" {
-		return Record{Blob: blob, Owners: []string{uploader}, Stored: now}, nil
-	}
-	if slices.Contains(known.Owners, uploader) {
-		return known, nil
-	}
-	if len(known.Owners) >= l.policy.MaxOwners {
-		return Record{}, OwnersFull
+		return Record{Blob: blob, Owners: []string{uploader}, Stored: now, LastUploaded: now}, nil
 	}
 	record := known
-	record.Owners = added(known.Owners, uploader)
+	if !slices.Contains(known.Owners, uploader) {
+		if len(known.Owners) >= l.policy.MaxOwners {
+			return Record{}, OwnersFull
+		}
+		record.Owners = added(known.Owners, uploader)
+	}
+	record.LastUploaded = later(known.LastUploaded, now)
 	return record, nil
 }
 

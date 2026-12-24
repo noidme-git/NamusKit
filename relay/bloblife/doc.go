@@ -23,9 +23,10 @@
 //     it names and the blob's owners, and never what it says. A body that isn't such a report is refused with
 //     BadReport, one signed by a key the ban list bans with BannedKey, and one of blobs the server holds none of
 //     with NotHeld.
-//   - Retention deletes a blob no live event named within OrphanAfter of its upload, one no live event has named for
-//     UnusedAfter, and any blob past its Lifetime, by its record and the time; never one a ticket holds, or one
-//     quarantined for a moderator.
+//   - Retention deletes a blob no live event named within OrphanAfter of its last upload, as each upload gives its
+//     uploader that long to publish an event naming it; one no live event has named for UnusedAfter, since one last
+//     did or it was last uploaded; and any blob past its Lifetime from its first upload, by its record and the time;
+//     never one a ticket holds, or one quarantined for a moderator.
 //   - An owner's delete (BUD-12) removes that owner: the blob goes once no owner is left, unless something holds it,
 //     and a moderator's Takedown deletes it at once, whoever owns it. List gives an owner's blobs.
 //   - Each decision after which the server no longer serves a blob it may have served, a deletion or a quarantine,
