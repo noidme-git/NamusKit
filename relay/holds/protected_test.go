@@ -6,7 +6,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/holds"
 )
 
-// The protected path (SR13): a report under a class a page protects, for its pinned reason, holds its subject at
+// The protected path: a report under a class a page protects, for its pinned reason, holds its subject at
 // once, whoever made it, quarantines the photos it names, and sends its case to the queue only some staff see. The
 // photos are hash fixtures, never material.
 
