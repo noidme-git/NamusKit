@@ -30,12 +30,18 @@ extension NostrReportService {
     }
 
     /// Sends `event`, the NIP-56 report of `report`, as the delivery says, sealed or signed by the reporter's signer,
-    /// or by the ticket's one-time key when the report `isAnonymous`.
+    /// or by the ticket's one-time key when the report `isAnonymous`; a private report goes to `announcedKey`, the
+    /// report key the catalogue it was checked against announces, or else to the key the app pinned.
     ///
     /// - Throws: ``ModerationError/refused`` for a public report that carries a contact or evidence, before any key is
     ///   made; what ``sealer(for:isAnonymous:)`` throws; and what
     ///   ``publish(under:way:work:mayRemake:isRedatable:make:)`` throws.
-    func deliver(_ event: ReportEvent, of report: Report, isAnonymous: Bool) async throws(ModerationError) {
+    func deliver(
+        _ event: ReportEvent,
+        of report: Report,
+        isAnonymous: Bool,
+        announcedKey: PublicKey?
+    ) async throws(ModerationError) {
         if delivery == .publicly, report.answers.contact != nil || report.evidence.isEmpty == false {
             log.warning("A public report carries a contact or evidence, which are the operator's alone: refused")
             throw .refused
@@ -44,7 +50,7 @@ extension NostrReportService {
         let rumor = event.unsigned(author: sealer.publicKey, createdAt: report.creationDate)
         switch delivery {
         case .privately(let pinnedKey, let relay):
-            let recipient = await source.reportKey() ?? pinnedKey
+            let recipient = announcedKey ?? pinnedKey
             let plan = PublishPlan(relays: [relay], acceptance: .these([relay]), proofOfWork: proofOfWork)
             try await publish(under: plan, way: "privately", work: proofOfWork) { work async throws(SignerError) in
                 try await wrap(rumor, recipient, sealer, work)

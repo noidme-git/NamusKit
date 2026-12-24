@@ -26,8 +26,9 @@ import NamusKitNostr
 ///
 /// - ``Delivery/privately(to:relay:)``, the recommended way: the report is a rumor sealed by the reporter's signer,
 ///   gift-wrapped (NIP-59) to the operator's report key, mined with the service's proof of work (NIP-13), and sent to
-///   the operator's relay alone. The report key is the one the operator's signed catalogue announces, read by
-///   `CatalogueSource.reportKey()`, so the operator can rotate it, and the key the app pinned while it announces none.
+///   the operator's relay alone. The report key is the one the operator's signed catalogue announces, read with the
+///   catalogue the report is checked against, so the operator can rotate it, and the key the app pinned while it
+///   announces none.
 ///   A reason marked `isAnonymous` is sealed by a one-time key instead of the reporter's, one for each ticket, kept in
 ///   the secret store, so the operator can tell a report filed again from a new one but never who filed it. A ticket
 ///   sealed so once stays so, whatever a later catalogue says, and while the keys can't be read no report is sent. The
@@ -144,7 +145,7 @@ public struct NostrReportService: ReportService {
     ///   later; ``ModerationError/storeFailed`` when the one-time keys of anonymous reports can't be read or kept, as
     ///   before the device's first unlock, so the report waits rather than go under the reporter's key.
     public func file(_ report: Report) async throws(ModerationError) -> ReportTicket.Update {
-        let catalogue = await source.load()
+        let (catalogue, announcedKey) = await source.loadWithReportKey()
         guard let reason = catalogue.reasons.first(where: { $0.id == report.reasonID }) else {
             log.warning("A report's reason isn't in the operator's catalogue: refused")
             throw .unknownReason
@@ -160,7 +161,7 @@ public struct NostrReportService: ReportService {
             log.warning("An anonymous report carries a contact: refused")
             throw .refused
         }
-        try await deliver(event, of: report, isAnonymous: reason.isAnonymous)
+        try await deliver(event, of: report, isAnonymous: reason.isAnonymous, announcedKey: announcedKey)
         return ReportTicket.Update(number: ReportTicket.Number(report.id), state: .sent, date: now())
     }
 

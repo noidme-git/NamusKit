@@ -71,6 +71,8 @@ struct ReportHarness {
     let pool: RelayPool
     /// Where the one-time keys are kept: in memory, failing when a test says so.
     let secrets = FaultInjectingSecretStore()
+    /// The operator's catalogue, which the service files under, read from the catalogue's relay.
+    let catalogueSource: CatalogueSource
     let service: NostrReportService
 
     /// The relays' sockets, once each is open.
@@ -92,7 +94,7 @@ struct ReportHarness {
         log: Log = .disabled
     ) {
         pool = RelayPool(relays: [operatorRelay.relay, publicRelay.relay], clock: ManualClock(), now: { Samples.now })
-        let source = CatalogueSource(
+        catalogueSource = CatalogueSource(
             pool: catalogueRelay.pool,
             operators: [Samples.operatorKey.publicKey],
             languages: ["en"],
@@ -106,7 +108,7 @@ struct ReportHarness {
             pool: pool,
             signer: LocalSigner(Self.reporter),
             delivery: delivery,
-            catalogue: source,
+            catalogue: catalogueSource,
             keys: Self.keys,
             oneTimeKeys: secrets,
             proofOfWork: proofOfWork,

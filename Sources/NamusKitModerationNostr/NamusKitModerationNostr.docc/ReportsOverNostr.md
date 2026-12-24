@@ -81,10 +81,10 @@ operator's word on those tickets.
 
 ``NostrReportService/Delivery/privately(to:relay:)`` takes the report key the app pins. The operator's signed catalogue
 may announce another in a `["report-key", hex]` tag, and that one then takes the pinned key's place. Each
-``NostrReportService/file(_:)`` loads the catalogue through the ``CatalogueSource`` and wraps the report to the key the
-copy it read announces, ``CatalogueSource/reportKey()``, so the reasons a report is checked against and the key it goes
-to come from one signed copy. It keeps the pinned key when the copy announces none, when its tag holds no valid key, or
-when the load found no valid copy.
+``NostrReportService/file(_:)`` loads the catalogue through the ``CatalogueSource`` and wraps the report to the key that
+same read's copy announces, so the reasons a report is checked against and the key it goes to come from one signed copy,
+whatever other loads, or a data wipe, do meanwhile. It keeps the pinned key when the copy announces none, when its tag
+holds no valid key, or when the load found no valid copy.
 
 So the operator rotates the report key without an app release: it signs a new copy of the catalogue that announces the
 new key. Wraps to the old key still come for a while, those already on its relay and those from a device that read an
