@@ -1,9 +1,10 @@
 import Foundation
+import NamusKitCore
 import NamusKitUI
 
 /// Lays a conversation's messages out as its timeline: a day's start before its first message, by history date, the
 /// unread line above the first unread one, each message joined to its run, its author named where a group's bubble
-/// names them, and its quote resolved.
+/// names them, its quote resolved, and the card of the offer step it carries.
 struct TimelineLayout {
     /// When messages run together.
     var runPolicy: RunPolicy
@@ -15,6 +16,12 @@ struct TimelineLayout {
     var people: any PeopleDirectory
     /// Where the app keeps the descriptions of attachments' media.
     var media: (any MediaDirectory)?
+    /// Where the offers among the messages stand, for the cards of their makes and counters; none by default.
+    var offers = OfferProgress([], at: .distantPast)
+    /// The answers the app's rules allow the person on an offer as it stands.
+    var offerPolicy: @Sendable (OfferProgress.Negotiation, PersonID) -> [OfferSummary.Step] = {
+        $0.responses(for: $1)
+    }
 
     /// The timeline of `messages`.
     ///
@@ -59,7 +66,8 @@ struct TimelineLayout {
     }
 
     /// The bubble of `message`, quoting the message it replies to: no quote while that's looked up, and an
-    /// unavailable one when it isn't on this device, or is in another conversation, which a reply can't quote.
+    /// unavailable one when it isn't on this device, or is in another conversation, which a reply can't quote. A make
+    /// or a counter shows its offer's card.
     func item(
         _ message: MessageRecord,
         run: RunPosition,
@@ -73,6 +81,7 @@ struct TimelineLayout {
             run: run,
             showsAuthor: showsAuthor,
             quoting: original,
+            offer: offers.summary(of: message, for: people.you, policy: offerPolicy),
             people: people,
             media: media
         )

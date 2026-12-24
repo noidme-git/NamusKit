@@ -130,8 +130,8 @@ func outgoing(
     )
 }
 
-/// A part an app defines: an offer, with its price as the payload.
-let offer = MessageRecord.Part(kind: "offer", version: 1, payload: Data("5".utf8))
+/// A part an app defines: a shared item, with its identifier as the payload.
+let sharedItem = MessageRecord.Part(kind: "item", version: 1, payload: Data("5".utf8))
 
 /// A reaction from `person`.
 func reaction(_ emoji: String, by person: TestPerson, at seconds: TimeInterval = 0) -> MessageRecord.Reaction {
