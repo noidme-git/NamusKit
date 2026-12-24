@@ -13,14 +13,21 @@ struct FeedHarness {
     let relay = RelayHarness()
     let feed: OperatorFeed
 
-    /// A feed of the sample operator's labels in the sample namespace, keeping what it keeps in `store`.
-    init(store: any FileStore = InMemoryFileStore(), log: Log = .disabled) {
+    /// A feed of the sample operator's labels in the sample namespace, with people named by `keys`, taking the
+    /// values of `vocabulary`, keeping what it keeps in `store`, and logging to `log`.
+    init(
+        keys: PersonKeys = .npub,
+        vocabulary: OperatorFeed.Vocabulary = OperatorFeed.Vocabulary(),
+        store: any FileStore = InMemoryFileStore(),
+        log: Log = .disabled
+    ) {
         let clock = relay.clock
         feed = OperatorFeed(
             pool: relay.pool,
             operators: [Samples.operatorKey.publicKey],
             namespace: Samples.namespace,
-            keys: .npub,
+            keys: keys,
+            vocabulary: vocabulary,
             store: store,
             clock: clock,
             now: { Samples.now },

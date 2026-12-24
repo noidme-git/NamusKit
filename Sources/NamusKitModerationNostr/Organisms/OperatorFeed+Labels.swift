@@ -33,12 +33,12 @@ extension OperatorFeed {
     private func takenValues(of event: Event) -> (values: [String], targets: [LabelEvent.Target])? {
         guard event.kind == .label, operators.contains(event.author) else {
             ignoredCount += 1
-            log.debug("Ignored an event that isn't an operator's label")
+            log.warning("Ignored an event that isn't an operator's label")
             return nil
         }
         guard let labels = try? LabelEvent(parsing: event) else {
             ignoredCount += 1
-            log.debug("Ignored a label event that labels nothing")
+            log.warning("Ignored a label event that labels nothing")
             return nil
         }
         let taken = labels.labels.filter { $0.namespace == namespace && values.contains($0.value) }.map(\.value)

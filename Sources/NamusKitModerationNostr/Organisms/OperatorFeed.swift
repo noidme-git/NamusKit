@@ -268,7 +268,7 @@ public actor OperatorFeed {
                 guard await self?.isFollowing(asked) == true else { return }
                 failures += 1
                 let wait = Self.retry.delay(afterFailures: failures, randomUnit: Double.random(in: 0..<1))
-                log.notice("The relays closed the subscription: asking again in \(wait)")
+                log.warning("The relays closed the subscription: asking again in \(wait)")
                 do {
                     try await stopwatch.sleep(for: wait)
                 } catch {
@@ -302,7 +302,7 @@ public actor OperatorFeed {
         current = subscription
         isCatchingUp = true
         newestRemoval = nil
-        log.info("Following the operator's labels with \(filters.count) filters")
+        log.debug("Following the operator's labels with \(filters.count) filters")
         return subscription
     }
 
@@ -320,7 +320,7 @@ public actor OperatorFeed {
         case .endOfStoredEvents:
             caughtUp()
         case .closed(let reason, _):
-            log.notice("A relay closed the subscription: \(public: reason.code?.rawValue ?? "no code")")
+            log.warning("A relay closed the subscription: \(public: reason.code?.rawValue ?? "no code")")
         }
     }
 
