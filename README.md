@@ -6,8 +6,9 @@ Each kit is its own library product in one Swift package, so an app links only w
 API clients, identities and encryption, realtime connections, messaging, media, calls and more. An app becomes a thin
 composition of kits plus its own settings and brand.
 
-> **Status:** early. All the kits are on `main`, three of them as a draft (marked below), and their APIs will change
-> until 1.0.
+> **Status:** 0.x. Every kit has the same version, from 0.1.0. Until 1.0 a minor version may remove public API that an
+> earlier one deprecated, as [CONTRIBUTING.md](CONTRIBUTING.md#public-api-and-versions) says, and the three kits marked
+> as a draft below may change in any way.
 
 ## Requirements
 
@@ -19,10 +20,19 @@ composition of kits plus its own settings and brand.
 Add the package in Xcode (File > Add Package Dependencies) or in `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/noidme-git/NamusKit.git", branch: "main")
+.package(url: "https://github.com/noidme-git/NamusKit.git", from: "0.1.0")
 ```
 
-Then add the kits you need to your target, for example `NamusKitUI` and `NamusKitAPI`.
+`from:` takes every version up to 1.0, and while the version is 0.x a minor version may remove API an earlier one
+deprecated. To take only the patch versions of the minor version you chose, and move to the next when you're ready,
+ask for up to the next minor version instead (in Xcode, the Up to Next Minor Version rule):
+
+```swift
+.package(url: "https://github.com/noidme-git/NamusKit.git", .upToNextMinor(from: "0.1.0"))
+```
+
+Then add the kits you need to your target, for example `NamusKitUI` and `NamusKitAPI`. [CHANGELOG.md](CHANGELOG.md)
+says what each version changes.
 
 ## Documentation
 
@@ -39,8 +49,9 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
 
 - **NamusKitCore** (Base): a log with private-by-default messages, log sinks and JSON Lines export, an identifier
   redactor, secret stores (keychain and in-memory), key-value stores (`UserDefaults` and in-memory), file stores
-  (on disk and in memory), a registry other kits add entries to, a resumable data wipe, and a stopwatch that reads
-  an injected clock as the time since a start.
+  (on disk and in memory), a registry other kits add entries to, a resumable data wipe, a stopwatch that reads an
+  injected clock as the time since a start, work held to a time limit on that clock and waits that grow between tries,
+  and `PersonID`, how every kit names a person: by the app's own text for them, never shown.
 - **NamusKitWire** (Base): byte formats: a byte writer and reader for fixed-width integers, LEB128 varints and
   length-prefixed fields, length-prefixed framing with an incremental frame decoder, TLV records, versioned
   envelopes, a strict JSON parser and canonical JSON encoder, and base64url and hex. Every decoder throws a typed
@@ -111,12 +122,12 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
 - **NamusKitAI** (Domain): on-device generative AI through Apple's Foundation Models: model availability,
   sessions with streamed and structured responses, tools, prompt templates that keep values apart from
   instructions, typed errors that never carry prompt or response text, and a scripted model for tests.
-- **NamusKitNotifications** (Domain): local notifications on `UserNotifications`: content, triggers, categories
-  and actions as values; a notifier that asks permission, schedules, replaces and removes notifications, sets the
-  badge and turns taps, actions and text replies into events or per-category handlers; a mute list kept per thread
-  until a date, with a policy for what a mute holds back; push registration that uploads the device token only when
-  it changes and joins Core's data wipe; a push content rewriter for notification service extensions; and an
-  in-memory scheduler for tests.
+- **NamusKitNotifications** (Domain): local notifications on `UserNotifications`: content, triggers, categories and
+  actions as values; a notifier that asks permission, schedules, replaces and removes notifications, sets the badge and
+  turns taps, actions and text replies into events or per-category handlers; a mute list for threads and for people,
+  each for 8 hours, a week, always or a length of the app's own, with a policy for what a mute holds back; push
+  registration that uploads the device token only when it changes and joins Core's data wipe; a push content rewriter
+  for notification service extensions; and an in-memory scheduler for tests.
 - **NamusKitContacts** (Domain): contacts keyed by the fingerprint of their public identity, with their profile, a
   nickname and whether their keys are verified; requests to become contacts, signed by the sender and sealed to the
   recipient, that the app delivers over any transport and each of which is applied once; blocked identities; signed
@@ -157,8 +168,11 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   audio, with what the sessions signal handed to the app's signalling in the order the other side must take it; and a
   reporter that tells the call center when each call's media connects and drops. The log carries calls only redacted.
 - **NamusKitMessaging** (Domain): conversations and their messages: one conversation per person (keyed by their
-  fingerprint) or per group, whatever transport carried them; an SQLite history on the device with pages by date,
-  unread counts, retention and streams of changes; edits, deletions and reactions; a messenger that seals each
+  fingerprint) or per group, whatever transport carried them, or, for an app that files by subject, one with a person
+  about each thing they talk about; a group's members read from the group's own membership; messages named by their
+  conversation, author and ID, each able to carry a part the app defines, such as an offer's step, with its text as
+  the fallback; an SQLite history on the device with pages by each message's place in history, unread counts,
+  retention counted from arrival and streams of changes; edits, deletions and reactions; a messenger that seals each
   message to every participant through the Sync outbox, opens and checks what arrives, asks the app's sender policy
   whether to accept, hold or refuse it, drops copies, and merges delivery and read receipts so a message's state
   never goes back.
@@ -191,7 +205,11 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   that says which allowance a listing or a placement would use before the person tries; saved listings, and saved
   searches to hear of new matches; and a listing's reference that a conversation carries as a typed part. It reaches
   the marketplace only through `ListingService`, a seam neutral of any backend, and ships an in-memory adapter for
-  tests and previews. Identifiers are checked where they come in, and people are Core's `PersonID`s.
+  tests and previews. `ListingCenter` keeps the person's listings, drafts, offers, saved listings, saved searches and
+  allowances on the device across launches and offline: it sends each change once through an outbox, uploads photos
+  as they're added, ends offers, listings and paid placements on time, and checks saved searches for new matches when
+  the app refreshes in the background. Identifiers are checked where they come in, and people are Core's
+  `PersonID`s.
 - **NamusKitListingsNostr** (Domain): the Listings kit's service seam over Nostr relays, with photos on Blossom
   hosts: a listing is an addressable event its owner signs (NIP-99's classified listing by default, the kind the
   app's choice), checked before it's signed, carrying its price and period, its status, a NIP-40 expiry, its
@@ -215,20 +233,24 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   symbol when Differentiate Without Color is on; what VoiceOver reads of it, and what it offers in place of a gesture,
   is a tested value; and it writes what people do with it to Core's log, once the app turns it on, and never the app's
   text.
-- **NamusKitChatUI** (Screens): the model behind a conversation screen, drawing nothing itself: it turns a
-  conversation's messages into the values NamusKitUI's conversation views take (each message with its run position,
-  author, attachments, quote, delivery status, reactions and edits, each day's start and the unread line), pages older
-  messages, follows changes, keeps the composer's draft, reply and edit, sends, resends, reacts, deletes, marks read
-  and shows who's typing, timed out on an injected clock. Policies say when messages run together and which actions a
-  message allows; the app hands over names and media descriptions through directories, and the log carries only
-  redacted identifiers.
-- **NamusKitChatsUI** (Screens): the model behind an inbox, drawing nothing itself: it lists the conversations the
-  Messaging kit's store holds as rows (the name from the contacts or the group, the last message in a few words, its
-  time, ticks, unread count and the person's marks), follows the stores as messages arrive and names change, filters
-  by unread, groups, contacts, folders, the archive and requests, and pins, mutes, archives, marks read or unread and
-  removes. Search finds conversations by name at once and messages by their words through the Search kit's index,
-  which an indexer keeps in step with the store. A stranger's row is titled by the start of their fingerprint, with
-  the name they gave themselves kept apart, so nobody passes for a contact by taking a contact's name.
+- **NamusKitChatUI** (Screens): the model behind a conversation screen, drawing nothing itself and importing no
+  backend: through a conversation service the app implements, in its own identifiers, it turns a conversation's
+  messages into the values NamusKitUI's conversation views take (each message with its run position, author,
+  attachments, quote, delivery status, reactions, edits and any part the app defines, each day's start and the unread
+  line), pages older messages, follows changes, keeps the composer's draft, reply and edit, sends, resends, reacts,
+  deletes, marks read and shows who's typing, timed out on an injected clock, and makes and answers offers on their
+  cards, under an offer policy the app can narrow. Policies say when messages run together and which actions a message
+  allows; the app hands over names and media descriptions through directories, and the log carries only redacted
+  identifiers.
+- **NamusKitChatsUI** (Screens): the model behind an inbox, drawing nothing itself and importing no backend: it lists
+  the conversations an inbox service the app implements gives, in the app's own identifiers, as rows (the name a
+  directory of people, groups and subjects vouches for, the last message in a few words, its time, ticks, unread count
+  and the person's marks), follows the service as messages arrive and names change, filters by unread, groups,
+  contacts, folders, the archive, requests and filters of the app's own, and pins, mutes, archives, marks read or
+  unread and removes; a muted chat keeps its own unread count but leaves the total. Search finds conversations by
+  name at once and messages by their words through a message search the app gives, such as the Search kit's index. A
+  name someone gave themselves is kept apart from the row's title, so nobody passes for a contact by taking a
+  contact's name.
 - **NamusKitChatMessaging** (Screens): the Messaging kit behind the two chat screen kits, so neither imports a
   backend: a conversation service over the messenger and its store, an inbox named from the contacts and the groups'
   members, with mutes in the Notifications kit's mute list, and the indexer that keeps the Search kit's index in step.
@@ -286,9 +308,11 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   conversation carries as a chat row's subject, and a problem as a field's reason; and the model behind the posting
   form, whose fields are bindings, kept a moment after the person stops, with each choice's options loaded as the
   values they depend on change and errors shown only once a field is left or a submit is tried; and the model behind
-  the cards' hearts, bound to the person's saved listings, which says once when one couldn't change. The backend's
-  words are shown as they are; the kit's own, in every language the kits ship, are in one value an app replaces as it
-  likes. The log carries the draft and the listings only redacted.
+  the cards' hearts, bound to the person's saved listings, which says once when one couldn't change; and a chat about
+  a listing: one thread for each person and listing, the listing over the timeline with its state, Mark as Sold from
+  its menu, and offers that follow the listing's rules. The backend's words are shown as they are; the kit's own, in
+  every language the kits ship, are in one value an app replaces as it likes. The log carries the draft and the
+  listings only redacted.
 - **NamusKitApp** (Scaffold): the frame an app starts from: each part of the app is a module that names the modules
   and capabilities it needs, what it offers and the routes its links lead to, and the app lists its modules once. An
   app model checks the dependency graph, starts the modules in order, each within a time limit on an injected clock,
