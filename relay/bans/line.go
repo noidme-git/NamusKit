@@ -10,18 +10,7 @@ import (
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
-// A ban file's line is one JSON object, ended by a newline, with its keys in this order: "v", the format's version,
-// 1; "type", the subject; "value"; "lift": true, on a lift alone; "why"; "ticket"; "at" and, when the ban lapses,
-// "until", each in seconds since 1970 began; "prev"; and "hash", last. The two last make a chain: "hash" is the
-// SHA-256, as 64 lowercase hex digits, of every byte of the line before `,"hash":"`, and "prev" is the hash of the
-// line before it, so each line's hash covers the line before it too. A new list's first line follows 64 zeros; a
-// snapshot's first line follows the last line of the list it compacts.
-//
-// So an edit by hand shows up where it is: a changed byte no longer hashes to its line's hash, and a line removed,
-// moved or added no longer follows the line before it. The hash takes no key, so the chain finds edits, not someone
-// who writes the file and makes every hash after the edit again; that is the file's permissions' to stop.
-
-// line is one line of a ban file, as JSON.
+// line is one line of a ban file, as JSON, its keys in the order the package's documentation gives.
 type line struct {
 	V      int     `json:"v"`
 	Type   Subject `json:"type"`

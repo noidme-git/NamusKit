@@ -11,7 +11,25 @@
 //
 // The file is JSON lines, one entry a line, that only grow; a program that writes them appends what Append builds, and
 // those that read them Parse the file. A line Parse can't read is left out, and Problems says which, by number, never
-// by its text. The moderators' tools are the only writers; every other part reads.
+// by its text. The moderators' tools are the only writers; every other part reads. Now and then a writer compacts the
+// file: Snapshot builds the entries in force, and the writer puts them in the file's place.
+//
+// # The file
+//
+// Each line is one JSON object, ended by a newline, with its keys in this order: "v", the format's version, 1;
+// "type", the subject; "value"; "lift": true, on a lift alone; "why"; "ticket"; "at" and, when the ban lapses,
+// "until", each in seconds since 1970 began; "prev"; and "hash", last:
+//
+//	{"v":1,"type":"key","value":"<64 hex>","why":"spam.repeat","ticket":"T-1","at":1764547200,"prev":"<64 hex>","hash":"<64 hex>"}
+//
+// The two last make a chain. "hash" is the SHA-256, as 64 lowercase hex digits, of every byte of the line before
+// `,"hash":"`, and "prev" is the hash of the line before it, so each line's hash covers the line before it too. A new
+// list's first line follows 64 zeros; a snapshot's first line follows the last line of the list it compacts, so
+// whoever kept that line's hash can tell the snapshot came from it.
+//
+// So an edit by hand shows up where it is: a changed byte no longer hashes to its line's hash (Edited), and a line
+// removed, moved or added no longer follows the line before it (Unlinked). The hash takes no key, so the chain finds
+// edits, not someone who writes the file and makes every hash after an edit again; the file's permissions stop that.
 //
 // It works on values only: no I/O, no clock and no logging. The time comes in as a value.
 //
