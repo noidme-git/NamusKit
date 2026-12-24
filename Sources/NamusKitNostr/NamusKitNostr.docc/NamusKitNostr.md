@@ -16,6 +16,14 @@ between networks. It publishes events and returns each answer as a ``PublishOutc
 and restores them on every new socket. It presents credentials when the relay asks (NIP-42). A ``RelayPool`` uses several
 relays together: it publishes to the ones you choose and merges subscriptions across them.
 
+A ``RelayInformationFetcher`` asks a relay about itself (NIP-11) on the app's network route, and keeps each answer, a
+day by default: its ``RelayInformation``, with the ``RelayLimits`` it publishes, each one it leaves out at a
+conservative fallback, and how far its clock is from the device's, so events can be dated as the relay will judge them.
+A ``NostrAddressResolver`` looks up a ``NostrAddress`` such as `harbour@example.com` (NIP-05), on the app's route too:
+the key its domain lists for the name, and the relays for that key. It looks up only what the app asks, and whether an
+app shows or checks these addresses at all is the app's own choice. Both log a relay or a domain only redacted, and
+never a name looked up.
+
 A ``ConversationKey`` seals and opens text between two keys with NIP-44 version 2, and ``GiftWrapping`` hides who
 sends what to whom, and when (NIP-59), as private messages need (NIP-17).
 
@@ -74,6 +82,18 @@ checks; nothing from nostr-tools ships in the kit.
 - ``SubscriptionUpdate``
 - ``PublishOutcome``
 - ``RelayReason``
+
+### Relay information
+
+- ``RelayInformationFetcher``
+- ``RelayInformation``
+- ``RelayLimits``
+- ``RelayLimits/WriteBucket``
+
+### Names at a domain
+
+- ``NostrAddress``
+- ``NostrAddressResolver``
 
 ### Blobs
 

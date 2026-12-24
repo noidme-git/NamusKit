@@ -78,6 +78,13 @@ public struct Endpoint<Response: Sendable>: Sendable {
     /// negative limit counts as 0.
     public var maximumResponseBytes: Int?
 
+    /// Whether the client follows a redirect the answer gives, as ``APIClient`` describes: true by default.
+    ///
+    /// Set it to `false` for a call whose protocol says to ignore redirects, so the server asked is the one that
+    /// answers. The client then follows none, even within the origin: the redirect's own answer becomes the request's
+    /// answer, and fails with ``APIError/unacceptableStatus(_:body:)`` as any answer outside 2xx does.
+    public var followsRedirects: Bool
+
     /// Reads a 2xx answer's body as the response.
     let decode: @Sendable (Data, HTTPURLResponse) throws -> Response
 
@@ -109,6 +116,7 @@ public struct Endpoint<Response: Sendable>: Sendable {
         self.timeout = nil
         self.retryPolicy = nil
         self.maximumResponseBytes = nil
+        self.followsRedirects = true
         self.decode = decode
     }
 }
