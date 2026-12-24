@@ -46,6 +46,7 @@ type Index struct {
 	lock    sync.Mutex
 	journal *journal.Journal[line]
 	records map[string]bloblife.Record
+	bytes   int64                       // the size of the blobs records holds, as their records give it
 	owed    map[string]contract.BlobRef // the blobs a purge is owed for, by hash
 	lines   int                         // the journal's lines since it was last compacted
 	closed  bool
@@ -88,10 +89,12 @@ func (x *Index) replay(l line) error {
 // set keeps record, or none when it's the zero Record, and the purge owed, or none when it's the zero BlobRef, for
 // the blob hash names.
 func (x *Index) set(hash string, record bloblife.Record, owed contract.BlobRef) {
+	x.bytes -= x.records[hash].Blob.Size
 	if record.Blob.Hash == "" {
 		delete(x.records, hash)
 	} else {
 		x.records[hash] = clone(record)
+		x.bytes += record.Blob.Size
 	}
 	if owed.Hash == "" {
 		delete(x.owed, hash)
@@ -116,6 +119,14 @@ func (x *Index) Records() iter.Seq[bloblife.Record] {
 	}
 	x.lock.Unlock()
 	return slices.Values(records)
+}
+
+// Bytes is the size of the blobs the index holds a record of, as their records give it: what a quota counts as
+// stored. It's kept as each record changes, so reading it costs nothing.
+func (x *Index) Bytes() int64 {
+	x.lock.Lock()
+	defer x.lock.Unlock()
+	return x.bytes
 }
 
 // Update runs decide on the blob hash names, while it holds the index, and keeps what it returns, as Index says: the
