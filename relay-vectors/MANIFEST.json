@@ -35,6 +35,11 @@
       "madeOn": "macOS 27.2.1 (26B131)",
       "sha256": "edef31d7c6608b06f3e27c4aa26605e7ccfd862aac23a653c79d0cb90af11030"
     },
+    "tokens": {
+      "cases": 48,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "395d7f6b83b3c876742d3d25bb2ffc4db2b79954c41527755d88c8e1f06bd8e3"
+    },
     "vanish": {
       "cases": 7,
       "madeOn": "macOS 27.2.1 (26B131)",
