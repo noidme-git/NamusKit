@@ -225,7 +225,7 @@ struct AreaWatchVectorTests {
             method: request.method.rawValue,
             path: request.url.path(),
             contentType: request.value(forHTTPHeaderField: "Content-Type"),
-            body: request.body.isEmpty ? nil : String(decoding: request.body, as: UTF8.self)
+            body: request.body.isEmpty ? nil : String(bytes: request.body, encoding: .utf8)
         )
     }
 

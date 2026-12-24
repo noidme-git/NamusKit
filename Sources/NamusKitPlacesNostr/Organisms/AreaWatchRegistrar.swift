@@ -109,7 +109,7 @@ public actor AreaWatchRegistrar {
     ///   ``maximumLifetime``, or `quietPeriod` for one below zero, and ``AreaPostError/unsupported`` for a cover of
     ///   everywhere or a query of some people's posts; then what the matcher's answer means, as the type's
     ///   documentation says.
-    public func register(
+    public func register( // swiftlint:disable:this function_parameter_count - a watch's parts, each its own
         _ id: String,
         cover: AreaCover,
         query: AreaPostQuery,
@@ -203,22 +203,24 @@ public actor AreaWatchRegistrar {
     /// as invalid, and the matcher's answer as the type's documentation says.
     private static func error(_ error: APIError, now: Date) -> AreaPostError {
         switch error {
-        case .signingFailed(let failure):
-            AreaPostError(failure: failure)
-        case .invalidURL:
-            .invalid(field: "id")
-        case .unacceptableStatus(let response, _):
-            switch response.statusCode {
-            case 400: .invalid(field: nil)
-            case 401: .unauthorized
-            case 403: .refused
-            case 404: .unsupported
-            case 413: .tooLarge
-            case 429: .rateLimited(retryAfter: RetryAfter.delay(in: response, now: now))
-            default: .unavailable
-            }
-        default:
-            .unavailable
+        case .signingFailed(let failure): AreaPostError(failure: failure)
+        case .invalidURL: .invalid(field: "id")
+        case .unacceptableStatus(let response, _): Self.error(answering: response, now: now)
+        default: .unavailable
+        }
+    }
+
+    /// What the matcher's answer outside 2xx means, as the type's documentation says; `now` measures a `Retry-After`
+    /// date that comes without the answer's own `Date`.
+    private static func error(answering response: HTTPURLResponse, now: Date) -> AreaPostError {
+        switch response.statusCode {
+        case 400: .invalid(field: nil)
+        case 401: .unauthorized
+        case 403: .refused
+        case 404: .unsupported
+        case 413: .tooLarge
+        case 429: .rateLimited(retryAfter: RetryAfter.delay(in: response, now: now))
+        default: .unavailable
         }
     }
 }

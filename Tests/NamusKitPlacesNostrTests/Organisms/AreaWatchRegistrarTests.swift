@@ -89,7 +89,7 @@ struct AreaWatchRegistrarTests {
         // Worked out by hand: the cover's cells in its order, the kinds, labels and topics in order, the labels'
         // namespace, the pass in base64, the quiet period in seconds and the expiry 30 days on, in seconds since 1970;
         // nothing of the query's start, which a watch of posts still to come doesn't need.
-        #expect(String(decoding: request.body, as: UTF8.self) == """
+        #expect(String(bytes: request.body, encoding: .utf8) == """
             {"cells":["tdr1v","tdr1y"],"expires":1802592000,"kinds":[30402],"labelNamespace":"ugc","labels":["free"],\
             "pass":"+/8AAQ==","quietPeriodSeconds":900,"topics":["bikes","books"]}
             """)
