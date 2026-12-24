@@ -29,7 +29,8 @@ func (m *memory) has(id string) bool {
 }
 
 // remember holds id until expires, once it has forgotten every ID that has expired at now. It returns Replayed when
-// it holds id already, and TooManyRemembered, holding nothing new, when it's full of IDs that haven't expired.
+// it holds id already. When it's full of IDs that haven't expired, it forgets the one that expires soonest to make
+// room, so it never refuses an ID it doesn't hold.
 func (m *memory) remember(id string, expires, now time.Time) error {
 	m.lock.Lock()
 	defer m.lock.Unlock()
@@ -40,7 +41,7 @@ func (m *memory) remember(id string, expires, now time.Time) error {
 		return Replayed
 	}
 	if len(m.expiries) >= m.most {
-		return TooManyRemembered
+		delete(m.expiries, heap.Pop(&m.queue).(remembered).id)
 	}
 	m.expiries[id] = expires
 	heap.Push(&m.queue, remembered{id: id, expires: expires})

@@ -62,8 +62,9 @@ func TestAcceptRemembersOnlyWhatItAccepts(t *testing.T) {
 	}
 }
 
-// The memory holds at most MaxRemembered authorizations. When it's full of ones that haven't expired, Accept
-// refuses another rather than forget one, which could then be replayed; each frees its room once it expires.
+// The memory holds at most MaxRemembered authorizations. When it's full of ones that haven't expired, Accept still
+// takes a new one, and forgets the one that expires soonest, so no one's requests wait on room; each frees its room
+// once it expires.
 func TestAcceptMemoryIsBounded(t *testing.T) {
 	clock := testkit.NewManualClock(time.Unix(checkedAt, 0))
 	auth := newAuth(t, clock, blobauth.Config{MaxRemembered: 2})
@@ -83,12 +84,14 @@ func TestAcceptMemoryIsBounded(t *testing.T) {
 	}{
 		{0, first, nil},
 		{0, second, nil},
-		{0, third, blobauth.TooManyRemembered},
-		{59 * time.Second, third, blobauth.TooManyRemembered},
-		{time.Second, third, nil}, // the first has expired, and its room is free
-		{0, fourth, blobauth.TooManyRemembered},
-		{60 * time.Second, fourth, nil}, // and now the second's
+		{0, third, nil}, // the memory is full: it forgets the first, the soonest to expire
+		{0, second, blobauth.Replayed},
 		{0, third, blobauth.Replayed},
+		{0, first, nil}, // forgotten, the first passes again, and the second, now the soonest, is forgotten
+		{0, third, blobauth.Replayed},
+		{60 * time.Second, fourth, nil}, // the first has expired, so its room is free and nothing is forgotten
+		{0, third, blobauth.Replayed},
+		{0, fourth, blobauth.Replayed},
 	}
 	for index, step := range steps {
 		clock.Advance(step.advance)

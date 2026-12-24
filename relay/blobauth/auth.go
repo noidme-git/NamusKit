@@ -31,7 +31,7 @@ const (
 
 // The problems Check and Accept find, beside the header's (httpauth's NoCredential, NotBase64 and NotAnEvent) and the
 // event's own (nostr's BadExpiration, WrongID and BadSignature). A server answers each with 401 Unauthorized, but
-// where one says otherwise, and may log which it was: none holds a value from the request.
+// NotAnUploader, which says otherwise, and may log which it was: none holds a value from the request.
 const (
 	// WrongKind is an event of another kind than 24242.
 	WrongKind strict.Problem = "authorization isn't kind 24242"
@@ -57,9 +57,6 @@ const (
 	NotAnUploader strict.Problem = "key may not upload"
 	// Replayed is an authorization the server has accepted before, and that hasn't expired.
 	Replayed strict.Problem = "authorization was used before"
-	// TooManyRemembered is an authorization Accept can't take because it remembers MaxRemembered others that
-	// haven't expired. A server answers it with 503 Service Unavailable: room frees as they expire, within MaxLife.
-	TooManyRemembered strict.Problem = "server remembers too many authorizations"
 )
 
 // Error is a refusal of this package's own.
@@ -82,8 +79,10 @@ type Config struct {
 	// MaxLife is the most an authorization's expiration may be after the time of the check, so none a client signs
 	// lasts long, and none Accept remembers stays longer: above zero.
 	MaxLife time.Duration
-	// MaxRemembered is the most authorizations Accept remembers at once, each until it expires. Zero keeps
-	// DefaultMaxRemembered.
+	// MaxRemembered is the most authorizations Accept remembers at once, each until it expires. When it holds that
+	// many, Accept forgets the one that expires soonest to take another, and that one could be replayed until it
+	// expires: so a server gives it room for every request it acts on within MaxLife, its uploads and deletions. Zero
+	// keeps DefaultMaxRemembered.
 	MaxRemembered int
 	// Uploaders decides which keys may upload: Anyone, an Allowlist or RelayKnown. It's needed.
 	Uploaders Uploaders
@@ -175,10 +174,14 @@ func (a *Auth) Check(header string, request Request) (nostr.Event, error) {
 
 // Accept checks header for request as Check does, then remembers the authorization until it expires, so no copy of
 // it passes again: a request that acts on a blob, such as an upload or a deletion, is accepted with it once. It
-// returns Replayed for one it accepted before, and TooManyRemembered when it remembers MaxRemembered others that
-// haven't expired: it never forgets one before its time, since that one could then be replayed. Of requests that
-// carry one authorization at once, one passes. A server paces each network's requests (package ratelimit) before
-// it checks their authorizations, so no one network fills the memory.
+// returns Replayed for one it accepted before. Of requests that carry one authorization at once, one passes.
+//
+// A server calls it last, once it has decided to act: Check first, then its own decision, such as whether the key
+// owns the blob it would delete or whether the quota takes the upload, then Accept, for a request it carries out. So
+// only requests that act are remembered, and a request the server refuses can come again with its authorization.
+// When the memory holds MaxRemembered authorizations that haven't expired, Accept forgets the one that expires
+// soonest to take the new one: that one could pass again for the rest of its life, but no request is refused for
+// want of room.
 func (a *Auth) Accept(header string, request Request) (nostr.Event, error) {
 	now := a.now()
 	event, expires, err := a.verify(header, request, now)
