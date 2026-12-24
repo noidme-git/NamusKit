@@ -41,7 +41,10 @@ type Clock interface {
 // systemClock is the computer's own clock.
 type systemClock struct{}
 
-func (systemClock) Now() time.Time                         { return time.Now() }
+// Now is the computer's time.
+func (systemClock) Now() time.Time { return time.Now() }
+
+// After returns a channel that receives the time once d has passed.
 func (systemClock) After(d time.Duration) <-chan time.Time { return time.After(d) }
 
 // State is what a follower is doing.
@@ -277,6 +280,7 @@ type handleError struct {
 	err error
 }
 
+// Error renders handle's error.
 func (e handleError) Error() string { return e.err.Error() }
 
 // cycle opens the live read, backfills, then hands on the events that arrive, until a read breaks, and reports
