@@ -4,12 +4,13 @@ import NamusKitTesting
 import NamusKitWire
 import Testing
 
-// The fixtures this kit trades with nostr-tools, an independent Nostr implementation in JavaScript, so that each checks
-// the other's output. Tools/nostr-conformance/run.sh runs the check: the output tests write this kit's fixtures, the
-// checker verifies them with nostr-tools and writes nostr-tools' own, and the input tests verify those here.
+// The fixtures this kit trades with two independent Nostr implementations, so that each checks the other's output:
+// nostr-tools, in JavaScript, and the relay module's Go packages in relay/. Tools/nostr-conformance/run.sh runs the
+// check: the output tests write this kit's fixtures, nostr-tools' checker verifies them and writes its own, the relay
+// module's conformance tests open them and write theirs, and the input tests verify both here.
 //
 // Without NOSTR_CONFORMANCE_DIR, as in a plain `swift test`, the output tests still build their fixtures and read them
-// back, but write nothing, and the input tests are skipped: no Node, no files.
+// back, but write nothing, and the input tests of each implementation's fixtures are skipped: no Node, no Go, no files.
 //
 // Every protocol value in a fixture is the exact JSON text the implementation wrote, kept as a string, so the other
 // side reads the bytes that would go over the wire. The rest is plain JSON, the same shape from either side.
@@ -28,13 +29,21 @@ enum Conformance {
     /// The folder this kit's fixtures go in.
     static let outputDirectory = directory?.appending(path: "namuskit-nostr", directoryHint: .isDirectory)
 
-    /// The folder nostr-tools' fixtures are in, once its checker has written them; nil until then.
-    static var inputDirectory: URL? {
-        guard let folder = directory?.appending(path: "nostr-tools", directoryHint: .isDirectory),
-              FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)) else {
-            return nil
+    /// Another implementation whose fixtures this kit reads, by the folder it writes them in.
+    enum Source: String {
+        /// nostr-tools, whose fixtures Tools/nostr-conformance/check.mjs writes from the parts in this kit's.
+        case nostrTools = "nostr-tools"
+        /// The relay module's Go packages in relay/, whose conformance tests write fixtures from parts of their own.
+        case relayModule = "relay-go"
+
+        /// The folder this implementation's fixtures are in, once it has written them; nil until then.
+        var directory: URL? {
+            guard let folder = Conformance.directory?.appending(path: rawValue, directoryHint: .isDirectory),
+                  FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)) else {
+                return nil
+            }
+            return folder
         }
-        return folder
     }
 
     /// This kit's name in its fixtures.
@@ -90,15 +99,16 @@ enum Conformance {
         try encoder.encode(fixture).write(to: outputDirectory.appending(path: name))
     }
 
-    /// Reads nostr-tools' fixture `name`.
+    /// Reads `source`'s fixture `name`.
     static func read<Fixture: Decodable>(
         _ type: Fixture.Type,
         from name: String,
+        of source: Source,
         sourceLocation: SourceLocation = #_sourceLocation
     ) throws -> Fixture {
         let folder = try #require(
-            inputDirectory,
-            "nostr-tools hasn't written its fixtures",
+            source.directory,
+            "\(source.rawValue) hasn't written its fixtures",
             sourceLocation: sourceLocation
         )
         let data = try Data(contentsOf: folder.appending(path: name))
@@ -228,12 +238,13 @@ extension Conformance {
 
 // MARK: - The fixtures
 
-/// A key as fixtures write it: secret and public, in hex and in NIP-19's forms.
+/// A key as fixtures write it: secret and public, in hex and in NIP-19's forms. This kit and nostr-tools give every
+/// form; the relay module, naming each person by their key's seed, gives the public key, and its npub in some files.
 struct KeyFixture: Codable, Equatable {
-    var secretKey: String
+    var secretKey: String?
     var publicKey: String
-    var nsec: String
-    var npub: String
+    var nsec: String?
+    var npub: String?
 
     init(_ key: PrivateKey) {
         secretKey = Hex.encode(key.rawRepresentation)
@@ -243,14 +254,14 @@ struct KeyFixture: Codable, Equatable {
     }
 }
 
-/// `events.json`: signed events of many kinds, and an unsigned rumor.
+/// `events.json`: signed events of many kinds and, from this kit and nostr-tools, an unsigned rumor.
 struct EventsFixture: Codable {
     struct Entry: Codable {
         var name: String
         var signer: String
         var json: String
-        /// The event's ID in its `note` form (NIP-19).
-        var note: String
+        /// The event's ID in its `note` form (NIP-19); the relay module's events give none.
+        var note: String?
         var replaceable: Bool
         var ephemeral: Bool
         var addressable: Bool
@@ -265,7 +276,8 @@ struct EventsFixture: Codable {
     var implementation: String
     var keys: [String: KeyFixture]
     var events: [Entry]
-    var rumors: [Rumor]
+    /// The rumors; the relay module's events have none, and its rumors are in its gift wraps.
+    var rumors: [Rumor]?
 }
 
 /// `nip44.json`: conversation keys, and payloads sealed for them.
