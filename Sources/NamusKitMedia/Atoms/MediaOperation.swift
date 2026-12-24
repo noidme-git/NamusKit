@@ -14,8 +14,8 @@ import Synchronization
 ///
 /// Cancelling the task that awaits ``output``, or calling ``cancel()``, stops the work: it throws
 /// ``MediaError/cancelled``, even when it fails another way on its way out, and leaves no partial file behind. The work
-/// runs on its own from the moment the operation is made, so it can end before a cancel reaches it, however soon after
-/// the cancel comes; its result, a value or a failure, then stands.
+/// runs on its own from the moment the operation is made, so it can end before a cancel reaches it, even a cancel that
+/// comes right after the operation is made; its result, a value or a failure, then stands.
 ///
 /// The work is one piece shared by everything that awaits it, so cancelling any awaiting task stops it for all of
 /// them: a view's task that ends when the view goes stops a transcode an outbox is waiting for too. When the result has
