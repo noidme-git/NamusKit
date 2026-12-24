@@ -72,11 +72,11 @@ A commit's message says what changed and why, for someone reading the history la
 runs it (`swift test --filter LogCoverageTests`), and refer only to what a reader of the repository can open: a file, a
 commit, an issue or pull request, a published specification. Never a private tool, log, plan or path.
 
-Whatever reaches a public repository stays public, a file that a later commit deletes included. Before each push, git
-runs the publish guard, `Tools/publish-guard`: it reads every commit the push would publish and every file at each of
-them, text or binary, and stops the push if any names your machine: your home folder, the checkout's path or the
-machine's names, such as the path a compiled Python file keeps of its source. Turn it on once in your clone, and every
-worktree of the clone runs it:
+Whatever reaches a public repository stays public, a file that a later commit deletes included. The publish guard,
+`Tools/publish-guard`, reads every commit a push would publish and every file at each of them, text or binary, and
+stops the push if any names your machine: your home folder, the checkout's path or the machine's names, such as the
+path a compiled Python file keeps of its source. Git runs it before a push only in a clone that turns it on, so turn it
+on once in your clone, before your first push, and every worktree of the clone runs it:
 
 ```sh
 git config core.hooksPath Tools/publish-guard/hooks
