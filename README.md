@@ -93,8 +93,9 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   the relay's reason for a refusal, NIP-44 encryption and NIP-59 gift wraps for private messages, addressable
   events' addresses and NIP-09 deletions, NIP-51 lists with private items sealed to the owner's own key, a signer seam
   that signs and seals, and a Blossom client over the API kit that keeps blobs such as
-  photos under their SHA-256, asks before it uploads, checks what it fetches against its address, and signs a short
-  kind-24242 authorization for each upload and deletion.
+  photos under their SHA-256, asks whether a server keeps one, asks before it uploads, has another server copy one
+  (BUD-04), checks what it fetches against its address, and signs a short kind-24242 authorization for each upload,
+  copy and deletion.
 - **NamusKitMesh** (Network): a Bluetooth LE mesh: nearby devices link in both roles at once, announce their public
   identity from the Identity kit with a little data of the app's own, and relay packets for each other until a hop
   limit runs out, so a message reaches devices out of range of its sender. Announces and messages are signed and
@@ -219,6 +220,13 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   deletion reaches every one, a sold listing goes to them all as sold before its deletion, searches by area ask for
   the cells that cover it, the app's moderators' labels (NIP-32) become the listing's decisions, and saved listings
   are the person's private bookmark list (NIP-51).
+- **NamusKitMediaNostr** (Domain): the Media kit's photo host seam on Blossom servers, through the Nostr kit's Blossom
+  client: a photo and its thumbnail published only once stripped of all metadata, each file hashed and sent only to a
+  server that doesn't keep it yet, after asking whether the server would take it, with a kind-24242 authorization the
+  app's signer signs for that one file; the server's answer checked against the bytes, copies kept on more servers
+  when the app asks, a takedown from every server, and the servers' answers mapped onto the Media kit's host errors,
+  with a rate limit's wait. The servers, the number of copies and the signer are the app's, and the log carries sizes
+  and outcomes, never a hash, an address or a server.
 - **NamusKitUI** (Design): a SwiftUI design system: six switchable theme families (glass, solid, elevated, outlined,
   immersive, high contrast) worked out from a brand (or palettes drawn by hand) whose text reads at WCAG AA on every
   surface, in light and dark and with Increase Contrast; surfaces by role, corners, borders, elevation, density,
@@ -349,7 +357,8 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
   that a kit's tests need nothing above it: a manual clock that moves only when the test moves it and tells when code
   has started waiting, an immediate clock that records each sleep, secret and file stores that fail the operations a
   test picks, a wait until a condition holds that only the suite's time limit bounds, a seeded random number
-  generator, and sample text that breaks code assuming one byte per character.
+  generator, sample text that breaks code assuming one byte per character, and the one writer of the relay vectors: a
+  check that the committed cases of one area are what the kit makes.
 - **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: everything in
   NamusKitCoreTesting, which it re-exports, a stub HTTP server inside the process that records requests and gives a
   route for the API kit's client, and identities and keys from a seed.
@@ -358,8 +367,9 @@ Kits ready on `main`, except the three marked as a draft, which are on hold and 
 
 See [CONTRIBUTING.md](CONTRIBUTING.md): how to build and test, the checks CI runs on every pull request and how to run
 them yourself, the publish guard to turn on before your first push, the release gate, and how NamusKitNostr is checked
-against another Nostr implementation. To report a vulnerability, follow [SECURITY.md](SECURITY.md) instead of opening
-an issue.
+against another Nostr implementation. The vectors a relay's tests read are made again with
+`Tools/relay-vectors/run.sh`, as [relay-vectors/README.md](relay-vectors/README.md) says. To report a vulnerability,
+follow [SECURITY.md](SECURITY.md) instead of opening an issue.
 
 ## Licence
 
