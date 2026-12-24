@@ -124,3 +124,27 @@ func TestNewRefuses(t *testing.T) {
 		t.Errorf("New refused an until for a backfill only: %v", err)
 	}
 }
+
+func TestRunRunsOnceAtATime(t *testing.T) {
+	follower, err := follow.New(fake(event(1, note, at(0))), kinds(note), follow.Options{Clock: newWatchedClock()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	running := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		done <- follower.Run(ctx, func(nostr.Event) error { close(running); return nil })
+	}()
+	<-running
+	if err := follower.Run(ctx, func(nostr.Event) error { return nil }); !errors.Is(err, follow.ErrRunning) {
+		t.Errorf("a second Run returned %v, want ErrRunning", err)
+	}
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("Run returned %v, want context.Canceled", err)
+	}
+	if err := follower.Run(ctx, func(nostr.Event) error { return nil }); !errors.Is(err, context.Canceled) {
+		t.Errorf("a Run after the first returned returned %v, want context.Canceled", err)
+	}
+}

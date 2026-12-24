@@ -100,3 +100,29 @@ func TestNewRefusesABackoffOutOfRange(t *testing.T) {
 		})
 	}
 }
+
+func TestTheLogHoldsNoEventNorItsID(t *testing.T) {
+	clock := newWatchedClock()
+	secret := event(1, note, at(-100))
+	secret.Content = "words only its author and reader should see"
+	source := fake(secret)
+	source.Fail(errDropped)
+	var log lines
+	r := run(t, source, kinds(note), follow.Options{Random: fixed(0), Clock: clock, Log: log.log})
+	r.waitFor(t, follow.Reconnecting)
+	clock.expectWait(t, time.Second)
+	r.waitFor(t, follow.Live)
+	r.expect(t, 1)
+	r.stop(t)
+	for _, want := range []string{"follow: backfilling", "follow: live", "follow: reconnecting", "follow: stopped",
+		"backfilled 1 events", "reading again in 1s"} {
+		if !log.holds(want) {
+			t.Errorf("the log holds no line with %q: %q", want, log.got)
+		}
+	}
+	for _, secretText := range []string{secret.ID, secret.Content, secret.PubKey} {
+		if log.holds(secretText) {
+			t.Errorf("the log holds an event's ID, contents or author: %q", log.got)
+		}
+	}
+}

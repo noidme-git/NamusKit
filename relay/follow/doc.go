@@ -2,15 +2,39 @@
 // keeps its own state from them, such as a search index, a sweeper of unused files or a worker that takes reports.
 // A follower reads the events one filter matches from a Source, and hands each on to the service:
 //
-//	follower, err := follow.New(source, filter, follow.Options{})
+//	points, err := journal.Open[follow.ResumePoint](journal.Options{Dir: stateDir, Name: "follow"})
+//	follower, err := follow.New(source, filter, follow.Options{Resume: points})
 //	err = follower.Run(ctx, func(e nostr.Event) error { return index.Add(e) })
 //
-// Run backfills first: it reads the stored events the filter matches, newest first. Then it follows the events that
-// arrive, live. It opens the live read before the backfill's first read, and holds what arrives meanwhile, up to a
-// count Options bounds, until the backfill ends, so no event falls between the two, and the stored events come
-// before the live ones.
+// Run backfills first: it reads the stored events the filter matches, newest first, by pages. Each page asks for the
+// events made at or before the oldest second of the page before it (an until), so the events of a second a page's
+// edge cuts through come again in the next page rather than being missed. Then it follows the events that arrive,
+// live. It opens the live read before the backfill's first page, and holds what arrives meanwhile, up to a count,
+// until the backfill ends, so no event falls between the two, and the stored events come before the live ones.
 //
-// handle runs on Run's goroutine, one event at a time.
+// An event's created_at isn't the order events arrive in: NIP-59 backdates gift wraps by up to two days, and an
+// author dates an event as they like within the relay's date window. So a follower keeps a resume point in a journal
+// (package journal): the latest created_at of the events it handed on, never later than its own clock showed then,
+// so an event dated ahead can't move the point past events not yet read. A follower that starts again, or reads again
+// after a failure, reads from the resume point less a margin, which must be at least how far behind its arrival the
+// relay lets an event's created_at be: two days by default, for gift wraps. It saves the point when a backfill ends,
+// at most once a minute while live, and as Run returns, and ignores a point saved for another filter.
+//
+// It drops an event it handed on already while it remembers the event's ID, among a bounded count of the last IDs,
+// and an event the read's filter doesn't match. It doesn't verify events: a Source gives them as its relay verified
+// them. Delivery is at least once: after a restart, a read again or a forgotten ID, an event can come again, so
+// handle must take an event twice without harm. handle runs on Run's goroutine, one event at a time, and the
+// follower records an event as handed on, and moves its resume point past it, only once handle returns without an
+// error.
+//
+// When the source fails, or more events arrive while it backfills than it holds, the follower waits and reads again
+// from its resume point: the waits grow from a second to a minute, partly random so followers that failed together
+// don't all try again together, on the clock and the randomness Options give. Its states are Backfilling, Live and
+// Reconnecting, and Stopped while Run doesn't run.
+//
+// Every bound is a count: the events a page asks for, the arriving events held while it backfills, and the IDs it
+// remembers. It logs what it does through Options.Log: its states' changes, its backfills' counts and its failures,
+// never an event or its ID.
 //
 // Level: organism.
 package follow

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"iter"
+	"sync/atomic"
 	"time"
 
 	"github.com/noidme-git/NamusKit/relay/journal"
@@ -99,6 +100,8 @@ const (
 	// which a relay answers once and never live; or, for a follower that reads live, one with an until, after which
 	// no event arrives.
 	ErrFilter Error = "follow: a filter with a limit, a search, or an until to read live"
+	// ErrRunning is a Run called while the follower's Run runs.
+	ErrRunning Error = "follow: Run is running already"
 	// ErrOptions is options no follower takes: an unknown mode; a count or a margin below zero; a backoff out of its
 	// ranges; a window that holds
 	// fewer IDs than a page holds events, as the window drops the events a page's edge reads again; or a resume point
@@ -134,7 +137,8 @@ type Options struct {
 	// most the relay's limit on a read, so a second that holds a whole page is noticed and logged: the follower reads
 	// such a second only as far as one page.
 	Page int
-	// Queue is how many arriving events the follower holds while it backfills; zero means DefaultQueue.
+	// Queue is how many arriving events the follower holds while it backfills; zero means DefaultQueue. When more
+	// arrive, the follower has fallen behind, and reads again from its resume point, as after a failure.
 	Queue int
 	// Window is how many IDs of the events it handed on the follower remembers, to drop an event that comes again,
 	// from a page's edge, from both the backfill and the live read, or from a read again after a failure; zero means
@@ -168,6 +172,8 @@ type Follower struct {
 	random  io.Reader
 	onState func(State)
 	log     func(line string)
+
+	running atomic.Bool // whether Run runs
 
 	// What Run's goroutine alone uses.
 	seen     *window // the IDs of the last events handed on
@@ -232,8 +238,12 @@ func New(source Source, filter nostr.Filter, opts Options) (*Follower, error) {
 // returns the first error handle returns, as it is, and hands nothing on after it. When the source fails, or more
 // events arrive while it backfills than Options.Queue holds, it waits by its backoff and reads again from its resume
 // point, its waits growing while the failures follow one another, and starting again from the first once a read
-// has gone live. Run is called once at a time.
+// has gone live. Run runs once at a time: it returns ErrRunning while it runs.
 func (f *Follower) Run(ctx context.Context, handle func(nostr.Event) error) error {
+	if !f.running.CompareAndSwap(false, true) {
+		return ErrRunning
+	}
+	defer f.running.Store(false)
 	defer f.enter(Stopped)
 	defer func() { f.save(f.clock.Now()) }()
 	failures := 0
@@ -254,7 +264,7 @@ func (f *Follower) Run(ctx context.Context, handle func(nostr.Event) error) erro
 		failures++
 		wait := f.backoff.wait(failures, randomUnit(f.random))
 		f.enter(Reconnecting)
-		f.logf("follow: reading again in %v, after %d failures in a row: %v", wait, failures, err)
+		f.logf("follow: reading again in %v, failure %d in a row: %v", wait, failures, err)
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -294,12 +304,11 @@ func (f *Follower) cycle(ctx context.Context, handle func(nostr.Event) error) (w
 		return false, nil
 	}
 	f.enter(Live)
-	f.logf("follow: live")
 	for e := range arrivals.items {
 		if !f.filter.Matches(e) {
 			continue
 		}
-		if err := f.handOn(e, handle); err != nil {
+		if _, err := f.handOn(e, handle); err != nil {
 			return true, err
 		}
 		now := f.clock.Now()
@@ -342,18 +351,22 @@ func (f *Follower) backfill(ctx context.Context, handle func(nostr.Event) error)
 			}
 			newest = max(newest, e.CreatedAt)
 			given++
-			if err := f.handOn(e, handle); err != nil {
+			handed, err := f.handOn(e, handle)
+			if err != nil {
 				return err
 			}
+			if handed {
+				count++
+			}
 		}
-		count += given
 		if given == 0 {
 			break
 		}
 		next := oldest
 		if until != nil && oldest >= *until {
 			if given >= f.page {
-				f.logf("follow: a second held a whole page of %d events, and was read only that far: raise the page", given)
+				f.logf("follow: a second held a whole page of %d events, and was read only that far: raise the page",
+					given)
 			}
 			next = *until - 1
 		}
@@ -370,17 +383,17 @@ func (f *Follower) backfill(ctx context.Context, handle func(nostr.Event) error)
 	return nil
 }
 
-// handOn hands e on to handle, unless it handed it on already while the window remembers its ID. It remembers the
-// ID once handle has returned without an error.
-func (f *Follower) handOn(e nostr.Event, handle func(nostr.Event) error) error {
+// handOn hands e on to handle, unless it handed it on already while the window remembers its ID, and reports
+// whether it did. It remembers the ID once handle has returned without an error.
+func (f *Follower) handOn(e nostr.Event, handle func(nostr.Event) error) (handed bool, err error) {
 	if f.seen.holds(e.ID) {
-		return nil
+		return false, nil
 	}
 	if err := handle(e); err != nil {
-		return handleError{err}
+		return false, handleError{err}
 	}
 	f.seen.remember(e.ID)
-	return nil
+	return true, nil
 }
 
 // logf writes a line to the log, when there is one.
@@ -390,19 +403,22 @@ func (f *Follower) logf(format string, values ...any) {
 	}
 }
 
-// enter tells OnState of the state the follower enters.
+// enter logs the state the follower enters, and tells OnState of it.
 func (f *Follower) enter(s State) {
+	f.logf("follow: %v", s)
 	if f.onState != nil {
 		f.onState(s)
 	}
 }
 
-// errLiveEnded is a live read that ended without an error, which a Source's live read never does.
-var errLiveEnded = errors.New("follow: the source ended a live read")
-
-// ErrBehind is a follower that fell behind the events arriving: more arrived while it backfilled than Options.Queue
-// holds.
-var ErrBehind = errors.New("follow: more events arrived while backfilling than the queue holds")
+// Why a live read ended, besides the source's own errors.
+const (
+	// errLiveEnded is a live read that ended without an error, which a Source's live read never does.
+	errLiveEnded Error = "follow: the source ended a live read"
+	// errBehind is a follower that fell behind the events arriving: more arrived while it backfilled than
+	// Options.Queue holds.
+	errBehind Error = "follow: more events arrived while backfilling than the queue holds"
+)
 
 // queue holds the events a live read gives, up to a count, until the follower takes them.
 type queue struct {
@@ -423,7 +439,7 @@ func hold(events iter.Seq2[nostr.Event, error], size int) *queue {
 			select {
 			case q.items <- e:
 			default:
-				q.end = ErrBehind
+				q.end = errBehind
 				return
 			}
 		}
