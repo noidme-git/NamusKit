@@ -209,7 +209,7 @@ func ParseStep(raw []byte) (Step, error) {
 		return Step{}, err
 	}
 	var refusals strict.Collector
-	wire.check(&refusals)
+	wire.check(&refusals, "$")
 	if err := refusals.Err(); err != nil {
 		return Step{}, err
 	}
@@ -221,7 +221,7 @@ func ParseStep(raw []byte) (Step, error) {
 func (s Step) MarshalJSON() ([]byte, error) {
 	wire := wireStepOf(s)
 	var refusals strict.Collector
-	wire.check(&refusals)
+	wire.check(&refusals, "$")
 	if err := refusals.Err(); err != nil {
 		return nil, err
 	}
@@ -415,16 +415,17 @@ func (w wireStep) fieldList() []wireField {
 	}
 }
 
-// check refuses what the step breaks, at each value's path, in the order of a step's keys: its kind first, then each
-// field its kind doesn't take, must give or gives wrongly, and last, at "$", a step that names nothing to act on.
-func (w wireStep) check(refusals *strict.Collector) {
+// check refuses what the step breaks, at each value's path under base, the step's own, in the order of a step's
+// keys: its kind first, then each field its kind doesn't take, must give or gives wrongly, and last, at base, a step
+// that names nothing to act on.
+func (w wireStep) check(refusals *strict.Collector, base string) {
 	if w.Kind == nil {
-		refusals.Refuse("$.kind", NoValue)
+		refusals.Refuse(base+".kind", NoValue)
 		return
 	}
 	shape, isKind := shapeOf(*w.Kind)
 	if !isKind {
-		refusals.Refuse("$.kind", BadKind)
+		refusals.Refuse(base+".kind", BadKind)
 		return
 	}
 	var given fields
@@ -432,7 +433,7 @@ func (w wireStep) check(refusals *strict.Collector) {
 		if refusals.IsFull() {
 			return
 		}
-		path := "$." + field.key
+		path := base + "." + field.key
 		switch {
 		case field.isGiven && shape.takes&field.bit == 0:
 			refusals.Refuse(path, NotTaken)
@@ -444,7 +445,7 @@ func (w wireStep) check(refusals *strict.Collector) {
 		}
 	}
 	if shape.targets != 0 && given&shape.targets == 0 {
-		refusals.Refuse("$", NoTarget)
+		refusals.Refuse(base, NoTarget)
 	}
 }
 
