@@ -187,6 +187,8 @@ enum LogCoverage {
         "Geohash": "A value that's a location: encoding and decoding are pure, and never logged.",
         "AreaCover": "A value whose cells are a location: pure maths, which its callers log as counts if at all.",
         "AreaScope": "A value whose cells are a location: pure, and never logged.",
+        "AreaPostQuery": "A value that says what a person looks for: never logged.",
+        "AreaPostError": "A value: the error area posts fail with, which its callers log by its case alone.",
         "RoundedDistance": "A value: pure rounding for the app to show.",
         "PlacesError": "A value: the error this kit throws, which its callers log by its case and safe details.",
         "ScriptedLocationSource": "A stand-in for tests and previews: like NamusKitTesting's fakes, it doesn't log."
