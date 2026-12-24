@@ -58,8 +58,8 @@ const version = 1
 type Area struct {
 	// Name is the area, such as "geohash"; its file is Name + ".json".
 	Name string
-	// OS is the OS the manifest says made the vectors, such as "macOS 26.0". Text rules, such as Unicode's folding,
-	// can move between OS releases, so a failing case names it.
+	// OS is the OS the manifest says made the area's vectors, such as "macOS 26.0". Text rules, such as Unicode's
+	// folding, can move between OS releases, so a failing case names it.
 	OS string
 	// Cases are the area's cases, in the file's order, none without its name, input and expect.
 	Cases []Case
@@ -78,14 +78,15 @@ type Case struct {
 // manifest is MANIFEST.json, as the kit's writer gives it.
 type manifest struct {
 	V     int                      `json:"v"`
-	OS    string                   `json:"os"`
 	Areas map[string]manifestEntry `json:"areas"`
 }
 
-// manifestEntry is one area's file, as the manifest names it.
+// manifestEntry is one area's file, as the manifest names it: its SHA-256, its number of cases, and the OS that made
+// it.
 type manifestEntry struct {
 	SHA256 string `json:"sha256"`
 	Cases  int    `json:"cases"`
+	MadeOn string `json:"madeOn"`
 }
 
 // line is one case as its line gives it.
@@ -102,7 +103,8 @@ type line struct {
 // It skips the test, naming the writer, when the kit hasn't written the area: when there's no manifest that far up,
 // or the manifest doesn't list the area and its file isn't there. It fails the test, naming the area, when the area
 // isn't a name of lower-case letters, digits and hyphens; when the file and the manifest disagree on its SHA-256 or
-// its number of cases, or only one of them has it; and when a line isn't a case of version 1, read strictly.
+// its number of cases, or only one of them has it; when the manifest doesn't name the OS that made it; and when a line
+// isn't a case of version 1, read strictly.
 func Load(t testing.TB, area string) Area {
 	t.Helper()
 	if !isAreaName(area) {
@@ -143,12 +145,17 @@ func Load(t testing.TB, area string) Area {
 			Manifest, Writer)
 		return Area{}
 	}
-	cases, err := readCases(data, entry)
-	if err != nil {
-		t.Fatalf("vectors: area %q (made on %s): %v", area, listed.OS, err)
+	if entry.MadeOn == "" {
+		t.Fatalf("vectors: area %q: %s doesn't name the OS that made it; write both again with %s", area, Manifest,
+			Writer)
 		return Area{}
 	}
-	return Area{Name: area, OS: listed.OS, Cases: cases}
+	cases, err := readCases(data, entry)
+	if err != nil {
+		t.Fatalf("vectors: area %q (made on %s): %v", area, entry.MadeOn, err)
+		return Area{}
+	}
+	return Area{Name: area, OS: entry.MadeOn, Cases: cases}
 }
 
 // Run runs check on each case, as a subtest named by the case. When a case fails, it says so with the area and the
@@ -217,9 +224,6 @@ func readManifest(folder string) (manifest, error) {
 	}
 	if listed.V != version {
 		return manifest{}, fmt.Errorf("%s has \"v\" %d; this reader reads \"v\" %d", Manifest, listed.V, version)
-	}
-	if listed.OS == "" {
-		return manifest{}, fmt.Errorf("%s doesn't name the OS that made the vectors", Manifest)
 	}
 	return listed, nil
 }

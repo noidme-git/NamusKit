@@ -3,6 +3,7 @@ package vectors_test
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -28,9 +29,11 @@ func digest(contents string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// manifest is a MANIFEST.json naming one area's file by its SHA-256 and case count.
+// manifest is a MANIFEST.json naming one area's file by its SHA-256, its case count and the OS that made it, as the
+// kit's writer gives it.
 func manifest(area, contents string, cases int) string {
-	return fmt.Sprintf(`{"areas":{%q:{"cases":%d,"sha256":%q}},"os":%q,"v":1}`, area, cases, digest(contents), madeOn)
+	return fmt.Sprintf(`{"areas":{%q:{"cases":%d,"madeOn":%q,"sha256":%q}},"v":1}`, area, cases, madeOn,
+		digest(contents))
 }
 
 // sampleTree is a repository holding the sample area, with a test's folder two levels down.
@@ -152,12 +155,12 @@ func TestLoadRefuses(t *testing.T) {
 		{"no newline at the end", withManifest(strings.TrimSuffix(sampleLines, "\n"), 2), "sample",
 			[]string{`"sample"`, "newline"}},
 		{"no cases", withManifest("", 0), "sample", []string{`"sample"`, "no cases"}},
-		{"a manifest of another version", badManifest(`{"areas":{},"os":"x","v":2}`), "sample",
+		{"a manifest of another version", badManifest(`{"areas":{},"v":2}`), "sample",
 			[]string{"MANIFEST.json", `"v" 2`}},
-		{"a manifest with an unknown key", badManifest(`{"areas":{},"os":"x","made":"x","v":1}`), "sample",
+		{"a manifest with an unknown key", badManifest(`{"areas":{},"os":"x","v":1}`), "sample",
 			[]string{"MANIFEST.json", "unknown key"}},
-		{"a manifest without its OS", badManifest(`{"areas":{},"v":1}`), "sample",
-			[]string{"MANIFEST.json", "OS"}},
+		{"an area without the OS that made it", badManifest(fmt.Sprintf(`{"areas":{"sample":{"cases":2,`+
+			`"sha256":%q}},"v":1}`, digest(sampleLines))), "sample", []string{`"sample"`, "MANIFEST.json", "OS"}},
 		{"an area that isn't a name", sampleTree(sampleLines), "../sample", []string{`"../sample"`, "area"}},
 	}
 	for _, test := range tests {
@@ -170,6 +173,32 @@ func TestLoadRefuses(t *testing.T) {
 				if !strings.Contains(got.failed, part) {
 					t.Errorf("the failure %q doesn't say %q", got.failed, part)
 				}
+			}
+		})
+	}
+}
+
+// Load reads every area of the repository's own vectors, as the kit's writer made them, so the reader and the writer
+// agree on the manifest's format.
+func TestLoadReadsTheKitsVectors(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", vectors.Folder, vectors.Manifest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var listed struct {
+		Areas map[string]json.RawMessage `json:"areas"`
+	}
+	if err := json.Unmarshal(data, &listed); err != nil {
+		t.Fatal(err)
+	}
+	if len(listed.Areas) == 0 {
+		t.Fatal("the repository's manifest lists no area")
+	}
+	for area := range listed.Areas {
+		t.Run(area, func(t *testing.T) {
+			got := vectors.Load(t, area)
+			if got.Name != area || got.OS == "" || len(got.Cases) == 0 {
+				t.Errorf("Load gave %q made on %q with %d cases", got.Name, got.OS, len(got.Cases))
 			}
 		})
 	}
