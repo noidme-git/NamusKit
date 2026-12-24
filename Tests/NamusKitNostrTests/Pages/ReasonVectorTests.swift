@@ -99,7 +99,7 @@ struct ReasonVectorTests {
         Sample("words-an-empty-field", "invalid: empty field [content.phone@]"),
         Sample("words-an-empty-rule", "invalid: no rule [@content]"),
         Sample("words-a-field-in-capitals", "invalid: a field in capitals [content.phone@Content]"),
-        Sample("words-a-dotted-field", "invalid: a dotted field [content.phone@content.body]"),
+        Sample("words-a-dotted-field", "invalid: a dotted field [content.phone@tags.p]"),
         Sample("words-two-fields", "invalid: two fields [content.phone@content@tags]"),
         Sample("words-empty-brackets", "invalid: nothing inside []"),
         Sample("words-closed-twice", "invalid: closed twice [content.phone]]"),

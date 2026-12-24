@@ -80,7 +80,7 @@ struct RuleRefTests {
             "invalid: empty field [content.phone@]",
             "invalid: no rule [@content]",
             "invalid: a field in capitals [content.phone@Content]",
-            "invalid: a dotted field [content.phone@content.body]",
+            "invalid: a dotted field [content.phone@tags.p]",
             "invalid: two fields [content.phone@content@tags]",
             "invalid: nothing inside []",
             "invalid: closed twice [content.phone]]",

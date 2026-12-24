@@ -51,7 +51,7 @@
 {"expect":{"code":"invalid","meaning":"refused","words":"empty field [content.phone@]"},"input":{"message":"invalid: empty field [content.phone@]"},"name":"words-an-empty-field","v":1}
 {"expect":{"code":"invalid","meaning":"refused","words":"no rule [@content]"},"input":{"message":"invalid: no rule [@content]"},"name":"words-an-empty-rule","v":1}
 {"expect":{"code":"invalid","meaning":"refused","words":"a field in capitals [content.phone@Content]"},"input":{"message":"invalid: a field in capitals [content.phone@Content]"},"name":"words-a-field-in-capitals","v":1}
-{"expect":{"code":"invalid","meaning":"refused","words":"a dotted field [content.phone@content.body]"},"input":{"message":"invalid: a dotted field [content.phone@content.body]"},"name":"words-a-dotted-field","v":1}
+{"expect":{"code":"invalid","meaning":"refused","words":"a dotted field [content.phone@tags.p]"},"input":{"message":"invalid: a dotted field [content.phone@tags.p]"},"name":"words-a-dotted-field","v":1}
 {"expect":{"code":"invalid","meaning":"refused","words":"two fields [content.phone@content@tags]"},"input":{"message":"invalid: two fields [content.phone@content@tags]"},"name":"words-two-fields","v":1}
 {"expect":{"code":"invalid","meaning":"refused","words":"nothing inside []"},"input":{"message":"invalid: nothing inside []"},"name":"words-empty-brackets","v":1}
 {"expect":{"code":"invalid","meaning":"refused","words":"closed twice [content.phone]]"},"input":{"message":"invalid: closed twice [content.phone]]"},"name":"words-closed-twice","v":1}

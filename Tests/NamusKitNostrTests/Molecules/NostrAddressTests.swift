@@ -19,7 +19,7 @@ struct NostrAddressTests {
         #expect(NostrAddress("  harbour@example.com\n") == NostrAddress("harbour@example.com"))
     }
 
-    @Test(arguments: ["harbour@example.com", "_@example.com", "a.b-c_d@sub.example.co.uk"])
+    @Test(arguments: ["harbour@example.com", "_@example.com", "a.b-c_d@sub.example.org"])
     func anAddressReadsBackFromWhatItShows(_ text: String) throws {
         let address = try #require(NostrAddress(text))
         #expect(NostrAddress(address.description) == address)
@@ -27,8 +27,8 @@ struct NostrAddressTests {
 
     @Test(arguments: [
         "", "@example.com", "harbour@", "har bour@example.com", "harbour+tag@example.com", "hår@example.com",
-        "harbour@@example.com", "harbour@exa mple.com", "harbour@example", "harbour@-example.com",
-        "harbour@example-.com", "harbour@example..com", "harbour@example.com:8080", "harbour@example.com/path",
+        "harbour@@example.com", "harbour@exa mple.com", "harbour@example", "harbour@-a.example.com",
+        "harbour@a-.example.com", "harbour@example..com", "harbour@example.com:8080", "harbour@example.com/path",
         "harbour@münchen.example"
     ])
     func whatIsntAnAddressIsRefused(_ text: String) {
