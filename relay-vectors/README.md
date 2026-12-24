@@ -22,6 +22,11 @@ written as themselves, the invisible ones too (joiners, direction marks, variati
 | Area | Made by | `input` | `expect` |
 |---|---|---|---|
 | `fold` | NamusKitCore's fold, with no locale (`FoldVectorTests`) | `text` | `folded`: the text folded |
+| `geohash` | NamusKitPlaces' `Geohash` (`GeohashVectorTests`) | `op`, and for `encode`: `latitude`, `longitude`, `length`; `bounds`, `neighbors`: `cell`; `chain`: `cell`, `shortest`, `longest`; `covering`: `latitude`, `longitude`, `radiusMeters`, `length`, `limit` | `cell`; `south`, `north`, `west`, `east`; or `cells` in order, null for a covering past its limit |
+
+In `geohash`, neighbours run north, north-east, east, south-east, south, south-west, west, north-west, leaving out any
+across a pole. A covering holds the cells whose nearest point is within the radius and a metre more, measured on a
+sphere of 6,371,008.8 m: the centre's cell first, then each cell's neighbours in that order, breadth-first.
 
 ## The manifest
 

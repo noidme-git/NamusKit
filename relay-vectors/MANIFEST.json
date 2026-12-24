@@ -4,6 +4,11 @@
       "cases": 41,
       "madeOn": "macOS 27.2.1 (26B131)",
       "sha256": "e6fc9b96d939eb8bc5589f223400f638683fba05608df5e2a08243c9732475c0"
+    },
+    "geohash": {
+      "cases": 73,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "b46ca669de432734c3ef88736c2b261ce948c1994f1e5a23f98abb8e98281112"
     }
   },
   "v": 1
