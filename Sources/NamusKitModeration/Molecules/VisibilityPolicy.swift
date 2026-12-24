@@ -75,21 +75,24 @@ public struct VisibilityPolicy: Sendable, Hashable {
 
     /// Whether to show `subject`, and how.
     ///
+    /// The operator's labels and deny list are always passed, as the person's blocks are, so no list an app filters
+    /// leaves the operator out; an app with no operator passes none.
+    ///
     /// - Parameters:
     ///   - subject: What may be shown.
     ///   - text: Its text, matched against the blocked words and topics; nil when it has none.
     ///   - authorWarning: The warning its author set; nil when they set none.
     ///   - labels: The labels on it, on where it sits, or on anything else: only the operators' on the subject or
-    ///     where it sits count. None by default.
+    ///     where it sits count.
     ///   - blocks: What the person blocks.
-    ///   - deny: What the operator denies; nothing by default.
+    ///   - deny: What the operator denies, as its feed gives it.
     public func visibility(
         of subject: ReportSubject,
         text: String? = nil,
         authorWarning: ContentWarning? = nil,
-        labels: [ContentLabel] = [],
+        labels: [ContentLabel],
         blocks: BlockList.Snapshot,
-        deny: DenyList = DenyList()
+        deny: DenyList
     ) -> ContentVisibility {
         if isBlocked(subject, in: blocks) {
             return .hide(.blocked)

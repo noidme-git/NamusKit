@@ -9,7 +9,7 @@ import NamusKitCore
 /// try await blocks.start()
 /// try await blocks.block(.person(sender))
 /// blocks.isBlocked(sender)                    // true, at once
-/// let visibility = policy.visibility(of: subject, text: text, blocks: blocks.snapshot)
+/// let visibility = policy.visibility(of: subject, text: text, labels: labels, blocks: blocks.snapshot, deny: deny)
 /// ```
 ///
 /// Its ``snapshot``, ``contains(_:)`` and ``isBlocked(_:)`` answer at once, from any thread, and its ``reader`` gives

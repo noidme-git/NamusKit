@@ -60,7 +60,8 @@ reader.isBlocked(person) // true as soon as the person is blocked, wherever they
 ```
 
 What to show of a person's content, a listing or a message, is ``VisibilityPolicy``'s to decide. It takes the list's
-``BlockList/snapshot``, and hides anything a blocked person made, and a blocked subject with whatever sits in it, as
+``BlockList/snapshot`` with the operator's labels and deny list, which every call passes, so no list leaves the
+operator out. It hides anything a blocked person made, and a blocked subject with whatever sits in it, as
 ``ContentVisibility/HideReason/blocked``, and text with a blocked word or topic as
 ``ContentVisibility/HideReason/blockedWord``.
 
