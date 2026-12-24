@@ -133,8 +133,10 @@ func TestAScanRunsItsCommandWithTheFilterAsOneArgumentAndNoShell(t *testing.T) {
 	source, folder := scanSource(t, fakeScanScript{"out": printed(event(2, note, 2), event(1, note, 1))},
 		[]string{"--config=relay.conf", "scan"}, follow.ScanOptions{})
 	until, limit := int64(100), int64(5)
-	filter := nostr.Filter{Kinds: []nostr.Kind{note}, Tags: map[string][]string{"t": {"$(touch owned); `x` | y > z"}},
-		Until: &until, Limit: &limit}
+	// A shell would run the touch, which names the file by its whole path, wherever the command runs.
+	probe := "$(touch " + filepath.Join(folder, "owned") + "); `x` | y > z"
+	filter := nostr.Filter{Kinds: []nostr.Kind{note}, Tags: map[string][]string{"t": {probe}}, Until: &until,
+		Limit: &limit}
 	events, err := source.Events(t.Context(), filter, false)
 	if err != nil {
 		t.Fatal(err)
