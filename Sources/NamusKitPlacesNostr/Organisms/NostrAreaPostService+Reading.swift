@@ -241,7 +241,7 @@ struct Reader<Codec: AreaEventCodec>: Sendable {
         guard deletions.matches(event),
               let author = reading.mapping.people.person(for: event.author),
               let targets = event.deletionTargets else { return nil }
-        let ids = targets.ids.compactMap { AreaPost<Codec.Body>.ID(rawValue: $0.hexEncodedString()) }
+        let ids = targets.ids.map { AreaPost<Codec.Body>.ID($0) }
         let addresses = targets.addresses.compactMap { AreaPost<Codec.Body>.Address(rawValue: $0.tagValue) }
         let named = Set(ids.map { AreaPost<Codec.Body>.Target.post($0) } + addresses.map { .address($0) })
         guard !named.isEmpty else { return nil }

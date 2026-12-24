@@ -4,6 +4,7 @@ import NamusKitNostr
 import NamusKitPlaces
 import NamusKitPlacesNostr
 import NamusKitTesting
+import Synchronization
 import Testing
 
 /// Area posts over relays: the area post service's contract, kept on an in-memory relay with a test signer, and what
@@ -130,6 +131,18 @@ struct NostrAreaPostServiceTests {
         #expect(try await first == second)
         #expect(signer.requests.count == 1, "The event was made and signed once")
         #expect(await relay.receivedEvents.count == 1)
+    }
+
+    @Test("A post the relays took is answered, though the app stops knowing its author while it's sent")
+    func takenPostIsAnswered() async throws {
+        let directory = ForgetfulDirectory()
+        let service = harness.service(mapping: AreaEventMapping(codec: NoticeCodec(), people: directory.keys))
+
+        let post = try await service.publish(ServiceSample.draft(), key: ServiceSample.writeKey("umbrella")).post
+
+        #expect(post.author == ServiceSample.person(ServiceSample.alice))
+        #expect(post.body == Notice(text: "Found: a blue umbrella"))
+        #expect(await relay.storedEvents.map { $0.id.hexEncodedString() } == [post.id.rawValue])
     }
 
     @Test(
@@ -272,5 +285,21 @@ struct NostrAreaPostServiceTests {
         let event = try #require(await relay.storedEvents.first)
         #expect(post.id.rawValue == event.id.hexEncodedString())
         #expect(ProofOfWork.credit(of: event) >= 8)
+    }
+}
+
+/// The people an app knows, by their keys as the neutral mapping has them, until its first answer: then it knows no
+/// one, as an app's directory can change while a post is sent.
+private final class ForgetfulDirectory: Sendable {
+    private let hasAnswered = Mutex(false)
+
+    /// The directory as a mapping of people to keys.
+    var keys: PersonKeys {
+        PersonKeys(key: { _ in nil }, person: { [self] key in
+            hasAnswered.withLock { hasAnswered in
+                defer { hasAnswered = true }
+                return hasAnswered ? nil : PersonKeys.npub.person(for: key)
+            }
+        })
     }
 }

@@ -78,18 +78,17 @@ extension NostrAreaPostService {
         }.keys)
     }
 
-    /// The post `draft` became as the event `id` the transport kept from an earlier run, which no relay serves now,
-    /// dated as its event was made again now; nil when its author is no one the app knows.
+    /// The post `draft` became as the event `id`, by `author`, when its event can't be read back: one the transport
+    /// kept from an earlier run that no relay serves now, or one the feed's codec doesn't read. It's dated when this
+    /// write began.
     static func post(
         _ draft: AreaPost<Body>.Draft,
         id: Event.ID,
         unsigned: UnsignedEvent,
-        author people: PersonKeys
-    ) -> AreaPost<Body>? {
-        guard let author = people.person(for: unsigned.author),
-              let postID = AreaPost<Body>.ID(rawValue: id.hexEncodedString()) else { return nil }
-        return AreaPost(
-            id: postID,
+        author: PersonID
+    ) -> AreaPost<Body> {
+        AreaPost(
+            id: AreaPost<Body>.ID(id),
             author: author,
             address: unsigned.address.flatMap { AreaPost<Body>.Address(rawValue: $0.tagValue) },
             scope: draft.scope,
@@ -99,5 +98,15 @@ extension NostrAreaPostService {
             expirationDate: draft.expirationDate,
             body: draft.body
         )
+    }
+}
+
+extension AreaPost.ID {
+    /// The ID of the post an event is: the event's ID as 64 hex digits, which a post's ID always takes.
+    init(_ id: Event.ID) {
+        guard let postID = Self(rawValue: id.hexEncodedString()) else {
+            preconditionFailure("A post's ID takes 1 to 128 bytes, so an event ID's 64 hex digits.")
+        }
+        self = postID
     }
 }

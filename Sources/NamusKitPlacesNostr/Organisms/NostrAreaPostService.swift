@@ -211,8 +211,9 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
     ///
     /// - Returns: The post as published, or as held for review.
     /// - Throws: What the mapping throws for the draft, ``AreaPostError/unauthorized`` when the signer says no or its
-    ///   key is no one the app's `PersonKeys` knows, and what the relays' answers mean, as the type's documentation
-    ///   says.
+    ///   key is no one the app's `PersonKeys` knows, ``AreaPostError/malformed`` when the signer's answer can't be
+    ///   trusted, and what the relays' answers mean, as the type's documentation says. Once the relays have the post,
+    ///   it's answered, whatever happens after.
     public func publish(
         _ draft: AreaPost<Body>.Draft,
         key: AreaPost<Body>.WriteKey
@@ -252,7 +253,7 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
         key: AreaPost<Body>.WriteKey
     ) async throws(AreaPostError) -> AreaPost<Body>.Publication {
         let signer = try await signer(for: draft.scope)
-        guard mapping.people.person(for: signer.publicKey) != nil else {
+        guard let author = mapping.people.person(for: signer.publicKey) else {
             log.error("The signer's key is no one the app knows, so write \(redacted: key.rawValue) isn't posted")
             throw .unauthorized
         }
@@ -276,20 +277,19 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
             log.warning("The relays didn't take write \(redacted: key.rawValue): \(public: result.verdict), \(failure)")
             throw failure
         }
-        return try await answer(to: result, for: draft, unsigned: unsigned, item: item)
+        return await answer(to: result, for: draft, by: author, unsigned: unsigned, item: item)
     }
 
-    /// The answer to a publish the relays took, with the post as it was sent; recorded, and copied to the mirrors when
-    /// it isn't held.
-    ///
-    /// - Throws: ``AreaPostError/malformed`` when the post can't be read back, which a codec that refuses what it
-    ///   wrote does.
+    /// The answer to a publish the relays took, with the post as it was sent, by `author`, the person the write began
+    /// for: read back from its event, or made from the draft when the event can't be read back; recorded, and copied to
+    /// the mirrors when it isn't held. It never throws: the relays have the post, so its key gets this answer.
     private func answer(
         to result: PublishResult,
         for draft: AreaPost<Body>.Draft,
+        by author: PersonID,
         unsigned: UnsignedEvent,
         item: Outbox.Item
-    ) async throws(AreaPostError) -> AreaPost<Body>.Publication {
+    ) async -> AreaPost<Body>.Publication {
         var event = made.take(item.id, matching: result.eventID)
         let isHeld = if case .held = result.verdict { true } else { false }
         if event == nil, !isHeld {
@@ -297,11 +297,7 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
             event = try? await storedEvents([Filter(ids: [result.eventID])]).first
         }
         let post = event.flatMap(mapping.post(from:))
-            ?? Self.post(draft, id: result.eventID, unsigned: unsigned, author: mapping.people)
-        guard let post else {
-            log.error("Post \(redacted: result.eventID.hexEncodedString()) can't be read back")
-            throw .malformed
-        }
+            ?? Self.post(draft, id: result.eventID, unsigned: unsigned, author: author)
         var holders = Self.holders(of: result.outcomes, held: configuration.heldAnswer)
         if !isHeld, let event, !configuration.mirrors.isEmpty {
             holders.formUnion(await mirror(event))
