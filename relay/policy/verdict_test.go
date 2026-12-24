@@ -46,6 +46,30 @@ func TestVerdictText(t *testing.T) {
 	}
 }
 
+func TestHoldFor(t *testing.T) {
+	tests := []struct {
+		why  string
+		want string
+	}{
+		{"new-key", "restricted: held for review [hold.new-key]"},
+		{"price.outlier", "restricted: held for review [hold.price.outlier]"},
+	}
+	for _, test := range tests {
+		t.Run(test.why, func(t *testing.T) {
+			got := policy.HoldFor(test.why)
+			if got.Action != policy.Hold || got.String() != test.want {
+				t.Errorf("got %v %q, want a hold, %q", got.Action, got.String(), test.want)
+			}
+			if err := got.Validate(); err != nil {
+				t.Errorf("refused with %v", err)
+			}
+		})
+	}
+	if err := policy.HoldFor("").Validate(); !errors.Is(err, policy.NotAVerdict) {
+		t.Errorf("a hold that says no why: got %v, want %v", err, policy.NotAVerdict)
+	}
+}
+
 func TestVerdictValidate(t *testing.T) {
 	refused := nostr.Reason{Code: nostr.CodeBlocked, Words: "not here", Rule: "kinds"}
 	held := nostr.Reason{Code: nostr.CodeRestricted, Words: policy.DefaultHeldWords, Rule: "hold.new-key"}

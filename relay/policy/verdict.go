@@ -30,9 +30,18 @@ const holdFamily = "hold."
 // DefaultHeldWords are the words a hold gives when its profile gives none.
 const DefaultHeldWords = "held for review"
 
+// HoldFor is the verdict that holds an event for review because of why, such as "new-key": restricted, in
+// DefaultHeldWords, with the rule "hold." and why, as in "restricted: held for review [hold.new-key]". why is
+// lowercase letters, digits, "." and "-", as a rule is written. A chain answers every hold in its profile's words for
+// holds, so a rule that holds names only why.
+func HoldFor(why string) Verdict {
+	return Verdict{Action: Hold, Reason: nostr.Reason{Code: nostr.CodeRestricted, Words: DefaultHeldWords,
+		Rule: holdFamily + why}}
+}
+
 // Verdict is an answer about one event: what to do with it, and, unless it accepts, why. A refusal's reason is
 // what its sender reads; a hold's is restricted, with a rule in the hold family, "hold." and why it waits, as in
-// "restricted: held for review [hold.new-key]". An acceptance has no reason.
+// "restricted: held for review [hold.new-key]", which HoldFor makes. An acceptance has no reason.
 type Verdict struct {
 	// Action is what to do with the event.
 	Action Action
