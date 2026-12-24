@@ -33,7 +33,7 @@ type AppProfile struct {
 	// Flags lists the pass flags the app's passes may carry, each with its bit. A template is served only when
 	// one of them is its flag.
 	Flags []Flag `json:"flags"`
-	// TurnOn names the templates its set has off that the app serves.
+	// TurnOn names the templates its set has off that the app serves, each with its flag among Flags.
 	TurnOn []string `json:"turnOn"`
 	// Limits are the app's own limits, which replace the template set's, or nil to keep the set's.
 	Limits *ClassLimits `json:"limits"`
@@ -174,9 +174,10 @@ func (p AppProfile) check(c *checker, scope config.Scope) {
 
 // Pushes composes the profile, as ParseAppProfile read it, with the template set its Templates names: the
 // templates it serves, and the limits that pace them. It refuses, with strict.Errors at the profile's JSON paths, a
-// flag no template of the set needs (UnusedFlag), a template to turn on that the set doesn't have (UnknownTemplate)
-// or has on already (NotOff), and limits of the profile's own that leave a class it serves unpaced (UnlimitedClass)
-// or give a class none of the set's templates has (UnknownClass).
+// flag no template of the set needs (UnusedFlag), a template to turn on that the set doesn't have (UnknownTemplate),
+// has on already (NotOff) or would never serve, its flag not one of the profile's (UnflaggedTemplate), and limits of
+// the profile's own that leave a class it serves unpaced (UnlimitedClass) or give a class none of the set's templates
+// has (UnknownClass).
 func (p AppProfile) Pushes(set TemplateSet) (Pushes, error) {
 	var c checker
 	for index, flag := range p.Flags {
@@ -190,12 +191,13 @@ func (p AppProfile) Pushes(set TemplateSet) (Pushes, error) {
 			c.refuse("$.turnOn"+item(index), UnknownTemplate)
 		case !set.Templates[found].Off:
 			c.refuse("$.turnOn"+item(index), NotOff)
+		case !p.allows(set.Templates[found]):
+			c.refuse("$.turnOn"+item(index), UnflaggedTemplate)
 		}
 	}
 	var served []Template
 	for _, template := range set.Templates {
-		if (!template.Off || slices.Contains(p.TurnOn, template.Name)) &&
-			slices.ContainsFunc(p.Flags, func(f Flag) bool { return f.Name == template.Flag }) {
+		if (!template.Off || slices.Contains(p.TurnOn, template.Name)) && p.allows(template) {
 			served = append(served, template)
 		}
 	}
@@ -211,6 +213,11 @@ func (p AppProfile) Pushes(set TemplateSet) (Pushes, error) {
 		return Pushes{}, c.refusals
 	}
 	return Pushes{Templates: served, Limits: limits}, nil
+}
+
+// allows reports whether one of the profile's flags is the template's, so a sender may use it.
+func (p AppProfile) allows(template Template) bool {
+	return slices.ContainsFunc(p.Flags, func(f Flag) bool { return f.Name == template.Flag })
 }
 
 // isTopic reports whether text is a bundle ID that can be an app's topic: two or more elements of ASCII letters,
