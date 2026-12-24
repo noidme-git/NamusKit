@@ -3,6 +3,7 @@ import NamusKitCore
 import NamusKitCoreTesting
 import NamusKitListings
 import NamusKitListingsUI
+@testable import NamusKitUI
 import Testing
 
 /// The owner's moves on the card pinned over a conversation about their listing: Mark as Sold closes it through the
@@ -67,6 +68,17 @@ struct MarkSoldFromChatTests {
         let closing = Listing.Closing(outcome: .completed, counterparty: Samples.buyer, closedDate: Samples.now)
         #expect(sold.closing == closing)
         #expect(await eventually { actions.moves.isEmpty })
+        #expect(actions.failure == nil)
+    }
+
+    @Test("A double tap on the menu's Mark as Sold closes the listing once, and nothing is said to have gone wrong")
+    func doubleTap() async throws {
+        #expect(await eventually { actions.menuItems.map(\.id) == ["listing-move.close"] })
+        let markSold = try #require(actions.menuItems.first)
+        markSold.perform()
+        markSold.perform()
+        #expect(await eventually { await ownBicycle()?.state == .closed })
+        #expect(await service.requests.filter { $0.kind == .apply }.count == 1)
         #expect(actions.failure == nil)
     }
 
