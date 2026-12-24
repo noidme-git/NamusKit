@@ -51,6 +51,7 @@ public protocol AreaEventCodec: Sendable {
     func encode(_ body: Body) throws(AreaPostError) -> (content: String, tags: [Event.Tag])
 
     /// The body `event` carries, checked as the codec checks its own fields; nil when the event isn't one of the
-    /// feed's or is malformed. Its signature, kind, address, cells and expiry are checked already.
+    /// feed's or is malformed. Its signature, kind, address and cells are checked already. Its expiry is read but not
+    /// checked, since only the reader knows the time to check it at.
     func decode(_ event: Event) -> Body?
 }
