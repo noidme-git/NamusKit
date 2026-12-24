@@ -200,6 +200,15 @@ enum SampleMessageContent: Sendable, Equatable {
         }
     }
 
+    /// It with its download at `transfer`, for a video or a document; anything else as it is.
+    func transferring(_ transfer: TransferState) -> SampleMessageContent {
+        switch self {
+        case .video(let image, let length, _): .video(image, length: length, transfer: transfer)
+        case .document(let name, let detail, _): .document(name: name, detail: detail, transfer: transfer)
+        default: self
+        }
+    }
+
     /// The words a quote of it and a list's row show of it, an offer's step the text it's sent with; nil where its
     /// kind says enough.
     var excerpt: String? {

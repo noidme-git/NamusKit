@@ -72,7 +72,7 @@ struct ChatThread: Equatable {
 
     /// The conversation in `state`, at `now`.
     init(_ state: ConversationState, now: Date) {
-        self.init(Self.chat(for: state, at: now))
+        self.init(state.chat(at: now))
         switch state {
         case .replying:
             composing = .replying("m9")
@@ -94,25 +94,6 @@ struct ChatThread: Equatable {
         case .oneToOne, .group, .unread, .typing, .readOnly, .stranger, .empty:
             break
         }
-    }
-
-    /// The conversation a state shows: the group's, the volunteers' that only admins write to, a stranger's, the
-    /// featured person's as the inbox meets it with three unread, or with everything read and the person's own three
-    /// answers at its end.
-    private static func chat(for state: ConversationState, at now: Date) -> SampleChat {
-        var chat = SampleChats.chat(SampleChats.featured.id, at: now)
-        switch state {
-        case .group: return SampleChats.chat("g201", at: now)
-        case .readOnly: return SampleChats.chat("g203", at: now)
-        case .stranger: return SampleChats.chat("c110", at: now)
-        case .unread: return chat
-        case .empty: chat.messages = []
-        case .oneToOne, .typing, .replying, .editing, .recording, .selecting, .offline, .failed, .loading:
-            chat.messages = SampleChats.Messages(now: now).featured(upTo: "m17")
-        }
-        chat.firstUnread = nil
-        chat.typing = state == .typing ? SampleChats.featured.id : nil
-        return chat
     }
 
     /// Opens the conversation again, as a list does each time the person opens it: the unread line goes over
@@ -241,37 +222,14 @@ extension ChatThread {
         composing = .writing
     }
 
-    /// Makes an offer, answers one from its card, and counters one with the amount the sheet sends: each a step of its
-    /// own, as the person's newest item, where the offer takes it. Counter asks for the amount first; the sheet's
-    /// closing without one sends nothing.
+    /// Makes an offer, answers one from its card, counters one or stops countering, as ``negotiation(_:)`` works it
+    /// out: the step it sends, as the person's newest item, and the item being countered after it.
     private mutating func negotiate(_ action: ChatAction, at date: Date) {
-        switch action {
-        case .makeOffer(let amount):
-            take(SampleOfferStep(offer: nextSentID, .make, amount: amount), at: date)
-        case .respond(let id, let answer):
-            guard let message = messages.first(where: { $0.id == id }),
-                  let step = offers.step(answering: message, with: answer) else { return }
-            if answer == .counter {
-                counteredItem = id
-            } else {
-                take(step, at: date)
-            }
-        case .counter(let amount):
-            if let offer = countering {
-                take(SampleOfferStep(offer: offer.id, .counter, amount: amount), at: date)
-            }
-            counteredItem = nil
-        case .cancelCounter:
-            counteredItem = nil
-        default:
-            break
+        let negotiation = negotiation(action)
+        counteredItem = negotiation.countered
+        if let step = negotiation.step {
+            append(.offer(step), replyingTo: nil, at: date)
         }
-    }
-
-    /// Sends `step` as the person's newest item, where its offer takes it from them now.
-    private mutating func take(_ step: SampleOfferStep, at date: Date) {
-        guard offers.accepts(step, byYou: true) else { return }
-        append(.offer(step), replyingTo: nil, at: date)
     }
 
     /// Changes one item: a retry, a reaction, a vote, or a download.
@@ -288,9 +246,9 @@ extension ChatThread {
                 message.content = .poll(poll)
             }
         case .startTransfer(let id), .retryTransfer(let id):
-            update(id) { $0.content = Self.content($0.content, transfer: .waiting) }
+            update(id) { $0.content = $0.content.transferring(.waiting) }
         case .cancelTransfer(let id):
-            update(id) { $0.content = Self.content($0.content, transfer: .cancelled) }
+            update(id) { $0.content = $0.content.transferring(.cancelled) }
         default:
             break
         }
@@ -398,7 +356,7 @@ extension ChatThread {
     }
 
     /// The identifier the person's next item goes with.
-    private var nextSentID: String {
+    var nextSentID: String {
         "sent-\(sentCount + 1)"
     }
 
@@ -415,15 +373,6 @@ extension ChatThread {
     private mutating func update(_ id: String, _ change: (inout SampleMessage) -> Void) {
         guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
         change(&messages[index])
-    }
-
-    /// `content` with its download at `transfer`, for a video or a file; anything else as it is.
-    private static func content(_ content: SampleMessageContent, transfer: TransferState) -> SampleMessageContent {
-        switch content {
-        case .video(let image, let length, _): .video(image, length: length, transfer: transfer)
-        case .document(let name, let detail, _): .document(name: name, detail: detail, transfer: transfer)
-        default: content
-        }
     }
 
     /// Takes the person's own `reaction` back from `reactions`, dropping a reaction nobody has left; someone else's

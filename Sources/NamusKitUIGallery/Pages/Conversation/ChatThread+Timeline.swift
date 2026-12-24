@@ -3,7 +3,7 @@ import NamusKitUI
 import SwiftUI
 
 /// What the conversation's page shows of it: its timeline's rows, where it opens, its phase, the send button's mode,
-/// who's named where, quotes, its offers' cards and the one being countered, each row's entry, and its photos and
+/// who's named where, quotes, each row's entry, with its offer's card from ChatThread+Offers.swift, and its photos and
 /// videos full screen.
 extension ChatThread {
     /// The timeline's rows, oldest first, with the days in `calendar`: the conversation's notes, each day over its
@@ -124,24 +124,6 @@ extension ChatThread {
     /// The player of the voice message `id`.
     func voice(_ id: String) -> ChatVoice {
         voices[id] ?? ChatVoice()
-    }
-
-    /// The offers the conversation holds, as its steps so far leave them.
-    var offers: ChatOffers {
-        ChatOffers(messages)
-    }
-
-    /// The card of the offer `message` makes or counters, as the conversation's offers leave it; nil for an answer,
-    /// which shows as its text, and for anything else.
-    func offer(of message: SampleMessage) -> OfferSummary? {
-        guard case .offer = message.content else { return nil }
-        return offers.summary(of: message)
-    }
-
-    /// The offer the person is countering, as the sheet that asks for their amount shows it, with its amount in the
-    /// field; nil while they aren't.
-    var countering: OfferSummary? {
-        counteredItem.flatMap { id in messages.first { $0.id == id } }.flatMap(offer(of:))
     }
 
     /// What the row of `message`, at `run`, draws.
