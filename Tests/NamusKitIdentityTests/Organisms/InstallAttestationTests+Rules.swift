@@ -105,13 +105,34 @@ extension InstallAttestationTests {
         service.fail(.attestKey, with: .serverUnavailable)
 
         let first = Task { try await proof(from: attestation) }
-        #expect(await eventually { held.keysHeld == 1 })
+        #expect(await eventually { held.callsHeld(.generateKey) == 1 })
         let second = Task { try await proof(from: attestation) }
         #expect(await eventually { held.supportChecks == 2 })
-        held.releaseKeys()
+        held.release(.generateKey)
 
         await #expect(throws: AppAttestError.serverUnavailable) { try await first.value }
         await #expect(throws: AppAttestError.serverUnavailable) { try await second.value }
         #expect(attestationsAsked == 1)
+    }
+
+    @Test func proofsAskedForAtOnceThatFindTheKnownKeyInvalidShareOneNewKey() async throws {
+        let held = HeldAppAttest(service, holding: [.generateAssertion])
+        let attestation = InstallAttestation(service: held, secrets: secrets)
+        _ = try await proof(from: attestation)
+        try await attestation.serverKnowsKey("key-1")
+        // As after the app was deleted and installed again, with the secret store kept: the device holds no key-1.
+        service.fail(.generateAssertion, with: .invalidKey, .invalidKey)
+
+        let first = Task { try await proof(from: attestation) }
+        let second = Task { try await proof(from: attestation) }
+        #expect(await eventually { held.callsHeld(.generateAssertion) == 2 })
+        held.release(.generateAssertion)
+
+        let key2 = InstallAttestation.Proof.attestation(keyID: "key-2", data: Data("attestation-2".utf8))
+        #expect(try await first.value == key2)
+        #expect(try await second.value == key2)
+        // key-1 before, and key-2 for both proofs.
+        #expect(keysMade == 2)
+        #expect(attestationsAsked == 2)
     }
 }

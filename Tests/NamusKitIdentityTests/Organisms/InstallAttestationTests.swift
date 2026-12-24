@@ -170,11 +170,11 @@ extension InstallAttestationTests {
         let attestation = InstallAttestation(service: held, secrets: secrets)
 
         async let first = proof(from: attestation)
-        #expect(await eventually { held.keysHeld == 1 })
+        #expect(await eventually { held.callsHeld(.generateKey) == 1 })
         async let second = proof(from: attestation)
         // Each proof asks whether the device can attest, then decides at once whether to make a key.
         #expect(await eventually { held.supportChecks == 2 })
-        held.releaseKeys()
+        held.release(.generateKey)
 
         let proofs = [try await first, try await second]
         #expect(proofs == Array(repeating: .attestation(keyID: "key-1", data: Data("attestation-1".utf8)), count: 2))
@@ -205,12 +205,12 @@ extension InstallAttestationTests {
         let held = HeldAppAttest(service)
         let attestation = InstallAttestation(service: held, secrets: secrets)
         let first = Task { try await proof(from: attestation) }
-        #expect(await eventually { held.keysHeld == 1 })
+        #expect(await eventually { held.callsHeld(.generateKey) == 1 })
 
         try await attestation.reset()
         let second = Task { try await proof(from: attestation) }
-        #expect(await eventually { held.keysHeld == 2 })
-        held.releaseKeys()
+        #expect(await eventually { held.callsHeld(.generateKey) == 2 })
+        held.release(.generateKey)
 
         await #expect(throws: CancellationError.self) { try await first.value }
         guard case .attestation(let keyID, _)? = try await second.value else {
@@ -220,6 +220,28 @@ extension InstallAttestationTests {
         try await attestation.serverKnowsKey(keyID)
         let relaunched = try await proof(from: makeAttestation())
         #expect(relaunched == .assertion(keyID: keyID, data: Data("assertion-1".utf8)))
+        #expect(keysMade == 2)
+    }
+
+    @Test func aForgottenKeyMadeLateLeavesTheNextProofWaitingForTheOneAfterTheReset() async throws {
+        let held = HeldAppAttest(service)
+        let attestation = InstallAttestation(service: held, secrets: secrets)
+        let first = Task { try await proof(from: attestation) }
+        #expect(await eventually { held.callsHeld(.generateKey) == 1 })
+        try await attestation.reset()
+        let second = Task { try await proof(from: attestation) }
+        #expect(await eventually { held.callsHeld(.generateKey) == 2 })
+
+        // The key the reset forgot is made, key-1, while the second proof's key is still held.
+        held.release(.generateKey, first: 1)
+        await #expect(throws: CancellationError.self) { try await first.value }
+        let third = Task { try await proof(from: attestation) }
+        #expect(await eventually { held.supportChecks == 3 })
+        held.release(.generateKey)
+
+        let key2 = InstallAttestation.Proof.attestation(keyID: "key-2", data: Data("attestation-1".utf8))
+        #expect(try await second.value == key2)
+        #expect(try await third.value == key2)
         #expect(keysMade == 2)
     }
 
