@@ -47,8 +47,9 @@
 // SocketSource for what arrives.
 //
 // Every bound is a count: the events a page asks for, the arriving events held until it hands them on, the IDs it
-// remembers, and the IDs each of Reconcile's reads asks for; a ScanSource's lines are held to a length too. It logs what it does through Options.Log: its states' changes, its backfills' counts and its failures,
-// never an event or its ID.
+// remembers, and the IDs each of Reconcile's reads asks for; a ScanSource's lines are held to a length too. A second
+// read whole, with no limit, holds no more, as its events come one at a time. It logs what it does through Options.Log:
+// its states' changes, its backfills' counts and its failures, never an event or its ID.
 //
 // Level: organism.
 package follow

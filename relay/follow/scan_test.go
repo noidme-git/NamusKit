@@ -29,10 +29,10 @@ func TestMain(m *testing.M) {
 }
 
 // fakeScan is a relay's scan command, as the test binary plays it, scripted by the files in folder. It records the
-// arguments it was given, in args.json, its environment, in env.json, and the folder it runs in, in dir.json. Then, when folder holds events.json, it
-// prints the events stored there that its last argument, a filter, matches, one JSON line each, as followtest's
-// Source reads them: newest first, as many as the filter's limit keeps; or else it prints out as it is. Then it waits
-// to be killed when folder holds hang, and exits with the status exit gives, or 0.
+// arguments it was given, in args.json, its environment, in env.json, and the folder it runs in, in dir.json. Then,
+// when folder holds events.json, it prints the events stored there that its last argument, a filter, matches, one JSON
+// line each, as followtest's Source reads them: newest first, as many as the filter's limit keeps; or else it prints
+// out as it is. Then it waits to be killed when folder holds hang, and exits with the status exit gives, or 0.
 func fakeScan(folder string) int {
 	record := func(name string, value any) {
 		written, _ := json.Marshal(value)

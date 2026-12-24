@@ -352,7 +352,8 @@ func TestNewSocketSourceRefusesOptionsOutOfRange(t *testing.T) {
 	noLimit.Dial.MaxMessage = 0
 	negativePing := socketOptions(clock)
 	negativePing.Ping = -time.Second
-	for name, opts := range map[string]follow.SocketOptions{"no message limit": noLimit, "a ping below zero": negativePing} {
+	for name, opts := range map[string]follow.SocketOptions{"no message limit": noLimit,
+		"a ping below zero": negativePing} {
 		if _, err := follow.NewSocketSource("ws://[::1]:7777/", opts); !errors.Is(err, follow.ErrOptions) {
 			t.Errorf("%s: NewSocketSource returned %v, want ErrOptions", name, err)
 		}
