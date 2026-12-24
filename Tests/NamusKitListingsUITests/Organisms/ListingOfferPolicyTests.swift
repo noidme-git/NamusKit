@@ -28,7 +28,7 @@ struct ListingOfferPolicyTests {
     }
 
     /// The seller's policy for the bicycle at `pricing`, under `rules`, over a started centre.
-    init(rules: ListingOffer.Negotiation, pricing: Listing.Pricing = negotiable) async throws {
+    init(rules: ListingOffer.Negotiation, pricing: Listing.Pricing = negotiable, log: Log = .disabled) async throws {
         let clock = clock
         let service = InMemoryListingService(
             account: Samples.seller, categories: [Samples.category], listings: [Samples.bicycle(pricing: pricing)],
@@ -42,7 +42,7 @@ struct ListingOfferPolicyTests {
         try await center.start()
         await center.refresh([.ownListings])
         policy = ListingOfferPolicy(
-            center: center, listingID: Samples.bicycle().id, negotiation: rules, now: { clock.date }
+            center: center, listingID: Samples.bicycle().id, negotiation: rules, now: { clock.date }, log: log
         )
     }
 
