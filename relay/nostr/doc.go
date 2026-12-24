@@ -5,7 +5,8 @@
 //
 // It reads JSON through package strict: every key exactly, none twice at any depth, and every value of its field's
 // type, so what this package reads is what any other strict reader of the same bytes reads. A refusal is a
-// strict.Errors, each with its JSON path and its Problem: strict's own, or one this package declares.
+// strict.Errors, each with its JSON path and its Problem: strict's own, or one this package declares, which it gathers
+// with a strict.Collector, so they keep strict's bounds.
 //
 // It works on values only: no I/O, no clock and no logging. Its signature check is for public data only (an event's
 // key, ID and signature), and isn't constant time; nothing here signs or holds a secret key. A part that publishes
