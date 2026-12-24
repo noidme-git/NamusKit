@@ -68,11 +68,11 @@ and the most urgent go first: `.high` for what a person just did, `.normal`, and
 app publishes again, which leave the last writes for the more urgent, so background work never holds up what a person
 types. Logins, subscriptions and their ends aren't paced, and an event the relay sends again itself, on a new socket or
 after a login, takes no second write. A pool paces each relay no faster than the write buckets it publishes, for its
-network and for one key, when they're stricter, and a `rate-limited:` answer holds every write for the wait the relay
-asks, or a second when it asks for none. A relay isn't trusted: a hold lasts at most
-``Relay/Pacing/maximumRetryAfter``, one write refills in no longer, and a publish waits at most
-``Relay/Pacing/maximumWait`` for its write, or ends timed out, unsent. The relay logs only the numbers it paces by and
-how long it holds its writes.
+network and for one key, when they're stricter, from the moment it reads them, the writes already spent counted; and a
+`rate-limited:` answer holds every write for the wait the relay asks, or a second when it asks for none. A relay isn't
+trusted: a hold lasts at most ``Relay/Pacing/maximumRetryAfter``, one write refills in no longer, and a publish waits at
+most ``Relay/Pacing/maximumWait`` for its write, or ends timed out, unsent. The relay logs only the numbers it paces by
+and how long it holds its writes.
 
 A ``RelayInformationFetcher`` asks a relay about itself (NIP-11) on the app's network route, and keeps each answer, a
 day by default: its ``RelayInformation``, with the ``RelayLimits`` it publishes, each one it leaves out at a

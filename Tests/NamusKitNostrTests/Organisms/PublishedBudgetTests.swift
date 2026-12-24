@@ -116,6 +116,57 @@ struct PublishedBudgetTests {
         }
     }
 
+    @Test func limitsLandingInTheMiddleOfABulkPaceItsRestWithNoRefusal() async throws {
+        // The relay's information comes only once the test moves its server's clock on: after the bulk has begun.
+        let serverClock = ManualClock()
+        let document = Self.publishing(#""key":{"burst":20,"refill_per_second":0.2}"#)
+        let server = StubServer(clock: serverClock) { _ in
+            .text(document, headers: ["Content-Type": "application/nostr+json"]).delayed(by: .seconds(1))
+        }
+        let url = try #require(URL(string: "wss://\(server.host)/"))
+        let fetcher = RelayInformationFetcher(route: server.makeRoute(), clock: ManualClock(), now: { fixedNow })
+        let harness = PlanHarness([url], information: fetcher)
+        let socket = try #require(try await harness.open().first)
+        let clock = harness.relays[0].clock
+        var bucket = PublishedBucket(burst: 20, refillPerSecond: 0.2)
+
+        // Until then the relay's own pacing lets low writes take 20 of its 30 at once, leaving the last 10 for more
+        // urgent ones, and the relay's bucket of 20 takes them all.
+        let publishing = try publish(25, under: PublishPlan(priority: .low), to: harness.pool)
+        #expect(await eventually { socket.sentMessages.count >= 20 })
+        try await answer(20, on: socket, as: &bucket)
+        #expect(await eventually {
+            clock.pendingWaits.contains(where: RelayPacingTests.isOneRefill) || socket.sentMessages.count > 20
+        })
+        #expect(socket.sentMessages.count == 20)
+
+        // The limits land. The 20 writes spent stay spent, so the 5 waiting go at the relay's pace: once its bucket
+        // has refilled past the last 10, the first after 55 seconds, then one every 5 seconds.
+        await serverClock.waitForSleepers(count: 1)
+        serverClock.advance(by: .seconds(1))
+        #expect(await harness.pool.information(for: url)?.limits.writesPerKey?.burst == 20)
+        clock.advance(by: .seconds(1))
+        bucket.pass(seconds: 1)
+        #expect(await eventually { clock.pendingWaits.contains(.seconds(54)) || socket.sentMessages.count > 20 })
+        #expect(socket.sentMessages.count == 20)
+        clock.advance(by: .seconds(54))
+        bucket.pass(seconds: 54)
+        try await answer(1, on: socket, as: &bucket)
+        for sent in 22...25 {
+            #expect(await eventually {
+                (clock.pendingWaits.contains(.seconds(10)) == false && clock.pendingWaits.contains(.seconds(5)))
+                    || socket.sentMessages.count >= sent
+            })
+            #expect(socket.sentMessages.count == sent - 1)
+            clock.advance(by: .seconds(5))
+            bucket.pass(seconds: 5)
+            try await answer(1, on: socket, as: &bucket)
+        }
+        for task in publishing {
+            #expect(await task.cancellableValue.verdict == .accepted)
+        }
+    }
+
     @Test func theStricterOfTheNetworksAndTheKeysBucketsPacesTheRelay() async throws {
         let informed = try InformedRelay(Self.publishing(#"""
             "network":{"burst":10,"refill_per_second":2},"key":{"burst":20,"refill_per_second":0.5}

@@ -58,10 +58,10 @@ public actor Relay {
     static let otherFrameQueueCapacity = 64
 
     nonisolated let configuration: Configuration
-    /// How the app asked for the relay's events to be paced, or `nil` when they aren't.
-    nonisolated let pacing: Pacing?
-    /// Makes a write budget of a pacing, on the relay's clock and logging to its log.
-    nonisolated let makeWriteBudget: @Sendable (Pacing) -> WriteBudget
+    /// The budget each event takes a write from before it goes, for the relay's life, and how the app asked for the
+    /// relay's events to be paced, which it starts at: `nil` when they aren't paced. ``paceWrites(within:)`` keeps it
+    /// no faster than the write buckets the relay publishes.
+    nonisolated let writeBudget: (pacing: Pacing, budget: WriteBudget)?
     nonisolated let connection: WebSocketConnection
     nonisolated let session: RelaySession
     /// The relay's clock, started when the relay was made: every wait and timeout goes through it.
@@ -73,9 +73,6 @@ public actor Relay {
     let controlStream: AsyncStream<ClientMessage>
     let controlContinuation: AsyncStream<ClientMessage>.Continuation
 
-    /// The budget each event takes a write from before it goes, and the pacing it's made of: the app's, no faster
-    /// than the write buckets the relay publishes. `nil` when events aren't paced.
-    var writeBudget: (pacing: Pacing, budget: WriteBudget)?
     /// Open subscriptions, by ID.
     var channels: [String: SubscriptionChannel] = [:]
     /// Events waiting for the relay's answer, by ID.
@@ -132,10 +129,7 @@ public actor Relay {
         self.now = now
         let stopwatch = Stopwatch(clock)
         self.stopwatch = stopwatch
-        let makeWriteBudget = Self.writeBudgetMaker(on: clock, log: log)
-        self.pacing = pacing
-        self.makeWriteBudget = makeWriteBudget
-        writeBudget = pacing.map { ($0, makeWriteBudget($0)) }
+        writeBudget = pacing.map { ($0, Self.makeWriteBudget(for: $0, on: clock, log: log)) }
         var log = log
         log.category = "nostr.relay"
         self.log = log
@@ -205,20 +199,15 @@ public actor Relay {
         )
     }
 
-    /// Makes the write budget of a pacing on `clock`, logging to `log`.
-    private static func writeBudgetMaker(
-        on clock: some Clock<Duration>,
-        log: Log
-    ) -> @Sendable (Pacing) -> WriteBudget {
-        { pacing in
-            WriteBudget(
-                burst: pacing.burst,
-                refillPerSecond: pacing.refillPerSecond,
-                reserves: pacing.reserves,
-                clock: clock,
-                log: log
-            )
-        }
+    /// The write budget `pacing` starts the relay at, on `clock`, logging to `log`.
+    private static func makeWriteBudget(for pacing: Pacing, on clock: some Clock<Duration>, log: Log) -> WriteBudget {
+        WriteBudget(
+            burst: pacing.burst,
+            refillPerSecond: pacing.refillPerSecond,
+            reserves: pacing.reserves,
+            clock: clock,
+            log: log
+        )
     }
 
     deinit {

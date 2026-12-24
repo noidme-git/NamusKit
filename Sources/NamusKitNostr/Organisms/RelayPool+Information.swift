@@ -67,14 +67,16 @@ extension RelayPool {
         return read
     }
 
-    /// Keeps what a read of the relay with `url` gave, unless the read was stopped: called from the read's own task,
-    /// which every way of ending a read cancels before it lets another start.
-    private func keep(_ information: RelayInformation?, of url: URL) {
+    /// Keeps what a read of the relay with `url` gave, unless the read was stopped, and paces the relay's writes no
+    /// faster than the write buckets it publishes from then on: called from the read's own task, which every way of
+    /// ending a read cancels before it lets another start.
+    private func keep(_ information: RelayInformation?, of url: URL) async {
         guard !Task.isCancelled else { return }
         informationReads[url] = nil
         guard let information else { return }
         knownInformation[url] = information
         log.debug("Keeping to \(redacted: url.absoluteString)'s published limits")
+        await relay(for: url)?.paceWrites(within: information.limits)
     }
 
     /// Stops reading the information of the relay with `url`, and forgets what was read.

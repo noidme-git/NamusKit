@@ -19,7 +19,8 @@ extension Relay {
     /// change.
     ///
     /// A ``RelayPool`` paces each relay no faster than the write buckets it publishes, for its network and for one key,
-    /// when they're stricter (``RelayLimits/writesPerNetwork``, ``RelayLimits/writesPerKey``). When the relay refuses
+    /// when they're stricter (``RelayLimits/writesPerNetwork``, ``RelayLimits/writesPerKey``), from the moment it
+    /// reads them: the writes already spent stay spent, and those waiting go at the new pace. When the relay refuses
     /// an event as too many (`rate-limited:`), its count is ahead of the client's: the budget empties, and every write
     /// waits the time the refusal asks for (``RelayReason/retryAfter``), or a second when it asks for none, before the
     /// budget starts to refill.

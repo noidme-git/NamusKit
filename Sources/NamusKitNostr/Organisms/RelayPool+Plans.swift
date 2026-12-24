@@ -94,12 +94,10 @@ extension RelayPool {
         to relays: [Relay],
         at priority: WriteBudget.Priority
     ) async -> [URL: PublishOutcome] {
-        let paced = relays.map { (relay: $0, limits: publishedLimits(of: $0.url).limits) }
-        return await withTaskGroup(of: (URL, PublishOutcome).self) { group in
-            for (relay, limits) in paced {
+        await withTaskGroup(of: (URL, PublishOutcome).self) { group in
+            for relay in relays {
                 group.addTask {
-                    await relay.paceWrites(within: limits)
-                    return (relay.url, await relay.publish(event, priority: priority))
+                    (relay.url, await relay.publish(event, priority: priority))
                 }
             }
             var outcomes: [URL: PublishOutcome] = [:]

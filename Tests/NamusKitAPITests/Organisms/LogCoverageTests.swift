@@ -108,6 +108,8 @@ struct LogCoverageTests {
         await budget.exhaust()
         await budget.exhaust(for: .seconds(5))
         await budget.refund()
+        await budget.setPace(burst: 2, refillPerSecond: 0.5)
+        await budget.setPace(burst: 2, refillPerSecond: 0.5)
 
         let category = "api.write-budget"
         expectEntry(.debug, category, "A high write joined the queue: 1 waiting")
@@ -120,6 +122,9 @@ struct LogCoverageTests {
         expectEntry(.info, category, "Emptied the budget")
         expectEntry(.notice, category, "Emptied the budget, and holding every write for 5.0 seconds")
         expectEntry(.debug, category, "Kept a write that never left: writes are held")
+        // Held, the budget stays empty at a bigger burst; a pace it already has changes nothing.
+        expectEntry(.debug, category, "Changed the pace to 2 at once, then 0.5 a second: 0 left")
+        #expect(entries(saying: "Changed the pace").count == 1)
         #expect(sink.entries.allSatisfy { $0.category == category })
         // An app emptying the budget is an action, holding writes a fallback; the rest is the budget's own state.
         #expect(sink.entries.filter { !$0.message.hasPrefix("Emptied") }.allSatisfy { $0.level == .debug })

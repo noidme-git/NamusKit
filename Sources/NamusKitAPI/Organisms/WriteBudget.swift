@@ -43,10 +43,10 @@ public actor WriteBudget {
     }
 
     /// How many writes can go at once when the budget is full.
-    public nonisolated let burst: Int
+    public private(set) var burst: Int
 
     /// How many writes are added back to the budget each second.
-    public nonisolated let refillPerSecond: Double
+    public private(set) var refillPerSecond: Double
 
     private struct Waiter {
         let id: UInt64
@@ -57,7 +57,8 @@ public actor WriteBudget {
     /// A hair under a whole write counts as one: refills are counted in floating point.
     private static let slack = 1e-9
 
-    private let reserves: [Priority: Double]
+    /// How many writes each priority leaves for more urgent ones, as given: ``reserve(for:)`` holds them to the burst.
+    private let reserves: [Priority: Int]
     private let stopwatch: Stopwatch
     private var tokens: Double
     private var refilledAt: Duration
@@ -86,14 +87,10 @@ public actor WriteBudget {
         clock: some Clock<Duration> = ContinuousClock(),
         log: Log = .disabled
     ) {
-        precondition(burst >= 1, "A write budget needs a burst of at least one write.")
-        precondition(
-            refillPerSecond > 0 && refillPerSecond.isFinite,
-            "A write budget needs a positive, finite refill rate."
-        )
+        Self.checkPace(burst: burst, refillPerSecond: refillPerSecond)
         self.burst = burst
         self.refillPerSecond = refillPerSecond
-        self.reserves = reserves.mapValues { Double(min(max(0, $0), burst - 1)) }
+        self.reserves = reserves
         let stopwatch = Stopwatch(clock)
         self.stopwatch = stopwatch
         tokens = Double(burst)
@@ -151,6 +148,29 @@ public actor WriteBudget {
             log.info("Emptied the budget")
         }
         release()
+    }
+
+    /// Changes how many writes the budget holds when full and how fast it refills, keeping what it has spent: the
+    /// writes taken and not yet refilled stay taken, out of the new burst, and the writes waiting go at the new pace.
+    /// While writes are held, the budget stays empty until the hold ends, as the server's count is full.
+    ///
+    /// - Parameters:
+    ///   - burst: How many writes can go at once when the budget is full; at least 1.
+    ///   - refillPerSecond: How many writes are added back each second; more than 0.
+    /// - Returns: Whether the pace changed.
+    @discardableResult
+    package func setPace(burst: Int, refillPerSecond: Double) -> Bool {
+        Self.checkPace(burst: burst, refillPerSecond: refillPerSecond)
+        guard burst != self.burst || refillPerSecond != self.refillPerSecond else { return false }
+        refill(at: stopwatch.elapsed)
+        if heldUntil == nil {
+            tokens = min(Double(burst), max(0, tokens - Double(self.burst - burst)))
+        }
+        self.burst = burst
+        self.refillPerSecond = refillPerSecond
+        log.debug("Changed the pace to \(burst) at once, then \(refillPerSecond) a second: \(availableCount) left")
+        release()
+        return true
     }
 
     /// Gives back a write that was taken but never sent, so that it doesn't count against the budget.
@@ -241,8 +261,19 @@ public actor WriteBudget {
         Int(tokens + Self.slack)
     }
 
+    /// How many writes `priority` leaves for more urgent ones: none for ``Priority/high``, and at most one less than
+    /// the burst, so every priority can still go.
     private func reserve(for priority: Priority) -> Double {
-        priority == .high ? 0 : reserves[priority, default: 0]
+        priority == .high ? 0 : Double(min(max(0, reserves[priority, default: 0]), burst - 1))
+    }
+
+    /// Stops on a pace no budget can keep: no write at once, or no refill.
+    private static func checkPace(burst: Int, refillPerSecond: Double) {
+        precondition(burst >= 1, "A write budget needs a burst of at least one write.")
+        precondition(
+            refillPerSecond > 0 && refillPerSecond.isFinite,
+            "A write budget needs a positive, finite refill rate."
+        )
     }
 
     /// Runs ``release()`` again at `mark`, in place of any timer set before.
