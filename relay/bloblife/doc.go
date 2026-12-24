@@ -16,6 +16,10 @@
 //     the classifier's label, which the server hands to the moderation worker. A check that reaches no verdict, as
 //     when the classifier's service is down, keeps the blob pending and due again after a wait that grows with each
 //     try; the server, which owns the clock, runs it again then.
+//   - A namespace that takes reports (BUD-09) reads each, signed by its reporter, as a ticket draft about every blob
+//     it names that the server holds, for the type of report it gives it, naming the report, its reporter, what else
+//     it names and the blob's owners, and never what it says. A body that isn't such a report is refused with
+//     BadReport, and one of blobs the server holds none of with NotHeld.
 //   - Retention deletes a blob no live event named within OrphanAfter of its upload, one no live event has named for
 //     UnusedAfter, and any blob past its Lifetime, by its record and the time; never one a ticket holds, or one
 //     quarantined for a moderator.

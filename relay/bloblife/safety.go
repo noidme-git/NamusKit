@@ -17,15 +17,16 @@ func (l *Lifecycle) Due(record Record) bool {
 	return l.classifier != nil && record.Safety == contract.SafetyPending && !l.now().Before(record.NextCheck)
 }
 
-// DraftSource is the source of the drafts a Lifecycle writes, as a ticket names the part of the relay that wrote it.
-const DraftSource = "blob.safety"
+// SafetySource is the source of the drafts a safety check writes, as a ticket names the part of the relay that wrote
+// it.
+const SafetySource = "blob.safety"
 
 // Check asks the classifier about record when its check is due, and returns the record its verdict makes:
 //
 //   - clean, which the server serves;
 //   - flagged or blocked, which are quarantined, served to no one and kept for a moderator, labelled with the
 //     classifier's label, or "blob.flagged" or "blob.blocked" when that is no name. Its Effects hold a ticket draft
-//     about the blob from DraftSource, for that reason, of the clock class the policy gives the label, naming the
+//     about the blob from SafetySource, for that reason, of the clock class the policy gives the label, naming the
 //     owners' keys;
 //   - pending still, when the classifier reached no verdict: it returned an error, which Check returns as it is, or
 //     an undecided verdict, or one with no state, for which Check returns ErrVerdict. The blob is due again after a
@@ -51,7 +52,7 @@ func (l *Lifecycle) Check(ctx context.Context, record Record) (Record, Effects, 
 	case contract.SafetyFlagged, contract.SafetyBlocked:
 		record.Safety, record.NextCheck, record.Tries = verdict.State, time.Time{}, 0
 		record.Label, record.Quarantined = reasonOf(verdict), true
-		draft := l.draft(record, now)
+		draft := l.draft(record, record.Label, SafetySource, now, nil)
 		return record, Effects{Draft: &draft}, nil
 	}
 	return l.retry(record, now), Effects{}, ErrVerdict
@@ -82,20 +83,6 @@ func reasonOf(verdict contract.SafetyVerdict) string {
 		return "blob.blocked"
 	}
 	return "blob.flagged"
-}
-
-// draft is the ticket draft about record, written at now.
-func (l *Lifecycle) draft(record Record, now time.Time) contract.TicketDraft {
-	class, named := l.policy.Classes[record.Label]
-	if !named {
-		class = l.policy.DefaultClass
-	}
-	var refs []contract.Ref
-	for _, owner := range record.Owners {
-		refs = append(refs, contract.Ref{Type: contract.RefKey, Value: owner})
-	}
-	return contract.TicketDraft{Subject: contract.Ref{Type: contract.RefBlob, Value: record.Blob.Hash},
-		ReasonID: record.Label, Class: class, Source: DraftSource, At: now, Refs: refs}
 }
 
 // Serves reports whether the server serves record's blob now: it has an owner and isn't quarantined, the ban list

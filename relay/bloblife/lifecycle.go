@@ -24,18 +24,22 @@ type Options struct {
 }
 
 // Policy is a namespace's rules for its blobs. Its zero value serves no pending blob, waits the default times between
-// checks, keeps DefaultMaxOwners owners a blob, and deletes no blob by a clock.
+// checks, keeps DefaultMaxOwners owners a blob, deletes no blob by a clock, and takes no reports.
 type Policy struct {
 	// ServePending lets the server serve a blob before a classifier has found it clean. It is false for public
 	// images, so a reader gets nothing until the check is done, and true for sealed bytes, which no one checks.
 	ServePending bool
-	// Classes names the clock class of a ticket about a flagged or blocked blob by the classifier's label, as the
-	// instance's moderation clocks name them, such as "intimate-images" for "nudity". Each label and class is a name:
-	// one to 64 lowercase letters, digits, "." and "-", as a reason's rule is (package nostr).
+	// Classes names the clock class of a ticket about a blob by its label, as the instance's moderation clocks name
+	// them, such as "intimate-images" for "nudity": the label a classifier gives a flagged or blocked blob, or the
+	// type a report gives a reported one, one of NIP-56's. Each label and class is a name: one to 64 lowercase
+	// letters, digits, "." and "-", as a reason's rule is (package nostr).
 	Classes map[string]string
 	// DefaultClass names the clock class of a ticket whose label Classes doesn't name, as Classes does. A namespace
-	// with a classifier gives one.
+	// with a classifier, or that takes reports, gives one.
 	DefaultClass string
+	// Reports lets the server take reports of its blobs (BUD-09), each of which drafts a ticket about every blob it
+	// names that the server holds. It is true for public images, which anyone may see and report.
+	Reports bool
 	// RetryFirst is the wait after a check that reached no verdict, before the blob is due again; each try after
 	// doubles it, up to RetryLongest. Zero waits DefaultRetryFirst.
 	RetryFirst time.Duration
@@ -83,7 +87,7 @@ type Lifecycle struct {
 
 // New makes a Lifecycle, or refuses options that break their rules with an error that wraps ErrOptions and says
 // which: a Bans or Now not given; no Classifier where pending blobs aren't served, so no blob would ever be; a
-// Classifier with no DefaultClass; a label or class that isn't a name; a wait below zero, or a first wait longer than
+// Classifier, or Reports, with no DefaultClass; a label or class that isn't a name; a wait below zero, or a first wait longer than
 // the longest; a retention clock below zero; or a MaxOwners below zero or above MostOwners.
 func New(options Options) (*Lifecycle, error) {
 	switch {
@@ -94,19 +98,19 @@ func New(options Options) (*Lifecycle, error) {
 	case options.Classifier == nil && !options.Policy.ServePending:
 		return nil, fmt.Errorf("%w: no Classifier, and pending blobs aren't served", ErrOptions)
 	}
-	policy, err := options.Policy.resolve(options.Classifier != nil)
+	policy, err := options.Policy.resolve(options.Classifier != nil || options.Policy.Reports)
 	if err != nil {
 		return nil, err
 	}
 	return &Lifecycle{policy: policy, classifier: options.Classifier, bans: options.Bans, now: options.Now}, nil
 }
 
-// resolve checks the policy, for a namespace with a classifier when classifies, and returns a copy with each zero
-// value it gives a default for replaced by the default, and Classes copied, so a change to the caller's map changes
-// nothing.
-func (p Policy) resolve(classifies bool) (Policy, error) {
-	if (classifies || p.DefaultClass != "") && !isName(p.DefaultClass) {
-		return Policy{}, fmt.Errorf("%w: a DefaultClass that isn't a name, or none with a Classifier", ErrOptions)
+// resolve checks the policy, for a namespace that drafts tickets when drafts, and returns a copy with each zero value
+// it gives a default for replaced by the default, and Classes copied, so a change to the caller's map changes nothing.
+func (p Policy) resolve(drafts bool) (Policy, error) {
+	if (drafts || p.DefaultClass != "") && !isName(p.DefaultClass) {
+		return Policy{}, fmt.Errorf("%w: a DefaultClass that isn't a name, or none where tickets are drafted",
+			ErrOptions)
 	}
 	for label, class := range p.Classes {
 		if !isName(label) || !isName(class) {

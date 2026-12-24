@@ -13,6 +13,13 @@ const (
 	OwnersFull Reason = "blob.owners"
 	// NotOwner is a delete by a key that doesn't own the blob.
 	NotOwner Reason = "blob.owner"
+	// NoReports is a report to a namespace whose policy takes none. The server answers it with 404 Not Found.
+	NoReports Reason = "blob.reports"
+	// BadReport is a body that isn't a report of blobs a server takes (BUD-09), as Lifecycle.Report says. The server
+	// answers it with 400 Bad Request.
+	BadReport Reason = "blob.report"
+	// NotHeld is a report of blobs the server holds none of. The server answers it with 404 Not Found.
+	NotHeld Reason = "blob.unknown"
 )
 
 // Words are the server's words for the reason, in English, for the X-Reason header.
@@ -24,6 +31,12 @@ func (r Reason) Words() string {
 		return "this blob has as many owners as this server keeps"
 	case NotOwner:
 		return "only an owner of this blob deletes it"
+	case NoReports:
+		return "this server takes no reports"
+	case BadReport:
+		return "this isn't a signed report naming blobs that this server takes"
+	case NotHeld:
+		return "this server holds none of the blobs the report names"
 	}
 	return "the request is refused"
 }
