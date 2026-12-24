@@ -86,9 +86,9 @@ func (l Link) Path() string {
 // A request is a data-rights case of the key's, for ReasonExport, which the export is the evidence of, decided once
 // it's made. While a key's export lasts, Export answers each request for another with its link, and makes none.
 //
-// Each call writes for good: a request from a key with no lasting export, even one the relay never saw, opens a case
-// in the case store and keeps an export in the sealed store; one while an export lasts reads it, a read the sealed
-// store's index keeps. So the program that serves the route limits its requests per network.
+// Each request whose credential passes writes for good: one from a key with no lasting export, even a key the relay
+// never saw, opens a case in the case store and keeps an export in the sealed store; one while an export lasts reads
+// it, a read the sealed store's index keeps. So the program that serves the route limits its requests per network.
 //
 // A credential that doesn't pass is ErrCredential, wrapping httpauth's or nostr's problem, and nothing is made. A case
 // the store opened off the request's period, on a table Clocks didn't make, is ErrPeriod; the export is kept, and the
