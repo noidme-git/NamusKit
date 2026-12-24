@@ -136,37 +136,43 @@ struct VideoTranscoderTests {
         #expect(details.pixelSize == PixelSize(width: 160, height: 120))
     }
 
-    @Test("A cancelled transcode throws cancelled and leaves no file behind")
-    func cancels() async throws {
-        let directory = try TemporaryDirectory()
-        let source = directory.file("source.mp4")
-        let destination = directory.file("out.mp4")
-        try await Fixtures.writeVideo(to: source, width: 320, height: 240, frameCount: 60)
-
-        let operation = transcoder.transcode(source, to: destination)
-        operation.cancel()
-        await #expect(throws: MediaError.cancelled) {
-            try await operation.output
-        }
-        #expect(!FileManager.default.fileExists(atPath: destination.path))
+    /// How a test cancels a transcode: with the operation's own `cancel()`, or by cancelling the task that awaits its
+    /// output.
+    enum Cancelling: CaseIterable, Sendable {
+        case operation
+        case awaitingTask
     }
 
-    @Test("Cancelling the task that awaits a transcode cancels the transcode")
-    func cancelsFromAwaitingTask() async throws {
+    @Test(
+        "A cancelled transcode throws cancelled and leaves no file behind",
+        .timeLimit(.minutes(1)),
+        arguments: Cancelling.allCases
+    )
+    func cancels(_ cancelling: Cancelling) async throws {
         let directory = try TemporaryDirectory()
         let source = directory.file("source.mp4")
         let destination = directory.file("out.mp4")
-        try await Fixtures.writeVideo(to: source, width: 320, height: 240, frameCount: 60)
+        try await Fixtures.writeVideo(to: source, width: 160, height: 120, frameCount: 30)
 
-        let transcoder = transcoder
-        let waiting = Task {
-            withUnsafeCurrentTask { $0?.cancel() }
-            return try await transcoder.transcode(source, to: destination).output
+        // The writer holds at its first sample until the gate opens, and the gate opens only once the cancel is in:
+        // however slowly this test runs, the transcode can't end before the cancel, by finishing or failing. The first
+        // progress is reported just before that hold.
+        let gate = PumpGate()
+        let operation = VideoTranscoder(afterEachSample: gate.hold).transcode(source, to: destination)
+        let waiting = Task { try await operation.output }
+        var progress = operation.progress.makeAsyncIterator()
+        let firstProgress = await progress.next()
+        try #require(firstProgress != nil, "the writer took a first sample")
+        switch cancelling {
+        case .operation: operation.cancel()
+        case .awaitingTask: waiting.cancel()
         }
+        gate.open()
+
         await #expect(throws: MediaError.cancelled) {
             try await waiting.value
         }
-        #expect(!FileManager.default.fileExists(atPath: destination.path))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.url.path) == ["source.mp4"])
     }
 
     @Test("An HDR video comes out tone-mapped and tagged as standard Rec. 709")
