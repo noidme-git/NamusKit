@@ -91,6 +91,7 @@ struct FileBlockListStoreTests {
     @Test("A file has no other device: its stream of remote changes ends at once")
     func noRemoteChanges() async {
         var changes = FileBlockListStore(store: files).remoteChanges().makeAsyncIterator()
-        #expect(await changes.next() == nil)
+        let first = await changes.next()
+        #expect(first == nil)
     }
 }

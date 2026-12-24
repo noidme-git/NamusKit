@@ -34,7 +34,7 @@ extension LogCoverageTests {
         await list.unblock(.word("s3cret-word"))
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(5))
-        #expect(await eventually { store.saveCount == 1 })
+        _ = await sink.waitForEntry { $0.message.hasPrefix("Saved") }
         store.receive(BlockList.Snapshot(updatedDate: clock.date))
         _ = await sink.waitForEntry { $0.message.hasPrefix("Merged") }
 
@@ -145,7 +145,7 @@ extension LogCoverageTests {
         sourceLocation: SourceLocation = #_sourceLocation
     ) {
         let entries = sink.entries
-        #expect(entries.map(\.level) == expected.map(\.0), sourceLocation: sourceLocation)
+        #expect(entries.map(\.level) == expected.map { $0.0 }, sourceLocation: sourceLocation)
         for (entry, (_, start)) in zip(entries, expected) {
             #expect(entry.message.hasPrefix(start), "\(entry.message)", sourceLocation: sourceLocation)
         }

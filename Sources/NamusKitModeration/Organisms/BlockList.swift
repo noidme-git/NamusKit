@@ -104,6 +104,8 @@ public actor BlockList {
     ///   list then keeps the blocks made since in memory, saves nothing, and starts when this is called again.
     public func start() async throws(ModerationError) {
         guard !isStarted else { return }
+        // Followed from before the read, so no change another device saves meanwhile is missed.
+        let changes = store.remoteChanges()
         let saved: Snapshot?
         do {
             saved = try await store.load()
@@ -121,7 +123,7 @@ public actor BlockList {
         if merged != stored {
             noteChange()
         }
-        follow(store.remoteChanges())
+        follow(changes)
     }
 
     // MARK: Changing
@@ -223,12 +225,12 @@ public actor BlockList {
     private func save() async {
         tasks.finish(.save)
         let previous = lastWrite
-        let write = Task {
+        let writing = Task {
             await previous?.value
             await self.write()
         }
-        lastWrite = write
-        await write.value
+        lastWrite = writing
+        await writing.value
     }
 
     /// Writes the list to the store, unless it was written since it last changed or the list was wiped meanwhile.

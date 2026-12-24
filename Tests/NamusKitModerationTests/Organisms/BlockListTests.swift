@@ -128,10 +128,12 @@ struct BlockListTests {
         let list = makeList(store: store)
         try await list.start()
         var updates = list.updates().makeAsyncIterator()
-        #expect(await updates.next()?.items.isEmpty == true)
+        let first = await updates.next()
+        #expect(first?.items.isEmpty == true)
 
         try await list.block(.word("spoiler"))
-        #expect(await updates.next()?.items.keys.contains(.word("spoiler")) == true)
+        let next = await updates.next()
+        #expect(next?.items.keys.contains(.word("spoiler")) == true)
     }
 
     // MARK: Starting and other devices

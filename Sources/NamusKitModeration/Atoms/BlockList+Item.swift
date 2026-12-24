@@ -95,6 +95,6 @@ private struct ItemKey: CodingKey {
     }
 
     init?(intValue: Int) {
-        nil
+        return nil
     }
 }
