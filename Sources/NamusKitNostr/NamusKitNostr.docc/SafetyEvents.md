@@ -94,7 +94,8 @@ warning, a ``ContentWarningTag`` with the author's reason, if they gave one.
 
 A person's mute list is a ``ListEvent`` of kind ``Event/Kind/muteList``: the people, words, topics and threads they
 don't want to see. Anyone may read the items in its tags. Its private items are sealed with NIP-44 to the person's own
-key, through their signer, so only they can open them:
+key, through their signer, so only they can open them; put people there, unless the person means everyone to see whom
+they mute:
 
 ```swift
 var muted = ListEvent(kind: .muteList, publicItems: [.word("spoiler")], privateItems: [.person(stranger)])

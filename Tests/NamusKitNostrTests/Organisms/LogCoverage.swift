@@ -77,7 +77,7 @@ enum LogCoverage {
         "LabelEvent": "A codec: labels read from and written to their event, throwing what went wrong for its caller.",
         "ContentWarningTag": "A value: an event's warning that its content may be sensitive, and why.",
         "ProofOfWork": "Maths: mines and scores NIP-13 work; its caller logs what came of it.",
-        "GiftWrapping": "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log."
+        "GiftWrapping": "Pure cryptography and maths: seals, mines and opens gift wraps, throwing what went wrong."
     ]
 
     /// The logging lines that no test brings about, as they're written in the sources, each with the reason. Each
