@@ -100,9 +100,10 @@ const (
 	// ErrNoSource is a follower made with no source.
 	ErrNoSource Error = "follow: no source"
 	// ErrFilter is a filter no follower reads: one with a limit, which the follower sets for each read, or a search,
-	// which a relay answers once and never live; or, for a follower that reads live, one with an until, after which
-	// no event arrives.
-	ErrFilter Error = "follow: a filter with a limit, a search, or an until to read live"
+	// which a relay answers once and never live; for a follower that reads live, one with an until, after which no
+	// event arrives; or one nostr.Filter's MarshalJSON refuses, which no source could send, such as a kind out of
+	// range. The error that wraps it then gives nostr's refusal, which names JSON paths, never values.
+	ErrFilter Error = "follow: a filter no follower reads"
 	// ErrRunning is a Run called while the follower's Run runs.
 	ErrRunning Error = "follow: Run is running already"
 	// ErrOptions is options no follower takes: an unknown mode; a count or a margin below zero; a backoff out of its
@@ -213,6 +214,10 @@ func New(source Source, filter nostr.Filter, opts Options) (*Follower, error) {
 		opts.Margin < 0 || opts.IDsPerRead < 0 || opts.Resume != nil && opts.Mode == LiveOnly:
 		return nil, ErrOptions
 	}
+	name, err := fingerprint(filter)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrFilter, err)
+	}
 	if opts.Margin == 0 {
 		opts.Margin = DefaultMargin
 	}
@@ -246,7 +251,7 @@ func New(source Source, filter nostr.Filter, opts Options) (*Follower, error) {
 	f := &Follower{source: source, stored: opts.Stored, filter: filter, mode: opts.Mode, margin: opts.Margin,
 		page: opts.Page, idsPerRead: opts.IDsPerRead, queue: opts.Queue, backoff: opts.Backoff, clock: opts.Clock,
 		random: opts.Random, onState: opts.OnState, log: opts.Log, seen: newWindow(opts.Window), resume: opts.Resume,
-		name: fingerprint(filter)}
+		name: name}
 	if f.resume != nil {
 		if err := f.loadPoint(); err != nil {
 			return nil, err

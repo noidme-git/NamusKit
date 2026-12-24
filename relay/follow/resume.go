@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"iter"
 	"slices"
 	"time"
@@ -29,9 +28,10 @@ type ResumePoint struct {
 	CreatedAt int64 `json:"created_at"`
 }
 
-// fingerprint names a filter's conditions: the SHA-256, in hex, of its JSON with each list sorted, its repeats
-// dropped, so the order a filter lists its values in doesn't change it.
-func fingerprint(f nostr.Filter) string {
+// fingerprint names a filter's conditions: the SHA-256, in hex, of its JSON as NIP-01 gives it, with each list
+// sorted, its repeats dropped, so the order a filter lists its values in doesn't change it. It returns MarshalJSON's
+// refusal of a filter NIP-01 can't carry.
+func fingerprint(f nostr.Filter) (string, error) {
 	sorted := func(values []string) []string {
 		if values == nil {
 			return nil
@@ -49,10 +49,12 @@ func fingerprint(f nostr.Filter) string {
 		}
 		f.Tags = tags
 	}
-	// A filter holds lists, numbers and text alone, which encoding/json always writes.
-	text, _ := json.Marshal(f)
+	text, err := f.MarshalJSON()
+	if err != nil {
+		return "", err
+	}
 	sum := sha256.Sum256(text)
-	return hex.EncodeToString(sum[:])
+	return hex.EncodeToString(sum[:]), nil
 }
 
 // loadPoint reads the last resume point the follower's journal holds, keeping it when it's for the follower's

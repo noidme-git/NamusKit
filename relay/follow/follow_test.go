@@ -110,6 +110,10 @@ func TestNewRefuses(t *testing.T) {
 		{"an until, live", source, nostr.Filter{Until: &until}, follow.Options{}, follow.ErrFilter},
 		{"an until, live only", source, nostr.Filter{Until: &until}, follow.Options{Mode: follow.LiveOnly},
 			follow.ErrFilter},
+		{"a kind out of range", source, kinds(70_000), follow.Options{}, follow.ErrFilter},
+		{"a tag name of two letters", source, nostr.Filter{Tags: map[string][]string{"ab": {"x"}}}, follow.Options{},
+			follow.ErrFilter},
+		{"an ID that isn't hex", source, nostr.Filter{IDs: []string{"not an id"}}, follow.Options{}, follow.ErrFilter},
 		{"an unknown mode", source, kinds(note), follow.Options{Mode: 7}, follow.ErrOptions},
 		{"a queue below zero", source, kinds(note), follow.Options{Queue: -1}, follow.ErrOptions},
 	}
