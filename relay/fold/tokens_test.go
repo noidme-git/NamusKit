@@ -29,9 +29,10 @@ func token(start, end int, key string) fold.Token {
 	return fold.Token{Range: fold.Range{Start: start, End: end}, Key: key}
 }
 
-// Tokens reads what the kit reads in every case of the kit's tokens vectors.
+// Tokens reads what the kit reads in every case of the kit's tokens vectors. The kit has written them, so a run
+// without them fails, and a case that disagrees names itself and the OS that made the vectors.
 func TestTokensVectors(t *testing.T) {
-	vectors.Load(t, "tokens").Run(t, func(t *testing.T, c vectors.Case) {
+	vectors.Require(t, "tokens").Run(t, func(t *testing.T, c vectors.Case) {
 		var input tokensInput
 		var expect tokensExpect
 		c.Decode(t, &input, &expect)

@@ -17,9 +17,10 @@ type foldExpect struct {
 	Folded string `json:"folded"`
 }
 
-// Fold makes what the kit's fold makes of every case of the kit's fold vectors.
+// Fold makes what the kit's fold makes of every case of the kit's fold vectors. The kit has written them, so a run
+// without them fails, and a case that disagrees names itself and the OS that made the vectors.
 func TestFoldVectors(t *testing.T) {
-	vectors.Load(t, "fold").Run(t, func(t *testing.T, c vectors.Case) {
+	vectors.Require(t, "fold").Run(t, func(t *testing.T, c vectors.Case) {
 		var input foldInput
 		var expect foldExpect
 		c.Decode(t, &input, &expect)
