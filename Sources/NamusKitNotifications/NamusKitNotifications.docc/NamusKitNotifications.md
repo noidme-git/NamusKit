@@ -29,6 +29,10 @@ for it in tests, where it also acts as the person tapping and replying.
   and asks your server to forget it when the app's data is wiped.
 - **Notification service extensions.** ``PushContentRewriter`` rewrites a push before it's shown and hands the system
   the result exactly once, even when time runs out.
+- **A push relay.** ``PushRelayClient`` asks the app's own push relay, such as to wake someone's device: each request
+  sealed to a ``PushServerKey`` the app pins and padded to one size, and each answer read only when it was sealed for
+  that very request. The relay's address, keys and labels come from the app's ``PushRelayConfiguration``: the kit
+  holds none.
 
 Nothing in the kit is global: make each part once, where the app starts, and pass it on.
 
@@ -169,6 +173,35 @@ func application(_ application: UIApplication, didRegisterForRemoteNotifications
 }
 ```
 
+### Ask the app's push relay
+
+Pin the relay's keys in the order it moves through them, and give the labels its format is bound to:
+
+```swift
+let relay = PushRelayClient(
+    configuration: PushRelayConfiguration(
+        endpoint: URL(string: "https://push.example.com/v1")!,
+        serverKeys: [PushServerKey(id: 1, key: inUse), PushServerKey(id: 2, key: next)],
+        labels: .init(request: Data("example-push/v1/req".utf8), answer: Data("example-push/v1/resp".utf8))
+    ),
+    route: route,
+    store: settings,
+    log: log
+)
+
+switch await relay.send(["to": .string(pass)], operation: "push", requestID: pushID) {
+case .answered(let json):
+    handle(json)                   // the relay's own answer: only this ends the tries
+case .notSent:
+    break                          // nothing left the device
+case .noAnswer(let mayHaveArrived):
+    retryLater(sameID: mayHaveArrived)
+}
+```
+
+Keep one request ID for every try of one push, so the relay can tell a try from a new push. The client follows the
+relay's clock and its move to the next pinned key itself, and asks once more after each; it never retries otherwise.
+
 ### Erase notifications in a data wipe
 
 ```swift
@@ -241,6 +274,12 @@ await scheduler.chooseAction("reply", on: "message-42", text: "On my way")
 
 - ``PushRegistration``
 - ``PushContentRewriter``
+
+### Push relay
+
+- ``PushRelayClient``
+- ``PushRelayConfiguration``
+- ``PushServerKey``
 
 ### Schedulers
 
