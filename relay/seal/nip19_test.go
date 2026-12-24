@@ -71,6 +71,9 @@ func TestDecodeNPubRefuses(t *testing.T) {
 		want       error
 	}{
 		{"mixed case", "NPUB" + nip19NPub[4:], seal.NotBech32},
+		// U+212A, the Kelvin sign, is a capital whose small letter is ASCII's k, which bech32 has.
+		{"a character outside ASCII", strings.Replace(strings.ToUpper(nip19NPub), "K", "\u212a", 1),
+			seal.NotBech32},
 		{"a changed character", string(changed), seal.NotBech32},
 		{"a character bech32 hasn't", "npub1b" + nip19NPub[6:], seal.NotBech32},
 		{"no separator", "npub", seal.NotBech32},
@@ -263,6 +266,36 @@ func TestEncodePointersRefuses(t *testing.T) {
 	for name, pointer := range addresses {
 		if got, err := seal.EncodeNAddr(pointer); !errors.Is(err, seal.BadPointer) || got != "" {
 			t.Errorf("naddr with %s: got %q, %v; want BadPointer", name, got, err)
+		}
+	}
+}
+
+// A pointer is written only when it fits the 5,000 characters its form's decoder reads: with relays of an entry's
+// 255 bytes each, a pointer either reads back as itself or isn't written, for any number of them. Eleven such relays
+// fit in either form, beside an ID, an author and a kind or an address; twelve don't.
+func TestPointersWriteOnlyWhatTheyRead(t *testing.T) {
+	relay := "wss://" + strings.Repeat("r", 249)
+	var relays []string
+	for count := range 21 {
+		if count > 0 {
+			relays = append(relays, relay)
+		}
+		event := seal.EventPointer{ID: pointedEventID, Relays: relays, Author: alicePublicKey, Kind: kind(1)}
+		if text, err := seal.EncodeNEvent(event); err == nil {
+			if got, err := seal.DecodeNEvent(text); err != nil || !reflect.DeepEqual(got, event) {
+				t.Errorf("nevent with %d relays (%d characters) reads back as %+v, %v", count, len(text), got, err)
+			}
+		} else if !errors.Is(err, seal.BadPointer) || count < 12 {
+			t.Errorf("nevent with %d relays: %v", count, err)
+		}
+		address := seal.AddressPointer{Address: nostr.Address{Kind: 30402, PubKey: alicePublicKey,
+			Identifier: "item-1"}, Relays: relays}
+		if text, err := seal.EncodeNAddr(address); err == nil {
+			if got, err := seal.DecodeNAddr(text); err != nil || !reflect.DeepEqual(got, address) {
+				t.Errorf("naddr with %d relays (%d characters) reads back as %+v, %v", count, len(text), got, err)
+			}
+		} else if !errors.Is(err, seal.BadPointer) || count < 12 {
+			t.Errorf("naddr with %d relays: %v", count, err)
 		}
 	}
 }

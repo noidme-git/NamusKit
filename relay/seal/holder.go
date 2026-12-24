@@ -57,8 +57,8 @@ type LocalHolder struct {
 
 // NewLocalHolder makes the holder of key, which is written as a key file holds it: 64 hex digits, in either case, or
 // NIP-19's nsec, with any spaces or newlines before and after. It returns NotASecretKey for a key that isn't one,
-// and never quotes the key in an error. random gives each signature's auxiliary randomness: crypto/rand's Reader in a command, a
-// fixed reader in a test.
+// and never quotes the key in an error. random gives each signature's auxiliary randomness: crypto/rand's Reader in
+// a command, a fixed reader in a test.
 //
 // Reading the key's text isn't constant time; it happens once, as the holder is made. Everything the holder does
 // with the key afterwards is.

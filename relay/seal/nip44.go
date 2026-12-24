@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+	"math"
 	"math/bits"
 	"unicode/utf8"
 
@@ -49,8 +50,9 @@ const (
 	// longestShortLength is the longest text NIP-44's two-byte length carries. Longer text is written with two zero
 	// bytes, then its length in four.
 	longestShortLength = 1<<16 - 1
-	// longestLength is the longest text the six-byte length carries, and so the highest either limit can be.
-	longestLength = 1<<32 - 1
+	// longestLength is the highest either limit can be: the longest text the six-byte length carries, or, where an
+	// int has 32 bits, a quarter of the largest int, so a payload's padded and base64 lengths still fit in one.
+	longestLength = min(1<<32-1, math.MaxInt/4)
 	// defaultMaxEncrypted and defaultMaxDecrypted are Limits' defaults.
 	defaultMaxEncrypted, defaultMaxDecrypted = longestShortLength, 1 << 20
 )
@@ -58,7 +60,7 @@ const (
 // Limits are how long a text a ConversationKey encrypts and decrypts may be, in bytes of UTF-8. NIP-44 leaves each
 // implementation its own maximum; these are the ones of the Swift kits' ConversationKey.Limits, so the two read
 // each other's payloads. A zero field takes its default, and none goes past 4,294,967,295 bytes, the most the six-byte
-// length carries.
+// length carries, or 536,870,911 bytes where an int has 32 bits.
 type Limits struct {
 	// MaxEncrypted is the longest text Encrypt takes: 65,535 bytes by default, which every NIP-44 version 2 reader
 	// decrypts. Longer text is written with the six-byte length, which readers written before it can't decrypt.
@@ -255,13 +257,18 @@ func (k ConversationKey) Decrypt(payload string) (string, error) {
 // four for a length past 65,535; the padding must be that length's. It returns BadPadding for padding that isn't, and
 // PlaintextLength for text longer than maxDecrypted.
 func unpadded(padded []byte, maxDecrypted int) ([]byte, error) {
-	prefix, length := 2, int(binary.BigEndian.Uint16(padded))
-	if length == 0 {
-		prefix, length = 6, int(binary.BigEndian.Uint32(padded[2:]))
-		if length <= longestShortLength {
+	prefix, read := 2, uint64(binary.BigEndian.Uint16(padded))
+	if read == 0 {
+		prefix, read = 6, uint64(binary.BigEndian.Uint32(padded[2:]))
+		if read <= longestShortLength {
 			return nil, BadPadding
 		}
 	}
+	// A length past the padding's can't be its own; refusing it first keeps it within an int on every platform.
+	if read > uint64(len(padded)) {
+		return nil, BadPadding
+	}
+	length := int(read)
 	if len(padded) != prefix+paddedLength(length) {
 		return nil, BadPadding
 	}

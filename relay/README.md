@@ -21,7 +21,8 @@ below. The layout tests check this on every run.
 | Template | `Level: template.` | a ready-made wiring of organisms for one kind of use, with neutral values | uses any level below it |
 
 - **Test support** (fakes, a manual clock, fixtures) declares its level like any package, says so on the line beside
-  it, `Test support.`, and only tests and other test support import it.
+  it, `Test support.`, and only tests and other test support import it. A package in a folder named for its parent's
+  tests (`nostr/nostrtest`), or one that imports `testing` outside its tests, is test support and carries the line.
 - **A deployment is not a level here.** An instance file, with its profiles, lists and secret paths, belongs to the
   operator who runs it, and stays out of this tree.
 
