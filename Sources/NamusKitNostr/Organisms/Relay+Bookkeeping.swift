@@ -37,6 +37,13 @@ struct PublicationWaiter {
     }
 }
 
+/// A count waiting for a relay's answer (NIP-45).
+struct PendingCount {
+    let continuation: CheckedContinuation<Result<CountResult, NostrError>, Never>
+    /// The timer that ends the wait, cancelled once the answer comes.
+    let timer: Task<Void, Never>
+}
+
 /// The messages from a relay that failed their checks on one socket: the first was logged as a warning, and the rest
 /// are counted for a report.
 struct RejectedMessages {

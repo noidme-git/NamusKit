@@ -45,14 +45,27 @@ struct InformedPool {
     }
 }
 
-/// Searching (NIP-50) through a pool: a search goes only to the relays that list NIP-50, as a relay that doesn't
-/// search sends every event the rest of the filter matches.
+/// Searching (NIP-50) and counting (NIP-45) through a pool: a search goes only to the relays that list NIP-50, as a
+/// relay that doesn't search sends every event the rest of the filter matches; a count asks only the relays that list
+/// NIP-45, and gives each one's number, whether it's an estimate, or why there's none.
 @Suite(.timeLimit(.minutes(1)))
 struct SearchAndCountTests {
-    /// What a relay that searches publishes about itself.
+    /// What a relay that counts and searches publishes about itself.
     static let searching = #"{"supported_nips":[1,11,45,50]}"#
-    /// What a relay that doesn't search publishes.
+    /// What a relay that counts but doesn't search publishes.
+    static let counting = #"{"supported_nips":[1,11,45]}"#
+    /// What a relay that does neither publishes.
     static let plain = #"{"supported_nips":[1,11]}"#
+
+    /// The next message on `socket`, which must be a count: its subscription ID and filters.
+    static func nextCount(on socket: ScriptedSocket) async throws -> (id: String, filters: [Filter]) {
+        let message = try await socket.nextClientMessage()
+        guard case .count(let id, let filters) = message else {
+            Issue.record("Not a count: \(message)")
+            throw CancellationError()
+        }
+        return (id, filters)
+    }
 
     /// Checks that `socket` was sent nothing before a subscription made now, so nothing before it went out.
     static func expectNothingSent(on socket: ScriptedSocket, in pool: RelayPool) async throws {
@@ -61,6 +74,8 @@ struct SearchAndCountTests {
             == .request(subscriptionID: "probe", filters: [Filter(kinds: [.metadata])]))
         withExtendedLifetime(probe) {}
     }
+
+    // MARK: Search
 
     @Test func aFilterKeepsItsSearchInItsJSON() throws {
         let filter = Filter(kinds: [.textNote], search: "red bicycle")
@@ -120,5 +135,104 @@ struct SearchAndCountTests {
         #expect(await updates.next() == .endOfStoredEvents)
         #expect(await updates.next() == nil)
         try await Self.expectNothingSent(on: sockets[0], in: harness.pool)
+    }
+
+    // MARK: Count
+
+    @Test func aCountGivesEachRelaysNumberAndWhetherItsAnEstimate() async throws {
+        let harness = try InformedPool([Self.counting, Self.searching])
+        let urls = harness.urls
+        let sockets = try await harness.open()
+        let notes = Filter(kinds: [.textNote])
+        let answers = [CountResult(count: 12), CountResult(count: 93_412_452, isApproximate: true)]
+
+        let counting = Task { await harness.pool.count([notes]) }
+        for (socket, answer) in zip(sockets, answers) {
+            let (id, filters) = try await Self.nextCount(on: socket)
+            #expect(filters == [notes])
+            socket.deliver(.count(subscriptionID: id, answer))
+        }
+
+        let counts = await counting.value
+        #expect(counts == [urls[0]: .success(answers[0]), urls[1]: .success(answers[1])])
+    }
+
+    @Test func aRelayThatDoesntListNIP45IsntAskedToCount() async throws {
+        let harness = try InformedPool([Self.counting, Self.plain])
+        let urls = harness.urls
+        let sockets = try await harness.open()
+
+        let counting = Task { await harness.pool.count([Filter(kinds: [.textNote])]) }
+        let (id, _) = try await Self.nextCount(on: sockets[0])
+        sockets[0].deliver(.count(subscriptionID: id, CountResult(count: 3)))
+
+        let counts = await counting.value
+        #expect(counts == [urls[0]: .success(CountResult(count: 3)), urls[1]: .failure(.unsupportedByRelay(nip: 45))])
+        try await Self.expectNothingSent(on: sockets[1], in: harness.pool)
+    }
+
+    @Test func aCountWithASearchAsksOnlyTheRelaysThatSearchToo() async throws {
+        let harness = try InformedPool([Self.searching, Self.counting])
+        let urls = harness.urls
+        let sockets = try await harness.open()
+        let search = Filter(kinds: [.textNote], search: "bicycle")
+
+        let counting = Task { await harness.pool.count([search]) }
+        let (id, filters) = try await Self.nextCount(on: sockets[0])
+        #expect(filters == [search])
+        sockets[0].deliver(.count(subscriptionID: id, CountResult(count: 4)))
+
+        let counts = await counting.value
+        #expect(counts == [urls[0]: .success(CountResult(count: 4)), urls[1]: .failure(.unsupportedByRelay(nip: 50))])
+        try await Self.expectNothingSent(on: sockets[1], in: harness.pool)
+    }
+
+    @Test func aRelayThatClosesACountDoesntCount() async throws {
+        let harness = try InformedPool([Self.counting])
+        let urls = harness.urls
+        let sockets = try await harness.open()
+
+        let counting = Task { await harness.pool.count([Filter(kinds: [.textNote])]) }
+        let (id, _) = try await Self.nextCount(on: sockets[0])
+        sockets[0].deliver(.closed(subscriptionID: id, reason: RelayReason("unsupported: COUNT is off")))
+
+        #expect(await counting.value == [urls[0]: .failure(.unsupportedByRelay(nip: 45))])
+    }
+
+    @Test func aRelayThatDoesntAnswerInTimeHasNoCount() async throws {
+        let harness = try InformedPool([Self.counting])
+        let urls = harness.urls
+        let sockets = try await harness.open()
+        let clock = harness.relays[0].clock
+
+        let counting = Task { await harness.pool.count([Filter(kinds: [.textNote])]) }
+        _ = try await Self.nextCount(on: sockets[0])
+        await waitUntil { clock.pendingWaits.contains(.seconds(10)) }
+        clock.advance(by: .seconds(10))
+
+        #expect(await counting.value == [urls[0]: .failure(.noRelayAnswered)])
+    }
+
+    @Test func aRelayThatIsntConnectedHasNoCount() async throws {
+        let harness = try InformedPool([Self.counting])
+        let urls = harness.urls
+
+        await harness.pool.start()
+
+        #expect(await harness.pool.count([Filter(kinds: [.textNote])]) == [urls[0]: .failure(.noRelayAnswered)])
+    }
+
+    @Test func aCancelledCountGivesNoNumber() async throws {
+        let harness = try InformedPool([Self.counting])
+        let urls = harness.urls
+        let sockets = try await harness.open()
+
+        let counting = Task { await harness.pool.count([Filter(kinds: [.textNote])]) }
+        let (id, _) = try await Self.nextCount(on: sockets[0])
+        counting.cancel()
+
+        #expect(await counting.value == [urls[0]: .failure(.cancelled)])
+        // An answer that comes after is let go.
+        sockets[0].deliver(.count(subscriptionID: id, CountResult(count: 1)))
     }
 }

@@ -174,6 +174,8 @@ extension Relay {
             answer(eventID, isAccepted: isAccepted, reason: reason)
         case .endOfStoredEvents(let id):
             endStoredEvents(of: id)
+        case .count(let id, let result):
+            takeCount(id, result)
         case .closed(let id, let reason):
             close(id, reason: reason)
         case .notice(let text):
@@ -306,6 +308,9 @@ extension Relay {
     }
 
     func close(_ id: String, reason: RelayReason) {
+        if closeCount(id, reason: reason) {
+            return
+        }
         guard var channel = channels[id] else {
             log.debug("Ignored the relay closing \(redacted: id), which is closed already")
             return

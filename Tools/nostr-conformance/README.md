@@ -27,23 +27,27 @@ tests that read nostr-tools' fixtures.
    `namuskit-nostr/`: signed events of every kind class with tags of every shape, both ends of the date range and text
    that needs every JSON escape; NIP-44 version 2 conversation keys and payloads, at each padding step, at the longest
    text the two-byte length carries and beyond it, in the six-byte length; NIP-59 gift wraps with their seals and
-   rumors, one with a seal longer than 65,535 bytes; filters with the events each matches; and the messages a client
-   and a relay send, including the response to a challenge (NIP-42), as a `Relay` sent them.
+   rumors, one with a seal longer than 65,535 bytes; filters with the events each matches; the messages a client and
+   a relay send, including the response to a challenge (NIP-42), as a `Relay` sent them; and a count (NIP-45): the
+   `COUNT` a client sends, with a filter that searches (NIP-50), and a relay's exact and estimated answers.
 2. `check.mjs` verifies each with nostr-tools: event IDs, Schnorr signatures and NIP-19 forms; conversation keys,
    opening each payload and sealing its text again with its nonce; unwrapping each gift wrap with nostr-tools' NIP-59
-   and NIP-17 code; each filter's matches; and the messages, by playing them to nostr-tools' own relay client. It
+   and NIP-17 code; each filter's matches; and the messages and the count's answers, by playing them to nostr-tools'
+   own relay client, whose `COUNT` must be the one NamusKitNostr sent. It
    checks that it refuses changed values too, and that each fixture holds the cases the check is about (every kind
    class, both length forms, a response from every key, and so on), so a list cut short by mistake fails. Then it
    makes the same fixtures with nostr-tools into `nostr-tools/`, with public keys and NIP-19 forms it derives from the
-   secrets itself, and verifies its own the same way.
+   secrets itself, and verifies its own the same way; its count holds the `COUNT` only, as a client writes no
+   answers.
 3. NamusKitNostr's `ConformanceInputTests` verify nostr-tools' fixtures: they check that each holds every case the
    output tests wrote, by name; read its keys' NIP-19 forms, read its events, open and seal its payloads, unwrap its
-   gift wraps, match its filters, and read its messages. Each entry is checked on its own, so every one NamusKitNostr
-   refuses is reported by name.
+   gift wraps, match its filters, and read its messages and its `COUNT`. Each entry is checked on its own, so every
+   one NamusKitNostr refuses is reported by name.
 
 Every protocol value in a fixture is the exact JSON text its implementation wrote, so each side reads the bytes that
-would go over the wire. The fixtures' shapes are in `Tests/NamusKitNostrTests/Atoms/Conformance.swift`. Their keys come
-from NamusKitTesting's test seeds; they're public, and must never protect anything.
+would go over the wire. The fixtures' shapes are in `Tests/NamusKitNostrTests/Atoms/Conformance.swift`, and the
+count's in `Conformance+Count.swift` beside it. Their keys come from NamusKitTesting's test seeds; they're public, and
+must never protect anything.
 
 ## Known differences
 

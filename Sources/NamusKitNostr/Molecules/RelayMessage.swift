@@ -1,7 +1,7 @@
 import Foundation
 import NamusKitWire
 
-/// A message a relay sends a client (NIP-01, NIP-42).
+/// A message a relay sends a client (NIP-01, NIP-42, NIP-45).
 ///
 /// ``Relay`` reads these for you. Use them directly to read a relay's text some other way, or to play a relay in
 /// tests: ``init(parsing:)`` reads what a relay sent, and ``encoded()`` writes the text a relay sends.
@@ -25,9 +25,13 @@ public enum RelayMessage: Sendable, Hashable {
     /// `["AUTH", challenge]`: the relay asks the client for credentials: a response to this challenge (NIP-42).
     case challenge(String)
 
+    /// `["COUNT", id, {"count": n}]`: how many stored events match a count's filters (NIP-45), with
+    /// `"approximate": true` when the number is an estimate.
+    case count(subscriptionID: String, CountResult)
+
     /// Reads a message a relay sent.
     ///
-    /// - Throws: ``NostrError/unsupportedMessage(type:)`` for a type this kit doesn't read, such as `COUNT`;
+    /// - Throws: ``NostrError/unsupportedMessage(type:)`` for a type this kit doesn't read, such as `NEG-MSG`;
     ///   ``NostrError/malformedMessage`` for text that isn't a message; and, for an event, what
     ///   ``Event/init(parsing:)`` throws when it isn't authentic.
     public init(parsing text: some StringProtocol) throws(NostrError) {
@@ -48,9 +52,17 @@ public enum RelayMessage: Sendable, Hashable {
             let challenge = try MessageFields.onlyString(fields)
             guard !challenge.isEmpty else { throw .malformedMessage }
             self = .challenge(challenge)
+        case "COUNT":
+            self = try Self.count(fields)
         default:
             throw .unsupportedMessage(type: type)
         }
+    }
+
+    /// A `COUNT` message's fields: the subscription ID, and the count.
+    private static func count(_ fields: [JSONValue]) throws(NostrError) -> RelayMessage {
+        guard fields.count == 2 else { throw .malformedMessage }
+        return .count(subscriptionID: try MessageFields.string(fields[0]), try CountResult(json: fields[1]))
     }
 
     /// A `CLOSED` message's fields: the subscription ID, and the message, which some relays leave out.
@@ -87,6 +99,8 @@ public enum RelayMessage: Sendable, Hashable {
             ["NOTICE", .string(message)]
         case .challenge(let challenge):
             ["AUTH", .string(challenge)]
+        case .count(let id, let result):
+            ["COUNT", .string(id), result.json]
         }
         return JSONValue.canonicalText(value)
     }

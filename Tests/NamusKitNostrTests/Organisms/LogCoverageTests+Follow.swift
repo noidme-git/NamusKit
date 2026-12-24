@@ -6,8 +6,8 @@ import NamusKitTesting
 import Testing
 
 /// What a relay and a pool log as subscriptions read on with a cursor, as events that have expired are dropped, and
-/// as relays are asked to search: counts of relays, and IDs and URLs redacted; never a date a cursor holds, or the
-/// words searched for.
+/// as relays are asked to search and count: counts of relays and filters, and IDs and URLs redacted; never a date a
+/// cursor holds, the words searched for, or a relay's number.
 extension LogCoverageTests {
     @Test func aRelayLogsHowItsCursorReadsOnWithoutItsDates() async throws {
         let harness = RelayHarness(log: log)
@@ -58,6 +58,54 @@ extension LogCoverageTests {
         let dropped = "Dropped \(token(expired)) on \(token("alice-inbox")): it had expired as it came"
         expectEntry(.debug, "nostr.relay", dropped)
         expectNothingPersonal(revealing: [expired])
+    }
+
+    @Test func aRelayAndAPoolLogTheirCountsWithoutTheNumbers() async throws {
+        let harness = try InformedPool([SearchAndCountTests.counting, SearchAndCountTests.plain], log: log)
+        let sockets = try await harness.open()
+        let url = harness.relays[0].relay.url
+        let clock = harness.relays[0].clock
+        let notes = [Filter(kinds: [.textNote])]
+
+        let answered = Task { await harness.pool.count(notes) }
+        let answeredID = try await SearchAndCountTests.nextCount(on: sockets[0]).id
+        sockets[0].deliver(.count(subscriptionID: answeredID, CountResult(count: 4_321)))
+        _ = await answered.value
+        sockets[0].deliver(.count(subscriptionID: "alice-count", CountResult(count: 1)))
+
+        let closed = Task { await harness.pool.count(notes) }
+        let closedID = try await SearchAndCountTests.nextCount(on: sockets[0]).id
+        sockets[0].deliver(.closed(subscriptionID: closedID, reason: RelayReason("unsupported: alice")))
+        _ = await closed.value
+
+        let late = Task { await harness.pool.count(notes) }
+        let lateID = try await SearchAndCountTests.nextCount(on: sockets[0]).id
+        await waitUntil { clock.pendingWaits.contains(.seconds(10)) }
+        clock.advance(by: .seconds(10))
+        _ = await late.value
+
+        let cancelled = Task { await harness.pool.count(notes) }
+        let cancelledID = try await SearchAndCountTests.nextCount(on: sockets[0]).id
+        cancelled.cancel()
+        _ = await cancelled.value
+
+        await harness.relays[0].relay.stop()
+        _ = await harness.pool.count(notes)
+
+        let relay = token(url)
+        let category = "nostr.relay"
+        expectEntry(.info, category, "Counting \(token(answeredID)) on \(relay), with 1 filter(s)")
+        expectEntry(.debug, category, "\(relay) answered the count \(token(answeredID))")
+        expectEntry(.debug, category, "Ignored a count for \(token("alice-count")), which isn't waiting for one")
+        expectEntry(.warning, category, "\(relay) closed the count \(token(closedID)): unsupported")
+        expectEntry(.warning, category, "\(relay) didn't answer the count \(token(lateID)) in time")
+        expectEntry(.debug, category, "Stopped the count \(token(cancelledID)): its task was cancelled")
+        expectEntry(.debug, category, "Didn't count on \(relay): its connection isn't open")
+        expectEntry(.notice, "nostr.pool", "Left 1 of 2 relay(s) out of a count: they don't list its NIPs")
+        expectEntry(.info, "nostr.pool", "Counted on 1 of 2 relay(s)")
+        expectEntry(.info, "nostr.pool", "Counted on 0 of 2 relay(s)")
+        expectNothingPersonal()
+        #expect(entries(saying: "4321").isEmpty)
     }
 
     @Test func aPoolLogsTheRelaysItLeavesOutOfASearchButNeverTheWords() async throws {

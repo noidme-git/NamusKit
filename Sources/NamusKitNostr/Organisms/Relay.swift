@@ -70,6 +70,8 @@ public actor Relay {
     var channels: [String: SubscriptionChannel] = [:]
     /// Events waiting for the relay's answer, by ID.
     var publications: [Event.ID: PendingPublication] = [:]
+    /// Counts waiting for the relay's answer, by subscription ID.
+    var counts: [String: PendingCount] = [:]
     /// The last token given to a subscription, a publish or a credential deadline; tokens are never reused.
     var lastToken: UInt64 = 0
     /// For each subscription ID, how many CLOSEs went into the control queue and aren't written yet.

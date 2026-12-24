@@ -32,7 +32,7 @@ public enum NostrError: Error, Sendable, Hashable {
     /// the fields that type needs.
     case malformedMessage
 
-    /// A message whose type this kit doesn't read, such as `COUNT`. The type is a protocol word, never content.
+    /// A message whose type this kit doesn't read, such as `NEG-MSG`. The type is a protocol word, never content.
     case unsupportedMessage(type: String)
 
     /// A subscription ID is empty or longer than 64 characters.
@@ -90,10 +90,16 @@ public enum NostrError: Error, Sendable, Hashable {
     case invalidCursor
 
     /// A fetch had no relay to read from: none of the relays it was to read was connected, or every one of them
-    /// closed the request instead of sending its stored events. The cursor it was given still holds the place.
+    /// closed the request instead of sending its stored events. The cursor it was given still holds the place. For a
+    /// count, which has an answer for each relay: the relay wasn't connected, or didn't answer in time.
     case noRelayAnswered
 
     /// The task reading from relays was cancelled, so it gave nothing back: a fetch gives no page, not even one of the
-    /// relays that answered first, and the cursor it was given still holds the place.
+    /// relays that answered first, and the cursor it was given still holds the place; a count gives no relay's number.
     case cancelled
+
+    /// A relay doesn't take what was asked of it: it doesn't list the NIP the request needs, such as 45 for a count
+    /// or 50 for a count with a search, among those its information supports (NIP-11), or it closed the request. The
+    /// NIP is a number, never the request.
+    case unsupportedByRelay(nip: Int)
 }

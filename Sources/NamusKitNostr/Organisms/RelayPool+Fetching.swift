@@ -79,6 +79,53 @@ extension RelayPool {
         }
     }
 
+    /// Asks each chosen relay how many of its stored events match any of `filters` (NIP-45), all at once.
+    ///
+    /// Only a relay that lists NIP-45 in its information is asked, and for a filter with a ``Filter/search``, only
+    /// one that lists NIP-50 too: one that doesn't search would count every event the rest of the filter matches. The
+    /// pool reads each relay's information for this, waiting for a read under way. Relays count on their own, so the
+    /// counts aren't added up: the same events held by two relays are in each one's count.
+    ///
+    /// ```swift
+    /// let counts = await pool.count([Filter(authors: [friend], kinds: [.textNote])])
+    /// let largest = counts.values.compactMap { try? $0.get() }.max { $0.count < $1.count }
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - filters: Which events to count: those matching any of them, within their `since` and `until`.
+    ///   - urls: The relays to ask; every relay of the pool by default. URLs the pool has no relay for are left out.
+    /// - Returns: For each relay chosen, its count, or why there's none: ``NostrError/unsupportedByRelay(nip:)`` for
+    ///   a relay that doesn't list a NIP the count needs, or closed the request; ``NostrError/noRelayAnswered`` for one
+    ///   not connected, or that didn't answer within ``Configuration/storedEventsTimeout``; and
+    ///   ``NostrError/cancelled`` once the task is cancelled.
+    public func count(_ filters: [Filter], on urls: Set<URL>? = nil) async -> [URL: Result<CountResult, NostrError>] {
+        let chosen = members.filter { urls?.contains($0.url) ?? true }
+        let needed: Set<Int> = filters.contains { $0.search != nil } ? [45, 50] : [45]
+        let missing = await missingNIPs(needed, on: chosen.map(\.url))
+        if !missing.isEmpty {
+            log.notice("Left \(missing.count) of \(chosen.count) relay(s) out of a count: they don't list its NIPs")
+        }
+        let timeout = configuration.storedEventsTimeout
+        let results = await withTaskGroup(of: (URL, Result<CountResult, NostrError>).self) { group in
+            for relay in chosen {
+                group.addTask {
+                    if let nip = missing[relay.url] {
+                        return (relay.url, .failure(.unsupportedByRelay(nip: nip)))
+                    }
+                    return (relay.url, await relay.count(filters, timeout: timeout))
+                }
+            }
+            var results: [URL: Result<CountResult, NostrError>] = [:]
+            for await (url, result) in group {
+                results[url] = result
+            }
+            return results
+        }
+        let counted = results.values.count(where: { (try? $0.get()) != nil })
+        log.info("Counted on \(counted) of \(chosen.count) relay(s)")
+        return results
+    }
+
     /// The relays among `urls`, or among every relay of the pool for `nil`, that read `filters` as they're meant: each
     /// of them, unless a filter has a search, which only the relays that list NIP-50 read; one that doesn't would send
     /// every event the rest of the filter matches. `nil`, for every relay, when no filter has a search.
