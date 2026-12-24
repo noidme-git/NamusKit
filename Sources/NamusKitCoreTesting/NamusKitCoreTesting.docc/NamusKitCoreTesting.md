@@ -23,6 +23,9 @@ building the kits above.
   text that breaks code assuming one byte per character, left to right.
 - **Waiting.** ``eventually(isolation:_:)`` waits until a condition holds, letting other tasks run, with no bound but
   the suite's time limit, so a busy machine can't end it early and a condition that never holds fails the test.
+- **Relay vectors.** ``RelayVectors`` checks the cases a kit's suite makes, for one area of what a relay must do as the
+  kits do, against the package's committed `relay-vectors/<area>.json`, which a relay's own tests read; a run writes the
+  file only when it sets `NAMUSKIT_WRITE_RELAY_VECTORS=1`.
 
 NamusKitTesting gives every double here too, with the ones that need the kits above: a stub HTTP server, and keys and
 identities from a seed. NamusKitCore ships in-memory stores of its own, which this kit doesn't repeat:
@@ -85,3 +88,7 @@ files.stopFailing()
 ### Waiting
 
 - ``eventually(isolation:_:)``
+
+### Relay vectors
+
+- ``RelayVectors``
