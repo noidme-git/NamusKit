@@ -19,6 +19,8 @@ final class ScriptedPushRelay: Sendable {
         case answerToAnotherRequest
         /// A stub response as it is: a bare status, bytes that aren't an answer, a failed connection, or silence.
         case response(StubResponse)
+        /// `reply`, given after `delay` on the relay's clock rather than at once, so a test decides when it comes.
+        indirect case delayed(Reply, by: Duration)
     }
 
     /// A request as the relay opened it.
@@ -111,6 +113,15 @@ private final class PushRelayScript: Sendable {
             return state.replies.isEmpty ? .answer("ok") : state.replies.removeFirst()
         }
         guard let requestID = received.id else { return .status(400) }
+        return Self.response(reply, requestID: requestID, opened: opened)
+    }
+
+    /// What the relay sends for `reply` to the request `opened`, whose ID is `requestID`.
+    private static func response(
+        _ reply: ScriptedPushRelay.Reply,
+        requestID: Data,
+        opened: TestPushServer.Opened
+    ) -> StubResponse {
         switch reply {
         case .answer(let result, let time, let more):
             var answer: [String: JSONValue] = [
@@ -118,13 +129,15 @@ private final class PushRelayScript: Sendable {
                 "ts": .number(Double(time ?? ScriptedPushRelay.time))
             ]
             answer.merge(more) { _, given in given }
-            return Self.sealed(answer, requestID: requestID, opened: opened)
+            return sealed(answer, requestID: requestID, opened: opened)
         case .answerToAnotherRequest:
             var otherID = requestID
             otherID[otherID.startIndex] ^= 0x01
-            return Self.sealed(["result": .string("ok")], requestID: otherID, opened: opened)
+            return sealed(["result": .string("ok")], requestID: otherID, opened: opened)
         case .response(let response):
             return response
+        case .delayed(let reply, let delay):
+            return response(reply, requestID: requestID, opened: opened).delayed(by: delay)
         }
     }
 
