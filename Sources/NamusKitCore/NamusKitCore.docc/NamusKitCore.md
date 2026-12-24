@@ -23,7 +23,8 @@ app's defaults or the disk.
   each with a ``SettingKey``, a default and the rules its values follow. NamusKitSettingsUI's model shows and stores
   them, and the kit follows the person's values through the ``SettingsReader`` the app passes it.
 - **The data wipe.** ``DataWipe`` erases everything the kits registered, phase by phase, gives up on a step that runs
-  past its time limit, and at the next launch runs again only the steps that hadn't finished.
+  past its time limit, and at the next launch runs again only the steps that hadn't finished. It first withdraws what
+  the app put on servers, and by default erases nothing while a withdrawal fails (``DataWipe/WithdrawRule``).
 - **Diagnostics.** ``InMemoryLogSink`` keeps the most recent entries, which export as JSON Lines.
 - **Time.** ``Stopwatch`` reads an injected clock as the time since it started, so code can keep, compare and wait
   for moments as plain durations, whatever the clock's `Instant` type, and tests can move the clock by hand. Every
@@ -109,7 +110,7 @@ if wipe.isPending {
 }
 ```
 
-When the person asks to erase everything, ``DataWipe/run()`` runs every step.
+When the person asks to erase everything, ``DataWipe/run(withdrawing:)`` runs every step.
 
 Share what the log kept, for example from a support screen:
 
@@ -168,6 +169,7 @@ let log = Log(category: "test", sink: sink, minimumLevel: .debug, now: { start }
 
 - ``Registry``
 - ``DataWipe``
+- ``DataWipe/WithdrawRule``
 
 ### Settings a kit declares
 
