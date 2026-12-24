@@ -8,8 +8,10 @@
 // covering stays within the cell limit. A Cursor is where a page ended, written as after:'s token: opaque to clients,
 // and only a position, so a forged one only moves the page.
 //
-// A Query and an Area show only as counts, in every form fmt, an encoder or a structured log writes them, so a log
-// never holds a query's words, cells or authors.
+// A Query and an Area show only as counts, through String, Format and MarshalText, so fmt, an encoder or a structured
+// log that writes one, alone or in an exported field, never holds a query's words, cells or authors. One limit: fmt
+// can't call a method on a value in an unexported struct field, so it, and a text log that prints with it, writes
+// such a Query or Area field by field, its words and all. A log holds q.String(), or the value in an exported field.
 //
 // It works on values only: no I/O, no clock and no logging.
 //

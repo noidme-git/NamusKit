@@ -32,7 +32,8 @@ func (q Query) String() string {
 }
 
 // Format writes String's counts for every verb and flag, so fmt, and the logs that print with it, never show a
-// query's words, cells or authors.
+// query's words, cells or authors, except where fmt can't call it: in an unexported struct field, which fmt writes
+// field by field. Log q.String() there instead, or hold the query in an exported field.
 func (q Query) Format(state fmt.State, _ rune) {
 	_, _ = state.Write([]byte(q.String()))
 }
@@ -52,7 +53,8 @@ func (a Area) String() string {
 	return counted("area", "length="+strconv.Itoa(length), count{"cells", len(a.Cells)})
 }
 
-// Format writes String's counts for every verb and flag.
+// Format writes String's counts for every verb and flag, with the query's limit: fmt can't call it on an area in an
+// unexported struct field.
 func (a Area) Format(state fmt.State, _ rune) {
 	_, _ = state.Write([]byte(a.String()))
 }
