@@ -1,8 +1,10 @@
 package budget
 
 import (
+	"slices"
 	"sync"
 
+	"github.com/noidme-git/NamusKit/relay/geohash"
 	"github.com/noidme-git/NamusKit/relay/nostr"
 	"github.com/noidme-git/NamusKit/relay/ratelimit"
 )
@@ -24,8 +26,9 @@ type Connection struct {
 // answers it with says: the gate closes the subscription the relay behind it holds under that id.
 //
 // It refuses, in this order, so that a read refused for one spends nothing of the next: a read of more filters than
-// FiltersPerRequest, a filter with a list of more values than ValuesPerFilter, a read that would open one more
-// subscription than SubscriptionsPerConnection, and a read from a network that has spent its ReadsPerNetwork.
+// FiltersPerRequest; a filter with a list of more values than ValuesPerFilter, or under GeohashCells, a #g value that
+// isn't a cell; a read that would open one more subscription than SubscriptionsPerConnection; and a read from a
+// network that has spent its ReadsPerNetwork.
 func (c *Connection) Read(id string, filters ...nostr.Filter) Decision {
 	c.lock.Lock()
 	defer c.lock.Unlock()
@@ -89,7 +92,7 @@ func (c *Connection) End() {
 }
 
 // checkFilters is the refusal of a read's filters under limits, if they break one: too many filters, or a filter with
-// a list of too many values.
+// a list of too many values or a #g value that isn't a cell.
 func checkFilters(limits Limits, filters []nostr.Filter) Decision {
 	if limits.FiltersPerRequest > 0 && len(filters) > limits.FiltersPerRequest {
 		return Decision{Refusal: TooManyFilters}
@@ -98,8 +101,16 @@ func checkFilters(limits Limits, filters []nostr.Filter) Decision {
 		if limits.ValuesPerFilter > 0 && mostValues(filter) > limits.ValuesPerFilter {
 			return Decision{Refusal: TooManyValues}
 		}
+		if limits.GeohashCells && slices.ContainsFunc(filter.Tags["g"], isNotACell) {
+			return Decision{Refusal: NotACell}
+		}
 	}
 	return Decision{}
+}
+
+// isNotACell reports whether value isn't a geohash cell.
+func isNotACell(value string) bool {
+	return !geohash.Valid(value)
 }
 
 // mostValues is the most values one of filter's lists holds: its IDs, its authors, its kinds or a tag's values.

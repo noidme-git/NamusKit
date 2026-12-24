@@ -222,3 +222,45 @@ func TestReadsPerNetwork(t *testing.T) {
 		}
 	}
 }
+
+// With GeohashCells, each value a filter gives for #g is a geohash cell: 1 to 12 characters of geohash's alphabet, in
+// lower case. A count or a read with another is refused with restricted; a filter with no #g, or another tag, is left
+// alone; and without GeohashCells, any value passes.
+func TestGeohashCells(t *testing.T) {
+	cellsOnly := budget.Limits{GeohashCells: true}
+	notACell := budget.Decision{Refusal: budget.NotACell}
+	g := func(values ...string) nostr.Filter { return nostr.Filter{Tags: map[string][]string{"g": values}} }
+	tests := []struct {
+		name    string
+		limits  budget.Limits
+		filters []nostr.Filter
+		want    budget.Decision
+	}{
+		{"a covering", cellsOnly, []nostr.Filter{g(cells(9)...)}, budget.Decision{}},
+		{"one character", cellsOnly, []nostr.Filter{g("u")}, budget.Decision{}},
+		{"twelve characters", cellsOnly, []nostr.Filter{g("u4pruydqqvj8")}, budget.Decision{}},
+		{"in upper case", cellsOnly, []nostr.Filter{g("TDR1")}, notACell},
+		{"a letter geohash leaves out", cellsOnly, []nostr.Filter{g("tdra")}, notACell},
+		{"empty", cellsOnly, []nostr.Filter{g("")}, notACell},
+		{"thirteen characters", cellsOnly, []nostr.Filter{g("u4pruydqqvj8x")}, notACell},
+		{"a channel's name", cellsOnly, []nostr.Filter{g("#general")}, notACell},
+		{"one bad among cells", cellsOnly, []nostr.Filter{g(append(cells(5), "tdr i")...)}, notACell},
+		{"in the second filter", cellsOnly, []nostr.Filter{g("tdr1"), g("TDR1")}, notACell},
+		{"another tag", cellsOnly, []nostr.Filter{{Tags: map[string][]string{"t": {"TDR1"}}}}, budget.Decision{}},
+		{"the tag G, not g", cellsOnly, []nostr.Filter{{Tags: map[string][]string{"G": {"TDR1"}}}}, budget.Decision{}},
+		{"no #g", cellsOnly, []nostr.Filter{{Kinds: kinds(1)}}, budget.Decision{}},
+		{"without GeohashCells", budget.Limits{}, []nostr.Filter{g("TDR1")}, budget.Decision{}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			b, _ := newBudget(t, test.limits)
+			connection := open(t, b, home)
+			if got := connection.Count(test.filters...); got != test.want {
+				t.Errorf("Count = %+v, want %+v", got, test.want)
+			}
+			if got := connection.Read("area", test.filters...); got != test.want {
+				t.Errorf("Read = %+v, want %+v", got, test.want)
+			}
+		})
+	}
+}

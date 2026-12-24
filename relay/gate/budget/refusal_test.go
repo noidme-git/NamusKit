@@ -21,6 +21,7 @@ func TestDecisionReason(t *testing.T) {
 		{budget.Decision{Refusal: budget.TooManyFilters}, "restricted: too many filters in one request [budget.filters]"},
 		{budget.Decision{Refusal: budget.TooManyValues},
 			"restricted: too many values in one of a filter's lists [budget.values]"},
+		{budget.Decision{Refusal: budget.NotACell}, "restricted: a #g value that isn't a geohash cell [budget.cell]"},
 		{budget.Decision{Refusal: budget.TooManySubscriptions},
 			"restricted: too many subscriptions open on this connection [budget.subscriptions]"},
 		{budget.Decision{Refusal: budget.ReadsTooFast, Retry: 250 * time.Millisecond},

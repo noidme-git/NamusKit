@@ -22,6 +22,8 @@ const (
 	TooManyFilters Refusal = "budget.filters"
 	// TooManyValues is a filter with a list of more values than Limits.ValuesPerFilter.
 	TooManyValues Refusal = "budget.values"
+	// NotACell is a filter with a #g value that isn't a geohash cell, under Limits.GeohashCells.
+	NotACell Refusal = "budget.cell"
 	// TooManySubscriptions is a read that would open one more subscription than Limits.SubscriptionsPerConnection.
 	TooManySubscriptions Refusal = "budget.subscriptions"
 	// ReadsTooFast is a read from a network that has spent its Limits.ReadsPerNetwork.
@@ -63,6 +65,8 @@ func (r Refusal) wording() (nostr.Code, string, bool) {
 		return nostr.CodeRestricted, "too many filters in one request", true
 	case TooManyValues:
 		return nostr.CodeRestricted, "too many values in one of a filter's lists", true
+	case NotACell:
+		return nostr.CodeRestricted, "a #g value that isn't a geohash cell", true
 	case TooManySubscriptions:
 		return nostr.CodeRestricted, "too many subscriptions open on this connection", true
 	case ReadsTooFast:

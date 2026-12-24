@@ -20,6 +20,9 @@ type Limits struct {
 	// ValuesPerFilter is the most values each list of a filter holds: its IDs, its authors, its kinds and each tag's
 	// values. A client that has more splits the list over several filters, which match what the one would.
 	ValuesPerFilter int
+	// GeohashCells says each value a filter gives for #g is a geohash cell, as package geohash reads one: 1 to 12
+	// characters of geohash's alphabet, in lower case, as NIP-52 and NIP-99 write a g tag. False leaves #g alone.
+	GeohashCells bool
 	// MaxLimit is the most stored events one filter is served (ServedLimit). It isn't a refusal: NIP-11's max_limit
 	// says a relay clamps a filter's limit to it, so the part that serves the events, the relay behind the gate set to
 	// this number or a relay that serves them itself, serves at most this many.
