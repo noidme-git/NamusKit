@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitAPI
 import NamusKitCore
+import NamusKitRealtime
 import NamusKitSync
 
 /// Carries a NamusKitSync `Outbox`'s items to Nostr relays: it makes and signs each item's event only when it sends it,
@@ -109,16 +110,27 @@ public actor RelayPoolTransport: Outbox.Transport {
         true
     }
 
-    /// Whether a relay the item's plan needs is connected: one it must be accepted by, or, when it names none, one it
-    /// goes to.
+    /// Whether a relay the item's plan needs is connected or connecting: one it must be accepted by, or, when it names
+    /// none, one it goes to. A relay that's connecting takes the event once its socket opens; one that's closed or
+    /// waiting to try again doesn't.
     public func canCarry(_ item: Outbox.Item) async -> Bool {
         let plan = planFor(item)
-        let connected = await relays.connectedRelays()
+        let usable = await relaysTakingEvents()
         let needed = plan.acceptance.relays
         if !needed.isEmpty {
-            return !needed.isDisjoint(with: connected)
+            return !needed.isDisjoint(with: usable)
         }
-        return plan.relays.map { !$0.isDisjoint(with: connected) } ?? !connected.isEmpty
+        return plan.relays.map { !$0.isDisjoint(with: usable) } ?? !usable.isEmpty
+    }
+
+    /// The relays that take an event now or once their socket opens: those connected or connecting. Only a
+    /// ``RelayPool`` tells a relay connecting from one that isn't; another service names those connected.
+    private func relaysTakingEvents() async -> Set<URL> {
+        guard let pool = relays as? RelayPool else {
+            return await relays.connectedRelays()
+        }
+        let members = await pool.relays
+        return Set(members.filter { $0.state == .open || $0.state == .connecting }.map(\.url))
     }
 
     /// Sends the item's event, made now or kept from an earlier try, and says what the relays' answers mean for the
