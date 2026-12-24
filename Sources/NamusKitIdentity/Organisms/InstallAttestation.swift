@@ -1,6 +1,5 @@
 import Foundation
 import NamusKitCore
-import NamusKitWire
 
 /// Proves to a server, with App Attest, that requests come from a real install of the app on a real device.
 ///
@@ -20,10 +19,20 @@ import NamusKitWire
 /// calls ``serverKnowsKey()``, once the server has accepted the attestation, each proof gives the kept one again,
 /// with no trip to Apple. From then on each proof is an ``Proof/assertion(keyID:data:)``, the key's signature, which
 /// is quick too. When the server answers that it doesn't know the key, call ``reset()``, and the next proof attests a
-/// new one. Call it too when the device's service says the key is invalid, as DeviceCheck's `DCError.invalidKey`
-/// does for an app that was deleted and installed again, whose secret store still holds the old key's ID. The key,
-/// its attestation and whether the server knows it are kept in the secret store, so they last from one launch to the
-/// next.
+/// new one. The key, its attestation and whether the server knows it are kept in the secret store, so they last from
+/// one launch to the next.
+///
+/// A proof follows Apple's rules for keys, so the app needs none of DeviceCheck's errors:
+///
+/// - When the device doesn't hold the key the server knows, as for an app that was deleted and installed again with
+///   its secret store kept, the proof forgets the key, and makes and attests a new one in its place.
+/// - When Apple can't be reached to attest a key, the proof throws ``AppAttestError/serverUnavailable`` and keeps the
+///   key, so a proof asked for later attests the same key over the same client data.
+/// - When the service calls a kept key invalid as the proof attests it, as for a key Apple attested just before the
+///   app stopped, the proof makes and attests a new key in its place. A key it made itself isn't replaced again: the
+///   proof forgets it and throws ``AppAttestError/invalidKey``.
+/// - When attesting fails in any other way, the proof forgets the key and throws the service's error.
+/// - When signing an assertion fails in any other way, the proof throws the service's error and keeps the key.
 ///
 /// A kept attestation is over the client data `attestationData` gave for the key then, so give the same client data
 /// for one key each time, as ``AttestationClientData/attestation(label:server:keyID:)`` does. Client data that
@@ -61,13 +70,15 @@ public actor InstallAttestation {
     private let log: Log
     /// The key being made, attested and kept, which every proof meanwhile waits for, until a reset cancels it.
     private var attesting: Task<Proof, any Error>?
+    /// How many attestations have started, so the one that ends knows whether it's still ``attesting``.
+    private var attestingCount = 0
 
-    /// Creates an attestation that keeps its key ID in `secrets`.
+    /// Creates an attestation that keeps its key and the key's attestation in `secrets`.
     ///
     /// - Parameters:
     ///   - service: The device's App Attest service; the system's by default.
-    ///   - secrets: Where the key ID is kept, such as the keychain.
-    ///   - key: The secret key the key ID is kept under, one for each server that checks proofs.
+    ///   - secrets: Where the key's ID and attestation are kept, such as the keychain.
+    ///   - key: The secret key the record is kept under, one for each server that checks proofs.
     ///   - log: Where it writes what it makes, attests, asserts and forgets, and what fails, under
     ///     "identity.install-attestation". Key IDs and proofs are never written.
     public init(
@@ -93,8 +104,9 @@ public actor InstallAttestation {
     ///   - assertionData: The client data of an assertion, for this login.
     /// - Returns: The proof, or nil if the device can't attest.
     /// - Throws: The secret store's error, ``IdentityError/malformedStoredData`` or
-    ///   ``IdentityError/unsupportedVersion`` if the stored record can't be read, the service's
-    ///   ``AppAttestError``, or `CancellationError` if ``reset()`` forgot the key while it was being attested.
+    ///   ``IdentityError/unsupportedVersion`` if the stored record can't be read, an ``AppAttestError`` as Apple's
+    ///   rules for keys leave it, such as ``AppAttestError/serverUnavailable`` when Apple can't be reached, or
+    ///   `CancellationError` if ``reset()`` forgot the key while it was being attested.
     public func proof(
         attestationData: @escaping @Sendable (_ keyID: String) -> AttestationClientData,
         assertionData: AttestationClientData
@@ -133,8 +145,8 @@ public actor InstallAttestation {
         }
     }
 
-    /// Forgets the key, so the next proof attests a new one. Call it when the server doesn't know the key, or the
-    /// device's service says it's invalid.
+    /// Forgets the key, so the next proof attests a new one. Call it when the server doesn't know the key, or refused
+    /// its attestation.
     ///
     /// A key being made or attested meanwhile is forgotten too, never kept: the proofs waiting for it throw
     /// `CancellationError`, and a proof asked for after the reset makes a key of its own.
@@ -175,67 +187,120 @@ public actor InstallAttestation {
         attestationData: @escaping @Sendable (String) -> AttestationClientData,
         assertionData: AttestationClientData
     ) async throws -> Proof {
-        if let attesting {
+        while let attesting {
             log.debug("Waiting for the key being attested")
             _ = try await attesting.value
         }
+        // Nothing awaits from here until an attestation starts, so the record can't change under the decision.
         switch try storedRecord() {
         case .known(let keyID)?:
-            let data = try await service.generateAssertion(keyID, clientDataHash: assertionData.hash)
-            log.info("Signed an assertion with the key the server knows")
-            return .assertion(keyID: keyID, data: data)
+            do throws(AppAttestError) {
+                let assertion = try await service.generateAssertion(keyID, clientDataHash: assertionData.hash)
+                log.info("Signed an assertion with the key the server knows")
+                return .assertion(keyID: keyID, data: assertion)
+            } catch .invalidKey {
+                log.warning("The service doesn't hold the key the server knows: attesting a new one")
+                // Another proof may have found it invalid too, and attested a new key meanwhile.
+                guard attesting == nil, case .known(keyID)? = try storedRecord() else {
+                    return try await proofOfThisInstall(attestationData: attestationData, assertionData: assertionData)
+                }
+                return try await attest(.new, over: attestationData)
+            }
         case .attested(let keyID, let attestation, let clientDataHash)?
             where attestationData(keyID).hash == clientDataHash:
             log.info("Gave the kept attestation again: the server doesn't know the key yet")
             return .attestation(keyID: keyID, data: attestation)
         case .attested?:
             log.warning("The kept attestation is over other client data: attesting a new key")
-            return try await attest(nil, over: attestationData)
+            return try await attest(.new, over: attestationData)
         case .made(let keyID)?:
-            return try await attest(keyID, over: attestationData)
+            return try await attest(.kept(keyID), over: attestationData)
         case nil:
-            return try await attest(nil, over: attestationData)
+            return try await attest(.new, over: attestationData)
         }
     }
 
     // MARK: - Keys
 
-    /// Attests the key named `keyID`, or a new one, and keeps it with its attestation, in a task the proofs asked for
-    /// meanwhile wait for, as the secret store doesn't hold the attestation yet.
+    /// The key an attestation starts from.
+    private enum KeyToAttest {
+        /// The kept key, made but not attested yet.
+        case kept(String)
+        /// A new key, in place of the kept one, if any.
+        case new
+    }
+
+    /// Attests the key `start` names and keeps it with its attestation, in a task the proofs asked for meanwhile wait
+    /// for, as the secret store doesn't hold the attestation yet. The task stops being the one they wait for as it
+    /// ends.
     private func attest(
-        _ keyID: String?,
+        _ start: KeyToAttest,
         over attestationData: @escaping @Sendable (String) -> AttestationClientData
     ) async throws -> Proof {
-        let task = Task { try await self.attestAndKeep(keyID, over: attestationData) }
-        attesting = task
-        defer {
-            if attesting == task { attesting = nil }
+        attestingCount += 1
+        let count = attestingCount
+        let task = Task {
+            defer {
+                if attestingCount == count { attesting = nil }
+            }
+            return try await attestAndKeep(start, over: attestationData)
         }
+        attesting = task
         return try await task.value
     }
 
-    /// Makes a key unless there's one, attests it and keeps it with its attestation, as a key the server doesn't know
-    /// yet, unless a reset cancelled it meanwhile.
+    /// Attests the key `start` names and keeps it with its attestation, as a key the server doesn't know yet, by
+    /// Apple's rules for keys: after ``AppAttestError/serverUnavailable`` the key is kept, to attest it again with the
+    /// same client data; after ``AppAttestError/invalidKey`` a kept key gives way to a new one, and a new key is
+    /// forgotten; after any other failure the key is forgotten. Once a reset has cancelled it, nothing is kept or
+    /// forgotten.
     private func attestAndKeep(
-        _ keptKeyID: String?,
+        _ start: KeyToAttest,
         over attestationData: @Sendable (String) -> AttestationClientData
     ) async throws -> Proof {
-        let keyID: String
-        if let keptKeyID {
+        var keyID: String
+        var isNew = false
+        switch start {
+        case .kept(let keptKeyID):
             keyID = keptKeyID
-        } else {
+        case .new:
             keyID = try await newKey()
+            isNew = true
         }
-        let clientDataHash = attestationData(keyID).hash
-        let attestation = try await service.attestKey(keyID, clientDataHash: clientDataHash)
-        try Task.checkCancellation()
-        try save(.attested(keyID: keyID, attestation: attestation, clientDataHash: clientDataHash))
-        log.info("Attested the key")
-        return .attestation(keyID: keyID, data: attestation)
+        while true {
+            let clientDataHash = attestationData(keyID).hash
+            let attestation: Data
+            do throws(AppAttestError) {
+                attestation = try await service.attestKey(keyID, clientDataHash: clientDataHash)
+            } catch {
+                try Task.checkCancellation()
+                switch error {
+                case .serverUnavailable:
+                    log.debug("Kept the key, to attest it again once Apple can be reached")
+                    throw error
+                case .invalidKey where isNew == false:
+                    log.warning("The service called the kept key invalid: attesting a new one")
+                    keyID = try await newKey()
+                    isNew = true
+                    continue
+                case .invalidKey, .failed:
+                    try secrets.remove(key)
+                    log.debug("Forgot the key that couldn't be attested")
+                    throw error
+                }
+            }
+            try Task.checkCancellation()
+            try save(.attested(keyID: keyID, attestation: attestation, clientDataHash: clientDataHash))
+            log.info("Attested the key")
+            return .attestation(keyID: keyID, data: attestation)
+        }
     }
 
-    /// Makes a key and keeps its ID, as one not attested yet, unless a reset cancelled it while it was made.
+    /// Makes a key in place of the kept one, if any, and keeps its ID, as one not attested yet, unless a reset
+    /// cancelled it meanwhile.
     private func newKey() async throws -> String {
+        try Task.checkCancellation()
+        try secrets.remove(key)
         let keyID = try await service.generateKey()
         try Task.checkCancellation()
         try save(.made(keyID: keyID))
@@ -255,73 +320,5 @@ public actor InstallAttestation {
 
     private func save(_ record: Record) throws {
         try secrets.save(record.encoded(), to: key)
-    }
-}
-
-extension InstallAttestation {
-    /// The key an attestation keeps, its attestation while the server doesn't know it, and whether the server does.
-    private enum Record {
-        case made(keyID: String)
-        case attested(keyID: String, attestation: Data, clientDataHash: Data)
-        case known(keyID: String)
-
-        private static let format: UInt8 = 1
-
-        init(_ bytes: Data) throws(IdentityError) {
-            var reader = ByteReader(bytes)
-            guard let format = try? reader.read(UInt8.self) else { throw .malformedStoredData }
-            guard format == Self.format else { throw .unsupportedVersion }
-            guard let record = try? Self.read(&reader), record.keyID.isEmpty == false else {
-                throw .malformedStoredData
-            }
-            self = record
-        }
-
-        /// The record after the format byte, or nil for a state this version doesn't know.
-        private static func read(_ reader: inout ByteReader) throws(WireError) -> Self? {
-            let state = try reader.read(UInt8.self)
-            let keyID = try reader.readString(lengthPrefix: .uint16)
-            let record: Self?
-            switch state {
-            case 0:
-                record = .made(keyID: keyID)
-            case 1:
-                record = .known(keyID: keyID)
-            case 2:
-                let clientDataHash = try reader.readBytes(lengthPrefix: .uint8)
-                let attestation = try reader.readBytes(lengthPrefix: .uint32)
-                record = .attested(keyID: keyID, attestation: attestation, clientDataHash: clientDataHash)
-            default:
-                record = nil
-            }
-            try reader.expectEnd()
-            return record
-        }
-
-        /// The key's ID.
-        var keyID: String {
-            switch self {
-            case .made(let keyID), .attested(let keyID, _, _), .known(let keyID): keyID
-            }
-        }
-
-        func encoded() throws(WireError) -> Data {
-            var writer = ByteWriter()
-            writer.write(Self.format)
-            switch self {
-            case .made(let keyID):
-                writer.write(UInt8(0))
-                try writer.write(keyID, lengthPrefix: .uint16)
-            case .attested(let keyID, let attestation, let clientDataHash):
-                writer.write(UInt8(2))
-                try writer.write(keyID, lengthPrefix: .uint16)
-                try writer.write(clientDataHash, lengthPrefix: .uint8)
-                try writer.write(attestation, lengthPrefix: .uint32)
-            case .known(let keyID):
-                writer.write(UInt8(1))
-                try writer.write(keyID, lengthPrefix: .uint16)
-            }
-            return writer.data
-        }
     }
 }

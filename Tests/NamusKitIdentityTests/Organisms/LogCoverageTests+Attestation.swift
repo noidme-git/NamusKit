@@ -123,6 +123,42 @@ extension LogCoverageTests {
         expectNothingPersonal()
     }
 
+    // MARK: Apple's rules for keys
+
+    @Test func aKeyTheServiceDoesntHoldIsAWarning() async throws {
+        let service = makeAttestationService()
+        let attestation = InstallAttestation(service: service, secrets: secrets, log: log)
+        _ = try await proof(from: attestation)
+        try await attestation.serverKnowsKey()
+        service.fail(.generateAssertion, with: .invalidKey)
+
+        _ = try await proof(from: attestation)
+
+        expectEntry(
+            .warning,
+            Self.attestationCategory,
+            "The service doesn't hold the key the server knows: attesting a new one"
+        )
+        expectNoAttestationSecrets()
+    }
+
+    @Test func whatAFailedAttestationDoesToTheKeyIsLogged() async throws {
+        let service = makeAttestationService()
+        let attestation = InstallAttestation(service: service, secrets: secrets, log: log)
+        service.fail(.attestKey, with: .serverUnavailable)
+        await #expect(throws: AppAttestError.serverUnavailable) { try await proof(from: attestation) }
+        service.fail(.attestKey, with: .invalidKey, .failed(code: 0))
+        await #expect(throws: AppAttestError.failed(code: 0)) { try await proof(from: attestation) }
+
+        let category = Self.attestationCategory
+        expectEntry(.debug, category, "Kept the key, to attest it again once Apple can be reached")
+        expectEntry(.error, category, "Couldn't make a proof: AppAttestError.serverUnavailable")
+        expectEntry(.warning, category, "The service called the kept key invalid: attesting a new one")
+        expectEntry(.debug, category, "Forgot the key that couldn't be attested")
+        expectEntry(.error, category, "Couldn't make a proof: AppAttestError.failed 0")
+        expectNoAttestationSecrets()
+    }
+
     // MARK: Failures
 
     @Test func anAttestationFailureIsAnError() async throws {
