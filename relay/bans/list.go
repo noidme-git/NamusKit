@@ -18,8 +18,6 @@ type List struct {
 	lengths  []prefixLength  // every prefix length a network has, once each, the longest first
 	problems []Problem       // the lines left out, and those that don't follow the line before them
 	head     string          // the hash the next line follows: the last line's, or genesis
-
-	mapOperations int // the reads and writes of latest Parse made, which its test bounds
 }
 
 // prefixLength is a network's length, in bits, and which family it is of.
@@ -106,7 +104,6 @@ func (l *List) add(e Entry) {
 		}
 	}
 	l.latest[at] = len(l.entries)
-	l.mapOperations++
 	l.entries = append(l.entries, e)
 }
 
