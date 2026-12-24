@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import NamusKitModeration
 import NamusKitUI
 
@@ -23,18 +24,27 @@ import NamusKitUI
 ///
 /// It adds no presenter and no receipt: the sheet asks and says how a report went, the desk checks the report against
 /// its catalogue and limits, keeps its ticket and sends it, and the ticket comes back to the app.
+///
+/// It writes to the log under "moderation-ui.filing": at info a report filed, at warning one refused, and at error one
+/// that couldn't be filed, by the error's case only. Never the reason, the details or the subject; the desk logs the
+/// rest under its own categories.
 public struct ReportFiling: Sendable {
     private let desk: ReportDesk
     private let now: @Sendable () -> Date
+    private let log: Log
 
     /// Creates filing through `desk`.
     ///
     /// - Parameters:
     ///   - desk: The desk every report goes through, started by the app.
     ///   - now: The date now, which each report is dated by.
-    public init(desk: ReportDesk, now: @escaping @Sendable () -> Date = { Date() }) {
+    ///   - log: Where filing writes what it does, under "moderation-ui.filing".
+    public init(desk: ReportDesk, now: @escaping @Sendable () -> Date = { Date() }, log: Log = .disabled) {
         self.desk = desk
         self.now = now
+        var log = log
+        log.category = "moderation-ui.filing"
+        self.log = log
     }
 
     /// The reasons the report form offers for a kind of subject, as the catalogue lists them: the pinned ones first,
@@ -64,9 +74,34 @@ public struct ReportFiling: Sendable {
         reasonID: String,
         details: String
     ) async throws(ModerationError) -> ReportTicket {
-        guard let reason = ReportCatalogue.Reason.ID(rawValue: reasonID) else {
-            throw .unknownReason
+        do throws(ModerationError) {
+            guard let reason = ReportCatalogue.Reason.ID(rawValue: reasonID) else {
+                throw .unknownReason
+            }
+            let report = Report(subject: subject, reasonID: reason, details: details, creationDate: now())
+            let ticket = try await desk.file(report)
+            log.info("Filed a report")
+            return ticket
+        } catch {
+            if error.isFailure {
+                log.error("Couldn't file a report: \(error)")
+            } else {
+                log.warning("A report was refused: \(error)")
+            }
+            throw error
         }
-        return try await desk.file(Report(subject: subject, reasonID: reason, details: details, creationDate: now()))
+    }
+}
+
+extension ModerationError {
+    /// Whether filing failed, as when the desk can't keep its tickets, rather than the report being refused, as for a
+    /// reason it doesn't list or past its limits.
+    fileprivate var isFailure: Bool {
+        switch self {
+        case .storeFailed, .unavailable:
+            true
+        case .refused, .rateLimited, .invalidCatalogue, .unknownReason, .duplicate, .listFull, .invalidReport:
+            false
+        }
     }
 }

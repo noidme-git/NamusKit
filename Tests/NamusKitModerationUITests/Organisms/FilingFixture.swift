@@ -52,8 +52,8 @@ struct FilingFixture {
     let desk: ReportDesk
     let filing: ReportFiling
 
-    /// Creates filing over a desk, not started.
-    init() throws {
+    /// Creates filing over a desk, not started; filing writes to `log`, the desk to none.
+    init(log: Log = .disabled) throws {
         let catalogue = try FilingSamples.catalogue()
         let clock = ManualClock()
         self.clock = clock
@@ -66,6 +66,6 @@ struct FilingFixture {
             clock: clock,
             now: { clock.date }
         )
-        filing = ReportFiling(desk: desk, now: { clock.date })
+        filing = ReportFiling(desk: desk, now: { clock.date }, log: log)
     }
 }

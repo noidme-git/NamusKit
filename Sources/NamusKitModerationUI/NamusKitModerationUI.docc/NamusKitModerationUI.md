@@ -21,7 +21,8 @@ report something, and NamusKitModeration's `ReportDesk` files the report and fol
 ### Words and privacy
 
 Every word a person sees comes from NamusKitUI's form, the operator's catalogue or the app, so the kit ships no
-strings.
+strings. ``ReportFiling`` writes under "moderation-ui.filing": a report filed, refused or failed, by the error's case,
+never the reason, the details or the subject. The gate writes nothing.
 
 ## Getting started
 
@@ -30,7 +31,7 @@ import NamusKitModeration
 import NamusKitModerationUI
 import NamusKitUI
 
-let filing = ReportFiling(desk: desk)
+let filing = ReportFiling(desk: desk, log: log)
 
 // A feed shows each post as the policy decides.
 PostRow(post)
