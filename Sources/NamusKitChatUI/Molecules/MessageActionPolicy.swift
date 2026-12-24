@@ -5,11 +5,19 @@ import NamusKitUI
 ///
 /// - **Anyone's message**: reply and react, unless it failed to send; copy, when it has words; forward, when it has
 ///   words or files; and remove from this device, always.
-/// - **The person's own**: edit, once it has left the device (sent, delivered or read) and while the ``editWindow``
-///   since it was sent lasts, when it has words and no part or offer step, since the composer edits words alone, which
-///   could leave them saying something other than the part, and an offer's step is answered or withdrawn, never
-///   changed; info; resend, once it failed; and delete for everyone, while the ``deletionWindow`` lasts, unless it's
-///   an offer's step, which would rewrite the offer on both sides: withdrawing ends an offer instead.
+/// - **The person's own**:
+///   - edit, once it has left the device (sent, delivered or read) and while the ``editWindow`` since it was sent
+///     lasts, when it has words and no part or offer step: the composer edits words alone, which could leave them
+///     saying something other than the part, and an offer's step is answered or withdrawn, never changed;
+///   - info;
+///   - resend, once it failed, unless it's an offer's step in a direct conversation. There a failed step reached
+///     nobody and counts for nothing, so a counter's or an answer's offer card reopens and the person answers again
+///     from it, and a failed make made no offer, so the person makes it again; a resend beside that could send a
+///     second answer after the first, and the two sides would see the offer stand differently. In a group a failed
+///     step may have reached some members, so it counts, and resending it goes only to those it missed, repeating the
+///     same step;
+///   - delete for everyone, while the ``deletionWindow`` lasts, unless it's an offer's step, which would rewrite the
+///     offer on both sides: withdrawing ends an offer instead.
 /// - **A deleted message**: remove from this device, and nothing else.
 /// - **In a request**, a conversation someone the person doesn't know started: copy, forward and remove only, and no
 ///   sending, unless ``allowsAnsweringRequests``. Replying, reacting or sending would tell the stranger this identity
@@ -85,7 +93,7 @@ public struct MessageActionPolicy: Sendable, Hashable {
         if !allowsSending(in: conversation) {
             return (action == .copy || action == .forward) && Self.allowsAnyone(action, for: message)
         }
-        if message.direction == .outgoing, let own = ownAction(action, for: message, at: date) {
+        if message.direction == .outgoing, let own = ownAction(action, for: message, in: conversation, at: date) {
             return own
         }
         return Self.allowsAnyone(action, for: message)
@@ -103,9 +111,14 @@ public struct MessageActionPolicy: Sendable, Hashable {
         }
     }
 
-    /// Whether the person's own `message` allows `action` at `date`, for the actions only their own messages allow;
-    /// nil for the others, which anyone's message decides.
-    private func ownAction(_ action: MessageAction, for message: MessageRecord, at date: Date) -> Bool? {
+    /// Whether the person's own `message` in `conversation` allows `action` at `date`, for the actions only their own
+    /// messages allow; nil for the others, which anyone's message decides.
+    private func ownAction(
+        _ action: MessageAction,
+        for message: MessageRecord,
+        in conversation: ConversationRecord,
+        at date: Date
+    ) -> Bool? {
         let status = message.status
         switch action {
         case .edit:
@@ -118,7 +131,7 @@ public struct MessageActionPolicy: Sendable, Hashable {
         case .info:
             return true
         case .resend:
-            return status == .failed
+            return status == .failed && !(message.body.offer != nil && message.reachedNobody(in: conversation.kind))
         case .delete:
             return message.body.offer == nil && Self.isWithin(deletionWindow, of: message, at: date)
         case .reply, .react, .copy, .forward, .remove:

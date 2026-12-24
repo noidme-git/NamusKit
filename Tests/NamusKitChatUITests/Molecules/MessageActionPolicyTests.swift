@@ -43,6 +43,22 @@ struct MessageActionPolicyTests {
         #expect(!policy.allows(.delete, for: make, in: chat, at: at(60)))
     }
 
+    @Test("A failed offer step offers no resend: its card reopens and answers again, so no second answer follows")
+    func failedOfferStepsOfferNoResend() {
+        var counter = offerStep(.counter, 450, by: you, at: 0)
+        counter.status = .failed
+        #expect(policy.actions(for: counter, in: chat, at: at(60)) == [.copy, .forward, .info, .remove])
+        #expect(!policy.allows(.resend, for: counter, in: chat, at: at(60)))
+    }
+
+    @Test("In a group, a failed offer step offers resend: it may have reached some, and goes again to those it missed")
+    func failedOfferStepsInAGroupOfferResend() {
+        var counter = offerStep(.counter, 450, by: you, at: 0, in: team.id)
+        counter.status = .failed
+        #expect(policy.actions(for: counter, in: team, at: at(60)) == [.copy, .forward, .info, .resend, .remove])
+        #expect(policy.allows(.resend, for: counter, in: team, at: at(60)))
+    }
+
     @Test(
         "An edit waits until the message has left the device",
         arguments: [

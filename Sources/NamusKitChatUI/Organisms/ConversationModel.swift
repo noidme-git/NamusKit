@@ -152,7 +152,7 @@ public final class ConversationModel {
     /// The message to mark read through once the read mark on its way is done.
     @ObservationIgnored var nextReadTarget: MessageRecord.Key?
     /// Where the offers among the messages shown stood when the timeline was last laid out.
-    @ObservationIgnored var offerProgress = OfferProgress([], at: .distantPast)
+    @ObservationIgnored var offerProgress = OfferProgress()
     /// The offers the person just answered, by identifier, until their answer shows or fails: answered no more
     /// meanwhile, so a second tap sends no second step.
     @ObservationIgnored var offerAnswersInFlight: [MessageRecord.Offer.ID: OfferAnswerInFlight] = [:]
@@ -319,7 +319,7 @@ public final class ConversationModel {
         isLoadingOlderMessages = false
         isMarkingRead = false
         nextReadTarget = nil
-        offerProgress = OfferProgress([], at: .distantPast)
+        offerProgress = OfferProgress()
         offerAnswersInFlight = [:]
         composingDeadlines = [:]
         composingAuthors = []
