@@ -2,15 +2,18 @@
 // profile, a ban list, a list of words. A program opens the file as it starts, and asks for the value each time it
 // needs it:
 //
-//	profile, err := reload.Open(path, readProfile, reload.Options{Now: clock.Now, Signals: hangups, Log: log})
+//	profileHangups := make(chan os.Signal, 1)
+//	signal.Notify(profileHangups, syscall.SIGHUP)
+//	profile, err := reload.Open(path, readProfile, reload.Options{Now: clock.Now, Signals: profileHangups, Log: log})
 //	rules := profile.Value()
 //
 // Value looks at the file at most once a second, on the clock Options gives, or as often as Options.Every says: it
 // compares the file's size, its modification time and which file it is (a file renamed over it is another), and loads
 // the file again when one has changed. A signal on Options.Signals, such as SIGHUP passed on by signal.Notify, makes
-// the next Value load it whatever they say. The look and the load happen inside the Value that finds them due, so
-// nothing runs between calls: a file that changes while nobody asks is loaded at the next Value. Several goroutines
-// may call Value at once; while one of them loads, the others get the value it's replacing, and none waits.
+// the next Value load it whatever they say; each File takes the signals of a channel of its own. The look and the
+// load happen inside the Value that finds them due, so nothing runs between calls: a file that changes while nobody
+// asks is loaded at the next Value. Several goroutines may call Value at once; while one of them loads, the others get
+// the value it's replacing, and none waits.
 //
 // A load that fails, because the file is gone, can't be read or its loader refuses it, keeps the last value that
 // loaded, and says so on Options.Log, once for each state the file is in: a file that stays broken is reported again
@@ -53,7 +56,9 @@ type Options struct {
 	// Every is the least time between two looks at the file; zero means a second.
 	Every time.Duration
 	// Signals make the next Value load the file again, whether it changed or not: give the channel signal.Notify
-	// sends SIGHUP to. Nil means none.
+	// sends SIGHUP to. Nil means none. Each File needs a channel of its own, with signal.Notify called once for each:
+	// a File takes every signal waiting on its channel, so Files that share one share its signals, and a File whose
+	// signal another took neither tries a broken file again nor loads a change of the same size and time.
 	Signals <-chan os.Signal
 	// Log takes a line for each load after the first, and for each failed one; nil means none.
 	Log func(line string)

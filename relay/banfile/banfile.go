@@ -3,7 +3,9 @@
 // list current as the file changes; a Writer, for the moderators' tools, the only programs that write the file,
 // appends their decisions to it:
 //
-//	reader, err := banfile.OpenReader(path, reload.Options{Now: clock.Now, Signals: hangups, Log: log})
+//	banHangups := make(chan os.Signal, 1)
+//	signal.Notify(banHangups, syscall.SIGHUP)
+//	reader, err := banfile.OpenReader(path, reload.Options{Now: clock.Now, Signals: banHangups, Log: log})
 //	if entry, banned := reader.List().MatchEvent(ev, clock.Now()); banned { … }
 //
 //	err := banfile.NewWriter(path, log).Append(entry)
