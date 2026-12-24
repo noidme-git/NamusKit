@@ -244,3 +244,45 @@ The kit sends each change once, under its key, and again only after a lost answe
 
 A server that keeps keys for less time sets a shorter `writeLifetime`, and accepts that a change sent again after a
 relaunch past it may happen twice.
+
+## A marketplace on Nostr relays
+
+A marketplace that needs no server of its own beyond a Nostr relay and a Blossom photo host takes
+NamusKitListingsNostr's `NostrListingService` in place of an adapter. It's composed from the kits' generic parts: it
+posts the person's listings to the app's relay, signed with their key, copies them to the public relays the app names,
+and keeps their photos on the photo host. Make it over the app's relay pool, with a codec sized to the limits the relay
+publishes, and make the centre over it with the service's owner as its account, in the same store:
+
+```swift
+import NamusKitListings
+import NamusKitListingsNostr
+import NamusKitNostr
+
+let limits = await pool.information(for: relayURL)?.limits ?? .conservative
+let service = NostrListingService(
+    pool: pool,
+    makeRelay: { url in Relay(url: url, log: log) },
+    signer: LocalSigner(key),
+    codec: ListingEventCodec(format: ListingEventFormat(relayLimits: limits), categories: catalogue),
+    configuration: .init(
+        relay: relayURL,
+        indexing: ListingIndexing(currencyCode: currencyCode),
+        mirrorRelays: publicRelays
+    ),
+    store: store,
+    photos: BlossomClient(servers: [photoServerURL], log: log),
+    log: log
+)
+let center = ListingCenter(service: service, account: service.owner, store: store, log: log)
+
+var registry = Registry()
+service.register(into: &registry)  // the listings posted here, and the relays each went to
+center.register(into: &registry)
+try await center.start()
+```
+
+Offers travel in the chat between buyer and seller, and saved searches stay on the phone, so the service answers them
+``ListingsError/unsupported``; the centre's saved-search alerts work as above. NamusKitListingsNostr's "Listings over
+Nostr" article sets the marketplace up step by step: the relay pool and the person's key, the codec, the public relays
+listings are copied to and the moderators. To share a listing, NamusKitListingsNostr's `ListingShareLink` gives its
+`naddr`, for the app to put in a link of its own.
