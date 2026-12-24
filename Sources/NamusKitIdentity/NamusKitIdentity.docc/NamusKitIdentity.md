@@ -6,7 +6,8 @@ Keys, signatures, sealing and identities for an app, built on CryptoKit.
 
 An ``Identity`` is a ``SigningKey`` and a ``PrivateAgreementKey`` kept together. Its ``PublicIdentity`` is what other
 people get: a ``VerifyingKey`` that checks its signatures, a ``PublicAgreementKey`` that messages are sealed to, and a
-``Fingerprint`` that tells it apart. An ``IdentityStore`` keeps identities in a secret store, such as the keychain.
+``Fingerprint`` that tells it apart. A ``KeyRing`` keeps private keys of one type in a secret store, such as the
+keychain: an app's identities in one ring, a signing key of another purpose in a ring of its own.
 
 Each key does its own job, so the code reads the same everywhere:
 
@@ -30,7 +31,6 @@ mirrors.
 - ``Identity``
 - ``PublicIdentity``
 - ``Fingerprint``
-- ``IdentityStore``
 
 ### Signing
 
@@ -43,6 +43,34 @@ mirrors.
 - ``PrivateAgreementKey``
 - ``PublicAgreementKey``
 - ``SecretKey``
+
+### Stored keys
+
+A ``KeyRing`` keeps any key type that conforms to ``StoredKey``, each type under a namespace of its own, and adds
+its keys to the app's data wipe with ``KeyRing/wipeStep()``. ``IdentityStore`` is deprecated: it's a ring of
+identities under its earlier name, and `KeyRing<Identity>` with the same namespace reads what it kept. NamusKitGroups
+has an internal type also named `KeyRing`, which holds a group's epoch keys; it's a different type, and inside that kit
+its own name shadows this one.
+
+- ``KeyRing``
+- ``StoredKey``
+- ``IdentityStore``
+
+### Install attestation
+
+An ``InstallAttestation`` proves to a server, with App Attest, that requests come from a real install of the app on a
+real device: its first proof attests a new key, it gives that attestation again until the server knows the key, and
+from then on each proof is an assertion. Each proof is over ``AttestationClientData`` the server builds too, under a
+label the app and its server agree on. It takes the device's service through ``AppAttestService``, which throws
+``AppAttestError``, and applies Apple's rules for keys itself: ``SystemAppAttest`` in an app, and NamusKitTesting's
+`FakeAppAttest` in tests. Its ``InstallAttestation/wipeStep()`` adds it to the app's data wipe, which forgets the
+key, so the next proof attests a new one.
+
+- ``InstallAttestation``
+- ``AttestationClientData``
+- ``AppAttestService``
+- ``AppAttestError``
+- ``SystemAppAttest``
 
 ### Formats and errors
 
