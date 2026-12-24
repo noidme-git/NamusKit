@@ -1,0 +1,131 @@
+package casejournal
+
+import (
+	"errors"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/noidme-git/NamusKit/relay/journal"
+)
+
+// Report says how much of a journal checks, from its first line.
+type Report struct {
+	// Lines is how many lines check, from the first.
+	Lines int
+	// Last is the last line that checks; the zero Point when none does.
+	Last Point
+}
+
+// Point is where a line stands in the chain.
+type Point struct {
+	// Seq is the line's number in the chain.
+	Seq uint64
+	// At is when the line was written.
+	At time.Time
+	// Hash is the line's hash, as 64 lowercase hex digits.
+	Hash string
+}
+
+// Break is where a journal stops checking: the line, by its number in the file, the header line 1, and what's wrong
+// with it, which errors.Is matches. It never holds the line's text.
+type Break struct {
+	// Line is the line's number in the file, counted from 1 for the header.
+	Line int
+	// Problem is what's wrong with the line: ErrDamaged, ErrEdited, ErrUnlinked or ErrShort.
+	Problem Error
+}
+
+// Error renders the break with the line's number, never its text.
+func (b *Break) Error() string {
+	return "casejournal: line " + strconv.Itoa(b.Line) + ": " + strings.TrimPrefix(string(b.Problem), "casejournal: ")
+}
+
+// Unwrap is the break's problem, so errors.Is matches it.
+func (b *Break) Unwrap() error {
+	return b.Problem
+}
+
+// Verify checks the journal's file as Open does, while the store runs, and that it ends with the last line the store
+// wrote. It gives how much of it checks, and a *Break where it stops checking, or the error reading the file.
+func (s *Store) Verify() (Report, error) {
+	s.lock.RLock()
+	defer s.lock.RUnlock()
+	walk := newWalker()
+	if err := walk.replay(s.journal); err != nil {
+		return walk.report, err
+	}
+	switch last := walk.report.Last; {
+	case last.Seq < s.head.Seq:
+		return walk.report, &Break{Line: walk.line + 1, Problem: ErrShort}
+	case last.Hash != s.head.Hash:
+		edited := walk.line
+		walk.report.Lines--
+		walk.report.Last = walk.before
+		return walk.report, &Break{Line: edited, Problem: ErrEdited}
+	}
+	return walk.report, nil
+}
+
+// walker checks a journal's lines in order, and builds the index they make.
+type walker struct {
+	index  *index
+	report Report
+	line   int   // the number in the file of the last line read, the header line 1
+	before Point // the line before the last that checks
+}
+
+// newWalker is a walker at a journal's start.
+func newWalker() *walker {
+	return &walker{index: newIndex(), line: 1}
+}
+
+// replay walks every line of j, and returns a *Break at the first that doesn't check, or the error reading it.
+func (w *walker) replay(j *journal.Journal[line]) error {
+	err := j.Replay(func(l line) error {
+		w.line++
+		return w.step(l)
+	})
+	if errors.Is(err, journal.ErrDamaged) {
+		return &Break{Line: w.line + 1, Problem: ErrDamaged}
+	}
+	return err
+}
+
+// step checks l, the line after the last, and applies it to the index; it returns a *Break when l doesn't check.
+func (w *walker) step(l line) error {
+	if !l.isShaped() {
+		return w.broken(ErrDamaged)
+	}
+	hash, err := l.hashOf()
+	switch {
+	case err != nil:
+		return w.broken(ErrDamaged)
+	case hash != l.Hash:
+		return w.broken(ErrEdited)
+	case !w.follows(l):
+		return w.broken(ErrUnlinked)
+	}
+	file, err := w.index.next(l)
+	if err != nil {
+		return w.broken(ErrDamaged)
+	}
+	w.index.put(file)
+	w.before, w.report.Last = w.report.Last, l.point()
+	w.report.Lines++
+	return nil
+}
+
+// follows reports whether l follows the last line that checks: the next number, after its hash; or, at the journal's
+// start, number 1 after 64 zeros.
+func (w *walker) follows(l line) bool {
+	if w.report.Lines == 0 {
+		return l.Seq == 1 && l.Prev == genesis
+	}
+	return l.Seq == w.report.Last.Seq+1 && l.Prev == w.report.Last.Hash
+}
+
+// broken is a break at the line read last.
+func (w *walker) broken(problem Error) *Break {
+	return &Break{Line: w.line, Problem: problem}
+}

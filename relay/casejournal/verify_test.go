@@ -1,0 +1,161 @@
+package casejournal_test
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/noidme-git/NamusKit/relay/casejournal"
+	"github.com/noidme-git/NamusKit/relay/cases"
+)
+
+// hashKey finds a line's "hash" key and its value, the line's last.
+var hashKey = regexp.MustCompile(`,"hash":"([0-9a-f]{64})"}$`)
+
+// rehash is line with its hash made again for what it holds now, as the package's documentation says a hash is made:
+// the SHA-256 of the line without its "hash" key.
+func rehash(line string) string {
+	canonical := hashKey.ReplaceAllString(line, "}")
+	sum := sha256.Sum256([]byte(canonical))
+	return strings.TrimSuffix(canonical, "}") + `,"hash":"` + hex.EncodeToString(sum[:]) + `"}`
+}
+
+// threeLines writes a journal of three lines in the harness's folder: line 2 opens a case, line 3 moves it to
+// acknowledged, by staff:alice, a minute later, and line 4 to reviewing, by staff:bob, a minute after that. It leaves
+// the store open.
+func threeLines(t *testing.T, h *harness) *casejournal.Store {
+	t.Helper()
+	store := h.open()
+	file := openCase(t, store, report("report-1"), "system:intake")
+	h.clock.Advance(time.Minute)
+	apply(t, store, file.Number, casejournal.Move(cases.Acknowledged), "staff:alice")
+	h.clock.Advance(time.Minute)
+	apply(t, store, file.Number, casejournal.Move(cases.Reviewing), "staff:bob")
+	return store
+}
+
+// breakOf is the break err reports, failing the test when it reports none.
+func breakOf(t *testing.T, err error) *casejournal.Break {
+	t.Helper()
+	found, isBreak := errors.AsType[*casejournal.Break](err)
+	if !isBreak {
+		t.Fatalf("got %v, want a *casejournal.Break", err)
+	}
+	return found
+}
+
+func TestVerifyChecksAJournalAsWritten(t *testing.T) {
+	h := newHarness(t)
+	store := threeLines(t, h)
+	defer closeStore(t, store)
+	report, err := store.Verify()
+	if err != nil {
+		t.Fatalf("Verify: %v", err)
+	}
+	if report.Lines != 3 || report.Last.Seq != 3 || !report.Last.At.Equal(start.Add(2*time.Minute)) {
+		t.Errorf("Verify checked %d lines, the last numbered %d at %v; want 3, the last numbered 3 at %v",
+			report.Lines, report.Last.Seq, report.Last.At, start.Add(2*time.Minute))
+	}
+	if got := hashKey.FindStringSubmatch(h.lines()[3]); got == nil || got[1] != report.Last.Hash {
+		t.Errorf("the last line's hash is %v, want the report's %s", got, report.Last.Hash)
+	}
+}
+
+// tampering is an edit to a journal's lines, header first, and the break it makes.
+type tampering struct {
+	name    string
+	edit    func(lines []string) []string
+	line    int
+	problem casejournal.Error
+}
+
+// changed is an edit that replaces old with new on the journal's line numbered at, its header line 1.
+func changed(at int, old, new string) func([]string) []string {
+	return func(lines []string) []string {
+		lines[at-1] = strings.Replace(lines[at-1], old, new, 1)
+		return lines
+	}
+}
+
+// sameLength are edits that keep the file's length, so they can be made while the store has it open.
+func sameLength() []tampering {
+	later := strconv.FormatInt(start.Add(time.Minute+time.Second).Unix(), 10)
+	return []tampering{
+		{"an actor changed", changed(3, `"actor":"staff:alice"`, `"actor":"staff:alicf"`), 3, casejournal.ErrEdited},
+		{"a time changed", changed(3, strconv.FormatInt(start.Add(time.Minute).Unix(), 10), later), 3,
+			casejournal.ErrEdited},
+		{"a state changed", changed(4, `"to":"reviewing"`, `"to":"decided"  `), 4, casejournal.ErrEdited},
+		{"a changed line hashed again", func(lines []string) []string {
+			lines[2] = rehash(strings.Replace(lines[2], "staff:alice", "staff:alicf", 1))
+			return lines
+		}, 4, casejournal.ErrUnlinked},
+	}
+}
+
+func TestVerifyFindsAChangedLine(t *testing.T) {
+	for _, test := range sameLength() {
+		t.Run(test.name, func(t *testing.T) {
+			h := newHarness(t)
+			store := threeLines(t, h)
+			defer store.Close()
+			h.write(test.edit(h.lines()))
+			report, err := store.Verify()
+			found := breakOf(t, err)
+			if found.Line != test.line || !errors.Is(err, test.problem) {
+				t.Errorf("Verify found line %d: %v; want line %d: %v", found.Line, found.Problem, test.line,
+					test.problem)
+			}
+			if report.Lines != test.line-2 {
+				t.Errorf("Verify checked %d lines before the break, want %d", report.Lines, test.line-2)
+			}
+		})
+	}
+}
+
+func TestOpenRefusesAChangedJournal(t *testing.T) {
+	tests := append(sameLength(),
+		tampering{"a line removed", func(lines []string) []string { return slices.Delete(lines, 2, 3) }, 3,
+			casejournal.ErrUnlinked},
+		tampering{"two lines swapped", func(lines []string) []string {
+			lines[2], lines[3] = lines[3], lines[2]
+			return lines
+		}, 3, casejournal.ErrUnlinked},
+		tampering{"the first line removed", func(lines []string) []string { return slices.Delete(lines, 1, 2) }, 2,
+			casejournal.ErrUnlinked},
+		tampering{"a line that isn't JSON", changed(3, `{"seq"`, `["seq"`), 3, casejournal.ErrDamaged},
+		tampering{"a line without its hash", func(lines []string) []string {
+			lines[2] = hashKey.ReplaceAllString(lines[2], "}")
+			return lines
+		}, 3, casejournal.ErrDamaged},
+		tampering{"a move the states don't allow, hashed again", func(lines []string) []string {
+			lines[3] = rehash(strings.Replace(lines[3], `"to":"reviewing"`, `"to":"closed"`, 1))
+			return lines
+		}, 4, casejournal.ErrDamaged},
+	)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			h := newHarness(t)
+			closeStore(t, threeLines(t, h))
+			h.write(test.edit(h.lines()))
+			store, err := casejournal.Open(h.options())
+			if err == nil {
+				store.Close()
+				t.Fatal("Open took a changed journal")
+			}
+			found := breakOf(t, err)
+			if found.Line != test.line || !errors.Is(err, test.problem) {
+				t.Errorf("Open found line %d: %v; want line %d: %v", found.Line, found.Problem, test.line,
+					test.problem)
+			}
+			if strings.Contains(err.Error(), "staff:") || strings.Contains(err.Error(), "R-") {
+				t.Errorf("the error %q repeats what a line holds", err)
+			}
+		})
+	}
+}
