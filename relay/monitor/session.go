@@ -32,9 +32,10 @@ type Relay struct {
 	Lifetime time.Duration
 }
 
-// check refuses a Relay no connection can be made with, before any is tried.
+// check refuses a Relay no connection can be made with, before any is tried: one with no message limit or signer, a
+// lifetime below zero, or a URL ws.CheckURL refuses.
 func (r Relay) check() error {
-	if r.Dial.MaxMessage <= 0 || r.Signer == nil || r.Lifetime < 0 {
+	if r.Dial.MaxMessage <= 0 || r.Signer == nil || r.Lifetime < 0 || ws.CheckURL(r.URL) != nil {
 		return ErrOptions
 	}
 	return nil

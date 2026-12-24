@@ -83,6 +83,17 @@ type Alert struct {
 	Cause string `json:"cause,omitempty"`
 }
 
+// String is the alert as a line for a person to read, with its time in UTC: "relay.nip11 is failing since
+// 2026-12-24 09:00:00 UTC: the relay's document answered 502", or "relay.nip11 is passing since 2026-12-24 09:05:00
+// UTC".
+func (a Alert) String() string {
+	line := a.Canary + " is " + string(a.State) + " since " + a.At.UTC().Format(time.DateTime) + " UTC"
+	if a.Cause != "" {
+		line += ": " + a.Cause
+	}
+	return line
+}
+
 // Notifier tells an instance's operator of a round's alerts, on a channel the operator picks: a webhook (Webhook), or a
 // gift wrap to the operator's key (GiftWrap). It returns an error when the alerts didn't go, and the monitor tells
 // them again after its next round.
