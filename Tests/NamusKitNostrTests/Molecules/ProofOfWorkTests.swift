@@ -1,6 +1,7 @@
 import Foundation
 @testable import NamusKitNostr
 import NamusKitTesting
+import Synchronization
 import Testing
 
 /// Proof of work (NIP-13): how an event's ID scores, what its nonce tag commits, and the credit the two give together.
@@ -21,8 +22,7 @@ struct ProofOfWorkTests {
 
     /// A note by ``author`` with `tags`, signed.
     func note(tags: [Event.Tag] = []) throws -> Event {
-        try UnsignedEvent(author: Self.author.publicKey, kind: .textNote, tags: tags, content: "rain", createdAt: fixedNow)
-            .signed(with: Self.author)
+        try draft(tags: tags).signed(with: Self.author)
     }
 
     // MARK: Scoring
@@ -98,5 +98,173 @@ struct ProofOfWorkTests {
         #expect(work.targetBits == 8)
         #expect(work.timeLimit == .seconds(2))
         #expect(work.fallbackTimeLimit == .milliseconds(150))
+    }
+
+    // MARK: Mining
+
+    /// A note by ``author`` at ``fixedNow``, unsigned, with `tags` and `content`.
+    func draft(_ content: String = "rain", tags: [Event.Tag] = []) -> UnsignedEvent {
+        UnsignedEvent(author: Self.author.publicKey, kind: .textNote, tags: tags, content: content, createdAt: fixedNow)
+    }
+
+    /// The target the mined event's nonce tag commits, read as its text.
+    func committed(_ event: UnsignedEvent) throws -> Int {
+        let tag = try #require(event.tags(named: "nonce").first)
+        let target = try #require(tag.values.last)
+        return try #require(Int(target))
+    }
+
+    @Test("A target met in time is committed in a nonce tag added last, and nothing else changes")
+    func aTargetMetInTimeIsCommitted() async throws {
+        let note = draft(tags: [Event.Tag("t", ["weather"])])
+        let clock = ManualClock()
+        let mined = await ProofOfWork().mine(note, clock: clock)
+
+        let nonce = try #require(mined.tags.last)
+        #expect(nonce.name == "nonce" && nonce.values.count == 2 && nonce.values[1] == "8")
+        #expect(mined.tags.dropLast() == note.tags[...])
+        #expect(mined.author == note.author && mined.kind == note.kind && mined.content == note.content)
+        #expect(mined.createdAt == note.createdAt)
+        #expect(ProofOfWork.leadingZeroBits(of: mined.id) >= 8)
+        #expect(ProofOfWork.credit(of: try mined.signed(with: Self.author)) == 8)
+    }
+
+    @Test("The nonce commits the target met, never the more an ID may happen to have")
+    func theNonceCommitsTheTargetMet() async throws {
+        let work = ProofOfWork(targetBits: 4)
+        var luckyOnes = 0
+        for content in ["rain", "snow", "hail", "fog", "wind", "sun", "mist", "frost"] {
+            let mined = await work.mine(draft(content), clock: ManualClock())
+            let bits = ProofOfWork.leadingZeroBits(of: mined.id)
+            #expect(try committed(mined) == 4)
+            #expect(bits >= 4)
+            #expect(ProofOfWork.credit(of: try mined.signed(with: Self.author)) == 4)
+            luckyOnes += bits > 4 ? 1 : 0
+        }
+        // Half of all IDs with 4 zero bits have a fifth: some of these did, and were still committed at 4.
+        #expect(luckyOnes > 0)
+    }
+
+    @Test(
+        "When time runs out the target is halved, and the nonce commits the one met",
+        arguments: [256, 1_000]
+    )
+    func whenTimeRunsOutTheTargetIsHalved(targetBits: Int) async throws {
+        // Every reading of the clock jumps past every limit: each target gets one round of tries, and 256 zero bits
+        // are out of reach.
+        let mined = await ProofOfWork(targetBits: targetBits).mine(draft(), clock: StepClock(step: .seconds(3)))
+        let target = try committed(mined)
+        #expect([128, 64, 32, 16, 8, 4, 2, 1].contains(target))
+        #expect(ProofOfWork.leadingZeroBits(of: mined.id) >= target)
+        #expect(ProofOfWork.credit(of: try mined.signed(with: Self.author)) == target)
+    }
+
+    @Test("The target asked for gets the whole time limit, and each lower one the fallback time, give or take a round")
+    func eachTargetGetsItsTime() async throws {
+        let step = Duration.milliseconds(100)
+        let clock = StepClock(step: step)
+        let work = ProofOfWork(targetBits: 256)
+        let mined = await work.mine(draft(), clock: clock)
+        #expect(try committed(mined) < 256)
+        #expect(clock.elapsed >= work.timeLimit)
+        // At most the 8 lower targets, each its fallback time and a round over it.
+        #expect(clock.elapsed <= work.timeLimit + step + (work.fallbackTimeLimit + step) * 8)
+    }
+
+    @Test("The event's date moves on with the time mining takes")
+    func theDateMovesWithTheTimeMiningTakes() async throws {
+        let clock = StepClock(step: .milliseconds(500))
+        let note = draft()
+        let mined = await ProofOfWork(targetBits: 256).mine(note, clock: clock)
+        let moved = mined.createdAt.timeIntervalSince(note.createdAt)
+        #expect(moved >= 2)
+        #expect(moved <= clock.elapsed.timeInterval)
+    }
+
+    @Test("A run on a clock that moves by the round is the same every time")
+    func aRunCountedInRoundsIsDeterministic() async {
+        let work = ProofOfWork(targetBits: 256)
+        let first = await work.mine(draft(), clock: StepClock(step: .seconds(3)))
+        let second = await work.mine(draft(), clock: StepClock(step: .seconds(3)))
+        #expect(first == second)
+    }
+
+    @Test("A cancelled run stops between rounds and gives the event back as it came")
+    func aCancelledRunStopsBetweenRounds() async {
+        let (readings, reading) = AsyncStream<Void>.makeStream()
+        // The clock never moves, so only cancellation can end a search for 256 zero bits.
+        let clock = StepClock(step: .zero) { count in
+            if count == 3 {
+                reading.yield()
+            }
+        }
+        let note = draft()
+        let mining = Task { await ProofOfWork(targetBits: 256).mine(note, clock: clock) }
+        var iterator = readings.makeAsyncIterator()
+        _ = await iterator.next()  // two rounds are done
+        mining.cancel()
+        #expect(await mining.value == note)
+    }
+
+    @Test("A target of no bits asks for no work", arguments: [0, -8])
+    func aTargetOfNoBitsAsksForNoWork(targetBits: Int) async {
+        let note = draft()
+        #expect(await ProofOfWork(targetBits: targetBits).mine(note, clock: ManualClock()) == note)
+    }
+
+    @Test("Mining replaces a nonce tag the event had, and keeps its other tags")
+    func miningReplacesANonceTag() async throws {
+        let note = draft(tags: [Event.Tag("nonce", ["12", "30"]), Event.Tag("t", ["weather"])])
+        let mined = await ProofOfWork().mine(note, clock: ManualClock())
+        #expect(mined.tags(named: "nonce").count == 1)
+        #expect(mined.tags.first == Event.Tag("t", ["weather"]))
+        #expect(try committed(mined) == 8)
+    }
+
+    @Test("The ID covers the author, so work mined for one author doesn't count for another")
+    func theWorkIsTheAuthors() async throws {
+        let mined = await ProofOfWork().mine(draft(), clock: ManualClock())
+        let other = PrivateKey(testSeed: "proof-of-work-other")
+        var moved = mined
+        moved.author = other.publicKey
+        #expect(ProofOfWork.credit(of: try mined.signed(with: Self.author)) == 8)
+        #expect(ProofOfWork.credit(of: try moved.signed(with: other)) < 8)
+    }
+}
+
+/// A ``ManualClock`` that moves on by `step` each time it's read, as if each round of work between two readings took
+/// that long, and tells `onRead` how many times it has been read.
+final class StepClock: Clock, Sendable {
+    typealias Instant = TestInstant
+
+    private let base = ManualClock()
+    private let step: Duration
+    private let readings = Mutex(0)
+    private let onRead: @Sendable (Int) -> Void
+
+    init(step: Duration, onRead: @escaping @Sendable (Int) -> Void = { _ in }) {
+        self.step = step
+        self.onRead = onRead
+    }
+
+    var now: TestInstant {
+        base.advance(by: step)
+        let count = readings.withLock { count in
+            count += 1
+            return count
+        }
+        onRead(count)
+        return base.now
+    }
+
+    var minimumResolution: Duration { .zero }
+
+    /// How far the clock has moved since it was made.
+    var elapsed: Duration {
+        TestInstant.start.duration(to: base.now)
+    }
+
+    func sleep(until deadline: TestInstant, tolerance: Duration? = nil) async throws {
+        try await base.sleep(until: deadline, tolerance: tolerance)
     }
 }
