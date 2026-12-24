@@ -293,6 +293,33 @@ func TestReplayOfAFileCutShortGivesTheWholeLinesItStillHolds(t *testing.T) {
 	}
 }
 
+func TestReplayOfAFileALineWasPutInWhileOpenEndsAtTheLastWholeLineWritten(t *testing.T) {
+	// Another writer puts a line of 9 bytes in after record 1, then the journal appends record 3, of 8, after it. The
+	// file's first bytes, as many as the journal wrote, end inside record 3: the line put in is cut short there.
+	dir := t.TempDir()
+	path := filepath.Join(dir, "state")
+	j := open(t, options(dir))
+	defer j.Close()
+	if err := j.Append(record{N: 1}); err != nil {
+		t.Fatal(err)
+	}
+	appendRaw(t, path, `{"n":22}`+"\n")
+	if err := j.Append(record{N: 3}); err != nil {
+		t.Fatal(err)
+	}
+	var got []record
+	err := j.Replay(func(r record) error {
+		got = append(got, r)
+		return nil
+	})
+	if !errors.Is(err, journal.ErrShort) || !strings.Contains(err.Error(), "line 3") {
+		t.Errorf("Replay: %v, want %v naming line 3", err, journal.ErrShort)
+	}
+	if !slices.Equal(got, numbered(1)) {
+		t.Errorf("Replay gave %v, want only the record before the line put in, %v", got, numbered(1))
+	}
+}
+
 func TestErrShortIsAKindOfErrDamagedAndNoOther(t *testing.T) {
 	tests := []struct {
 		target error
