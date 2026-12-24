@@ -64,8 +64,8 @@ type Canaries struct {
 	Every config.Duration `json:"every"`
 	// Accepted is a kind the relay accepts, which a canary writes with a short expiry and reads back, or nil.
 	Accepted *int `json:"accepted"`
-	// Refused is a kind the relay refuses, which a canary expects its profile's refusal for, or nil. It isn't
-	// Accepted's kind, which both canaries can't pass on.
+	// Refused is a kind the relay refuses, which a canary expects its profile's refusal for, or nil. It differs
+	// from Accepted: one kind can't pass both canaries.
 	Refused *int `json:"refused"`
 }
 
