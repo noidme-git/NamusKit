@@ -140,6 +140,22 @@ struct ChatThreadTests {
         #expect(try message("m15", in: thread).status == .sent, "an item that went needs no retry")
     }
 
+    @Test("A failed offer isn't sent again with one person, who makes it again; in a group it is")
+    func retryingAnOffer() throws {
+        func thread(_ id: String) -> ChatThread {
+            var chat = SampleChats.chat(id, at: now)
+            chat.messages = [SampleMessage(id: "o", author: nil, date: now, content: .offer(2_000), status: .failed)]
+            return ChatThread(chat)
+        }
+        var direct = thread(SampleChats.featured.id)
+        direct.perform(.retry("o"), at: now)
+        #expect(try message("o", in: direct).status == .failed)
+
+        var group = thread("g201")
+        group.perform(.retry("o"), at: now)
+        #expect(try message("o", in: group).status == .pending)
+    }
+
     @Test("A recording sends as a voice message of its length; deleting it sends nothing")
     func recording() throws {
         var thread = ChatThread(.recording, now: now)
