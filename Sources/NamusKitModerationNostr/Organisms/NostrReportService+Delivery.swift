@@ -37,7 +37,7 @@ extension NostrReportService {
             let recipient = await source.reportKey() ?? pinnedKey
             let plan = PublishPlan(relays: [relay], acceptance: .these([relay]), proofOfWork: proofOfWork)
             try await publish(under: plan, way: "privately", work: proofOfWork) { work async throws(SignerError) in
-                try await wrapping.wrap(rumor, for: recipient, sealedBy: sealer, at: now(), mining: work, clock: clock)
+                try await wrap(rumor, recipient, sealer, work)
             }
         case .publicly:
             let plan = PublishPlan(proofOfWork: proofOfWork)
@@ -46,7 +46,7 @@ extension NostrReportService {
             ) { work async throws(SignerError) in
                 var unsigned = rumor
                 if let work {
-                    unsigned = await work.mine(rumor, clock: clock)
+                    unsigned = await mine(work, rumor)
                 }
                 return try await unsigned.signed(by: sealer)
             }

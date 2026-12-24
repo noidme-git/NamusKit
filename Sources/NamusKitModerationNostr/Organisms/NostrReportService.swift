@@ -71,7 +71,11 @@ public struct NostrReportService: ReportService {
     let oneTimeKeys: OneTimeKeys
     let proofOfWork: ProofOfWork?
     let wrapping: GiftWrapping
-    let clock: any Clock<Duration>
+    /// Mines an event with the work given, timed on the service's clock.
+    let mine: @Sendable (ProofOfWork, UnsignedEvent) async -> UnsignedEvent
+    /// Gift-wraps a rumor for a recipient, sealed by a signer, mining the wrap with the work given, timed on the
+    /// service's clock and dated from now.
+    let wrap: @Sendable (UnsignedEvent, PublicKey, any NostrSigner, ProofOfWork?) async throws(SignerError) -> Event
     let now: @Sendable () -> Date
     let log: Log
 
@@ -113,7 +117,10 @@ public struct NostrReportService: ReportService {
         self.oneTimeKeys = OneTimeKeys(store: oneTimeKeys)
         self.proofOfWork = proofOfWork
         self.wrapping = wrapping
-        self.clock = clock
+        mine = { work, event in await work.mine(event, clock: clock) }
+        wrap = { (rumor, recipient, sealer, work) async throws(SignerError) -> Event in
+            try await wrapping.wrap(rumor, for: recipient, sealedBy: sealer, at: now(), mining: work, clock: clock)
+        }
         self.now = now
         var log = log
         log.category = "moderation-nostr.reports"
