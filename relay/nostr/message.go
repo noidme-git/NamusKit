@@ -22,15 +22,22 @@ const (
 	MessageClosed MessageType = "CLOSED"
 	// MessageNotice is a NOTICE: words for a person, about no subscription.
 	MessageNotice MessageType = "NOTICE"
+	// MessageOK is an OK: the relay's answer to an event the client sent, or to its login, which it took or refused,
+	// and why.
+	MessageOK MessageType = "OK"
+	// MessageChallenge is an AUTH a relay sends: the challenge a client logs in over (NIP-42).
+	MessageChallenge MessageType = "AUTH"
 )
 
 // valueCount is how many values a message of the label holds, its label among them, and whether ParseRelayMessage
 // reads past its label.
 func (t MessageType) valueCount() (int, bool) {
 	switch t {
+	case MessageOK:
+		return 4, true
 	case MessageEvent, MessageClosed:
 		return 3, true
-	case MessageEndOfStored, MessageNotice:
+	case MessageEndOfStored, MessageNotice, MessageChallenge:
 		return 2, true
 	}
 	return 0, false
@@ -41,24 +48,32 @@ const longestSubscription = 64
 
 // RelayMessage is a message a relay sends a client (NIP-01), as ParseRelayMessage reads it.
 type RelayMessage struct {
-	// Type is the message's label. ParseRelayMessage reads the rest of an EVENT, an EOSE, a CLOSED and a NOTICE, and
-	// gives a message of any other label by its label alone.
+	// Type is the message's label. ParseRelayMessage reads the rest of an EVENT, an EOSE, a CLOSED, a NOTICE, an OK
+	// and an AUTH, and gives a message of any other label by its label alone.
 	Type MessageType
 	// Subscription is the ID of the subscription an EVENT, an EOSE or a CLOSED is about.
 	Subscription string
 	// Event is an EVENT's event, read as ParseEvent reads one, and not verified.
 	Event Event
-	// Text is a CLOSED's reason, which ParseReason reads when it follows NIP-01's prefix, or a NOTICE's words. It's
-	// the relay's own text: a client shows it, or reads its code, and never logs it as it is.
+	// EventID is the ID of the event an OK answers, as 64 lowercase hex digits.
+	EventID string
+	// Accepted is an OK's answer: true when the relay took the event, false when it refused it.
+	Accepted bool
+	// Text is a CLOSED's reason, or an OK's, which ParseReason reads when it follows NIP-01's prefix, or a NOTICE's
+	// words. It's the relay's own text: a client shows it, or reads its code, and never logs it as it is.
 	Text string
+	// Challenge is an AUTH's challenge, which a client's login event names (LoginEvent).
+	Challenge string
 }
 
 // ParseRelayMessage reads raw, one JSON array, as a message a relay sends, strictly: a label, then for an EVENT a
-// subscription and an event, for an EOSE a subscription, for a CLOSED a subscription and a reason, and for a NOTICE
-// its words, each as text but the event, and nothing more. A subscription is from 1 to 64 bytes; an event is read as
-// ParseEvent reads one. A message of another label is read as far as its label, and given by it alone. A refusal is a
-// strict.Errors: strict's own, NotAMessage for an array with no label or another count of values than its label's,
-// NotASubscription, or ParseEvent's refusals at their paths under the event's, as in $[2].kind.
+// subscription and an event, for an EOSE a subscription, for a CLOSED a subscription and a reason, for a NOTICE its
+// words, for an OK an event's ID, true or false, and a reason, and for an AUTH a challenge, each as text but the
+// event and OK's true or false, and nothing more. A subscription is from 1 to 64 bytes; an event's ID is 64
+// lowercase hex digits; an event is read as ParseEvent reads one. A message of another label is read as far as its
+// label, and given by it alone. A refusal is a strict.Errors: strict's own, NotAMessage for an array with no label or
+// another count of values than its label's, NotASubscription, NotLowercaseHex for an OK's ID, or ParseEvent's
+// refusals at their paths under the event's, as in $[2].kind.
 func ParseRelayMessage(raw []byte) (RelayMessage, error) {
 	var values []json.RawMessage
 	if err := strict.Decode(raw, &values); err != nil {
@@ -83,6 +98,13 @@ func ParseRelayMessage(raw []byte) (RelayMessage, error) {
 	case message.Type == MessageNotice:
 		readText(values[1], "$[1]", &message.Text, &refusals)
 		return message, refusals.Err()
+	case message.Type == MessageChallenge:
+		if !readText(values[1], "$[1]", &message.Challenge, &refusals) {
+			return RelayMessage{}, refusals.Err()
+		}
+		return message, nil
+	case message.Type == MessageOK:
+		return readOK(values, message, &refusals)
 	}
 	if readText(values[1], "$[1]", &message.Subscription, &refusals) && !isSubscription(message.Subscription) {
 		refusals.Refuse("$[1]", NotASubscription)
@@ -95,6 +117,20 @@ func ParseRelayMessage(raw []byte) (RelayMessage, error) {
 	case MessageClosed:
 		readText(values[2], "$[2]", &message.Text, &refusals)
 	}
+	if err := refusals.Err(); err != nil {
+		return RelayMessage{}, err
+	}
+	return message, nil
+}
+
+// readOK reads the rest of an OK, whose four values are values: the ID of the event it answers, true or false, and
+// its reason.
+func readOK(values []json.RawMessage, message RelayMessage, refusals *strict.Collector) (RelayMessage, error) {
+	if readText(values[1], "$[1]", &message.EventID, refusals) && !isLowercaseHex(message.EventID, 64) {
+		refusals.Refuse("$[1]", NotLowercaseHex)
+	}
+	refuseUnder("$[2]", strict.Decode(values[2], &message.Accepted), refusals)
+	readText(values[3], "$[3]", &message.Text, refusals)
 	if err := refusals.Err(); err != nil {
 		return RelayMessage{}, err
 	}
@@ -129,6 +165,32 @@ func CloseMessage(subscription string) ([]byte, error) {
 		return nil, NotASubscription
 	}
 	return append(appendText([]byte(`["CLOSE",`), subscription), ']'), nil
+}
+
+// EventMessage writes an EVENT (NIP-01), which publishes event, as a client sends it. It refuses an event no relay
+// reads, as ParseEvent refuses one, with ParseEvent's refusals: one that isn't signed, say, whose sig isn't 128
+// lowercase hex digits.
+func EventMessage(event Event) ([]byte, error) {
+	return eventMessage("EVENT", event)
+}
+
+// LoginMessage writes an AUTH (NIP-42), which logs the client in with event, a login event (LoginEvent) that its key
+// signed, as a client sends it. It refuses as EventMessage does.
+func LoginMessage(event Event) ([]byte, error) {
+	return eventMessage("AUTH", event)
+}
+
+// eventMessage writes a client's message of label that carries event, unless ParseEvent refuses the event.
+func eventMessage(label string, event Event) ([]byte, error) {
+	object, err := event.MarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	if _, err := ParseEvent(object); err != nil {
+		return nil, err
+	}
+	written := append(appendText([]byte("["), label), ',')
+	return append(append(written, object...), ']'), nil
 }
 
 // isSubscription reports whether text may be a subscription's ID: from 1 to 64 bytes (NIP-01).

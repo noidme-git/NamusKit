@@ -89,9 +89,13 @@ func TestParseRelayMessageReadsWhatARelaySends(t *testing.T) {
 		{`["CLOSED","feed",""]`, nostr.RelayMessage{Type: nostr.MessageClosed, Subscription: "feed"}},
 		{`["NOTICE","the relay restarts at noon"]`, nostr.RelayMessage{Type: nostr.MessageNotice,
 			Text: "the relay restarts at noon"}},
+		{`["OK","` + sampleID + `",true,""]`, nostr.RelayMessage{Type: nostr.MessageOK, EventID: sampleID,
+			Accepted: true}},
+		{`["OK","` + sampleID + `",false,"blocked: not on this relay [kinds]"]`, nostr.RelayMessage{
+			Type: nostr.MessageOK, EventID: sampleID, Text: "blocked: not on this relay [kinds]"}},
+		{`["AUTH","a challenge"]`, nostr.RelayMessage{Type: nostr.MessageChallenge, Challenge: "a challenge"}},
 		// A message of another label is given by its label alone, for the client to take or leave.
-		{`["OK","` + sampleID + `",true,""]`, nostr.RelayMessage{Type: "OK"}},
-		{`["AUTH","a challenge"]`, nostr.RelayMessage{Type: "AUTH"}},
+		{`["COUNT","feed",{"count":5}]`, nostr.RelayMessage{Type: "COUNT"}},
 	}
 	for _, test := range tests {
 		got, err := nostr.ParseRelayMessage([]byte(test.raw))
@@ -127,6 +131,15 @@ func TestParseRelayMessageIsStrict(t *testing.T) {
 			strict.Errors{{Path: "$[2]", Problem: strict.WrongType}}},
 		{"a NOTICE with no text", `["NOTICE"]`, strict.Errors{{Path: "$", Problem: nostr.NotAMessage}}},
 		{"data after the message", `["EOSE","feed"] []`, strict.Errors{{Path: "$", Problem: strict.TrailingData}}},
+		{"an OK with no text", `["OK","` + sampleID + `",true]`, strict.Errors{{Path: "$", Problem: nostr.NotAMessage}}},
+		{"an OK about no event ID", `["OK","feed",true,""]`,
+			strict.Errors{{Path: "$[1]", Problem: nostr.NotLowercaseHex}}},
+		{"an OK whose answer isn't true or false", `["OK","` + sampleID + `","true",""]`,
+			strict.Errors{{Path: "$[2]", Problem: strict.WrongType}}},
+		{"an OK's text that isn't text", `["OK","` + sampleID + `",false,null]`,
+			strict.Errors{{Path: "$[3]", Problem: strict.WrongType}}},
+		{"an AUTH with no challenge", `["AUTH"]`, strict.Errors{{Path: "$", Problem: nostr.NotAMessage}}},
+		{"an AUTH whose challenge isn't text", `["AUTH",7]`, strict.Errors{{Path: "$[1]", Problem: strict.WrongType}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -136,5 +149,50 @@ func TestParseRelayMessageIsStrict(t *testing.T) {
 				t.Errorf("got %#v, %v\nwant %v", got, err, test.want)
 			}
 		})
+	}
+}
+
+func TestAClientsEventAndLoginAreWrittenAsNIP01AndNIP42GiveThem(t *testing.T) {
+	event, err := nostr.ParseEvent([]byte(cleanEvent))
+	if err != nil {
+		t.Fatal(err)
+	}
+	published, err := nostr.EventMessage(event)
+	if err != nil {
+		t.Fatalf("EventMessage: %v", err)
+	}
+	if want := `["EVENT",` + cleanEvent + `]`; string(published) != want {
+		t.Errorf("EventMessage:\n got %s\nwant %s", published, want)
+	}
+	login, err := nostr.LoginMessage(event)
+	if err != nil {
+		t.Fatalf("LoginMessage: %v", err)
+	}
+	if want := `["AUTH",` + cleanEvent + `]`; string(login) != want {
+		t.Errorf("LoginMessage:\n got %s\nwant %s", login, want)
+	}
+
+	unread := event
+	unread.ID = "feed"
+	for name, write := range map[string]func(nostr.Event) ([]byte, error){
+		"EventMessage": nostr.EventMessage, "LoginMessage": nostr.LoginMessage} {
+		written, err := write(unread)
+		var refusals strict.Errors
+		want := strict.Errors{{Path: "$.id", Problem: nostr.NotLowercaseHex}}
+		if !errors.As(err, &refusals) || !slices.Equal(refusals, want) {
+			t.Errorf("%s of an event no relay reads: got %s, %v; want %v", name, written, err, want)
+		}
+	}
+}
+
+func TestALoginEventIsNIP42s(t *testing.T) {
+	got := nostr.LoginEvent("wss://relay.example.org/", "a challenge", 1700000000)
+	want := nostr.Event{Kind: nostr.LoginKind, CreatedAt: 1700000000,
+		Tags: [][]string{{"relay", "wss://relay.example.org/"}, {"challenge", "a challenge"}}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %#v\nwant %#v", got, want)
+	}
+	if nostr.LoginKind != 22242 {
+		t.Errorf("LoginKind is %d, NIP-42 gives 22242", nostr.LoginKind)
 	}
 }
