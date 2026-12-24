@@ -17,7 +17,7 @@ struct TimelineLayout {
     /// Where the app keeps the descriptions of attachments' media.
     var media: (any MediaDirectory)?
     /// Where the offers among the messages stand, for the cards of their makes and counters; none by default.
-    var offers = OfferProgress([], at: .distantPast)
+    var offers = OfferProgress()
     /// The answers the app's rules allow the person on an offer as it stands.
     var offerPolicy: @Sendable (OfferProgress.Negotiation, PersonID) -> [OfferSummary.Step] = {
         $0.responses(for: $1)

@@ -16,7 +16,7 @@ extension MessageItemTests {
         at seconds: TimeInterval = 100,
         policy: (OfferProgress.Negotiation, PersonID) -> [OfferSummary.Step] = { $0.responses(for: $1) }
     ) -> MessageItem {
-        let progress = OfferProgress(messages, at: at(seconds))
+        let progress = OfferProgress(messages, in: .direct, at: at(seconds))
         return MessageItem(message, offer: progress.summary(of: message, for: you.id, policy: policy), people: people)
     }
 

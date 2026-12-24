@@ -9,7 +9,7 @@ extension ConversationModel {
     /// with it.
     func rebuildTimeline() {
         releaseShownOfferAnswers()
-        let offers = OfferProgress(messages, at: now())
+        let offers = foldShownOffers()
         let layout = TimelineLayout(
             runPolicy: runPolicy,
             calendar: calendar,
