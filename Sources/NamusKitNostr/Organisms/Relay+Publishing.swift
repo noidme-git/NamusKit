@@ -11,7 +11,7 @@ extension Relay {
     /// It then waits its turn in the connection's queue, and goes out once a socket is open. If the socket drops
     /// before the relay answers, it's sent again on the next one; relays answer an event they already have with
     /// `duplicate:`, as accepted. When the relay has credentials, a refusal for want of them waits for the relay's
-    /// verdict on them, and the event goes again once a key is accepted.
+    /// verdict on them, and the event goes again once a key is accepted. Sent again, it takes no second write.
     ///
     /// The event waits at most the pacing's ``Pacing/maximumWait`` for its write, however slowly the budget refills
     /// and however many writes wait ahead of it; one that waits longer comes back as ``PublishOutcome/timedOut``, and
@@ -32,7 +32,7 @@ extension Relay {
     /// - Parameters:
     ///   - event: The event to publish.
     ///   - priority: How urgent the write is: `.high` for what a person just did, `.normal` by default, `.low` for
-    ///     bulk work and events sent again.
+    ///     bulk work and events the app publishes again.
     /// - Returns: The relay's answer, or why there was none.
     public func publish(_ event: Event, priority: WriteBudget.Priority = .normal) async -> PublishOutcome {
         if case .closed(let reason) = connection.state {

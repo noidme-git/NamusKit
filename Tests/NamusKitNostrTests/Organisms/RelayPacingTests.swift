@@ -327,4 +327,24 @@ struct RelayPacingTests {
         #expect(socket.sentMessages.count == 1)
     }
 
+    // MARK: Sending again
+
+    @Test func anEventSentAgainOnANewSocketTakesNoSecondWrite() async throws {
+        // Two writes, one more every 16 seconds: the publish takes one, as an event sent again is the same publish.
+        let harness = RelayHarness(pacing: Relay.Pacing(burst: 2, refillPerSecond: 0.0625))
+        let first = try await harness.open()
+        let event = try makeEvent("sent again")
+        let publishing = Task { await harness.relay.publish(event, priority: .high) }
+        #expect(try await first.nextClientMessage() == .event(event))
+        await waitUntil { harness.relay.isWaitingForAnAnswer(to: event) }
+
+        let second = try await harness.reconnect(after: first)
+        #expect(try await second.nextClientMessage() == .event(event))
+        second.acknowledge(event)
+        #expect(await publishing.cancellableValue.isAccepted)
+
+        // The second write is still there for the next publish, which goes at once.
+        try await publish(1, at: .high, to: harness, on: second)
+        await harness.relay.stop()
+    }
 }

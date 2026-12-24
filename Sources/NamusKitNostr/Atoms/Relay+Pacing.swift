@@ -9,7 +9,12 @@ extension Relay {
     /// behind a carrier's shared address, spends the same allowance. The defaults are half of what a common relay
     /// allows one address, 60 at once and then 3 a second, leaving room for the others: 30 at once, then 1.5 a second.
     /// Writes of `.normal` priority leave the last 3 for `.high` ones, and `.low` ones, such as bulk work and events
-    /// sent again, leave the last 10, so background work never holds up what a person just typed.
+    /// the app publishes again, leave the last 10, so background work never holds up what a person just typed.
+    ///
+    /// An event the relay sends again of its own accord takes no second write: on a new socket, as it hadn't answered
+    /// on the last, or once a key is accepted, after a refusal for want of credentials. It's the same publish, which
+    /// took its write, and it goes at once, so an event a person typed isn't held behind a backlog after a network
+    /// change.
     ///
     /// A ``RelayPool`` paces each relay no faster than the write buckets it publishes, for its network and for one key,
     /// when they're stricter (``RelayLimits/writesPerNetwork``, ``RelayLimits/writesPerKey``). A relay isn't trusted:
