@@ -22,9 +22,10 @@ public struct PassphraseStrength: Sendable, Hashable {
         self.logN = logN
     }
 
-    /// A strength of 2^`logN`, from 1: tests in this package seal at small strengths, so they stay quick.
+    /// A strength of 2^`logN`, from 1 to 31, scrypt's range here: tests in this package seal at small strengths, so
+    /// they stay quick.
     package init(uncheckedLogN logN: UInt8) {
-        precondition(logN >= 1, "scrypt's logN is at least 1")
+        precondition((1 ..< 32).contains(logN), "scrypt's logN runs from 1 to 31")
         self.logN = logN
     }
 }
