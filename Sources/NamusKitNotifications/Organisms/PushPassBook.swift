@@ -230,8 +230,7 @@ public actor PushPassBook {
     /// - Parameter audience: Whom the passes were made for.
     public func revoke(_ audience: PassAudience) async {
         var state = currentState()
-        // A pass dated ahead of the relay's clock, by one that was fast, lapses that much later, though one has been made
-        // again since: its holder may keep it.
+        // A pass dated ahead of the relay's clock lapses that much later, though one has been made again since.
         let time = max(relayNow, state.given[audience]?.latestDate ?? .min)
         state.given[audience] = nil
         if let line = state.lines[audience], line.isRevoked {
@@ -342,12 +341,8 @@ public actor PushPassBook {
             classes: classes,
             softEndDate: Date(timeIntervalSince1970: TimeInterval(softEnd))
         )
-        state.given[audience] = Given(
-            pass: pass,
-            madeAt: time,
-            latestDate: max(state.given[audience]?.latestDate ?? time, time),
-            tokenEpoch: state.tokenEpoch
-        )
+        let latestDate = max(state.given[audience]?.latestDate ?? time, time)
+        state.given[audience] = Given(pass: pass, madeAt: time, latestDate: latestDate, tokenEpoch: state.tokenEpoch)
         return pass
     }
 

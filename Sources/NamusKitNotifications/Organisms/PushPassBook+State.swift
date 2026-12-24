@@ -112,9 +112,9 @@ extension PushPassBook {
     /// What a line asks of the relay.
     enum LineKind: Codable, Equatable {
         /// Deny every pass made for the audience, which was revoked at this time by the relay's clock, in whole seconds
-        /// since 1970, or at the latest date any pass made for it carried when that's later, as one made by a clock that
-        /// was fast: no pass made for the audience is dated after it, and the line matters until a pass dated then has
-        /// lapsed.
+        /// since 1970, or at the latest date any pass made for it carried when that's later, as one made by a clock
+        /// that was fast: no pass made for the audience is dated after it, and the line matters until a pass dated
+        /// then has lapsed.
         case revoked(since: Int64)
         /// Deny every pass made for the audience while the app blocks it.
         case blocked

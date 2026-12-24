@@ -13,7 +13,7 @@ extension PushRelayClientTests {
         let relayClock = ManualClock()
         let relay = ScriptedPushRelay(
             keyIDs: [1, 2, 3],
-            replies: [.delayed(.answer("rekey"), by: .seconds(1)), .answer("rekey"), .answer("rekey")],
+            replies: [.delayed(.answer("rekey"), after: .seconds(1)), .answer("rekey"), .answer("rekey")],
             clock: relayClock
         )
         let client = client(relay)

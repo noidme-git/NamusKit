@@ -20,7 +20,7 @@ final class ScriptedPushRelay: Sendable {
         /// A stub response as it is: a bare status, bytes that aren't an answer, a failed connection, or silence.
         case response(StubResponse)
         /// `reply`, given after `delay` on the relay's clock rather than at once, so a test decides when it comes.
-        indirect case delayed(Reply, by: Duration)
+        indirect case delayed(Reply, after: Duration)
     }
 
     /// A request as the relay opened it.
