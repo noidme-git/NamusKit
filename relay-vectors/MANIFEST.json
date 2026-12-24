@@ -5,6 +5,11 @@
       "madeOn": "macOS 27.2.1 (26B131)",
       "sha256": "5e477fc1ba888b53c6fae52ed1140645dd95219e8c52de4fb10e0415d1470e8b"
     },
+    "area-watch": {
+      "cases": 9,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "a78b3fe9815a27bf04caca2117aa4030bf9c6de7f5d4c5d44e1534df4fcc18dd"
+    },
     "blossom-auth": {
       "cases": 4,
       "madeOn": "macOS 27.2.1 (26B131)",
@@ -24,6 +29,11 @@
       "cases": 73,
       "madeOn": "macOS 27.2.1 (26B131)",
       "sha256": "e3c93f3409c27e460a1f33225f6d757ab6352bb381925d1306b4938a413b0d9d"
+    },
+    "http-auth": {
+      "cases": 6,
+      "madeOn": "macOS 27.2.1 (26B131)",
+      "sha256": "5eaa9a45b418d4d97fbbb0f7358794e8d58022b542f529e30709a514193d32ee"
     },
     "proof-of-work": {
       "cases": 14,
