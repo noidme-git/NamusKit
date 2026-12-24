@@ -74,8 +74,8 @@ type CachePurger interface {
 	Purge(ctx context.Context, urls []string) error
 }
 
-// PushProvider delivers pushes to devices for the apps a push relay serves: Apple's push service, or another
-// provider behind an adapter of its own.
+// PushProvider delivers pushes to devices for the apps a push relay serves: a platform's push service, each behind an
+// adapter of its own.
 type PushProvider interface {
 	// Send hands n to the provider and returns its answer. It returns an error only when it got no answer, as when
 	// the network fails or ctx ends first, so the caller may try again.
@@ -93,7 +93,7 @@ type Notification struct {
 	// Type is the provider's kind of push, such as "alert" or "voip", which an adapter passes on as it is.
 	Type string
 	// Priority is how soon the provider delivers the push: 10 at once, 5 when it saves the device power, and 1
-	// whenever, as Apple's push service numbers it; an adapter for another provider maps it to its own.
+	// whenever, as a push template gives it; an adapter maps it to its provider's own.
 	Priority int
 	// CollapseID lets a newer push with the same ID replace this one while it waits; empty for none.
 	CollapseID string
