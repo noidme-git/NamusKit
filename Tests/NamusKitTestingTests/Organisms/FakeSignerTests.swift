@@ -35,6 +35,14 @@ struct FakeSignerTests {
         ])
     }
 
+    /// Two fakes of one key stand for two runs: a file that holds a signature, such as a relay vector, stays the same.
+    @Test func signsOneEventWithOneSignatureOnEveryRun() async throws {
+        let first = try await Self.note().signed(by: FakeSigner(Self.alice))
+        let second = try await Self.note().signed(by: FakeSigner(Self.alice))
+
+        #expect(first.signature == second.signature)
+    }
+
     @Test func answersOnlyOnceItsDelayHasPassedOnTheClock() async throws {
         let clock = ManualClock()
         let signer = FakeSigner(Self.alice, delay: .seconds(3), clock: clock)

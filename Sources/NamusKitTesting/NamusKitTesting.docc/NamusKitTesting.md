@@ -20,7 +20,7 @@ app's own tests run fast, the same way every time, and without the network, the 
   `APIClient`.
 - **A fake signer.** ``FakeSigner`` stands in for a NamusKitNostr signer that keeps its key elsewhere: it answers as
   its key after a delay on the test's clock, or refuses, times out, or answers with a wrong signature or key, as the
-  test says, and records each request.
+  test says, and records each request. Its signatures are the same on every run, so files that hold them don't change.
 - **Keys from a seed.** `Identity(testSeed:)`, `SigningKey(testSeed:)`, `PrivateAgreementKey(testSeed:)`,
   `SecretKey(testSeed:)` and NamusKitNostr's `PrivateKey(testSeed:)` give the same keys every run, so tests can name
   their people.

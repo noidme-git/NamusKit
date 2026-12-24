@@ -79,6 +79,22 @@ public struct LocalSigner: NostrSigner {
         try event.signed(with: key)
     }
 
+    /// `event` signed at once with fixed auxiliary randomness, 32 zero bytes, which BIP-340 allows: the nonce still
+    /// comes from the key and the event's ID, so the same key and event always give the same valid signature. For
+    /// this package's test doubles only, whose signatures land in files that mustn't change from run to run, such as
+    /// relay vectors; an app signs through ``sign(_:)``, with fresh randomness.
+    ///
+    /// - Throws: ``NostrError/authorMismatch`` when the event's author isn't the signer's key.
+    package func signedReproducibly(_ event: UnsignedEvent) throws(NostrError) -> Event {
+        guard event.author == key.publicKey else { throw .authorMismatch }
+        let id = event.id
+        let signature = key.signature(for: id.rawRepresentation, auxiliaryRandomness: Self.fixedAuxiliaryRandomness)
+        return Event(verified: event, id: id, signature: signature)
+    }
+
+    /// The auxiliary randomness of ``signedReproducibly(_:)``: BIP-340's first test vector's.
+    private static let fixedAuxiliaryRandomness = [UInt8](repeating: 0, count: 32)
+
     /// `text` sealed at once for `peer`, as ``seal(_:for:)`` seals it.
     func sealed(_ text: String, for peer: PublicKey) throws(NostrError) -> String {
         try conversationKey(with: peer).seal(text)

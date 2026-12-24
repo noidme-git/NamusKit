@@ -27,6 +27,10 @@ import Synchronization
 ///
 /// It answers the requests in the order they come with the ``Answer``s it's given, then every later one with its
 /// `fallback`. A request cancelled while it waits ends with ``SignerError/cancelled``.
+///
+/// Its signatures are the same on every run: a key signs an event with one signature, made with the fixed auxiliary
+/// randomness BIP-340 allows, so a file that holds one, such as a relay vector, doesn't change from run to run. Like
+/// any BIP-340 signature, it's checked, never compared, by code that reads it. What it seals still differs each time.
 public final class FakeSigner: NostrSigner, Sendable {
     /// How the signer answers one request.
     public enum Answer: Sendable, Hashable {
@@ -114,15 +118,24 @@ public final class FakeSigner: NostrSigner, Sendable {
     public func sign(_ event: UnsignedEvent) async throws(SignerError) -> Event {
         switch try await respond(to: .sign(event)) {
         case .asKey:
-            return try await key.sign(event)
+            return try Self.signed(event, by: key)
         case .withAnotherEvent:
             var other = event
             other.createdAt = event.createdAt.addingTimeInterval(1)
-            return try await key.sign(other)
+            return try Self.signed(other, by: key)
         case .asOtherKey:
             var other = event
             other.author = otherKey.publicKey
-            return try await otherKey.sign(other)
+            return try Self.signed(other, by: otherKey)
+        }
+    }
+
+    /// `event` signed by `signer` reproducibly, its protocol errors given as a signer's.
+    private static func signed(_ event: UnsignedEvent, by signer: LocalSigner) throws(SignerError) -> Event {
+        do throws(NostrError) {
+            return try signer.signedReproducibly(event)
+        } catch {
+            throw .malformed(error)
         }
     }
 
