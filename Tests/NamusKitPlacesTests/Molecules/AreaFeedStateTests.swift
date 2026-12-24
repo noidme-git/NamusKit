@@ -192,6 +192,47 @@ struct AreaFeedStateTests {
         }
         #expect(state.nextExpirationDate == Self.now.addingTimeInterval(60))
     }
+
+    // MARK: The policy
+
+    @Test("A post dated past its arrival and the allowed skew, 15 minutes by default, is ignored; one at it counts")
+    func beyondSkewIgnored() {
+        var standard = AreaFeedState<String>()
+        let beyond = standard.apply(.post(post("1", at: 901)), at: Self.now)
+        let atTheLimit = standard.apply(.post(post("2", at: 900)), at: Self.now)
+        var strict = AreaFeedState<String>(policy: .init(allowedClockSkew: .seconds(60)))
+        let beyondStrict = strict.apply(.post(post("3", at: 61)), at: Self.now)
+        #expect([beyond, atTheLimit, beyondStrict] == [false, true, false])
+        #expect(standard.posts.map(\.id) == [id("2")])
+    }
+
+    @Test("Past the capacity, 1,000 by default, the oldest post goes, and a policy without one keeps every post")
+    func capacityKeepsNewest() {
+        let posts = (1...1_001).map { post("\($0)", at: TimeInterval($0 - 2_000)) }
+        var standard = AreaFeedState<String>()
+        var unbounded = AreaFeedState<String>(policy: .init(capacity: nil))
+        for post in posts {
+            _ = standard.apply(.post(post), at: Self.now)
+            _ = unbounded.apply(.post(post), at: Self.now)
+        }
+        let olderThanEvery = standard.apply(.post(post("0", at: -2_000)), at: Self.now)
+        #expect(olderThanEvery == false)
+        #expect(standard.posts == posts.dropFirst().reversed())
+        #expect(unbounded.posts.count == 1_001)
+    }
+
+    @Test("Past the tombstone capacity, the oldest deletion is forgotten first, so a replay of its post comes back")
+    func tombstonesBounded() {
+        var state = AreaFeedState<String>(policy: .init(tombstoneCapacity: 2))
+        let posts = [post("1", at: -30), post("2", at: -20), post("3", at: -10)]
+        for post in posts {
+            _ = state.apply(.post(post), at: Self.now)
+            _ = state.apply(.deletion(deletion(of: [.post(post.id)], at: -5)), at: Self.now)
+        }
+        let replays = posts.map { state.apply(.post($0), at: Self.now) }
+        #expect(replays == [true, false, false])
+        #expect(state.posts == [posts[0]])
+    }
 }
 
 // MARK: Posts made in one line

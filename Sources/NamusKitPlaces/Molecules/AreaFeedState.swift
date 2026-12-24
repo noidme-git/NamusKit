@@ -9,11 +9,50 @@ import NamusKitCore
 /// It's a plain value: every date comes in with the update, so it reads no clock, and it logs nothing; the code that
 /// applies the updates logs what changed, by counts.
 public struct AreaFeedState<Body: Sendable & Hashable>: Sendable {
+    /// How far ahead of its arrival a post may be dated, and how much a feed keeps.
+    public struct Policy: Sendable, Hashable {
+        /// The most posts kept, the newest; nil keeps every one.
+        public var capacity: Int?
+
+        /// How far past the moment a post or a deletion arrives its date may be before it's ignored.
+        public var allowedClockSkew: Duration
+
+        /// The most of each kind of post kept out that's remembered, the oldest forgotten first: posts deleted by ID,
+        /// posts deleted or expired before a newer version came, and deletions at addresses.
+        public var tombstoneCapacity: Int
+
+        /// Creates a policy; either capacity below zero counts as zero.
+        ///
+        /// - Parameters:
+        ///   - capacity: The most posts kept, the newest; 1,000 by default, and nil keeps every one.
+        ///   - allowedClockSkew: How far ahead of its arrival a post or a deletion may be dated; 15 minutes by
+        ///     default.
+        ///   - tombstoneCapacity: The most of each kind of post kept out that's remembered; 4,096 by default.
+        public init(
+            capacity: Int? = 1_000,
+            allowedClockSkew: Duration = .seconds(900),
+            tombstoneCapacity: Int = 4_096
+        ) {
+            self.capacity = capacity
+            self.allowedClockSkew = allowedClockSkew
+            self.tombstoneCapacity = tombstoneCapacity
+        }
+    }
+
     /// The latest version of each post, by Core's one owner of the rules.
-    private var latest = LatestVersions<Version>()
+    private var latest: LatestVersions<Version>
 
     /// Creates a state with no posts.
-    public init() {}
+    ///
+    /// - Parameter policy: How far ahead a post may be dated, and how much is kept; by default the newest 1,000
+    ///   posts, dated up to 15 minutes ahead.
+    public init(policy: Policy = Policy()) {
+        latest = LatestVersions(policy: LatestVersions.Policy(
+            capacity: policy.capacity,
+            allowedClockSkew: policy.allowedClockSkew,
+            tombstoneCapacity: policy.tombstoneCapacity
+        ))
+    }
 
     /// The latest version of each post, newest first, and equal dates by the lower ID.
     public var posts: [AreaPost<Body>] {
