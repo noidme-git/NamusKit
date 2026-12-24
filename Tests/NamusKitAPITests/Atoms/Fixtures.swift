@@ -120,14 +120,9 @@ final class Counter: Sendable {
 
 /// Keeps values in the order they come, across tasks, and tells a test when enough have come.
 final class Recorder<Value: Sendable>: Sendable {
-    private struct Watcher {
-        let count: Int
-        let continuation: CheckedContinuation<Void, Never>
-    }
-
     private struct State {
         var values: [Value] = []
-        var watchers: [Watcher] = []
+        var waiters = CountWaiters()
     }
 
     private let state = Mutex(State())
@@ -135,10 +130,7 @@ final class Recorder<Value: Sendable>: Sendable {
     func append(_ value: Value) {
         let ready = state.withLock { state in
             state.values.append(value)
-            let count = state.values.count
-            let ready = state.watchers.filter { $0.count <= count }.map(\.continuation)
-            state.watchers.removeAll { $0.count <= count }
-            return ready
+            return state.waiters.takeReady(reaching: state.values.count)
         }
         ready.forEach { $0.resume() }
     }
@@ -147,17 +139,18 @@ final class Recorder<Value: Sendable>: Sendable {
         state.withLock { $0.values }
     }
 
-    /// Returns once at least `count` values have come.
+    /// Returns once at least `count` values have come, or the waiting task is cancelled, as a suite's time limit
+    /// cancels it.
     func waitForCount(_ count: Int) async {
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            let arrived = state.withLock { state in
-                guard state.values.count < count else { return true }
-                state.watchers.append(Watcher(count: count, continuation: continuation))
-                return false
+        let id = state.withLock { $0.waiters.makeID() }
+        await CountWaiters.wait { continuation in
+            state.withLock { state in
+                guard !Task.isCancelled, state.values.count < count else { return false }
+                state.waiters.add(continuation, id: id, count: count)
+                return true
             }
-            if arrived {
-                continuation.resume()
-            }
+        } dequeue: {
+            self.state.withLock { $0.waiters.remove(id) }
         }
     }
 }
