@@ -115,7 +115,9 @@ the stream ends, it's connecting, and when a read fails, it's unavailable with t
 again after a wait that grows with each failure in a row, by its `backoff` on the clock it's given, and at least as long
 as a backend asked, up to the backoff's longest wait. A read that ends before it has held live for that longest wait
 is one more failure in a row, so a backend that ends every read soon after its stored posts is read again at the
-backoff's pace. The posts stay as they are through every phase, so nothing shows empty while it connects again.
+backoff's pace. Each read counts once: when no source answered and then its stream ends too, the feed keeps the wait
+it began, unless the backend asks for a longer one. The posts stay as they are through every phase, so nothing shows
+empty while it connects again.
 Only ``AreaPostError/unsupported`` and ``AreaPostError/malformed`` are final, since reading again would fail the same
 way; a page of older posts that fails with either ends the older posts, until a move.
 

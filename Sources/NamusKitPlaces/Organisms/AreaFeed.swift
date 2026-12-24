@@ -63,6 +63,9 @@ public actor AreaFeed<Body: Sendable & Hashable> {
     var failures = 0
     /// When the read running now went live, by the stopwatch; nil until it does, and once its end has been counted.
     var liveSince: Duration?
+    /// When the wait to read again ends, by the stopwatch: set as each wait begins, and meaningful while it runs
+    /// (`isWaitingToReadAgain`).
+    var readAgainDeadline = Duration.zero
     /// The expiration date the expiry timer waits for, while it runs.
     var expiryDate: Date?
     /// Where the next page of older posts starts; nil for the newest page.
@@ -85,8 +88,9 @@ public actor AreaFeed<Body: Sendable & Hashable> {
     ///     same cover to read the area again without those posts.
     ///   - backoff: The waits before reading again after a read ends or fails: by default from 1 second up to 30, each
     ///     up to half shorter at random. They grow with each read in a row that ends before it has held live for the
-    ///     backoff's longest wait, so a backend that ends every read soon after its stored posts is read again at the
-    ///     backoff's pace. A backend's own wait, when it asks for a longer one, is kept up to the backoff's longest.
+    ///     backoff's longest wait, each read counted once however it ends, so a backend that ends every read soon
+    ///     after its stored posts is read again at the backoff's pace. A backend's own wait, when it asks for a longer
+    ///     one, is kept up to the backoff's longest.
     ///   - clock: The clock the feed waits on, to read again and to remove posts as they expire.
     ///   - now: The date posts arrive at, and expire by.
     ///   - log: Where to write what the feed does, under "places.area-feed": its phases and counts, never a post's
