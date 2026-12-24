@@ -1,0 +1,13 @@
+{
+  "document": {"v": 1, "detectors": [{"id": "reserved", "type": "reservedNames", "class": "reserved-name",
+    "lists": ["reserved.en"]}], "lists": {"reserved.en": ["support", "help desk", "admin team"]}},
+  "texts": [
+    {"text": "Message SUPPORT now", "found": ["reserved/reserved-name: SUPPORT"]},
+    {"text": "Ｓｕｐｐｏｒｔ", "found": ["reserved/reserved-name: Ｓｕｐｐｏｒｔ"]},
+    {"text": "sup\u200dport", "found": ["reserved/reserved-name: sup\u200dport"]},
+    {"text": "The Help  Desk", "found": ["reserved/reserved-name: Help  Desk"]},
+    {"text": "help, desk", "found": ["reserved/reserved-name: help, desk"]},
+    {"text": "admin-team here", "found": ["reserved/reserved-name: admin-team"]},
+    {"text": "supporter", "found": []}
+  ]
+}

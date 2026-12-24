@@ -1,0 +1,15 @@
+{
+  "document": {"v": 1, "detectors": [
+    {"id": "card", "type": "checkedNumber", "class": "payment-card", "length": 16, "checksum": "luhn"},
+    {"id": "identity", "type": "checkedNumber", "class": "identity-number", "length": 12, "checksum": "verhoeff"}]},
+  "texts": [
+    {"text": "card 1111 2222 3333 4444 thanks", "found": ["card/payment-card: 1111 2222 3333 4444"]},
+    {"text": "card 1111 2222 3333 4445", "found": []},
+    {"text": "1212-1234-3434-5650", "found": ["card/payment-card: 1212-1234-3434-5650"]},
+    {"text": "id 2468 1357 9026", "found": ["identity/identity-number: 2468 1357 9026"]},
+    {"text": "id 2468 1357 9027", "found": []},
+    {"text": "1 3 5 7 2 4 6 8 0 1 3 0", "found": ["identity/identity-number: 1 3 5 7 2 4 6 8 0 1 3 0"]},
+    {"text": "one 111 2222 3333 4444", "found": []},
+    {"text": "11112222333344441", "found": []}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "document": {"v": 1, "detectors": [{"id": "email", "type": "email", "class": "contact",
+    "spelledForms": ["ats.hinglish"]}], "lists": {"ats.hinglish": ["at", "at the rate", "atrate"]}},
+  "texts": [
+    {"text": "id hai zorb.flim@example.org", "found": ["email/contact: zorb.flim@example.org"]},
+    {"text": "mail karo zorb at the rate example.com pe", "found": ["email/contact: zorb at the rate example.com"]},
+    {"text": "zorb atrate example.com", "found": ["email/contact: zorb atrate example.com"]},
+    {"text": "zorb at example.com", "found": ["email/contact: zorb at example.com"]},
+    {"text": "ghar-at-ease.com", "found": []},
+    {"text": "main at home hoon", "found": []}
+  ]
+}

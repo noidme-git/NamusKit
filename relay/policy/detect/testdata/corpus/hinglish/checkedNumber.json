@@ -1,0 +1,12 @@
+{
+  "document": {"v": 1, "detectors": [
+    {"id": "card", "type": "checkedNumber", "class": "payment-card", "length": 16, "checksum": "luhn"},
+    {"id": "identity", "type": "checkedNumber", "class": "identity-number", "length": 12, "checksum": "verhoeff"}]},
+  "texts": [
+    {"text": "card number 1111 2222 3333 4444 hai", "found": ["card/payment-card: 1111 2222 3333 4444"]},
+    {"text": "card 2468-1357-9024-6800 bhejo", "found": ["card/payment-card: 2468-1357-9024-6800"]},
+    {"text": "pehchaan number 1122 3344 5564 hai", "found": ["identity/identity-number: 1122 3344 5564"]},
+    {"text": "pehchaan number 1122 3344 5565", "found": []},
+    {"text": "card double ek 111 2222 3333 4444", "found": []}
+  ]
+}

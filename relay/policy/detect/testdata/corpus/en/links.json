@@ -1,0 +1,19 @@
+{
+  "document": {"v": 1, "detectors": [{"id": "links", "type": "links", "class": "contact", "schemes": ["http", "https"],
+    "tlds": ["tlds"], "spelledForms": ["dots.en"], "hosts": ["hosts"], "allowedHosts": ["example.org"]}], "lists": {
+    "tlds": ["com", "net", "org", "test", "example"], "dots.en": ["dot com", "dot net", "dot org"],
+    "hosts": ["go.example.com"]}},
+  "texts": [
+    {"text": "see https://example.com/listing today", "found": ["links/contact: https://example.com"]},
+    {"text": "HTTPS://EXAMPLE.COM", "found": ["links/contact: HTTPS://EXAMPLE.COM"]},
+    {"text": "visit shop.example.net now", "found": ["links/contact: shop.example.net"]},
+    {"text": "ftp://example.net", "found": ["links/contact: example.net"]},
+    {"text": "go.example.com/abc", "found": ["links/contact: go.example.com"]},
+    {"text": "flimbo.test", "found": ["links/contact: flimbo.test"]},
+    {"text": "example．com", "found": ["links/contact: example．com"]},
+    {"text": "write to zorblat dot com", "found": ["links/contact: zorblat dot com"]},
+    {"text": "our page example.org and www.example.org", "found": []},
+    {"text": "http://example.org/page", "found": []},
+    {"text": "e x a m p l e . c o m", "found": []}
+  ]
+}

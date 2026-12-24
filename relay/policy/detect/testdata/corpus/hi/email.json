@@ -1,0 +1,12 @@
+{
+  "document": {"v": 1, "detectors": [{"id": "email", "type": "email", "class": "contact", "spelledForms": ["ats.hi"]}],
+    "lists": {"ats.hi": ["एट", "एट द रेट"]}},
+  "texts": [
+    {"text": "मेरा पता zorb@example.com है", "found": ["email/contact: zorb@example.com"]},
+    {"text": "फ़्लिम्बो@example.net", "found": ["email/contact: फ़्लिम्बो@example.net"]},
+    {"text": "zorb एट example.com पर लिखें", "found": ["email/contact: zorb एट example.com"]},
+    {"text": "ज़ोरब एट example.net", "found": ["email/contact: ज़ोरब एट example.net"]},
+    {"text": "zorb एट द रेट example.org", "found": ["email/contact: zorb एट द रेट example.org"]},
+    {"text": "@ example.com पर", "found": []}
+  ]
+}

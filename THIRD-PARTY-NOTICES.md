@@ -20,8 +20,10 @@ read, is that file, unchanged. Neither that repository nor the specification's s
 which only the language's own tools build, holds the data Normalization Form C needs, written by
 `Tools/namus/Scripts/unicode-tables.py` from the Unicode Character Database 16.0.0, under the Unicode License v3.
 [`relay/fold/tables.go`](relay/fold/tables.go) holds the character properties and case foldings the relay parts' fold
-reads, written by `relay/fold/gen/tables.py` from the Unicode Character Database 17.0.0, under the same licence; a
-server built from `relay/fold` includes them, so whoever ships one carries this notice:
+reads, written by `relay/fold/gen/tables.py` from the Unicode Character Database 17.0.0, and
+[`relay/fold/digits.go`](relay/fold/digits.go) the numeric values of digits, written by `relay/fold/gen/digits.py`
+from the same version, under the same licence; a server built from `relay/fold` includes them, so whoever ships one
+carries this notice:
 
 ```text
 UNICODE LICENSE V3
