@@ -81,6 +81,10 @@ registry.add(DataWipe.Step.requestToVanish(
 registry.add(DataWipe.Step("calls", phase: .stop, timeLimit: .seconds(2)) { await calls.endAll() })
 registry.add(DataWipe.Step("messages") { try messages.removeAll() })
 registry.add(DataWipe.Step("keys", phase: .finish) { try keys.removeAll() })
+registry.add(DataWipe.Step("nostr.journal", phase: .finish) {
+    settings.remove("nostr.deletion.requests")
+    settings.remove("nostr.vanish.requests")
+})
 ```
 
 Each step sends through the relays it's given, which must reach every relay a post went to: a ``RelayPool`` made with
@@ -93,8 +97,9 @@ after a relaunch too, asks the signer only for what it didn't sign before and se
 to the relays that haven't taken it; a relay that finds it too old for its dates is sent it made again with the date
 now. When the relays still don't take them, an app may let the person erase the device anyway, with
 `run(withdrawing: .skipFailed)` and in words of its own: the wipe's report names the withdrawals it skipped, whose
-requests the relays never took. The steps log how many requests they send and how many relays haven't taken them, and a
-relay only by its host, redacted.
+requests the relays never took. Those stay in the steps' journal, under "<id>.requests", with the person's key and what
+they posted, so a later phase erases it, as the example's last step does. The steps log how many requests they send and
+how many relays haven't taken them, and a relay only by its host, redacted.
 
 ### Checked against another implementation
 

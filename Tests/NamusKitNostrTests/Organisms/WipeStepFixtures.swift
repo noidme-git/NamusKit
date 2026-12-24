@@ -75,6 +75,42 @@ struct InMemoryRelays: RelayService {
     }
 }
 
+/// A relay whose publish ends only when the test ends it, cancelled or not, and then unanswered, as a relay's publish
+/// ends once the step that sent it is cancelled.
+final class LateRelays: RelayService {
+    private let publishes = AsyncStream<Void>.makeStream()
+    private let waiting = Mutex<CheckedContinuation<Void, Never>?>(nil)
+
+    /// Returns once a publish is waiting for the test to end it.
+    func waitForPublish() async {
+        var iterator = publishes.stream.makeAsyncIterator()
+        _ = await iterator.next()
+    }
+
+    /// Ends the publish that's waiting, unanswered.
+    func end() {
+        waiting.withLock { $0.take() }?.resume()
+    }
+
+    func publish(_ event: Event, plan: PublishPlan) async -> PublishResult {
+        await withCheckedContinuation { continuation in
+            waiting.withLock { $0 = continuation }
+            publishes.continuation.yield()
+        }
+        return PublishResult(eventID: event.id, outcomes: [:], verdict: .retry(after: nil))
+    }
+
+    func subscribe(to filters: [Filter], on urls: Set<URL>?, id: String?) async throws(NostrError) -> Subscription {
+        try await InMemoryRelay(url: relayURL).subscribe(to: filters, on: urls, id: id)
+    }
+
+    func unsubscribe(_ subscription: Subscription) async {}
+
+    func connectedRelays() async -> Set<URL> {
+        []
+    }
+}
+
 /// Relays that never answer a publish: each waits on the test's clock until the step that sent it is cancelled.
 final class UnansweringRelays: RelayService {
     private let clock: ManualClock

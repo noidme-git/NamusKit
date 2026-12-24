@@ -19,6 +19,7 @@ extension DataWipe.Step {
     ///     of: { await posts.relaysEachWasPostedTo() },
     ///     relays: pool, signer: signer, journal: settings, log: log
     /// ))
+    /// registry.add(DataWipe.Step("nostr.journal", phase: .finish) { settings.remove("nostr.deletion.requests") })
     /// ```
     ///
     /// - Parameters:
@@ -30,7 +31,9 @@ extension DataWipe.Step {
     ///     since dropped; a relay it can't reach holds the wipe back.
     ///   - signer: The person's signer, the author of what `posted` names.
     ///   - journal: Where the step keeps the deletions it made until the relays have them, under "<id>.requests". It
-    ///     must outlive the app's process, as the wipe's own journal does.
+    ///     must outlive the app's process, as the wipe's own journal does, and a later phase must erase it, as one
+    ///     erases the app's settings in ``DataWipe/Phase/finish``: a wipe that erases anyway leaves there the deletions
+    ///     no relay took, which name the person's key and posts.
     ///   - timeLimit: How long the wipe waits for the step; 30 seconds by default.
     ///   - now: The date a deletion is made at.
     ///   - log: Where the step writes what it sends, under "nostr.data-wipe": counts, and relays' hosts redacted.
@@ -76,7 +79,7 @@ extension DataWipe.Step {
     ///     names, as for a deletion's step.
     ///   - signer: The person's signer.
     ///   - journal: Where the step keeps the request it made until the relays have it, under "<id>.requests". It must
-    ///     outlive the app's process, as the wipe's own journal does.
+    ///     outlive the app's process, and a later phase must erase it, as for a deletion's step.
     ///   - timeLimit: How long the wipe waits for the step; 30 seconds by default.
     ///   - now: The date the request is made at: the person's events dated before it go.
     ///   - log: Where the step writes what it sends, under "nostr.data-wipe": counts, and relays' hosts redacted.
@@ -224,10 +227,11 @@ struct RelayWithdrawal: Sendable {
 
     /// Sends each of `requests` to its destinations that haven't taken it: as it was signed before, when the journal
     /// keeps it, or signed now. The journal keeps them, each from when it's signed, and forgets those no longer asked
-    /// for, until every destination has its request.
+    /// for, until every destination has its request. Once the step is cancelled, as when the wipe leaves it behind,
+    /// nothing more is written there.
     ///
-    /// - Throws: ``NostrError/requestNotTaken(refusals:retries:)`` when a destination hasn't taken its request, and
-    ///   what signing throws.
+    /// - Throws: ``NostrError/requestNotTaken(refusals:retries:)`` when a destination hasn't taken its request, what
+    ///   signing throws, and `CancellationError` once the step is cancelled.
     func send(_ requests: [Request]) async throws {
         let earlier = keptRequests()
         var sendings: [(request: Request, kept: Kept)] = []
@@ -240,17 +244,17 @@ struct RelayWithdrawal: Sendable {
             }
         }
         log.info("Sending \(requests.count) request(s), \(sendings.count) kept from an earlier try")
-        keep(sendings.map(\.kept))
+        try keep(sendings.map(\.kept))
         for request in unsigned {
             sendings.append((request, Kept(event: try await sign(request), taken: [])))
-            keep(sendings.map(\.kept))
+            try keep(sendings.map(\.kept))
         }
         var refusals = 0
         var retries = 0
         for index in sendings.indices {
             let (kept, notTaken) = try await deliver(sendings[index].kept, of: sendings[index].request)
             sendings[index].kept = kept
-            keep(sendings.map(\.kept))
+            try keep(sendings.map(\.kept))
             for verdict in notTaken.values {
                 switch verdict {
                 case .retry, .remake: retries += 1
@@ -327,8 +331,12 @@ struct RelayWithdrawal: Sendable {
         return kept
     }
 
-    /// Keeps `requests` in the journal, in place of what it kept.
-    private func keep(_ requests: [Kept]) {
+    /// Keeps `requests` in the journal, in place of what it kept, unless the step is cancelled: a wipe that left it
+    /// behind may have erased the journal since, which the step mustn't fill again.
+    ///
+    /// - Throws: `CancellationError` once the step is cancelled.
+    private func keep(_ requests: [Kept]) throws {
+        try Task.checkCancellation()
         do {
             journal.save(try JSONEncoder().encode(requests), to: journalKey)
         } catch {

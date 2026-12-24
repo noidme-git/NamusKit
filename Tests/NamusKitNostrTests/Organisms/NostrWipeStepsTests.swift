@@ -1,5 +1,5 @@
 import Foundation
-import NamusKitCore
+@testable import NamusKitCore
 @testable import NamusKitNostr
 import NamusKitRealtime
 import NamusKitTesting
@@ -228,6 +228,22 @@ struct NostrWipeStepsTests {
         let sent = await relays[relayURL].receivedEvents + relays[otherRelayURL].receivedEvents
         #expect(sent.count == 2)
         #expect(sent.map(\.id).contains(firstSigned.id))
+    }
+
+    /// The step is run as the wipe runs it, so the test can wait for it to end after the wipe has left it behind.
+    @Test func aStepTheWipeLeftBehindWritesNothingMoreToTheJournal() async throws {
+        let relays = LateRelays()
+        let step = deletion(of: [.address(bike): [relayURL]], relays: relays)
+
+        let running = Task { try await step.action() }
+        await relays.waitForPublish()
+        #expect(journal.load("nostr.deletion.requests") != nil)
+        running.cancel()
+        journal.remove("nostr.deletion.requests")        // the wipe went on, and a finish step erased the journal
+        relays.end()
+
+        await #expect(throws: CancellationError.self) { try await running.value }
+        #expect(journal.load("nostr.deletion.requests") == nil)
     }
 
     @Test func aDeletionKeptFromAWipeThatErasedAnywayIsNeverSentForTheNextOne() async throws {
