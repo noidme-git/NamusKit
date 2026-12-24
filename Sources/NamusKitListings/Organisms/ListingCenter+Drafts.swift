@@ -59,7 +59,7 @@ extension ListingCenter {
             for index in draft.content.photos.indices {
                 let id = draft.content.photos[index].id
                 if let photo = kept.content.photos.first(where: { $0.id == id }) {
-                    draft.content.photos[index].url = photo.url
+                    draft.content.photos[index].takeAddresses(of: photo)
                 }
             }
             removedPhotos = kept.content.photos.filter { photo in

@@ -76,7 +76,7 @@ extension ListingCenter {
             guard let position = current.drafts[index].content.photos.firstIndex(where: { $0.id == copy.id }) else {
                 continue
             }
-            current.drafts[index].content.photos[position].url = copy.url
+            current.drafts[index].content.photos[position].takeAddresses(of: copy)
             saveFile(of: current.drafts[index])
         }
         for index in current.writes.indices where current.writes[index].isOnItsWay {
@@ -96,8 +96,8 @@ extension ListingCenter {
         let shown = shownPhotos()
         let addedHere = Set((try? files.names(in: .photos)) ?? [])
         for photo in photos where !shown.contains(photo.id) && addedHere.contains(ListingFiles.name(for: photo.id)) {
-            if let url = photo.url {
-                _ = try? await enqueue(.deletePhoto(Listing.Photo(id: photo.id, url: url)))
+            if photo.url != nil {
+                _ = try? await enqueue(.deletePhoto(photo.addresses))
             } else if let upload = upload(of: photo.id) {
                 // A refused upload, or one taken back, leaves nothing to delete; one the backend may have has its copy
                 // deleted once its answer is recorded.
@@ -186,7 +186,7 @@ extension ListingContent {
     /// - Returns: Whether the content changed.
     fileprivate mutating func record(_ copy: Listing.Photo) -> Bool {
         guard let index = photos.firstIndex(where: { $0.id == copy.id && $0.url == nil }) else { return false }
-        photos[index].url = copy.url
+        photos[index].takeAddresses(of: copy)
         return true
     }
 }

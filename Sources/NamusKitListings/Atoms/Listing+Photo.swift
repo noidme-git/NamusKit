@@ -10,6 +10,9 @@ extension Listing {
         public var id: ID
         /// Where the backend keeps the photo; nil while it's only on this device.
         public var url: URL?
+        /// Where the backend keeps a smaller copy of the photo, for grids and lists to load in its place; nil when it
+        /// keeps none, so they load ``url``.
+        public var thumbnailURL: URL?
         /// What VoiceOver reads for the photo; nil to read the listing's title instead.
         public var caption: String?
 
@@ -18,12 +21,28 @@ extension Listing {
         /// - Parameters:
         ///   - id: The photo's identifier.
         ///   - url: Where the backend keeps it; nil while it's only on this device.
+        ///   - thumbnailURL: Where the backend keeps a smaller copy of it; nil when it keeps none.
         ///   - caption: What VoiceOver reads for it; nil to read the listing's title.
-        public init(id: ID, url: URL? = nil, caption: String? = nil) {
+        public init(id: ID, url: URL? = nil, thumbnailURL: URL? = nil, caption: String? = nil) {
             self.id = id
             self.url = url
+            self.thumbnailURL = thumbnailURL
             self.caption = caption
         }
+    }
+}
+
+extension Listing.Photo {
+    /// The photo as a deletion names it: its identifier and where the backend keeps it and its smaller copy, without
+    /// the caption, which is the person's words.
+    var addresses: Listing.Photo {
+        Listing.Photo(id: id, url: url, thumbnailURL: thumbnailURL)
+    }
+
+    /// Takes where the backend keeps the photo and its smaller copy from `copy`, the photo as the backend keeps it.
+    mutating func takeAddresses(of copy: Listing.Photo) {
+        url = copy.url
+        thumbnailURL = copy.thumbnailURL
     }
 }
 

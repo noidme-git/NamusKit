@@ -93,16 +93,16 @@ extension InMemoryListingService {
 
     // MARK: Changing
 
-    /// The photo, kept at an address under `https://photos.invalid/`, which never resolves.
+    /// The photo, kept at an address under `https://photos.invalid/`, with a smaller copy beside it, neither of
+    /// which ever resolves.
     public func upload(
         _ photo: Listing.Photo.Upload,
         key: ListingWrite.ID
     ) async throws(ListingsError) -> Listing.Photo {
         try await change(.upload(photo.id, key: key)) { () throws(ListingsError) in
             storedPhotos.insert(photo.id)
-            return Listing.Photo(
-                id: photo.id, url: URL(string: "https://photos.invalid")?.appending(path: photo.id.rawValue)
-            )
+            let url = URL(string: "https://photos.invalid")?.appending(path: photo.id.rawValue)
+            return Listing.Photo(id: photo.id, url: url, thumbnailURL: url?.appending(path: "thumbnail"))
         }
     }
 
