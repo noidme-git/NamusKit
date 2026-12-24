@@ -50,7 +50,7 @@ type Subject struct {
 	Event string
 	// SHA256 is the media's SHA-256, as 64 lowercase hex digits; empty for the other kinds.
 	SHA256 string
-	// Server is the server that holds the media, when the report names one, as a link; empty otherwise.
+	// Server is the server that holds the media, when the report names one, as an absolute link; empty otherwise.
 	Server string
 }
 
@@ -130,9 +130,9 @@ type Report struct {
 
 // ParseReport reads event, a NIP-56 report, as an operator does: its subject, its category and the tags the kits
 // add to a report. The first p tag names the person, and the first x, a or e tag, in that order, names the subject; a
-// photo's subject takes the first e tag too, as the message that holds it, and the first server tag that holds a
-// link. The reason, report, on-behalf and contact tags are each given once at most, on-behalf as "true", and links
-// are absolute. A tag holds its value as its second element; elements after the ones it takes are left alone, as
+// photo's subject takes the first e tag too, as the message that holds it, and the first server tag that holds an
+// absolute link; a server tag that holds none stays among Tags. The reason, report, on-behalf and contact tags are
+// each given once at most, on-behalf as "true", and links are absolute. A tag holds its value as its second element; elements after the ones it takes are left alone, as
 // NIP-01 leaves them.
 //
 // It returns NotAReport for an event of another kind; BadKey for a first p tag that isn't 64 lowercase hex digits,
@@ -203,7 +203,7 @@ func (r *reading) subject(person string) (Subject, []string, error) {
 			}
 			media.Event = holder
 		}
-		if serverTag := r.take("server", isLinkTag); serverTag != nil {
+		if serverTag := r.take("server", holdsLink); serverTag != nil {
 			media.Server = serverTag[1]
 		}
 		return media, hashTag, nil
@@ -336,11 +336,11 @@ func valueOf(tag []string) (string, bool) {
 	return tag[1], true
 }
 
-// isLinkTag reports whether a server tag holds a link, as a report names the server that holds its media.
-func isLinkTag(tag []string) bool {
-	value, isGiven := valueOf(tag)
-	_, err := url.Parse(value)
-	return isGiven && err == nil
+// holdsLink reports whether a tag's value is an absolute link (isLink), as a server tag names the server that holds a
+// report's media.
+func holdsLink(tag []string) bool {
+	value, _ := valueOf(tag)
+	return isLink(value)
 }
 
 // isLink reports whether text is an absolute link: one with a scheme.
