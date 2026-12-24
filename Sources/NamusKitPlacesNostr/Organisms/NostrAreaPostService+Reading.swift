@@ -221,8 +221,9 @@ struct Reader<Codec: AreaEventCodec>: Sendable {
             case .endOfStoredEvents:
                 let connected = await relays.connectedRelays()
                 let answering = (chosen.map { connected.intersection($0) } ?? connected).subtracting(closed)
-                log.debug("The stored posts end; \(skipped) event(s) skipped")
-                continuation.yield(.endOfStoredPosts(isComplete: !answering.isEmpty))
+                let isComplete = !answering.isEmpty
+                log.debug("The stored posts end (complete: \(isComplete)); \(skipped) event(s) skipped")
+                continuation.yield(.endOfStoredPosts(isComplete: isComplete))
             case .closed(let reason, let relay):
                 closed.insert(relay)
                 log.notice("A relay closed a read: \(public: reason)")

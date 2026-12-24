@@ -64,17 +64,19 @@ enum ServiceSample {
 /// A test's clock, store and app relay, and the notice feed's service over them.
 struct ServiceHarness {
     let clock: ManualClock
-    let store = InMemoryFileStore()
+    let store: any FileStore
     let relay: InMemoryRelay
 
-    init(clock: ManualClock = ManualClock()) {
+    init(clock: ManualClock = ManualClock(), store: any FileStore = InMemoryFileStore()) {
         self.clock = clock
+        self.store = store
         relay = InMemoryRelay(url: ServiceSample.relayURL, now: { clock.date })
     }
 
-    /// The service of the notice feed, signed by `key` unless `signing` is given, over `relays`, the app relay by
-    /// default, publishing to the app relay.
+    /// The service of the notice feed, written through `mapping`, signed by `key` unless `signing` is given, over
+    /// `relays`, the app relay by default, publishing to the app relay.
     func service(
+        mapping: AreaEventMapping<NoticeCodec> = AreaEventMapping(codec: NoticeCodec()),
         signedBy key: PrivateKey = ServiceSample.alice,
         signing: AreaSigning? = nil,
         over relays: (any RelayService)? = nil,
@@ -82,7 +84,7 @@ struct ServiceHarness {
         log: Log = .disabled
     ) -> NostrAreaPostService<NoticeCodec> {
         NostrAreaPostService(
-            mapping: AreaEventMapping(codec: NoticeCodec()),
+            mapping: mapping,
             relays: relays ?? relay,
             signing: signing ?? .single(FakeSigner(key)),
             store: store,

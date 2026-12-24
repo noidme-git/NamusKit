@@ -131,7 +131,8 @@ extension NostrAreaPostService {
         for withdrawal in requests {
             try await send(withdrawal, key: key)
         }
-        log.info("Withdrew \(targets.count) post(s) in \(requests.count) deletion(s)")
+        let named = requests.reduce(0) { $0 + $1.ids.count + $1.addresses.count }
+        log.info("Withdrew \(named) of \(targets.count) post(s) in \(requests.count) deletion(s)")
         withdrawals.insert(key)
     }
 

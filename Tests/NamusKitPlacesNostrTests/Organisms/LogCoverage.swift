@@ -5,6 +5,10 @@ enum LogCoverage {
         "NostrAreaPostService": "places-nostr.posts"
     ]
 
+    /// The categories of the NamusKitNostr types this kit's types write through with the log they're given: the
+    /// transport that sends each post, under its own category.
+    static let underlyingCategories: Set<String> = ["nostr.transport"]
+
     /// The public types that don't log, and why. The codec seam, the mapping and the signing are pure value code,
     /// which throw what went wrong, or give nil, for the code that calls them to log by counts and codes.
     static let silentTypes: [String: String] = [
