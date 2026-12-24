@@ -34,8 +34,9 @@ func New(limits Limits, keyer ratelimit.Keyer, now func() time.Time) (*Budget, e
 }
 
 // Open opens a connection from address, which counts in its home network, as package ratelimit's Networks gives it:
-// an IPv6 address's /64, or an IPv4 address. It refuses one more than ConnectionsPerNetwork from a network, giving
-// no connection. A connection the budget opens is ended with End, once the gate closes it.
+// an IPv6 address's /64, or an IPv4 address; every address that isn't valid counts in one network, the strict
+// reading. It refuses one more than ConnectionsPerNetwork from a network, giving no connection. A connection the
+// budget opens is ended with End, once the gate closes it, or its place stays taken.
 func (b *Budget) Open(address netip.Addr) (*Connection, Decision) {
 	home, _ := ratelimit.Networks(address)
 	network := b.keyer.Key("", ratelimit.ScopeNetwork64, home.String()).ID

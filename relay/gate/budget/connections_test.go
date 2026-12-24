@@ -38,6 +38,18 @@ func TestConnectionsPerNetwork(t *testing.T) {
 		t.Errorf("a connection that ended twice freed two places: Open = %+v, want %+v", got, refused)
 	}
 
+	t.Run("addresses that aren't valid", func(t *testing.T) {
+		b, _ := newBudget(t, budget.Limits{ConnectionsPerNetwork: 2})
+		for range 2 {
+			if connection, got := b.Open(netip.Addr{}); got != (budget.Decision{}) || connection == nil {
+				t.Fatalf("Open = %v, %+v; want a connection", connection, got)
+			}
+		}
+		if _, got := b.Open(netip.Addr{}); got != refused {
+			t.Errorf("a third with no valid address: Open = %+v, want %+v: they share one network", got, refused)
+		}
+	})
+
 	t.Run("no number", func(t *testing.T) {
 		b, _ := newBudget(t, budget.Limits{})
 		for range 100 {
