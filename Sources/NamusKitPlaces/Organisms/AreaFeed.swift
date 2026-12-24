@@ -15,30 +15,8 @@ import NamusKitCore
 /// It reads through any ``AreaPostService``, so the same feed shows a channel's messages, notes left for a
 /// neighbourhood or listings, whatever backend carries them.
 public actor AreaFeed<Body: Sendable & Hashable> {
-    /// What the feed shows now: its posts, how its read is going, and whether older posts may be loaded.
-    public struct Snapshot: Sendable, Hashable {
-        /// The posts to show, newest first: the latest version of each, none expired, withdrawn or excluded.
-        public var posts: [AreaPost<Body>]
-        /// How the read is going.
-        public var phase: Phase
-        /// Whether older posts may be loaded: true until a page says there are none.
-        public var hasOlder: Bool
-
-        /// Creates a snapshot, such as one for a preview of the view that shows a feed.
-        ///
-        /// - Parameters:
-        ///   - posts: The posts to show, newest first; none by default.
-        ///   - phase: How the read is going; loading by default.
-        ///   - hasOlder: Whether older posts may be loaded; true by default.
-        public init(posts: [AreaPost<Body>] = [], phase: Phase = .loading, hasOlder: Bool = true) {
-            self.posts = posts
-            self.phase = phase
-            self.hasOlder = hasOlder
-        }
-    }
-
     /// The work the feed runs on its own.
-    private enum Work: Hashable, Sendable {
+    enum Work: Hashable, Sendable {
         /// Reading the service's stream of updates.
         case read
         /// Waiting to read again, after a read ended or failed.
@@ -48,46 +26,46 @@ public actor AreaFeed<Body: Sendable & Hashable> {
     }
 
     /// Where the posts come from.
-    private let service: any AreaPostService<Body>
+    let service: any AreaPostService<Body>
     /// How far ahead a post may be dated, and how many posts the feed keeps.
-    private let policy: AreaFeedState<Body>.Policy
+    let policy: AreaFeedState<Body>.Policy
     /// Whether the app leaves a post out.
-    private let excluding: @Sendable (AreaPost<Body>) -> Bool
+    let excluding: @Sendable (AreaPost<Body>) -> Bool
     /// The waits before reading again.
-    private let backoff: Backoff
+    let backoff: Backoff
     /// The clock the feed waits on.
-    private let stopwatch: Stopwatch
+    let stopwatch: Stopwatch
     /// The date posts arrive at, and expire by.
-    private let now: @Sendable () -> Date
+    let now: @Sendable () -> Date
     /// Where the feed writes what it does, under "places.area-feed".
-    private let log: Log
+    let log: Log
     /// The snapshot now, and a stream of its changes for each reader.
-    private nonisolated let broadcast = StateBroadcast(Snapshot())
+    nonisolated let broadcast = StateBroadcast(Snapshot())
     /// The read, and the timers.
-    private let tasks = OwnedTasks<Work>()
+    let tasks = OwnedTasks<Work>()
 
     /// The cells read.
-    private var cover: AreaCover
+    var cover: AreaCover
     /// Which posts are read.
-    private var query: AreaPostQuery
+    var query: AreaPostQuery
     /// The posts kept.
-    private var state: AreaFeedState<Body>
+    var state: AreaFeedState<Body>
     /// How the read is going.
-    private var phase = Snapshot.Phase.loading
+    var phase = Snapshot.Phase.loading
     /// Whether older posts may be loaded.
-    private var hasOlder = true
+    var hasOlder = true
     /// Whether the app has started the feed and not stopped it.
-    private var isStarted = false
+    var isStarted = false
     /// How many reads in a row have ended or failed before their stored posts all came: the backoff's count.
-    private var failures = 0
+    var failures = 0
     /// The expiration date the expiry timer waits for, while it runs.
-    private var expiryDate: Date?
+    var expiryDate: Date?
     /// Where the next page of older posts starts; nil for the newest page.
-    private var olderCursor: AreaPost<Body>.Page.Cursor?
+    var olderCursor: AreaPost<Body>.Page.Cursor?
     /// Whether a page of older posts is on its way.
-    private var isLoadingOlder = false
+    var isLoadingOlder = false
     /// How many times the feed has moved, so a page asked for before a move is dropped.
-    private var moveCount = 0
+    var moveCount = 0
 
     /// Creates a feed. It reads nothing until ``start()``.
     ///
@@ -248,202 +226,5 @@ public actor AreaFeed<Body: Sendable & Hashable> {
     /// reader stops or the feed is released.
     public nonisolated func snapshots() -> AsyncStream<Snapshot> {
         broadcast.makeStream()
-    }
-
-    /// Whether the feed waits to read again by itself; false once a read has failed for good. For tests.
-    var isWaitingToReadAgain: Bool {
-        tasks.task(for: .resubscribe) != nil
-    }
-
-    // MARK: Reading
-
-    /// Opens a read of the cover with the query, replacing the one before it, and hands its updates on.
-    private func read() {
-        tasks.cancel(.resubscribe)
-        let service = service
-        let cover = cover
-        let query = query
-        tasks.run(.read, Task { [weak self] in
-            let updates: AsyncStream<AreaPost<Body>.Update>
-            do throws(AreaPostError) {
-                updates = try await service.updates(in: cover, matching: query)
-            } catch {
-                await self?.readFailed(error)
-                return
-            }
-            var ending: AreaPostError?
-            for await update in updates {
-                if case .ended(let error) = update {
-                    ending = error
-                    break
-                }
-                await self?.handle(update)
-            }
-            await self?.readEnded(ending)
-        })
-    }
-
-    /// Applies an update of the read running now; one that comes after that read was replaced or stopped is dropped.
-    private func handle(_ update: AreaPost<Body>.Update) {
-        guard !Task.isCancelled else {
-            log.debug("An update came after its read ended: it's dropped")
-            return
-        }
-        switch update {
-        case .post(let post) where excludes(post):
-            break
-        case .post, .deletion:
-            if state.apply(update, at: now()) {
-                publish()
-            }
-        case .endOfStoredPosts(isComplete: true):
-            phase = .live
-            failures = 0
-            log.debug("The stored posts ended: live with \(state.posts.count) posts")
-            publish()
-        case .endOfStoredPosts(isComplete: false):
-            phase = .connecting
-            let wait = readAgain(after: nil)
-            log.warning("No source answered: connecting, and reading again in \(wait)")
-            publish()
-        case .ended:
-            break
-        }
-    }
-
-    /// Goes on from the end of the read running now: with no error, it connects again after a wait; with one, the
-    /// read has failed.
-    private func readEnded(_ error: AreaPostError?) {
-        guard !Task.isCancelled else { return }
-        if let error {
-            readFailed(error)
-            return
-        }
-        phase = .connecting
-        let wait = readAgain(after: nil)
-        log.warning("The read ended: connecting, and reading again in \(wait)")
-        publish()
-    }
-
-    /// Shows that the read running now failed, and reads again after a wait unless it failed for good: the backend
-    /// doesn't do it, or answered in a way that can't be read, and trying again would fail the same way.
-    private func readFailed(_ error: AreaPostError) {
-        guard !Task.isCancelled else { return }
-        phase = .unavailable(error)
-        switch error {
-        case .unsupported, .malformed:
-            log.error("Couldn't read: \(error), for good")
-        default:
-            let wait = readAgain(after: error)
-            log.warning("Couldn't read: \(error); reading again in \(wait)")
-        }
-        publish()
-    }
-
-    /// Reads again once a wait has passed, which grows with each failure in a row and is at least what a backend
-    /// asked for.
-    ///
-    /// - Returns: The wait.
-    private func readAgain(after error: AreaPostError?) -> Duration {
-        failures += 1
-        var wait = backoff.delay(afterFailures: failures, randomUnit: Double.random(in: 0..<1))
-        if case .rateLimited(let retryAfter?) = error {
-            wait = max(wait, retryAfter)
-        }
-        let deadline = stopwatch.elapsed + wait
-        let stopwatch = stopwatch
-        tasks.run(.resubscribe, Task { [weak self] in
-            do {
-                try await stopwatch.sleep(until: deadline)
-            } catch {
-                return
-            }
-            await self?.resubscribe()
-        })
-        return wait
-    }
-
-    /// Reads again, once the wait has passed, unless the timer was replaced or cancelled meanwhile.
-    private func resubscribe() {
-        guard !Task.isCancelled else { return }
-        tasks.finish(.resubscribe)
-        log.debug("Reading again")
-        read()
-    }
-
-    /// Whether the app leaves `post` out.
-    private func excludes(_ post: AreaPost<Body>) -> Bool {
-        guard excluding(post) else { return false }
-        log.debug("Left out a post the app excludes")
-        return true
-    }
-
-    // MARK: Expiry
-
-    /// Removes the posts expired by now.
-    ///
-    /// - Returns: How many posts it removed.
-    private func removeExpired() -> Int {
-        let count = state.posts.count
-        guard state.advance(to: now()) else { return 0 }
-        return count - state.posts.count
-    }
-
-    /// While started, waits on the clock until the first post there expires, unless the timer already waits for that
-    /// date; with none to expire, ends the timer.
-    private func watchExpiry() {
-        guard isStarted, let next = state.nextExpirationDate else {
-            tasks.cancel(.expiry)
-            expiryDate = nil
-            return
-        }
-        guard next != expiryDate else { return }
-        expiryDate = next
-        let deadline = stopwatch.elapsed + .seconds(next.timeIntervalSince(now()))
-        let stopwatch = stopwatch
-        tasks.run(.expiry, Task { [weak self] in
-            do {
-                try await stopwatch.sleep(until: deadline)
-            } catch {
-                return
-            }
-            await self?.expiryDue()
-        })
-    }
-
-    /// Removes the posts expired by now, once the timer's date has come, and waits for the next.
-    private func expiryDue() {
-        guard !Task.isCancelled else { return }
-        tasks.finish(.expiry)
-        expiryDate = nil
-        let expired = removeExpired()
-        log.debug("\(expired) posts expired")
-        publish()
-    }
-
-    // MARK: Publishing
-
-    /// Hands the snapshot to its readers, where the broadcast drops one equal to the last, and waits for the next post
-    /// to expire.
-    private func publish() {
-        broadcast.publish(Snapshot(posts: state.posts, phase: phase, hasOlder: hasOlder))
-        watchExpiry()
-    }
-}
-
-extension AreaFeed.Snapshot {
-    /// How a feed's read is going. Posts stay as they are from one phase to the next, so nothing shows empty while
-    /// the feed connects again.
-    public enum Phase: Sendable, Hashable {
-        /// The read has started and its stored posts are coming.
-        case loading
-        /// The stored posts have all come, and new ones come as they're published.
-        case live
-        /// No source answers now: the feed reads again after a wait. Show the posts as they are, not the area as
-        /// empty.
-        case connecting
-        /// The read failed with an error. The feed reads again after a wait, unless the error is
-        /// ``AreaPostError/unsupported`` or ``AreaPostError/malformed``, which would fail the same way again.
-        case unavailable(AreaPostError)
     }
 }

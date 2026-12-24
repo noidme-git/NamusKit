@@ -145,6 +145,32 @@ struct AreaFeedTests {
         #expect(feed.snapshot.phase == .unavailable(.rateLimited(retryAfter: .seconds(20))))
     }
 
+    // MARK: Helpers
+
+    /// A feed of the sample cover over `service`, on the test's clock, with waits the test knows.
+    func makeFeed(
+        _ service: InMemoryAreaPostService<String>,
+        cover: AreaCover = AreaSample.cover,
+        query: AreaPostQuery = AreaPostQuery(),
+        excluding: @escaping @Sendable (AreaPost<String>) -> Bool = { _ in false },
+        log: Log = .disabled
+    ) -> AreaFeed<String> {
+        let clock = clock
+        return AreaFeed(
+            service: service,
+            cover: cover,
+            query: query,
+            excluding: excluding,
+            backoff: Self.backoff,
+            clock: clock,
+            now: { clock.date },
+            log: log
+        )
+    }
+}
+
+// The timers, and what the snapshots and pages show.
+extension AreaFeedTests {
     // MARK: Timers
 
     @Test("A post leaves the feed when it expires, by the clock, and the next one's timer follows")
@@ -338,29 +364,6 @@ struct AreaFeedTests {
 
         try await feed.loadOlder()
         #expect(feed.snapshot == AreaFeed.Snapshot(posts: [new, stored], phase: .live, hasOlder: false))
-    }
-
-    // MARK: Helpers
-
-    /// A feed of the sample cover over `service`, on the test's clock, with waits the test knows.
-    func makeFeed(
-        _ service: InMemoryAreaPostService<String>,
-        cover: AreaCover = AreaSample.cover,
-        query: AreaPostQuery = AreaPostQuery(),
-        excluding: @escaping @Sendable (AreaPost<String>) -> Bool = { _ in false },
-        log: Log = .disabled
-    ) -> AreaFeed<String> {
-        let clock = clock
-        return AreaFeed(
-            service: service,
-            cover: cover,
-            query: query,
-            excluding: excluding,
-            backoff: Self.backoff,
-            clock: clock,
-            now: { clock.date },
-            log: log
-        )
     }
 }
 
