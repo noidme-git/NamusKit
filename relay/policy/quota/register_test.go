@@ -26,16 +26,17 @@ func built(text string) (*chain.Chain, error) {
 	return profile.Build(loaded, profile.Deps{Rules: &rules})
 }
 
-// itemsProfile is a made-up profile for items: one live item a category for each key, a new key's first item a day,
-// and every key's first item held for review, each in the profile's words.
+// itemsProfile is a made-up profile for items: every key's first item held for review, one live item a category for
+// each key, and a new key's first item a day, each in the profile's words. The hold comes first, as a final refusal
+// comes before one that counts: a rejected item sent again is refused as one, not as over a cap it counted toward.
 const itemsProfile = `{
   "v": 1,
   "reasons": {"ruleRefs": true, "held": "waiting for a moderator"},
   "rules": [
-    {"rule": "quota", "options": {"kinds": [30402], "activePerCategory": 1,
-     "newKey": {"youngerThan": "7d", "newPerDay": 1}, "words": {"active": "one live item a category"}}},
     {"rule": "hold", "options": {"kinds": [30402], "when": {"newKey": {"first": 1}},
-     "words": {"rejected": "turned down by a moderator"}}}
+     "words": {"rejected": "turned down by a moderator"}}},
+    {"rule": "quota", "options": {"kinds": [30402], "activePerCategory": 1,
+     "newKey": {"youngerThan": "7d", "newPerDay": 1}, "words": {"active": "one live item a category"}}}
   ]
 }`
 

@@ -140,7 +140,9 @@ const (
 // which version is its item's newest, its item's first published date and its renewals; or, for a deletion, the slot
 // of each item of its author's it names by address, unless that item's newest version was made after it; and,
 // through policy.FactsWriter.SetTally, what its daily caps count, in tallies named "<id>:new:<key>",
-// "<id>:edits:<address>" and "<id>:network:<network>".
+// "<id>:edits:<address>" and "<id>:network:<network>". As its chain holds an event for review, it records only those
+// counts (policy.HoldCommitter), so the events a key sends for review count toward its caps as those the relay takes
+// do, and a key, or a network, can't send more for review a day than it could have had taken.
 type Quota struct {
 	id       string
 	kinds    []nostr.Kind
@@ -269,16 +271,30 @@ func (q *Quota) Check(in policy.Input, f policy.Facts) (policy.Verdict, bool) {
 	return q.pending.verdict, q.pending.has
 }
 
-// Commit records what Check worked out for in, once the chain accepts it. The chain has recorded in's author as seen
-// by then, so Commit works out again only an event Check didn't decide last.
+// Commit records what Check worked out for in, once its chain accepts it: the slot its version takes, and its counts.
+// Its chain calls it right after deciding in, as the facts it decided on have changed since: it records nothing for
+// an event Check didn't decide last.
 func (q *Quota) Commit(in policy.Input, w policy.FactsWriter) {
-	p := q.pending
-	if p.id != in.Event.ID {
-		p = q.planFor(in, w)
+	if q.pending.id != in.Event.ID {
+		return
 	}
-	for _, each := range p.writes {
+	for _, each := range q.pending.writes {
 		w.SetAddress(each.address, each.facts)
 	}
+	q.pending.count(w)
+}
+
+// CommitHold records what Check worked out for in, once its chain holds it for review: its counts, as an accepted
+// event's, so what a key sends for review counts toward its caps; but never the slot its version would take, which
+// only the relay's taking it does. Like Commit, it records nothing for an event Check didn't decide last.
+func (q *Quota) CommitHold(in policy.Input, w policy.FactsWriter) {
+	if q.pending.id == in.Event.ID {
+		q.pending.count(w)
+	}
+}
+
+// count records the plan's tallies through w.
+func (p plan) count(w policy.FactsWriter) {
 	for _, each := range p.tallies {
 		w.SetTally(each.name, each.tally)
 	}
