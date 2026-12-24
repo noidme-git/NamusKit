@@ -12,7 +12,7 @@ import (
 )
 
 // CatalogueConfig configures a Catalogue rule. Its fields' JSON names are its options' in a profile, but for the
-// catalogue, which a profile names by its file ("file": "@catalogue") and its builder parses.
+// catalogue, which a profile names by its file ("file": "@catalogue.json") and Register parses.
 type CatalogueConfig struct {
 	// ID names the rule in its chain; "catalogue" when it's empty.
 	ID string `json:"id"`

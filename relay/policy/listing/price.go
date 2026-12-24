@@ -33,7 +33,7 @@ const outsideHold = "hold"
 const defaultMaxDigits = 2
 
 // PriceConfig configures a Price. Its fields' JSON names are its options' in a profile, but for the catalogue, which
-// a profile names by its file ("file": "@catalogue") and its builder parses.
+// a profile names by its file ("file": "@catalogue.json") and Register parses.
 type PriceConfig struct {
 	// ID names the rule in its chain; "price" when it's empty.
 	ID string `json:"id"`
