@@ -6,7 +6,7 @@ import Testing
 
 /// Refunds and revocations as the App Store sends them: a refund of the whole purchase or a share of it, and a refund
 /// the App Store reverses later, each report signed after the one before.
-@Suite("Refunds and revocations")
+@Suite("Refunds and revocations", .timeLimit(.minutes(1)))
 struct RefundTests {
     let clock = ManualClock(startDate: Sample.start)
     let recorder = EventRecorder()
@@ -73,8 +73,7 @@ struct RefundTests {
         } == [Decimal(string: "33.333"), Decimal(string: "66.667")])
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func aRefundWaitsForItsPurchaseToBeHandled() async {
+    @Test func aRefundWaitsForItsPurchaseToBeHandled() async {
         let sink = InMemoryLogSink()
         let log = Log(category: "app", sink: sink, minimumLevel: .debug)
         let gate = Gate()

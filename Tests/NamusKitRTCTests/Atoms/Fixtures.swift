@@ -129,12 +129,3 @@ func first<Element>(
     }
     return nil
 }
-
-/// Waits, without sleeping, until `condition` holds: other tasks run between checks, up to a bound.
-func eventually(isolation: isolated (any Actor)? = #isolation, _ condition: () async -> Bool) async -> Bool {
-    for _ in 0..<10_000 {
-        if await condition() { return true }
-        await Task.yield()
-    }
-    return await condition()
-}

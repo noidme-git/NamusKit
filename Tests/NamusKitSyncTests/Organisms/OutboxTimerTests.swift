@@ -18,7 +18,7 @@ struct OutboxTimerTests {
 
         #expect(await outbox.nextWake == .seconds(1))
         clock.advance(by: .seconds(1))
-        await waitUntil { server.sentIDs.count == 2 }
+        #expect(await eventually { server.sentIDs.count == 2 })
         await outbox.finishSends()
 
         #expect(await outbox.state(of: "1", to: "ana") == .accepted)
@@ -34,7 +34,7 @@ struct OutboxTimerTests {
 
         #expect(await outbox.nextWake == .seconds(10))
         clock.advance(by: .seconds(10))
-        await waitUntil { server.sentIDs.count == 2 }
+        #expect(await eventually { server.sentIDs.count == 2 })
     }
 
     @Test func theTimerFailsAnItemAtItsDeadline() async throws {
@@ -46,7 +46,7 @@ struct OutboxTimerTests {
 
         #expect(await outbox.nextWake == .seconds(60))
         clock.advance(by: .seconds(60))
-        await waitUntil { await outbox.state(of: "1", to: "ana") == .failed(.expired) }
+        #expect(await eventually { await outbox.state(of: "1", to: "ana") == .failed(.expired) })
         #expect(await outbox.nextWake == nil)
     }
 
@@ -62,7 +62,7 @@ struct OutboxTimerTests {
         server.setReachable(true)
         #expect(await outbox.nextWake == .seconds(1))
         clock.advance(by: .seconds(1))
-        await waitUntil { server.sentIDs == ["1"] }
+        #expect(await eventually { server.sentIDs == ["1"] })
     }
 
     @Test func jitterShortensTheWait() async throws {
@@ -77,6 +77,6 @@ struct OutboxTimerTests {
 
         #expect(await outbox.nextWake == .milliseconds(500))
         clock.advance(by: .milliseconds(500))
-        await waitUntil { server.sentIDs.count == 2 }
+        #expect(await eventually { server.sentIDs.count == 2 })
     }
 }

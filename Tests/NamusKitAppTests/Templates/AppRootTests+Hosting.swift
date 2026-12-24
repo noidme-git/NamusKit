@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 import NamusKitCore
+import NamusKitTesting
 import SwiftUI
 import Testing
 @testable import NamusKitApp
@@ -23,7 +24,7 @@ struct AppRootHostingTests {
         let model = AppModel(modules: [TestModule(id: "main", journal: journal)], log: testLog(sink))
         let window = HostedRoot(AppRoot(model: model, theme: .solid) { Text(verbatim: "Content") })
         defer { window.close() }
-        await window.settle { RootScreen(model) == .content }
+        #expect(await window.eventually { RootScreen(model) == .content })
         await window.settle()
 
         #expect(entries("app.root", startingWith: "showing the ") == [
@@ -44,7 +45,7 @@ struct AppRootHostingTests {
         )
         let window = HostedRoot(AppRoot(model: model, theme: .solid) { Text(verbatim: "Content") })
         defer { window.close() }
-        await window.settle { RootScreen(model) == .failure(canRetry: true) }
+        #expect(await window.eventually { RootScreen(model) == .failure(canRetry: true) })
         await window.settle()
 
         #expect(entries("app.root", startingWith: "showing the ") == [
@@ -76,19 +77,28 @@ private final class HostedRoot {
         host.frame = CGRect(x: 0, y: 0, width: 390, height: 640)
     }
 
-    /// The most turns ``settle(until:)`` takes: well beyond what a start-up of a module or two and the screens it moves
-    /// through take.
-    static let turns = 200
-
-    /// Lays the root out and draws it, which is when SwiftUI runs what appears, then lets the main actor run what that
-    /// queued, such as the root's task and the model's start-up: until `isDone`, or for ``turns`` turns, the settle
-    /// window a check that something doesn't happen waits through.
-    func settle(until isDone: () -> Bool = { false }) async {
-        for _ in 0..<Self.turns where !isDone() {
-            host.layoutSubtreeIfNeeded()
-            window.displayIfNeeded()
-            await Task.yield()
+    /// Lets the main actor run what drawing the root queued, such as the root's task and the model's start-up, drawing
+    /// it before each check, until `condition` holds: NamusKitCoreTesting's `eventually`, so the suite's time limit
+    /// ends a wait for what never comes.
+    func eventually(_ condition: () -> Bool) async -> Bool {
+        await NamusKitCoreTesting.eventually {
+            draw()
+            return condition()
         }
+    }
+
+    /// Draws the root and lets the main actor run for NamusKitCoreTesting's settle window, then draws it again, for a
+    /// check that something didn't happen: a hook that runs again as the root is drawn, or work the model goes on with.
+    func settle() async {
+        draw()
+        await NamusKitCoreTesting.settle()
+        draw()
+    }
+
+    /// Lays the root out and draws it, which is when SwiftUI runs what appears.
+    private func draw() {
+        host.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
     }
 
     /// Takes the root out of its window, as a scene that closes does.

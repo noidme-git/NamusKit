@@ -85,7 +85,7 @@ struct RelayHarness {
             if case .waitingToRetry = state { true } else { false }
         }
         // The default retry policy waits at most a second the first time.
-        await waitUntil { clock.pendingWaits.contains { $0 <= .seconds(1) } }
+        #expect(await eventually { clock.pendingWaits.contains { $0 <= .seconds(1) } })
         clock.advance(by: .seconds(1))
         let next = try await server.nextSocket()
         next.accept()
@@ -129,17 +129,5 @@ extension ScriptedSocket {
     /// Answers a published event with OK, as a relay that accepted it.
     func acknowledge(_ event: Event, message: String = "") {
         deliver(.eventResult(eventID: event.id, isAccepted: true, reason: RelayReason(message)))
-    }
-}
-
-/// Returns once `condition` holds, letting other tasks run in between, or records an issue and returns when the test
-/// is cancelled first, as at its time limit.
-func waitUntil(_ condition: () async -> Bool, sourceLocation: SourceLocation = #_sourceLocation) async {
-    while await condition() == false {
-        if Task.isCancelled {
-            Issue.record("Gave up waiting: the test was cancelled", sourceLocation: sourceLocation)
-            return
-        }
-        await Task.yield()
     }
 }

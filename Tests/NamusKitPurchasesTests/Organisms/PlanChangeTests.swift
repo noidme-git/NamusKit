@@ -7,7 +7,7 @@ import Testing
 /// Moving between subscriptions in one group. An upgrade starts at once and replaces the lower subscription; a
 /// downgrade, or a crossgrade to a different period, starts at the next renewal, and until then the App Store answers
 /// the purchase with the current subscription's own transaction.
-@Suite("Changing plans in a subscription group")
+@Suite("Changing plans in a subscription group", .timeLimit(.minutes(1)))
 struct PlanChangeTests {
     let clock = ManualClock(startDate: Sample.start)
     let recorder = EventRecorder()

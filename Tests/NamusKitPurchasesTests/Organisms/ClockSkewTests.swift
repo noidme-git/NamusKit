@@ -8,7 +8,7 @@ import Testing
 /// the device clock only ends a subscription it reported as running when that period ends: so a clock set ahead
 /// doesn't cut off a subscription the marketplace still reports, and a clock set back never extends one past the next
 /// read.
-@Suite("Clock skew")
+@Suite("Clock skew", .timeLimit(.minutes(1)))
 struct ClockSkewTests {
     let marketplaceClock = ManualClock(startDate: Sample.start)
     let periodEnd = Sample.start + 30 * 86_400

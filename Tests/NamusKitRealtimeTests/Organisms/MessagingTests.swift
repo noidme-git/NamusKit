@@ -41,7 +41,7 @@ struct MessagingTests {
         let stopped = Task {
             for await _ in harness.connection.messages() {}
         }
-        await waitUntil { harness.connection.inbox.waitingReaderCount == 1 }
+        #expect(await eventually { harness.connection.inbox.waitingReaderCount == 1 })
         stopped.cancel()
         await stopped.value
 
@@ -72,7 +72,7 @@ struct MessagingTests {
             socket.deliver(.text("\(number)"))
         }
 
-        await waitUntil { harness.connection.inbox.isHoldingBackReceives }
+        #expect(await eventually { harness.connection.inbox.isHoldingBackReceives })
         #expect(harness.connection.inbox.unreadCount == 2)
         var messages = harness.connection.messages().makeAsyncIterator()
         for number in 1...4 {
@@ -105,7 +105,7 @@ struct MessagingTests {
         var sends: [Task<Void, any Error>] = []
         for number in 1...3 {
             sends.append(Task { try await harness.connection.send(.text("\(number)")) })
-            await waitUntil { await harness.connection.waitingMessageCount == number }
+            #expect(await eventually { await harness.connection.waitingMessageCount == number })
         }
         #expect(socket.sentMessages.isEmpty)
 
@@ -137,7 +137,7 @@ struct MessagingTests {
         await harness.connection.start()
         let socket = try await harness.server.nextSocket()
         let sending = Task { try await harness.connection.send(.text("never mind")) }
-        await waitUntil { await harness.connection.waitingMessageCount == 1 }
+        #expect(await eventually { await harness.connection.waitingMessageCount == 1 })
 
         sending.cancel()
         await #expect(throws: RealtimeError.cancelled) {
@@ -155,7 +155,7 @@ struct MessagingTests {
         await harness.connection.start()
         _ = try await harness.server.nextSocket()
         let sending = Task { try await harness.connection.send(.text("waiting")) }
-        await waitUntil { await harness.connection.waitingMessageCount == 1 }
+        #expect(await eventually { await harness.connection.waitingMessageCount == 1 })
 
         await harness.connection.stop()
         await #expect(throws: RealtimeError.stopped) {
@@ -175,7 +175,7 @@ struct MessagingTests {
         var sends: [Task<Void, any Error>] = []
         for number in 1...2 {
             sends.append(Task { try await harness.connection.send(.text("\(number)")) })
-            await waitUntil { await harness.connection.waitingMessageCount == number }
+            #expect(await eventually { await harness.connection.waitingMessageCount == number })
         }
 
         await #expect(throws: RealtimeError.queueFull) {
@@ -196,15 +196,15 @@ struct MessagingTests {
         await harness.connection.start()
         let socket = try await harness.server.nextSocket()
         let oldest = Task { try await harness.connection.send(.text("1")) }
-        await waitUntil { await harness.connection.waitingMessageCount == 1 }
+        #expect(await eventually { await harness.connection.waitingMessageCount == 1 })
         let middle = Task { try await harness.connection.send(.text("2")) }
-        await waitUntil { await harness.connection.waitingMessageCount == 2 }
+        #expect(await eventually { await harness.connection.waitingMessageCount == 2 })
 
         let newest = Task { try await harness.connection.send(.text("3")) }
         await #expect(throws: RealtimeError.queueFull) {
             try await oldest.value
         }
-        await waitUntil { await harness.connection.waitingMessageCount == 2 }
+        #expect(await eventually { await harness.connection.waitingMessageCount == 2 })
         socket.accept()
         try await middle.value
         try await newest.value
@@ -220,7 +220,7 @@ struct MessagingTests {
         let writing = Task { try await harness.connection.send(.text("1")) }
         #expect(try await socket.nextHeldSend() == .text("1"))
         let waiting = Task { try await harness.connection.send(.text("2")) }
-        await waitUntil { await harness.connection.waitingMessageCount == 1 }
+        #expect(await eventually { await harness.connection.waitingMessageCount == 1 })
 
         await #expect(throws: RealtimeError.queueFull) {
             try await harness.connection.send(.text("3"))

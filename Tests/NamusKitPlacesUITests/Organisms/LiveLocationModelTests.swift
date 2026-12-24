@@ -173,7 +173,7 @@ struct LiveLocationModelTests {
         #expect(try saved().isEmpty)
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .seconds(30))
-        await waitUntil { model.shares.isEmpty }
+        #expect(await eventually { model.shares.isEmpty })
     }
 
     @Test("With no lifetime, an ended share goes at once")
@@ -196,7 +196,7 @@ struct LiveLocationModelTests {
         // The share's expiry and its heartbeat.
         await world.clock.waitForSleepers(count: 2)
         world.clock.advance(by: minute * 15)
-        await waitUntil { model.shares.first?.phase == .ended(.expired) }
+        #expect(await eventually { model.shares.first?.phase == .ended(.expired) })
         #expect(world.sender.sent.last?.endReason == .expired)
     }
 
@@ -204,7 +204,7 @@ struct LiveLocationModelTests {
     func authorizationRevoked() async throws {
         let model = try await sharing()
         world.source.setAuthorization(LocationAuthorization(access: .denied))
-        await waitUntil { model.shares.first?.phase == .ended(.authorizationRevoked) }
+        #expect(await eventually { model.shares.first?.phase == .ended(.authorizationRevoked) })
         #expect(world.sender.sent.last?.endReason == .authorizationRevoked)
     }
 

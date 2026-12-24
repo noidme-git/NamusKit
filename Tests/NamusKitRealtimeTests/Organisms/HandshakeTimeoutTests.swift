@@ -14,7 +14,7 @@ struct HandshakeTimeoutTests {
 
         harness.clock.advance(by: .seconds(15))
         await harness.connection.waitUntil { $0.retryReason == .timedOut }
-        await waitUntil { slow.isClosed }
+        #expect(await eventually { slow.isClosed })
     }
 
     @Test func eachFailedAttemptInARowDoublesTheOpeningTimeoutUpToFourTimes() async throws {
@@ -40,7 +40,7 @@ struct HandshakeTimeoutTests {
         await harness.connection.waitUntil { $0.isWaitingToRetry }
 
         late.accept()
-        await waitUntil { late.isClosed }
+        #expect(await eventually { late.isClosed })
         #expect(harness.connection.state.isWaitingToRetry)
     }
 
@@ -55,13 +55,13 @@ struct HandshakeTimeoutTests {
             clock: clock
         )
         await connection.start()
-        await waitUntil { connector.gate.waiterCount == 1 }
+        #expect(await eventually { connector.gate.waiterCount == 1 })
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(15))
         await connection.waitUntil { $0.retryReason == .timedOut }
 
         connector.gate.open()
-        await waitUntil { connector.sockets.first?.isClosed == true }
+        #expect(await eventually { connector.sockets.first?.isClosed == true })
         #expect(connection.state.isWaitingToRetry)
     }
 }

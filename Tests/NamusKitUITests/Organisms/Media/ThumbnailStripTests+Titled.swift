@@ -90,11 +90,8 @@ extension ThumbnailStripTests {
                 .frame(width: 320)
                 .imageLoader(loader)
         )
-        // The settle window: as long as the first loads take to start, and more.
-        for _ in 0..<20 {
-            await Task.yield()
-            drawn.redraw()
-        }
+        // The drawn settle window: as long as the first loads take to start, and more.
+        await settle(drawn)
         #expect(!loader.pixelSizes.isEmpty, "the pictures on the screen load")
         #expect(loader.pixelSizes.count < 20, "\(loader.pixelSizes.count) of 60 loaded")
     }

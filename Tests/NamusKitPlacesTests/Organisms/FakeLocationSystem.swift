@@ -1,7 +1,6 @@
 import CoreLocation
 import Foundation
 import Synchronization
-import Testing
 @testable import NamusKitPlaces
 
 /// Core Location as a test scripts it: a permission the test changes, and the answer the person gives when asked; live
@@ -34,18 +33,6 @@ final class FakeLocationSystem: LocationSystem {
 
     init(authorization: SystemAuthorization, answer: SystemAuthorization? = nil, servicesEnabled: Bool = true) {
         state = Mutex(State(authorization: authorization, answer: answer, servicesEnabled: servicesEnabled))
-    }
-
-    /// Returns once `condition` holds, letting other tasks run in between, or records an issue and returns when the
-    /// test is cancelled first, as at its time limit.
-    func waitUntil(_ condition: (State) -> Bool, sourceLocation: SourceLocation = #_sourceLocation) async {
-        while !state.withLock({ condition($0) }) {
-            if Task.isCancelled {
-                Issue.record("Gave up waiting: the test was cancelled", sourceLocation: sourceLocation)
-                return
-            }
-            await Task.yield()
-        }
     }
 
     // MARK: Permission

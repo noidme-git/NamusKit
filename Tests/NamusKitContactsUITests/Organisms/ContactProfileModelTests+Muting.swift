@@ -21,7 +21,7 @@ extension ContactProfileModelTests {
 
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .seconds(8 * 60 * 60))
-        await waitUntil { profile.isMuted == false }
+        #expect(await eventually { profile.isMuted == false })
     }
 
     @Test("A mute without an end lasts until unmuted")

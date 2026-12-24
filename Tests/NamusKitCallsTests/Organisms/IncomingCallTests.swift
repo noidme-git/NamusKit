@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitTesting
 import Testing
 @testable import NamusKitCalls
 
@@ -32,9 +33,9 @@ struct IncomingCallTests {
             _ = try await harness.center.reportIncomingCall(incoming)
             returned()
         }
-        while !harness.media.isPreparing || !harness.system.records.contains(.reportedIncoming(incoming.id)) {
-            await Task.yield()
-        }
+        #expect(await eventually {
+            harness.media.isPreparing && harness.system.records.contains(.reportedIncoming(incoming.id))
+        })
         await harness.center.systemRequests.waitUntilIdle()
         #expect(returns.count == 0)
 

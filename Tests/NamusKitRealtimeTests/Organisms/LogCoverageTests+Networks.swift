@@ -14,12 +14,12 @@ extension LogCoverageTests {
         let harness = Harness(network: network)
         await harness.connection.start()
         let first = try await harness.server.nextSocket()
-        await waitUntil { network.watcherCount == 1 }
+        #expect(await eventually { network.watcherCount == 1 })
         await harness.fail(first, with: .handshakeRejected(statusCode: 429, retryAfter: .seconds(30)))
         network.setPath(.unavailable)
         await harness.connection.waitUntil(.waitingForNetwork)
         network.setPath(.homeWiFi)
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(30)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(30)) })
 
         expectEntry(harness, .debug, "realtime", "The network path is now wifi")
         expectEntry(harness, .debug, "realtime", "The network path is now unavailable")
@@ -34,13 +34,13 @@ extension LogCoverageTests {
         let harness = Harness(network: network)
         await harness.connection.start()
         let first = try await harness.server.nextSocket()
-        await waitUntil { network.watcherCount == 1 }
+        #expect(await eventually { network.watcherCount == 1 })
         harness.clock.advance(by: .seconds(5))
         network.setPath(.cellular)
         await harness.clock.waitForSleepers(count: 2)
         harness.clock.advance(by: .seconds(1))
         _ = try await harness.server.nextSocket()
-        await waitUntil { first.isClosed }
+        #expect(await eventually { first.isClosed })
 
         expectEntry(harness, .info, "realtime", "The network changed: starting the attempt again on the new one")
         expectNothingPersonal(harness)
@@ -54,7 +54,7 @@ extension LogCoverageTests {
         let harness = Harness(configuration: configuration, network: network)
         await harness.connection.start()
         let first = try await harness.server.nextSocket()
-        await waitUntil { network.watcherCount == 1 }
+        #expect(await eventually { network.watcherCount == 1 })
         harness.clock.advance(by: .seconds(5))
         await harness.fail(first)
         network.setPath(.cellular)
@@ -70,16 +70,16 @@ extension LogCoverageTests {
         let harness = Harness(network: ScriptedNetworkMonitor(path: .homeWiFi))
         let (old, new) = try await startHandover(harness)
         new.fail(with: .connectionFailed(.cannotConnectToHost))
-        await waitUntil { old.pingCount == 1 }
+        #expect(await eventually { old.pingCount == 1 })
         await expectEventually(harness, .debug, "realtime", "The old socket answered: it carries on")
-        await waitUntil { harness.clock.pendingWaits == [.seconds(1)] }
+        #expect(await eventually { harness.clock.pendingWaits == [.seconds(1)] })
         harness.clock.advance(by: .seconds(1))
         let again = try await harness.server.nextSocket()
         again.accept()
-        await waitUntil { await harness.connection.drainingSocketCount == 1 }
+        #expect(await eventually { await harness.connection.drainingSocketCount == 1 })
         await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .seconds(2))
-        await waitUntil { old.isClosed }
+        #expect(await eventually { old.isClosed })
 
         let cannotConnect = "connection failed (URLError \(URLError.Code.cannotConnectToHost.rawValue))"
         expectEntry(harness, .debug, "realtime", "The network path is now cellular")
@@ -110,7 +110,7 @@ extension LogCoverageTests {
         let harness = Harness(network: ScriptedNetworkMonitor(path: .homeWiFi))
         let (old, new) = try await startHandover(harness)
         new.fail(with: .handshakeRejected(statusCode: 403, retryAfter: nil))
-        await waitUntil { old.pingCount == 1 }
+        #expect(await eventually { old.pingCount == 1 })
 
         expectEntry(
             harness,
@@ -126,8 +126,8 @@ extension LogCoverageTests {
         let harness = Harness(network: ScriptedNetworkMonitor(path: .homeWiFi))
         let (old, new) = try await startHandover(harness)
         new.fail(with: .connectionFailed(.cannotConnectToHost))
-        await waitUntil { old.pingCount == 1 }
-        await waitUntil { harness.clock.pendingWaits == [.seconds(1)] }
+        #expect(await eventually { old.pingCount == 1 })
+        #expect(await eventually { harness.clock.pendingWaits == [.seconds(1)] })
         harness.network?.setPath(.unavailable)
         await expectEventually(harness, .debug, "realtime", "The network path is now unavailable")
         harness.clock.advance(by: .seconds(1))
@@ -146,9 +146,9 @@ extension LogCoverageTests {
         let harness = Harness(network: ScriptedNetworkMonitor(path: .homeWiFi))
         let (old, new) = try await startHandover(harness)
         new.accept()
-        await waitUntil { await harness.connection.drainingSocketCount == 1 }
+        #expect(await eventually { await harness.connection.drainingSocketCount == 1 })
         old.fail(with: .connectionFailed(.networkConnectionLost))
-        await waitUntil { await harness.connection.drainingSocketCount == 0 }
+        #expect(await eventually { await harness.connection.drainingSocketCount == 0 })
 
         let lost = "connection failed (URLError \(URLError.Code.networkConnectionLost.rawValue))"
         expectEntry(harness, .debug, "realtime", "A draining socket ended: \(lost)")
@@ -188,11 +188,11 @@ extension LogCoverageTests {
         let harness = Harness(network: ScriptedNetworkMonitor(path: .homeWiFi))
         let (old, new) = try await startHandover(harness)
         new.accept()
-        await waitUntil { await harness.connection.drainingSocketCount == 1 }
+        #expect(await eventually { await harness.connection.drainingSocketCount == 1 })
         new.fail(with: .connectionFailed(.networkConnectionLost))
         await harness.connection.waitUntil { $0.isWaitingToRetry }
         harness.server.changeNetworkRoute()
-        await waitUntil { old.isClosed }
+        #expect(await eventually { old.isClosed })
 
         expectEntry(
             harness,
@@ -269,7 +269,7 @@ extension LogCoverageTests {
         for await _ in monitor.pathUpdates() {
             break
         }
-        await waitUntil { sink.entries.contains { $0.message == "Stopped watching the network path" } }
+        #expect(await eventually { sink.entries.contains { $0.message == "Stopped watching the network path" } })
 
         let messages = sink.entries.map(\.message)
         #expect(messages.first == "Watching the network path")

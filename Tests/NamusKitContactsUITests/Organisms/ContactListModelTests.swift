@@ -55,7 +55,7 @@ struct ContactListModelTests {
         await list.start()
 
         try await world.receiveRequest(from: Cast.eve, name: "Anya Lal")
-        await waitUntil { list.receivedRequests.count == 1 }
+        #expect(await eventually { list.receivedRequests.count == 1 })
 
         let request = try #require(list.receivedRequests.first)
         #expect(request.id == Cast.eve.id)
@@ -71,7 +71,7 @@ struct ContactListModelTests {
         await list.start()
 
         try await world.store.update(Cast.ada.id) { $0.nickname = "Aunt Ada" }
-        await waitUntil { list.sections.first?.people.first?.name == "Aunt Ada" }
+        #expect(await eventually { list.sections.first?.people.first?.name == "Aunt Ada" })
         #expect(list.sections.first?.people.first?.profileName == "Ada")
     }
 
@@ -85,7 +85,7 @@ struct ContactListModelTests {
 
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .seconds(3_600) + RequestExpiryWait.margin)
-        await waitUntil { list.receivedRequests.isEmpty }
+        #expect(await eventually { list.receivedRequests.isEmpty })
     }
 
     @Test("A store that can't be read leaves the list unloaded, with the reason; starting again tries again")
@@ -116,7 +116,7 @@ struct ContactListModelTests {
         #expect(list.sections.flatMap(\.people).map(\.id) == [Cast.ada.id])
 
         try await world.addContact(Cast.bob, name: "Bob")
-        await waitUntil { list.contactCount == 2 }
+        #expect(await eventually { list.contactCount == 2 })
     }
 
     @Test("A search keeps only the people whose names hold it; clearing it shows everyone again")
@@ -182,7 +182,7 @@ struct ContactListModelTests {
         #expect(list.sections.first?.people.first?.notice?.reason == .keysChanged)
 
         try await world.store.update(Cast.ada.id) { $0.isVerified = true }
-        await waitUntil { list.sections.first?.people.first?.notice == nil }
+        #expect(await eventually { list.sections.first?.people.first?.notice == nil })
     }
 
     @Test("Reloading the people asks the app again about each of them")
@@ -227,7 +227,7 @@ struct ContactListModelTests {
         let following = world.list()
         await following.start()
         try await world.addContact(Cast.bob, name: "Bob")
-        await waitUntil { following.contactCount == 2 }
+        #expect(await eventually { following.contactCount == 2 })
         #expect(list.contactCount == 0)
     }
 }

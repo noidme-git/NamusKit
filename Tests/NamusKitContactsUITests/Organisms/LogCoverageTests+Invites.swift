@@ -35,10 +35,10 @@ extension LogCoverageTests {
         await invites.startShowingCode()
         let code = try #require(invites.code.link?.invite)
         try await world.receiveRequest(from: Cast.eve, name: "Zebra Crossing", using: code)
-        await waitUntil { invites.recentlyAdded != nil }
+        #expect(await eventually { invites.recentlyAdded != nil })
         let lookalikeCode = try #require(invites.code.link?.invite)
         try await world.receiveRequest(from: Cast.cleo, name: "Zebra", using: lookalikeCode)
-        await waitUntil { invites.code.link?.id != lookalikeCode.id }
+        #expect(await eventually { invites.code.link?.id != lookalikeCode.id })
         invites.stopShowingCode()
 
         let category = "contacts-ui.invites"
@@ -78,7 +78,7 @@ extension LogCoverageTests {
         await invites.startShowingCode()
         world.delivery.fail()
         try await world.receiveRequest(from: Cast.eve, name: "Zebra", using: try #require(invites.code.link?.invite))
-        await waitUntil { invites.codeError == .deliveryFailed }
+        #expect(await eventually { invites.codeError == .deliveryFailed })
         expectEntry(.error, "contacts-ui.invites", "Couldn't hand over the message to \(token(Cast.eve.id))")
         invites.stopShowingCode()
 
@@ -99,7 +99,7 @@ extension LogCoverageTests {
         let code = try #require(invites.code.link)
         await world.clock.waitForSleepers(count: 2)
         world.clock.advance(by: .seconds(60))
-        await waitUntil { invites.link == .expired(link) && invites.code.link != code }
+        #expect(await eventually { invites.link == .expired(link) && invites.code.link != code })
 
         expectEntry(.debug, "contacts-ui.invites", "The invite link \(world.redactor.redact(link.id)) expired")
         expectEntry(.debug, "contacts-ui.invites", "The invite code \(world.redactor.redact(code.id)) expired")

@@ -74,10 +74,7 @@ struct EmptyStateIllustrationTests {
             }
             .imageLoader(loader)
         )
-        for _ in 0..<20 where loader.pixelSizes.isEmpty {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { !loader.pixelSizes.isEmpty }
         try #require(!loader.pixelSizes.isEmpty, "the illustration's load started")
         #expect(loader.pixelSizes.count == 1, "only the illustration asked")
     }
@@ -148,10 +145,7 @@ struct EmptyStateIllustrationTests {
                 },
             theme: .solid
         )
-        for _ in 0..<20 where heard.value != stage {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { heard.value == stage }
         try #require(heard.value == stage, "the load reached \(stage)")
         return drawn
     }

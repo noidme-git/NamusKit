@@ -6,7 +6,7 @@ import Testing
 /// Purchases shared through Family Sharing: each family member gets transactions of their own, which the App Store
 /// revokes when the buyer stops sharing or leaves the family, and a person can hold their own purchase of a product
 /// beside one shared with them.
-@Suite("Family Sharing")
+@Suite("Family Sharing", .timeLimit(.minutes(1)))
 struct FamilySharingTests {
     let clock = ManualClock(startDate: Sample.start)
     let recorder = EventRecorder()

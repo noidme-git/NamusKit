@@ -68,15 +68,6 @@ actor Gate {
     }
 }
 
-/// Waits, without sleeping, until `condition` holds: it lets other tasks run between checks, up to a bound.
-func eventually(_ condition: () async -> Bool) async -> Bool {
-    for _ in 0..<10_000 {
-        if await condition() { return true }
-        await Task.yield()
-    }
-    return await condition()
-}
-
 enum Sample {
     static let start = Date(timeIntervalSince1970: 1_800_000_000)
 

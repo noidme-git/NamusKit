@@ -1,5 +1,6 @@
 import Foundation
 @testable import NamusKitRealtime
+import NamusKitCoreTesting
 import Testing
 
 /// The socket every relay connection runs on, over a task the test plays: when its handshake is done, and what the
@@ -16,7 +17,7 @@ struct URLSessionWebSocketTests {
     /// Starts opening the socket, and returns once it waits for its handshake: the task started and pinged.
     func startOpening() async -> Task<Void, any Error> {
         let opening = Task { [socket] in try await socket.open() }
-        await waitUntil { task.pingCount == 1 }
+        #expect(await eventually { task.pingCount == 1 })
         return opening
     }
 
@@ -103,7 +104,7 @@ struct URLSessionWebSocketTests {
         #expect(task.sentMessages.map(Self.describe) == ["text hello", "data 2 bytes"])
 
         let receiving = Task { try await socket.receive() }
-        await waitUntil { task.waitingReceiveCount == 1 }
+        #expect(await eventually { task.waitingReceiveCount == 1 })
         task.deliver(.string("welcome"))
         #expect(try await receiving.value == .text("welcome"))
     }
@@ -116,7 +117,7 @@ struct URLSessionWebSocketTests {
     func aServersCloseSaysItsCodeAndAReadableReason(code: Int, reason: Data, expected: RealtimeError) async throws {
         let socket = try await openSocket()
         let receiving = Task { try await socket.receive() }
-        await waitUntil { task.waitingReceiveCount == 1 }
+        #expect(await eventually { task.waitingReceiveCount == 1 })
         let closeCode = try #require(URLSessionWebSocketTask.CloseCode(rawValue: code))
         task.fail(with: URLError(.networkConnectionLost), closeCode: closeCode, closeReason: reason)
 
@@ -127,7 +128,7 @@ struct URLSessionWebSocketTests {
     @Test func onceClosedHereEveryFailureIsACancellation() async throws {
         let socket = try await openSocket()
         let receiving = Task { try await socket.receive() }
-        await waitUntil { task.waitingReceiveCount == 1 }
+        #expect(await eventually { task.waitingReceiveCount == 1 })
         socket.close()
         socket.close()
         task.fail(with: URLError(.networkConnectionLost), closeCode: .goingAway)
@@ -140,7 +141,7 @@ struct URLSessionWebSocketTests {
     @Test func aPingThatFailsSaysWhy() async throws {
         let socket = try await openSocket()
         let pinging = Task { try await socket.ping() }
-        await waitUntil { task.pingCount == 2 }
+        #expect(await eventually { task.pingCount == 2 })
         task.answerPing()
         task.answerPing(with: URLError(.timedOut))
 

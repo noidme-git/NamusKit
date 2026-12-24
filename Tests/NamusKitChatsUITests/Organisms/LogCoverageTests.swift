@@ -87,14 +87,14 @@ extension LogCoverageTests {
         let herd = scene.second
         await inbox.start()
         try await world.receive("zebra again", in: chat, from: zebra, at: 3)
-        await waitUntil { inbox.rows.first?.summary.unreadCount == 2 }
+        #expect(await eventually { inbox.rows.first?.summary.unreadCount == 2 })
         world.addContact(zebra, named: "Zebra Mum")
         world.directory.groups = [:]
         inbox.directory = world.directory
         #expect(inbox.rows.contains { $0.summary.title == "Zebra Mum" })
         try await world.send("zebra?", in: herd, at: 4, id: "mine")
         try await world.receive("zebra!", in: herd, from: stripes, at: 5, replyingTo: Sample.messageID("mine"))
-        await waitUntil { inbox.rows.first?.summary.mentionsYou == true }
+        #expect(await eventually { inbox.rows.first?.summary.mentionsYou == true })
         inbox.stop()
         inbox.stop()
 
@@ -161,7 +161,7 @@ extension LogCoverageTests {
         world.directory.setBlocked(false, zebra)
         inbox.directory = world.directory
         world.store.remove(scene.second.id)
-        await waitUntil { !inbox.rows.contains { $0.id == scene.second.id } }
+        #expect(await eventually { !inbox.rows.contains { $0.id == scene.second.id } })
 
         expectEntry(.notice, "chats-ui", "Took the pins off 1 conversations past the limit of 1, keeping the latest")
         expectEntry(.debug, "chats-ui", "Forgot the preferences of conversations that are gone")
@@ -266,7 +266,7 @@ extension LogCoverageTests {
         inbox.searchText = "zebra"
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .milliseconds(250))
-        await waitUntil { !inbox.isSearchingMessages }
+        #expect(await eventually { !inbox.isSearchingMessages })
         inbox.searchText = ""
 
         expectEntry(.debug, "chats-ui.search", "2 conversations' names match what was typed")

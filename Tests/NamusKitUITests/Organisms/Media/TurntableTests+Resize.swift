@@ -51,7 +51,7 @@ extension TurntableTests {
         let asked = loader.pixelSizes.count
         stand.side = 200
         // The settle window: as many turns as a load takes to ask for its first frame, and more.
-        await settle(drawn) { false }
+        await settle(drawn)
         #expect(loader.pixelSizes.count == asked, "nothing loaded again")
         #expect(Self.angle(in: drawn) == "45°", "still turning, where it was")
     }
@@ -65,7 +65,7 @@ extension TurntableTests {
         stand.loader = failing
         stand.side = 320
         await settle(drawn) { !failing.pixelSizes.isEmpty }
-        await settle(drawn) { false }
+        await settle(drawn)
         #expect(!failing.pixelSizes.isEmpty, "the larger size asked for sharper frames")
         #expect(Self.angle(in: drawn) == "45°", "never back to loading, nor to the first frame alone")
     }
@@ -73,10 +73,7 @@ extension TurntableTests {
     /// Draws `drawn` until its eight frames turn, at most 200 times as they load one after another, then turns it a
     /// step, to 45°, as a swipe up does.
     private static func turnAStep(_ drawn: DrawnAccessibility) async throws {
-        for _ in 0..<200 where angle(in: drawn) != "0°" {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { angle(in: drawn) == "0°" }
         try drawn.adjust(.increment)
         await settle(drawn) { angle(in: drawn) == "45°" }
         try #require(angle(in: drawn) == "45°")

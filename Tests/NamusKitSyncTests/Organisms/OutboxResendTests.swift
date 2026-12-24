@@ -107,7 +107,7 @@ struct OutboxResendTests {
         let outbox = makeOutbox([server])
         try await outbox.start()
         await outbox.add(item("1"))
-        await waitUntil { server.heldCount == 1 }
+        #expect(await eventually { server.heldCount == 1 })
 
         // The keys changed while the first copy was on its way, sealed to the old ones.
         await outbox.resend(to: "ana")

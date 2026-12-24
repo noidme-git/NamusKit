@@ -136,7 +136,7 @@ struct ReconnectTests {
         await harness.connection.start()
         let second = try await harness.server.nextSocket()
         #expect(harness.connection.state == .connecting)
-        await waitUntil { harness.clock.pendingWaits == [.seconds(30)] }
+        #expect(await eventually { harness.clock.pendingWaits == [.seconds(30)] })
         second.accept()
         await harness.connection.waitUntil(.open)
     }
@@ -152,7 +152,7 @@ struct ReconnectTests {
         await harness.fail(failing)
         harness.clock.advance(by: .seconds(1))
         let sending = Task { try await harness.connection.send(.text("waiting")) }
-        await waitUntil { await harness.connection.waitingMessageCount == 1 }
+        #expect(await eventually { await harness.connection.waitingMessageCount == 1 })
 
         let last = try await harness.server.nextSocket()
         last.fail(with: .connectionFailed(.cannotConnectToHost))

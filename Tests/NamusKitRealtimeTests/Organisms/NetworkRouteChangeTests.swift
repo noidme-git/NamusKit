@@ -1,5 +1,6 @@
 import Foundation
 @testable import NamusKitRealtime
+import NamusKitCoreTesting
 import Testing
 
 /// A change of network route, such as a private switch turned on, moves the connection off the old route at once:
@@ -27,7 +28,7 @@ struct NetworkRouteChangeTests {
         let first = Task { try await harness.connection.send(.text("first")) }
         #expect(try await old.nextHeldSend() == .text("first"))
         let second = Task { try await harness.connection.send(.text("second")) }
-        await waitUntil { await harness.connection.waitingMessageCount == 1 }
+        #expect(await eventually { await harness.connection.waitingMessageCount == 1 })
 
         harness.server.changeNetworkRoute()
         let new = try await harness.server.nextSocket()
@@ -47,7 +48,7 @@ struct NetworkRouteChangeTests {
 
         harness.server.changeNetworkRoute()
         let second = try await harness.server.nextSocket()
-        await waitUntil { first.isClosed }
+        #expect(await eventually { first.isClosed })
         second.accept()
         await harness.connection.waitUntil(.open)
     }
@@ -63,7 +64,7 @@ struct NetworkRouteChangeTests {
         harness.server.changeNetworkRoute()
         let new = try await harness.server.nextSocket()
         #expect(old.isClosed)
-        await waitUntil { handover.isClosed }
+        #expect(await eventually { handover.isClosed })
         new.accept()
         await harness.connection.waitUntil(.open)
     }
@@ -76,7 +77,7 @@ struct NetworkRouteChangeTests {
         harness.clock.advance(by: .seconds(1))
         let handover = try await harness.server.nextSocket()
         handover.accept()
-        await waitUntil { await harness.connection.drainingSocketCount == 1 }
+        #expect(await eventually { await harness.connection.drainingSocketCount == 1 })
         #expect(old.isOpen)
 
         harness.server.changeNetworkRoute()
@@ -96,12 +97,12 @@ struct NetworkRouteChangeTests {
         harness.clock.advance(by: .seconds(1))
         let handover = try await harness.server.nextSocket()
         handover.accept()
-        await waitUntil { await harness.connection.drainingSocketCount == 1 }
+        #expect(await eventually { await harness.connection.drainingSocketCount == 1 })
         handover.fail(with: .connectionFailed(.networkConnectionLost))
         await harness.connection.waitUntil { $0.isWaitingToRetry }
 
         harness.server.changeNetworkRoute()
-        await waitUntil { old.isClosed }
+        #expect(await eventually { old.isClosed })
         #expect(await harness.connection.drainingSocketCount == 0)
         #expect(harness.connection.state.isWaitingToRetry)
         #expect(harness.server.sockets.count == 2)

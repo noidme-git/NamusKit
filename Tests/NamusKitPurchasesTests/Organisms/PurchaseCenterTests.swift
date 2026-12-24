@@ -4,7 +4,7 @@ import NamusKitCoreTesting
 import Testing
 @testable import NamusKitPurchases
 
-@Suite("Purchasing")
+@Suite("Purchasing", .timeLimit(.minutes(1)))
 struct PurchasingTests {
     let clock = ManualClock(startDate: Sample.start)
     let recorder = EventRecorder()
@@ -190,8 +190,7 @@ struct PurchasingTests {
         #expect(products.map(\.id) == ["lifetime", "coins", "pro.monthly"])
     }
 
-    @Test(.timeLimit(.minutes(1)))
-    func aPurchaseBeingHandledIsWaitedForAndHandledOnce() async {
+    @Test func aPurchaseBeingHandledIsWaitedForAndHandledOnce() async {
         let gate = Gate()
         let recorder = recorder
         let marketplace = InMemoryMarketplace(products: Sample.all, now: { clock.date })

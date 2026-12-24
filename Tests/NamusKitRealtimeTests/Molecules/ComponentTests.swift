@@ -209,7 +209,7 @@ struct HeartbeatRunTests {
         }
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(5))
-        await waitUntil { socket.pingCount == 1 }
+        #expect(await eventually { socket.pingCount == 1 })
         socket.fail(with: .connectionFailed(.networkConnectionLost))
         #expect(await beating.value == .connectionFailed(.networkConnectionLost))
     }
@@ -262,7 +262,7 @@ struct HeartbeatRunTests {
         }
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(5))
-        await waitUntil { socket.pingCount == 1 }
+        #expect(await eventually { socket.pingCount == 1 })
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(3))
         activity.messageReceived(at: .seconds(8))

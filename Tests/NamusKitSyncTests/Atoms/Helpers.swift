@@ -75,13 +75,6 @@ extension AsyncStream.Iterator {
     }
 }
 
-/// Waits, yielding to other tasks, until `condition` holds.
-func waitUntil(_ condition: () async -> Bool) async {
-    while await condition() == false {
-        await Task.yield()
-    }
-}
-
 /// The names of the files an outbox keeps in `store`.
 func savedNames(in store: some FileStore) throws -> [String] {
     try store.contentsOfDirectory(at: outboxDirectory)

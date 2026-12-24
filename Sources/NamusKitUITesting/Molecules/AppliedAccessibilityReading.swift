@@ -30,7 +30,8 @@ package enum AppliedAccessibilityReading {
 /// down on an adjustable element, a named action, or activation. Each runs what the drawn view gave
 /// `viewAccessibility(_:perform:)`, read through ``AppliedAccessibilityActions``: so a test checks what a real
 /// component does when VoiceOver asks, not a value or a rule it called itself. Each drawing also notes the haptics the
-/// view plays, read through ``AppliedHaptics``, so a test checks which of its changes a person feels.
+/// view plays, read through ``AppliedHaptics``, so a test checks which of its changes a person feels. A test takes the
+/// view away and brings it back, as a screen that goes and comes back does, with `show(false)` and `show(true)`.
 @MainActor
 package final class DrawnAccessibility {
     /// Why an action couldn't run.
@@ -44,6 +45,10 @@ package final class DrawnAccessibility {
     private let renderer: ImageRenderer<AnyView>
     private let recording: Recording
     private let theme: Theme
+    /// The view as the test gave it, drawn while ``isShown``.
+    private var view: AnyView
+    /// Whether the view is there, or taken away as a screen that goes is.
+    private var isShown = true
     /// The haptics the last drawing applied, which the next drawing's are compared with.
     private var lastHaptics: [AppliedHaptics.Haptic] = []
 
@@ -57,15 +62,23 @@ package final class DrawnAccessibility {
         let recording = Recording()
         self.recording = recording
         self.theme = theme
-        renderer = ImageRenderer(content: Self.recorded(view, theme: theme, into: recording))
+        self.view = AnyView(view)
+        renderer = ImageRenderer(content: Self.recorded(AnyView(view), isShown: true, theme: theme, into: recording))
         render()
     }
 
     /// Draws `view` in place of what was drawn, as one view whose state carries over: what a test calls with the
     /// value an app changed, such as a choice it brought from another device, where the view was given the old one.
     package func show(_ view: some View) {
-        renderer.content = Self.recorded(view, theme: theme, into: recording)
-        render()
+        self.view = AnyView(view)
+        redrawContent()
+    }
+
+    /// Takes the view away, or brings it back as new, as a screen that goes and comes back does: what a test calls to
+    /// check that work a person started outlives the view, and what the view says once it's back.
+    package func show(_ isShown: Bool) {
+        self.isShown = isShown
+        redrawContent()
     }
 
     /// Draws the view again, as its state now stands, and returns what it drew: what a test calls once the view's
@@ -91,10 +104,18 @@ package final class DrawnAccessibility {
         render()
     }
 
-    /// `view` under `theme`, leaving what it applies in `recording` each time it's drawn.
-    private static func recorded(_ view: some View, theme: Theme, into recording: Recording) -> AnyView {
+    /// Draws the view as the test now gives it, shown or taken away.
+    private func redrawContent() {
+        renderer.content = Self.recorded(view, isShown: isShown, theme: theme, into: recording)
+        render()
+    }
+
+    /// `view` under `theme` while `isShown`, else a clear space that applies nothing, leaving what it applies in
+    /// `recording` each time it's drawn. The two are views of different types, so the view taken away goes, as a
+    /// screen's does, and comes back as new; the same view drawn again keeps its state.
+    private static func recorded(_ view: AnyView, isShown: Bool, theme: Theme, into recording: Recording) -> AnyView {
         AnyView(
-            view
+            (isShown ? view : AnyView(Color.clear))
                 .theme(theme)
                 .overlayPreferenceValue(AppliedAccessibilityActions.self) { performers -> Color in
                     recording.performers = performers

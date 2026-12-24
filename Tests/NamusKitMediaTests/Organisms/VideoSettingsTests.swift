@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreGraphics
+import NamusKitCoreTesting
 import Testing
 @testable import NamusKitMedia
 
@@ -12,7 +13,7 @@ struct TranscodeInternalsTests {
         #expect(!completion.hasFinished(0))
         #expect(completion.hasFinished(1))
         let waiting = Task { await completion.wait() }
-        await waitUntil { completion.isWaiting }
+        #expect(await eventually { completion.isWaiting })
         completion.finish(0)
         #expect(!completion.isWaiting, "the wait ended with the last track")
         #expect(completion.allFinished)
@@ -25,7 +26,7 @@ struct TranscodeInternalsTests {
     func stopWaitsForEveryTrack() async {
         let completion = PumpCompletion(trackCount: 2)
         let waiting = Task { await completion.wait() }
-        await waitUntil { completion.isWaiting }
+        #expect(await eventually { completion.isWaiting })
         completion.stop()
         #expect(completion.isStopping)
         #expect(completion.isWaiting, "a stop doesn't end the wait")

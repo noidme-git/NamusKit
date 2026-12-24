@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitChatUI
+import NamusKitCoreTesting
 import Testing
 
 /// Older messages come a page at a time, above those shown, and as many pages as it takes to reach a quoted message.

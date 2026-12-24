@@ -111,16 +111,10 @@ struct RequestRowTests {
         try drawn.activate(named: "Accept")
         try drawn.activate(named: "Accept")
         // The app's action runs in the row's task, which a yield lets run; the next drawing shows it ended.
-        for _ in 0..<20 where performed.isEmpty {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { !performed.isEmpty }
         #expect(performed == [.accept], "the second tap came while the first was being performed")
         try drawn.activate(named: "Accept")
-        for _ in 0..<20 where performed.count < 2 {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { performed.count >= 2 }
         #expect(performed == [.accept, .accept], "the next tap after it ended runs")
     }
 
@@ -136,10 +130,7 @@ struct RequestRowTests {
             row.frame(width: 360).log(log.log).environment(\.announcer, Announcer { heard.announce($0) })
         )
         try drawn.performAction(named: "Remind")
-        for _ in 0..<20 where heard.words.isEmpty {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { !heard.words.isEmpty }
         #expect(heard.words == ["Couldn't do that. Try again."])
         let failed = Written(.error, "failed action=remind id=<redacted> error=FakeRequestFailure.offline")
         #expect(log.written.contains(failed))

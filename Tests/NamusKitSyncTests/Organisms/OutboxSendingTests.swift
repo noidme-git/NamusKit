@@ -174,7 +174,7 @@ struct OutboxSendingTests {
         let outbox = makeOutbox([server])
         try await outbox.start()
         await outbox.add(item("1"))
-        await waitUntil { server.heldCount == 1 }
+        #expect(await eventually { server.heldCount == 1 })
 
         await outbox.stop()
         server.releaseAll()

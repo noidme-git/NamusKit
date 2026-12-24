@@ -47,10 +47,7 @@ struct LinkCardTests {
         )
         let drawn = DrawnAccessibility(LinkCard(link).imageLoader(loader).log(log.log))
         let failed = LinkCardLook.accessibility(link, picture: LoadedImageReading(.failed, of: map, hasLoader: true))
-        for _ in 0..<20 where !drawn.applied.contains(failed) {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { drawn.applied.contains(failed) }
         try #require(drawn.applied.contains(failed), "the card reads the picture that failed")
         #expect(AccessibilityWords(failed).label == "A guide")
         #expect(AccessibilityWords(failed).value == "example.com, A map, Couldn't load")
@@ -58,10 +55,7 @@ struct LinkCardTests {
         #expect(!drawn.applied.contains(LoadedImageLook.retryAccessibility), "the card's button keeps every tap")
         let asked = loader.pixelSizes.count
         try drawn.performAction(named: "Try Again")
-        for _ in 0..<20 where loader.pixelSizes.count == asked {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { loader.pixelSizes.count != asked }
         #expect(loader.pixelSizes.count == asked + 1, "Try Again loads the picture again")
         #expect(log.written.filter { $0.level == .info } == [Written(.info, "retryTapped")])
     }

@@ -18,10 +18,7 @@ extension RequestRowTests {
         ) {} perform: { chosen.append($0) }
         let drawn = DrawnAccessibility(row.frame(width: 360))
         try drawn.performAction(named: "Send interest")
-        for _ in 0..<20 where chosen.isEmpty {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { !chosen.isEmpty }
         #expect(chosen == [.send])
         let plain = RequestRow(Self.asha, status: .expired, date: Self.moment) {} perform: { _ in }
         try DrawnAccessibility(plain.frame(width: 360)).performAction(named: "Send Request")

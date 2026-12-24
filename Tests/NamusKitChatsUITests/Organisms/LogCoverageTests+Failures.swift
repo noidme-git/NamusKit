@@ -77,7 +77,7 @@ extension LogCoverageTests {
         inbox.searchText = "zebra"
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .milliseconds(250))
-        await waitUntil { !inbox.isSearchingMessages }
+        #expect(await eventually { !inbox.isSearchingMessages })
 
         search.setScript(.stopWhenCancelled)
         inbox.searchText = "zebr"

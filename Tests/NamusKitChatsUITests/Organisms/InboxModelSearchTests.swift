@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitChatUI
 import NamusKitChatsUI
+import NamusKitCoreTesting
 import NamusKitSearch
 import Testing
 
@@ -37,7 +38,7 @@ struct InboxModelSearchTests {
 
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .milliseconds(250))
-        await waitUntil { !inbox.isSearchingMessages }
+        #expect(await eventually { !inbox.isSearchingMessages })
         #expect(inbox.searchResults.messages.map(\.id.id.rawValue) == ["b1", "a1"])
         #expect(inbox.searchResults.messages.map(\.row.id) == [ben.id, ana.id])
         #expect(inbox.searchResults.messages.first?.snippet.text == "The gate is shut")
@@ -56,7 +57,7 @@ struct InboxModelSearchTests {
 
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .milliseconds(250))
-        await waitUntil { !inbox.isSearchingMessages }
+        #expect(await eventually { !inbox.isSearchingMessages })
         #expect(inbox.searchResults.messages.map(\.id.id.rawValue) == ["b2"])
         #expect(inbox.searchResults.messages.first?.row.id == ben.id)
     }
@@ -77,12 +78,12 @@ struct InboxModelSearchTests {
         let inbox = scene.inbox
         let stranger = world.direct(with: Cast.cleo, isRequest: true)
         try await world.receive("Open the gate", in: stranger, from: Cast.cleo, at: 9, id: "c1")
-        await waitUntil { inbox.rows(matching: .requests).count == 1 }
+        #expect(await eventually { inbox.rows(matching: .requests).count == 1 })
 
         inbox.searchText = "gate"
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .milliseconds(250))
-        await waitUntil { !inbox.isSearchingMessages }
+        #expect(await eventually { !inbox.isSearchingMessages })
         #expect(!inbox.searchResults.messages.contains { $0.row.id == stranger.id })
         #expect(inbox.searchResults.messages.count == 2)
     }
@@ -130,7 +131,7 @@ struct InboxModelSearchTests {
         inbox.searchText = "gate"
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .milliseconds(250))
-        await waitUntil { !inbox.isSearchingMessages }
+        #expect(await eventually { !inbox.isSearchingMessages })
         #expect(inbox.searchResults.messages.map(\.id.id.rawValue) == ["b1"])
     }
 }

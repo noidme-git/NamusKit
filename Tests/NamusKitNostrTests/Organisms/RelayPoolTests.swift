@@ -72,7 +72,7 @@ struct RelayPoolTests {
         #expect(try await first.nextClientMessage() == .event(event))
         #expect(try await second.nextClientMessage() == .event(event))
         first.acknowledge(event)
-        await waitUntil { harness.second.clock.pendingWaits.contains(.seconds(10)) }
+        #expect(await eventually { harness.second.clock.pendingWaits.contains(.seconds(10)) })
         harness.second.clock.advance(by: .seconds(10))
 
         #expect(await publishing.value == [relayURL: .accepted(RelayReason("")), otherRelayURL: .timedOut])
@@ -110,7 +110,7 @@ struct RelayPoolTests {
         var updates = subscription.makeAsyncIterator()
 
         first.deliver(.endOfStoredEvents(subscriptionID: "all"))
-        await waitUntil { harness.clock.pendingWaits == [.seconds(10)] }
+        #expect(await eventually { harness.clock.pendingWaits == [.seconds(10)] })
         harness.clock.advance(by: .seconds(10))
         #expect(await updates.next() == .endOfStoredEvents)
 

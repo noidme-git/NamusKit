@@ -59,10 +59,7 @@ extension CardStackTests {
             WatchedDeck(cards: cards, state: state, appearances: appearances, takesOutSwiped: takesOutSwiped)
         )
         try drawn.performAction(named: "Like")
-        for _ in 0..<20 where !appearances.ids.contains("c") {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { appearances.ids.contains("c") }
         try #require(appearances.ids.contains("c"), "the swipe's update drew the next card under the top one")
         return appearances
     }
@@ -100,18 +97,12 @@ extension CardStackTests {
         try drawn.performAction(named: "Like")
         #expect(heard.words == ["Like"])
         let undoable = CardStackLook.deckAccessibility(directions: Self.directions, hasCard: true, canUndo: true)
-        for _ in 0..<20 where !drawn.applied.contains(undoable) {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { drawn.applied.contains(undoable) }
         try drawn.performAction(named: "Undo")
         #expect(heard.words == ["Like", "Undo"])
         #expect(told.undone == [CardSwipe(id: "a", direction: .right, kind: .like)])
         state.swipe(.left)
-        for _ in 0..<20 where told.swiped.count < 2 {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { told.swiped.count >= 2 }
         #expect(told.swiped.last == CardSwipe(id: "a", direction: .left, kind: .pass))
         #expect(heard.words == ["Like", "Undo"], "the app's button says what it does itself")
     }

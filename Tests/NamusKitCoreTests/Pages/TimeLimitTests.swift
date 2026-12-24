@@ -45,11 +45,6 @@ struct TimeLimitTests {
         ],
         "NamusKitPlacesTests": ["DecisionTests"],
         "NamusKitPlacesUITests": ["ShareJournalTests"],
-        "NamusKitPurchasesTests": [
-            "ClockSkewTests", "EntitlementUpdatesTests", "ErrorAndLogTests", "FamilySharingTests",
-            "InMemoryMarketplaceTests", "InterruptedPurchaseTests", "ListeningTests", "OfferTests", "PlanChangeTests",
-            "PurchasingTests", "RefundTests", "StorefrontTests", "SubscriptionStatusTests"
-        ],
         "NamusKitRealtimeTests": ["KeptSocket"],
         "NamusKitRendererTests": ["RendererLimitsBoundsTests", "RunBudgetSpendTests"],
         "NamusKitSearchTests": [
@@ -60,6 +55,7 @@ struct TimeLimitTests {
             "ChatComposerTests", "DeleteAccountPageTests", "InboxPageTests", "LockPageTests", "PageConsoleTests",
             "RequestsPageTests", "ReturnsPageTests", "ReviewsPageTests", "ShopBannerArtTests", "UpdatesPageTests"
         ],
+        "NamusKitUITestingTests": ["SettleTests"],
         "NamusKitUITests": [
             "ActionTileImageTests", "AutoplayDeviceChangeTests", "AutoplayDeviceSettingsTests", "AutoplayTests",
             "AvatarPhotoTests", "AwaitedWorkTests", "BidPanelTests", "BubbleTests", "BundlePickerTests",

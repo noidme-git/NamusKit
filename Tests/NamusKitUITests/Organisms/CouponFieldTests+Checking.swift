@@ -15,7 +15,7 @@ extension CouponFieldTests {
         let drawn = DrawnAccessibility(CouponCartView(cart: cart, heard: heard).log(log.log))
         let reason = ViewAccessibility.reading(.given(Text(CouponFieldLook.words(for: .expired))))
         try drawn.activate { $0 == CheckedFieldLook.actionAccessibility(isChecking: false) }
-        await CheckedFieldTests.settle(drawn) { drawn.applied.contains(reason) }
+        await settle(drawn) { drawn.applied.contains(reason) }
         #expect(cart.applied == ["OLD50"])
         #expect(drawn.applied.contains(reason), "the kit's words for the reason, under the field")
         #expect(heard.words == ["In progress", "This code has expired"])
@@ -37,7 +37,7 @@ extension CouponFieldTests {
         let drawn = DrawnAccessibility(CouponCartView(cart: cart, heard: heard).log(log.log))
         let failure = ViewAccessibility.reading(.kit(CouponFieldLook.failedWords))
         try drawn.activate { $0 == CheckedFieldLook.actionAccessibility(isChecking: false) }
-        await CheckedFieldTests.settle(drawn) { drawn.applied.contains(failure) }
+        await settle(drawn) { drawn.applied.contains(failure) }
         #expect(drawn.applied.contains(failure))
         #expect(heard.words == ["In progress", "Couldn't apply the code"])
         #expect(drawn.playedHaptics.isEmpty, "a failure is no refusal")
@@ -58,10 +58,10 @@ extension CouponFieldTests {
         let drawn = DrawnAccessibility(CouponCartView(cart: cart, heard: heard).log(log.log))
         let code = CouponFieldLook.appliedAccessibility(code: "SAVE10", label: nil)
         try drawn.activate { $0 == CheckedFieldLook.actionAccessibility(isChecking: false) }
-        await CheckedFieldTests.settle(drawn) { drawn.applied.contains(code) }
+        await settle(drawn) { drawn.applied.contains(code) }
         #expect(drawn.applied.contains(code), "the code applied, with Remove")
         gate.open()
-        await CheckedFieldTests.settle(drawn) { gate.finished == 1 }
+        await settle(drawn) { gate.finished == 1 }
         #expect(gate.finished == 1)
         #expect(gate.cancelled == 0, "never cut off as the field gave way to the code")
         #expect(heard.words == ["In progress", "Code applied"])
@@ -78,9 +78,9 @@ extension CouponFieldTests {
         // The cart fell below the code's minimum.
         cart.status = .rejected(.notEligible)
         let reason = ViewAccessibility.reading(.given(Text(CouponFieldLook.words(for: .notEligible))))
-        await CheckedFieldTests.settle(drawn) { drawn.applied.contains(reason) && !heard.words.isEmpty }
+        await settle(drawn) { drawn.applied.contains(reason) && !heard.words.isEmpty }
         // The settle window again, for a second telling to show itself.
-        await CheckedFieldTests.settle(drawn) { false }
+        await settle(drawn)
         #expect(drawn.applied.contains(reason), "the kit's words for the reason, under the field")
         #expect(heard.words == ["This code doesn't apply to this order"])
         #expect(drawn.playedHaptics.isEmpty, "no person submitted it")
@@ -95,8 +95,8 @@ extension CouponFieldTests {
         let words = Text(verbatim: "Add ₹200 more to use this code")
         cart.status = .rejected(.notEligible, message: words)
         let line = ViewAccessibility.reading(.given(words))
-        await CheckedFieldTests.settle(drawn) { drawn.applied.contains(line) }
-        await CheckedFieldTests.settle(drawn) { false }
+        await settle(drawn) { drawn.applied.contains(line) }
+        await settle(drawn)
         #expect(drawn.applied.contains(line))
         // VoiceOver goes to the line instead: the kit can't read the app's words back (CheckedFieldTests.tell).
         #expect(heard.words.isEmpty)
@@ -108,7 +108,7 @@ extension CouponFieldTests {
         let cart = CouponCart(code: "OLD50") { _ in }
         cart.status = .rejected(.expired)
         let drawn = DrawnAccessibility(CouponCartView(cart: cart, heard: heard))
-        await CheckedFieldTests.settle(drawn) { false }
+        await settle(drawn)
         #expect(drawn.applied.contains(.reading(.given(Text(CouponFieldLook.words(for: .expired))))))
         #expect(heard.words.isEmpty)
     }

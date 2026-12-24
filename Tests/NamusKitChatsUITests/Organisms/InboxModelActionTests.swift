@@ -34,7 +34,7 @@ struct InboxModelActionTests {
         #expect(inbox.rows.prefix(2).allSatisfy { $0.summary.isPinned })
 
         try await world.receive("Newer", in: chats[1], from: Cast.ben, at: 100)
-        await waitUntil { inbox.rows[2].id == chats[1].id }
+        #expect(await eventually { inbox.rows[2].id == chats[1].id })
         #expect(inbox.rows.prefix(2).map(\.id) == [chats[2].id, chats[3].id])
 
         await inbox.unpin(chats[2].id)
@@ -100,7 +100,7 @@ struct InboxModelActionTests {
     @Test func aMuteMadeElsewhereShowsAndOutlivesTheModel() async throws {
         let (inbox, chats) = try await started()
         world.store.muteElsewhere(chats[1].id)
-        await waitUntil { inbox.rows.first { $0.id == chats[1].id }?.summary.isMuted == true }
+        #expect(await eventually { inbox.rows.first { $0.id == chats[1].id }?.summary.isMuted == true })
         inbox.stop()
 
         let next = world.inbox()
@@ -119,7 +119,7 @@ struct InboxModelActionTests {
         #expect(world.store.conversation(chats[1].id)?.isArchived == true)
 
         try await world.receive("Still archived", in: chats[1], from: Cast.ben, at: 200)
-        await waitUntil { inbox.rows(matching: .archived).first?.summary.unreadCount == 2 }
+        #expect(await eventually { inbox.rows(matching: .archived).first?.summary.unreadCount == 2 })
         #expect(!inbox.rows.contains { $0.id == chats[1].id })
 
         try await inbox.unarchive(chats[1].id)
@@ -133,7 +133,7 @@ struct InboxModelActionTests {
         var archived = chats[1]
         archived.isArchived = true
         world.store.save(archived)
-        await waitUntil { !inbox.rows.contains { $0.id == chats[1].id } }
+        #expect(await eventually { !inbox.rows.contains { $0.id == chats[1].id } })
 
         try await inbox.unarchive(chats[1].id)
         #expect(inbox.rows.first { $0.id == chats[1].id }?.summary.isPinned == false)
@@ -167,7 +167,7 @@ struct InboxModelActionTests {
     @Test func markingReadReadsEveryMessageInTheStore() async throws {
         let (inbox, chats) = try await started()
         try await world.receive("Again", in: chats[0], from: Cast.ana, at: 50)
-        await waitUntil { inbox.rows.first?.summary.unreadCount == 2 }
+        #expect(await eventually { inbox.rows.first?.summary.unreadCount == 2 })
 
         try await inbox.markRead(chats[0].id)
         #expect(inbox.rows[0].summary.unreadCount == 0)
@@ -192,7 +192,7 @@ struct InboxModelActionTests {
     @Test func markingReadGoesToTheServiceThroughTheLatestMessage() async throws {
         let (inbox, chats) = try await started()
         let latest = try await world.receive("Again", in: chats[0], from: Cast.ana, at: 50)
-        await waitUntil { inbox.rows.first?.summary.unreadCount == 2 }
+        #expect(await eventually { inbox.rows.first?.summary.unreadCount == 2 })
 
         try await inbox.markRead(chats[0].id)
         #expect(world.store.markedThrough == [latest.key])
@@ -241,9 +241,9 @@ struct InboxModelActionTests {
         let (inbox, chats) = try await started()
         try await inbox.pin(chats[2].id)
         world.store.remove(chats[2].id)
-        await waitUntil { !inbox.rows.contains { $0.id == chats[2].id } }
+        #expect(await eventually { !inbox.rows.contains { $0.id == chats[2].id } })
         world.direct(with: Cast.cleo)
-        await waitUntil { inbox.rows.contains { $0.id == chats[2].id } }
+        #expect(await eventually { inbox.rows.contains { $0.id == chats[2].id } })
         #expect(inbox.rows.first { $0.id == chats[2].id }?.summary.isPinned == false)
     }
 

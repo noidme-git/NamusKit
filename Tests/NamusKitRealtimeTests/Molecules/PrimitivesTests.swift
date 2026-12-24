@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitCore
 @testable import NamusKitRealtime
+import NamusKitCoreTesting
 import Synchronization
 import Testing
 
@@ -15,7 +16,7 @@ struct CompletionSlotTests {
     @Test func aResultGivenDuringTheWaitEndsIt() async throws {
         let slot = CompletionSlot<Int>()
         let waiting = Task { try await slot.value() }
-        await waitUntil { slot.isWaiting }
+        #expect(await eventually { slot.isWaiting })
         slot.resolve(.success(8))
         #expect(try await waiting.value == 8)
     }
@@ -32,7 +33,7 @@ struct CompletionSlotTests {
     @Test func cancellingTheWaitEndsItAndTurnsLaterResultsAway() async throws {
         let slot = CompletionSlot<Int>()
         let waiting = Task { try await slot.value() }
-        await waitUntil { slot.isWaiting }
+        #expect(await eventually { slot.isWaiting })
         waiting.cancel()
         await #expect(throws: RealtimeError.cancelled) {
             _ = try await waiting.value
@@ -86,7 +87,7 @@ struct InboxTests {
     @Test func aReaderCancelledWhileWaitingLeavesTheNextMessageForTheNextReader() async {
         let inbox = Inbox(capacity: 10)
         let waiting = Task { await inbox.next() }
-        await waitUntil { inbox.waitingReaderCount == 1 }
+        #expect(await eventually { inbox.waitingReaderCount == 1 })
         waiting.cancel()
         #expect(await waiting.value == nil)
 
@@ -98,7 +99,7 @@ struct InboxTests {
         let inbox = Inbox(capacity: 1)
         inbox.add(.text("1"))
         let receiving = Task { try await inbox.waitForRoom() }
-        await waitUntil { inbox.isHoldingBackReceives }
+        #expect(await eventually { inbox.isHoldingBackReceives })
 
         #expect(await inbox.next() == .text("1"))
         try await receiving.value
@@ -109,7 +110,7 @@ struct InboxTests {
         let inbox = Inbox(capacity: 1)
         inbox.add(.text("last"))
         let receiving = Task { try await inbox.waitForRoom() }
-        await waitUntil { inbox.isHoldingBackReceives }
+        #expect(await eventually { inbox.isHoldingBackReceives })
         inbox.finish()
 
         try await receiving.value
@@ -143,7 +144,7 @@ struct ReceiveBufferTests {
         let source = ScriptedSource()
         let buffer = ReceiveBuffer { source.receive($0) }
         let cancelled = Task { try await buffer.receive() }
-        await waitUntil { source.receiveCount == 1 }
+        #expect(await eventually { source.receiveCount == 1 })
         cancelled.cancel()
         await #expect(throws: RealtimeError.cancelled) {
             _ = try await cancelled.value
@@ -158,10 +159,10 @@ struct ReceiveBufferTests {
         let source = ScriptedSource()
         let buffer = ReceiveBuffer { source.receive($0) }
         let first = Task { try await buffer.receive() }
-        await waitUntil { source.receiveCount == 1 }
+        #expect(await eventually { source.receiveCount == 1 })
         let second = Task { try await buffer.receive() }
         source.complete(with: .success(.text("1")))
-        await waitUntil { source.receiveCount == 1 }
+        #expect(await eventually { source.receiveCount == 1 })
         source.complete(with: .failure(.closedByServer(code: 1000, reason: nil)))
 
         #expect(try await first.value == .text("1"))

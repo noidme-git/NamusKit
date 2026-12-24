@@ -41,20 +41,14 @@ extension ProductCardTests {
             isSaved: false,
             photo: LoadedImageReading(.failed, of: Self.shirt.image, hasLoader: true)
         )
-        for _ in 0..<20 where !drawn.applied.contains(failed) {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { drawn.applied.contains(failed) }
         try #require(drawn.applied.contains(failed), "the card offers to load the photo again")
         let names = AccessibilityWords(failed).actionNames
         #expect(names == ["Save", "Why am I seeing this ad?", "Try Again"])
         #expect(!drawn.applied.contains(LoadedImageLook.retryAccessibility), "the card's button keeps every tap")
         let asked = loader.pixelSizes.count
         try drawn.performAction(named: "Try Again")
-        for _ in 0..<20 where loader.pixelSizes.count == asked {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { loader.pixelSizes.count != asked }
         #expect(loader.pixelSizes.count == asked + 1, "Try Again loads the photo again")
         #expect(log.written.filter { $0.level == .info } == [Written(.info, "retryTapped")])
     }

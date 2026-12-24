@@ -297,9 +297,7 @@ struct AutoplayDeviceChangeTests {
         stage.show(video(.reducesMotion))
         #expect(!player.value, "Reduce Motion holds it")
         device.change()
-        for _ in 0..<200 where !device.isChangeHeard {
-            await Task.yield()
-        }
+        await settle { device.isChangeHeard }
         #expect(device.isChangeHeard, "the change was heard")
         #expect(!player.value, "Reduce Motion still holds it")
     }

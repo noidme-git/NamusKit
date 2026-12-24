@@ -16,7 +16,7 @@ struct OutboxOrderTests {
             await outbox.add(item(id))
         }
         for sentCount in 1...3 {
-            await waitUntil { server.sentIDs.count == sentCount && server.heldCount == 1 }
+            #expect(await eventually { server.sentIDs.count == sentCount && server.heldCount == 1 })
             #expect(server.heldCount == 1)
             server.releaseNext()
         }
@@ -33,7 +33,7 @@ struct OutboxOrderTests {
 
         await outbox.add(item("1", to: "ana"))
         await outbox.add(item("2", to: "bo"))
-        await waitUntil { server.heldCount == 2 }
+        #expect(await eventually { server.heldCount == 2 })
 
         #expect(Set(server.sentIDs) == ["1", "2"])
         server.releaseAll()
@@ -47,13 +47,13 @@ struct OutboxOrderTests {
         try await outbox.start()
 
         await outbox.add(item("first"))
-        await waitUntil { server.heldCount == 1 }
+        #expect(await eventually { server.heldCount == 1 })
         await outbox.add(item("background", priority: .low))
         await outbox.add(item("later"))
         await outbox.add(item("urgent", priority: .high))
         for sentCount in 2...4 {
             server.releaseNext()
-            await waitUntil { server.sentIDs.count == sentCount && server.heldCount == 1 }
+            #expect(await eventually { server.sentIDs.count == sentCount && server.heldCount == 1 })
         }
         server.releaseAll()
         await outbox.settle()
@@ -86,7 +86,7 @@ struct OutboxOrderTests {
         let outbox = makeOutbox([server])
         try await outbox.start()
         await outbox.add(item("1"))
-        await waitUntil { server.heldCount == 1 }
+        #expect(await eventually { server.heldCount == 1 })
 
         await outbox.cancel("1", to: "ana")
         await outbox.add(item("2"))
@@ -94,7 +94,7 @@ struct OutboxOrderTests {
         #expect(server.sentIDs == ["1"])
 
         server.releaseNext()
-        await waitUntil { server.sentIDs.count == 2 && server.heldCount == 1 }
+        #expect(await eventually { server.sentIDs.count == 2 && server.heldCount == 1 })
         server.releaseAll()
         await outbox.settle()
 

@@ -83,7 +83,7 @@ struct ContactProfileModelTests {
     func liveChanges() async throws {
         let profile = try await adasProfile()
         try await world.store.update(Cast.ada.id) { $0.isVerified = true }
-        await waitUntil { profile.isVerified }
+        #expect(await eventually { profile.isVerified })
         #expect(profile.person?.verifications.map(\.id) == ["safety-number"])
     }
 

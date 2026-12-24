@@ -18,7 +18,7 @@ struct HandoverTests {
     /// Accepts the new socket, and returns once the connection has moved its traffic to it.
     private func completeHandover(_ harness: Harness, to socket: ScriptedSocket) async {
         socket.accept()
-        await waitUntil { await harness.connection.drainingSocketCount == 1 }
+        #expect(await eventually { await harness.connection.drainingSocketCount == 1 })
     }
 
     @Test func aNetworkChangeOpensANewSocketBeforeClosingTheOldOne() async throws {
@@ -32,7 +32,7 @@ struct HandoverTests {
         await harness.clock.waitForSleepers(count: 1)
         #expect(harness.clock.pendingWaits == [.seconds(2)])
         harness.clock.advance(by: .seconds(2))
-        await waitUntil { old.isClosed }
+        #expect(await eventually { old.isClosed })
         #expect(new.isOpen)
         #expect(harness.connection.state == .open)
         #expect(await harness.connection.drainingSocketCount == 0)
@@ -67,7 +67,7 @@ struct HandoverTests {
         let (old, new) = try await startHandover(harness)
         new.fail(with: .connectionFailed(.cannotConnectToHost))
 
-        await waitUntil { old.pingCount == 1 }
+        #expect(await eventually { old.pingCount == 1 })
         try await harness.connection.send(.text("still on the old socket"))
         #expect(old.sentMessages == [.text("still on the old socket")])
         #expect(harness.connection.state == .open)
@@ -78,8 +78,8 @@ struct HandoverTests {
         let harness = Harness(network: ScriptedNetworkMonitor(path: .homeWiFi))
         let (old, new) = try await startHandover(harness)
         new.fail(with: .connectionFailed(.cannotConnectToHost))
-        await waitUntil { old.pingCount == 1 }
-        await waitUntil { harness.clock.pendingWaits == [.seconds(1)] }
+        #expect(await eventually { old.pingCount == 1 })
+        #expect(await eventually { harness.clock.pendingWaits == [.seconds(1)] })
 
         harness.clock.advance(by: .seconds(1))
         let again = try await harness.server.nextSocket()
@@ -97,13 +97,13 @@ struct HandoverTests {
         let (old, new) = try await startHandover(harness)
         old.setAnswersPings(false)
         new.fail(with: .connectionFailed(.cannotConnectToHost))
-        await waitUntil { old.pingCount == 1 }
-        await waitUntil { harness.clock.pendingWaits == [.seconds(15), .seconds(20)] }
+        #expect(await eventually { old.pingCount == 1 })
+        #expect(await eventually { harness.clock.pendingWaits == [.seconds(15), .seconds(20)] })
 
         harness.clock.advance(by: .seconds(15))
         await harness.connection.waitUntil { $0.retryReason == .timedOut }
         #expect(old.isClosed)
-        await waitUntil { harness.clock.pendingWaits == [.seconds(20)] }
+        #expect(await eventually { harness.clock.pendingWaits == [.seconds(20)] })
     }
 
     @Test func whenTheOldSocketDropsTheNewOneTakesOverAndNothingIsLost() async throws {
@@ -112,7 +112,7 @@ struct HandoverTests {
         old.fail(with: .connectionFailed(.networkConnectionLost))
         await harness.connection.waitUntil(.connecting)
         let sending = Task { try await harness.connection.send(.text("queued during the switch")) }
-        await waitUntil { await harness.connection.waitingMessageCount == 1 }
+        #expect(await eventually { await harness.connection.waitingMessageCount == 1 })
         #expect(harness.server.sockets.count == 2)
 
         new.accept()
@@ -131,7 +131,7 @@ struct HandoverTests {
         old.accept()
         old.deliver(.text("nonce-1"))
         await harness.connection.waitUntil(.open)
-        await waitUntil { network.watcherCount == 1 }
+        #expect(await eventually { network.watcherCount == 1 })
         harness.clock.advance(by: .seconds(5))
 
         network.setPath(.cellular)
@@ -141,7 +141,7 @@ struct HandoverTests {
         new.accept()
         try await harness.connection.send(.text("during"))
         new.deliver(.text("nonce-2"))
-        await waitUntil { await harness.connection.drainingSocketCount == 1 }
+        #expect(await eventually { await harness.connection.drainingSocketCount == 1 })
         try await harness.connection.send(.text("after"))
 
         #expect(old.sentMessages == [.text("response:nonce-1"), .text("during")])
@@ -159,7 +159,7 @@ struct HandoverTests {
         await harness.clock.waitForSleepers(count: 2)
         harness.clock.advance(by: .seconds(1))
         let newest = try await harness.server.nextSocket()
-        await waitUntil { abandoned.isClosed }
+        #expect(await eventually { abandoned.isClosed })
         await completeHandover(harness, to: newest)
         try await harness.connection.send(.text("on office Wi-Fi"))
 
@@ -173,7 +173,7 @@ struct HandoverTests {
         await completeHandover(harness, to: new)
 
         old.fail(with: .connectionFailed(.networkConnectionLost))
-        await waitUntil { await harness.connection.drainingSocketCount == 0 }
+        #expect(await eventually { await harness.connection.drainingSocketCount == 0 })
         #expect(old.isClosed)
         #expect(harness.connection.state == .open)
         #expect(harness.server.sockets.count == 2)
@@ -186,7 +186,7 @@ struct HandoverTests {
         await completeHandover(harness, to: new)
         await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .seconds(2))
-        await waitUntil { old.isClosed }
+        #expect(await eventually { old.isClosed })
 
         await harness.connection.stop()
         #expect(await updates.next() == .open)
@@ -198,7 +198,7 @@ struct HandoverTests {
         let (old, new) = try await startHandover(harness)
 
         await harness.connection.stop()
-        await waitUntil { new.isClosed }
+        #expect(await eventually { new.isClosed })
         #expect(old.isClosed)
         #expect(harness.connection.state == .closed(.stopped))
     }

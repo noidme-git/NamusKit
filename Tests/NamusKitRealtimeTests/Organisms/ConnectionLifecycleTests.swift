@@ -77,7 +77,7 @@ struct ConnectionLifecycleTests {
         let socket = try await harness.server.nextSocket()
         await harness.connection.stop()
 
-        await waitUntil { socket.isClosed }
+        #expect(await eventually { socket.isClosed })
         socket.accept()
         #expect(harness.connection.state == .closed(.stopped))
     }
@@ -89,7 +89,7 @@ struct ConnectionLifecycleTests {
         await harness.fail(socket)
         await harness.connection.stop()
 
-        await waitUntil { harness.clock.sleeperCount == 0 }
+        #expect(await eventually { harness.clock.sleeperCount == 0 })
         #expect(harness.connection.state == .closed(.stopped))
         harness.clock.advance(by: .seconds(60))
         #expect(harness.server.sockets.count == 1)
@@ -136,7 +136,7 @@ struct ConnectionLifecycleTests {
         await connection?.waitUntil(.open)
 
         connection = nil
-        await waitUntil { socket.isClosed }
+        #expect(await eventually { socket.isClosed })
         var iterator = messages.makeAsyncIterator()
         #expect(await iterator.next() == nil)
     }

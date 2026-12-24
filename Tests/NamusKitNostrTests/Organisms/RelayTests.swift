@@ -1,6 +1,7 @@
 import Foundation
 @testable import NamusKitNostr
 import NamusKitRealtime
+import NamusKitTesting
 import Testing
 
 @Suite(.timeLimit(.minutes(1)))
@@ -45,7 +46,7 @@ struct RelayTests {
 
         let publishing = Task { await harness.relay.publish(event) }
         _ = try await socket.nextClientMessage()
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(10)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(10)) })
         harness.clock.advance(by: .seconds(10))
 
         #expect(await publishing.value == .timedOut)
@@ -63,7 +64,7 @@ struct RelayTests {
 
         let publishing = Task { await harness.relay.publish(event) }
         #expect(try await first.nextClientMessage() == .event(event))
-        await waitUntil { harness.relay.session.withState { $0.unanswered[event.id] != nil } }
+        #expect(await eventually { harness.relay.session.withState { $0.unanswered[event.id] != nil } })
 
         let second = try await harness.reconnect(after: first)
         #expect(try await second.nextClientMessage() == .event(event))

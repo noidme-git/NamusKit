@@ -2,7 +2,6 @@ import Foundation
 import NamusKitContacts
 import NamusKitIdentity
 import NamusKitTesting
-import Observation
 import Synchronization
 import Testing
 @testable import NamusKitContactsUI
@@ -86,41 +85,5 @@ final class Shared<Value: Sendable>: Sendable {
     var value: Value {
         get { mutex.withLock { $0 } }
         set { mutex.withLock { $0 = newValue } }
-    }
-}
-
-/// Waits until `condition` holds, without sleeping or polling: it reads the condition again each time an observable
-/// value it reads changes. A suite's time limit ends a wait that never comes.
-@MainActor
-func waitUntil(_ condition: @escaping @MainActor () -> Bool) async {
-    while true {
-        let holds = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
-            let once = Once()
-            let holds = withObservationTracking {
-                condition()
-            } onChange: {
-                if once.take() {
-                    continuation.resume(returning: false)
-                }
-            }
-            if holds, once.take() {
-                continuation.resume(returning: true)
-            }
-        }
-        if holds {
-            return
-        }
-    }
-}
-
-/// Lets one of two callers through.
-private final class Once: Sendable {
-    private let isTaken = Mutex(false)
-
-    func take() -> Bool {
-        isTaken.withLock { isTaken in
-            defer { isTaken = true }
-            return !isTaken
-        }
     }
 }

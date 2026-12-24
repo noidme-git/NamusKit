@@ -184,10 +184,7 @@ struct ChoiceGroupExpansionTests {
         let drawn = DrawnAccessibility(Screen())
         #expect(!drawn.applied.contains(DisclosureRowLook.contentAccessibility))
         try drawn.activate { $0.activation == ViewAccessibility.ActionValue(0) }
-        for _ in 0..<20 where !drawn.applied.contains(DisclosureRowLook.contentAccessibility) {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { drawn.applied.contains(DisclosureRowLook.contentAccessibility) }
         #expect(drawn.applied.contains(DisclosureRowLook.contentAccessibility))
         #expect(drawn.applied.contains(
             ChoiceRowLook.accessibility(isSelected: true, index: 0, isTakingTaps: true, isExpanded: true)

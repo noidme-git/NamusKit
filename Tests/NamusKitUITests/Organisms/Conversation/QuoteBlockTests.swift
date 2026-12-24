@@ -103,20 +103,14 @@ struct QuoteBlockTests {
             isTappable: true,
             thumbnail: LoadedImageReading(.failed, of: beach, hasLoader: true)
         )
-        for _ in 0..<20 where !drawn.applied.contains(failed) {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { drawn.applied.contains(failed) }
         try #require(drawn.applied.contains(failed), "the quote reads the thumbnail that failed")
         #expect(AccessibilityWords(failed).value == "Photo, Sunset, A beach, Couldn't load")
         #expect(AccessibilityWords(failed).actionNames == ["Try Again"])
         #expect(!drawn.applied.contains(LoadedImageLook.retryAccessibility), "the quote's button keeps every tap")
         let asked = loader.pixelSizes.count
         try drawn.performAction(named: "Try Again")
-        for _ in 0..<20 where loader.pixelSizes.count == asked {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { loader.pixelSizes.count != asked }
         #expect(loader.pixelSizes.count == asked + 1, "Try Again loads the thumbnail again")
         #expect(log.written.filter { $0.level == .info } == [Written(.info, "retryTapped")])
         try drawn.activate { $0.activation == ViewAccessibility.ActionValue(QuoteBlockLook.Action.jump) }
@@ -128,10 +122,7 @@ struct QuoteBlockTests {
             isTappable: false,
             thumbnail: LoadedImageReading(.failed, of: beach, hasLoader: true)
         )
-        for _ in 0..<20 where !shown.applied.contains(shownFailed) {
-            await Task.yield()
-            shown.redraw()
-        }
+        await settle(shown) { shown.applied.contains(shownFailed) }
         #expect(shown.applied.contains(shownFailed))
         #expect(shown.applied.contains(LoadedImageLook.retryAccessibility))
     }

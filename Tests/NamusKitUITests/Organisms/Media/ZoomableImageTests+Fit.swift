@@ -33,8 +33,8 @@ extension ZoomableImageTests {
         defer { photos.close() }
         try photos.zoomIn("one")
         photos.selection.index = 2
-        photos.settle { photos.restsAndFits.contains(ZoomingWindow.fitted) }
-        #expect(photos.restsAndFits == [ZoomingWindow.fitted], "written once, as it went")
+        photos.settle { photos.fits.contains(ZoomingWindow.fitted) }
+        #expect(photos.fits == [ZoomingWindow.fitted], "written once, as it went")
         photos.selection.index = 0
         photos.settle { offset.value == 0 && photos.zoom(of: "one") == "100%" }
         #expect(photos.zoom(of: "one") == "100%", "scrolled back to, it shows whole")
@@ -52,7 +52,7 @@ extension ZoomableImageTests {
         try #require(offset.value == ScrolledPhotos.size.width / 2, "half of it scrolled out")
         photos.settle()
         #expect(photos.zoom(of: "one") == "200%", "it keeps its zoom")
-        #expect(photos.restsAndFits.isEmpty, "nothing put back")
+        #expect(photos.fits.isEmpty, "nothing put back")
     }
     #endif
 }

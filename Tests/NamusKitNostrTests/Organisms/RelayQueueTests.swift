@@ -2,6 +2,7 @@ import Foundation
 import NamusKitCore
 @testable import NamusKitNostr
 import NamusKitRealtime
+import NamusKitTesting
 import Testing
 
 /// What a relay queues: control messages across reconnects, and the updates and notices waiting for slow readers.
@@ -24,7 +25,7 @@ struct RelayQueueTests {
         }
         await harness.relay.unsubscribe(subscription)
 
-        await waitUntil { harness.clock.pendingWaits.contains { $0 <= .seconds(1) } }
+        #expect(await eventually { harness.clock.pendingWaits.contains { $0 <= .seconds(1) } })
         harness.clock.advance(by: .seconds(1))
         let second = try await harness.server.nextSocket()
         second.accept()
@@ -44,7 +45,7 @@ struct RelayQueueTests {
         await harness.relay.unsubscribe(old)
         let new = try await harness.relay.subscribe(to: [Filter(kinds: [.reaction])], id: "all")
 
-        await waitUntil { harness.clock.pendingWaits.contains { $0 <= .seconds(1) } }
+        #expect(await eventually { harness.clock.pendingWaits.contains { $0 <= .seconds(1) } })
         harness.clock.advance(by: .seconds(1))
         let second = try await harness.server.nextSocket()
         second.accept()
@@ -85,7 +86,7 @@ struct RelayQueueTests {
         let socket = try await harness.server.nextSocket()
         socket.accept()
         // The socket's setup has taken what it restores, and waits for a challenge that doesn't come.
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(5)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(5)) })
         let late = try await harness.relay.subscribe(to: [Filter(kinds: [.reaction])], id: "late")
         harness.clock.advance(by: .seconds(5))
 

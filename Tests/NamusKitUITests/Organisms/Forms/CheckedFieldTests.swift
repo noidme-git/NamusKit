@@ -196,15 +196,6 @@ struct CheckedFieldTests {
         #expect(failed?.accessibility.label.words?.spokenEnglish == "Couldn't do that. Try again.")
         #expect(failed?.isSuccess == false)
     }
-
-    /// Draws `drawn` again until `isDone`, each time after letting the main actor run what the last change scheduled,
-    /// such as the field's check: at most 20 turns, so a change that never shows fails the test rather than holding it.
-    static func settle(_ drawn: DrawnAccessibility, until isDone: () -> Bool) async {
-        for _ in 0..<20 where !isDone() {
-            await Task.yield()
-            drawn.redraw()
-        }
-    }
 }
 
 extension CheckedFieldLook.Start {

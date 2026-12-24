@@ -157,24 +157,16 @@ extension CartRowTests {
                 .first { $0.label == "Remove Extended warranty" }
         }
         try drawn.activate(named: "Remove Extended warranty")
-        for _ in 0..<20 where removals.asked.isEmpty {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { !removals.asked.isEmpty }
         drawn.redraw()
         #expect(removals.asked == ["warranty"])
         #expect(warranty()?.value == "In progress")
         #expect(heard.words == ["In progress"], "announced once")
         try drawn.activate(named: "Remove Extended warranty")
-        for _ in 0..<5 {
-            await Task.yield()
-        }
+        await settle()
         #expect(removals.asked == ["warranty"], "a second tap while the app works asks nothing")
         removals.finish()
-        for _ in 0..<20 where warranty()?.value != nil {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { warranty()?.value == nil }
         #expect(warranty()?.value == nil, "it waits no more once the app is done")
         let own = log.sink.entries.filter { $0.category == CartRowEvents.category }.map(Written.init)
         #expect(own == [Written(.info, "addOnRemoved index=2 item=<redacted>")], "its place among the line's add-ons")

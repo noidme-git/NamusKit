@@ -213,26 +213,3 @@ final class ScriptedMediaService: MediaService {
         state.withLock { $0.fileURL }
     }
 }
-
-/// How many turns other tasks get before a test decides: far beyond what any change here takes.
-let settleTurns = 10_000
-
-/// Lets other tasks run until `condition` holds, without sleeping: true once it holds, false if it never does within
-/// ``settleTurns`` turns.
-@MainActor
-func eventually(_ condition: @MainActor () -> Bool) async -> Bool {
-    for _ in 0..<settleTurns {
-        if condition() { return true }
-        await Task.yield()
-    }
-    return condition()
-}
-
-/// Lets other tasks run for a while, for a test that checks something doesn't happen: as many turns as
-/// ``eventually(_:)`` allows a change that does happen.
-@MainActor
-func settle() async {
-    for _ in 0..<settleTurns {
-        await Task.yield()
-    }
-}

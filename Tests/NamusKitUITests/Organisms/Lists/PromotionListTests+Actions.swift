@@ -163,24 +163,16 @@ extension PromotionListTests {
         }
         try drawn.activate(named: Self.applyFirst)
         // The app is asked at once; the button's wait shows on a later update.
-        for _ in 0..<20 where apply()?.value == nil {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { apply()?.value != nil }
         #expect(gate.applied == ["save-100"])
         #expect(apply()?.value == "In progress")
         #expect(heard.words == ["In progress"], "announced once")
         try drawn.activate(named: Self.removeBank)
         try drawn.activate(named: Self.applyFirst)
-        for _ in 0..<5 {
-            await Task.yield()
-        }
+        await settle()
         #expect(gate.removed.isEmpty && gate.applied == ["save-100"], "one offer at a time")
         gate.finish()
-        for _ in 0..<20 where apply()?.value != nil {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { apply()?.value == nil }
         #expect(apply()?.value == nil, "it waits no more once the app is done")
         #expect(heard.words == ["In progress"], "nothing more once it went")
         let own = log.sink.entries.filter { $0.category == PromotionListEvents.category }.map(Written.init)
@@ -199,17 +191,11 @@ extension PromotionListTests {
             Self.buttons(in: drawn.applied).first { $0.label == Self.removeBank }
         }
         try drawn.activate(named: Self.removeBank)
-        for _ in 0..<20 where remove()?.value == nil {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { remove()?.value != nil }
         #expect(gate.removed == ["bank"])
         #expect(remove()?.value == "In progress")
         gate.finish()
-        for _ in 0..<20 where remove()?.value != nil {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { remove()?.value == nil }
         #expect(remove()?.value == nil)
         let own = log.sink.entries.filter { $0.category == PromotionListEvents.category }.map(Written.init)
         #expect(own == [Written(.info, "removed index=0")])
@@ -224,15 +210,9 @@ extension PromotionListTests {
             Self.working(through: gate).log(log.log).environment(\.announcer, Announcer { heard.announce($0) })
         )
         try drawn.activate(named: Self.applyFirst)
-        for _ in 0..<20 where gate.applied.isEmpty {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { !gate.applied.isEmpty }
         gate.finish(failing: PromotionApplyFailure.declined)
-        for _ in 0..<20 where heard.words.count < 2 {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { heard.words.count >= 2 }
         #expect(heard.words == ["In progress", "Couldn't do that. Try again."])
         let own = log.sink.entries.filter { $0.category == PromotionListEvents.category }.map(Written.init)
         #expect(own == [
@@ -241,10 +221,7 @@ extension PromotionListTests {
         ])
         drawn.redraw()
         try drawn.activate(named: Self.applyFirst)
-        for _ in 0..<20 where gate.applied.count < 2 {
-            await Task.yield()
-            drawn.redraw()
-        }
+        await settle(drawn) { gate.applied.count >= 2 }
         #expect(gate.applied == ["save-100", "save-100"], "tried again")
         gate.finish()
     }

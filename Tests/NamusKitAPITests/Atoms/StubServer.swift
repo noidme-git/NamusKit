@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCoreTesting
 import Synchronization
 @testable import NamusKitAPI
 
@@ -67,16 +68,11 @@ struct SeenRequest: Sendable {
 ///
 /// Every server has a host of its own, so tests running in parallel never share answers.
 final class StubServer: Sendable {
-    private struct Watcher {
-        let count: Int
-        let continuation: CheckedContinuation<Void, Never>
-    }
-
     private struct State {
         var replies: [StubReply]
         var otherwise: StubReply
         var requests: [SeenRequest] = []
-        var watchers: [Watcher] = []
+        var requestWaiters = CountWaiters()
     }
 
     /// The server's host, unique to it.
@@ -112,17 +108,18 @@ final class StubServer: Sendable {
         state.withLock { $0.requests }
     }
 
-    /// Returns once the server has seen `count` requests.
+    /// Returns once the server has seen `count` requests, or the waiting task is cancelled, as a suite's time limit
+    /// cancels it.
     func waitForRequests(_ count: Int) async {
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            let seen = state.withLock { state in
-                guard state.requests.count < count else { return true }
-                state.watchers.append(Watcher(count: count, continuation: continuation))
-                return false
+        let id = state.withLock { $0.requestWaiters.makeID() }
+        await CountWaiters.wait { continuation in
+            state.withLock { state in
+                guard !Task.isCancelled, state.requests.count < count else { return false }
+                state.requestWaiters.add(continuation, id: id, count: count)
+                return true
             }
-            if seen {
-                continuation.resume()
-            }
+        } dequeue: {
+            self.state.withLock { $0.requestWaiters.remove(id) }
         }
     }
 
@@ -130,11 +127,8 @@ final class StubServer: Sendable {
     func reply(to request: SeenRequest) -> StubReply {
         let (reply, ready) = state.withLock { state in
             state.requests.append(request)
-            let seen = state.requests.count
             let reply = state.replies.isEmpty ? state.otherwise : state.replies.removeFirst()
-            let ready = state.watchers.filter { $0.count <= seen }.map(\.continuation)
-            state.watchers.removeAll { $0.count <= seen }
-            return (reply, ready)
+            return (reply, state.requestWaiters.takeReady(reaching: state.requests.count))
         }
         ready.forEach { $0.resume() }
         return reply
