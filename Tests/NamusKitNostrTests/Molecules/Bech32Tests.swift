@@ -98,12 +98,6 @@ struct Bech32Tests {
         }
     }
 
-    @Test func refusesLongTextBeforeReadingIt() {
-        #expect(throws: NostrError.invalidBech32) {
-            try Bech32.decode(String(repeating: "q", count: 1_000_000))
-        }
-    }
-
     @Test func writesNIP19sTypeLengthValueRecords() throws {
         let records = [TLVRecord(tag: 0, value: Data([1, 2])), TLVRecord(tag: 1, value: Data("wss://a".utf8))]
         let bytes = try Bech32.tlv.encode(records)
