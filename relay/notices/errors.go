@@ -38,7 +38,12 @@ const (
 	ErrMove Error = "notices: a case that can't stand where the notice says"
 	// ErrReason is a removal whose reason isn't given, or has no title in a language its notice is written in.
 	ErrReason Error = "notices: a removal with no reason, or no title for it in the notice's language"
-	// ErrTime is a notice's time an event can't give: none, or one before 1970 or after 2^53 − 1 seconds, or an
-	// appeal's deadline after that.
+	// ErrTime is a time an event can't give, a notice's, a label's or a bulletin's: none, or one before 1970 or after
+	// 2^53 − 1 seconds; or an appeal's deadline after that.
 	ErrTime Error = "notices: a time an event can't give"
+	// ErrSigner is no signer to sign a label or a bulletin with.
+	ErrSigner Error = "notices: no signer"
+	// ErrLabel is a step Label doesn't publish: one that isn't a label step, or one package plans refuses to write,
+	// such as one whose label isn't removed, held or warning, or with no namespace or nothing labelled.
+	ErrLabel Error = "notices: not a label step"
 )
