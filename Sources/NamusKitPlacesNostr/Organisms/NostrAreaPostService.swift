@@ -269,7 +269,7 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
         do {
             result = try await transport.publish(item)
         } catch {
-            let failure = Self.error(ofFailure: error)
+            let failure = AreaPostError(failure: error)
             log.warning("Write \(redacted: key.rawValue) wasn't sent: \(failure)")
             throw failure
         }
@@ -327,7 +327,7 @@ public actor NostrAreaPostService<Codec: AreaEventCodec>: AreaPostService {
         do throws(SignerError) {
             return try await signing.signer(for: scope)
         } catch {
-            let failure = Self.error(ofFailure: error)
+            let failure = AreaPostError(failure: error)
             log.warning("No signer for the post: \(failure)")
             throw failure
         }
