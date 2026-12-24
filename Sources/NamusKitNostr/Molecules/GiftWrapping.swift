@@ -64,10 +64,15 @@ public struct GiftWrapping: Sendable {
     }
 
     /// Wraps `rumor` for `recipient`: has the sender's signer seal it and sign the seal, then wraps the seal under a
-    /// new one-time key.
+    /// new one-time key, mining the wrap first when `work` asks for it.
     ///
     /// The signer is asked only once the rumor is known to fit the ``limits``. A wrap is made only when both of its
     /// answers come, and its signature is checked to be the seal's.
+    ///
+    /// Work for relays that ask for it (NIP-13) is done on the wrap, the one event they see: it's mined under its
+    /// one-time key, which then signs it once. Mining settles for a lower target when time runs out, as
+    /// ``ProofOfWork/mine(_:clock:)`` does, and the wrap's nonce tag commits the target its ID met; the rumor and the
+    /// seal are as they are without it. The sender's signer is never asked again while the wrap is mined.
     ///
     /// - Parameters:
     ///   - rumor: The event to send, unsigned. Its author must be the sender's public key.
@@ -75,6 +80,8 @@ public struct GiftWrapping: Sendable {
     ///   - sender: The sender's signer, which seals the rumor and signs the seal.
     ///   - tags: Tags for the outer wrap, after the recipient's `p` tag, such as an expiration. Relays see them.
     ///   - now: The current date, from which the outer layers' dates are set back.
+    ///   - work: The work to do on the wrap; nil, for none, by default.
+    ///   - clock: The clock mining is timed on: the system's by default. Tests pass one they move by hand.
     /// - Returns: The wrap: an event signed by a one-time key, ready to publish.
     /// - Throws: ``SignerError/malformed(_:)`` with ``NostrError/authorMismatch`` if the rumor's author isn't the
     ///   sender's, and with ``NostrError/invalidPlaintextLength`` if a layer is longer than ``limits`` lets it seal;
@@ -85,16 +92,20 @@ public struct GiftWrapping: Sendable {
         for recipient: PublicKey,
         sealedBy sender: some NostrSigner,
         tags: [Event.Tag] = [],
-        at now: Date
+        at now: Date,
+        mining work: ProofOfWork? = nil,
+        clock: some Clock<Duration> = ContinuousClock()
     ) async throws(SignerError) -> Event {
         let text = try SignerError.malformedIfThrows { () throws(NostrError) in
             try rumorText(rumor, sealedBy: sender.publicKey)
         }
         let content = try await sender.seal(text, for: recipient)
         let seal = try await unsignedSeal(holding: content, by: sender.publicKey, before: now).signed(by: sender)
-        return try SignerError.malformedIfThrows { () throws(NostrError) in
-            try wrapped(seal, for: recipient, tags: tags, before: now)
+        let (wrap, wrapKey) = try SignerError.malformedIfThrows { () throws(NostrError) in
+            try unsignedWrap(seal, for: recipient, tags: tags, before: now)
         }
+        let mined = await work?.mine(wrap, clock: clock) ?? wrap
+        return try SignerError.malformedIfThrows { () throws(NostrError) in try mined.signed(with: wrapKey) }
     }
 
     /// Unwraps a gift wrap sent to the recipient's key, opening both layers through its signer, and returns the
@@ -115,8 +126,9 @@ public struct GiftWrapping: Sendable {
         return try SignerError.malformedIfThrows { () throws(NostrError) in try parsedRumor(rumorJSON, in: seal) }
     }
 
-    /// Wraps `rumor` for `recipient`, sealed with the sender's private key, as ``wrap(_:for:sealedBy:tags:at:)``
-    /// does through a ``LocalSigner`` for that key with these ``limits``.
+    /// Wraps `rumor` for `recipient`, sealed with the sender's private key, as
+    /// ``wrap(_:for:sealedBy:tags:at:mining:clock:)`` does through a ``LocalSigner`` for that key with these
+    /// ``limits``, unmined.
     ///
     /// - Throws: ``NostrError/authorMismatch`` if the rumor's author isn't `sender`, and
     ///   ``NostrError/invalidPlaintextLength`` if a layer is longer than ``limits`` lets it seal.
@@ -134,7 +146,8 @@ public struct GiftWrapping: Sendable {
         let signer = LocalSigner(sender, limits: limits)
         let content = try signer.sealed(rumorText(rumor, sealedBy: signer.publicKey), for: recipient)
         let seal = try signer.signed(unsignedSeal(holding: content, by: signer.publicKey, before: now))
-        return try wrapped(seal, for: recipient, tags: tags, before: now)
+        let (wrap, wrapKey) = try unsignedWrap(seal, for: recipient, tags: tags, before: now)
+        return try wrap.signed(with: wrapKey)
     }
 
     /// Unwraps a gift wrap sent to `recipient`, as ``unwrap(_:with:)`` does through a ``LocalSigner`` for that key
@@ -165,21 +178,22 @@ public struct GiftWrapping: Sendable {
         UnsignedEvent(author: author, kind: .seal, content: content, createdAt: randomDate(before: now))
     }
 
-    /// `seal` wrapped for `recipient` under a new one-time key, which signs the wrap.
-    private func wrapped(
+    /// `seal` wrapped for `recipient` under a new one-time key, for that key to sign, and the key.
+    private func unsignedWrap(
         _ seal: Event,
         for recipient: PublicKey,
         tags: [Event.Tag],
         before now: Date
-    ) throws(NostrError) -> Event {
+    ) throws(NostrError) -> (wrap: UnsignedEvent, key: PrivateKey) {
         let wrapKey = PrivateKey()
-        return try UnsignedEvent(
+        let wrap = try UnsignedEvent(
             author: wrapKey.publicKey,
             kind: wrapKind,
             tags: [.publicKey(recipient)] + tags,
             content: ConversationKey(privateKey: wrapKey, publicKey: recipient, limits: limits).seal(seal.jsonText),
             createdAt: randomDate(before: now)
-        ).signed(with: wrapKey)
+        )
+        return (wrap, wrapKey)
     }
 
     /// The seal in a wrap's opened text: an authentic kind-13 event without tags, within ``limits``.
