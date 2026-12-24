@@ -84,4 +84,16 @@ public enum NostrError: Error, Sendable, Hashable {
     /// A request to vanish (NIP-62) names no relay, or names something other than a relay's `ws` or `wss` URL: it
     /// names at least one relay, or every relay.
     case invalidRequestToVanish
+
+    /// A fetch's cursor isn't one this kit gave for the same events: it's longer than 4 KiB, isn't base64url, its
+    /// records don't read as a cursor's, it's of another version, or a fetch of other events gave it.
+    case invalidCursor
+
+    /// A fetch had no relay to read from: none of the relays it was to read was connected, or every one of them
+    /// closed the request instead of sending its stored events. The cursor it was given still holds the place.
+    case noRelayAnswered
+
+    /// The task reading from relays was cancelled, so it gave nothing back: a fetch gives no page, not even one of the
+    /// relays that answered first, and the cursor it was given still holds the place.
+    case cancelled
 }

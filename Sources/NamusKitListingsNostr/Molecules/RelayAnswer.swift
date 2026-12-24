@@ -48,7 +48,8 @@ enum RelayAnswer: Equatable {
         case .rateLimited: throw .rateLimited(retryAfter: nil)
         case .credentialRequired: throw .unauthorized
         case .error: throw .serverUnavailable
-        case .restricted, .blocked, .proofOfWork, .invalid, .muted, .unsupported, nil: throw .notAllowed
+        case .restricted, .blocked, .proofOfWork, .invalid, .muted, .unsupported, .replaced, .deleted, nil:
+            throw .notAllowed
         }
     }
 

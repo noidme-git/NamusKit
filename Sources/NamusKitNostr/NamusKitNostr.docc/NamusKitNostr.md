@@ -23,8 +23,29 @@ holds it back, and gives a ``PublishResult`` with each relay's answer and a ``Pu
 it again, make it again, or refused. What each answer means comes from one table, ``RelayReason/meaning(held:)``, which
 also reads the rule a relay names in brackets and the wait it asks for (``RelayReason/ruleRef``,
 ``RelayReason/retryAfter``). The pool doesn't send an event a relay would refuse for its expiry, its size or its date,
-as the relay publishes its limits. A `pow:` answer means making the event again with more work (NIP-13), when the
-plan's ``PublishPlan/proofOfWork`` reaches the difficulty the relay publishes; without it, the answer is final.
+as the relay publishes its limits, or as the app assumes them for a relay that publishes none
+(``RelayPool/Configuration``). A `pow:` answer means making the event again with more work (NIP-13), when the plan's
+``PublishPlan/proofOfWork`` reaches the difficulty the relay publishes, or to the plan's whole budget from a relay that
+publishes none; without a budget, the answer is final.
+
+Code that publishes and reads takes a ``RelayService``, the seam a pool fills in an app: it publishes under a plan,
+subscribes, fetches stored events a page at a time, and says which relays are connected, so a reader can tell
+"nothing is stored" from "no relay answered".
+In tests and previews an ``InMemoryRelay`` fills it, with no network and on an injected date: it keeps events as
+NIP-01, NIP-09 and NIP-40 say, answers as relays do, and can refuse or hold an event, or be unreachable. The relay
+vectors' `store-rules` area records what it keeps and answers, so a relay's own tests can hold that relay to the same.
+
+A fetch (``RelayService/fetch(_:on:pageSize:after:)``) reads stored events newest first, 200 a page by default.
+Each page asks every relay for the events up to the second the last page stopped at, drops those of that second it
+returned already, and gives a ``FetchPage`` with a ``FetchCursor`` to read on from: opaque text of at most 4 KiB, which
+an app keeps to go on after a relaunch, and which a fetch of other events refuses. Each event comes once, whichever
+relays hold it and however many share a second; only the rest of a second that fills a whole request is skipped. A
+page holds the events of the relays that answered, leaving out, and logging, one that closed the request or went
+away. A fetch whose task is cancelled throws ``NostrError/cancelled`` and gives no page, so its cursor keeps the
+place. A
+``FilterPlan`` splits filters to what each relay publishes it takes, values per filter, filters per request and the
+most a `limit` asks, or to conservative limits for a relay that publishes none. The pool logs a fetch by its counts
+only.
 
 A relay paces the events it sends, as its ``Relay/Pacing`` says: each first takes a write from a NamusKitAPI
 `WriteBudget`, by default 30 at once and then 1.5 a second, half of what a common relay allows one network address, as
@@ -40,7 +61,8 @@ how long it holds its writes.
 
 A ``RelayInformationFetcher`` asks a relay about itself (NIP-11) on the app's network route, and keeps each answer, a
 day by default: its ``RelayInformation``, with the ``RelayLimits`` it publishes, each one it leaves out at a
-conservative fallback, and how far its clock is from the device's, so events can be dated as the relay will judge them.
+conservative fallback where a guess is safe and unknown where it isn't, such as the dates it accepts, and how far its
+clock is from the device's, so events can be dated as the relay will judge them.
 A ``NostrAddressResolver`` looks up a ``NostrAddress`` such as `harbour@example.com` (NIP-05), on the app's route too:
 the key its domain lists for the name, and the relays for that key. It looks up only what the app asks, and whether an
 app shows or checks these addresses at all is the app's own choice. Both log a relay or a domain only redacted, and
@@ -133,6 +155,11 @@ checks; nothing from nostr-tools ships in the kit.
 - ``PublishPlan``
 - ``PublishVerdict``
 - ``PublishResult``
+- ``RelayService``
+- ``InMemoryRelay``
+- ``FetchPage``
+- ``FetchCursor``
+- ``FilterPlan``
 
 ### Relay information
 
