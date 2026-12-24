@@ -258,7 +258,7 @@ extension NostrListingService {
             if !error.isRetryable {
                 signedChanges.forget(key)
             }
-            let outcome = outcomes[relay].map(String.init(describing:)) ?? "no relay at its URL"
+            let outcome = outcomes[relay].map(String.init(describing:)) ?? "not sent to it"
             log.warning("The relay didn't take the change \(redacted: key.rawValue): \(public: outcome), \(error)")
             throw error
         }

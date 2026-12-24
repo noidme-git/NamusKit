@@ -59,6 +59,19 @@ struct LogCoverageTests {
         ])
     }
 
+    @Test func aChangeThePoolDidntSendToTheAppsRelayIsLoggedAsNotSent() async throws {
+        await relays.makeUnreachable(FakeRelays.app)
+
+        _ = try? await service().create(in: Samples.bicycles, Samples.content(), key: .sample("write-1"))
+
+        #expect(sink.entries.map(Written.init) == [
+            Written(
+                .warning,
+                "The relay didn't take the change \(token("write-1")): not sent to it, ListingsError.notAllowed"
+            )
+        ])
+    }
+
     @Test func theLogShowsNoListingsWordsPlaceOrKeys() async throws {
         let service = service()
         let id = try await service.create(in: Samples.bicycles, Samples.content(), key: .sample("write-1")).id
