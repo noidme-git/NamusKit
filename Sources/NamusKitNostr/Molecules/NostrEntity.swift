@@ -57,7 +57,7 @@ public enum NostrEntity: Sendable, Hashable {
             let records = try LinkRecords(data)
             guard let authorBytes = records.author else { throw .invalidBech32 }
             let author = try PublicKey(rawRepresentation: authorBytes)
-            guard let identifier = String(bytes: try records.special(), encoding: .utf8),
+            guard let identifier = String(validating: try records.special(), as: UTF8.self),
                   let kind = try records.kind(),
                   let address = Event.Address(kind: kind, author: author, identifier: identifier) else {
                 throw .invalidBech32
@@ -136,7 +136,7 @@ private struct LinkRecords {
         for record in records {
             switch record.tag {
             case Self.relayType:
-                if let relay = String(bytes: record.value, encoding: .utf8).flatMap(URL.init(string:)),
+                if let relay = String(validating: record.value, as: UTF8.self).flatMap(URL.init(string:)),
                    relay.isRelayURL {
                     relays.append(relay)
                 }

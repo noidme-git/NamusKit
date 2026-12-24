@@ -171,6 +171,25 @@ struct NostrEntityTests {
         }
     }
 
+    @Test func readsBackAnIdentifierThatStartsWithAByteOrderMark() throws {
+        let author = try PublicKey(hexEncoded: Self.author)
+        let marked = try #require(Event.Address(kind: 30402, author: author, identifier: "\u{FEFF}bike"))
+
+        #expect(try NostrEntity(bech32: NostrEntity.address(marked).bech32) == .address(marked))
+    }
+
+    @Test func readsAHintThatStartsWithAByteOrderMarkAsTheBytesSayNotAsTheRelayAfterIt() throws {
+        let key = try PublicKey(hexEncoded: Self.author)
+        let records = [
+            TLVRecord(tag: 0, value: key.rawRepresentation),
+            TLVRecord(tag: 1, value: Data("\u{FEFF}wss://relay.example.com".utf8))
+        ]
+        let text = Bech32.encode(try Bech32.tlv.encode(records), prefix: "nprofile")
+
+        // Not a ws or wss URL as written, so it's dropped like any other.
+        #expect(try NostrEntity(bech32: text) == .profile(key))
+    }
+
     @Test(arguments: ["nrelay", "ncryptsec", "nsec", "lnurl", "note2"])
     func refusesWhatIsntAPersonAnEventOrAnAddress(prefix: String) {
         let text = Bech32.encode(Data(repeating: 7, count: 32), prefix: prefix)
