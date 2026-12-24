@@ -7,9 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -20,27 +17,21 @@ import (
 	"github.com/noidme-git/NamusKit/relay/nostr/nostrtest"
 	"github.com/noidme-git/NamusKit/relay/seal"
 	"github.com/noidme-git/NamusKit/relay/seal/sealtest"
-	"github.com/noidme-git/NamusKit/relay/strict"
 	"github.com/noidme-git/NamusKit/relay/testkit"
 	"github.com/noidme-git/NamusKit/relay/wrap"
 )
 
 // The gift-wrap conformance fixture this module writes for the Swift kits to check, and the kit's own, which it
-// opens. With RELAY_CONFORMANCE_WRITE=1 and NOSTR_CONFORMANCE_DIR set, TestWriteConformanceGiftWraps writes
-// relay-go/gift-wraps.json in that folder. With NOSTR_CONFORMANCE_DIR set, TestConformanceOpensTheKitsGiftWraps opens
-// namuskit-nostr/gift-wraps.json there once the kit has written it. Otherwise both skip, and
-// TestConformanceGiftWrapsRoundTrip still builds the fixture and checks it, writing nothing.
+// opens. With RELAY_CONFORMANCE_WRITE=1 and NOSTR_CONFORMANCE_DIR set (testkit's ConformanceWrite and
+// ConformanceFolder), TestWriteConformanceGiftWraps writes relay-go/gift-wraps.json in that folder. With
+// NOSTR_CONFORMANCE_DIR set, TestConformanceOpensTheKitsGiftWraps opens namuskit-nostr/gift-wraps.json there once the
+// kit has written it. Otherwise both skip, and TestConformanceGiftWrapsRoundTrip still builds the fixture and checks
+// it, writing nothing.
 //
 // The file has the shape of the kit's gift-wraps.json, but, like relay-go/nip44.json, its keys give no secret key and
 // no nsec: it names each person by the seed nostrtest works their key out from, which the kit's test support works
 // out the same way. The seeds are public, and their keys protect nothing. Each wrap and rumor is the exact JSON text
 // this module wrote, and every seal and wrap is dated within dateSpread seconds before now.
-
-// The environment variables that turn the writing on and name the folder.
-const (
-	conformanceWriteVariable     = "RELAY_CONFORMANCE_WRITE"
-	conformanceDirectoryVariable = "NOSTR_CONFORMANCE_DIR"
-)
 
 const (
 	// longestTwoByteLength is the longest text NIP-44's two-byte length carries; a longer seal takes the six-byte one.
@@ -57,22 +48,13 @@ type conformanceGiftWraps struct {
 	// Implementation names who wrote the file.
 	Implementation string `json:"implementation"`
 	// Keys are the people's keys, by their seeds.
-	Keys map[string]conformanceKey `json:"keys"`
+	Keys sealtest.ConformanceKeys `json:"keys"`
 	// Now is when the wraps were made, in seconds since 1970 began.
 	Now int64 `json:"now"`
 	// DateSpread is how many seconds before Now a seal's or a wrap's date may be.
 	DateSpread int64 `json:"dateSpread"`
 	// Wraps are the gift wraps.
 	Wraps []conformanceWrap `json:"wraps"`
-}
-
-// conformanceKey is a person's key: the public key in hex and as an npub and, in the kit's file only, the secret key
-// in hex and as an nsec.
-type conformanceKey struct {
-	SecretKey string `json:"secretKey,omitempty"`
-	PublicKey string `json:"publicKey"`
-	NSec      string `json:"nsec,omitempty"`
-	NPub      string `json:"npub"`
 }
 
 // conformanceWrap is a gift wrap the sender made for the recipient, each named by their seed, as its JSON text, and
@@ -104,16 +86,8 @@ func conformanceMessages() []conformanceMessage {
 // randomness that is the same on every run.
 func makeConformanceGiftWraps(t *testing.T) conformanceGiftWraps {
 	t.Helper()
-	fixture := conformanceGiftWraps{Implementation: "relay-go", Keys: map[string]conformanceKey{}, Now: testNow.Unix(),
-		DateSpread: twoDays}
-	for _, name := range []string{"alice", "bob"} {
-		publicKey := sealtest.NewHolder(name).PublicKey()
-		npub, err := seal.EncodeNPub(publicKey)
-		if err != nil {
-			t.Fatalf("%s: EncodeNPub: %v", name, err)
-		}
-		fixture.Keys[name] = conformanceKey{PublicKey: publicKey, NPub: npub}
-	}
+	fixture := conformanceGiftWraps{Implementation: "relay-go", Keys: sealtest.NewConformanceKeys("alice", "bob"),
+		Now: testNow.Unix(), DateSpread: twoDays}
 	alice := wrap.NewMailbox(sealtest.NewHolder("alice"), testkit.Random("gift-wrap conformance"), fixedNow,
 		wrap.Options{MaxSealed: conformanceSealing})
 	for _, sample := range conformanceMessages() {
@@ -137,17 +111,8 @@ func makeConformanceGiftWraps(t *testing.T) conformanceGiftWraps {
 // wraps reach another person, the sender, and a seal of the six-byte length. It returns every way the fixture is
 // wrong, joined, naming entries but never quoting texts or keys.
 func verifyConformanceGiftWraps(fixture conformanceGiftWraps) error {
-	var problems []error
-	for name, key := range fixture.Keys {
-		problems = append(problems, verifyConformanceKey(name, key))
-	}
-	publicKey := func(name string) (string, error) {
-		key, ok := fixture.Keys[name]
-		if !ok {
-			return "", fmt.Errorf("no key for %q", name)
-		}
-		return key.PublicKey, nil
-	}
+	problems := []error{fixture.Keys.Check()}
+	publicKey := fixture.Keys.PublicKey
 	names := map[string]bool{}
 	var toAnother, toSender, sixByteSeal bool
 	for _, entry := range fixture.Wraps {
@@ -171,26 +136,6 @@ func verifyConformanceGiftWraps(fixture conformanceGiftWraps) error {
 		problems = append(problems, errors.New("no seal of the six-byte length"))
 	}
 	return errors.Join(problems...)
-}
-
-// verifyConformanceKey checks that a person's key is the one their seed works out, in each form the fixture gives.
-func verifyConformanceKey(name string, key conformanceKey) error {
-	if key.PublicKey != sealtest.NewHolder(name).PublicKey() {
-		return fmt.Errorf("%s: the public key isn't the seed's", name)
-	}
-	if read, err := seal.DecodeNPub(key.NPub); err != nil || read != key.PublicKey {
-		return fmt.Errorf("%s: the npub isn't the public key's (%v)", name, err)
-	}
-	if key.SecretKey != "" && key.SecretKey != hex.EncodeToString(nostrtest.SecretKey(name)) {
-		return fmt.Errorf("%s: the secret key isn't the seed's", name)
-	}
-	if key.NSec != "" {
-		holder, err := seal.NewLocalHolder([]byte(key.NSec), bytes.NewReader(nil))
-		if err != nil || holder.PublicKey() != key.PublicKey {
-			return fmt.Errorf("%s: the nsec isn't the seed's key (%v)", name, err)
-		}
-	}
-	return nil
 }
 
 // verifyConformanceWrap checks one wrap, and returns the length of its seal's JSON.
@@ -238,34 +183,14 @@ func verifyConformanceWrap(fixture conformanceGiftWraps, entry conformanceWrap,
 	return len(sealJSON), nil
 }
 
-// encodeConformanceGiftWraps is a fixture as the file holds it.
-func encodeConformanceGiftWraps(t *testing.T, fixture conformanceGiftWraps) []byte {
-	t.Helper()
-	var written bytes.Buffer
-	encoder := json.NewEncoder(&written)
-	encoder.SetEscapeHTML(false)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(fixture); err != nil {
-		t.Fatal(err)
-	}
-	return written.Bytes()
-}
-
-// decodeConformanceGiftWraps reads a fixture's file strictly: a key this type doesn't have, or one given twice, is
-// refused.
-func decodeConformanceGiftWraps(t *testing.T, data []byte) conformanceGiftWraps {
-	t.Helper()
-	var read conformanceGiftWraps
-	if err := strict.Decode(data, &read); err != nil {
-		t.Fatalf("the file: %v", err)
-	}
-	return read
-}
-
 func TestConformanceGiftWrapsRoundTrip(t *testing.T) {
 	made := makeConformanceGiftWraps(t)
-	read := decodeConformanceGiftWraps(t, encodeConformanceGiftWraps(t, made))
-	if !reflect.DeepEqual(read, made) {
+	encoded, err := testkit.EncodeConformance(made)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := testkit.DecodeConformance[conformanceGiftWraps](encoded)
+	if err != nil || !reflect.DeepEqual(read, made) {
 		t.Error("the fixture reads back as another")
 	}
 	if err := verifyConformanceGiftWraps(read); err != nil {
@@ -280,7 +205,7 @@ func TestConformanceGiftWrapsRoundTrip(t *testing.T) {
 // part it checks, so a fixture it passes is right in every one.
 func TestConformanceGiftWrapsCheckRefusesChanges(t *testing.T) {
 	bob := sealtest.NewHolder("bob").PublicKey()
-	withKey := func(change func(*conformanceKey)) func(*conformanceGiftWraps) {
+	withKey := func(change func(*sealtest.ConformanceKey)) func(*conformanceGiftWraps) {
 		return func(fixture *conformanceGiftWraps) {
 			key := fixture.Keys["alice"]
 			change(&key)
@@ -306,9 +231,9 @@ func TestConformanceGiftWrapsCheckRefusesChanges(t *testing.T) {
 				fixture.Keys[name] = key
 			}
 		}, true},
-		{"another public key", withKey(func(key *conformanceKey) { key.PublicKey = bob }), false},
-		{"another key's npub", withKey(func(key *conformanceKey) { key.NPub, _ = seal.EncodeNPub(bob) }), false},
-		{"another secret key", withKey(func(key *conformanceKey) {
+		{"another public key", withKey(func(key *sealtest.ConformanceKey) { key.PublicKey = bob }), false},
+		{"another key's npub", withKey(func(key *sealtest.ConformanceKey) { key.NPub, _ = seal.EncodeNPub(bob) }), false},
+		{"another secret key", withKey(func(key *sealtest.ConformanceKey) {
 			key.SecretKey = hex.EncodeToString(nostrtest.SecretKey("bob"))
 		}), false},
 		{"a wrap given to another recipient", func(fixture *conformanceGiftWraps) {
@@ -384,40 +309,14 @@ func TestUnwrapOpensAWrapAsTheKitWritesIt(t *testing.T) {
 }
 
 func TestWriteConformanceGiftWraps(t *testing.T) {
-	folder := os.Getenv(conformanceDirectoryVariable)
-	if os.Getenv(conformanceWriteVariable) != "1" || folder == "" {
-		t.Skipf("set %s=1 and %s to write relay-go/gift-wraps.json", conformanceWriteVariable,
-			conformanceDirectoryVariable)
-	}
-	file := filepath.Join(folder, "relay-go", "gift-wraps.json")
-	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(file, encodeConformanceGiftWraps(t, makeConformanceGiftWraps(t)), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := verifyConformanceGiftWraps(decodeConformanceGiftWraps(t, data)); err != nil {
+	written := testkit.WriteConformance(t, "gift-wraps.json", makeConformanceGiftWraps(t))
+	if err := verifyConformanceGiftWraps(written); err != nil {
 		t.Error(err)
 	}
 }
 
 func TestConformanceOpensTheKitsGiftWraps(t *testing.T) {
-	folder := os.Getenv(conformanceDirectoryVariable)
-	if folder == "" {
-		t.Skipf("set %s to open namuskit-nostr/gift-wraps.json", conformanceDirectoryVariable)
-	}
-	data, err := os.ReadFile(filepath.Join(folder, "namuskit-nostr", "gift-wraps.json"))
-	if errors.Is(err, fs.ErrNotExist) {
-		t.Skip("the kit hasn't written namuskit-nostr/gift-wraps.json")
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	fixture := decodeConformanceGiftWraps(t, data)
+	fixture := testkit.ReadKitConformance[conformanceGiftWraps](t, "gift-wraps.json")
 	if fixture.Implementation != "NamusKitNostr" {
 		t.Errorf("written by %q; want the kit's", fixture.Implementation)
 	}
