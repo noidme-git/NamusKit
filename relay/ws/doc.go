@@ -12,7 +12,8 @@
 // goes anywhere, through crypto/tls.
 //
 // It offers no extension (so no compression) and no subprotocol, and refuses a peer that names one. Nothing it
-// returns or logs repeats a peer's close reason, a URL or a message.
+// returns or logs repeats a peer's close reason, a URL or a message, and Accept's and a connection's errors name no
+// network address: a server that logs them keeps its clients' addresses out of its log.
 //
 // Level: organism.
 package ws

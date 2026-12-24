@@ -42,16 +42,16 @@ func Accept(w http.ResponseWriter, r *http.Request, opts Options) (*Conn, error)
 	// An HTTP server may have left deadlines on the connection; from here on the connection's own waits time it.
 	if err := netConn.SetDeadline(time.Time{}); err != nil {
 		_ = netConn.Close()
-		return nil, fmt.Errorf("ws: clearing the server's deadlines: %w", err)
+		return nil, fmt.Errorf("ws: clearing the server's deadlines: %w", addressFree{err})
 	}
 	answer := "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
 		"Sec-WebSocket-Accept: " + acceptKey(key) + "\r\n\r\n"
-	if _, err := buffered.WriteString(answer); err == nil {
+	if _, err = buffered.WriteString(answer); err == nil {
 		err = buffered.Flush()
 	}
 	if err != nil {
 		_ = netConn.Close()
-		return nil, fmt.Errorf("ws: answering the handshake: %w", err)
+		return nil, fmt.Errorf("ws: answering the handshake: %w", addressFree{err})
 	}
 	return newConn(netConn, buffered.Reader, roleServer, opts, nil), nil
 }

@@ -205,9 +205,9 @@ func (c *Conn) markCloseSent() bool {
 }
 
 // lost drops a connection whose network connection failed, and returns why the connection ended: the network's
-// error, unless the connection had ended already.
+// error, its text without addresses, unless the connection had ended already.
 func (c *Conn) lost(err error) error {
-	return c.drop(fmt.Errorf("%w: %w", ErrLost, err))
+	return c.drop(fmt.Errorf("%w: %w", ErrLost, addressFree{err}))
 }
 
 // drop ends the connection, closing its network connection, and returns why it ended: the cause given, or the
