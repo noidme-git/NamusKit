@@ -80,7 +80,7 @@ type Store struct {
 	lock         sync.RWMutex
 	index        *index
 	head         Point     // the last line written, or the zero Point before the first
-	checkpointed Point     // the last checkpoint written, or the zero Point before the first
+	checkpointed line      // the last checkpoint written, or the zero line before the first
 	first        time.Time // when the journal's first line was written
 }
 
@@ -110,7 +110,7 @@ func Open(o Options) (*Store, error) {
 		return nil, err
 	}
 	return &Store{journal: j, now: o.Now, table: o.Table, signer: audit, keys: keys, log: o.Log, index: walk.index,
-		head: walk.report.Last, checkpointed: walk.report.Checkpoint, first: walk.first.At}, nil
+		head: walk.report.Last, checkpointed: walk.checkpoint, first: walk.first.At}, nil
 }
 
 // OpenCase opens c, as cases.Open does at the store's time on its table, writes the line that opens it, by the
@@ -171,7 +171,7 @@ func (s *Store) Checkpoint() error {
 	if s.head.Seq == s.checkpointed.Seq {
 		return nil
 	}
-	return s.appendLine(line{At: s.time().Unix(), Actor: journalActor, Op: opCheckpoint})
+	return s.appendLine(s.checkpointLine())
 }
 
 // Close signs the lines written since the last checkpoint, as Checkpoint does, and closes the store's journal, even
@@ -181,7 +181,7 @@ func (s *Store) Close() error {
 	defer s.lock.Unlock()
 	var err error
 	if s.head.Seq != s.checkpointed.Seq {
-		err = s.appendLine(line{At: s.time().Unix(), Actor: journalActor, Op: opCheckpoint})
+		err = s.appendLine(s.checkpointLine())
 	}
 	if closeErr := s.journal.Close(); err == nil {
 		err = closeErr
@@ -210,8 +210,7 @@ func (s *Store) write(l line) (CaseFile, error) {
 	}
 	s.index.put(file)
 	if s.isCheckpointDue() {
-		err := s.appendLine(line{At: s.head.At.Unix(), Actor: journalActor, Op: opCheckpoint})
-		if err != nil && s.log != nil {
+		if err := s.appendLine(s.checkpointLine()); err != nil && s.log != nil {
 			s.log("casejournal: a checkpoint couldn't be written, and the next line tries again: " + err.Error())
 		}
 	}
@@ -223,38 +222,55 @@ func (s *Store) write(l line) (CaseFile, error) {
 // line when it has none. The caller holds the lock.
 func (s *Store) isCheckpointDue() bool {
 	since := s.head.Seq - s.checkpointed.Seq
-	base := s.checkpointed.At
+	base := s.checkpointed.time()
 	if s.checkpointed.Seq == 0 {
 		base = s.first
 	}
 	return since > 0 && (since >= checkpointEvery || s.head.At.Sub(base) >= checkpointInterval)
 }
 
-// appendLine numbers l after the last line written, signs it when it's a checkpoint, hashes it and appends it to the
-// journal, and moves the store's head to it. The caller holds the lock.
+// checkpointLine is a checkpoint at the store's time, not yet sealed.
+func (s *Store) checkpointLine() line {
+	return line{At: s.time().Unix(), Actor: journalActor, Op: opCheckpoint}
+}
+
+// appendLine seals l after the last line written, appends it to the journal, and moves the store's head to it. The
+// caller holds the lock.
 func (s *Store) appendLine(l line) error {
-	l.Seq, l.Prev = s.head.Seq+1, s.head.Hash
-	if s.head.Seq == 0 {
-		l.Prev = genesis
-	}
-	var err error
-	if l.Op == opCheckpoint {
-		if l, err = s.signer.signed(l); err != nil {
-			return err
-		}
-	}
-	if l.Hash, err = l.hashOf(); err != nil {
+	l, err := s.sealed(l, s.head)
+	if err != nil {
 		return err
 	}
 	if err := s.journal.Append(l); err != nil {
 		return err
 	}
+	s.moved(l)
+	return nil
+}
+
+// sealed is l numbered and linked to follow the line at after, signed when it's a checkpoint, and hashed.
+func (s *Store) sealed(l line, after Point) (line, error) {
+	l.Seq, l.Prev = after.Seq+1, after.Hash
+	if after.Seq == 0 {
+		l.Prev = genesis
+	}
+	var err error
+	if l.Op == opCheckpoint {
+		if l, err = s.signer.signed(l); err != nil {
+			return line{}, err
+		}
+	}
+	l.Hash, err = l.hashOf()
+	return l, err
+}
+
+// moved moves the store's head to l, a line it has written. The caller holds the lock.
+func (s *Store) moved(l line) {
 	if s.head.Seq == 0 {
 		s.first = l.time()
 	}
 	s.head = l.point()
 	if l.Op == opCheckpoint {
-		s.checkpointed = s.head
+		s.checkpointed = l
 	}
-	return nil
 }

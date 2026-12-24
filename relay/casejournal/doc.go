@@ -33,6 +33,8 @@
 //   - "move" moves a case to the state its data names, {"to":"reviewing"}, at the line's time, as cases.Case.Move
 //     allows.
 //   - "checkpoint", by the actor "system:journal" and about no case, vouches for every line before it.
+//   - "snapshot", by "system:journal", holds a case as it stood when the journal was compacted: its data is
+//     {"case": …}.
 //
 // Opening a journal checks every line. A line that doesn't read as one the store writes, or whose op doesn't apply,
 // is ErrDamaged; a line whose hash isn't its own is ErrEdited; one that doesn't follow the line before it, by its
@@ -60,6 +62,17 @@
 // it again, which takes the audit key. Nor can the file alone show lines removed from its end, since no line follows
 // the last: a program that keeps the last checkpoint Verify reports, somewhere the journal's writer can't reach,
 // compares the next report with it.
+//
+// # Compaction
+//
+// Compact replaces the journal's lines with a snapshot of the cases, so a journal that has grown opens quickly. The
+// compacted journal's first line is the old journal's last checkpoint, as it was; then a snapshot line for each case,
+// numbered and linked after it; then a checkpoint that signs them. So it checks from its first line, as a journal
+// from its start does: a journal may begin with 64 zeros, or with a checkpoint followed by snapshots alone up to the
+// next checkpoint. A journal cut short at a checkpoint, with ops where its snapshot should be, is ErrUnlinked, and one
+// that ends before its snapshot's checkpoint is ErrShort. The old journal's history isn't kept, only vouched for by
+// that first checkpoint: an operator who keeps the history copies the file before compacting, and the copy's last
+// checkpoint is the compacted journal's first line.
 //
 // It logs nothing but what package journal recovers from, through Options.Log, and never a line.
 //

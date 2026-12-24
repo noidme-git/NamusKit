@@ -49,6 +49,8 @@ func (x *index) next(l line) (CaseFile, error) {
 		}
 		file.Case, err = file.Case.Move(data.To, l.time())
 		return file, err
+	case opSnapshot:
+		return x.snapshotted(l)
 	}
 	return CaseFile{}, ErrNoOp
 }

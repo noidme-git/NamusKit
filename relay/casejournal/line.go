@@ -23,8 +23,9 @@ type line struct {
 
 // The ops a line may hold.
 const (
-	opOpen = "open"
-	opMove = "move"
+	opOpen     = "open"
+	opMove     = "move"
+	opSnapshot = "snapshot"
 )
 
 // genesis is the hash a journal's first line follows: 64 zeros.

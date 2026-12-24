@@ -1,0 +1,196 @@
+package casejournal_test
+
+import (
+	"errors"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/noidme-git/NamusKit/relay/casejournal"
+	"github.com/noidme-git/NamusKit/relay/cases"
+)
+
+// threeCases writes a journal of three cases in the harness's folder: report-1 decided, report-2 held and report-3
+// received, with a checkpoint between, and gives their numbers. It leaves the store open.
+func threeCases(t *testing.T, h *harness) (*casejournal.Store, []cases.TicketNumber) {
+	t.Helper()
+	store := h.open()
+	var numbers []cases.TicketNumber
+	for _, id := range []string{"report-1", "report-2", "report-3"} {
+		numbers = append(numbers, openCase(t, store, report(id), "system:intake").Number)
+		h.clock.Advance(time.Minute)
+	}
+	moves := []struct {
+		case_ int
+		to    cases.State
+	}{{0, cases.Acknowledged}, {1, cases.Acknowledged}, {0, cases.Reviewing}, {1, cases.Held}, {0, cases.Decided}}
+	for index, move := range moves {
+		apply(t, store, numbers[move.case_], casejournal.Move(move.to), "staff:alice")
+		if index == 2 {
+			checkpoint(t, store)
+		}
+		h.clock.Advance(time.Minute)
+	}
+	return store, numbers
+}
+
+// filesOf is the case files store gives for numbers, failing the test for one it doesn't have.
+func filesOf(t *testing.T, store *casejournal.Store, numbers []cases.TicketNumber) []casejournal.CaseFile {
+	t.Helper()
+	var files []casejournal.CaseFile
+	for _, n := range numbers {
+		file, found := store.Get(n)
+		if !found {
+			t.Fatalf("the store has no case %s", n)
+		}
+		files = append(files, file)
+	}
+	return files
+}
+
+// compact compacts store's journal, failing the test when it can't.
+func compact(t *testing.T, store *casejournal.Store) {
+	t.Helper()
+	if err := store.Compact(); err != nil {
+		t.Fatalf("Compact: %v", err)
+	}
+}
+
+func TestOpenRebuildsTheIndexFromTheJournal(t *testing.T) {
+	h := newHarness(t)
+	store, numbers := threeCases(t, h)
+	before := filesOf(t, store, numbers)
+	closeStore(t, store)
+	store = h.open()
+	defer store.Close()
+	if after := filesOf(t, store, numbers); !reflect.DeepEqual(after, before) {
+		t.Errorf("after reopening, the cases are\n%+v\nwant them as they were\n%+v", after, before)
+	}
+	if before[0].Case.State() != cases.Decided || before[1].Case.State() != cases.Held ||
+		before[2].Case.State() != cases.Received {
+		t.Errorf("the cases stand %s, %s and %s; want decided, held and received", before[0].Case.State(),
+			before[1].Case.State(), before[2].Case.State())
+	}
+}
+
+func TestCompactKeepsTheCasesAndTheChain(t *testing.T) {
+	h := newHarness(t)
+	store, numbers := threeCases(t, h)
+	before := filesOf(t, store, numbers)
+	compact(t, store)
+	if after := filesOf(t, store, numbers); !reflect.DeepEqual(after, before) {
+		t.Fatalf("after compacting, the cases are\n%+v\nwant them as they were\n%+v", after, before)
+	}
+	lines := h.lines()
+	ops := []string{}
+	for _, l := range lines[1:] {
+		ops = append(ops, opOf(l))
+	}
+	if want := []string{"checkpoint", "snapshot", "snapshot", "snapshot", "checkpoint"}; !slices.Equal(ops, want) {
+		t.Fatalf("the compacted journal's lines are %v, want %v", ops, want)
+	}
+	report := verified(t, store)
+	// The old journal's lines: 3 opens, 5 moves and a checkpoint, then the checkpoint Compact signs them with, 10;
+	// then a snapshot of each case, and the checkpoint that signs them.
+	if report.Lines != 5 || report.Last.Seq != 14 || report.Checkpoint.Seq != 14 {
+		t.Errorf("Verify checked %d lines, the last numbered %d, the last checkpoint %d; want 5, 14 and 14",
+			report.Lines, report.Last.Seq, report.Checkpoint.Seq)
+	}
+	h.clock.Advance(time.Minute)
+	apply(t, store, numbers[2], casejournal.Move(cases.Acknowledged), "staff:bob")
+	closeStore(t, store)
+	store = h.open()
+	defer store.Close()
+	before[2].Case.Trail = append(before[2].Case.Trail, cases.Step{State: cases.Acknowledged, At: h.clock.Now()})
+	if after := filesOf(t, store, numbers); !reflect.DeepEqual(after, before) {
+		t.Errorf("after compacting, a move and reopening, the cases are\n%+v\nwant\n%+v", after, before)
+	}
+	if got := verified(t, store); got.Last.Seq != 16 || got.Checkpoint.Seq != 16 {
+		t.Errorf("after a move and Close, the last line is numbered %d and the last checkpoint %d, want 16 for both",
+			got.Last.Seq, got.Checkpoint.Seq)
+	}
+}
+
+func TestACompactedJournalStartsWithTheCheckpointOfTheOneItReplaced(t *testing.T) {
+	h := newHarness(t)
+	store, _ := threeCases(t, h)
+	defer store.Close()
+	checkpoint(t, store)
+	old := h.lines()
+	compact(t, store)
+	if lines := h.lines(); lines[1] != old[len(old)-1] {
+		t.Errorf("the compacted journal's first line isn't the old journal's last checkpoint, as it was")
+	}
+}
+
+// opOf is the op a line names.
+func opOf(l string) string {
+	_, rest, _ := strings.Cut(l, `"op":"`)
+	op, _, _ := strings.Cut(rest, `"`)
+	return op
+}
+
+func TestOpenRefusesACompactedJournalChanged(t *testing.T) {
+	tests := []struct {
+		name    string
+		edit    func(lines []string) []string
+		line    int
+		problem casejournal.Error
+	}{
+		{"its first checkpoint removed", func(lines []string) []string { return slices.Delete(lines, 1, 2) }, 2,
+			casejournal.ErrUnlinked},
+		{"a snapshot changed", changed(3, `"reason":"spam.repeat"`, `"reason":"spam.repeal"`), 3,
+			casejournal.ErrEdited},
+		{"a snapshot changed, and every line after it hashed again", func(lines []string) []string {
+			lines[2] = rehash(strings.Replace(lines[2], `"reason":"spam.repeat"`, `"reason":"spam.repeal"`, 1))
+			return rechain(lines, 4)
+		}, 6, casejournal.ErrSignature},
+		{"its last checkpoint removed", func(lines []string) []string { return lines[:len(lines)-1] }, 6,
+			casejournal.ErrShort},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			h := newHarness(t)
+			store, _ := threeCases(t, h)
+			compact(t, store)
+			if err := store.Close(); err != nil {
+				t.Fatal(err)
+			}
+			h.write(test.edit(h.lines()))
+			_, err := casejournal.Open(h.options())
+			found := breakOf(t, err)
+			if found.Line != test.line || !errors.Is(err, test.problem) {
+				t.Errorf("Open found line %d: %v; want line %d: %v", found.Line, found.Problem, test.line,
+					test.problem)
+			}
+		})
+	}
+}
+
+func TestOpenRefusesAJournalCutAtACheckpoint(t *testing.T) {
+	h := newHarness(t)
+	store, _ := threeCases(t, h)
+	closeStore(t, store)
+	lines := h.lines()
+	// Line 8 is the checkpoint after the third move, and line 9 the fourth move.
+	if opOf(lines[7]) != "checkpoint" {
+		t.Fatalf("line 8 is a %s, want the checkpoint", opOf(lines[7]))
+	}
+	h.write(append(lines[:1:1], lines[7:]...))
+	_, err := casejournal.Open(h.options())
+	if found := breakOf(t, err); found.Line != 3 || !errors.Is(err, casejournal.ErrUnlinked) {
+		t.Errorf("Open found line %d: %v; want line 3: %v", found.Line, found.Problem, casejournal.ErrUnlinked)
+	}
+}
+
+func TestCompactOfAnEmptyJournalWritesNothing(t *testing.T) {
+	h := newHarness(t)
+	store := h.open()
+	defer store.Close()
+	compact(t, store)
+	if got := verified(t, store); got.Lines != 0 {
+		t.Errorf("Compact of an empty journal wrote %d lines, want none", got.Lines)
+	}
+}

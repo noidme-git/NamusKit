@@ -72,12 +72,14 @@ func (s *Store) Verify() (Report, error) {
 
 // walker checks a journal's lines in order, and builds the index they make.
 type walker struct {
-	keys   keyring
-	index  *index
-	report Report
-	line   int   // the number in the file of the last line read, the header line 1
-	first  Point // the first line that checks
-	before Point // the line before the last that checks
+	keys        keyring
+	index       *index
+	report      Report
+	line        int   // the number in the file of the last line read, the header line 1
+	first       Point // the first line that checks
+	before      Point // the line before the last that checks
+	checkpoint  line  // the last checkpoint that checks
+	snapshotted bool  // the walk is in a compacted journal's snapshot, between its first checkpoint and its second
 }
 
 // newWalker is a walker at a journal's start, checking checkpoints against keys.
@@ -91,8 +93,11 @@ func (w *walker) replay(j *journal.Journal[line]) error {
 		w.line++
 		return w.step(l)
 	})
-	if errors.Is(err, journal.ErrDamaged) {
+	switch {
+	case errors.Is(err, journal.ErrDamaged):
 		return &Break{Line: w.line + 1, Problem: ErrDamaged}
+	case err == nil && w.snapshotted:
+		return &Break{Line: w.line + 1, Problem: ErrShort}
 	}
 	return err
 }
@@ -111,12 +116,21 @@ func (w *walker) step(l line) error {
 	case !w.follows(l):
 		return w.broken(ErrUnlinked)
 	}
-	if l.Op == opCheckpoint {
+	switch {
+	case l.Op == opCheckpoint:
 		if !w.keys.verifies(l) {
 			return w.broken(ErrSignature)
 		}
-		w.report.Checkpoint = l.point()
-	} else {
+		w.snapshotted = w.report.Lines == 0
+		w.checkpoint, w.report.Checkpoint = l, l.point()
+	case w.snapshotted != (l.Op == opSnapshot):
+		// A compacted journal's snapshot holds snapshots alone, and none is anywhere else: an op there is a journal
+		// cut short at a checkpoint.
+		if w.snapshotted {
+			return w.broken(ErrUnlinked)
+		}
+		return w.broken(ErrDamaged)
+	default:
 		file, err := w.index.next(l)
 		if err != nil {
 			return w.broken(ErrDamaged)
@@ -132,10 +146,10 @@ func (w *walker) step(l line) error {
 }
 
 // follows reports whether l follows the last line that checks: the next number, after its hash; or, at the journal's
-// start, number 1 after 64 zeros.
+// start, number 1 after 64 zeros, or a checkpoint, which starts a compacted journal.
 func (w *walker) follows(l line) bool {
 	if w.report.Lines == 0 {
-		return l.Seq == 1 && l.Prev == genesis
+		return l.Seq == 1 && l.Prev == genesis || l.Op == opCheckpoint
 	}
 	return l.Seq == w.report.Last.Seq+1 && l.Prev == w.report.Last.Hash
 }
