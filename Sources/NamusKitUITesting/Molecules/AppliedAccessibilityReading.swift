@@ -110,10 +110,12 @@ package final class DrawnAccessibility {
         render()
     }
 
-    /// `view` under `theme` while `isShown`, else nothing, leaving what it applies in `recording` each time it's drawn.
+    /// `view` under `theme` while `isShown`, else a clear space that applies nothing, leaving what it applies in
+    /// `recording` each time it's drawn. The two are views of different types, so the view taken away goes, as a
+    /// screen's does, and comes back as new; the same view drawn again keeps its state.
     private static func recorded(_ view: AnyView, isShown: Bool, theme: Theme, into recording: Recording) -> AnyView {
         AnyView(
-            Shown(isShown: isShown) { view }
+            (isShown ? view : AnyView(Color.clear))
                 .theme(theme)
                 .overlayPreferenceValue(AppliedAccessibilityActions.self) { performers -> Color in
                     recording.performers = performers
