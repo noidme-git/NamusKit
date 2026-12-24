@@ -25,21 +25,29 @@ type Listing struct {
 	// one but the monitor sees its listings.
 	Category string
 	// Tags are more tags each listing carries, such as a location: those the relay's write policy asks of a listing
-	// in the category. The canary adds its own d, t, title and expiration tags.
+	// in the category. The canary sets its own d, t, title and expiration tags, so Tags names none of them.
 	Tags [][]string
+}
+
+// canaryTags are the tags a search canary sets on its listings itself.
+func canaryTags() []string {
+	return []string{"d", "t", "title", "expiration"}
 }
 
 // Search is a canary of a search relay: it lists a listing in the reserved category on relay, as the monitor's key,
 // with the d tag "canary", so each run's listing replaces the one before; with a title of one word made from the
 // time, which tells this run's listing from the ones before; and expiring after relay's Lifetime (NIP-40). Then it
 // searches the search relay at search for that word among the monitor's listings in the category (NIP-50), every
-// SearchPoll on relay's clock, until the search finds the listing as it was signed, which passes it, or the
+// SearchPoll on search's clock, until the search finds the listing as it was signed, which passes it, or the
 // monitor's time limit ends the check. It logs in to either relay when it asks. It returns ErrOptions for no name, a
-// kind that isn't addressable, no category, a tag with no name, or a Relay Accepted doesn't take.
+// kind that isn't addressable, no category, a tag with no name or one the canary sets itself, or a Relay Accepted
+// doesn't take.
 func Search(name string, relay, search Relay, listing Listing) (Canary, error) {
 	if checkSocket(name, relay, listing.Kind) != nil || checkSocket(name, search, listing.Kind) != nil ||
 		listing.Kind.Class() != nostr.Addressable || listing.Category == "" ||
-		slices.ContainsFunc(listing.Tags, func(tag []string) bool { return len(tag) == 0 || tag[0] == "" }) {
+		slices.ContainsFunc(listing.Tags, func(tag []string) bool {
+			return len(tag) == 0 || tag[0] == "" || slices.Contains(canaryTags(), tag[0])
+		}) {
 		return Canary{}, ErrOptions
 	}
 	extra := cloneTags(listing.Tags)

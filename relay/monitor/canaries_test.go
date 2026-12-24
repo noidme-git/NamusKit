@@ -133,6 +133,13 @@ func TestTheSearchCanaryRefusesAListingItCantMake(t *testing.T) {
 		{"a kind that isn't addressable", monitor.Listing{Kind: 1, Category: "canary-reserved"}},
 		{"no category", monitor.Listing{Kind: 30402}},
 		{"a tag with no name", monitor.Listing{Kind: 30402, Category: "canary-reserved", Tags: [][]string{{}}}},
+		{"an address of its own", monitor.Listing{Kind: 30402, Category: "canary-reserved",
+			Tags: [][]string{{"d", "another"}}}},
+		{"a category of its own", monitor.Listing{Kind: 30402, Category: "canary-reserved",
+			Tags: [][]string{{"g", "u4pruy"}, {"t", "another"}}}},
+		{"a title of its own", monitor.Listing{Kind: 30402, Category: "canary-reserved", Tags: [][]string{{"title"}}}},
+		{"an expiration of its own", monitor.Listing{Kind: 30402, Category: "canary-reserved",
+			Tags: [][]string{{"expiration", "1798102800"}}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
