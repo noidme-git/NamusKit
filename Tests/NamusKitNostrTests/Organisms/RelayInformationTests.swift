@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitAPI
 import NamusKitCore
 import NamusKitNostr
 import NamusKitTesting
@@ -67,6 +68,94 @@ struct RelayInformationTests {
         #expect(limits.newestAccepted == .seconds(600))
         #expect(limits.writesPerNetwork == RelayLimits.WriteBucket(burst: 60, refillPerSecond: 3))
         #expect(limits.writesPerKey == RelayLimits.WriteBucket(burst: 20, refillPerSecond: 0.2))
+    }
+
+    // MARK: Asking
+
+    @Test func itAsksTheRelaysOwnURLInItsHTTPFormForNostrJSON() async throws {
+        let server = Self.relayServing("{}")
+        let fetcher = fetcher(server)
+        _ = try await fetcher.information(for: relay(on: server, path: "/inbox"))
+        _ = try await fetcher.information(for: try #require(URL(string: "ws://\(server.host)/")))
+
+        let requests = server.requests
+        #expect(requests.map(\.method) == [.get, .get])
+        #expect(requests.map(\.url.absoluteString) == ["https://\(server.host)/inbox", "http://\(server.host)/"])
+        #expect(requests.allSatisfy { $0.value(forHTTPHeaderField: "Accept") == "application/nostr+json" })
+    }
+
+    @Test(arguments: ["https://HOST/", "http://HOST/", "mailto:relay@HOST", "wss:///"])
+    func aURLThatIsntARelaysIsNeverAsked(_ text: String) async throws {
+        let server = Self.relayServing("{}")
+        let address = try #require(URL(string: text.replacingOccurrences(of: "HOST", with: server.host)))
+        let error = await #expect(throws: APIError.self) { try await fetcher(server).information(for: address) }
+        #expect(error?.logDescription == "APIError.invalidURL")
+        #expect(server.requests.isEmpty)
+    }
+
+    @Test func aRelayThatAnswersWithAnErrorFailsAsTheRequestDid() async throws {
+        let server = StubServer { _ in .status(404) }
+        let error = await #expect(throws: APIError.self) {
+            try await fetcher(server).information(for: relay(on: server))
+        }
+        #expect(error?.statusCode == 404)
+    }
+
+    // MARK: Keeping answers
+
+    @Test func eachRelaysAnswerIsKeptForADay() async throws {
+        let server = Self.relayServing(Self.fullDocument)
+        let fetcher = fetcher(server)
+
+        let read = try await fetcher.information(for: relay(on: server))
+        clock.advance(by: .seconds(24 * 60 * 60 - 1))
+        #expect(try await fetcher.information(for: relay(on: server)) == read)
+        #expect(server.requests.count == 1)
+
+        clock.advance(by: .seconds(1))
+        #expect(try await fetcher.information(for: relay(on: server)) == read)
+        #expect(server.requests.count == 2)
+    }
+
+    @Test func anAnswerKeptForOneRelayIsntAnothersOnTheSameFetcher() async throws {
+        let full = Self.relayServing(Self.fullDocument)
+        let empty = Self.relayServing("{}")
+        // One stub route reaches every live stub server, each by its host.
+        let fetcher = fetcher(full)
+
+        let fullInformation = try await fetcher.information(for: relay(on: full))
+        let emptyInformation = try await fetcher.information(for: relay(on: empty))
+        #expect(fullInformation.limits.maxLimit == 1000)
+        #expect(emptyInformation.limits == .conservative)
+        #expect(full.requests.count == 1)
+        #expect(empty.requests.count == 1)
+    }
+
+    @Test func aFailureIsntKept() async throws {
+        let server = StubServer(responses: [.status(404), .text("{}")])
+        let fetcher = fetcher(server)
+        _ = try? await fetcher.information(for: relay(on: server))
+        #expect(try await fetcher.information(for: relay(on: server)).limits == .conservative)
+        #expect(server.requests.count == 2)
+    }
+
+    // MARK: The relay's clock
+
+    @Test func theDateHeaderGivesTheRelaysClockOffset() async throws {
+        let relayTime = clock.date.addingTimeInterval(125)
+        let ahead = Self.relayServing("{}", headers: ["Date": relayTime.formatted(Date.HTTPFormatStyle())])
+        let behind = Self.relayServing(
+            "{}", headers: ["Date": clock.date.addingTimeInterval(-30).formatted(Date.HTTPFormatStyle())]
+        )
+        let silent = Self.relayServing("{}")
+
+        let aheadInformation = try await fetcher(ahead).information(for: relay(on: ahead))
+        #expect(aheadInformation.serverDate == relayTime)
+        #expect(aheadInformation.clockOffset == .seconds(125))
+        #expect(try await fetcher(behind).information(for: relay(on: behind)).clockOffset == .seconds(-30))
+        let silentInformation = try await fetcher(silent).information(for: relay(on: silent))
+        #expect(silentInformation.serverDate == nil)
+        #expect(silentInformation.clockOffset == nil)
     }
 
     // MARK: What a relay leaves out

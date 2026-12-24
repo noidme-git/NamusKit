@@ -28,6 +28,7 @@ extension LogCoverageTests {
         let category = "nostr.relay-information"
         let read = try token(relay(on: document))
         expectEntry(.info, category, "Read \(read)'s information: 2 NIP(s)")
+        expectEntry(.debug, category, "\(read)'s information came from the cache")
         expectEntry(.warning, category, """
             \(try token(relay(on: page))) answered with no information document that can be read: keeping to the \
             conservative limits

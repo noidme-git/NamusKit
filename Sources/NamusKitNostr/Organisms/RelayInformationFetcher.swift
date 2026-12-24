@@ -9,7 +9,11 @@ import NamusKitCore
 /// app gives, direct or private, so asking a relay about itself reveals no more than connecting to it does.
 ///
 /// An answer that isn't an information document, such as a web page, gives ``RelayLimits/conservative`` limits and
-/// nothing else, so a client keeps to limits any relay accepts.
+/// nothing else, so a client keeps to limits any relay accepts. The answer's `Date` header gives the relay's clock
+/// offset, which a client adds to its own time to date events as the relay judges them.
+///
+/// Each relay's answer is kept for `lifetime`, a day by default, timed on the clock the fetcher is given, so asking
+/// again within it sends nothing; a failure isn't kept, so the next ask tries again.
 ///
 /// ```swift
 /// let relays = RelayInformationFetcher(route: network.route, log: log)
@@ -21,21 +25,34 @@ public actor RelayInformationFetcher {
     /// read without end.
     static let maximumDocumentBytes = 256 * 1024
 
+    /// What a relay answered: what its document says, if it can be read, and when it was, by both clocks.
+    private struct Answer: Sendable {
+        let information: RelayInformation?
+        let serverDate: Date?
+        let receivedDate: Date
+    }
+
     /// Makes a client for one relay's HTTP form, on the route, clock and log the fetcher was given.
     private let makeClient: @Sendable (URL) -> APIClient
+    private let lifetime: Duration
+    private let stopwatch: Stopwatch
     private let now: @Sendable () -> Date
     private let log: Log
+    /// Each relay's information, by the URL it was read at, and the time on the clock it was read.
+    private var kept: [URL: (information: RelayInformation, readAt: Duration)] = [:]
 
     /// Creates a fetcher.
     ///
     /// - Parameters:
     ///   - route: The network route requests take; a direct route of the fetcher's own by default.
-    ///   - clock: The clock that times retries and timeouts.
+    ///   - lifetime: How long a relay's answer is kept before it's asked again: a day by default.
+    ///   - clock: The clock that times how long answers are kept, and retries and timeouts.
     ///   - now: The device's time, which the `Date` header of an answer is measured against.
     ///   - log: Where the fetcher logs, under "nostr.relay-information", what it reads and what fails, with each
     ///     relay's URL redacted; its requests log under "api".
     public init(
         route: some NetworkRoute = DirectRoute(),
+        lifetime: Duration = .seconds(86_400),
         clock: some Clock<Duration> = ContinuousClock(),
         now: @escaping @Sendable () -> Date = { Date() },
         log: Log = .disabled
@@ -43,6 +60,8 @@ public actor RelayInformationFetcher {
         makeClient = { baseURL in
             APIClient(baseURL: baseURL, route: route, clock: clock, log: log)
         }
+        self.lifetime = lifetime
+        stopwatch = Stopwatch(clock)
         self.now = now
         var log = log
         log.category = "nostr.relay-information"
@@ -52,7 +71,8 @@ public actor RelayInformationFetcher {
     /// The information `relay` publishes about itself.
     ///
     /// - Parameter relay: The relay's `wss` or `ws` URL, as a pool connects to it.
-    /// - Returns: What the relay says, each limit it leaves out at its fallback.
+    /// - Returns: What the relay says, each limit it leaves out at its fallback, as it answered within the fetcher's
+    ///   lifetime.
     /// - Throws: `APIError.invalidURL` for a URL that isn't a relay's, before anything is sent; otherwise how the
     ///   request failed, as NamusKitAPI's `APIError` says, such as `unacceptableStatus` for a relay that answers 404.
     public func information(for relay: URL) async throws(APIError) -> RelayInformation {
@@ -60,25 +80,35 @@ public actor RelayInformationFetcher {
             log.warning("Didn't fetch a relay's information: its URL isn't a ws or wss URL with a host")
             throw .invalidURL
         }
-        var endpoint = Endpoint<RelayInformation?>(path: "", headers: ["Accept": "application/nostr+json"]) { body, _ in
-            RelayInformation(document: body)
+        if let entry = kept[address], stopwatch.elapsed - entry.readAt < lifetime {
+            log.debug("\(redacted: relay.absoluteString)'s information came from the cache")
+            return entry.information
+        }
+        let now = now
+        var endpoint = Endpoint<Answer>(path: "", headers: ["Accept": "application/nostr+json"]) { body, response in
+            let date = response.value(forHTTPHeaderField: "Date").flatMap { try? Date.HTTPFormatStyle().parse($0) }
+            return Answer(information: RelayInformation(document: body), serverDate: date, receivedDate: now())
         }
         endpoint.maximumResponseBytes = Self.maximumDocumentBytes
-        let read: RelayInformation?
+        let answer: Answer
         do throws(APIError) {
-            read = try await makeClient(address).send(endpoint)
+            answer = try await makeClient(address).send(endpoint)
         } catch {
             log.warning("Couldn't fetch \(redacted: relay.absoluteString)'s information: \(error)")
             throw error
         }
-        guard let information = read else {
+        var information = answer.information ?? RelayInformation()
+        if answer.information == nil {
             log.warning("""
                 \(redacted: relay.absoluteString) answered with no information document that can be read: keeping \
                 to the conservative limits
                 """)
-            return RelayInformation()
+        } else {
+            log.info("Read \(redacted: relay.absoluteString)'s information: \(information.supportedNIPs.count) NIP(s)")
         }
-        log.info("Read \(redacted: relay.absoluteString)'s information: \(information.supportedNIPs.count) NIP(s)")
+        information.serverDate = answer.serverDate
+        information.clockOffset = answer.serverDate.map { .seconds($0.timeIntervalSince(answer.receivedDate)) }
+        kept[address] = (information, stopwatch.elapsed)
         return information
     }
 
@@ -93,6 +123,7 @@ public actor RelayInformationFetcher {
         case "ws": components.scheme = "http"
         default: return nil
         }
+        components.percentEncodedHost = components.percentEncodedHost?.lowercased()
         components.fragment = nil
         return components.url
     }
