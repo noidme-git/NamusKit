@@ -3,6 +3,7 @@ package instance_test
 import (
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -81,6 +82,19 @@ func TestSecretPaths(t *testing.T) {
 			}
 		})
 	}
+}
+
+// However many rules an instance file breaks, its refusals keep strict's bounds: MaximumRefusals of them, and then
+// TooManyRefusals at the place of the next.
+func TestParseRefusalsKeepStrictsBounds(t *testing.T) {
+	hostnames := strings.Repeat(`"Relay.example.org",`, 999) + `"Relay.example.org"`
+	_, err := instance.Parse([]byte(edited(t, `["relay.example.org"]`, "["+hostnames+"]")))
+	var want strict.Errors
+	for index := range strict.MaximumRefusals {
+		want = append(want, strict.Error{Path: "$.hostnames[" + strconv.Itoa(index) + "]", Problem: instance.BadHostname})
+	}
+	want = append(want, strict.Error{Path: "$.hostnames[16]", Problem: strict.TooManyRefusals})
+	checkRefusals(t, err, want)
 }
 
 func TestScopeResolvesTheInstanceSecrets(t *testing.T) {
