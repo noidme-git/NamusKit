@@ -2,7 +2,8 @@
 
 What the kits make for the inputs a relay also handles, so a relay's own tests can check that it does the same. The
 kits' tests write these files and check them on every run; a relay's tests only read them. The data is neutral:
-everyday or made-up words, never a person's name, an app's text, a key or an address.
+everyday or made-up words, never a real person's name, an app's text, a real key or a real address. Keys are test
+keys made from a fixed seed, never used anywhere else.
 
 ## An area's file
 
