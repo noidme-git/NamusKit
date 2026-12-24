@@ -72,7 +72,7 @@ struct RelayServiceConformanceTests {
         await harness.relay.waitUntil { $0 == .open }
         let filter = Filter(kinds: [.textNote])
 
-        let subscription = try await service.subscribe(to: [filter], on: [relayURL], id: "notes")
+        let subscription = try await service.subscribe(to: [filter], on: [relayURL], id: "notes", resume: nil)
         #expect(try await socket.nextClientMessage() == .request(subscriptionID: "notes", filters: [filter]))
         var updates = subscription.makeAsyncIterator()
         let note = try makeEvent()
@@ -87,7 +87,7 @@ struct RelayServiceConformanceTests {
     @Test func aSubscriptionThroughTheSeamRefusesAnUnusableID() async {
         let service: any RelayService = RelayPool(clock: ManualClock())
         await #expect(throws: NostrError.invalidSubscriptionID) {
-            try await service.subscribe(to: [Filter()], on: nil, id: "")
+            try await service.subscribe(to: [Filter()], on: nil, id: "", resume: nil)
         }
     }
 }

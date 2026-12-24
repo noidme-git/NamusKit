@@ -37,10 +37,12 @@ import NamusKitRealtime
 ///
 /// A subscription gets the stored events that match, newest first and of one date the lower ID first, each filter's
 /// ``Filter/limit`` taking its newest, up to the relay's cap on a limit; then ``SubscriptionUpdate/endOfStoredEvents``;
-/// then each new event that matches, as it's taken. A fetch reads the stored events in pages, as a ``RelayPool`` reads
-/// them from a relay with that cap. While the relay is unreachable (``setReachable(_:)``) it takes nothing, a
-/// subscription gets no stored events, only their end, a fetch throws ``NostrError/noRelayAnswered``, and
-/// ``connectedRelays()`` is empty, so a reader can tell that nobody answered.
+/// then each new event that matches, as it's taken. With a ``ReadCursor``, it serves the stored events since the
+/// cursor's place, and moves the cursor on to the newest of them as a ``Relay`` does at their end. A fetch reads
+/// the stored events in pages, as a ``RelayPool`` reads them from a relay with that cap. While the relay is
+/// unreachable (``setReachable(_:)``) it takes nothing, a subscription gets no stored events, only their end, a fetch
+/// throws ``NostrError/noRelayAnswered``, and ``connectedRelays()`` is empty, so a reader can tell that nobody
+/// answered.
 ///
 /// It logs nothing: it stands in for a relay, whose answers the code under test logs.
 public actor InMemoryRelay: RelayService {
@@ -136,11 +138,14 @@ public actor InMemoryRelay: RelayService {
     ///   - urls: The relays to subscribe on; every relay, this one, by default.
     ///   - id: The subscription's ID, at most 64 characters; a random one by default. A new subscription with the ID
     ///     of an open one ends that one.
+    ///   - cursor: Where to read on from, and to keep how far reading gets; none by default. It moves on once the
+    ///     stored events are served, while the relay is reachable.
     /// - Throws: ``NostrError/invalidSubscriptionID`` for an empty or overlong ID.
     public func subscribe(
         to filters: [Filter],
         on urls: Set<URL>? = nil,
-        id: String? = nil
+        id: String? = nil,
+        resume cursor: ReadCursor? = nil
     ) throws(NostrError) -> Subscription {
         let id = id ?? SubscriptionID.random()
         try SubscriptionID.validate(id)
@@ -153,10 +158,15 @@ public actor InMemoryRelay: RelayService {
             continuation.finish()
             return subscription
         }
+        let date = now()
+        let filters = cursor?.resumed(filters, on: url, now: date) ?? filters
         if isReachable {
+            var reading = cursor.map { CursorReading($0, relay: url, filters: filters, storedLimit: maximumLimit) }
             for event in storedMatches(of: filters) {
+                reading?.note(event)
                 continuation.yield(.event(event, relay: url))
             }
+            _ = reading?.end(at: date)
         }
         continuation.yield(.endOfStoredEvents)
         subscriptions[id] = OpenSubscription(token: lastToken, filters: filters, continuation: continuation)

@@ -261,15 +261,21 @@ public actor RelayPool: RelayService {
     /// The subscription has the same ID on every relay. It ends when every relay has closed it, when it's no longer
     /// iterated, or with ``unsubscribe(_:)``.
     ///
+    /// With a cursor, each relay is asked only for the events since where the cursor has read it to, and the cursor
+    /// moves on at each relay's own end of stored events, as ``ReadCursor`` says: a relay slow to send them, or gone,
+    /// keeps its own place.
+    ///
     /// - Parameters:
     ///   - filters: Which events to deliver: those matching any of them.
     ///   - urls: The relays to subscribe on; every relay of the pool by default.
     ///   - id: The subscription's ID, at most 64 characters; a random one by default.
+    ///   - cursor: Where to read each relay on from, and to keep how far reading gets; none by default.
     /// - Throws: ``NostrError/invalidSubscriptionID`` for an empty or overlong ID.
     public func subscribe(
         to filters: [Filter],
         on urls: Set<URL>? = nil,
-        id: String? = nil
+        id: String? = nil,
+        resume cursor: ReadCursor? = nil
     ) async throws(NostrError) -> Subscription {
         let id = id ?? SubscriptionID.random()
         do throws(NostrError) {
@@ -289,7 +295,7 @@ public actor RelayPool: RelayService {
         let chosen = members.filter { urls?.contains($0.url) ?? true }
         var sources: [(URL, Subscription)] = []
         for relay in chosen {
-            sources.append((relay.url, try await relay.subscribe(to: filters, id: id)))
+            sources.append((relay.url, try await relay.subscribe(to: filters, id: id, resume: cursor)))
         }
         let (updates, continuation) = AsyncStream.makeStream(
             of: SubscriptionUpdate.self,

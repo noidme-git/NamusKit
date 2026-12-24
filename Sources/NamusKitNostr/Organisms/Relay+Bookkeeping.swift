@@ -13,6 +13,8 @@ struct SubscriptionChannel {
     /// The relay's refusal for want of credentials, while the subscription waits to be sent again once a key is
     /// accepted.
     var heldRefusal: HeldRefusal?
+    /// How far the relay's answer has got, for a subscription that reads on with a cursor.
+    var reading: CursorReading?
 }
 
 /// An event waiting for a relay's answer, and every publish waiting for it.

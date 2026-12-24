@@ -205,6 +205,18 @@ final class RelaySession: Sendable {
         }
     }
 
+    /// Changes the filters the subscription `id` is restored with on the sockets to come, as one that reads on with a
+    /// cursor moves on: the socket carrying the traffic has the subscription already, and isn't sent them again.
+    func restore(_ id: String, with filters: [Filter]) {
+        state.withLock { state in
+            guard state.requests[id] != nil else { return }
+            state.requests[id] = filters
+            if state.sentRequests[id] != nil {
+                state.sentRequests[id] = filters
+            }
+        }
+    }
+
     /// Notes that the current socket is sent the subscription `id` with `filters`.
     func noteRequestSent(_ id: String, filters: [Filter]) {
         state.withLock { $0.sentRequests[id] = filters }

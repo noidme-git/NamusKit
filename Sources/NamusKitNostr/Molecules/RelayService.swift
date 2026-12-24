@@ -27,12 +27,21 @@ public protocol RelayService: Sendable {
     /// Subscribes to the events that match any of `filters`, on the chosen relays: each comes once, then the end of
     /// the stored events, then the new ones as they come.
     ///
+    /// With a cursor, each relay is asked only for the events since where the cursor has read it to, and the cursor
+    /// moves on at the relay's end of its stored events, as ``ReadCursor`` says, so a relaunch reads on from there.
+    ///
     /// - Parameters:
     ///   - filters: Which events to deliver: those matching any of them.
     ///   - urls: The relays to subscribe on, or `nil` for every one.
     ///   - id: The subscription's ID, at most 64 characters, or `nil` for a random one.
+    ///   - cursor: Where to read each relay on from, and to keep how far reading gets, or `nil` for none.
     /// - Throws: ``NostrError/invalidSubscriptionID`` for an empty or overlong ID.
-    func subscribe(to filters: [Filter], on urls: Set<URL>?, id: String?) async throws(NostrError) -> Subscription
+    func subscribe(
+        to filters: [Filter],
+        on urls: Set<URL>?,
+        id: String?,
+        resume cursor: ReadCursor?
+    ) async throws(NostrError) -> Subscription
 
     /// Closes a subscription on every relay it's open on, and ends its sequence. Does nothing for one already closed,
     /// or replaced by a newer one with the same ID.
