@@ -273,4 +273,38 @@ struct RelayPoolTransportTests {
         #expect(await relay.storedEvents.map(\.createdAt) == [clock.startDate])
         #expect(signer.requests.count == 1)
     }
+
+    // MARK: A gift wrap's back-dating
+
+    @Test func aWrapDatedTwoDaysBackIsSentAsItIsForItsRemainingDay() async throws {
+        let relay = relay(window: .seconds(3 * 86_400))
+        await relay.setReachable(false)
+        let transport = transport(over: relay, datedBack: .seconds(2 * 86_400))
+        #expect(await transport.send(Self.item) == .unavailable)
+        clock.advance(by: .seconds(12 * 3_600))
+        #expect(await transport.send(Self.item) == .unavailable)
+        clock.advance(by: .seconds(11 * 3_600))
+        await relay.setReachable(true)
+
+        #expect(await transport.send(Self.item) == .accepted)
+
+        let wrap = try #require(await relay.storedEvents.first)
+        #expect(wrap.createdAt == clock.startDate.addingTimeInterval(-2 * 86_400))
+        #expect(signer.requests.count == 1)
+    }
+
+    @Test func aWrapDatedTwoDaysBackIsMadeAgainOnceItsDayIsOver() async throws {
+        let relay = relay(window: .seconds(3 * 86_400))
+        await relay.setReachable(false)
+        let transport = transport(over: relay, datedBack: .seconds(2 * 86_400))
+        #expect(await transport.send(Self.item) == .unavailable)
+        clock.advance(by: .seconds(25 * 3_600))
+        await relay.setReachable(true)
+
+        #expect(await transport.send(Self.item) == .accepted)
+
+        let wrap = try #require(await relay.storedEvents.first)
+        #expect(wrap.createdAt == clock.date.addingTimeInterval(-2 * 86_400))
+        #expect(await relay.receivedEvents.count == 2)
+    }
 }
