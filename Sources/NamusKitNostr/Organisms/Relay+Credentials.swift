@@ -91,23 +91,22 @@ extension Relay {
 
     /// Settles the socket's credentials when the relay hasn't finished with them in time: keys it gave no verdict
     /// on count as refused, and a socket it never challenged has none accepted. Then no refusal held on the socket
-    /// waits any longer: what a key accepted since lifts goes again, and the rest is refused.
+    /// waits any longer: what a key accepted since lifts goes again, and the rest is refused. A socket the traffic has
+    /// moved off meanwhile has nothing left to settle: its refusals are forgotten.
     private func credentialDeadlinePassed(token: UInt64) {
         guard let deadline = credentialDeadline, deadline.token == token else { return }
         credentialDeadline = nil
         let ended = session.withState { state -> RelaySession.CredentialPhase? in
-            state.socket == deadline.socket ? state.settle() : nil
+            state.socket == deadline.socket ? state.credentialPhase.settle() : nil
         }
         switch ended {
-        case nil:
-            return
-        case .notAsked:
+        case .notAsked?:
             log.warning("\(redacted: url.absoluteString) asked for credentials but sent no challenge")
-        case .answering(let pending, _):
+        case .answering(let pending, _)?:
             log.warning("\(redacted: url.absoluteString) gave no verdict on \(pending.count) credentials")
-        case .settled:
-            // Settled by a new socket's setup, whose verdicts this actor doesn't see: a refusal from the socket before
-            // it, read once the setup had begun, counts as the new socket's and still waits.
+        case .settled?, nil:
+            // A verdict that settles the socket stops its wait first. Without a phase, a new socket has taken the
+            // traffic over since, and was sent what this one refused: those refusals are only forgotten.
             break
         }
         releaseHeldRefusals(isFinal: true)
@@ -130,7 +129,7 @@ extension Relay {
             responses.append(response)
         }
         let socket = session.withState { state in
-            state.beginAnswering(pending)
+            state.credentialPhase = RelaySession.CredentialPhase(answering: pending)
             return state.socket
         }
         guard !responses.isEmpty else {
@@ -153,7 +152,7 @@ extension Relay {
     /// refused.
     func takeCredentialVerdict(on id: Event.ID, isAccepted: Bool, reason: RelayReason) -> Bool {
         let verdict = session.withState { state -> (key: PublicKey, isSettled: Bool)? in
-            guard let key = state.takeVerdict(on: id, isAccepted: isAccepted) else { return nil }
+            guard let key = state.credentialPhase.takeVerdict(on: id, isAccepted: isAccepted) else { return nil }
             if case .settled = state.credentialPhase {
                 return (key, true)
             }

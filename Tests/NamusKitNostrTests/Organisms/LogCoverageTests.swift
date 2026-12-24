@@ -149,13 +149,17 @@ struct LogCoverageTests {
     }
 
     @Test func aRelayLogsTheSubscriptionsItSendsASocketOnceItOpens() async throws {
-        let harness = RelayHarness(credentials: [alice], configuration: Self.challengedAtConnect(seconds: 5), log: log)
+        let harness = RelayHarness(log: log)
+        let early = try await harness.relay.subscribe(to: [Filter()], id: "alice-early")
         await harness.relay.start()
         let socket = try await harness.server.nextSocket()
+        // The socket holds its writes, so its setup is still restoring what it had when the next subscription comes.
+        socket.setHoldsSends(true)
         socket.accept()
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(5)) }
+        _ = try await socket.nextHeldSend()
         let late = try await harness.relay.subscribe(to: [Filter()], id: "alice-late")
-        harness.clock.advance(by: .seconds(5))
+        socket.setHoldsSends(false)
+        _ = try await socket.nextClientMessage()
         _ = try await socket.nextClientMessage()
 
         expectEntry(
@@ -165,7 +169,7 @@ struct LogCoverageTests {
         )
         expectEntry(.debug, "nostr.relay", "Sending 1 subscription(s) made while the socket was set up")
         expectNothingPersonal()
-        withExtendedLifetime(late) {}
+        withExtendedLifetime((early, late)) {}
     }
 
     // MARK: Credentials

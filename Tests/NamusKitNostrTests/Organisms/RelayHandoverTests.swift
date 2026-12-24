@@ -102,6 +102,33 @@ struct RelayHandoverTests {
         #expect(await updates.next() == .closed(refusal, relay: relayURL))
         #expect(await updates.next() == nil)
     }
+
+    // MARK: Each socket's own credentials
+
+    @Test func aChallengeOnTheOldSocketLeavesTheNewSocketsLoginAlone() async throws {
+        let handover = HandoverHarness()
+        let relay = handover.relay
+        let first = try await handover.openFirstSocket()
+        let second = try await handover.openSecondSocket()
+
+        // The second socket's relay challenges; while its verdict is awaited, the first socket's relay challenges too.
+        second.deliver(.challenge("challenge-2"))
+        let login = try await readChallengeResponse(on: second, challenge: "challenge-2", key: alice)
+        first.deliver(.challenge("challenge-1"))
+        let oldLogin = try await readChallengeResponse(on: first, challenge: "challenge-1", key: alice)
+
+        // The second socket's relay accepts the key, and the traffic moves there.
+        second.acknowledge(login)
+        await handover.waitForTakeOver()
+        #expect(await relay.acceptedKeys == [alice.publicKey])
+
+        // The first socket's verdict on its own challenge comes late, as it drains: it settles nothing on the second.
+        first.deliver(.eventResult(eventID: oldLogin.id, isAccepted: false, reason: RelayReason("blocked: too late")))
+        first.deliver(.notice("after the verdict"))
+        var notices = relay.notices.makeAsyncIterator()
+        #expect(await notices.next() == "after the verdict")
+        #expect(await relay.acceptedKeys == [alice.publicKey])
+    }
 }
 
 // MARK: - The handover's script
