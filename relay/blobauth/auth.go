@@ -29,9 +29,9 @@ const (
 	VerbDelete Verb = "delete"
 )
 
-// The problems Check finds, beside the header's (httpauth's NoCredential, NotBase64 and NotAnEvent) and the event's
-// own (nostr's BadExpiration, WrongID and BadSignature). A server answers each with 401 Unauthorized, and may log
-// which it was: none holds a value from the request.
+// The problems Check and Accept find, beside the header's (httpauth's NoCredential, NotBase64 and NotAnEvent) and the
+// event's own (nostr's BadExpiration, WrongID and BadSignature). A server answers each with 401 Unauthorized, but
+// where one says otherwise, and may log which it was: none holds a value from the request.
 const (
 	// WrongKind is an event of another kind than 24242.
 	WrongKind strict.Problem = "authorization isn't kind 24242"
