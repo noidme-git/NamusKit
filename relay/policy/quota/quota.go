@@ -138,7 +138,7 @@ func (q *Quota) planFor(in policy.Input, f policy.Facts) plan {
 	}
 	a, _ := ev.Address()
 	kept, known := f.Address(a)
-	if known && !isNewer(ev, kept) {
+	if known && !ev.Replaces(kept.Made.Unix(), kept.ID) {
 		return p // a version the relay drops, as it keeps a newer one, or a deletion made after it
 	}
 	v := q.read(ev)
@@ -179,14 +179,6 @@ func (q *Quota) freedBy(deletion nostr.Event, f policy.Facts) []write {
 		writes = append(writes, write{a, kept})
 	}
 	return writes
-}
-
-// isNewer reports whether ev is newer than the newest version kept says its address has, as NIP-01 orders an
-// address's versions: made later, or in the same second with the lower ID. After a deletion freed the address, a
-// version made in the deletion's second or before it isn't newer (NIP-09).
-func isNewer(ev nostr.Event, kept policy.AddressFacts) bool {
-	made := madeAt(ev)
-	return made.After(kept.Made) || made.Equal(kept.Made) && kept.ID != "" && ev.ID < kept.ID
 }
 
 // madeAt is when ev says it was made: its created_at.

@@ -52,8 +52,8 @@ type AddressFacts struct {
 	// Freed reports that a deletion or a moderator's takedown freed its slot, and no newer version took it again.
 	Freed bool
 	// Made is when its newest version was made, as that version's created_at gives it; or, once a deletion freed it,
-	// when the deletion was made. A version made before it, or in its second with a higher ID than ID, is one a
-	// relay drops (NIP-01, NIP-09).
+	// when the deletion was made. A version that doesn't replace the one Made and ID name (nostr.Event.Replaces) is
+	// one a relay drops (NIP-01, NIP-09).
 	Made time.Time
 	// ID is its newest version's ID, which breaks a tie between versions made in one second: the lower ID wins
 	// (NIP-01). It's empty once a deletion freed the address, so no version made in the deletion's second wins.
