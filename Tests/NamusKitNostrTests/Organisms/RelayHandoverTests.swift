@@ -52,6 +52,56 @@ struct RelayHandoverTests {
         second.acknowledge(event)
         #expect(await publishing.value == .accepted(RelayReason("")))
     }
+
+    // MARK: Refusals for want of credentials from the old socket
+
+    @Test func aRefusalForWantOfCredentialsFromTheOldSocketGoesAgainOnTheNewSocketAfterItsLogin() async throws {
+        let handover = HandoverHarness()
+        let relay = handover.relay
+        let first = try await handover.openFirstSocket()
+        let second = try await handover.openSecondSocket()
+        let window = try await handover.refuseOnTheFirstSocket(first, reason: RelayReason("auth-required: log in"))
+
+        // The second socket's relay challenges, and accepts the key: both go out on it after the login.
+        second.deliver(.challenge("challenge-2"))
+        second.acknowledge(try await readChallengeResponse(on: second, challenge: "challenge-2", key: alice))
+        await handover.waitForTakeOver()
+        #expect(try Array(second.sentClientMessages().dropFirst()) == [window.request, .event(window.event)])
+
+        second.acknowledge(window.event)
+        #expect(await window.publishing.value == .accepted(RelayReason("")))
+        let delivered = try makeEvent("after the login")
+        second.deliver(.event(subscriptionID: "late", delivered))
+        var updates = window.subscription.makeAsyncIterator()
+        #expect(await updates.next() == .event(delivered, relay: relayURL))
+
+        // Nothing is held for ever: once the wait for the first socket's credentials passes, its refusal is gone.
+        handover.clock.advance(by: .seconds(10))
+        await waitUntil { await relay.isHoldingRefusal(of: "late") == false }
+    }
+
+    @Test func aRefusalForWantOfCredentialsFromTheOldSocketEndsWithTheNewSocketsOwnOnceItRefusesTheKey() async throws {
+        let handover = HandoverHarness()
+        let first = try await handover.openFirstSocket()
+        let second = try await handover.openSecondSocket()
+        let window = try await handover.refuseOnTheFirstSocket(first, reason: RelayReason("auth-required: log in"))
+
+        // The second socket's relay refuses the key; both still go out on it, after its verdict.
+        second.deliver(.challenge("challenge-2"))
+        let login = try await readChallengeResponse(on: second, challenge: "challenge-2", key: alice)
+        second.deliver(.eventResult(eventID: login.id, isAccepted: false, reason: RelayReason("blocked: no")))
+        await handover.waitForTakeOver()
+        #expect(try Array(second.sentClientMessages().dropFirst()) == [window.request, .event(window.event)])
+
+        // Its relay refuses both for want of credentials too: with every verdict given, that refusal is final.
+        let refusal = RelayReason("auth-required: members only")
+        second.deliver(.closed(subscriptionID: "late", reason: refusal))
+        second.deliver(.eventResult(eventID: window.event.id, isAccepted: false, reason: refusal))
+        #expect(await window.publishing.value == .refused(refusal))
+        var updates = window.subscription.makeAsyncIterator()
+        #expect(await updates.next() == .closed(refusal, relay: relayURL))
+        #expect(await updates.next() == nil)
+    }
 }
 
 // MARK: - The handover's script
@@ -107,6 +157,31 @@ struct HandoverHarness {
     func waitForTakeOver() async {
         await waitUntil { clock.pendingWaits.contains(.seconds(2)) }
     }
+
+    /// What the first socket's relay refused for want of credentials while the second socket is set up.
+    struct Refused {
+        let subscription: Subscription
+        let request: ClientMessage
+        let event: Event
+        let publishing: Task<PublishOutcome, Never>
+    }
+
+    /// Subscribes and publishes while the second socket is set up, and has the first socket's relay refuse both with
+    /// `reason`; returns once the relay holds both refusals.
+    func refuseOnTheFirstSocket(_ first: ScriptedSocket, reason: RelayReason) async throws -> Refused {
+        let subscription = try await relay.subscribe(to: [Filter()], id: "late")
+        let request = ClientMessage.request(subscriptionID: "late", filters: [Filter()])
+        #expect(try await first.nextClientMessage() == request)
+        let event = try makeEvent()
+        let publishing = Task { [relay] in await relay.publish(event) }
+        #expect(try await first.nextClientMessage() == .event(event))
+        await waitUntil { relay.isWaitingForAnAnswer(to: event) }
+        first.deliver(.closed(subscriptionID: "late", reason: reason))
+        first.deliver(.eventResult(eventID: event.id, isAccepted: false, reason: reason))
+        await waitUntil { await relay.isHoldingRefusal(of: "late") }
+        await waitUntil { await relay.isHoldingRefusal(ofEvent: event.id) }
+        return Refused(subscription: subscription, request: request, event: event, publishing: publishing)
+    }
 }
 
 extension ScriptedSocket {
@@ -120,6 +195,11 @@ extension ScriptedSocket {
 }
 
 extension Relay {
+    /// Whether the event with `id` is holding a refusal for want of credentials.
+    func isHoldingRefusal(ofEvent id: Event.ID) -> Bool {
+        publications[id]?.heldRefusal != nil
+    }
+
     /// Whether `event` is written and waits for the relay's answer, so a new socket is sent it again.
     nonisolated func isWaitingForAnAnswer(to event: Event) -> Bool {
         session.withState { $0.unanswered[event.id] != nil }
