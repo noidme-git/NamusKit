@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"iter"
+	"math"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -119,8 +120,13 @@ const (
 // give reads the events the command prints and gives them to yield, up to limit, and returns how the read ended
 // before the command's output did, or nil once it read all of it.
 func (s *ScanSource) give(out io.Reader, limit *int64, yield func(nostr.Event, error) bool) error {
+	// A scanner takes a line shorter than its largest buffer, so the buffer may grow to one byte past the limit.
+	largest := s.opts.MaxLine
+	if largest < math.MaxInt {
+		largest++
+	}
 	lines := bufio.NewScanner(out)
-	lines.Buffer(make([]byte, 0, min(s.opts.MaxLine+1, 64<<10)), s.opts.MaxLine+1)
+	lines.Buffer(make([]byte, 0, min(largest, 64<<10)), largest)
 	for given := int64(0); ; given++ {
 		if limit != nil && given >= *limit {
 			return errLimit
