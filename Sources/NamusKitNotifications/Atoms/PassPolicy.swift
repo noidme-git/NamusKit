@@ -2,7 +2,8 @@
 ///
 /// The defaults suit a relay that keeps a pass's every class for 90 days and a line for 400: passes are made again
 /// after 40 to 50 days, each person's on a day of their own, and lines are sent again 60 days before the relay would
-/// drop them, at most 64 to a request and one request every 5 seconds.
+/// drop them, at most 64 to a request and one request every 5 seconds. While lines matter, the book asks the relay at
+/// most once a day whether it has started afresh and forgotten them.
 ///
 /// ```swift
 /// var policy = PassPolicy()
@@ -24,6 +25,10 @@ public struct PassPolicy: Sendable, Equatable {
     public var requestSpacing: Duration
     /// The most lines one request carries, from 1 to 255.
     public var linesPerRequest: Int
+    /// How long the book goes without an answer from the relay, while its lines matter, before it asks whether the
+    /// relay has started afresh, and so forgotten them. Revoked holders may wake the device for up to this long after
+    /// the relay starts afresh.
+    public var freshStartCheckInterval: Duration
 
     /// Creates a policy.
     ///
@@ -35,6 +40,8 @@ public struct PassPolicy: Sendable, Equatable {
     ///   - resendBeforeLapse: How long before the relay would drop a line it's sent again; 60 days by default.
     ///   - requestSpacing: The least time between two requests of lines; 5 seconds by default.
     ///   - linesPerRequest: The most lines one request carries, from 1 to 255; 64 by default.
+    ///   - freshStartCheckInterval: How long the book goes without an answer from the relay, while its lines matter,
+    ///     before it asks whether the relay has started afresh; a day by default.
     public init(
         softLife: Duration = .seconds(90 * 86_400),
         renewAfter: Duration = .seconds(40 * 86_400),
@@ -42,7 +49,8 @@ public struct PassPolicy: Sendable, Equatable {
         lineLife: Duration = .seconds(399 * 86_400),
         resendBeforeLapse: Duration = .seconds(60 * 86_400),
         requestSpacing: Duration = .seconds(5),
-        linesPerRequest: Int = 64
+        linesPerRequest: Int = 64,
+        freshStartCheckInterval: Duration = .seconds(86_400)
     ) {
         self.softLife = softLife
         self.renewAfter = renewAfter
@@ -51,5 +59,6 @@ public struct PassPolicy: Sendable, Equatable {
         self.resendBeforeLapse = resendBeforeLapse
         self.requestSpacing = requestSpacing
         self.linesPerRequest = linesPerRequest
+        self.freshStartCheckInterval = freshStartCheckInterval
     }
 }

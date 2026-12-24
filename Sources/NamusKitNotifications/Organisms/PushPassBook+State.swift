@@ -41,8 +41,11 @@ extension PushPassBook {
         var given: [PassAudience: Given] = [:]
         /// The line of each revoked audience.
         var lines: [PassAudience: Line] = [:]
-        /// The relay's state's generation, as its last answer to a request of lines gave it.
+        /// The relay's state's generation, as its last answer that carried one gave it.
         var generation: String?
+        /// When the relay last answered the book, by its clock, in whole seconds since 1970: its generation is known as
+        /// of then. Nil before it ever has.
+        var heardAt: Int64?
 
         private static let format = EnvelopeFormat<StateVersion>()
 

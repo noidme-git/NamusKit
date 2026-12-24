@@ -39,7 +39,8 @@ import NamusKitWire
 /// Revoking an audience asks the relay to deny every pass made for it, the ones its holder already has included: a
 /// line, signed with the install key and named by a key only passes for that audience lead to. Lines go in requests
 /// of at most ``PassPolicy/linesPerRequest``, ``PassPolicy/requestSpacing`` apart, and go again before the relay would
-/// drop them and whenever it has started afresh. One the relay didn't take waits for the next request.
+/// drop them and whenever it has started afresh, which the book asks when the relay hasn't answered it for
+/// ``PassPolicy/freshStartCheckInterval``. One the relay didn't take waits for the next request.
 ///
 /// The book dates passes and times lines by the relay's clock, as its client's ``PushRelayClient/relayTime`` gives it,
 /// so a device whose clock is wrong still makes passes the relay takes. A pass dated more than a day ahead of that
@@ -70,6 +71,8 @@ public actor PushPassBook {
     static let installKeyName = "install"
     /// The relay's operation that sets an install's lines.
     static let linesOperation = "set"
+    /// The relay's operation that asks nothing, answered with its state's generation.
+    static let freshStartOperation = "hello"
     /// How far ahead of the relay's clock, in seconds, a pass may be dated before it's due: one dated further was made
     /// by a clock that has since been corrected, and the relay refuses it until its own clock catches up.
     static let madeAheadLimit: Int64 = 86_400
@@ -119,7 +122,10 @@ public actor PushPassBook {
     ) {
         precondition((1...255).contains(policy.linesPerRequest), "A request carries from 1 to 255 lines.")
         precondition(
-            [policy.softLife, policy.renewAfter, policy.lineLife, policy.resendBeforeLapse].allSatisfy { $0 > .zero }
+            [
+                policy.softLife, policy.renewAfter, policy.lineLife, policy.resendBeforeLapse,
+                policy.freshStartCheckInterval
+            ].allSatisfy { $0 > .zero }
                 && policy.renewJitter >= .zero && policy.requestSpacing >= .zero,
             "A pass policy's durations are positive."
         )
@@ -176,7 +182,8 @@ public actor PushPassBook {
     }
 
     /// Makes again every pass that's due, and gives those to send again to their holders. Then it sends the lines
-    /// that wait or that the relay would soon drop.
+    /// that wait or that the relay would soon drop, and asks the relay whether it has started afresh when it hasn't
+    /// answered for the policy's ``PassPolicy/freshStartCheckInterval``.
     ///
     /// Call it when the app opens, and each time the client's `sealingKeyUpdates()` gives a key: every pass sealed to
     /// another key is due.
@@ -186,6 +193,7 @@ public actor PushPassBook {
     public func renewDue() async -> [PassAudience: PushPass] {
         let renewed = await renewPasses()
         await sendLines()
+        await checkForFreshStart()
         return renewed
     }
 

@@ -3,8 +3,8 @@ import NamusKitCore
 import NamusKitIdentity
 import NamusKitWire
 
-// The book's lines on the relay: sending those that wait or lapse soon, in requests spaced on its clock, and what the
-// relay answered.
+// The book's lines on the relay: sending those that wait or lapse soon, in requests spaced on its clock, what the
+// relay answered, and asking it whether it has started afresh.
 
 extension PushPassBook {
     // MARK: Lines
@@ -47,6 +47,28 @@ extension PushPassBook {
         }
     }
 
+    /// Asks the relay whether it has started afresh, and so forgotten the lines, when it hasn't answered the book for
+    /// the policy's ``PassPolicy/freshStartCheckInterval`` and lines matter; if it has, they go again.
+    func checkForFreshStart() async {
+        let time = relayNow
+        let state = currentState()
+        guard !state.lines.isEmpty else { return }
+        if let heardAt = state.heardAt, time >= heardAt,
+           time - heardAt < policy.freshStartCheckInterval.components.seconds {
+            return
+        }
+        log.debug("Asking the push relay whether it started afresh")
+        guard case .answered(let json) = await client.send(operation: Self.freshStartOperation) else {
+            log.warning("The push relay didn't say whether it started afresh")
+            return
+        }
+        // Read again: another call may have changed the book while the relay answered.
+        var answered = currentState()
+        learn(RelayAnswer(json).generation, in: &answered, at: relayNow)
+        save(answered)
+        await sendLines()
+    }
+
     /// Whether `line` goes to the relay at `time`: it waits, or the relay drops it within the policy's
     /// ``PassPolicy/resendBeforeLapse`` or sooner.
     private func needsSending(_ line: Line, at time: Int64) -> Bool {
@@ -77,9 +99,9 @@ extension PushPassBook {
             log.warning("\(batch.count) lines wait for the push relay")
             return .later
         }
-        let answer = LineAnswer(json)
+        let answer = RelayAnswer(json)
         var state = currentState()
-        learn(answer.generation, in: &state)
+        learn(answer.generation, in: &state, at: relayNow)
         let next: NextRequest
         switch answer.result {
         case .taken:
@@ -111,9 +133,10 @@ extension PushPassBook {
         return next
     }
 
-    /// Notes the relay's state's generation an answer gave, if any: a new one, after another, means the relay has
-    /// started afresh and forgotten its lines, so they all go again.
-    private func learn(_ generation: String?, in state: inout State) {
+    /// Notes that the relay answered at `time`, and the generation of its state the answer gave, if any: a new one,
+    /// after another, means the relay has started afresh and forgotten its lines, so they all go again.
+    private func learn(_ generation: String?, in state: inout State, at time: Int64) {
+        state.heardAt = time
         guard let generation, generation != state.generation else { return }
         if state.generation != nil {
             for audience in state.lines.keys {
@@ -135,8 +158,8 @@ private enum NextRequest {
     case later
 }
 
-/// What the relay answered a request of lines.
-private struct LineAnswer {
+/// What the relay answered a request of lines, or asked whether it has started afresh.
+private struct RelayAnswer {
     enum Result: Equatable {
         /// The relay took the lines.
         case taken

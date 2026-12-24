@@ -240,6 +240,30 @@ struct PushPassRenewalTests {
         _ = await fixture.book.renewDue()
         #expect(fixture.lineRequests.count == 2)
     }
+
+    // MARK: The relay starting afresh
+
+    @Test func aDayAfterTheRelayLastAnsweredTheBookAsksWhetherItStartedAfreshAndSendsTheLinesAgain() async throws {
+        let fixture = try await makeFixture([Self.noJitter], replies: [
+            .answer("ok", fields: ["gen": .string("g1")]),
+            .answer("ok", fields: ["gen": .string("g2")]),
+            .answer("ok", fields: ["gen": .string("g2")])
+        ])
+        await fixture.book.revoke(Self.noJitter)
+
+        fixture.clock.advance(by: .seconds(Self.day - 1))
+        _ = await fixture.book.renewDue()
+        let withinADay = fixture.relay.received.count
+        fixture.clock.advance(by: .seconds(1))
+        _ = await fixture.book.renewDue()
+        _ = await fixture.book.renewDue()
+
+        #expect(withinADay == 1)
+        let operations = fixture.relay.received.map { $0.fields["op"] }
+        #expect(operations == [.string("set"), .string("hello"), .string("set")])
+        let resent = try #require(fixture.lineRequests.last)
+        #expect(PushPassBookFixture.entries(of: resent).count == 1)
+    }
 }
 
 extension Array {

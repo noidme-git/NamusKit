@@ -82,6 +82,7 @@ struct PushPassValueTests {
         #expect(policy.resendBeforeLapse == .seconds(60 * day))
         #expect(policy.requestSpacing == .seconds(5))
         #expect(policy.linesPerRequest == 64)
+        #expect(policy.freshStartCheckInterval == .seconds(day))
     }
 
     @Test func aPolicyTakesAnAppsOwnTimings() {

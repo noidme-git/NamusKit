@@ -175,6 +175,38 @@ extension LogCoverageTests {
         try await expectNothingSecret(fromBook: fixture, audiences: audiences, passes: [pass])
     }
 
+    @Test func aPushPassBookLogsWhenItAsksWhetherTheRelayStartedAfresh() async throws {
+        let fixture = passBookFixture(replies: [
+            .answer("ok", fields: ["gen": .string("g1")]),
+            .response(.failure(.cannotConnectToHost)),
+            .answer("ok", fields: ["gen": .string("g2")])
+        ])
+        await fixture.giveTokens()
+        let audience = PassAudience()
+        let pass = try await fixture.book.pass(for: audience, classes: PushClasses(rawValue: 1))
+        await fixture.book.revoke(audience)
+        let before = passBookEntries.count
+
+        fixture.advance(days: 1)
+        _ = await fixture.book.renewDue()
+        _ = await fixture.book.renewDue()
+
+        let category = Self.passBookCategory
+        let noneDue = Written(.debug, category, "No pass is due")
+        let asking = Written(.debug, category, "Asking the push relay whether it started afresh")
+        #expect(Array(passBookEntries.dropFirst(before)) == [
+            noneDue,
+            asking,
+            Written(.warning, category, "The push relay didn't say whether it started afresh"),
+            noneDue,
+            asking,
+            Written(.notice, category, "The push relay started afresh: its 1 lines go again"),
+            Written(.debug, category, "Sending 1 lines"),
+            Written(.info, category, "The push relay took 1 lines")
+        ])
+        try await expectNothingSecret(fromBook: fixture, audiences: [audience], passes: [pass])
+    }
+
     @Test func aPushPassBookLogsAnInstallKeyAndASavedBookItCantRead() async throws {
         let secrets = FaultInjectingSecretStore()
         let fixture = passBookFixture(secrets: secrets)
