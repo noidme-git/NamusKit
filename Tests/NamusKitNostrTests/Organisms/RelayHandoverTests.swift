@@ -129,6 +129,128 @@ struct RelayHandoverTests {
         #expect(await notices.next() == "after the verdict")
         #expect(await relay.acceptedKeys == [alice.publicKey])
     }
+
+    // MARK: What stays as it was
+
+    @Test func oneSocketIsSentEachSubscriptionAndEventOnce() async throws {
+        let harness = RelayHarness()
+        await harness.relay.start()
+        // Made while the socket opens: the subscription goes out in its setup, the event once it's open.
+        let subscription = try await harness.relay.subscribe(to: [Filter()], id: "all")
+        let event = try makeEvent()
+        let publishing = Task { await harness.relay.publish(event) }
+        let socket = try await harness.server.nextSocket()
+        socket.accept()
+        let request = ClientMessage.request(subscriptionID: "all", filters: [Filter()])
+        #expect(try await socket.nextClientMessage() == request)
+        #expect(try await socket.nextClientMessage() == .event(event))
+        socket.acknowledge(event)
+        #expect(await publishing.value == .accepted(RelayReason("")))
+
+        // A later subscription is the next thing sent: nothing went twice before it.
+        let probe = try await harness.relay.subscribe(to: [Filter(kinds: [.reaction])], id: "probe")
+        let probing = ClientMessage.request(subscriptionID: "probe", filters: [Filter(kinds: [.reaction])])
+        #expect(try await socket.nextClientMessage() == probing)
+        #expect(try socket.sentClientMessages() == [request, .event(event), probing])
+        withExtendedLifetime((subscription, probe)) {}
+    }
+
+    @Test func aHandoverWithNothingInFlightSendsEachLiveSubscriptionOnceOnTheNewSocket() async throws {
+        let handover = HandoverHarness()
+        let relay = handover.relay
+        let first = try await handover.openFirstSocket()
+        let notes = try await relay.subscribe(to: [Filter(kinds: [.textNote])], id: "notes")
+        let reactions = try await relay.subscribe(to: [Filter(kinds: [.reaction])], id: "reactions")
+        let gone = try await relay.subscribe(to: [Filter()], id: "gone")
+        for _ in 0..<3 {
+            _ = try await first.nextClientMessage()
+        }
+        await relay.unsubscribe(gone)
+        #expect(try await first.nextClientMessage() == .close(subscriptionID: "gone"))
+
+        let second = try await handover.openSecondSocket()
+        handover.clock.advance(by: HandoverHarness.challengeWait)
+        await handover.waitForTakeOver()
+
+        // The live subscriptions, each once and in the order they were made; a later one is the next thing sent.
+        let probe = try await relay.subscribe(to: [Filter()], id: "probe")
+        #expect(try await second.nextClientMessage()
+            == .request(subscriptionID: "notes", filters: [Filter(kinds: [.textNote])]))
+        #expect(try await second.nextClientMessage()
+            == .request(subscriptionID: "reactions", filters: [Filter(kinds: [.reaction])]))
+        #expect(try await second.nextClientMessage() == .request(subscriptionID: "probe", filters: [Filter()]))
+        withExtendedLifetime((notes, reactions, probe)) {}
+    }
+
+    @Test func aLateEndOrAnswerFromTheClosedSocketResolvesNothing() async throws {
+        let handover = HandoverHarness()
+        let relay = handover.relay
+        let first = try await handover.openFirstSocket()
+        let subscription = try await relay.subscribe(to: [Filter()], id: "all")
+        let request = ClientMessage.request(subscriptionID: "all", filters: [Filter()])
+        #expect(try await first.nextClientMessage() == request)
+        let event = try makeEvent()
+        let publishing = Task { await relay.publish(event) }
+        #expect(try await first.nextClientMessage() == .event(event))
+        await waitUntil { relay.isWaitingForAnAnswer(to: event) }
+
+        // The traffic moves to the second socket, which is sent both again; the first drains, then is closed.
+        let second = try await handover.openSecondSocket()
+        handover.clock.advance(by: HandoverHarness.challengeWait)
+        await handover.waitForTakeOver()
+        #expect(try second.sentClientMessages() == [request, .event(event)])
+        handover.clock.advance(by: .seconds(2))
+        await waitUntil { first.isClosed }
+
+        // What the first socket sends now reaches nothing: the second socket's answers are the ones that count.
+        first.deliver(.endOfStoredEvents(subscriptionID: "all"))
+        first.acknowledge(event)
+        let stored = try makeEvent("stored")
+        second.deliver(.event(subscriptionID: "all", stored))
+        second.deliver(.endOfStoredEvents(subscriptionID: "all"))
+        var updates = subscription.makeAsyncIterator()
+        #expect(await updates.next() == .event(stored, relay: relayURL))
+        #expect(await updates.next() == .endOfStoredEvents)
+        let refusal = RelayReason("blocked: not here")
+        second.deliver(.eventResult(eventID: event.id, isAccepted: false, reason: refusal))
+        #expect(await publishing.value == .refused(refusal))
+    }
+
+    @Test func stoppingWhileANewSocketIsSetUpEndsEveryWaitAsBefore() async throws {
+        let handover = HandoverHarness()
+        let relay = handover.relay
+        let first = try await handover.openFirstSocket()
+        let subscription = try await relay.subscribe(to: [Filter()], id: "all")
+        let request = ClientMessage.request(subscriptionID: "all", filters: [Filter()])
+        #expect(try await first.nextClientMessage() == request)
+        let second = try await handover.openSecondSocket()
+        let reason = RelayReason("auth-required: log in")
+        let window = try await handover.refuseOnTheFirstSocket(first, reason: reason)
+
+        // The event waiting for credentials fails at once, as stopped; the second socket's setup ends with it.
+        await relay.stop()
+        #expect(await window.publishing.value == .failed(.stopped))
+        #expect(relay.state == .closed(.stopped))
+        await waitUntil { second.isClosed }
+
+        // The subscription's refusal ends once the wait for the first socket's credentials passes.
+        handover.clock.advance(by: .seconds(10))
+        var refused = window.subscription.makeAsyncIterator()
+        #expect(await refused.next() == .closed(reason, relay: relayURL))
+        #expect(await refused.next() == nil)
+
+        // The live subscription stays open, and goes out again, once, on the next socket.
+        await relay.start()
+        let third = try await handover.harness.server.nextSocket()
+        third.accept()
+        await waitUntil { handover.clock.pendingWaits.contains(HandoverHarness.challengeWait) }
+        handover.clock.advance(by: HandoverHarness.challengeWait)
+        #expect(try await third.nextClientMessage() == request)
+        let probe = try await relay.subscribe(to: [Filter(kinds: [.reaction])], id: "probe")
+        #expect(try await third.nextClientMessage()
+            == .request(subscriptionID: "probe", filters: [Filter(kinds: [.reaction])]))
+        withExtendedLifetime((subscription, probe)) {}
+    }
 }
 
 // MARK: - The handover's script
