@@ -37,6 +37,7 @@ import (
 	"syscall"
 
 	"github.com/noidme-git/NamusKit/relay/bans"
+	"github.com/noidme-git/NamusKit/relay/journal"
 	"github.com/noidme-git/NamusKit/relay/reload"
 )
 
@@ -179,7 +180,7 @@ func (w *Writer) Append(entries ...bans.Entry) error {
 		return err
 	}
 	if missing {
-		return syncDir(filepath.Dir(w.path))
+		return journal.SystemFiles().SyncDir(filepath.Dir(w.path))
 	}
 	return nil
 }
@@ -212,17 +213,4 @@ func (w *Writer) logf(format string, values ...any) {
 	if w.log != nil {
 		w.log(fmt.Sprintf(format, values...))
 	}
-}
-
-// syncDir makes what the folder at dir lists, such as a file made in it, last a crash.
-func syncDir(dir string) error {
-	d, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	err = d.Sync()
-	if closeErr := d.Close(); err == nil {
-		err = closeErr
-	}
-	return err
 }
