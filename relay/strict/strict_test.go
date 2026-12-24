@@ -598,22 +598,24 @@ func TestDecodeReadsMapKeysAsEncodingJSONDoes(t *testing.T) {
 }
 
 // pointed is a document whose fields hold values their caller may hold too: a pointer, a map, a slice, and a pointer in
-// a field that takes any value.
+// a field that takes any value; and a field tagged ",string", which strict doesn't take.
 type pointed struct {
-	Note *string        `json:"note"`
-	Sets map[string]int `json:"sets"`
-	List []rule         `json:"list"`
-	Any  any            `json:"any"`
+	Note  *string        `json:"note"`
+	Sets  map[string]int `json:"sets"`
+	List  []rule         `json:"list"`
+	Any   any            `json:"any"`
+	Count int            `json:"count,string"`
 }
 
-// When encoding/json refuses a document strict's own walk passes, such as one with a key the struct a field already
-// points to doesn't have, the document is refused and nothing is stored: not in v, and not in what its pointers, maps
-// and slices hold, which encoding/json writes into as it goes.
+// When encoding/json refuses a document strict's own walk passes, such as a number for a field tagged ",string", which
+// strict reads as its type's and encoding/json wants quoted, the document is refused and nothing is stored: not in v,
+// and not in what its pointers, maps and slices hold, which encoding/json writes into as it goes, before it meets the
+// value it refuses.
 func TestARefusedDocumentWritesNothingItsFieldsHold(t *testing.T) {
 	note := "before"
 	got := pointed{Note: &note, Sets: map[string]int{"a": 1}, List: []rule{{ID: "before"}},
 		Any: &owner{Owner: "before"}}
-	input := `{"note":"after","sets":{"b":2},"list":[{"id":"after"}],"any":{"owner":"after","x":1}}`
+	input := `{"note":"after","sets":{"b":2},"list":[{"id":"after"}],"any":{"owner":"after"},"count":1}`
 	err := strict.Decode([]byte(input), &got)
 	want := strict.Errors{{Path: "$", Problem: strict.ValueRefused}}
 	var refusals strict.Errors
@@ -676,6 +678,85 @@ func TestFieldsEncodingJSONNeverSetsKeepWhatTheyHold(t *testing.T) {
 				t.Errorf("holds a copy of what it held")
 			}
 		})
+	}
+}
+
+// Extra is a part of holder, embedded through a pointer, with a field of its own that takes any value.
+type Extra struct {
+	More any `json:"more"`
+}
+
+// holder is a document whose fields take any value: alone, in a list, in a map, through a pointer to an interface, in
+// a struct it points to, and in one it embeds through a pointer.
+type holder struct {
+	*Extra
+	Any   any            `json:"any"`
+	List  []any          `json:"list"`
+	Map   map[string]any `json:"map"`
+	Point *any           `json:"point"`
+	Inner *holder        `json:"inner"`
+}
+
+// A field that takes any value but holds a pointer that isn't nil is read as what that pointer points to, strictly, as
+// encoding/json decodes into it there. A field that holds nothing, or a value that isn't a pointer, or a map's value or
+// a list's past its end, which encoding/json makes new, takes any value.
+func TestAFieldOfAnyValueIsReadAsThePointerItHolds(t *testing.T) {
+	tests := []struct {
+		name  string
+		holds func() holder
+		input string
+		want  strict.Errors // nil: read, as encoding/json reads it
+	}{
+		{"a key in another case", func() holder { return holder{Any: &owner{}} }, `{"any":{"OWNER":"x"}}`,
+			strict.Errors{{Path: "$.any.OWNER", Problem: strict.KeyInAnotherCase}}},
+		{"a key its struct doesn't take", func() holder { return holder{Any: &owner{}} }, `{"any":{"owner":"x","x":1}}`,
+			strict.Errors{{Path: "$.any.x", Problem: strict.UnknownKey}}},
+		{"a number out of its field's range", func() holder { return holder{Any: &rule{}} }, `{"any":{"limit":256}}`,
+			strict.Errors{{Path: "$.any.limit", Problem: strict.BadNumber}}},
+		{"a value the type it points to refuses", func() holder { return holder{Any: new(even)} }, `{"any":3}`,
+			strict.Errors{{Path: "$.any", Problem: strict.ValueRefused}}},
+		{"in a list", func() holder { return holder{List: []any{&owner{}}} }, `{"list":[{"OWNER":"x"}]}`,
+			strict.Errors{{Path: "$.list[0].OWNER", Problem: strict.KeyInAnotherCase}}},
+		{"in a struct a pointer points to", func() holder { return holder{Inner: &holder{Any: &owner{}}} },
+			`{"inner":{"any":{"OWNER":"x"}}}`,
+			strict.Errors{{Path: "$.inner.any.OWNER", Problem: strict.KeyInAnotherCase}}},
+		{"in a struct embedded through a pointer", func() holder { return holder{Extra: &Extra{More: &owner{}}} },
+			`{"more":{"OWNER":"x"}}`, strict.Errors{{Path: "$.more.OWNER", Problem: strict.KeyInAnotherCase}}},
+		{"what it points to, given", func() holder { return holder{Any: &owner{}} }, `{"any":{"owner":"x"}}`, nil},
+		{"null", func() holder { return holder{Any: &owner{}} }, `{"any":null}`, nil},
+		{"past the list's end", func() holder { return holder{List: []any{&owner{}}} },
+			`{"list":[{"owner":"x"},{"OWNER":"y"}]}`, nil},
+		{"a map's value", func() holder { return holder{Map: map[string]any{"k": &owner{}}} },
+			`{"map":{"k":{"OWNER":"x"}}}`, nil},
+		{"nothing held", func() holder { return holder{} }, `{"any":{"OWNER":"x"}}`, nil},
+		{"a value held, not a pointer", func() holder { return holder{Any: owner{}} }, `{"any":{"OWNER":"x"}}`, nil},
+		{"under an embedded pointer that is nil", func() holder { return holder{} }, `{"more":{"OWNER":"x"}}`, nil},
+		{"a pointer to an interface", func() holder { return holder{Point: new(any)} }, `{"point":{"OWNER":"x"}}`, nil},
+		{"a nil pointer to an interface", func() holder { return holder{} }, `{"point":{"OWNER":"x"}}`, nil},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got := test.holds()
+			err := strict.Decode([]byte(test.input), &got)
+			if test.want == nil {
+				want := test.holds()
+				if jsonErr := json.Unmarshal([]byte(test.input), &want); err != nil || jsonErr != nil ||
+					!reflect.DeepEqual(got, want) {
+					t.Errorf("got %+v, %v; want %+v, as encoding/json reads it (%v)", got, err, want, jsonErr)
+				}
+				return
+			}
+			var refusals strict.Errors
+			if !errors.As(err, &refusals) || !slices.Equal(refusals, test.want) {
+				t.Errorf("got %v, want %v", err, test.want)
+			}
+		})
+	}
+	// encoding/json fills an interface that holds a pointer to itself anew, as any value, and so does strict.
+	var itself any
+	itself = &itself
+	if err := strict.Decode([]byte(`{"OWNER":"x"}`), &itself); err != nil {
+		t.Errorf("an interface that holds a pointer to itself: %v", err)
 	}
 }
 

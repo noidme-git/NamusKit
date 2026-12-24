@@ -12,11 +12,14 @@
 // which keeps the same bounds.
 //
 // It finds a type's keys as encoding/json does: from json tags, skipping "-", and through embedded structs. It
-// doesn't take the ",string" tag option. Bytes are base64 text, as encoding/json writes them. A type that decodes
-// itself (a json.Unmarshaler or an encoding.TextUnmarshaler) is given its value, and a refusal from it is
-// reported at that value's path: with the Problem it returns, or else as ValueRefused, since its own words may
-// repeat the value. A type that reads its value with Decode returns an Errors, and each of its refusals is reported at
-// its own path under the value's.
+// doesn't take the ",string" tag option. It reads each value as encoding/json decodes it into what v already holds:
+// where a field that takes any value, or such an element of a slice within its length, holds a pointer that isn't
+// nil, the value is read strictly as what that pointer points to. A map's values, which encoding/json makes new, and
+// a field that takes any value and holds no such pointer take any value. Bytes are base64 text, as encoding/json
+// writes them. A type that decodes itself (a json.Unmarshaler or an encoding.TextUnmarshaler) is given its value, and
+// a refusal from it is reported at that value's path: with the Problem it returns, or else as ValueRefused, since its
+// own words may repeat the value. A type that reads its value with Decode returns an Errors, and each of its refusals
+// is reported at its own path under the value's.
 //
 // It reads a map's keys as encoding/json does too, each refused at its own path: an integer of the key type's size, as
 // a number value is; text the key type's own decoder takes, as a value that decodes itself is; or any text for a
@@ -79,8 +82,8 @@ func decode(data []byte, v any, isFile bool, options []Option) error {
 		return &json.InvalidUnmarshalError{Type: reflect.TypeOf(v)}
 	}
 	var refusals Collector
-	walk := newDecoder(data, nil, map[reflect.Type]map[string]reflect.Type{}, options, &refusals)
-	if walk.value(target.Type().Elem()) {
+	walk := newDecoder(data, nil, map[reflect.Type]map[string]field{}, options, &refusals)
+	if walk.value(target.Type().Elem(), target.Elem()) {
 		if _, err := walk.tokens.Token(); err != io.EOF {
 			walk.refuse(TrailingData)
 		}

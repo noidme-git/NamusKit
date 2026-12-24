@@ -21,10 +21,10 @@ const maximumDepth = 128
 type decoder struct {
 	tokens     *json.Decoder
 	path       []step
-	refusals   *Collector                               // the document's, shared with each walk inside it
-	keys       map[reflect.Type]map[string]reflect.Type // each struct type's keys, found once per document
-	options    []Option                                 // the caller's rules
-	sawVersion bool                                     // the top-level object gave "v"
+	refusals   *Collector                        // the document's, shared with each walk inside it
+	keys       map[reflect.Type]map[string]field // each struct type's keys, found once per document
+	options    []Option                          // the caller's rules
+	sawVersion bool                              // the top-level object gave "v"
 }
 
 // step is one step of a path: an object's key, which may be withheld, or an array's index.
@@ -37,7 +37,7 @@ type step struct {
 
 // newDecoder walks data from a place in a document, sharing the document's keys, the caller's rules and the
 // document's refusals.
-func newDecoder(data []byte, path []step, keys map[reflect.Type]map[string]reflect.Type, options []Option,
+func newDecoder(data []byte, path []step, keys map[reflect.Type]map[string]field, options []Option,
 	refusals *Collector) *decoder {
 	tokens := json.NewDecoder(bytes.NewReader(data))
 	tokens.UseNumber()
@@ -79,16 +79,11 @@ func (d *decoder) token() (json.Token, bool) {
 	return token, true
 }
 
-// value reads one value for a field of type t, or for any value when t is nil. It returns false when reading stops:
-// the document stops being JSON, nests too deep, or has given as many refusals as an Errors holds.
-func (d *decoder) value(t reflect.Type) bool {
-	if t != nil && t.Kind() == reflect.Interface {
-		t = nil
-	}
-	base := t
-	for base != nil && base.Kind() == reflect.Pointer {
-		base = base.Elem()
-	}
+// value reads one value for a field of type t, or for any value when t is nil, where the value decoded into holds
+// held, which isn't valid where it holds nothing yet. It returns false when reading stops: the document stops being
+// JSON, nests too deep, or has given as many refusals as an Errors holds.
+func (d *decoder) value(t reflect.Type, held reflect.Value) bool {
+	base, held := into(t, held)
 	if base != nil && decodesItself(base) {
 		return d.selfDecoding(t, base)
 	}
@@ -103,9 +98,9 @@ func (d *decoder) value(t reflect.Type) bool {
 			return false
 		}
 		if token == '{' {
-			return d.object(base)
+			return d.object(base, held)
 		}
-		return d.array(base)
+		return d.array(base, held)
 	case nil:
 		if t != nil && !canBeNull(t) {
 			d.refuse(WrongType)
@@ -124,12 +119,57 @@ func (d *decoder) value(t reflect.Type) bool {
 	return !d.refusals.IsFull()
 }
 
+// into finds what encoding/json decodes a value into at a place of type t that holds held, as its indirect does. It
+// follows a pointer to what it points to, and an interface that holds a pointer that isn't nil to that pointer, and
+// returns the type it stops at, which is neither, and what is held there. An interface that holds anything else, or
+// nothing, is any value, which encoding/json fills anew; so is one that a pointer it holds points back to, as with
+// var v any; v = &v. held isn't valid, nor what into finds from it, where nothing is held yet: past a nil pointer, in
+// a map's value and past a slice's end, where encoding/json makes a new value.
+func into(t reflect.Type, held reflect.Value) (reflect.Type, reflect.Value) {
+	for t != nil {
+		switch t.Kind() {
+		case reflect.Interface:
+			if !held.IsValid() || held.IsNil() || held.Elem().Kind() != reflect.Pointer || held.Elem().IsNil() {
+				return nil, reflect.Value{}
+			}
+			held = held.Elem()
+			t = held.Type()
+		case reflect.Pointer:
+			if held.IsValid() && !held.IsNil() {
+				if pointed := held.Elem(); pointed.Kind() == reflect.Interface && pointed.Elem().Equal(held) {
+					return nil, reflect.Value{}
+				}
+				held = held.Elem()
+			} else {
+				held = reflect.Value{}
+			}
+			t = t.Elem()
+		default:
+			return t, held
+		}
+	}
+	return nil, reflect.Value{}
+}
+
+// fieldOf is the field of held, a struct, at index, as encoding/json finds it, or isn't valid when held isn't or an
+// embedded pointer on the way is nil, where encoding/json makes a new struct.
+func fieldOf(held reflect.Value, index []int) reflect.Value {
+	if !held.IsValid() {
+		return reflect.Value{}
+	}
+	f, err := held.FieldByIndexErr(index)
+	if err != nil {
+		return reflect.Value{}
+	}
+	return f
+}
+
 // object reads an object's keys and values, after its opening brace, for a struct, a map with keys encoding/json
-// reads, or any value. A key is given twice when its text is, or, in a map, when the map holds a key equal to it
-// already, as encoding/json makes them: so 1 and 01 are one integer, and two cases a key type's decoder reads alike
-// are one key.
-func (d *decoder) object(base reflect.Type) bool {
-	var keys map[string]reflect.Type
+// reads, or any value, where the value decoded into holds held. A key is given twice when its text is, or, in a map,
+// when the map holds a key equal to it already, as encoding/json makes them: so 1 and 01 are one integer, and two
+// cases a key type's decoder reads alike are one key.
+func (d *decoder) object(base reflect.Type, held reflect.Value) bool {
+	var keys map[string]field
 	var element, keyType reflect.Type
 	var mapKeys reflect.Value // a map's keys so far, as encoding/json makes them
 	switch {
@@ -167,17 +207,19 @@ func (d *decoder) object(base reflect.Type) bool {
 		if isGivenTwice {
 			d.refuse(DuplicateKey)
 		}
-		field := element
+		// A map's value holds nothing yet: encoding/json makes each one new.
+		valueType, valueHeld := element, reflect.Value{}
 		if keys != nil {
-			var known bool
-			if field, known = keys[key]; !known {
+			if f, known := keys[key]; known {
+				valueType, valueHeld = f.t, fieldOf(held, f.index)
+			} else {
 				d.refuse(unknown(key, keys))
 			}
 		}
 		if isTop && key == "v" {
 			d.sawVersion = true
 		}
-		if d.refusals.IsFull() || !d.value(field) {
+		if d.refusals.IsFull() || !d.value(valueType, valueHeld) {
 			return false
 		}
 		d.path = d.path[:len(d.path)-1]
@@ -249,7 +291,7 @@ func isNumber(text string) bool {
 }
 
 // unknown says why a struct has no field for a key: the key names one in another case, or none at all.
-func unknown(key string, keys map[string]reflect.Type) Problem {
+func unknown(key string, keys map[string]field) Problem {
 	for name := range keys {
 		if strings.EqualFold(name, key) {
 			return KeyInAnotherCase
@@ -258,8 +300,10 @@ func unknown(key string, keys map[string]reflect.Type) Problem {
 	return UnknownKey
 }
 
-// array reads an array's values, after its opening bracket, for a slice, an array of its length or any value.
-func (d *decoder) array(base reflect.Type) bool {
+// array reads an array's values, after its opening bracket, for a slice, an array of its length or any value, where
+// the value decoded into holds held: encoding/json decodes into a slice's elements up to its length, and makes new
+// ones past it.
+func (d *decoder) array(base reflect.Type, held reflect.Value) bool {
 	var element reflect.Type
 	isList := base != nil && (base.Kind() == reflect.Slice || base.Kind() == reflect.Array) && !isBytes(base)
 	switch {
@@ -275,7 +319,11 @@ func (d *decoder) array(base reflect.Type) bool {
 	count := 0
 	for ; d.tokens.More(); count++ {
 		d.path = append(d.path, step{index: count})
-		if !d.value(element) {
+		var elementHeld reflect.Value
+		if isList && held.IsValid() && count < held.Len() {
+			elementHeld = held.Index(count)
+		}
+		if !d.value(element, elementHeld) {
 			return false
 		}
 		d.path = d.path[:len(d.path)-1]
@@ -325,8 +373,9 @@ func (d *decoder) number(n json.Number, base reflect.Type) {
 	}
 }
 
-// selfDecoding reads a value whose type decodes itself: it checks the value's keys for duplicates at any depth, and
-// then gives it to the type. A pointer to such a type may be null.
+// selfDecoding reads a value whose type, base, decodes itself, at a place of type t: it checks the value's keys for
+// duplicates at any depth, and then gives it to the type. A pointer to such a type, or an interface that holds one,
+// may be null, which encoding/json stores as nil and gives to no decoder.
 func (d *decoder) selfDecoding(t, base reflect.Type) bool {
 	var raw json.RawMessage
 	if err := d.tokens.Decode(&raw); err != nil {
@@ -335,9 +384,10 @@ func (d *decoder) selfDecoding(t, base reflect.Type) bool {
 	}
 	before := len(d.refusals.refusals)
 	inner := newDecoder(raw, d.path, d.keys, d.options, d.refusals)
-	inner.value(nil)
+	inner.value(nil, reflect.Value{})
 	d.sawVersion = d.sawVersion || inner.sawVersion
-	if len(d.refusals.refusals) > before || (t.Kind() == reflect.Pointer && string(raw) == "null") {
+	storesNil := t.Kind() == reflect.Pointer || t.Kind() == reflect.Interface
+	if len(d.refusals.refusals) > before || (storesNil && string(raw) == "null") {
 		return !d.refusals.IsFull()
 	}
 	target := reflect.New(base).Interface()
@@ -378,7 +428,7 @@ func (d *decoder) refuseFrom(err error) {
 }
 
 // keysOf finds a struct type's keys once per document.
-func (d *decoder) keysOf(t reflect.Type) map[string]reflect.Type {
+func (d *decoder) keysOf(t reflect.Type) map[string]field {
 	keys, found := d.keys[t]
 	if !found {
 		keys = structKeys(t)
