@@ -7,7 +7,8 @@ extension AreaListingService {
     /// Prepares the photo with ``Policy/photoSettings``, publishes it and its thumbnail to the photo host, and keeps
     /// the copy in the journal. The host gets only what the service prepared: whatever the bytes held, it publishes
     /// them upright, downscaled, re-encoded and stripped of all metadata, location included. The same upload sent
-    /// again, even after a relaunch, gets its first answer and publishes nothing more.
+    /// again, even after a relaunch, gets its first answer and publishes nothing more. Copies waiting to be taken down
+    /// go after it.
     ///
     /// - Returns: The photo with where the host keeps it and its thumbnail.
     /// - Throws: ``ListingsError/unsupported`` with no photo host; ``ListingsError/invalid(_:)`` on the photos for
@@ -30,7 +31,26 @@ extension AreaListingService {
         let entry = PhotoEntry(write: key, photo: photo.id, hosted: hosted, isWaitingForRemoval: false)
         keep(entry, for: change)
         log.info("Uploaded the photo \(redacted: photo.id): \(hosted.byteCount) bytes, \(public: hosted.pixelSize)")
+        await takeDown()
         return entry.answer
+    }
+
+    /// Takes the copies of the photo uploaded here off the photo host, and forgets them, with every copy waiting to
+    /// be taken down. Deleting a photo with no copy here changes nothing.
+    ///
+    /// - Throws: ``ListingsError/unsupported`` with no photo host; ``ListingsError/notAllowed`` for a photo one of
+    ///   the owner's listings kept here shows; and as the host answers, when the copy waits in the journal for the
+    ///   next call.
+    public func deletePhoto(_ photo: Listing.Photo, key: ListingWrite.ID) async throws(ListingsError) {
+        guard photos != nil else { throw .unsupported }
+        guard !shownPhotos().contains(photo.id) else {
+            log.warning("Didn't delete the photo \(redacted: photo.id), which a listing kept here shows")
+            throw .notAllowed
+        }
+        if let error = await takeDown([photo.id])[photo.id] {
+            throw Self.error(error)
+        }
+        log.info("Deleted the photo \(redacted: photo.id)")
     }
 
     // MARK: Taking photos down
@@ -41,7 +61,7 @@ extension AreaListingService {
     ///
     /// - Returns: What the host answered for each photo whose copy it didn't take down.
     @discardableResult
-    func takeDown(_ ids: Set<Listing.Photo.ID>) async -> [Listing.Photo.ID: MediaError] {
+    func takeDown(_ ids: Set<Listing.Photo.ID> = []) async -> [Listing.Photo.ID: MediaError] {
         guard let photos else { return [:] }
         let shown = shownPhotos()
         for var entry in keptPhotos()

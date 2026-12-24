@@ -78,6 +78,96 @@ struct AreaListingServicePhotoTests {
         try await fixture.service.delete(listing.id, key: .sample("write-4"))
         #expect(await fixture.removals().count == removals)
     }
+
+    @Test("Deleting a photo takes it off the host and out of the journal; one the host keeps goes with the next call")
+    func deletePhotoRemovesBlobAndEntry() async throws {
+        let fixture = AreaPhotoFixture()
+        let photo = try await fixture.uploaded(1)
+        let url = try #require(photo.url)
+        await fixture.host.setError(.hostUnavailable)
+
+        await #expect(throws: ListingsError.networkUnavailable) {
+            try await fixture.service.deletePhoto(photo, key: .sample("write-1"))
+        }
+        #expect(await fixture.host.files.count == 2)
+
+        await fixture.host.setError(nil)
+        _ = try await fixture.uploaded(2)
+
+        #expect(await fixture.host.removed.map(\.url) == [url])
+        #expect(await fixture.host.files.count == 2)
+        let removals = await fixture.removals().count
+        try await fixture.service.deletePhoto(photo, key: .sample("write-2"))
+        #expect(await fixture.removals().count == removals)
+    }
+
+    @Test("A photo one of the owner's listings shows can't be deleted, and stays on the host")
+    func deletePhotoShownIsRefused() async throws {
+        let fixture = AreaPhotoFixture()
+        let listing = try await fixture.posted(photos: [1])
+        let photo = try #require(listing.content.photos.first)
+
+        await #expect(throws: ListingsError.notAllowed) {
+            try await fixture.service.deletePhoto(photo, key: .sample("write-2"))
+        }
+
+        #expect(await fixture.removals().isEmpty)
+        #expect(await fixture.host.files.count == 2)
+    }
+
+    @Test("The photos an edit drops come off the host once the area takes the new version, not before")
+    func editRemovesDroppedPhotosOnceAccepted() async throws {
+        let fixture = AreaPhotoFixture()
+        let listing = try await fixture.posted(photos: [1, 2])
+        var content = listing.content
+        let dropped = try #require(content.photos.removeLast().url)
+        await fixture.area.setError(.unavailable, for: .publish)
+
+        await #expect(throws: ListingsError.networkUnavailable) {
+            try await fixture.service.update(
+                listing.id, in: listing.categoryID, to: content, baseRevision: listing.revision, key: .sample("write-2")
+            )
+        }
+        #expect(await fixture.removals().isEmpty)
+
+        await fixture.area.setError(nil, for: .publish)
+        _ = try await fixture.service.update(
+            listing.id, in: listing.categoryID, to: content, baseRevision: listing.revision, key: .sample("write-3")
+        )
+
+        #expect(await fixture.host.removed.map(\.url) == [dropped])
+        #expect(await fixture.host.files.count == 2)
+    }
+
+    @Test("A photo another of the owner's listings shows, or a file another photo shares, stays on the host")
+    func sharedPhotosStay() async throws {
+        let fixture = AreaPhotoFixture()
+        let bicycles = AreaListingFixture.bicycles.id
+        let first = try await fixture.uploaded(1)
+        let sameBytes = try await fixture.service.upload(
+            Listing.Photo.Upload(
+                id: .sample("photo-9"),
+                data: PhotoSamples.cameraPhoto(width: 320, height: 240, seed: 1),
+                contentType: "image/jpeg"
+            ),
+            key: .sample("upload-9")
+        )
+        var content = AreaListingFixture.content()
+        content.photos = [first]
+        let one = try await fixture.service.create(in: bicycles, content, key: .sample("write-1"))
+        let two = try await fixture.service.create(in: bicycles, content, key: .sample("write-2"))
+
+        try await fixture.service.delete(one.id, key: .sample("write-3"))
+        #expect(await fixture.removals().isEmpty)
+
+        try await fixture.service.delete(two.id, key: .sample("write-4"))
+        #expect(sameBytes.url == first.url)
+        #expect(await fixture.removals().isEmpty)
+        #expect(await fixture.host.files.count == 2)
+
+        try await fixture.service.deletePhoto(sameBytes, key: .sample("write-5"))
+        #expect(await fixture.host.files.isEmpty)
+    }
 }
 
 // MARK: - The fixture

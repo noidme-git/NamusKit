@@ -34,7 +34,8 @@ extension AreaListingService {
 
     /// Publishes the listing with its new content, in the state it's in, keeping the date it was first posted and
     /// its expiry; one paused or expired, which the area doesn't serve, changes only here until it's resumed or
-    /// renewed. The newest edit wins: an edit made against an older revision isn't refused.
+    /// renewed. The newest edit wins: an edit made against an older revision isn't refused. Once the edit is taken,
+    /// the photos it drops come off the photo host, as ``delete(_:key:)`` takes a listing's.
     ///
     /// - Throws: ``ListingsError/notFound`` for a listing the area doesn't serve and this device didn't post,
     ///   ``ListingsError/notAllowed`` for someone else's or one its state doesn't let its owner edit,
@@ -67,6 +68,7 @@ extension AreaListingService {
             edited = listing
         }
         log.info("Edited the listing \(redacted: id), \(public: edited.state.rawValue)")
+        await takeDown(Set(entry.listing.content.photos.map(\.id)).subtracting(content.photos.map(\.id)))
         return edited
     }
 
