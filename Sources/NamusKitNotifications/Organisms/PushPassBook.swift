@@ -42,9 +42,9 @@ import NamusKitWire
 /// ``PassPolicy/freshStartCheckInterval``, until every pass made before the revoke is older than
 /// ``PassPolicy/passLife``. One the relay didn't take waits for the next request.
 ///
-/// The book dates passes and times lines by the relay's clock, as its client's ``PushRelayClient/relayTime`` gives it,
-/// so a device whose clock is wrong still makes passes the relay takes. A pass dated more than a day ahead of that
-/// clock, made before the relay said the device's was fast, is made again.
+/// The book dates passes and times lines by the relay's clock, as its client learns it from the relay's answers, so a
+/// device whose clock is wrong still makes passes the relay takes. A pass dated more than a day ahead of that clock,
+/// made before the relay said the device's was fast, is made again.
 ///
 /// Passes and lines are bound to the labels of the client's ``PushRelayConfiguration``, so the book can't seal for one
 /// relay and send to another.

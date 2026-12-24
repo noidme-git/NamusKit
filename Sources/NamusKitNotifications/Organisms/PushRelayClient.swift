@@ -28,7 +28,7 @@ import Synchronization
 /// The client acts on two of the relay's results itself, and asks once more after each, at most once a request.
 /// Otherwise it never retries: only the caller knows whether its request may go twice.
 /// - **`clock`**: the device's clock is too far from the relay's. The client takes the relay's time from the answer,
-///   stamps every request from then on by it, gives it as ``relayTime``, and asks once more.
+///   stamps every request from then on by it, and asks once more.
 /// - **`rekey`**: the relay has moved to its next key. The client moves to the next pinned key, saves its ID in the
 ///   store so later launches start there, publishes it through ``sealingKeyUpdates()``, and asks once more, sealed to
 ///   it. Whatever else was sealed to the old key, such as passes given to others, is made again by its owner.
@@ -138,9 +138,9 @@ public actor PushRelayClient {
     }
 
     /// The date now by the relay's clock, as far as its answers have told: `now`, moved by the offset the relay's last
-    /// `clock` answer gave. Requests are stamped by it, and so should be anything else the relay reads a time from,
-    /// such as a pass, so a device whose clock is wrong still makes what the relay takes.
-    public nonisolated var relayTime: Date {
+    /// `clock` answer gave. Requests are stamped by it, and a pass book dates its passes and times its lines by it, so
+    /// a device whose clock is wrong still makes what the relay takes.
+    nonisolated var relayTime: Date {
         now().addingTimeInterval(TimeInterval(clockOffset.withLock { $0 }))
     }
 
