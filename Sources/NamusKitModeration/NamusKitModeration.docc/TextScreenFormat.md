@@ -130,6 +130,9 @@ language's spelled-out forms; an app adds its own detectors and lists beside the
 "lists":{"tlds":["com","net","org"]},"v":1}
 ```
 
+Its `digits` detector lets one character sit between two digits, so a bracket and a space together end a run:
+"(1234) 5678" isn't found. An app whose numbers are written that way gives its own `digits` detector a `maxGap` of 2.
+
 ## Reading the text
 
 A text is read as its characters: Unicode's extended grapheme clusters, as Swift's `Character` and UAX #29 define them.

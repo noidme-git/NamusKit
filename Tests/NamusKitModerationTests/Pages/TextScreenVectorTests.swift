@@ -262,6 +262,7 @@ extension TextScreenVectorTests {
         ]),
         Sample("digits-with-separators", .contactDetails, "(1234)56-7.8", [Found("number", "contact", "1234)56-7.8")]),
         Sample("digits-gap-too-wide", .contactDetails, "1234 - 5678", []),
+        Sample("digits-a-bracket-and-a-space-between", .contactDetails, "(1234) 5678", []),
         Sample("digits-a-letter-between", .contactDetails, "1234a5678", []),
         Sample("email-and-its-domain", .contactDetails, "write to name@example.com.", [
             Found("email", "contact", "name@example.com"), Found("links", "contact", "example.com")

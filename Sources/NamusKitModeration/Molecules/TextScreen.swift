@@ -109,8 +109,9 @@ public struct TextScreen: Sendable {
 
 extension TextScreen {
     /// A screen for contact details, the same in every country: runs of 8 digits or more in any script, with at most
-    /// one character between two digits, links with an `http` or `https` scheme and bare domains ending in `com`,
-    /// `net` or `org`, and email addresses, each of class `contact`.
+    /// one character between two digits (so a bracket and a space together, as in "(1234) 5678", end a run), links
+    /// with an `http` or `https` scheme and bare domains ending in `com`, `net` or `org`, and email addresses, each of
+    /// class `contact`.
     ///
     /// It knows no country's numbers or endings, nor any language's spelled-out forms: an app that screens for its
     /// own writes them in its document, or adds detectors to these:

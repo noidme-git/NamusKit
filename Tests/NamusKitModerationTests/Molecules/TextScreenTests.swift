@@ -353,6 +353,7 @@ extension TextScreenTests {
     func contactDetailsDigits() {
         #expect(TextScreen.contactDetails.found(in: "call 12345678 now") == [Found("number", "contact", "12345678")])
         #expect(TextScreen.contactDetails.found(in: "call 1234567 now").isEmpty)
+        #expect(TextScreen.contactDetails.found(in: "call (1234) 5678 now").isEmpty, "a bracket and a space end a run")
     }
 
     @Test("The contact details screen reads no country's numbers: any first digit, and no prefix", arguments: 0...9)
