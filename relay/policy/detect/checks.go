@@ -1,0 +1,357 @@
+package detect
+
+// What the format allows of names, numbers and strings.
+const (
+	defaultMaxLength   = 20_000
+	defaultMaxFindings = 100
+	checksumLuhn       = "luhn"
+	checksumVerhoeff   = "verhoeff"
+	modeToken          = "token"
+	modePhrase         = "phrase"
+	modePrefix         = "prefix"
+	modeSkeleton       = "skeleton"
+	longestName        = 64
+	longestScheme      = 32
+	longestPrefix      = 8
+)
+
+// wordModes gives the ways a listed word may match.
+func wordModes() []string {
+	return []string{modeToken, modePhrase, modePrefix, modeSkeleton}
+}
+
+func inRange(number, low, high int) bool {
+	return low <= number && number <= high
+}
+
+// check checks every value of a document that was read, as the kit does once it has read one: the limits, the lists
+// in their names' order, then the detectors in theirs, refusing the first value the format doesn't allow.
+func check(doc document) (*Screen, *DocumentError) {
+	if !inRange(doc.maxLength, 1, 1_000_000) {
+		return nil, refuse("/limits/maxLength", OutOfRange)
+	}
+	if !inRange(doc.maxFindings, 1, 10_000) {
+		return nil, refuse("/limits/maxFindings", OutOfRange)
+	}
+	c := checker{lists: map[string][]foldedEntry{}, ids: map[string]bool{}}
+	for _, l := range doc.lists {
+		path := appendKey("/lists", l.name)
+		if !isName(l.name) {
+			return nil, refuse(path, InvalidName)
+		}
+		entries := make([]foldedEntry, 0, len(l.entries))
+		for _, e := range l.entries {
+			folded := foldedEntry{entry: e, words: wordsOf(e.text)}
+			if len(folded.words) == 0 {
+				return nil, refuse(folded.textPath(), InvalidValue)
+			}
+			if e.hasClass && !isName(e.class) {
+				return nil, refuse(e.path+"/class", InvalidName)
+			}
+			entries = append(entries, folded)
+		}
+		c.lists[l.name] = entries
+	}
+	for _, d := range doc.detectors {
+		if refusal := c.detector(d); refusal != nil {
+			return nil, refusal
+		}
+	}
+	return &Screen{maxLength: doc.maxLength, maxFindings: doc.maxFindings}, nil
+}
+
+// checker checks each detector's values, and the entries of the lists it reads, at their paths.
+type checker struct {
+	lists map[string][]foldedEntry
+	ids   map[string]bool
+}
+
+func (c *checker) detector(d detectorSettings) *DocumentError {
+	if !isName(d.id) {
+		return refuse(d.path+"/id", InvalidName)
+	}
+	if c.ids[d.id] {
+		return refuse(d.path+"/id", RepeatedID)
+	}
+	c.ids[d.id] = true
+	if !isName(d.class) {
+		return refuse(d.path+"/class", InvalidName)
+	}
+	switch d.detectorType {
+	case typeDigits:
+		return c.digits(d)
+	case typeCheckedNumber:
+		if !inRange(d.length, 2, 64) {
+			return refuse(d.path+"/length", OutOfRange)
+		}
+		if !inRange(d.maxGap, 0, 16) {
+			return refuse(d.path+"/maxGap", OutOfRange)
+		}
+		return nil
+	case typeLinks:
+		return c.links(d)
+	case typeEmail:
+		return c.phrases(d.spelledForms, d.path+"/spelledForms")
+	case typeWords:
+		entries, refusal := c.entries(d.lists, d.path+"/lists")
+		if refusal != nil {
+			return refusal
+		}
+		for _, e := range entries {
+			if refusal := e.checkWord(); refusal != nil {
+				return refusal
+			}
+			if e.mode != modePhrase {
+				if _, refusal := e.oneWord(); refusal != nil {
+					return refusal
+				}
+			}
+		}
+		return nil
+	case typeReservedNames:
+		return c.phrases(d.lists, d.path+"/lists")
+	}
+	return nil
+}
+
+func (c *checker) digits(d detectorSettings) *DocumentError {
+	if !inRange(d.minRun, 1, 64) {
+		return refuse(d.path+"/minRun", OutOfRange)
+	}
+	if !inRange(d.maxGap, 0, 16) {
+		return refuse(d.path+"/maxGap", OutOfRange)
+	}
+	if _, refusal := c.values(d.numberWords, 0, 9, d.path+"/numberWords"); refusal != nil {
+		return refusal
+	}
+	if _, refusal := c.values(d.multipliers, 2, 9, d.path+"/multipliers"); refusal != nil {
+		return refusal
+	}
+	for index, prefix := range d.prefixes {
+		if _, ok := prefixDigits(prefix); !ok {
+			return refuse(appendIndex(d.path+"/prefixes", index), InvalidValue)
+		}
+	}
+	for index, digit := range d.leading {
+		if !inRange(digit, 0, 9) {
+			return refuse(appendIndex(d.path+"/leading", index), OutOfRange)
+		}
+	}
+	return nil
+}
+
+func (c *checker) links(d detectorSettings) *DocumentError {
+	for index, scheme := range d.schemes {
+		if !isScheme(scheme) {
+			return refuse(appendIndex(d.path+"/schemes", index), InvalidValue)
+		}
+	}
+	if refusal := c.hosts(d.tlds, d.path+"/tlds"); refusal != nil {
+		return refusal
+	}
+	if refusal := c.phrases(d.spelledForms, d.path+"/spelledForms"); refusal != nil {
+		return refusal
+	}
+	if refusal := c.hosts(d.hosts, d.path+"/hosts"); refusal != nil {
+		return refusal
+	}
+	for index, host := range d.allowedHosts {
+		if _, ok := hostLabels(host); !ok {
+			return refuse(appendIndex(d.path+"/allowedHosts", index), InvalidValue)
+		}
+	}
+	return nil
+}
+
+// values gives the number words or multipliers of the lists names, each one word with a value from low to high; a
+// word listed again keeps its first value.
+func (c *checker) values(names []string, low, high int, path string) (map[string]int, *DocumentError) {
+	entries, refusal := c.entries(names, path)
+	if refusal != nil {
+		return nil, refusal
+	}
+	values := map[string]int{}
+	for _, e := range entries {
+		if refusal := e.checkValue(low, high); refusal != nil {
+			return nil, refusal
+		}
+		word, refusal := e.oneWord()
+		if refusal != nil {
+			return nil, refusal
+		}
+		if _, listed := values[word]; !listed {
+			values[word] = e.value
+		}
+	}
+	return values, nil
+}
+
+// hosts checks the entries of the lists names as hosts, each its text alone.
+func (c *checker) hosts(names []string, path string) *DocumentError {
+	entries, refusal := c.entries(names, path)
+	if refusal != nil {
+		return refusal
+	}
+	for _, e := range entries {
+		if refusal := e.checkAlone(); refusal != nil {
+			return refusal
+		}
+		if _, ok := hostLabels(e.text); !ok {
+			return refuse(e.textPath(), InvalidValue)
+		}
+	}
+	return nil
+}
+
+// phrases checks the entries of the lists names as phrases, each its text alone.
+func (c *checker) phrases(names []string, path string) *DocumentError {
+	entries, refusal := c.entries(names, path)
+	if refusal != nil {
+		return refusal
+	}
+	for _, e := range entries {
+		if refusal := e.checkAlone(); refusal != nil {
+			return refusal
+		}
+	}
+	return nil
+}
+
+// entries gives the entries of the lists names, refusing a name no list has before any entry is checked.
+func (c *checker) entries(names []string, path string) ([]foldedEntry, *DocumentError) {
+	var entries []foldedEntry
+	for index, name := range names {
+		l, ok := c.lists[name]
+		if !ok {
+			return nil, refuse(appendIndex(path, index), UnknownList)
+		}
+		entries = append(entries, l...)
+	}
+	return entries, nil
+}
+
+// foldedEntry is a list's entry with its words folded.
+type foldedEntry struct {
+	entry
+	words []string
+}
+
+// textPath is where the entry's text is: the entry itself when it's its text alone.
+func (e foldedEntry) textPath() string {
+	if !e.hasValue && !e.hasClass && !e.hasMode {
+		return e.path
+	}
+	return e.path + "/text"
+}
+
+// checkAlone refuses a value, a class or a mode: the entry of a host, a TLD or a phrase is its text alone.
+func (e foldedEntry) checkAlone() *DocumentError {
+	switch {
+	case e.hasValue:
+		return refuse(e.path+"/value", UnexpectedKey)
+	case e.hasClass:
+		return refuse(e.path+"/class", UnexpectedKey)
+	case e.hasMode:
+		return refuse(e.path+"/mode", UnexpectedKey)
+	}
+	return nil
+}
+
+// checkValue requires a value from low to high, and refuses a class or a mode: a number word's or a multiplier's.
+func (e foldedEntry) checkValue(low, high int) *DocumentError {
+	switch {
+	case !e.hasValue:
+		return refuse(e.path+"/value", MissingKey)
+	case !inRange(e.value, low, high):
+		return refuse(e.path+"/value", OutOfRange)
+	case e.hasClass:
+		return refuse(e.path+"/class", UnexpectedKey)
+	case e.hasMode:
+		return refuse(e.path+"/mode", UnexpectedKey)
+	}
+	return nil
+}
+
+// checkWord refuses a value: a listed word may have a class and a mode.
+func (e foldedEntry) checkWord() *DocumentError {
+	if e.hasValue {
+		return refuse(e.path+"/value", UnexpectedKey)
+	}
+	return nil
+}
+
+// oneWord gives the entry's one word, refusing an entry of several.
+func (e foldedEntry) oneWord() (string, *DocumentError) {
+	if len(e.words) != 1 {
+		return "", refuse(e.textPath(), InvalidValue)
+	}
+	return e.words[0], nil
+}
+
+// isName reports whether name is lowercase ASCII letters and digits in words joined by single "." or "-", at most 64
+// bytes.
+func isName(name string) bool {
+	if len(name) < 1 || len(name) > longestName {
+		return false
+	}
+	afterJoiner := true
+	for index := 0; index < len(name); index++ {
+		switch c := name[index]; {
+		case '0' <= c && c <= '9', 'a' <= c && c <= 'z':
+			afterJoiner = false
+		case (c == '.' || c == '-') && !afterJoiner:
+			afterJoiner = true
+		default:
+			return false
+		}
+	}
+	return !afterJoiner
+}
+
+// isScheme reports whether scheme is an ASCII letter, then ASCII letters and digits, at most 32 of them.
+func isScheme(scheme string) bool {
+	if len(scheme) < 1 || len(scheme) > longestScheme || !isASCIILetter(scheme[0]) {
+		return false
+	}
+	for index := 0; index < len(scheme); index++ {
+		if c := scheme[index]; !isASCIILetter(c) && (c < '0' || c > '9') {
+			return false
+		}
+	}
+	return true
+}
+
+func isASCIILetter(c byte) bool {
+	c |= 0x20
+	return 'a' <= c && c <= 'z'
+}
+
+// prefixDigits gives the digits of prefix when it's 1 to 8 ASCII digits.
+func prefixDigits(prefix string) ([]int, bool) {
+	if len(prefix) < 1 || len(prefix) > longestPrefix {
+		return nil, false
+	}
+	digits := make([]int, len(prefix))
+	for index := 0; index < len(prefix); index++ {
+		c := prefix[index]
+		if c < '0' || c > '9' {
+			return nil, false
+		}
+		digits[index] = int(c - '0')
+	}
+	return digits, true
+}
+
+// hostLabels gives host's labels, folded, when it's labels of letters, digits and hyphens joined by single dots.
+func hostLabels(host string) ([]string, bool) {
+	t := readText(host, len(host))
+	labels := t.hostLabels(0)
+	if len(labels) == 0 || labels[len(labels)-1].end != t.count() {
+		return nil, false
+	}
+	folded := make([]string, len(labels))
+	for index, label := range labels {
+		folded[index] = t.joined(label.start, label.end)
+	}
+	return folded, true
+}
