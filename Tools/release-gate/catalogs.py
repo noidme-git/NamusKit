@@ -5,8 +5,8 @@ Run by run.sh, with python3 -I. It reads each Sources/<Kit>/Resources/*.xcstring
 language and its plural form, where a word is missing from a language the package ships, or a translation's state is
 anything but "translated", such as "needs_review" or "new". The package ships every language any of its catalogues
 has: a kit's words show on the same screens as another kit's, so a kit in fewer languages reads in English among words
-in the person's language. The everyday tests accept words awaiting review, so a kit can grow before a speaker has read
-its words; a release can't.
+in the person's language. The everyday tests accept words awaiting review, so a kit can grow before its words are
+reviewed; a release can't. CONTRIBUTING.md says how the words were reviewed, and when a word is marked "translated".
 """
 
 import argparse
@@ -78,7 +78,7 @@ def main() -> int:
     for problem in found:
         print(problem, file=sys.stderr)
     if found:
-        print(f"catalogs.py: {len(found)} words await a translation or a speaker's review; a release waits for them",
+        print(f"catalogs.py: {len(found)} words await a translation or a review; a release waits for them",
               file=sys.stderr)
         return 1
     languages = ", ".join(sorted(shipped_languages(arguments.root)))

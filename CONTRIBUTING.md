@@ -38,7 +38,7 @@ to a commit, with its tag beside it. `Tools/ci/test_workflow.py` checks all of t
   (`python3 -I -B Tools/publish-guard/guard.py tree --checkout .`), which fails on a home folder's path, an email
   address outside the example domains, or a file a machine makes for itself, such as `.DS_Store`; and last, the
   release gate's check that every word is in every language and reviewed
-  (`python3 -I -B Tools/release-gate/catalogs.py .`), which fails while any word awaits a speaker's review.
+  (`python3 -I -B Tools/release-gate/catalogs.py .`), which fails while any word awaits review.
 - **macOS**, on the `xcode-27` runner image, the one free image whose Xcode has the Swift that `Package.swift` needs:
   `Tools/ci/xcode.py` picks the newest Xcode 27 with that Swift, a release before a release candidate and never a
   beta. The job builds, runs the whole suite with `NAMUSKIT_RELEASE_GATE=1` and tests `Tools/namus`.
@@ -113,8 +113,13 @@ It runs its own tests, then fails while any word in any kit's String Catalog (`S
 missing from a language the package ships, or is in a state other than "translated", such as "needs_review". The package
 ships every language any catalogue has: one kit's words show on the same screens as another's, so a kit in fewer
 languages would read in English among words in the person's language. The everyday tests accept words awaiting review,
-so a kit can grow before a speaker has read its words; a release can't, since those words are what VoiceOver says. A
-native speaker reviews each language and marks each word "translated" in Xcode's String Catalog editor.
+so a kit can grow before its words are reviewed; a release can't, since those words are what VoiceOver says. Mark a
+word "translated", in Xcode's String Catalog editor, only once its translation has been reviewed.
+
+Each Hindi, Tamil and Telugu word marked "translated" has been reviewed by an AI reviewer, for meaning, naturalness,
+register, consistency and plural forms, and each change that reviewer proposed was checked by a second AI reviewer
+before it was applied. No native speaker has reviewed these words yet. If you speak one of these languages, corrections
+are welcome as an issue or a pull request.
 
 Then it runs the whole suite with `NAMUSKIT_RELEASE_GATE=1`, on the Mac and then on an iOS simulator. The tests that
 read the compiled translations, which the everyday suite skips where the build compiled no String Catalogs, run under

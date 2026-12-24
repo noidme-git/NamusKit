@@ -4,7 +4,7 @@
 #   Tools/release-gate/run.sh [swift test options...]
 #
 #   1. The gate's own tests.
-#   2. Every word in every kit's String Catalog is in every language the package ships, and reviewed by a speaker.
+#   2. Every word in every kit's String Catalog is in every language the package ships, and marked reviewed.
 #   3. The whole suite on the Mac with NAMUSKIT_RELEASE_GATE=1: the tests that read the built translations, which the
 #      everyday suite skips where the build carried none, run and fail there instead.
 #   4. The whole suite on an iOS simulator, with the same variable. Text grows with Dynamic Type there, so the tests at

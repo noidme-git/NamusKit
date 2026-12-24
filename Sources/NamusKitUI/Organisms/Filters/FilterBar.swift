@@ -39,7 +39,7 @@ import SwiftUI
 /// VoiceOver reads the filters button, "Filters, 3 applied", then each quick chip, as a button, by its facet and then
 /// its choice, "Price, From 500 to 2,000", selected while chosen, then each token: a range's or a rating's by its
 /// facet and then its choice, each amount in full and never the star, and each token's remove button, then "Clear
-/// all", then the sort menu. Voice Control answers to a quick chip by its facet. It sits on the theme's bar surface;
+/// All", then the sort menu. Voice Control answers to a quick chip by its facet. It sits on the theme's bar surface;
 /// its spacing comes from ``FilterBarTokens``.
 ///
 /// It writes to the log under "ui.filter-bar": at info a person opening the filters, opening a quick facet, by its

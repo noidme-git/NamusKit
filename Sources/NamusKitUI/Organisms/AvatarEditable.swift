@@ -15,7 +15,7 @@ extension Avatar {
     /// ```
     ///
     /// VoiceOver reads the avatar, then the button, "Edit Photo", which Voice Control also answers to as "Change
-    /// photo"; the button shows the theme's focus ring under a keyboard. The icon button writes its taps to the log;
+    /// Photo"; the button shows the theme's focus ring under a keyboard. The icon button writes its taps to the log;
     /// this adds nothing.
     ///
     /// Don't put it on an avatar people can't change, such as another person's.

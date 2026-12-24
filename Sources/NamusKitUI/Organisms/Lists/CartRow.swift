@@ -72,7 +72,7 @@ import SwiftUI
 /// which says "In progress" while the app removes it, then the stepper, as its own adjustable element, whose value,
 /// once the limit note shows, says it after the number, such as "4, Up to 4 per order": VoiceOver says it with the
 /// change that reached the limit and never moves, and a change the app makes takes no one anywhere. Then "Save for
-/// later" or "Move to Cart", "Remove" and the app's actions, each a button of its own, which Voice Control answers to
+/// Later" or "Move to Cart", "Remove" and the app's actions, each a button of its own, which Voice Control answers to
 /// by name; the drawn note isn't read again. The photo is left out, since the name says what it is, unless it failed to
 /// load: then its "Couldn't load" button, which tries again, is read after the row's controls. A line of an order reads
 /// as its words, one element, such as "Cotton shirt, Indigo, M, Quantity, 2, ₹499", what stops it being ordered last,

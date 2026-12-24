@@ -11,7 +11,7 @@ import SwiftUI
 /// app can say when it's back. Under each, the chosen
 /// option's stock shows where few are left or it can't be had, "Only 2 left", and "Size Chart" where the dimension
 /// offers one and the app opens it, for that dimension. Asked to show what's missing, such as after a tap on "Add to
-/// cart", each required dimension with nothing chosen is marked "Choose one".
+/// Cart", each required dimension with nothing chosen is marked "Choose one".
 ///
 /// ```swift
 /// VariantPicker(product.dimensions, selection: $variant, showsMissing: triedToBuy) { dimension in

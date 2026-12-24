@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Values that change how footnotes look: the role of their line, and the space between the line and its "Learn
-/// more" button. ``Footnote`` draws with them.
+/// More" button. ``Footnote`` draws with them.
 ///
 /// Every value is optional: nil keeps the theme's own. The space is in points at the regular density, before the
 /// theme's density scales it.

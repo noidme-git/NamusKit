@@ -172,7 +172,7 @@ enum LoggedComponent: String, CaseIterable { // swiftlint:disable:this type_body
     /// ``NotificationRow``: an entry opened or deleted, its identifier redacted.
     case notificationRow
     /// ``PeoplePicker``: how many people it shows, people chosen, cleared and taken out, refusals at the limit, "Clear
-    /// all", how many are chosen, and a search that finds no one.
+    /// All", how many are chosen, and a search that finds no one.
     case peoplePicker
     /// ``ThreadRow``: a conversation opened, its identifier redacted, and the actions chosen by a swipe, by name or
     /// from its menu.

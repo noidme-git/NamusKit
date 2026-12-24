@@ -21,7 +21,7 @@ struct TemplateStage<Media: View, Content: View, Top: View, Bottom: View>: View 
     /// Whether the chrome shows.
     var isChromeShown = true
     /// What the stage asks the template for, where the chrome can hide: a tap, to show or hide it, and "Show
-    /// controls", to bring it back; nil where it can't hide. Given or nil for the stage's life: the taps it takes are
+    /// Controls", to bring it back; nil where it can't hide. Given or nil for the stage's life: the taps it takes are
     /// part of the stage's structure.
     var onChromeRequest: (@MainActor (TemplateStageLook.ChromeRequest) -> Void)?
     /// The edges the content reaches past the chrome to, under it.

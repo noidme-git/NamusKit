@@ -1,7 +1,8 @@
 import Foundation
 
-/// The package's kits that hold a String Catalog of their own, read by path: the one reader the comment and spelling
-/// checks share, so both read every kit's catalogue and the same kits.
+/// The package's kits that hold a String Catalog of their own, read by path: the one reader of catalogues in this
+/// target, which the kit's catalogue tests and the comment, spelling and placeholder checks share, so the checks of
+/// every kit read the same kits.
 enum KitCatalogs {
     /// The package's sources, `Sources`, three folders up from this file.
     static let sources = URL(filePath: #filePath)

@@ -28,7 +28,7 @@ import SwiftUI
 ///
 /// VoiceOver reads the card as a group named by its question; in it, the instruction, then each option as its row's
 /// own button, "Tea, selected, 4 votes, 40 percent", followed by who voted for it where their faces show, then View
-/// votes. Every part wraps and grows with Dynamic Type, and
+/// Votes. Every part wraps and grows with Dynamic Type, and
 /// mirrors in right-to-left languages. The space between its parts comes from ``PollCardTokens``.
 ///
 /// It writes to the log under "ui.poll-card": at info each vote and each vote taken back, with the option's place, and

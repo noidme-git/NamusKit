@@ -27,7 +27,7 @@ import SwiftUI
 /// right-to-left languages. Its spacing comes from ``QuestionAnswerRowTokens`` and the theme.
 ///
 /// It writes to the log under "ui.question-answer-row", at info: a person turning Helpful on or off, and tapping See
-/// all, Answer and Report, each with the question's identifier redacted. Never the question, its answer or who gave
+/// All, Answer and Report, each with the question's identifier redacted. Never the question, its answer or who gave
 /// it. Its parts write their own: the answer shown whole or cut, the chip's taps.
 ///
 /// Don't use it for a review: that's a ``ReviewRow``. Don't use it to write a question or an answer: that's the app's

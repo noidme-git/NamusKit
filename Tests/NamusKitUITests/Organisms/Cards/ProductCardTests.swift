@@ -115,7 +115,7 @@ struct ProductCardTests {
     }
 
     /// The plus was hidden from VoiceOver, its add offered only among the card's actions, so Voice Control's "Tap Add
-    /// to cart", its numbers and Full Keyboard Access found no button by the name it shows.
+    /// to Cart", its numbers and Full Keyboard Access found no button by the name it shows.
     @Test("Drawn, the plus is a button of its own, by its name, which Voice Control answers to; no second add")
     func plusIsItsOwnButton() throws {
         func hidden(_ view: some View) -> Int {

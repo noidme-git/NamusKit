@@ -41,7 +41,7 @@ import SwiftUI
 /// elsewhere it goes on the card `surface(_:)`. It clips its photos to the card's corners.
 ///
 /// It writes to the log under "ui.profile-card": at debug each time it appears, and at info each tap on "View
-/// profile", both with the profile's identifier redacted. Never the name or what the card shows. Its photos write under
+/// Profile", both with the profile's identifier redacted. Never the name or what the card shows. Its photos write under
 /// "ui.profile-photo-gallery", "ui.carousel" and "ui.loaded-image".
 ///
 /// Don't use it for a person in a grid, which is a ``ProfileTile``, or for the whole profile, which is made of
