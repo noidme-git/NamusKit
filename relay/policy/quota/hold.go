@@ -70,7 +70,8 @@ const (
 
 // Hold is the rule that holds the events of its kinds for review (policy.HoldFor): "new-key", while their key is new,
 // as its configuration says, and "area", while an area's hold holds them. Its chain answers each hold in the profile's
-// words for holds, as in "restricted: held for review [hold.new-key]". It refuses nothing.
+// words for holds, as in "restricted: held for review [hold.new-key]", and answers a held event sent again as it did
+// first, before any rule runs (package chain). It refuses nothing.
 //
 // As its chain accepts an event of its kinds, and only then, it counts it for its key, in a tally named
 // "<id>:first:<key>", up to the first its new key's hold gives.

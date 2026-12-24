@@ -115,13 +115,15 @@ const (
 )
 
 // Quota is the rule that caps what each key may keep and change. It reads the versions of the items of its kinds, and
-// the deletions (NIP-09) that free them. It refuses, blocked, and then, rate-limited until the next midnight in UTC:
+// the deletions (NIP-09) that free them. It refuses, in this order, blocked:
 //   - "<id>.published@published_at": a version that says a published date other than its item's first version said,
 //     when its configuration fixes the date;
 //   - "<id>.active": a version that takes a slot in a category in which its key has as many live items as the cap,
 //     unless its item holds a slot in that category already;
 //   - "<id>.renewals": a version that puts its item's expiry later, or takes it away, once its item has had as many
 //     renewals as the cap;
+//
+// and rate-limited, until the next midnight in UTC, which its retry gives:
 //   - "<id>.network": the first item of a key the relay never took an event by, from a network that has sent as many
 //     new keys' first items today as the cap;
 //   - "<id>.new-key" and "<id>.new": a new item, once its key has started as many today as the cap, the new key's
