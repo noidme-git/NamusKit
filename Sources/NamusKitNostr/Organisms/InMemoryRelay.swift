@@ -38,11 +38,12 @@ import NamusKitRealtime
 /// A subscription gets the stored events that match, newest first and of one date the lower ID first, each filter's
 /// ``Filter/limit`` taking its newest, up to the relay's cap on a limit; then ``SubscriptionUpdate/endOfStoredEvents``;
 /// then each new event that matches, as it's taken. With a ``ReadCursor``, it serves the stored events since the
-/// cursor's place, and moves the cursor on to the newest of them as a ``Relay`` does at their end. It reads a
-/// ``Filter/search`` as a relay that doesn't search does, matching the rest of the filter. A fetch reads the stored
-/// events in pages, as a ``RelayPool`` reads them from a relay with that cap. While the relay is unreachable
-/// (``setReachable(_:)``) it takes nothing, a subscription gets no stored events, only their end, a fetch throws
-/// ``NostrError/noRelayAnswered``, and ``connectedRelays()`` is empty, so a reader can tell that nobody answered.
+/// cursor's place, and moves the cursor on to the newest of them as a ``Relay`` does at their end. A fetch reads the
+/// stored events in pages, as a ``RelayPool`` reads them from a relay with that cap. Like a pool's relay that doesn't
+/// list NIP-50, it leaves out each filter with a ``Filter/search``: for filters that all search, a subscription gets
+/// only the end of the stored events, and ends, and a fetch throws ``NostrError/noRelayAnswered``. While the relay is
+/// unreachable (``setReachable(_:)``) it takes nothing, a subscription gets no stored events, only their end, a fetch
+/// throws that too, and ``connectedRelays()`` is empty, so a reader can tell that nobody answered.
 ///
 /// It logs nothing: it stands in for a relay, whose answers the code under test logs.
 public actor InMemoryRelay: RelayService {
@@ -133,8 +134,8 @@ public actor InMemoryRelay: RelayService {
         return PublishResult(eventID: event.id, outcomes: [url: outcome], verdict: verdict)
     }
 
-    /// Subscribes to the stored and new events that match any of `filters`. On relays that don't include this one, the
-    /// subscription gets only the end of the stored events, and ends.
+    /// Subscribes to the stored and new events that match any of `filters` but those that search. On relays that
+    /// don't include this one, or when every filter searches, it gets only the end of the stored events, and ends.
     ///
     /// - Parameters:
     ///   - filters: Which events to deliver: those matching any of them.
@@ -156,13 +157,13 @@ public actor InMemoryRelay: RelayService {
         lastToken += 1
         let (updates, continuation) = AsyncStream.makeStream(of: SubscriptionUpdate.self)
         let subscription = Subscription(id: id, token: lastToken, updates: updates)
-        guard urls?.contains(url) ?? true else {
+        guard urls?.contains(url) ?? true, let read = RelayPool.filters(filters, readBy: false) else {
             continuation.yield(.endOfStoredEvents)
             continuation.finish()
             return subscription
         }
         let date = now()
-        let filters = cursor?.resumed(filters, on: url, now: date) ?? filters
+        let filters = cursor?.resumed(read, on: url, now: date) ?? read
         if isReachable {
             var reading = cursor.map { CursorReading($0, relay: url, filters: filters, limits: limits) }
             for event in storedMatches(of: filters) {
@@ -196,8 +197,9 @@ public actor InMemoryRelay: RelayService {
     ///   - urls: The relays to read; every relay, this one, by default.
     ///   - pageSize: The most events a page holds, from 1 to 380, others taken to the nearer; 200 by default.
     ///   - cursor: Where the page starts: the ``FetchPage/next`` of the page before, or `nil` for the newest.
-    /// - Throws: ``NostrError/invalidCursor`` for a cursor a fetch of other events gave, and
-    ///   ``NostrError/noRelayAnswered`` while the relay is unreachable, or when `urls` doesn't include it.
+    /// - Throws: ``NostrError/invalidCursor`` for a cursor a fetch of other events gave, or given with a search, and
+    ///   ``NostrError/noRelayAnswered`` while the relay is unreachable, when `urls` doesn't include it, or when every
+    ///   filter searches.
     public func fetch(
         _ filters: [Filter],
         on urls: Set<URL>? = nil,
@@ -208,7 +210,8 @@ public actor InMemoryRelay: RelayService {
         guard isReachable, urls?.contains(url) ?? true else { throw .noRelayAnswered }
         let date = now()
         while true {
-            let answers = FilterPlan(pager.window, limits: limits).requests.map { request in
+            guard let window = RelayPool.filters(pager.window, readBy: false) else { throw .noRelayAnswered }
+            let answers = FilterPlan(window, limits: limits).requests.map { request in
                 FetchAnswer(filters: request, events: storedMatches(of: request), dropsExpiredEvents: true)
             }
             if case .page(let page) = pager.read(answers, at: date) {
@@ -369,31 +372,5 @@ public actor InMemoryRelay: RelayService {
         let token: UInt64
         let filters: [Filter]
         let continuation: AsyncStream<SubscriptionUpdate>.Continuation
-    }
-
-    /// The relay's answers, in the words relays commonly use.
-    private enum Answer {
-        /// An event it took.
-        static let taken = RelayReason("")
-        /// An event it holds already.
-        static let duplicate = RelayReason("duplicate: have this event")
-        /// An event whose signature isn't its author's.
-        static let badSignature = RelayReason("invalid: bad signature")
-        /// An event whose ID isn't its content's.
-        static let idMismatch = RelayReason("invalid: id mismatch")
-        /// An event whose expiry has passed.
-        static let expired = RelayReason("invalid: event expired")
-        /// A version of a thing older than the one it keeps, or of the same date with a higher ID.
-        static let replaced = RelayReason("replaced: have newer event")
-        /// An event its author deleted.
-        static let deleted = RelayReason("deleted: user requested deletion")
-        /// A deletion that names no event and no address.
-        static let deletesNothing = RelayReason("invalid: a deletion must name an event or an address")
-        /// A deletion that names no kind.
-        static let deletesNoKind = RelayReason("invalid: a deletion must name the kinds it deletes")
-        /// A deletion that names a deletion.
-        static let deletesADeletion = RelayReason("invalid: a deletion can't delete a deletion")
-        /// A deletion that names another author's address.
-        static let deletesAnotherAuthors = RelayReason("invalid: a deletion can't delete another author's events")
     }
 }
