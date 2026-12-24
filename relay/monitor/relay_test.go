@@ -81,7 +81,7 @@ func TestTheRelaysCanariesPassAgainstARelayThatDoesItsJob(t *testing.T) {
 	}
 }
 
-func TestARelayCanaryFailsWhenTheRelayDoesntDoItsJob(t *testing.T) {
+func TestARelayCanaryFailsWhenTheRelayFailsAtItsJob(t *testing.T) {
 	tests := []struct {
 		name      string
 		set       func(r *fakeRelay)
