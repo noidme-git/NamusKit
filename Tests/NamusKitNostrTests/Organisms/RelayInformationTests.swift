@@ -160,15 +160,15 @@ struct RelayInformationTests {
 
     // MARK: What a relay leaves out
 
-    @Test("The conservative limits: 10 filters, 50 values a filter, limit 500, 20 subscriptions, 3 days, 15 minutes")
+    @Test("The conservative limits: 10 filters, 50 values a filter, limit 500, 20 subscriptions, and no dates")
     func theConservativeLimits() {
         let limits = RelayLimits.conservative
         #expect(limits.maxFiltersPerRequest == 10)
         #expect(limits.maxValuesPerFilter == 50)
         #expect(limits.maxLimit == 500)
         #expect(limits.maxSubscriptions == 20)
-        #expect(limits.oldestAccepted == .seconds(3 * 24 * 60 * 60))
-        #expect(limits.newestAccepted == .seconds(15 * 60))
+        #expect(limits.oldestAccepted == nil)
+        #expect(limits.newestAccepted == nil)
         #expect(limits.maxMessageLength == nil)
         #expect(limits.maxEventTags == nil)
         #expect(limits.maxContentLength == nil)
@@ -189,6 +189,18 @@ struct RelayInformationTests {
         #expect(information.version == nil)
         #expect(information.limits == .conservative)
         #expect(sink.entries.filter { $0.level >= .warning }.isEmpty)
+    }
+
+    /// Some relay software publishes only four fields, and no dates: what it accepts is left unknown, not guessed.
+    @Test func aRelayThatPublishesNoDatesLeavesTheDatesItAcceptsUnknown() async throws {
+        let server = Self.relayServing("""
+            {"supported_nips":[1,11],"limitation":{"max_message_length":131072,"max_subscriptions":20,"max_limit":500}}
+            """)
+        let limits = try await fetcher(server).information(for: relay(on: server)).limits
+
+        #expect(limits.maxMessageLength == 131_072)
+        #expect(limits.oldestAccepted == nil)
+        #expect(limits.newestAccepted == nil)
     }
 
     @Test func limitsThatCantBeLimitsFallBackOneByOne() async throws {

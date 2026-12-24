@@ -81,6 +81,7 @@ public enum NostrError: Error, Sendable, Hashable {
     /// another author, whose events no deletion of this author's can take down.
     case invalidDeletion
 
-    /// A request to vanish (NIP-62) names no relay: it names at least one, or every relay.
+    /// A request to vanish (NIP-62) names no relay, or names something other than a relay's `ws` or `wss` URL: it
+    /// names at least one relay, or every relay.
     case invalidRequestToVanish
 }

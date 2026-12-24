@@ -5,7 +5,8 @@ import Testing
 
 /// How the in-memory relay takes deletions (NIP-09): only an author's own events go, by ID, and by address those
 /// dated up to the deletion; what went is refused when it comes again, and a newer version is taken. A deletion that
-/// names nothing, no kind, a deletion or another author's address is refused, as the deletions vectors record.
+/// names nothing or a deletion is refused, and by default one that names no kind or another author's address, as the
+/// deletions vectors record; those two are an operator's checks, which a relay may leave off.
 extension InMemoryRelayTests {
     /// `key`'s deletion of the events `ids` names, of `kinds`, and of the versions at `addresses`, dated `seconds`
     /// after the clock's start.
@@ -87,6 +88,38 @@ extension InMemoryRelayTests {
         #expect(await relay.storedEvents == [first])
     }
 
+    @Test func aRelayThatAsksNeitherOperatorCheckTakesADeletionWithNoKindOrAnotherAuthorsAddress() async throws {
+        let rules = InMemoryRelay.DeletionRules(requiresKinds: false, refusesOtherAuthorsAddresses: false)
+        let relay = InMemoryRelay(url: relayURL, now: { [clock] in clock.date }, deletionRules: rules)
+        let note = try event(after: 0)
+        let bobs = try listing("bike", by: bob, after: 0)
+        for event in [note, bobs] {
+            _ = await relay.publish(event, plan: PublishPlan())
+        }
+        let noKind = try UnsignedEvent(
+            author: alice.publicKey,
+            kind: .deletion,
+            tags: [.event(note.id)],
+            content: "",
+            createdAt: clock.startDate.addingTimeInterval(10)
+        ).signed(with: alice)
+        let bobsAddress = try #require(bobs.address)
+        let othersAddress = try UnsignedEvent(
+            author: alice.publicKey,
+            kind: .deletion,
+            tags: [.address(bobsAddress), .kind(.classifiedListing)],
+            content: "",
+            createdAt: clock.startDate.addingTimeInterval(20)
+        ).signed(with: alice)
+
+        let taken = PublishOutcome.accepted(RelayReason(""))
+        #expect(await relay.publish(noKind, plan: PublishPlan()).outcomes[relayURL] == taken)
+        #expect(await relay.publish(othersAddress, plan: PublishPlan()).outcomes[relayURL] == taken)
+        #expect(await relay.storedEvents == [othersAddress, noKind, bobs])
+        let again = await relay.publish(note, plan: PublishPlan()).verdict
+        #expect(again == .refused(RelayReason("deleted: user requested deletion")))
+    }
+
     @Test func anOlderVersionAndADeletedEventAreRefusedForGood() async throws {
         let note = try event(after: 0)
         let second = try bookmarks("second", after: 10)
@@ -97,10 +130,8 @@ extension InMemoryRelayTests {
         let older = await relay.publish(try bookmarks("first", after: 0), plan: PublishPlan()).verdict
         let deleted = await relay.publish(note, plan: PublishPlan()).verdict
 
-        withKnownIssue("RelayReason's table doesn't know replaced: and deleted: yet, so it reads them as a retry") {
-            #expect(older == .refused(RelayReason("replaced: have newer event")))
-            #expect(deleted == .refused(RelayReason("deleted: user requested deletion")))
-        }
+        #expect(older == .refused(RelayReason("replaced: have newer event")))
+        #expect(deleted == .refused(RelayReason("deleted: user requested deletion")))
     }
 
     // MARK: The deletions vectors
