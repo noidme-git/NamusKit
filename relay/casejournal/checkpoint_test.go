@@ -107,6 +107,14 @@ func TestVerifyReportsTheLastGoodCheckpoint(t *testing.T) {
 			lines[3] = sigKey.ReplaceAllStringFunc(lines[3], flipLastDigit)
 			return rechain(lines, 4)
 		}, 4, casejournal.ErrSignature, 0},
+		{"the last line removed while the store runs", func(lines []string) []string {
+			return lines[:len(lines)-1]
+		}, 7, casejournal.ErrShort, 5},
+		{"the last checkpoint and the line after it removed while the store runs", func(lines []string) []string {
+			return lines[:len(lines)-2]
+		}, 5, casejournal.ErrShort, 3},
+		{"every line removed while the store runs", func(lines []string) []string { return lines[:1] }, 2,
+			casejournal.ErrShort, 0},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

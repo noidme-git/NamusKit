@@ -59,14 +59,33 @@ func (b *Break) Unwrap() error {
 func (s *Store) Verify() (Report, error) {
 	s.lock.RLock()
 	defer s.lock.RUnlock()
+	walk, err := s.walkWritten()
+	if errors.Is(err, ErrShort) {
+		return walk.vouched, err
+	}
+	return walk.report, err
+}
+
+// walkWritten walks the journal in place, checks that it ends with the last line the store wrote, and gives the walk.
+// It returns a *Break where a line stops checking; ErrShort's, at the line after the last checkpoint, for a journal
+// that doesn't end with that line, cut short or not; or the error reading it. The caller holds the lock, to read or
+// to write.
+func (s *Store) walkWritten() (*walker, error) {
 	walk := newWalker(s.keys)
 	if err := walk.replay(s.journal); err != nil {
-		return walk.report, err
+		return walk, err
 	}
 	if !s.isWrittenBy(walk) {
-		return walk.vouched, walk.unvouched()
+		return walk, walk.unvouched()
 	}
-	return walk.report, nil
+	return walk, nil
+}
+
+// isWrittenBy reports whether the journal walked ends with the last line the store wrote: its head, or, after a
+// compaction that failed, while the store can't tell which journal is in place, the compaction's closing checkpoint.
+// The caller holds the lock, to read or to write.
+func (s *Store) isWrittenBy(walk *walker) bool {
+	return walk.endsWith(s.head) || s.unsettled != nil && walk.endsWith(s.unsettled.point())
 }
 
 // walker checks a journal's lines in order, and builds the index they make.
@@ -88,19 +107,30 @@ func newWalker(keys keyring) *walker {
 	return &walker{keys: keys, index: newIndex(), line: 1, vouchedLine: 1}
 }
 
-// replay walks every line of j, and returns a *Break at the first that doesn't check, or the error reading it.
+// replay walks every line of j, and returns a *Break at the first that doesn't check; for a file shorter than what
+// the store wrote, after walking the lines it still holds, ErrShort's at the line after its last checkpoint; or the
+// error reading it.
 func (w *walker) replay(j *journal.Journal[line]) error {
 	err := j.Replay(func(l line) error {
 		w.line++
 		return w.step(l)
 	})
 	switch {
+	case errors.Is(err, journal.ErrShort):
+		return w.unvouched()
 	case errors.Is(err, journal.ErrDamaged):
 		return &Break{Line: w.line + 1, Problem: ErrDamaged}
-	case err == nil && w.snapshotted:
-		return &Break{Line: w.line + 1, Problem: ErrShort}
 	}
 	return err
+}
+
+// ended is the break of a journal walked to its end that ends where none may: in a compacted journal's snapshot,
+// before the checkpoint that signs it, ErrShort at the line after its last; nil for one that ends where a journal may.
+func (w *walker) ended() error {
+	if w.snapshotted {
+		return &Break{Line: w.line + 1, Problem: ErrShort}
+	}
+	return nil
 }
 
 // step checks l, the line after the last, and applies it to the index; it returns a *Break when l doesn't check.

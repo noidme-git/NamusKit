@@ -120,7 +120,10 @@ func Open(o Options) (*Store, error) {
 		return nil, err
 	}
 	walk := newWalker(keys)
-	if err := walk.replay(j); err != nil {
+	if err = walk.replay(j); err == nil {
+		err = walk.ended()
+	}
+	if err != nil {
 		j.Close()
 		return nil, err
 	}

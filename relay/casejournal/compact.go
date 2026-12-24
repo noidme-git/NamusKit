@@ -96,25 +96,15 @@ func (s *Store) settle() error {
 	if s.unsettled == nil {
 		return nil
 	}
-	walk := newWalker(s.keys)
-	if err := walk.replay(s.journal); err != nil {
+	walk, err := s.walkWritten()
+	if err != nil {
 		return err
-	}
-	if !s.isWrittenBy(walk) {
-		return walk.unvouched()
 	}
 	if walk.endsWith(s.unsettled.point()) {
 		s.moved(*s.unsettled)
 	}
 	s.unsettled = nil
 	return nil
-}
-
-// isWrittenBy reports whether the journal walked ends with the last line the store wrote: its head, or, after a
-// compaction that failed, while the store can't tell which journal is in place, the compaction's closing checkpoint.
-// The caller holds the lock, to read or to write.
-func (s *Store) isWrittenBy(walk *walker) bool {
-	return walk.endsWith(s.head) || s.unsettled != nil && walk.endsWith(s.unsettled.point())
 }
 
 // snapshotted is the case file a snapshot line makes: the case it holds, under the line's number, which no case in
