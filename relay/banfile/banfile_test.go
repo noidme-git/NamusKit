@@ -132,6 +132,51 @@ func TestAWriterKilledMidLineLeavesTheLastWholeEntry(t *testing.T) {
 	}
 }
 
+func TestAWriterKeepsALastLineThatIsntTorn(t *testing.T) {
+	tests := []struct {
+		name    string
+		spoil   func(data []byte) []byte // the list of keys 1 and 2, with its last line changed
+		want    []bans.Problem           // the problems the file has after the next writer
+		written string                   // what stays in the file, as a line
+	}{
+		{"a whole line that lost its newline, as an editor may save it", func(data []byte) []byte {
+			return bytes.TrimSuffix(data, []byte("\n"))
+		}, nil, ""},
+		{"a line written by hand, with no newline", func(data []byte) []byte {
+			return append(data, "written by hand"...)
+		}, []bans.Problem{{Line: 3, Fault: bans.Unreadable}}, "written by hand\n"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			path := banFile(t)
+			if err := banfile.NewWriter(path, nil).Append(ban(1), ban(2)); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, test.spoil(read(t, path)), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			log := &lines{}
+			if err := banfile.NewWriter(path, log.log).Append(ban(3)); err != nil {
+				t.Fatal(err)
+			}
+			data := read(t, path)
+			list := bans.Parse(data)
+			if got := keysOf(list); !slices.Equal(got, keysFrom(1, 2, 3)) || !slices.Equal(list.Problems(), test.want) {
+				t.Errorf("after the next writer: %d entries and %v, want 3 and %v", len(got), list.Problems(),
+					test.want)
+			}
+			if !bytes.Contains(data, []byte(test.written)) {
+				t.Errorf("the next writer took out the line %q", test.written)
+			}
+			if len(log.kept) != 1 || strings.Contains(log.kept[0], "torn") || !strings.Contains(log.kept[0], "newline") ||
+				strings.Contains(log.kept[0], "by hand") {
+				t.Errorf("logged %q, want one line saying the writer ended the last line, without its text, and not "+
+					"that it was torn", log.kept)
+			}
+		})
+	}
+}
+
 func TestABadLineIsSkippedAndCounted(t *testing.T) {
 	path := banFile(t)
 	writer := banfile.NewWriter(path, nil)
@@ -279,6 +324,15 @@ func TestAFileWithNoEntryIsntTakenForAList(t *testing.T) {
 		{"another file put at the path", func([]byte) []byte {
 			return []byte(`{"listen":"secret.example:443"}` + "\n")
 		}, true, keysFrom(1, 2)},
+		{"another file, with no newline, put at the path", func([]byte) []byte {
+			return []byte(`{"listen":"secret.example:443"}`)
+		}, true, keysFrom(1, 2)},
+		{"the last line's newline taken off, as an editor may save it", func(data []byte) []byte {
+			return bytes.TrimSuffix(data, []byte("\n"))
+		}, false, keysFrom(1, 2)},
+		{"the first line alone, its newline taken off", func(data []byte) []byte {
+			return data[:bytes.IndexByte(data, '\n')]
+		}, false, keysFrom(1)},
 		{"every line edited", func(data []byte) []byte {
 			return bytes.ReplaceAll(data, []byte("spam.repeat"), []byte("spam.secret"))
 		}, true, keysFrom(1, 2)},

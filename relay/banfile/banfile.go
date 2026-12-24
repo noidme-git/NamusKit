@@ -21,16 +21,17 @@
 //
 // A Writer appends whole lines, and syncs them to the disk before Append returns. Writers take turns: each holds a
 // lock on a file beside the list, named for it with ".lock" after, while it reads the file and appends, so each line
-// follows the one before it, however many programs write. A writer stopped in the middle of its write leaves part of
-// a line with no newline: readers leave it out, and the next writer cuts it off before it appends, and logs that it
-// did. A new list is made readable and writable by its owner alone (mode 0600), since it may name networks, which can
+// follows the one before it, however many programs write. A writer stopped in the middle of its write leaves the start
+// of a line with no newline: readers leave it out, and the next writer cuts it off before it appends, and logs that it
+// did. Any other last line with no newline stays, as package bans reads it: a whole line, as an editor may save it,
+// is read, and anything else is skipped and counted. The next writer ends it with a newline before it appends, and
+// logs that it did, so neither the line nor what was put at the path is cut away. A new list is made readable and writable by its owner alone (mode 0600), since it may name networks, which can
 // point at people; a list already there keeps its mode. The lock is flock(2)'s, as Linux, macOS and the BSDs give it.
 //
 // Level: organism.
 package banfile
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -51,7 +52,7 @@ func (e Error) Error() string {
 	return string(e)
 }
 
-// ErrUnreadable is a ban file with whole lines, none of them an entry Parse keeps: another file put at the path, or
+// ErrUnreadable is a ban file with lines, none of them an entry Parse keeps: another file put at the path, or
 // the list saved in another form, such as with CRLF line endings. Its error names how many lines and the first by its
 // number, never their text.
 const ErrUnreadable Error = "banfile: a file whose lines hold no entry"
@@ -85,8 +86,8 @@ func (r *Reader) List() *bans.List {
 	return r.file.Value()
 }
 
-// parse reads a ban file's whole lines as a list. It refuses them with ErrUnreadable when there are some and none
-// holds an entry Parse keeps, so a wrong file, or the list in another form, never passes for an empty list.
+// parse reads a ban file as a list. It refuses it with ErrUnreadable when Parse skips lines and keeps no entry, so a
+// wrong file, or the list in another form, never passes for an empty list; empty lines and a torn one aren't skipped.
 func parse(data []byte) (*bans.List, error) {
 	list := bans.Parse(data)
 	if problems := list.Problems(); len(problems) > 0 && len(list.Entries()) == 0 {
@@ -136,7 +137,7 @@ func NewWriter(path string, log func(line string)) *Writer {
 
 // Append adds entries at the file's end, in their order, each a line following the one before, and returns once they
 // are synced to the disk. It makes the file when it isn't there. It cuts off what a writer stopped in the middle of its
-// write left, and logs that it did. Append refuses an entry package bans refuses, naming it by its place, and a file
+// write left, ends any other last line that has no newline, and logs either. Append refuses an entry package bans refuses, naming it by its place, and a file
 // whose lines hold no entry, with ErrUnreadable, and then writes nothing. When a write fails, the entries before the
 // one it failed on may be in the file: appending them again is harmless, since the latest entry for a value is the one
 // in force.
@@ -154,8 +155,7 @@ func (w *Writer) Append(entries ...bans.Entry) error {
 	if err != nil && !missing {
 		return err
 	}
-	whole := bytes.LastIndexByte(data, '\n') + 1
-	list, err := parse(data[:whole])
+	list, err := parse(data)
 	if err != nil {
 		return err
 	}
@@ -168,18 +168,24 @@ func (w *Writer) Append(entries ...bans.Entry) error {
 		return err
 	}
 	defer file.Close()
-	if torn := len(data) - whole; torn > 0 {
-		if err := file.Truncate(int64(whole)); err != nil {
+	name, unended := filepath.Base(w.path), false
+	if torn := list.Torn(); torn > 0 {
+		if err := file.Truncate(int64(len(data) - torn)); err != nil {
 			return err
 		}
 		w.logf("banfile %s: cut off a torn last line of %d bytes, which a writer stopped in the middle of its "+
-			"write left", filepath.Base(w.path), torn)
+			"write left", name, torn)
+	} else if unended = len(data) > 0 && data[len(data)-1] != '\n'; unended {
+		next = append([]byte("\n"), next...)
 	}
 	if _, err := file.Write(next); err != nil {
 		return err
 	}
 	if err := file.Sync(); err != nil {
 		return err
+	}
+	if unended {
+		w.logf("banfile %s: ended a last line that had no newline, as an editor may save it", name)
 	}
 	if missing {
 		return journal.SystemFiles().SyncDir(filepath.Dir(w.path))

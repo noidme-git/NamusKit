@@ -217,7 +217,6 @@ func TestParseLeavesOutWhatItCantRead(t *testing.T) {
 			[]bans.Problem{{Line: 1, Fault: bans.Unreadable}}},
 		{"another version", strings.Replace(first, `"v":1`, `"v":2`, 1), nil,
 			[]bans.Problem{{Line: 1, Fault: bans.Unreadable}}},
-		{"a last line still being written", first + strings.TrimSuffix(second, "\n"), []string{keyA}, nil},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -231,6 +230,84 @@ func TestParseLeavesOutWhatItCantRead(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestALastLineWithNoNewline(t *testing.T) {
+	data, err := bans.Parse(nil).Append(entry(bans.Key, keyA, "spam.repeat", 0), entry(bans.Key, keyB,
+		"spam.repeat", 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.SplitAfter(string(data), "\n")
+	first, second := lines[0], strings.TrimSuffix(lines[1], "\n")
+	tests := []struct {
+		name string
+		data string
+		keys []string // the keys the list bans
+		want []bans.Problem
+		torn int // the bytes of a torn last line
+	}{
+		{"the start of a line, which a writer stopped in the middle of its write leaves", first +
+			second[:len(second)/2], []string{keyA}, nil, len(second) / 2},
+		{"the start of a line's first key", first + `{"v":`, []string{keyA}, nil, len(`{"v":`)},
+		{"a whole line that lost its newline, as an editor may save it", first + second,
+			[]string{keyA, keyB}, nil, 0},
+		{"the only line, which lost its newline", strings.TrimSuffix(first, "\n"), []string{keyA}, nil, 0},
+		{"a whole line edited, with no newline", first + strings.Replace(second, "spam.repeat", "spam.other", 1),
+			[]string{keyA}, []bans.Problem{{Line: 2, Fault: bans.Edited}}, 0},
+		{"a line written by hand, with no newline", first + "written by hand", []string{keyA},
+			[]bans.Problem{{Line: 2, Fault: bans.Unreadable}}, 0},
+		{"another file, of one line with no newline", `{"listen":"relay.example:443"}`, nil,
+			[]bans.Problem{{Line: 1, Fault: bans.Unreadable}}, 0},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			list, problems := parseFile([]byte(test.data))
+			if !slices.Equal(problems, test.want) {
+				t.Errorf("problems %v, want %v", problems, test.want)
+			}
+			if got := list.Torn(); got != test.torn {
+				t.Errorf("a torn last line of %d bytes, want %d", got, test.torn)
+			}
+			for _, key := range []string{keyA, keyB} {
+				if _, banned := list.Match(bans.Key, key, day); banned != slices.Contains(test.keys, key) {
+					t.Errorf("key %.4s… banned: %v", key, banned)
+				}
+			}
+		})
+	}
+}
+
+func TestEveryCutOfAWriteLeavesItsWholeLines(t *testing.T) {
+	data, err := bans.Parse(nil).Append(entry(bans.Key, keyA, "spam.repeat", 0),
+		until(entry(bans.Address, "30402:"+keyB+":a d", "listing.prohibited", time.Minute), time.Hour),
+		lift(bans.Key, keyA, 2*time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ends []int // where each line ends, after its newline
+	for at, b := range data {
+		if b == '\n' {
+			ends = append(ends, at+1)
+		}
+	}
+	for cut := range len(data) + 1 {
+		whole, start := 0, 0 // the lines the cut leaves whole, and where the line it falls in starts
+		for whole < len(ends) && ends[whole] <= cut {
+			start = ends[whole]
+			whole++
+		}
+		wantEntries, wantTorn := whole, cut-start
+		if whole < len(ends) && cut == ends[whole]-1 { // only the newline is cut off: the line is whole
+			wantEntries, wantTorn = whole+1, 0
+		}
+		list := bans.Parse(data[:cut])
+		if got, problems := len(list.Entries()), list.Problems(); got != wantEntries || len(problems) != 0 ||
+			list.Torn() != wantTorn {
+			t.Fatalf("cut after %d bytes: %d entries, %v and a torn line of %d bytes; want %d, none and %d",
+				cut, got, problems, list.Torn(), wantEntries, wantTorn)
+		}
 	}
 }
 
