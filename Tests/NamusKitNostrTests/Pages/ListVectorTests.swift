@@ -16,16 +16,16 @@ struct ListVectorTests {
         let publicItems: [ListEvent.Item]
     }
 
+    /// Where a sample's event comes from.
+    enum Source: Sendable {
+        /// A list the kit writes.
+        case written(ListEvent)
+        /// An event of a kind with tags of these fields and this content, as another client may write it.
+        case fields(Event.Kind, [[String]], content: String)
+    }
+
     /// A list event and what it reads as.
     struct Sample: Sendable, CustomTestStringConvertible {
-        /// Where the sample's event comes from.
-        enum Source: Sendable {
-            /// A list the kit writes.
-            case written(ListEvent)
-            /// An event of a kind with tags of these fields and this content, as another client may write it.
-            case fields(Event.Kind, [[String]], content: String)
-        }
-
         let name: String
         let source: Source
         let reading: Reading
