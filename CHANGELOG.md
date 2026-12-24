@@ -156,10 +156,11 @@ The kits had no versions before 0.1.0 and were used from `main`. This section li
   withdraw it on a card that shows whose turn it is and when it was accepted, declined, withdrawn or expired
   (`MessageRecord.Offer`, `OfferProgress`, `ConversationModel.makeOffer` and `respond`, and an offer policy the app can
   narrow). An offer that runs out shows as expired while the chat is open and can't be accepted any more. A card takes
-  one answer at a time; `makeOffer` and `respond` hand back the failure they leave, so a counter sheet stays open on a
-  refused or failed counter; a step that failed to send counts only once it's sent again, and is answered again from its
-  card, not resent, in a conversation with one person; an offer step offers no Delete for everyone, since withdrawing
-  ends an offer (ca7d695e3, a0faab49c, 9cad89cdd, 08fcb1609, 015339a7e).
+  one answer at a time, and `makeOffer` and `respond` hand back the failure they leave, so a counter sheet stays open on
+  a refused or failed counter. A step that failed to send doesn't count: with one person, its card comes back and it's
+  answered again from there, never resent; in a group, a step that reached someone counts, and Try Again sends it to the
+  members it missed. An offer step offers no Delete for everyone, since withdrawing ends an offer (ca7d695e3, a0faab49c,
+  9cad89cdd, 08fcb1609, d24dcbeb3, 015339a7e).
 - **NamusKitChatUI:** `ConversationError.notOpen`, left by a send while the conversation isn't open (ca7d695e3).
 - **NamusKitChatUI:** its documentation's "Your own backend" section, a conversation service over an app's own server in
   the app's own identifiers, and the article "A conversation about a thing".
