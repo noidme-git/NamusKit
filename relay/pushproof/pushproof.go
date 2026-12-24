@@ -7,7 +7,8 @@
 // A Memory holds the gift wraps the relay accepted lately: each one's ID, its recipient and when the memory saw it.
 // Its caller gives it each gift wrap as the relay accepts it, as a follower of the relay's live gift wraps on its own
 // machine hands them on (package follow), and asks it to Check each push's proof against the key its pass is bound
-// to. The memory reads no pass: the caller opens the pass, in whatever layout it has, and gives the key alone.
+// to. The memory reads no pass: the caller opens the pass, in whatever layout it has, and gives the key alone, which
+// KeyFromSlice takes from the 32 bytes a pass carries.
 //
 // The memory keeps nothing older than its window, and holds at most a count of gift wraps: when more arrive, it
 // forgets the ones it saw first, so a flood of gift wraps costs pushes their proofs, never the memory's bounds. A
@@ -33,6 +34,15 @@ import (
 // and a gift wrap's recipient, as its p tag gives it in hex.
 type Key [32]byte
 
+// KeyFromSlice is the key a pass is bound to, from the 32 bytes the pass carries, wherever its layout puts them. It
+// returns ErrKey for any other count of bytes, and copies them, so the key doesn't change with the slice.
+func KeyFromSlice(bound []byte) (Key, error) {
+	if len(bound) != len(Key{}) {
+		return Key{}, ErrKey
+	}
+	return Key(bound), nil
+}
+
 // Proof is what a push through a public pass cites: the ID of a gift wrap, as 32 bytes.
 type Proof [32]byte
 
@@ -52,6 +62,8 @@ const (
 	ErrWrongKey Error = "pushproof: a gift wrap to another key"
 	// ErrUsed is a proof whose gift wrap proved a push already.
 	ErrUsed Error = "pushproof: a gift wrap used already"
+	// ErrKey is a bound key that isn't 32 bytes.
+	ErrKey Error = "pushproof: a bound key that isn't 32 bytes"
 	// ErrOptions is options no memory takes: a window or a count below zero.
 	ErrOptions Error = "pushproof: options out of range"
 )

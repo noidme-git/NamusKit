@@ -241,3 +241,51 @@ func TestNewRefusesOptionsOutOfRange(t *testing.T) {
 		}
 	}
 }
+
+// TestCheckAssumesNoPassLayout reads the bound key from two pass layouts the tests make up, as the push relay reads
+// whichever its passes have: an alert-only pass within 256 bytes, and a pass of a new size. Each gives the key as the
+// 32 bytes it carries, and the check takes it from either.
+func TestCheckAssumesNoPassLayout(t *testing.T) {
+	seller := key(0xab)
+	alertOnly := make([]byte, 256)
+	copy(alertOnly[160:], seller[:])
+	newSize := make([]byte, 384)
+	copy(newSize[8:], seller[:])
+	layouts := []struct {
+		name  string
+		bound []byte
+	}{
+		{"an alert-only pass", alertOnly[160:192]},
+		{"a pass of a new size", newSize[8:40]},
+	}
+	for _, layout := range layouts {
+		t.Run(layout.name, func(t *testing.T) {
+			boundKey, err := pushproof.KeyFromSlice(layout.bound)
+			if err != nil {
+				t.Fatal(err)
+			}
+			memory := newMemory(t, pushproof.Options{})
+			memory.Remember(wrap(1, seller), start())
+			if err := memory.Check(proof(1), boundKey, start()); err != nil {
+				t.Errorf("got %v, want nil", err)
+			}
+		})
+	}
+}
+
+func TestKeyFromSliceTakesExactly32Bytes(t *testing.T) {
+	for _, size := range []int{0, 31, 33, 64} {
+		if _, err := pushproof.KeyFromSlice(make([]byte, size)); !errors.Is(err, pushproof.ErrKey) {
+			t.Errorf("%d bytes: got %v, want ErrKey", size, err)
+		}
+	}
+	bound := bytes.Repeat([]byte{7}, 32)
+	got, err := pushproof.KeyFromSlice(bound)
+	if err != nil || got != key(7) {
+		t.Errorf("32 bytes: got %x, %v; want %x", got, err, key(7))
+	}
+	bound[0] = 8
+	if got != key(7) {
+		t.Error("the key shares the slice's bytes, so a change to the slice changes it")
+	}
+}
