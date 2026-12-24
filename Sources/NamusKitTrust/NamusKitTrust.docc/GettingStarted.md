@@ -69,9 +69,10 @@ The kit ships no words and no views. An assessment holds where the person stands
 their account is new; each mark's ``VerificationMark/checked`` words are its issuer's, shown as they are, and say what
 was checked, never that someone is genuine.
 
-The screens kit NamusKitTrustUI maps an assessment onto the verification marks the design system already draws, with
-the app's own words for each standing and for a new account. Until it lands, a screen maps them itself, and decides
-whether to show that an account is new for the person using the app or an operator.
+The screens kit NamusKitTrustUI shows an assessment with the marks the design system already draws: the badges of
+what was checked, each kind once and in one order, and the one status after a name, official for an operator and new
+for a new account of anyone but the person using the app, in the app's own words. Its Getting Started sets an inbox's
+people from a book's answers.
 
 ## Sources to come
 
