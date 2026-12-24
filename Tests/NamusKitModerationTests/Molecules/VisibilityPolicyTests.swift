@@ -147,10 +147,10 @@ struct VisibilityPolicyTests {
     }
 
     @Test("Labels from keys that aren't the operator's, or in another namespace, are ignored")
-    func otherLabelsIgnored() throws {
+    func otherLabelsIgnored() {
         let stranger = label("removed", by: author)
         let elsewhere = label("removed", namespace: "other.namespace")
-        let otherSubject = label("removed", on: try #require(ContentID(rawValue: "item-2")))
+        let otherSubject = label("removed", on: ContentID(rawValue: "item-2"))
         #expect(visibility(labels: [stranger, elsewhere, otherSubject, label("warning", by: author)]) == .show)
     }
 
