@@ -49,14 +49,18 @@ extension PushPassBook {
 
     /// What the next request carries, with at most `limit` lines: the withdrawal while it waits, then the lines that
     /// go to the relay now; nil when nothing does.
+    ///
+    /// No line is released while the relay hasn't taken a withdrawal under way, as one released by it would let
+    /// passes the withdrawal ends count again.
     private func nextBatch(of limit: Int) -> LineBatch? {
         let time = relayNow
         let state = currentState()
         if state.withdrawal == .pending {
             return .withdrawal
         }
+        let holdsReleases = state.withdrawal == .refused
         let waiting = state.lines
-            .filter { needsSending($0.value, at: time) }
+            .filter { needsSending($0.value, at: time) && ($0.value.denies || !holdsReleases) }
             .map { PushLineRequest.Entry(audience: $0.key, denies: $0.value.denies) }
             .sorted { $0.audience.bytes.lexicographicallyPrecedes($1.audience.bytes) }
         return waiting.isEmpty ? nil : .lines(Array(waiting.prefix(limit)))

@@ -19,6 +19,9 @@ public enum NotificationError: Error, Equatable, Sendable {
     case audienceRevoked
     /// A push pass couldn't be sealed, which isn't expected.
     case sealingFailed
+    /// The push relay hasn't taken everything leaving it asks: it couldn't be reached, asked for a wait, or refused
+    /// it. Try again later, as a pending data wipe's resume does.
+    case withdrawalUnfinished
     /// The system failed in a way this kit doesn't recognise. The domain and code say how, as an `NSError` would.
     case unexpected(domain: String, code: Int)
 }
@@ -34,6 +37,7 @@ extension NotificationError: LoggableError {
         case .installKeyUnavailable: "NotificationError.installKeyUnavailable"
         case .audienceRevoked: "NotificationError.audienceRevoked"
         case .sealingFailed: "NotificationError.sealingFailed"
+        case .withdrawalUnfinished: "NotificationError.withdrawalUnfinished"
         case .unexpected(let domain, let code): "NotificationError.unexpected \(domain) \(code)"
         }
     }
