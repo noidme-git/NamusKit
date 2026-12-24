@@ -31,8 +31,9 @@ import NamusKitRealtime
 /// subscription goes out, set ``Configuration/challengeTimeout``.
 ///
 /// Each event takes a write from the relay's write budget before it goes, as its ``Pacing`` sizes it, the most urgent
-/// first; logins, subscriptions and their ends take none. When the relay refuses an event as too many
-/// (`rate-limited:`), every write waits the time it asks for, or a second when it asks for none.
+/// first, and waits at most the pacing's ``Pacing/maximumWait`` for it; logins, subscriptions and their ends take none.
+/// When the relay refuses an event as too many (`rate-limited:`), every write waits the time it asks for, or a second
+/// when it asks for none.
 public actor Relay {
     /// The relay's URL.
     public nonisolated let url: URL

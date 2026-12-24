@@ -110,7 +110,7 @@ struct PublishedBudgetTests {
             try await answer(1, on: socket, as: &bucket)
         }
         for task in publishing {
-            #expect(await task.value.verdict == .accepted)
+            #expect(await task.cancellableValue.verdict == .accepted)
         }
     }
 
@@ -166,13 +166,64 @@ struct PublishedBudgetTests {
 
         _ = try publish(2, under: PublishPlan(priority: .high), to: harness.pool)
 
-        // The second write's wait for a refill: any wait but the first publish's timeout.
+        // The second write waits a minute for its refill.
         let clock = harness.relays[0].clock
         await waitUntil { socket.sentMessages.count >= 1 }
-        await waitUntil { clock.pendingWaits.contains { $0 != .seconds(10) } || socket.sentMessages.count > 1 }
-        #expect(clock.pendingWaits.contains { $0 > .milliseconds(59_999) && $0 < .milliseconds(60_001) })
+        await waitUntil { clock.pendingWaits.contains(where: Self.isAMinute) || socket.sentMessages.count > 1 }
+        #expect(clock.pendingWaits.contains(where: Self.isAMinute))
         #expect(socket.sentMessages.count == 1)
         await harness.pool.stop()
+    }
+
+    /// Whether `wait` is a minute, as one write's refill is at the slowest.
+    static func isAMinute(_ wait: Duration) -> Bool {
+        wait > .milliseconds(59_999) && wait < .milliseconds(60_001)
+    }
+
+    @Test func aPublishWhoseWriteDoesntComeWithinTwoMinutesTimesOutAndSendsNothing() async throws {
+        // A relay can publish a bucket that holds every publish to it for as long as it likes, so a publish waits two
+        // minutes at most for its write. At one write a minute, four publishes a second apart get their writes at 0,
+        // 60, 120 and 180 seconds: the fourth would wait 177.
+        let informed = try InformedRelay(Self.publishing(#""network":{"burst":1,"refill_per_second":0.00001}"#))
+        let harness = PlanHarness([informed.url], information: informed.fetcher)
+        let socket = try #require(try await harness.open().first)
+        _ = await harness.pool.information(for: informed.url)
+        let clock = harness.relays[0].clock
+        var events: [Event] = []
+        var publishing: [Task<PublishResult, Never>] = []
+        for index in 0..<4 {
+            let event = try makeEvent("a second apart \(index)")
+            events.append(event)
+            publishing.append(Task { await harness.pool.publish(event, plan: PublishPlan(priority: .high)) })
+            // Each publish is under way once it's sent or waits for its write, which every later one does.
+            await waitUntil { socket.sentMessages.count > index || clock.pendingWaits.contains(.seconds(120)) }
+            clock.advance(by: .seconds(1))
+        }
+        // Each accepted publish ends before the clock moves on, past the 10 seconds it waits for its answer.
+        try await accept(events[0], of: publishing[0], on: socket)
+
+        // A refill takes a hair over a minute, as a rate of a sixtieth a second counts: the clock goes a second past.
+        clock.advance(by: .seconds(57))
+        try await accept(events[1], of: publishing[1], on: socket)
+        clock.advance(by: .seconds(60))
+        try await accept(events[2], of: publishing[2], on: socket)
+
+        // At 121 seconds the fourth still waits for its write, until two minutes from its start at 3.
+        #expect(clock.pendingWaits.contains(.seconds(2)))
+        clock.advance(by: .seconds(2))
+        let result = await publishing[3].cancellableValue
+        #expect(result.outcomes == [informed.url: .timedOut])
+        #expect(result.verdict == .retry(after: nil))
+        #expect(try sentEvents(on: socket) == Array(events[0..<3]))
+        await harness.pool.stop()
+    }
+
+    /// Takes the next message on `socket`, expects it to be `event`, accepts it, and expects `publishing` to end with
+    /// the event accepted.
+    func accept(_ event: Event, of publishing: Task<PublishResult, Never>, on socket: ScriptedSocket) async throws {
+        #expect(try await socket.nextClientMessage() == .event(event))
+        socket.acknowledge(event)
+        #expect(await publishing.cancellableValue.verdict == .accepted)
     }
 
     @Test func aRelayMadeWithoutPacingIsntPacedWhateverItPublishes() async throws {

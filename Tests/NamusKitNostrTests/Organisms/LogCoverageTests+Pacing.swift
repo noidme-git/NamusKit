@@ -6,8 +6,8 @@ import NamusKitTesting
 import Testing
 
 /// What a relay logs as it paces its events, with counts and times only: how long it holds every write after a refusal
-/// as too many, and the write buckets it keeps to; and what its write budget logs beside it, under NamusKitAPI's
-/// category, with counts and priorities only.
+/// as too many, the write buckets it keeps to, and a publish whose write didn't come in time; and what its write budget
+/// logs beside it, under NamusKitAPI's category, with counts and priorities only.
 extension LogCoverageTests {
     @Test func aRelayLogsHowLongItHoldsEveryWriteAfterARefusalAsTooMany() async throws {
         let harness = RelayHarness(pacing: Relay.Pacing(), log: log)
@@ -47,5 +47,27 @@ extension LogCoverageTests {
         expectEntry(.notice, "nostr.relay", "Pacing writes to \(relay) as the app asks: 30 at once, then 1.5 a second")
         #expect(entries(saying: "Pacing writes to").count == 2)
         expectNothingPersonal()
+    }
+
+    @Test func aRelayLogsAPublishWhoseWriteDidntComeInTimeWithTheWaitOnly() async throws {
+        let pacing = Relay.Pacing(burst: 1, refillPerSecond: 0.0625, maximumWait: .seconds(5))
+        let harness = RelayHarness(pacing: pacing, log: log)
+        let socket = try await harness.open()
+        let first = try makeEvent("alice's first words")
+        Task { await harness.relay.publish(first, priority: .high) }
+        _ = try await socket.nextClientMessage()
+
+        let late = try makeEvent("alice's late words")
+        let publishing = Task { await harness.relay.publish(late, priority: .high) }
+        await waitUntil { harness.clock.pendingWaits.contains(.seconds(5)) }
+        harness.clock.advance(by: .seconds(5))
+        _ = await publishing.cancellableValue
+
+        expectEntry(
+            .debug,
+            "nostr.relay",
+            "No write for \(token(late)) to \(token(relayURL)) came within 5.0 seconds: it isn't sent"
+        )
+        expectNothingPersonal(revealing: [first, late])
     }
 }

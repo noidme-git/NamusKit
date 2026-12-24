@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitAPI
+import NamusKitCore
 import NamusKitRealtime
 
 extension Relay {
@@ -12,7 +13,9 @@ extension Relay {
     /// `duplicate:`, as accepted. When the relay has credentials, a refusal for want of them waits for the relay's
     /// verdict on them, and the event goes again once a key is accepted.
     ///
-    /// From the moment the event has its write, the wait, queue included, lasts at most
+    /// The event waits at most the pacing's ``Pacing/maximumWait`` for its write, however slowly the budget refills
+    /// and however many writes wait ahead of it; one that waits longer comes back as ``PublishOutcome/timedOut``, and
+    /// nothing is sent. From the moment the event has its write, the wait, queue included, lasts at most
     /// ``Configuration/publishTimeout``; a refusal still waiting for credentials then comes back as
     /// ``PublishOutcome/refused(_:)``. A publish whose task is cancelled, or that the relay stops, while it waits for
     /// its write ends at once, and nothing is sent.
@@ -64,8 +67,8 @@ extension Relay {
     }
 
     /// Starts one publish of `event`, its outcome to come through `continuation`: it takes a write at `priority` from
-    /// the write budget, then writes the event while its timeout runs. Ending the publish cancels both, the wait for
-    /// the write included.
+    /// the write budget, waiting at most the pacing's ``Pacing/maximumWait``, then writes the event while its timeout
+    /// runs. Ending the publish cancels both, the wait for the write included.
     func begin(
         _ event: Event,
         priority: WriteBudget.Priority,
@@ -77,13 +80,18 @@ extension Relay {
             return
         }
         let text = ClientMessage.event(event).encoded()
-        let budget = writeBudget?.budget
+        let paced = writeBudget
         let writing = Task { [connection] in
-            do {
-                try await budget?.acquire(priority)
-            } catch {
-                // The publish ended while it waited for its write; whatever ended it gave its outcome.
-                return
+            if let paced {
+                do throws(Deadline.Ending) {
+                    try await takeWrite(at: priority, from: paced.budget, within: paced.pacing.maximumWait)
+                } catch .timedOut {
+                    giveUpWaiting(for: event.id, token: token, after: paced.pacing.maximumWait)
+                    return
+                } catch {
+                    // The publish ended while it waited for its write; whatever ended it gave its outcome.
+                    return
+                }
             }
             async let timing: Void = timeOut(event.id, token: token)
             do throws(RealtimeError) {
@@ -96,7 +104,7 @@ extension Relay {
         }
         publications[event.id, default: PendingPublication(event: event)].waiters[token] = PublicationWaiter(
             continuation: continuation,
-            tasks: [writing]
+            writing: writing
         )
     }
 
@@ -129,6 +137,39 @@ extension Relay {
         let hold = min(asked ?? .seconds(1), writeBudget.pacing.maximumRetryAfter)
         await writeBudget.budget.exhaust(for: hold)
         log.notice("Holding every write to \(redacted: url.absoluteString) for \(hold): it refused one as too many")
+    }
+
+    /// Takes a write at `priority` from `budget`, waiting at most `limit` for it.
+    ///
+    /// - Throws: `Deadline.Ending.timedOut` when no write comes within `limit`, and `.cancelled` when the publish ends
+    ///   first. Either way it takes nothing from the budget, unless the write was granted just as the wait ended, which
+    ///   only paces the writes after it slower.
+    private func takeWrite(
+        at priority: WriteBudget.Priority,
+        from budget: WriteBudget,
+        within limit: Duration
+    ) async throws(Deadline.Ending) {
+        try await Deadline.run(
+            within: limit,
+            on: stopwatch,
+            orThrow: { $0 },
+            { () async throws(Deadline.Ending) in
+                do {
+                    try await budget.acquire(priority)
+                } catch {
+                    throw .cancelled
+                }
+            }
+        )
+    }
+
+    /// Ends one publish of the event as timed out, unsent: its write didn't come within `limit`.
+    private func giveUpWaiting(for id: Event.ID, token: UInt64, after limit: Duration) {
+        log.debug("""
+            No write for \(redacted: id.hexEncodedString()) to \(redacted: url.absoluteString) came within \(limit): \
+            it isn't sent
+            """)
+        resolve(id, token: token, with: .timedOut)
     }
 
     /// Ends one publish of the event once ``Configuration/publishTimeout`` passes without an answer: refused, when a

@@ -28,6 +28,16 @@ extension RelayHarness {
     }
 }
 
+extension Task where Failure == Never {
+    /// The task's value, cancelling the task when the caller is cancelled, as a test is at its time limit: a publish
+    /// that never ends then fails its test rather than holding up the run.
+    var cancellableValue: Success {
+        get async {
+            await withTaskCancellationHandler { await value } onCancel: { cancel() }
+        }
+    }
+}
+
 /// Pacing at one relay (CL4): every event takes a write from the relay's budget before it goes, the most urgent first,
 /// while logins, subscriptions and their ends take none. By default the budget holds 30 writes and refills by 1.5 a
 /// second, normal writes leave the last 3 for urgent ones, and low ones the last 10.
@@ -81,6 +91,7 @@ struct RelayPacingTests {
         #expect(pacing.refillPerSecond == 1.5)
         #expect(pacing.reserves == [.normal: 3, .low: 10])
         #expect(pacing.maximumRetryAfter == .seconds(60))
+        #expect(pacing.maximumWait == .seconds(120))
     }
 
     @Test func ofThirtyOneUrgentWritesTheLastWaitsTwoThirdsOfASecond() async throws {
@@ -300,4 +311,20 @@ struct RelayPacingTests {
         #expect(await stopped.value == .failed(.stopped))
         #expect(socket.sentMessages.count == 1)
     }
+
+    @Test func aPublishWhoseWriteDoesntComeWithinThePacingsMaximumWaitTimesOutAndSendsNothing() async throws {
+        // One write every 16 seconds, and a publish waits 5 at most for one.
+        let harness = RelayHarness(pacing: Relay.Pacing(burst: 1, refillPerSecond: 0.0625, maximumWait: .seconds(5)))
+        let socket = try await harness.open()
+        try await publish(1, at: .high, to: harness, on: socket)
+
+        let late = try makeEvent("no write in time")
+        let publishing = Task { await harness.relay.publish(late, priority: .high) }
+        await waitUntil { harness.clock.pendingWaits.contains(.seconds(5)) }
+        harness.clock.advance(by: .seconds(5))
+
+        #expect(await publishing.cancellableValue == .timedOut)
+        #expect(socket.sentMessages.count == 1)
+    }
+
 }
