@@ -56,7 +56,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ప్రాంతం"
+            "value" : "విస్తృత ప్రాంతం"
           }
         }
       }
@@ -194,19 +194,19 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "आस-पड़ोस"
+            "value" : "मोहल्ला"
           }
         },
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "அக்கம்பக்கம்"
+            "value" : "சுற்றுப்புறம்"
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "పరిసరాలు"
+            "value" : "పరిసర ప్రాంతం"
           }
         }
       }
@@ -344,7 +344,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "शेयर करना रुक गया: यह जारी नहीं रह सका"
+            "value" : "शेयरिंग रुक गई: यह जारी नहीं रह सकी"
           }
         },
         "ta" : {
@@ -356,7 +356,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "షేర్ చేయడం ఆగిపోయింది: కొనసాగించలేకపోయింది"
+            "value" : "షేర్ చేయడం ఆగిపోయింది: కొనసాగడం కుదరలేదు"
           }
         }
       }
@@ -494,7 +494,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "बैटरी बचाने के लिए रोका गया"
+            "value" : "बैटरी बचाने के लिए रोकी गई"
           }
         },
         "ta" : {
@@ -506,7 +506,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "బ్యాటరీని ఆదా చేయడానికి ఆపివేయబడింది"
+            "value" : "బ్యాటరీ ఆదా కోసం ఆపివేయబడింది"
           }
         }
       }
@@ -524,7 +524,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "रुक गया: लोकेशन एक्सेस बंद है"
+            "value" : "रुक गई: लोकेशन की अनुमति बंद है"
           }
         },
         "ta" : {
@@ -536,7 +536,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ఆగిపోయింది: లొకేషన్ యాక్సెస్ ఆఫ్ చేయబడింది"
+            "value" : "ఆగిపోయింది: లొకేషన్ యాక్సెస్ ఆఫ్‌లో ఉంది"
           }
         }
       }
@@ -554,7 +554,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "रुक गया: आपकी लोकेशन उपलब्ध नहीं है"
+            "value" : "रुक गई: आपकी लोकेशन उपलब्ध नहीं है"
           }
         },
         "ta" : {
@@ -614,7 +614,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "लगभग %@ के भीतर"
+            "value" : "लगभग %@ के दायरे में"
           }
         },
         "ta" : {
@@ -626,7 +626,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "సుమారు %@ లోపల"
+            "value" : "సుమారు %@ పరిధిలో"
           }
         }
       }
@@ -644,7 +644,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "आपने शेयर करना बंद किया"
+            "value" : "आपने शेयर करना बंद कर दिया"
           }
         },
         "ta" : {

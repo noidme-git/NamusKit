@@ -370,7 +370,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "बंद किया गया"
+            "value" : "बंद की गई"
           }
         },
         "ta" : {
@@ -1182,7 +1182,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "हटाया गया"
+            "value" : "हटाई गई"
           }
         },
         "ta" : {
@@ -1713,7 +1713,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ के गुणकों में डालें"
+            "value" : "%@ के अंतराल पर डालें"
           }
         },
         "ta" : {

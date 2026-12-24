@@ -222,13 +222,13 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ஒவ்வொரு %2$@ க்கும் %1$@"
+            "value" : "%2$@ இடைவெளியில் %1$@"
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ప్రతి %2$@కు %1$@"
+            "value" : "%1$@, ప్రతి %2$@"
           }
         }
       }
@@ -257,7 +257,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ రుసుము"
+            "value" : "%@ ఛార్జీ"
           }
         }
       }
@@ -373,7 +373,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%2$@లో %1$@"
+            "value" : "%1$@, మొత్తం %2$@"
           }
         }
       }
@@ -489,7 +489,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ప్రతి %2$@కు %1$@"
+            "value" : "%1$@, ప్రతి %2$@"
           }
         }
       }
@@ -992,13 +992,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "%lld మరియు అంతకంటే ఎక్కువ"
+                  "value" : "%lld ఆపైన"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "%lld మరియు అంతకంటే ఎక్కువ"
+                  "value" : "%lld ఆపైన"
                 }
               }
             }
@@ -1069,13 +1069,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "%lld వర్తించబడింది"
+                  "value" : "%lld అప్లై అయింది"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "%lld వర్తించబడ్డాయి"
+                  "value" : "%lld అప్లై అయ్యాయి"
                 }
               }
             }
@@ -1205,13 +1205,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "வரம்பை %lld எழுத்து மீறியது"
+                  "value" : "வரம்பை விட %lld எழுத்து அதிகம்"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "வரம்பை %lld எழுத்துகள் மீறின"
+                  "value" : "வரம்பை விட %lld எழுத்துகள் அதிகம்"
                 }
               }
             }
@@ -1608,13 +1608,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "%lld అంశం"
+                  "value" : "%lld ఐటెమ్"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "%lld అంశాలు"
+                  "value" : "%lld ఐటెమ్‌లు"
                 }
               }
             }
@@ -1898,7 +1898,7 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "மேலும் %lld பேர்"
+                  "value" : "மேலும் %lld நபர்"
                 }
               },
               "other" : {
@@ -2108,7 +2108,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%2$lld లో %1$lld"
+            "value" : "%2$lldలో %1$lld"
           }
         }
       }
@@ -2203,7 +2203,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%2$lld లో %1$#@count@"
+            "value" : "%2$lldలో %1$#@count@"
           },
           "substitutions" : {
             "count" : {
@@ -2320,7 +2320,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%2$lld లో %1$#@count@"
+            "value" : "%2$lldలో %1$#@count@"
           },
           "substitutions" : {
             "count" : {
@@ -2437,7 +2437,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%2$lld లో %1$#@count@"
+            "value" : "%2$lldలో %1$#@count@"
           },
           "substitutions" : {
             "count" : {
@@ -2509,13 +2509,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "%lld கட்டணம்"
+                  "value" : "%lld தவணை"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "%lld கட்டணங்கள்"
+                  "value" : "%lld தவணைகள்"
                 }
               }
             }
@@ -3894,7 +3894,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ఫోటో జోడించు"
+            "value" : "ఫోటో జోడించండి"
           }
         }
       }
@@ -3952,7 +3952,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "వ్యక్తులను జోడించు"
+            "value" : "వ్యక్తులను జోడించండి"
           }
         }
       }
@@ -4010,7 +4010,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "వీడియో జోడించు"
+            "value" : "వీడియో జోడించండి"
           }
         }
       }
@@ -4097,7 +4097,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "అన్నీ చూసినవి"
+            "value" : "అన్నీ చూశారు"
           }
         }
       }
@@ -4126,7 +4126,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "రూపురేఖలు"
+            "value" : "రూపం"
           }
         }
       }
@@ -4155,7 +4155,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "వర్తింపజేయబడింది"
+            "value" : "అప్లై అయింది"
           }
         }
       }
@@ -4184,7 +4184,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "వర్తింపజేయి"
+            "value" : "అప్లై చేయండి"
           }
         }
       }
@@ -4230,7 +4230,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "पुष्टि करने के लिए पूछता है"
+            "value" : "आपसे पुष्टि माँगता है"
           }
         },
         "ta" : {
@@ -4271,7 +4271,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "జోడించు"
+            "value" : "అటాచ్ చేయండి"
           }
         }
       }
@@ -4323,13 +4323,13 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ இல் கிடைக்கும்"
+            "value" : "%@ கழித்துக் கிடைக்கும்"
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ లో అందుబాటులోకి వస్తుంది"
+            "value" : "అందుబాటులోకి రావడానికి ఇంకా %@"
           }
         }
       }
@@ -4410,13 +4410,13 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ ஐத் தடுக்கவா?"
+            "value" : "%@-ஐத் தடுக்கவா?"
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ను బ్లాక్ చేయాలా?"
+            "value" : "%@ ను బ్లాక్ చేయాలా?"
           }
         }
       }
@@ -4445,7 +4445,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "బూస్ట్ చేయి"
+            "value" : "బూస్ట్ చేయండి"
           }
         }
       }
@@ -4474,7 +4474,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "మళ్లీ కాల్ చేయి"
+            "value" : "మళ్లీ కాల్ చేయండి"
           }
         }
       }
@@ -4787,13 +4787,13 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "படத்தை மாற்று"
+            "value" : "புகைப்படத்தை மாற்று"
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ఫోటో మార్చు"
+            "value" : "ఫోటో మార్చండి"
           }
         }
       }
@@ -4996,7 +4996,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "క్లియర్ చేయి"
+            "value" : "క్లియర్ చేయండి"
           }
         }
       }
@@ -5019,13 +5019,13 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ ஐ அழி"
+            "value" : "%@-ஐ அழி"
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ క్లియర్ చేయి"
+            "value" : "%@ క్లియర్ చేయండి"
           }
         }
       }
@@ -5042,7 +5042,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "सभी हटाएँ"
+            "value" : "सभी साफ़ करें"
           }
         },
         "ta" : {
@@ -5054,7 +5054,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "అన్నీ తీసివేయి"
+            "value" : "అన్నీ క్లియర్ చేయండి"
           }
         }
       }
@@ -5083,7 +5083,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "టెక్స్ట్ క్లియర్ చేయి"
+            "value" : "టెక్స్ట్ క్లియర్ చేయండి"
           }
         }
       }
@@ -5112,7 +5112,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "మూసివేయి"
+            "value" : "మూసివేయండి"
           }
         }
       }
@@ -5170,7 +5170,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "కోడ్ వర్తింపజేయబడింది"
+            "value" : "కోడ్ అప్లై అయింది"
           }
         }
       }
@@ -5245,13 +5245,13 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ पर टिप्पणी"
+            "value" : "%@ की पोस्ट पर टिप्पणी"
           }
         },
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ க்குக் கருத்து"
+            "value" : "%@-க்குக் கருத்து"
           }
         },
         "te" : {
@@ -5286,7 +5286,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "పరిచయం, %@"
+            "value" : "కాంటాక్ట్, %@"
           }
         }
       }
@@ -5373,7 +5373,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "కాపీ చేయి"
+            "value" : "కాపీ చేయండి"
           }
         }
       }
@@ -5402,7 +5402,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "కోడ్‌ను వర్తింపజేయలేకపోయాము"
+            "value" : "కోడ్‌ను అప్లై చేయలేకపోయాము"
           }
         }
       }
@@ -5419,7 +5419,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "डिलीवरी जाँच नहीं हो सकी। फिर से कोशिश करें।"
+            "value" : "डिलीवरी की जाँच नहीं हो सकी। फिर से कोशिश करें।"
           }
         },
         "ta" : {
@@ -5431,7 +5431,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "డెలివరీని తనిఖీ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి."
+            "value" : "డెలివరీని తనిఖీ చేయలేకపోయాము. మళ్లీ ప్రయత్నించండి."
           }
         }
       }
@@ -5460,7 +5460,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "అది చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి."
+            "value" : "అది చేయలేకపోయాము. మళ్లీ ప్రయత్నించండి."
           }
         }
       }
@@ -5489,7 +5489,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "లోడ్ చేయలేకపోయింది"
+            "value" : "లోడ్ కాలేదు"
           }
         }
       }
@@ -5773,7 +5773,7 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "இந்தக் கோரிக்கையை மறுக்கவா?"
+            "value" : "இந்தக் கோரிக்கையை நிராகரிக்கவா?"
           }
         },
         "te" : {
@@ -5837,7 +5837,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "తిరస్కరించిన వీడియో కాల్"
+            "value" : "నిరాకరించిన వీడియో కాల్"
           }
         }
       }
@@ -5866,7 +5866,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "తిరస్కరించిన వాయిస్ కాల్"
+            "value" : "నిరాకరించిన వాయిస్ కాల్"
           }
         }
       }
@@ -5889,13 +5889,13 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "அளவைக் குறை"
+            "value" : "எண்ணிக்கையைக் குறை"
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "పరిమాణం తగ్గించు"
+            "value" : "పరిమాణం తగ్గించండి"
           }
         }
       }
@@ -5941,7 +5941,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "हटाएं"
+            "value" : "हटाएँ"
           }
         },
         "ta" : {
@@ -5953,7 +5953,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "తొలగించు"
+            "value" : "తొలగించండి"
           }
         }
       }
@@ -5982,7 +5982,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "అంకెను తొలగించు"
+            "value" : "అంకెను తొలగించండి"
           }
         }
       }
@@ -5999,7 +5999,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "रिकॉर्डिंग हटाएं"
+            "value" : "रिकॉर्डिंग हटाएँ"
           }
         },
         "ta" : {
@@ -6034,13 +6034,13 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ க்கு டெலிவரி"
+            "value" : "%@-க்கு டெலிவரி"
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ కు డెలివరీ"
+            "value" : "%@కు డెలివరీ"
           }
         }
       }
@@ -6208,13 +6208,13 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "மறையும்"
+            "value" : "மறையும் செய்தி"
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "మాయమయ్యే"
+            "value" : "మాయమవుతుంది"
           }
         }
       }
@@ -6231,7 +6231,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "हटाएँ"
+            "value" : "खारिज करें"
           }
         },
         "ta" : {
@@ -6243,7 +6243,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "తీసివేయి"
+            "value" : "తీసివేయండి"
           }
         }
       }
@@ -6318,7 +6318,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "डाउनलोड विफल रहा"
+            "value" : "डाउनलोड नहीं हो सका"
           }
         },
         "ta" : {
@@ -6359,7 +6359,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "చిత్తుప్రతి: %@"
+            "value" : "డ్రాఫ్ట్: %@"
           }
         }
       }
@@ -6376,7 +6376,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "बदलें"
+            "value" : "संपादित करें"
           }
         },
         "ta" : {
@@ -6388,7 +6388,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "సవరించు"
+            "value" : "సవరించండి"
           }
         }
       }
@@ -6405,19 +6405,19 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "फ़ोटो एडिट करें"
+            "value" : "फ़ोटो संपादित करें"
           }
         },
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "படத்தைத் திருத்து"
+            "value" : "புகைப்படத்தைத் திருத்து"
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ఫోటోను సవరించు"
+            "value" : "ఫోటోను సవరించండి"
           }
         }
       }
@@ -6533,7 +6533,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "కాల్ ముగించు"
+            "value" : "కాల్ ముగించండి"
           }
         }
       }
@@ -6649,7 +6649,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "నింపు"
+            "value" : "నింపండి"
           }
         }
       }
@@ -6678,7 +6678,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ నింపు"
+            "value" : "%@ నింపండి"
           }
         }
       }
@@ -6701,7 +6701,7 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "வடிகட்டிகள்"
+            "value" : "வடிப்பான்கள்"
           }
         },
         "te" : {
@@ -6736,7 +6736,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "కనుగొనండి"
+            "value" : "వెతకండి"
           }
         }
       }
@@ -6788,13 +6788,13 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "மாற்று"
+            "value" : "திருப்பு"
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "మార్చు"
+            "value" : "కెమెరా మార్చండి"
           }
         }
       }
@@ -6817,7 +6817,7 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "முன்அனுப்பப்பட்டது"
+            "value" : "முன்னனுப்பப்பட்டது"
           }
         },
         "te" : {
@@ -6846,7 +6846,7 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "பலமுறை முன்அனுப்பப்பட்டது"
+            "value" : "பலமுறை முன்னனுப்பப்பட்டது"
           }
         },
         "te" : {
@@ -7113,7 +7113,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ఇతరుల నుండి దాచు"
+            "value" : "ఇతరుల నుండి దాచండి"
           }
         }
       }
@@ -7142,7 +7142,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "పాస్‌వర్డ్‌ను దాచు"
+            "value" : "పాస్‌వర్డ్‌ను దాచండి"
           }
         }
       }
@@ -7229,7 +7229,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ధర వివరాలను దాచుతుంది"
+            "value" : "ధర వివరాలను దాచిపెడుతుంది"
           }
         }
       }
@@ -7258,7 +7258,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "హైలైట్ చేయి"
+            "value" : "హైలైట్ చేయండి"
           }
         }
       }
@@ -7561,13 +7561,13 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "அளவை அதிகரி"
+            "value" : "எண்ணிக்கையை அதிகரி"
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "పరిమాణం పెంచు"
+            "value" : "పరిమాణం పెంచండి"
           }
         }
       }
@@ -7584,13 +7584,13 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "अनुक्रमणिका"
+            "value" : "इंडेक्स"
           }
         },
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "அட்டவணை"
+            "value" : "அகரவரிசை"
           }
         },
         "te" : {
@@ -7700,7 +7700,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "यह बंद है। आप इसे सेटिंग्स में चालू कर सकते हैं।"
+            "value" : "यह बंद है। आप इसे सेटिंग्ज़ में चालू कर सकते हैं।"
           }
         },
         "ta" : {
@@ -7793,7 +7793,7 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@க்கும் குறைவான தொலைவில்"
+            "value" : "%@-க்கும் குறைவான தொலைவில்"
           }
         },
         "te" : {
@@ -7857,7 +7857,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ఇష్టపడు"
+            "value" : "లైక్ చేయండి"
           }
         }
       }
@@ -8031,7 +8031,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ప్రధాన ఫోటోగా చేయి"
+            "value" : "ప్రధాన ఫోటోగా చేయండి"
           }
         }
       }
@@ -8048,7 +8048,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "सत्यापित के रूप में चिह्नित करें"
+            "value" : "सत्यापित मार्क करें"
           }
         },
         "ta" : {
@@ -8077,7 +8077,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "सत्यापित के रूप में चिह्नित किया गया"
+            "value" : "सत्यापित मार्क किया गया"
           }
         },
         "ta" : {
@@ -8415,7 +8415,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "पहले ले जाएँ"
+            "value" : "एक जगह पहले ले जाएँ"
           }
         },
         "ta" : {
@@ -8427,7 +8427,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ముందుకు జరుపు"
+            "value" : "ముందుకు జరపండి"
           }
         }
       }
@@ -8444,7 +8444,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "बाद में ले जाएँ"
+            "value" : "एक जगह बाद ले जाएँ"
           }
         },
         "ta" : {
@@ -8456,7 +8456,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "వెనక్కు జరుపు"
+            "value" : "వెనక్కి జరపండి"
           }
         }
       }
@@ -8485,7 +8485,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "కింది ఎడమ మూలకు జరుపు"
+            "value" : "కింది ఎడమ మూలకు జరపండి"
           }
         }
       }
@@ -8514,7 +8514,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "కింది కుడి మూలకు జరుపు"
+            "value" : "కింది కుడి మూలకు జరపండి"
           }
         }
       }
@@ -8572,7 +8572,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "పై ఎడమ మూలకు జరుపు"
+            "value" : "పై ఎడమ మూలకు జరపండి"
           }
         }
       }
@@ -8601,7 +8601,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "పై కుడి మూలకు జరుపు"
+            "value" : "పై కుడి మూలకు జరపండి"
           }
         }
       }
@@ -8850,7 +8850,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "कोई नतीजा नहीं"
+            "value" : "कोई परिणाम नहीं"
           }
         },
         "ta" : {
@@ -9188,7 +9188,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "इसका केवल एक हिस्सा अनुमत है। आप सेटिंग्स में और अनुमति दे सकते हैं।"
+            "value" : "केवल कुछ की अनुमति दी गई है। आप सेटिंग्ज़ में और अनुमति दे सकते हैं।"
           }
         },
         "ta" : {
@@ -9217,7 +9217,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "सेटिंग्स खोलें"
+            "value" : "सेटिंग्ज़ खोलें"
           }
         },
         "ta" : {
@@ -9304,7 +9304,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "मूल संदेश नहीं मिला"
+            "value" : "मूल मैसेज नहीं मिला"
           }
         },
         "ta" : {
@@ -9461,7 +9461,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "వదిలేయి"
+            "value" : "ఆసక్తి లేదు"
           }
         }
       }
@@ -9536,7 +9536,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "रोकें"
+            "value" : "पॉज़ करें"
           }
         },
         "ta" : {
@@ -9565,7 +9565,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "रिकॉर्डिंग रोकें"
+            "value" : "रिकॉर्डिंग पॉज़ करें"
           }
         },
         "ta" : {
@@ -9745,7 +9745,7 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "படங்களும் வீடியோக்களும்"
+            "value" : "புகைப்படங்கள் மற்றும் வீடியோக்கள்"
           }
         },
         "te" : {
@@ -9884,7 +9884,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "चलने की स्थिति"
+            "value" : "प्लेबैक की स्थिति"
           }
         },
         "ta" : {
@@ -10058,13 +10058,13 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "कीमत %@ से घटी"
+            "value" : "कीमत घटी, पहले %@ थी"
           }
         },
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "விலை %@ இலிருந்து குறைந்தது"
+            "value" : "விலை %@-இலிருந்து குறைந்தது"
           }
         },
         "te" : {
@@ -10087,13 +10087,13 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "कीमत %@ से बढ़ी"
+            "value" : "कीमत बढ़ी, पहले %@ थी"
           }
         },
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "விலை %@ இலிருந்து உயர்ந்தது"
+            "value" : "விலை %@-இலிருந்து உயர்ந்தது"
           }
         },
         "te" : {
@@ -10174,7 +10174,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "क्यूआर कोड"
+            "value" : "QR कोड"
           }
         },
         "ta" : {
@@ -10209,7 +10209,7 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "அளவு"
+            "value" : "எண்ணிக்கை"
           }
         },
         "te" : {
@@ -10232,19 +10232,19 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ को उद्धृत करते हुए"
+            "value" : "%@ को कोट करते हुए"
           }
         },
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ இன் மேற்கோள்"
+            "value" : "%@-இன் மேற்கோள்"
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ ను ఉల్లేఖిస్తూ"
+            "value" : "%@ ను కోట్ చేస్తూ"
           }
         }
       }
@@ -10331,7 +10331,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "లక్ష్యం చేరింది"
+            "value" : "లక్ష్యాన్ని చేరుకున్నారు"
           }
         }
       }
@@ -10406,19 +10406,19 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "कम पढ़ें"
+            "value" : "कम दिखाएँ"
           }
         },
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "குறைவாகப் படிக்க"
+            "value" : "குறைவாகக் காட்டு"
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "తక్కువ చదవండి"
+            "value" : "తక్కువ చూపించండి"
           }
         }
       }
@@ -10528,7 +10528,7 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "குரல் செய்தியைப் பதிவுசெய்"
+            "value" : "குரல் செய்தியைப் பதிவு செய்"
           }
         },
         "te" : {
@@ -10609,7 +10609,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "रिकॉर्डिंग रुकी है"
+            "value" : "रिकॉर्डिंग पॉज़ है"
           }
         },
         "ta" : {
@@ -10737,7 +10737,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "గుర్తు చేయబడింది"
+            "value" : "రిమైండర్ పంపబడింది"
           }
         }
       }
@@ -10760,13 +10760,13 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ ஐ அகற்று"
+            "value" : "%@-ஐ அகற்று"
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ తీసివేయి"
+            "value" : "%@ ను తీసివేయండి"
           }
         }
       }
@@ -10795,7 +10795,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ ఫిల్టర్ తీసివేయి"
+            "value" : "%@ ఫిల్టర్ తీసివేయండి"
           }
         }
       }
@@ -10882,7 +10882,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "పునరుద్ధరించబడుతోంది"
+            "value" : "రెన్యూ అవుతోంది"
           }
         }
       }
@@ -10899,7 +10899,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "रिन्यू होने तक"
+            "value" : "रिन्यू होने में"
           }
         },
         "ta" : {
@@ -10911,7 +10911,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "పునరుద్ధరణకు ఇంకా"
+            "value" : "రెన్యూ కావడానికి ఇంకా"
           }
         }
       }
@@ -11046,7 +11046,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ప్రత్యుత్తరం ఇవ్వండి"
+            "value" : "జవాబు ఇవ్వండి"
           }
         }
       }
@@ -11069,7 +11069,7 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ க்குப் பதில்"
+            "value" : "%@-க்குப் பதில்"
           }
         },
         "te" : {
@@ -11185,7 +11185,7 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "விவரங்களைக் கோருங்கள்"
+            "value" : "விவரங்களைக் கோரு"
           }
         },
         "te" : {
@@ -11249,7 +11249,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "అభ్యర్థన ఉపసంహరించబడింది"
+            "value" : "అభ్యర్థనను వెనక్కి తీసుకున్నారు"
           }
         }
       }
@@ -11278,7 +11278,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%2$lld లో ఫలితం %1$lld"
+            "value" : "%2$lldలో ఫలితం %1$lld"
           }
         }
       }
@@ -11295,7 +11295,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "रिकॉर्डिंग फिर शुरू करें"
+            "value" : "रिकॉर्डिंग जारी रखें"
           }
         },
         "ta" : {
@@ -11674,7 +11674,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "పంపు"
+            "value" : "పంపండి"
           }
         }
       }
@@ -11778,7 +11778,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "भेजना पूरा हुआ"
+            "value" : "भेज दिया गया"
           }
         },
         "ta" : {
@@ -11807,7 +11807,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "भेजना विफल रहा"
+            "value" : "भेजा नहीं जा सका"
           }
         },
         "ta" : {
@@ -11871,7 +11871,7 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ ஐப் பகிர்"
+            "value" : "%@-ஐப் பகிர்"
           }
         },
         "te" : {
@@ -11906,7 +11906,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "భాగస్వామ్యం చేయబడింది"
+            "value" : "షేర్ చేయబడింది"
           }
         }
       }
@@ -11935,7 +11935,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@న పంపబడుతుంది"
+            "value" : "పంపే తేదీ: %@"
           }
         }
       }
@@ -12003,13 +12003,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "మరో %lld చూపించు"
+                  "value" : "మరో %lld చూపించండి"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "మరో %lld చూపించు"
+                  "value" : "మరో %lld చూపించండి"
                 }
               }
             }
@@ -12080,13 +12080,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "%lld ఫలితాన్ని చూపించు"
+                  "value" : "%lld ఫలితాన్ని చూపించండి"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "%lld ఫలితాలను చూపించు"
+                  "value" : "%lld ఫలితాలను చూపించండి"
                 }
               }
             }
@@ -12118,7 +12118,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "అన్నీ చూపించు"
+            "value" : "అన్నీ చూపించండి"
           }
         }
       }
@@ -12147,7 +12147,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "పాస్‌వర్డ్‌ను చూపించు"
+            "value" : "పాస్‌వర్డ్‌ను చూపించండి"
           }
         }
       }
@@ -12176,7 +12176,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ఫలితాలను చూపించు"
+            "value" : "ఫలితాలను చూపించండి"
           }
         }
       }
@@ -12205,7 +12205,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ఇతరులకు చూపించు"
+            "value" : "ఇతరులకు చూపించండి"
           }
         }
       }
@@ -12263,7 +12263,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "సరిపోయే వాటిని మాత్రమే చూపిస్తుంది"
+            "value" : "సరిపోలే వాటిని మాత్రమే చూపిస్తుంది"
           }
         }
       }
@@ -12402,7 +12402,7 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "என்ன சரிபார்க்கப்பட்டது என்பதைக் காட்டுகிறது"
+            "value" : "என்ன சரிபார்க்கப்பட்டது என்பதைக் காட்டும்"
           }
         },
         "te" : {
@@ -12454,13 +12454,13 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "रद्द करने के लिए खिसकाएं"
+            "value" : "रद्द करने के लिए स्लाइड करें"
           }
         },
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ரத்துசெய்ய நகர்த்து"
+            "value" : "ரத்துசெய்ய இழுக்கவும்"
           }
         },
         "te" : {
@@ -12483,7 +12483,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "क्रमबद्ध करें"
+            "value" : "सॉर्ट करें"
           }
         },
         "ta" : {
@@ -12495,7 +12495,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "క్రమబద్ధీకరించు"
+            "value" : "క్రమీకరించండి"
           }
         }
       }
@@ -12599,13 +12599,13 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "तारांकित"
+            "value" : "स्टार किया गया"
           }
         },
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "நட்சத்திரமிட்டது"
+            "value" : "நட்சத்திரமிடப்பட்டது"
           }
         },
         "te" : {
@@ -12640,7 +12640,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "స్థితి నవీకరించబడింది"
+            "value" : "స్టేటస్ అప్‌డేట్ అయింది"
           }
         }
       }
@@ -12669,7 +12669,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%2$lld లో దశ %1$lld, ప్రస్తుతం"
+            "value" : "%2$lldలో దశ %1$lld, ప్రస్తుతం"
           }
         }
       }
@@ -12698,7 +12698,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%2$lld లో దశ %1$lld, పూర్తయింది"
+            "value" : "%2$lldలో దశ %1$lld, పూర్తయింది"
           }
         }
       }
@@ -12727,7 +12727,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%2$lld లో దశ %1$lld, విఫలమైంది"
+            "value" : "%2$lldలో దశ %1$lld, విఫలమైంది"
           }
         }
       }
@@ -12756,7 +12756,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%2$lld లో దశ %1$lld, ప్రారంభం కాలేదు"
+            "value" : "%2$lldలో దశ %1$lld, ప్రారంభం కాలేదు"
           }
         }
       }
@@ -12785,7 +12785,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ఇప్పటికీ లోడ్ చేయలేకపోయింది"
+            "value" : "ఇప్పటికీ లోడ్ కాలేదు"
           }
         }
       }
@@ -12924,7 +12924,7 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "படம் எடு"
+            "value" : "புகைப்படம் எடு"
           }
         },
         "te" : {
@@ -12982,7 +12982,7 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "இந்த முகவரியில் @ க்கு முன் ஒரு பெயர் உள்ளது, அது உண்மையில் செல்லும் தளத்தை மறைக்கலாம்."
+            "value" : "இந்த முகவரியில் @-க்கு முன் ஒரு பெயர் உள்ளது, அது உண்மையில் செல்லும் தளத்தை மறைக்கலாம்."
           }
         },
         "te" : {
@@ -13104,7 +13104,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "మీరు ధృవీకరించిన తర్వాత ఈ కోడ్ మారింది. మళ్లీ పోల్చండి."
+            "value" : "మీరు ధృవీకరించిన తర్వాత ఈ కోడ్ మారింది. మళ్లీ సరిపోల్చండి."
           }
         }
       }
@@ -13208,7 +13208,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "शेष समय"
+            "value" : "बाकी समय"
           }
         },
         "ta" : {
@@ -13266,13 +13266,13 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "बहुत अधिक प्रयास"
+            "value" : "बहुत ज़्यादा कोशिशें"
           }
         },
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "பல முறை முயற்சிக்கப்பட்டது"
+            "value" : "அதிகமான முயற்சிகள்"
           }
         },
         "te" : {
@@ -13330,7 +13330,7 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "மீண்டும் ஏற்ற முயல்கிறது"
+            "value" : "மீண்டும் ஏற்ற முயலும்"
           }
         },
         "te" : {
@@ -13382,7 +13382,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "फिर से कोशिश करने तक"
+            "value" : "फिर से कोशिश करने में"
           }
         },
         "ta" : {
@@ -13394,7 +13394,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "మళ్ళీ ప్రయత్నించడానికి ఇంకా"
+            "value" : "మళ్లీ ప్రయత్నించడానికి ఇంకా"
           }
         }
       }
@@ -13423,7 +13423,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ఇప్పుడు మళ్ళీ ప్రయత్నించండి"
+            "value" : "ఇప్పుడు మళ్లీ ప్రయత్నించండి"
           }
         }
       }
@@ -13440,7 +13440,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "अनुत्तरित वीडियो कॉल"
+            "value" : "वीडियो कॉल का जवाब नहीं मिला"
           }
         },
         "ta" : {
@@ -13469,7 +13469,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "अनुत्तरित वॉइस कॉल"
+            "value" : "वॉइस कॉल का जवाब नहीं मिला"
           }
         },
         "ta" : {
@@ -13527,7 +13527,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "पूर्ववत करें"
+            "value" : "वापस लाएँ"
           }
         },
         "ta" : {
@@ -13539,7 +13539,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "చర్యరద్దు చేయి"
+            "value" : "చర్య రద్దు చేయండి"
           }
         }
       }
@@ -13614,7 +13614,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "आवाज़ चालू करें"
+            "value" : "अनम्यूट करें"
           }
         },
         "ta" : {
@@ -13626,7 +13626,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "శబ్దం ఆన్ చేయండి"
+            "value" : "అన్‌మ్యూట్ చేయండి"
           }
         }
       }
@@ -13678,7 +13678,7 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "சேமித்தவற்றிலிருந்து நீக்கு"
+            "value" : "சேமித்தவற்றிலிருந்து அகற்று"
           }
         },
         "te" : {
@@ -13817,7 +13817,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "सत्यापित ख़रीदारी"
+            "value" : "सत्यापित खरीदारी"
           }
         },
         "ta" : {
@@ -14003,7 +14003,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ఒకసారి చూడండి"
+            "value" : "ఒక్కసారే చూడవచ్చు"
           }
         }
       }
@@ -14026,7 +14026,7 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "சுயவிவரத்தைப் பார்"
+            "value" : "சுயவிவரத்தைக் காண்க"
           }
         },
         "te" : {
@@ -14293,7 +14293,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ఉపసంహరించండి"
+            "value" : "వెనక్కి తీసుకోండి"
           }
         }
       }
@@ -14374,7 +14374,7 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "மதிப்புரை எழுதுங்கள்"
+            "value" : "மதிப்புரை எழுது"
           }
         },
         "te" : {
@@ -14503,7 +14503,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "आप %@ बचाते हैं"
+            "value" : "आपकी %@ की बचत"
           }
         },
         "ta" : {
@@ -14544,7 +14544,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "వ్యాఖ్యానించు"
+            "value" : "వ్యాఖ్యానించండి"
           }
         }
       }
@@ -14718,7 +14718,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "కాల్‌కు తిరిగి వెళ్ళు"
+            "value" : "కాల్‌కు తిరిగి వెళ్లండి"
           }
         }
       }
@@ -14834,7 +14834,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "తీసివేయి"
+            "value" : "తీసివేయండి"
           }
         }
       }
@@ -14851,7 +14851,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "मान अलग-अलग हैं"
+            "value" : "अलग-अलग हैं"
           }
         },
         "ta" : {
@@ -14967,7 +14967,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "यह संदेश हटा दिया गया"
+            "value" : "यह मैसेज हटा दिया गया"
           }
         },
         "ta" : {
@@ -15008,7 +15008,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "పత్రం"
+            "value" : "డాక్యుమెంట్"
           }
         }
       }
@@ -15170,7 +15170,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "संदेश"
+            "value" : "मैसेज"
           }
         },
         "ta" : {
@@ -15269,7 +15269,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "తీసివేయి"
+            "value" : "తీసివేయండి"
           }
         }
       }
@@ -15547,7 +15547,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "संक्षिप्त"
+            "value" : "बंद है"
           }
         },
         "ta" : {
@@ -15576,7 +15576,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "विस्तृत"
+            "value" : "खुला है"
           }
         },
         "ta" : {
@@ -15733,7 +15733,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "మార్పులను విస్మరించు"
+            "value" : "మార్పులను విస్మరించండి"
           }
         }
       }
@@ -15791,7 +15791,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "సవరించడం కొనసాగించు"
+            "value" : "సవరించడం కొనసాగించండి"
           }
         }
       }
@@ -16030,7 +16030,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "आवाज़ बंद करें"
+            "value" : "म्यूट करें"
           }
         },
         "ta" : {
@@ -16042,7 +16042,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "శబ్దం ఆపండి"
+            "value" : "మ్యూట్ చేయండి"
           }
         }
       }
@@ -16071,7 +16071,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "చివరిగా చూసినది %@"
+            "value" : "చివరిగా ఆన్‌లైన్ %@"
           }
         }
       }
@@ -16100,7 +16100,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "చివరిగా చూసినది %1$@ %2$@కి"
+            "value" : "చివరిగా ఆన్‌లైన్ %1$@ %2$@కి"
           }
         }
       }
@@ -16129,7 +16129,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "చివరిగా చూసినది ఈరోజు %@కి"
+            "value" : "చివరిగా ఆన్‌లైన్ ఈరోజు %@కి"
           }
         }
       }
@@ -16158,7 +16158,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "చివరిగా చూసినది నిన్న %@కి"
+            "value" : "చివరిగా ఆన్‌లైన్ నిన్న %@కి"
           }
         }
       }
@@ -16187,7 +16187,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "తెరువు"
+            "value" : "తెరవండి"
           }
         }
       }
@@ -16291,7 +16291,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "पता नहीं"
+            "value" : "जानकारी नहीं"
           }
         },
         "ta" : {
@@ -16535,7 +16535,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ప్రధాన"
+            "value" : "ప్రధానం"
           }
         }
       }
@@ -16564,7 +16564,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "తీసివేయి"
+            "value" : "తీసివేయండి"
           }
         }
       }
@@ -16581,7 +16581,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "मेरी लोकेशन दिखाएं"
+            "value" : "मेरी लोकेशन दिखाएँ"
           }
         },
         "ta" : {
@@ -16593,7 +16593,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "నా లొకేషన్ చూపించు"
+            "value" : "నా లొకేషన్ చూపించండి"
           }
         }
       }
@@ -16697,7 +16697,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "नई"
+            "value" : "नया"
           }
         },
         "ta" : {
@@ -16755,7 +16755,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "उपयोग किया गया"
+            "value" : "इस्तेमाल हो चुका"
           }
         },
         "ta" : {
@@ -16906,7 +16906,7 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "மறுக்கப்பட்டது"
+            "value" : "நிராகரிக்கப்பட்டது"
           }
         },
         "te" : {
@@ -16993,7 +16993,7 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "படம் அல்லது கோப்பை அனுப்புகிறார்…"
+            "value" : "புகைப்படம் அல்லது கோப்பை அனுப்புகிறார்…"
           }
         },
         "te" : {
@@ -17051,7 +17051,7 @@
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "மெசேஜ் அனுப்பு"
+            "value" : "செய்தி அனுப்பு"
           }
         },
         "te" : {
@@ -17480,7 +17480,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ अपडेट किया गया"
+            "value" : "%@ अपडेट हुआ"
           }
         },
         "ta" : {
@@ -17492,7 +17492,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ అప్‌డేట్ చేయబడింది"
+            "value" : "%@ అప్‌డేట్ అయింది"
           }
         }
       }
@@ -17509,7 +17509,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "नियंत्रण दिखाएँ"
+            "value" : "कंट्रोल दिखाएँ"
           }
         },
         "ta" : {
@@ -17521,7 +17521,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "నియంత్రణలను చూపించు"
+            "value" : "నియంత్రణలను చూపించండి"
           }
         }
       }
@@ -17741,7 +17741,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "संग्रहित करें"
+            "value" : "आर्काइव करें"
           }
         },
         "ta" : {
@@ -17753,7 +17753,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ఆర్కైవ్ చేయి"
+            "value" : "ఆర్కైవ్ చేయండి"
           }
         }
       }
@@ -17770,7 +17770,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "पढ़ा हुआ चिह्नित करें"
+            "value" : "पढ़ा हुआ मार्क करें"
           }
         },
         "ta" : {
@@ -17782,7 +17782,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "చదివినట్లు గుర్తించు"
+            "value" : "చదివినట్లు గుర్తించండి"
           }
         }
       }
@@ -17799,7 +17799,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "अपठित चिह्नित करें"
+            "value" : "अपठित मार्क करें"
           }
         },
         "ta" : {
@@ -17811,7 +17811,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "చదవనిదిగా గుర్తించు"
+            "value" : "చదవనిదిగా గుర్తించండి"
           }
         }
       }
@@ -17840,7 +17840,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "పిన్ చేయి"
+            "value" : "పిన్ చేయండి"
           }
         }
       }
@@ -17869,7 +17869,7 @@
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "అన్‌పిన్ చేయి"
+            "value" : "అన్‌పిన్ చేయండి"
           }
         }
       }
@@ -18002,7 +18002,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "समीक्षा में"
+            "value" : "जाँच जारी है"
           }
         },
         "ta" : {
