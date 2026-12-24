@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitTesting
 import Testing
 @testable import NamusKitMediaUI
 
