@@ -1,0 +1,101 @@
+import Foundation
+import NamusKitCore
+
+/// The latest version of each thing, from events that arrive in any order, from any number of relays, any number of
+/// times: what a feed, a profile or a person's lists shows.
+///
+/// A replaceable or addressable event is a version of the thing at its ``Event/Address``: the newest wins, and of two
+/// with one date, the one with the lower ID, first in the lexical order of its hex (NIP-01). Any other event is a
+/// thing of its own, under its ``Event/ID``. An event that's already there changes nothing, and so does an older
+/// version that arrives later. An event dated more than 15 minutes after it arrives is ignored.
+///
+/// ```swift
+/// var current = CurrentEvents()
+/// for event in arrived {
+///     for change in current.apply(event, at: .now) {
+///         show(change)
+///     }
+/// }
+/// ```
+///
+/// It's a plain value: every date comes in with the event, so it reads no clock, and it logs nothing; the code that
+/// applies the events logs what changed.
+public struct CurrentEvents: Sendable {
+    /// What an event changed in ``events``.
+    public enum Change: Sendable, Equatable {
+        /// A thing's first version.
+        case added(Event)
+
+        /// A newer version of a thing, in place of the one with the ID `old`.
+        case replaced(old: Event.ID, new: Event)
+    }
+
+    /// The rules for which version is current: Core's, which keep every version.
+    private var latest = LatestVersions<Version>()
+
+    /// Creates an empty set of events.
+    public init() {}
+
+    /// The latest version of each thing, newest first, and of equal dates the lower ID first.
+    public var events: [Event] {
+        latest.versions.map(\.event)
+    }
+
+    /// The latest version of the thing at `address`, if there is one.
+    public func event(at address: Event.Address) -> Event? {
+        latest.version(for: .address(address))?.event
+    }
+
+    /// Applies an event that arrived at `now`, and returns what it changed.
+    public mutating func apply(_ event: Event, at now: Date) -> [Change] {
+        latest.apply(.version(Version(event)), at: now).compactMap(Change.init)
+    }
+}
+
+extension CurrentEvents {
+    /// What a thing's versions share: an address, which names its author, or an event's own ID.
+    fileprivate enum Key: Hashable, Sendable {
+        case address(Event.Address)
+        case id(Event.ID)
+    }
+
+    /// An event's ID, ordered as NIP-01 breaks a tie: by its bytes, which is the lexical order of its hex.
+    fileprivate struct OrderedID: Hashable, Comparable, Sendable {
+        let id: Event.ID
+
+        static func < (lhs: Self, rhs: Self) -> Bool {
+            lhs.id.rawRepresentation.lexicographicallyPrecedes(rhs.id.rawRepresentation)
+        }
+    }
+
+    /// An event as a version of the thing at its address, or of itself.
+    fileprivate struct Version: Versioned {
+        let event: Event
+        let versionKey: Key
+        let versionID: OrderedID
+
+        init(_ event: Event) {
+            self.event = event
+            versionKey = event.address.map(Key.address) ?? .id(event.id)
+            versionID = OrderedID(id: event.id)
+        }
+
+        var versionAuthor: PublicKey { event.author }
+        var versionDate: Date { event.createdAt }
+        var versionExpirationDate: Date? { nil }
+    }
+}
+
+extension CurrentEvents.Change {
+    /// The change Core's rules made, in events.
+    fileprivate init?(_ change: LatestVersions<CurrentEvents.Version>.Change) {
+        switch change {
+        case .added(let version):
+            self = .added(version.event)
+        case .replaced(let old, let new):
+            self = .replaced(old: old.event.id, new: new.event)
+        case .removed:
+            return nil
+        }
+    }
+}
