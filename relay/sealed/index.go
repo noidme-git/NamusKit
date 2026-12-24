@@ -197,7 +197,8 @@ func (s *Store) Trail(ref Ref) ([]Entry, error) {
 }
 
 // removeStrays removes every file in the store's folders that isn't a live object's, such as one a crash in the
-// middle of Put left, and logs how many it removed.
+// middle of Put left, and logs how many it removed. Open runs it over an index that was there already, or over
+// folders that hold only temporary files (checkIndexKept), never over a new index beside objects it doesn't name.
 func (s *Store) removeStrays(log func(string)) error {
 	removed := 0
 	for _, folder := range []string{s.keys, s.objects} {

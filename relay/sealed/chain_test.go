@@ -2,13 +2,17 @@ package sealed_test
 
 import (
 	"errors"
+	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/noidme-git/NamusKit/relay/sealed"
+	"github.com/noidme-git/NamusKit/relay/testkit"
 )
 
 // indexLines are the lines of the store's index, without their newlines, its journal's header first.
@@ -126,5 +130,84 @@ func TestAStoreGivesOutNoObjectWhoseFileIsntTheOnePut(t *testing.T) {
 				t.Errorf("reading the other object: %v", err)
 			}
 		})
+	}
+}
+
+func TestOpenRefusesAFolderThatHasLostItsIndex(t *testing.T) {
+	// The index is the one record of how long each object is kept and which are held. Each test puts two objects,
+	// holds one, moves the index out of the folder and opens the store; then puts the index back, opens the store
+	// and sweeps at the retention date.
+	tests := []struct {
+		name      string
+		kind      string
+		retention time.Duration
+		read      func(store *sealed.Store, ref sealed.Ref) error
+	}{
+		{"online objects and their keys", proof, 30 * day, func(store *sealed.Store, ref sealed.Ref) error {
+			_, err := store.Get(ref, moderator, forCase)
+			return err
+		}},
+		{"records", registration, 180 * day, func(store *sealed.Store, ref sealed.Ref) error {
+			_, err := store.Record(ref, moderator, forOrder)
+			return err
+		}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			f := newFixture(t)
+			_, public := evidenceKey(t)
+			o := withRecords(f.options(), public)
+			store := open(t, o)
+			held := put(t, store, test.kind, []byte("what an order needs kept"))
+			other := put(t, store, test.kind, []byte("what a case needed"))
+			if err := store.Hold(held, start.Add(400*day), moderator, forHold); err != nil {
+				t.Fatal(err)
+			}
+			store.Close()
+			index, aside := filepath.Join(f.dir, "index"), filepath.Join(testkit.TempDir(t, nil), "index")
+			if err := os.Rename(index, aside); err != nil {
+				t.Fatal(err)
+			}
+			before := files(t, f.dir)
+			if store, err := sealed.Open(o); !errors.Is(err, sealed.ErrDamaged) || store != nil {
+				t.Fatalf("Open without the index = %v, %v; want no store, ErrDamaged", store, err)
+			}
+			if after := files(t, f.dir); !maps.Equal(after, before) {
+				t.Fatalf("Open without the index changed the folder: %d files before, %d after", len(before),
+					len(after))
+			}
+			if err := os.Rename(aside, index); err != nil {
+				t.Fatal(err)
+			}
+			f.clock.Advance(test.retention)
+			store = open(t, o)
+			if swept, err := store.Sweep(); err != nil || len(swept) != 1 || swept[0] != other {
+				t.Errorf("Sweep at the retention date, with the index back = %v, %v; want %v", swept, err, other)
+			}
+			if err := test.read(store, held); err != nil {
+				t.Errorf("reading the held object, with the index back: %v", err)
+			}
+		})
+	}
+}
+
+func TestAFolderWithoutAnIndexOpensWhenItHoldsOnlyTheTemporaryFilesOfAWrite(t *testing.T) {
+	f := newFixture(t)
+	var temporaries []string
+	for _, folder := range []string{"objects", "keys"} {
+		if err := mkdirWithMode(filepath.Join(f.dir, folder), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(f.dir, folder, "0123456789abcdef0123456789abcdef.new")
+		if err := os.WriteFile(path, []byte("half of a write"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		temporaries = append(temporaries, path)
+	}
+	open(t, f.options())
+	for _, path := range temporaries {
+		if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("after Open, %s: %v; want it removed", path, err)
+		}
 	}
 }

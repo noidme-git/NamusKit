@@ -54,7 +54,8 @@ const (
 	// under another key. No bytes come back.
 	ErrAuthentication Error = "sealed: the object doesn't open"
 	// ErrDamaged is an index with a line that isn't one the store writes, or that doesn't follow from the lines
-	// before it. Open names its line, counted from 1 for the journal's header, and never its text.
+	// before it, or an index that's gone while "objects" or "keys" still holds files. Open names the line, counted
+	// from 1 for the journal's header, and never its text; or the folder that holds files.
 	ErrDamaged Error = "sealed: the index is damaged"
 	// ErrClosed is a store used after Close.
 	ErrClosed Error = "sealed: closed"
@@ -168,10 +169,13 @@ func (o *object) hold(until time.Time) {
 }
 
 // Open opens the store o describes, making a new one when its folder holds none. It removes every file the index
-// doesn't name, such as one a crash in the middle of Put left. The first time it's given a master key, the index
-// records the key's check, and from then on Open refuses any other master key (ErrMasterKey). It refuses a schedule
-// without a retention (ErrRetention) or with a kind that isn't one (ErrKind), a key a schedule needs and doesn't have
-// (ErrKey), a folder its group or others may write (ErrFolder), and an index that's damaged (ErrDamaged).
+// doesn't name, such as one a crash in the middle of Put left. A folder whose index is gone while "objects" or "keys"
+// holds a file, other than one a write left beside its name, it refuses (ErrDamaged) and leaves as it is: without
+// the index, nothing says how long those objects are kept or which are held, so none may go. The first time it's
+// given a master key, the index records the key's check, and from then on Open refuses any other master key
+// (ErrMasterKey). It refuses a schedule without a retention (ErrRetention) or with a kind that isn't one (ErrKind), a
+// key a schedule needs and doesn't have (ErrKey), a folder its group or others may write (ErrFolder), and an index
+// that's damaged (ErrDamaged).
 func Open(o Options) (*Store, error) {
 	if len(o.Kinds) == 0 {
 		return nil, ErrRetention
@@ -209,6 +213,9 @@ func Open(o Options) (*Store, error) {
 		return nil, err
 	}
 	if s.keys, err = makeFolder(o.Dir, keysFolder); err != nil {
+		return nil, err
+	}
+	if err = checkIndexKept(o.Dir, s.objects, s.keys); err != nil {
 		return nil, err
 	}
 	index, err := journal.Open[line](journal.Options{Dir: o.Dir, Name: indexName, Log: o.Log})
