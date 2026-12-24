@@ -24,8 +24,11 @@
 // "hash" is the SHA-256, as 64 lowercase hex digits, of the line's canonical form: the line as the store writes it,
 // without its "hash" key. The canonical form holds "prev", so each line's hash covers the one before it, and through
 // it every line before; a journal's first line follows 64 zeros. A line's canonical form is what it means, not the
-// bytes on the disk: the store reads each line strictly, then writes it again to hash it, so spaces or the order of
-// its keys change nothing, and a changed value changes the hash.
+// bytes on the disk: the store reads each line strictly, then writes it again to hash it, so spaces, the order of the
+// line's own keys and how their values are escaped change nothing, and a changed value changes the hash. Its "data"
+// is the exception: it's hashed as it's written, with only the spaces between its parts removed, so the order of the
+// keys inside it and how its text is escaped count. A verifier hashes it as it reads it, and a tool that writes the
+// file again with its keys sorted changes the hashes.
 //
 // The ops:
 //

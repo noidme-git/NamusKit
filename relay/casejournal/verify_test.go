@@ -127,6 +127,57 @@ func TestVerifyFindsAChangedLine(t *testing.T) {
 	}
 }
 
+// subjectKeys finds the subject in a line that opens a case, {"type":…,"value":…}, and its two keys.
+var subjectKeys = regexp.MustCompile(`"subject":\{("type":"[^"]*"),("value":"[^"]*")\}`)
+
+func TestAHashCoversWhatALineMeansAndItsDataAsWritten(t *testing.T) {
+	// Line 2 opens the case, its data the case; line 3 moves it, by staff:alice.
+	tests := []struct {
+		name string
+		edit func(lines []string) []string
+		line int // the line Open finds edited; 0 when it takes the journal
+	}{
+		{"spaces between a line's keys", changed(3, `,"actor":`, ` ,  "actor" : `), 0},
+		{"a line's own keys in another order", changed(3, `"actor":"staff:alice","op":"move"`,
+			`"op":"move","actor":"staff:alice"`), 0},
+		{"a letter of a line's own value written as an escape", changed(3, `"staff:alice"`, `"st\u0061ff:alice"`),
+			0},
+		{"spaces in its data", changed(2, `"subject":{`, `"subject": { `), 0},
+		{"the keys in its data in another order", func(lines []string) []string {
+			lines[1] = subjectKeys.ReplaceAllString(lines[1], `"subject":{$2,$1}`)
+			return lines
+		}, 2},
+		{"a letter in its data written as an escape", changed(2, `"spam.repeat"`, `"sp\u0061m.repeat"`), 2},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			h := newHarness(t)
+			closeStore(t, threeLines(t, h))
+			edited := test.edit(h.lines())
+			if slices.Equal(edited, h.lines()) {
+				t.Fatal("the edit found nothing to change")
+			}
+			h.write(edited)
+			store, err := casejournal.Open(h.options())
+			if test.line == 0 {
+				if err != nil {
+					t.Fatalf("Open: %v, want the journal taken: the line means what it did", err)
+				}
+				closeStore(t, store)
+				return
+			}
+			if err == nil {
+				store.Close()
+				t.Fatal("Open took the journal, want the line found edited")
+			}
+			if found := breakOf(t, err); found.Line != test.line || !errors.Is(err, casejournal.ErrEdited) {
+				t.Errorf("Open found line %d: %v; want line %d: %v", found.Line, found.Problem, test.line,
+					casejournal.ErrEdited)
+			}
+		})
+	}
+}
+
 func TestOpenRefusesAChangedJournal(t *testing.T) {
 	tests := append(sameLength(),
 		tampering{"a line removed", func(lines []string) []string { return slices.Delete(lines, 2, 3) }, 3,
