@@ -3,6 +3,7 @@ package notices
 import (
 	"context"
 	"io/fs"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -21,9 +22,11 @@ const privateMessage nostr.Kind = 14
 // through the operator's Mailbox, which holds the key. It's made once, from the page's options, and several
 // goroutines may use it at once.
 type Notices struct {
-	mailbox   contract.Mailbox
-	templates templates
-	titles    Titles
+	mailbox      contract.Mailbox
+	templates    templates
+	titles       Titles
+	appealWithin time.Duration // zero for no appeal
+	appealRoute  string
 }
 
 // Options say how an operator's notices are worded.
@@ -38,6 +41,13 @@ type Options struct {
 	Fallback []string
 	// Titles are the operator's reasons' titles, as its catalogue words them.
 	Titles Titles
+	// AppealWithin is how long the person a decision goes against has to appeal it, from when it's decided, as the
+	// operator's rules promise: the author, of a removal, and the reporter, of an approval. Zero offers no appeal.
+	AppealWithin time.Duration
+	// AppealRoute is the link to the body outside the operator that a person may appeal a decision to next: an
+	// https link with a host and no user, such as https://example.org/appeal; empty for none. A notice of a decision
+	// that offers an appeal gives its deadline and this route, so the two are given together, or neither.
+	AppealRoute string
 }
 
 // Titles are an operator's reasons' titles, by the reason's ID and then by language tag, as its catalogue words
@@ -45,8 +55,9 @@ type Options struct {
 type Titles map[string]map[string]string
 
 // New makes the notices the operator's mailbox writes, in the words options give. It refuses, with an Error, options
-// with no mailbox or no template files (ErrOptions), template files it can't read (ErrTemplates), and fallback
-// languages that aren't one or more of their folders, each once (ErrFallback).
+// with no mailbox or no template files (ErrOptions), template files it can't read (ErrTemplates), fallback languages
+// that aren't one or more of their folders, each once (ErrFallback), and an appeal offered without its deadline or
+// its route (ErrAppeal).
 func New(mailbox contract.Mailbox, options Options) (*Notices, error) {
 	if mailbox == nil || options.Templates == nil {
 		return nil, ErrOptions
@@ -55,7 +66,23 @@ func New(mailbox contract.Mailbox, options Options) (*Notices, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Notices{mailbox: mailbox, templates: read, titles: options.Titles}, nil
+	if !isAppeal(options.AppealWithin, options.AppealRoute) {
+		return nil, ErrAppeal
+	}
+	return &Notices{mailbox: mailbox, templates: read, titles: options.Titles, appealWithin: options.AppealWithin,
+		appealRoute: options.AppealRoute}, nil
+}
+
+// isAppeal reports whether within and route are an appeal a notice can offer, or none: a time after the decision and
+// an https link with a host and no user, written as it reads, so the link a person is given is the one checked; or
+// neither.
+func isAppeal(within time.Duration, route string) bool {
+	if within == 0 && route == "" {
+		return true
+	}
+	link, err := url.Parse(route)
+	return within > 0 && err == nil && link.Scheme == "https" && link.Hostname() != "" && link.User == nil &&
+		link.String() == route
 }
 
 // Notice is what one notice tells one person about a case.
@@ -90,10 +117,10 @@ const (
 )
 
 // AuthorNotice writes the notice that tells the author of what notice.Case is about what was done to it: removed,
-// with the reason's ID and title; held, while the operator decides; or approved. It returns the gift wrap that
-// carries it to notice.To, which the caller publishes. It refuses, with an Error and before it wraps anything, a
-// notice with no outcome (ErrOutcome), one with a digest (ErrDigest), and what ReporterUpdate refuses. A refusal from
-// the mailbox is returned as it is.
+// with the reason's ID and title, and the appeal the operator offers; held, while the operator decides; or approved.
+// It returns the gift wrap that carries it to notice.To, which the caller publishes. It refuses, with an Error and
+// before it wraps anything, a notice with no outcome (ErrOutcome), one with a digest (ErrDigest), and what
+// ReporterUpdate refuses. A refusal from the mailbox is returned as it is.
 func (n *Notices) AuthorNotice(ctx context.Context, notice Notice) (nostr.Event, error) {
 	switch {
 	case notice.Outcome == "":
@@ -106,19 +133,20 @@ func (n *Notices) AuthorNotice(ctx context.Context, notice Notice) (nostr.Event,
 
 // ReporterUpdate writes the update that tells the reporter of notice.Case the word on their ticket: acknowledged,
 // with when the operator promises to decide it by and the digest of their report as recorded, for a notice with no
-// outcome; or what was done to the case's subject: removed, with the reason, held, or approved. It returns the gift
-// wrap that carries it to notice.To, which the caller publishes. It refuses, with an Error and before it wraps
-// anything, an outcome it doesn't tell (ErrOutcome); a digest that isn't 64 lowercase hex digits (ErrDigest); a
-// recipient that isn't a key (ErrRecipient); a time an event can't give (ErrTime); a case package cases refuses to
-// write (ErrCase), or that can't stand where the notice says (ErrMove); and a removal with no reason, or none with a
-// title in each language the notice is written in (ErrReason). A refusal from the mailbox is returned as it is.
+// outcome; or what was done to the case's subject: removed, with the reason; held; or approved, with the appeal the
+// operator offers. It returns the gift wrap that carries it to notice.To, which the caller publishes. It refuses,
+// with an Error and before it wraps anything, an outcome it doesn't tell (ErrOutcome); a digest that isn't 64
+// lowercase hex digits (ErrDigest); a recipient that isn't a key (ErrRecipient); a time an event can't give, or an
+// appeal ending after one (ErrTime); a case package cases refuses to write (ErrCase), or that can't stand where the
+// notice says (ErrMove); and a removal with no reason, or none with a title in each language the notice is written
+// in (ErrReason). A refusal from the mailbox is returned as it is.
 func (n *Notices) ReporterUpdate(ctx context.Context, notice Notice) (nostr.Event, error) {
 	return n.write(ctx, notice, toReporter)
 }
 
 // write writes notice for audience and wraps it to its recipient.
 func (n *Notices) write(ctx context.Context, notice Notice, to audience) (nostr.Event, error) {
-	told, err := updateOf(notice)
+	told, err := n.updateOf(notice, to)
 	if err != nil {
 		return nostr.Event{}, err
 	}
@@ -127,10 +155,10 @@ func (n *Notices) write(ctx context.Context, notice Notice, to audience) (nostr.
 	if err != nil {
 		return nostr.Event{}, err
 	}
+	name := templateName(to, notice.Outcome)
 	var text strings.Builder
 	for i, language := range languages {
-		fields := Fields{Ticket: told.ticket.String(), Reason: reasons[i], Due: told.due}
-		if err := n.templates.execute(&text, language, templateName(to, notice.Outcome), fields); err != nil {
+		if err := n.templates.execute(&text, language, name, told.fields(reasons[i])); err != nil {
 			return nostr.Event{}, err
 		}
 	}
@@ -176,11 +204,18 @@ type update struct {
 type decision struct {
 	outcome plans.Outcome
 	decided time.Time
-	reason  string // the reason's ID; "" for none
+	reason  string  // the reason's ID; "" for none
+	appeal  *appeal // nil for none
 }
 
-// updateOf is the update notice tells, or the refusal of a notice that can't tell one.
-func updateOf(notice Notice) (update, error) {
+// appeal is the appeal a decision offers: open, until a time, to a route outside the operator.
+type appeal struct {
+	until time.Time
+	route string
+}
+
+// updateOf is the update notice tells audience to, or the refusal of a notice that can't tell one.
+func (n *Notices) updateOf(notice Notice, to audience) (update, error) {
 	switch {
 	case notice.Outcome != "" && notice.Outcome != plans.OutcomeRemoved && notice.Outcome != plans.OutcomeHeld &&
 		notice.Outcome != plans.OutcomeApproved:
@@ -208,7 +243,19 @@ func updateOf(notice Notice) (update, error) {
 	case plans.OutcomeApproved:
 		told.decision = &decision{outcome: notice.Outcome, decided: notice.At}
 	}
+	if d := told.decision; d != nil && n.appealWithin > 0 && goesAgainst(d.outcome, to) {
+		d.appeal = &appeal{until: d.decided.Add(n.appealWithin), route: n.appealRoute}
+		if !isEventTime(d.appeal.until) {
+			return update{}, ErrTime
+		}
+	}
 	return told, nil
+}
+
+// goesAgainst reports whether a decision of outcome goes against audience to, who may then appeal it: a removal goes
+// against the author, and an approval against the reporter.
+func goesAgainst(outcome plans.Outcome, to audience) bool {
+	return outcome == plans.OutcomeRemoved && to == toAuthor || outcome == plans.OutcomeApproved && to == toReporter
 }
 
 // toldState is where c stands, as a reporter's device names a ticket's states, once what a notice of outcome tells
@@ -235,9 +282,18 @@ func toldState(c cases.Case, outcome plans.Outcome) (cases.TicketState, error) {
 	return moved.TicketState(), nil
 }
 
+// fields are what a template writes the update with, reason being its reason's title in the template's language.
+func (u update) fields(reason string) Fields {
+	fields := Fields{Ticket: u.ticket.String(), Reason: reason, Due: u.due}
+	if u.decision != nil && u.decision.appeal != nil {
+		fields.AppealUntil, fields.AppealRoute = u.decision.appeal.until, u.decision.appeal.route
+	}
+	return fields
+}
+
 // tags are the update's tags, to the key to, with reason, its reason's title, in the order a moderation-aware app's
 // ticket-update coding writes them: the recipient, the ticket and its state, its due time and digest when it has
-// them, then its decision's outcome, date and reason.
+// them, then its decision's outcome, date and reason, and the appeal it offers, open, with its deadline and route.
 func (u update) tags(to, reason string) [][]string {
 	tags := [][]string{{"p", to}, {"ticket", u.ticket.String()}, {"state", string(u.state)}}
 	if !u.due.IsZero() {
@@ -250,6 +306,10 @@ func (u update) tags(to, reason string) [][]string {
 		tags = append(tags, []string{"outcome", string(d.outcome)}, []string{"decided", seconds(d.decided)})
 		if d.reason != "" {
 			tags = append(tags, []string{"reason", d.reason, reason})
+		}
+		if a := d.appeal; a != nil {
+			tags = append(tags, []string{"appeal", "open"}, []string{"appeal-until", seconds(a.until)},
+				[]string{"appeal-route", a.route})
 		}
 	}
 	return tags

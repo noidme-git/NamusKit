@@ -19,6 +19,12 @@ type Fields struct {
 	Reason string
 	// Due is when the operator promises to decide the case by; the zero time for none.
 	Due time.Time
+	// AppealUntil is when the person told may appeal the decision until; the zero time for a notice that offers no
+	// appeal.
+	AppealUntil time.Time
+	// AppealRoute is the link to the body outside the operator they may appeal to next; empty for a notice that
+	// offers no appeal.
+	AppealRoute string
 }
 
 // templateExtension ends the name of each template's file.

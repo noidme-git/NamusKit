@@ -20,9 +20,12 @@ var (
 )
 
 const (
-	ticket     = "R-HXPY-SYS5-60XV"
-	atSeconds  = "1798113600" // at
-	dueSeconds = "1798365600" // resolveBy
+	ticket       = "R-HXPY-SYS5-60XV"
+	atSeconds    = "1798113600" // at
+	dueSeconds   = "1798365600" // resolveBy
+	appealWithin = 30 * 24 * time.Hour
+	appealUntil  = "1800705600" // at, and 30 days
+	appealRoute  = "https://appeals.example.org/start"
 )
 
 // noticeNames are the templates a page gives in each language: one for each notice the package writes.
@@ -34,7 +37,8 @@ var noticeNames = []string{"author-removed", "author-held", "author-approved", "
 func testTemplate(language, name string) string {
 	return language + " " + name + " {{.Ticket}}" +
 		"{{with .Reason}} reason {{.}}{{end}}" +
-		`{{if not .Due.IsZero}} due {{.Due.Format "2006-01-02 15:04 MST"}}{{end}}`
+		`{{if not .Due.IsZero}} due {{.Due.Format "2006-01-02 15:04 MST"}}{{end}}` +
+		`{{with .AppealRoute}} appeal until {{$.AppealUntil.Format "2006-01-02 15:04 MST"}} at {{.}}{{end}}`
 }
 
 // page is a page's template files in languages, each holding every notice's test template.

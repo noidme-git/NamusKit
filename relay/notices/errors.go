@@ -16,6 +16,10 @@ const (
 	ErrTemplates Error = "notices: template files a notice can't be written with"
 	// ErrFallback is fallback languages that aren't one or more of the template files' languages, each once.
 	ErrFallback Error = "notices: fallback languages that aren't the template files' own, each once"
+	// ErrAppeal is an appeal offered without its deadline or its route: a time to appeal in with no route, or a
+	// route with none; a time that isn't after the decision; or a route that isn't an https link with a host and no
+	// user, written as it reads.
+	ErrAppeal Error = "notices: an appeal without its deadline or its route"
 	// ErrOutcome is an outcome a notice doesn't tell: one that isn't removed, held or approved, or none on an
 	// author's notice, which always tells one.
 	ErrOutcome Error = "notices: an outcome the notice doesn't tell"
@@ -31,6 +35,7 @@ const (
 	ErrMove Error = "notices: a case that can't stand where the notice says"
 	// ErrReason is a removal whose reason isn't given, or has no title in a language its notice is written in.
 	ErrReason Error = "notices: a removal with no reason, or no title for it in the notice's language"
-	// ErrTime is a notice's time an event can't give: none, or one before 1970 or after 2^53 − 1 seconds.
+	// ErrTime is a notice's time an event can't give: none, or one before 1970 or after 2^53 − 1 seconds, or an
+	// appeal's deadline after that.
 	ErrTime Error = "notices: a time an event can't give"
 )
