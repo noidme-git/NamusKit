@@ -126,6 +126,30 @@ func TestMediaURLsReadsOnlyItsKindsAndTags(t *testing.T) {
 	}
 }
 
+func TestMediaURLsChecksItsTagBesideAMalformedTagOfTheOther(t *testing.T) {
+	foreign := "https://elsewhere.example.net/" + hash
+	tests := []struct {
+		tag  string // the one tag the rule reads
+		tags [][]string
+	}{
+		{"image", [][]string{{"image", foreign}, {"imeta", "x"}}},
+		{"imeta", [][]string{{"imeta", "url " + foreign}, {"image", "not a url"}}},
+	}
+	for _, test := range tests {
+		t.Run(test.tag, func(t *testing.T) {
+			r, err := listing.NewMediaURLs(listing.MediaURLsConfig{Kinds: []nostr.Kind{listingKind},
+				Tags: []string{test.tag}, Prefixes: []string{server}, Max: 3, HashInPath: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			v, has := check(r, input(listingKind, test.tags...))
+			if want := refusal(hostWords, "mediaurls.host", test.tag); !has || v != want {
+				t.Errorf("got %v (%v), want %v", v, has, want)
+			}
+		})
+	}
+}
+
 func TestNewMediaURLsRefusesWhatItCantRun(t *testing.T) {
 	kinds := []nostr.Kind{listingKind}
 	tests := []struct {
