@@ -49,7 +49,7 @@ public actor InstallAttestation {
     private let secrets: any SecretStore
     private let key: String
     private let log: Log
-    /// The key being made and stored, which every proof that needs a key meanwhile waits for.
+    /// The key being made and stored, which every proof that needs a key meanwhile waits for, until a reset cancels it.
     private var keyBeingMade: Task<String, any Error>?
 
     /// Creates an attestation that keeps its key ID in `secrets`.
@@ -82,8 +82,8 @@ public actor InstallAttestation {
     ///   - assertionData: The client data of an assertion, for this login.
     /// - Returns: The proof, or nil if the device can't attest.
     /// - Throws: The secret store's error, ``IdentityError/malformedStoredData`` or
-    ///   ``IdentityError/unsupportedVersion`` if the stored key ID can't be read, or the service's error, such as
-    ///   DeviceCheck's `DCError`.
+    ///   ``IdentityError/unsupportedVersion`` if the stored key ID can't be read, the service's error, such as
+    ///   DeviceCheck's `DCError`, or `CancellationError` if ``reset()`` forgot the key while it was being made.
     public func proof(
         attestationData: @Sendable (_ keyID: String) -> AttestationClientData,
         assertionData: AttestationClientData
@@ -135,8 +135,13 @@ public actor InstallAttestation {
     /// Forgets the key, so the next proof attests a new one. Call it when the server doesn't know the key, or the
     /// device's service says it's invalid.
     ///
+    /// A key being made meanwhile is forgotten too, never kept: the proofs waiting for it throw `CancellationError`,
+    /// and a proof asked for after the reset makes a key of its own.
+    ///
     /// - Throws: The secret store's error.
     public func reset() throws {
+        keyBeingMade?.cancel()
+        keyBeingMade = nil
         do {
             try secrets.remove(key)
         } catch {
@@ -144,6 +149,20 @@ public actor InstallAttestation {
             throw error
         }
         log.info("Forgot the key: the next proof attests a new one")
+    }
+
+    /// The data wipe's step that runs ``reset()``, for an app to add to its registry: once the app's data is erased,
+    /// the next proof attests a new key, not the one a server knew.
+    ///
+    /// ```swift
+    /// registry.add(attestation.wipeStep())
+    /// ```
+    ///
+    /// The step's ID is `install-attestation:` followed by the secret key the key ID is kept under, so two
+    /// attestations make two steps. It runs in the wipe's `finish` phase, after the steps that may still need a proof,
+    /// such as one that logs in to ask a server to delete its copies.
+    public nonisolated func wipeStep() -> DataWipe.Step {
+        DataWipe.Step("install-attestation:\(key)", phase: .finish) { try await self.reset() }
     }
 
     // MARK: - Keys
@@ -163,9 +182,10 @@ public actor InstallAttestation {
         return try await making.value
     }
 
-    /// Makes a key and keeps its ID, as one the server doesn't know yet.
+    /// Makes a key and keeps its ID, as one the server doesn't know yet, unless a reset cancelled it while it was made.
     private func storeNewKey() async throws -> String {
         let keyID = try await service.generateKey()
+        try Task.checkCancellation()
         try save(.made(keyID: keyID))
         log.info("Made a key to attest")
         return keyID

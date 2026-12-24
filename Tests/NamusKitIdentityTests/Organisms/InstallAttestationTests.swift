@@ -155,6 +155,28 @@ extension InstallAttestationTests {
         ])
     }
 
+    @Test func aResetWhileAKeyIsBeingMadeForgetsItAndTheNextProofMakesItsOwn() async throws {
+        let held = HeldAppAttest(service)
+        let attestation = InstallAttestation(service: held, secrets: secrets)
+        let first = Task { try await proof(from: attestation) }
+        #expect(await eventually { held.keysHeld == 1 })
+
+        try await attestation.reset()
+        let second = Task { try await proof(from: attestation) }
+        #expect(await eventually { held.keysHeld == 2 })
+        held.releaseKeys()
+
+        await #expect(throws: CancellationError.self) { try await first.value }
+        guard case .attestation(let keyID, _)? = try await second.value else {
+            Issue.record("The proof after the reset isn't an attestation")
+            return
+        }
+        try await attestation.serverKnowsKey()
+        let relaunched = try await proof(from: makeAttestation())
+        #expect(relaunched == .assertion(keyID: keyID, data: Data("assertion-1".utf8)))
+        #expect(keysMade == 2)
+    }
+
     @Test func aResetIsKeptForTheNextLaunch() async throws {
         let attestation = makeAttestation()
         _ = try await proof(from: attestation)
@@ -208,6 +230,53 @@ extension InstallAttestationTests {
 
         #expect(service.calls.isEmpty)
         #expect(secrets.load("attestation") == record)
+    }
+}
+
+// MARK: - The data wipe
+
+extension InstallAttestationTests {
+    @Test func itsWipeStepIsNamedAfterItsKeyAndRunsInTheFinishPhase() {
+        let steps = [makeAttestation().wipeStep(), makeAttestation(key: "second-server.key-id").wipeStep()]
+
+        #expect(steps.map(\.id) == [
+            "install-attestation:install-attestation.key-id",
+            "install-attestation:second-server.key-id"
+        ])
+        #expect(steps.map(\.phase) == [.finish, .finish])
+    }
+
+    @Test func aWipeForgetsTheKeySoTheNextLaunchAttestsANewOne() async throws {
+        let attestation = makeAttestation()
+        _ = try await proof(from: attestation)
+        try await attestation.serverKnowsKey()
+        let wipe = DataWipe(steps: [attestation.wipeStep()], journal: InMemoryKeyValueStore())
+
+        let first = await wipe.run()
+        let second = await wipe.run()
+
+        #expect(first.succeeded == ["install-attestation:install-attestation.key-id"])
+        #expect(second.isComplete)
+        #expect(secrets.load("install-attestation.key-id") == nil)
+        let proof = try await proof(from: makeAttestation())
+        #expect(proof == .attestation(keyID: "key-2", data: Data("attestation-2".utf8)))
+    }
+
+    @Test func aWipeWhileTheStoreIsLockedStaysPendingAndForgetsTheKeyOnceItsUnlocked() async throws {
+        let locking = FaultInjectingSecretStore(secrets)
+        let attestation = makeAttestation(secrets: locking)
+        _ = try await proof(from: attestation)
+        let wipe = DataWipe(steps: [attestation.wipeStep()], journal: InMemoryKeyValueStore())
+
+        locking.fail([.remove], with: CoreError.deviceLocked)
+        let locked = await wipe.run()
+        #expect(locked.failures.first?.error as? CoreError == .deviceLocked)
+        #expect(wipe.isPending)
+
+        locking.stopFailing()
+        let resumed = await wipe.resume()
+        #expect(resumed.isComplete)
+        #expect(secrets.load("install-attestation.key-id") == nil)
     }
 }
 
