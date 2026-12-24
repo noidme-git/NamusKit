@@ -104,7 +104,7 @@ func TestPriceTakesAPriceTheCategoryTakes(t *testing.T) {
 	}
 }
 
-func TestPriceRefusesAPriceTheCategoryOrTheRelayDoesntTake(t *testing.T) {
+func TestPriceRefusesAPriceTheCategoryOrTheRuleDoesntTake(t *testing.T) {
 	r := priceRule(t)
 	tests := []struct {
 		name string
