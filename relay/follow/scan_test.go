@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"slices"
@@ -18,21 +20,30 @@ import (
 )
 
 // fakeScanFlag is the first argument of a fake scan, before the folder it reads its script from. The test binary is
-// the fake: run with it, it acts as the scan command of a relay, and runs no test.
-const fakeScanFlag = "--fake-scan="
+// the fake: run with it, it acts as the scan command of a relay, and runs no test. Run with holderFlag, it holds a
+// fake scan's output open.
+const (
+	fakeScanFlag = "--fake-scan="
+	holderFlag   = "--fake-scan-holder="
+)
 
 func TestMain(m *testing.M) {
 	if len(os.Args) > 1 && strings.HasPrefix(os.Args[1], fakeScanFlag) {
 		os.Exit(fakeScan(strings.TrimPrefix(os.Args[1], fakeScanFlag)))
 	}
+	if len(os.Args) > 1 && strings.HasPrefix(os.Args[1], holderFlag) {
+		os.Exit(holdOutput(strings.TrimPrefix(os.Args[1], holderFlag)))
+	}
 	os.Exit(m.Run())
 }
 
 // fakeScan is a relay's scan command, as the test binary plays it, scripted by the files in folder. It records the
-// arguments it was given, in args.json, its environment, in env.json, and the folder it runs in, in dir.json. Then,
-// when folder holds events.json, it prints the events stored there that its last argument, a filter, matches, one JSON
-// line each, as followtest's Source reads them: newest first, as many as the filter's limit keeps; or else it prints
-// out as it is. Then it waits to be killed when folder holds hang, and exits with the status exit gives, or 0.
+// arguments it was given, in args.json, its environment, in env.json, and the folder it runs in, in dir.json. When
+// folder holds release, it starts a holder of its output (holdOutput), as a wrapper script that runs the relay's scan
+// without exec leaves one. Then, when folder holds events.json, it prints the events stored there that its last
+// argument, a filter, matches, one JSON line each, as followtest's Source reads them: newest first, as many as the
+// filter's limit keeps; or else it prints out as it is. Then it waits to be killed when folder holds hang, and exits
+// with the status exit gives, or 0.
 func fakeScan(folder string) int {
 	record := func(name string, value any) {
 		written, _ := json.Marshal(value)
@@ -42,6 +53,17 @@ func fakeScan(folder string) int {
 	record("env.json", os.Environ())
 	if dir, err := os.Getwd(); err == nil {
 		record("dir.json", []string{dir})
+	}
+	if _, err := os.Stat(filepath.Join(folder, "release")); err == nil {
+		self, err := os.Executable()
+		if err != nil {
+			return 8
+		}
+		holder := exec.Command(self, holderFlag+folder)
+		holder.Stdout = os.Stdout
+		if holder.Start() != nil {
+			return 8
+		}
 	}
 	if stored, err := os.ReadFile(filepath.Join(folder, "events.json")); err == nil {
 		var events []nostr.Event
@@ -67,6 +89,17 @@ func fakeScan(folder string) int {
 	if status, err := os.ReadFile(filepath.Join(folder, "exit")); err == nil && len(status) == 1 {
 		return int(status[0] - '0')
 	}
+	return 0
+}
+
+// holdOutput is a process a fake scan started, which holds the scan's output open, writing nothing, until the pipe
+// release in folder has no writer left: once the test that made it ends, whether or not the scan was killed.
+func holdOutput(folder string) int {
+	release, err := os.Open(filepath.Join(folder, "release"))
+	if err != nil {
+		return 9
+	}
+	_, _ = io.Copy(io.Discard, release)
 	return 0
 }
 
@@ -229,27 +262,49 @@ func TestAScanKeepsToWhatItsCommandPrints(t *testing.T) {
 }
 
 func TestAScanEndsWhenItsContextDoes(t *testing.T) {
-	source, _ := scanSource(t, fakeScanScript{"out": printed(event(1, note, 1)), "hang": ""}, []string{"scan"},
-		follow.ScanOptions{})
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	events, err := source.Events(ctx, kinds(note), false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for e, err := range events {
-		if err != nil {
-			if !errors.Is(err, context.Canceled) {
-				t.Errorf("a scan whose context ended ended with %v, want context.Canceled", err)
+	for _, test := range []struct {
+		name string
+		held bool // whether a process the command started still holds its output once the command is killed
+	}{
+		{name: "its command alone holds its output"},
+		{name: "a process its command started still holds its output", held: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			source, folder := scanSource(t, fakeScanScript{"out": printed(event(1, note, 1)), "hang": ""},
+				[]string{"scan"}, follow.ScanOptions{})
+			if test.held {
+				release := filepath.Join(folder, "release")
+				if err := syscall.Mkfifo(release, 0o600); err != nil {
+					t.Fatal(err)
+				}
+				// The test holds the pipe's writing end until it ends, and the holder the scan's output till then.
+				writer, err := os.OpenFile(release, os.O_RDWR, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { _ = writer.Close() })
 			}
-			return
-		}
-		if e.ID != event(1, 0, 0).ID {
-			t.Errorf("gave %v, want 1", numbers([]string{e.ID}))
-		}
-		cancel()
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			events, err := source.Events(ctx, kinds(note), false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for e, err := range events {
+				if err != nil {
+					if !errors.Is(err, context.Canceled) {
+						t.Errorf("a scan whose context ended ended with %v, want context.Canceled", err)
+					}
+					return
+				}
+				if e.ID != event(1, 0, 0).ID {
+					t.Errorf("gave %v, want 1", numbers([]string{e.ID}))
+				}
+				cancel()
+			}
+			t.Errorf("a scan whose context ended gave no error")
+		})
 	}
-	t.Errorf("a scan whose context ended gave no error")
 }
 
 func TestAScanReadsStoredEventsOnly(t *testing.T) {

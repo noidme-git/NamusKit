@@ -31,7 +31,8 @@ type ScanOptions struct {
 // it holds, as no read is held to the relay's limit. Each read runs the command once, never through a shell: the
 // binary, its fixed arguments, then the read's filter as NIP-01's JSON, one argument that always starts with "{", so
 // the command never takes it for a flag. Its standard input and error are empty and dropped, its environment is
-// ScanOptions' alone, and the context ending kills it.
+// ScanOptions' alone, and the context ending kills it and ends the read, even while a process it started, as a
+// wrapper script can, still holds its output.
 //
 // It gives the events the command prints, read as nostr.ParseEvent reads one, in the order it prints them, which
 // must be newest first, and stops it once it has given as many as the filter's limit, as a relay's scan does when
@@ -89,6 +90,9 @@ func (s *ScanSource) Events(ctx context.Context, f nostr.Filter, live bool) (ite
 			yield(nostr.Event{}, fmt.Errorf("%w: %w", ErrScanFailed, err))
 			return
 		}
+		// Killing the command doesn't end its output while a process it started holds it, so the read closes it.
+		unwatch := context.AfterFunc(running, func() { _ = out.Close() })
+		defer unwatch()
 		ended := s.give(out, f.Limit, yield)
 		if ended != nil {
 			// The read stopped before the command's output ended: at its limit, at a line it refused, or for its
