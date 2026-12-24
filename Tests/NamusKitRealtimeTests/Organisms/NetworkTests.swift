@@ -11,11 +11,11 @@ struct NetworkTests {
         let harness = Harness(network: network)
         await harness.connection.start()
         let first = try await harness.server.nextSocket()
-        await waitUntil { network.watcherCount == 1 }
+        #expect(await eventually { network.watcherCount == 1 })
         first.fail(with: .connectionFailed(.notConnectedToInternet))
 
         await harness.connection.waitUntil(.waitingForNetwork)
-        await waitUntil { harness.clock.sleeperCount == 0 }
+        #expect(await eventually { harness.clock.sleeperCount == 0 })
         harness.clock.advance(by: .seconds(60))
         #expect(harness.server.sockets.count == 1)
     }
@@ -25,7 +25,7 @@ struct NetworkTests {
         let harness = Harness(network: network)
         await harness.connection.start()
         let first = try await harness.server.nextSocket()
-        await waitUntil { network.watcherCount == 1 }
+        #expect(await eventually { network.watcherCount == 1 })
         first.fail(with: .connectionFailed(.notConnectedToInternet))
         await harness.connection.waitUntil(.waitingForNetwork)
 
@@ -41,12 +41,12 @@ struct NetworkTests {
         let harness = Harness(network: network)
         await harness.connection.start()
         let first = try await harness.server.nextSocket()
-        await waitUntil { network.watcherCount == 1 }
+        #expect(await eventually { network.watcherCount == 1 })
         await harness.fail(first)
 
         network.setPath(.unavailable)
         await harness.connection.waitUntil(.waitingForNetwork)
-        await waitUntil { harness.clock.sleeperCount == 0 }
+        #expect(await eventually { harness.clock.sleeperCount == 0 })
         harness.clock.advance(by: .seconds(60))
         #expect(harness.server.sockets.count == 1)
     }
@@ -56,11 +56,11 @@ struct NetworkTests {
         let harness = Harness(network: network)
         await harness.connection.start()
         let first = try await harness.server.nextSocket()
-        await waitUntil { network.watcherCount == 1 }
+        #expect(await eventually { network.watcherCount == 1 })
         first.fail(with: .connectionFailed(.notConnectedToInternet))
         await harness.connection.waitUntil(.waitingForNetwork)
         let sending = Task { try await harness.connection.send(.text("when there's a network")) }
-        await waitUntil { await harness.connection.waitingMessageCount == 1 }
+        #expect(await eventually { await harness.connection.waitingMessageCount == 1 })
 
         network.setPath(.cellular)
         let second = try await harness.server.nextSocket()
@@ -79,7 +79,7 @@ struct NetworkTests {
         let harness = Harness(configuration: configuration, network: network)
         await harness.connection.start()
         let first = try await harness.server.nextSocket()
-        await waitUntil { network.watcherCount == 1 }
+        #expect(await eventually { network.watcherCount == 1 })
         harness.clock.advance(by: .seconds(5))
         await harness.fail(first)
 
@@ -88,7 +88,7 @@ struct NetworkTests {
         harness.clock.advance(by: .seconds(1))
         _ = try await harness.server.nextSocket()
         #expect(harness.connection.state == .connecting)
-        await waitUntil { harness.clock.pendingWaits == [.seconds(15)] }
+        #expect(await eventually { harness.clock.pendingWaits == [.seconds(15)] })
     }
 
     @Test func aNetworkChangeDoesNotCutShortAWaitTheServerAskedFor() async throws {
@@ -96,7 +96,7 @@ struct NetworkTests {
         let harness = Harness(network: network)
         await harness.connection.start()
         let first = try await harness.server.nextSocket()
-        await waitUntil { network.watcherCount == 1 }
+        #expect(await eventually { network.watcherCount == 1 })
         harness.clock.advance(by: .seconds(5))
         await harness.fail(first, with: .handshakeRejected(statusCode: 503, retryAfter: .seconds(60)))
         harness.clock.advance(by: .seconds(10))
@@ -104,7 +104,7 @@ struct NetworkTests {
         network.setPath(.cellular)
         await harness.clock.waitForSleepers(count: 2)
         harness.clock.advance(by: .seconds(1))
-        await waitUntil { harness.clock.pendingWaits == [.seconds(49)] }
+        #expect(await eventually { harness.clock.pendingWaits == [.seconds(49)] })
         #expect(harness.connection.state.retryReason == .handshakeRejected(statusCode: 503, retryAfter: .seconds(60)))
         harness.clock.advance(by: .seconds(49))
         _ = try await harness.server.nextSocket()
@@ -116,14 +116,14 @@ struct NetworkTests {
         let harness = Harness(network: network)
         await harness.connection.start()
         let first = try await harness.server.nextSocket()
-        await waitUntil { network.watcherCount == 1 }
+        #expect(await eventually { network.watcherCount == 1 })
         await harness.fail(first, with: .handshakeRejected(statusCode: 429, retryAfter: .seconds(30)))
 
         network.setPath(.unavailable)
         await harness.connection.waitUntil(.waitingForNetwork)
         harness.clock.advance(by: .seconds(10))
         network.setPath(.homeWiFi)
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(20)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(20)) })
         #expect(harness.connection.state.isWaitingToRetry)
         #expect(harness.server.sockets.count == 1)
     }
@@ -133,16 +133,16 @@ struct NetworkTests {
         let harness = Harness(network: network)
         await harness.connection.start()
         let first = try await harness.server.nextSocket()
-        await waitUntil { network.watcherCount == 1 }
+        #expect(await eventually { network.watcherCount == 1 })
         harness.clock.advance(by: .seconds(5))
 
         network.setPath(.cellular)
         await harness.clock.waitForSleepers(count: 2)
         harness.clock.advance(by: .seconds(1))
         let second = try await harness.server.nextSocket()
-        await waitUntil { first.isClosed }
+        #expect(await eventually { first.isClosed })
         #expect(harness.connection.state == .connecting)
-        await waitUntil { harness.clock.pendingWaits == [.seconds(15)] }
+        #expect(await eventually { harness.clock.pendingWaits == [.seconds(15)] })
         second.accept()
         await harness.connection.waitUntil(.open)
     }
@@ -170,7 +170,7 @@ struct NetworkTests {
         network.setPath(.cellular)
         await harness.clock.waitForSleepers(count: 1)
         network.setPath(.homeWiFi)
-        await waitUntil { harness.clock.sleeperCount == 0 }
+        #expect(await eventually { harness.clock.sleeperCount == 0 })
         harness.clock.advance(by: .seconds(5))
         #expect(harness.server.sockets.count == 1)
         #expect(first.isOpen)
@@ -185,7 +185,7 @@ struct NetworkTests {
         await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .milliseconds(500))
         network.setPath(.cellular)
-        await waitUntil { harness.clock.pendingWaits == [.milliseconds(500)] }
+        #expect(await eventually { harness.clock.pendingWaits == [.milliseconds(500)] })
         harness.clock.advance(by: .milliseconds(500))
         _ = try await harness.server.nextSocket()
     }
@@ -233,6 +233,6 @@ struct NetworkTests {
         _ = try await harness.openOnNetwork()
 
         await harness.connection.stop()
-        await waitUntil { network.watcherCount == 0 }
+        #expect(await eventually { network.watcherCount == 0 })
     }
 }

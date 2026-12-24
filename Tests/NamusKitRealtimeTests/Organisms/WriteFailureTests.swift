@@ -12,7 +12,7 @@ struct WriteFailureTests {
         let failing = Task { try await harness.connection.send(.text("failed once")) }
         #expect(try await first.nextHeldSend() == .text("failed once"))
         let behind = Task { try await harness.connection.send(.text("behind it")) }
-        await waitUntil { await harness.connection.waitingMessageCount == 1 }
+        #expect(await eventually { await harness.connection.waitingMessageCount == 1 })
 
         first.failHeldSend(with: .connectionFailed(.networkConnectionLost))
         await harness.connection.waitUntil { $0.isWaitingToRetry }
@@ -47,7 +47,7 @@ struct WriteFailureTests {
         _ = try await first.nextHeldSend()
 
         sending.cancel()
-        await waitUntil { await harness.connection.write?.failsWith == .cancelled }
+        #expect(await eventually { await harness.connection.write?.failsWith == .cancelled })
         first.failHeldSend(with: .connectionFailed(.networkConnectionLost))
         await #expect(throws: RealtimeError.cancelled) {
             try await sending.value
@@ -71,7 +71,7 @@ struct WriteFailureTests {
         let doomed = Task { try await harness.connection.send(.text("too large")) }
         _ = try await first.nextHeldSend()
         let behind = Task { try await harness.connection.send(.text("behind it")) }
-        await waitUntil { await harness.connection.waitingMessageCount == 1 }
+        #expect(await eventually { await harness.connection.waitingMessageCount == 1 })
 
         first.failHeldSend(with: tooLarge)
         await harness.connection.waitUntil { $0.isWaitingToRetry }

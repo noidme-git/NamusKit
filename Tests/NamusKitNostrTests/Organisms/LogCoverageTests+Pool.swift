@@ -89,10 +89,10 @@ extension LogCoverageTests {
             socket.deliver(.event(subscriptionID: "alice-merged", event))
         }
         sockets[0].deliver(.endOfStoredEvents(subscriptionID: "alice-merged"))
-        await waitUntil { sink.entries.contains { $0.message.hasPrefix("Dropped a copy of an event") } }
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(10)) }
+        #expect(await eventually { sink.entries.contains { $0.message.hasPrefix("Dropped a copy of an event") } })
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(10)) })
         harness.clock.advance(by: .seconds(10))
-        await waitUntil { sink.entries.contains { $0.message.hasPrefix("Not every relay") } }
+        #expect(await eventually { sink.entries.contains { $0.message.hasPrefix("Not every relay") } })
         let replaced = try await pool.subscribe(to: [Filter()], id: "alice-merged")
         await pool.unsubscribe(subscription)
         await pool.unsubscribe(replaced)
@@ -121,11 +121,11 @@ extension LogCoverageTests {
         for event in events.prefix(3) {
             sockets[0].deliver(.event(subscriptionID: "alice-merged", event))
         }
-        await waitUntil { sink.entries.contains { $0.message.contains("dropping its oldest updates") } }
+        #expect(await eventually { sink.entries.contains { $0.message.contains("dropping its oldest updates") } })
         var updates = subscription.makeAsyncIterator()
         _ = await updates.next()
         sockets[0].deliver(.event(subscriptionID: "alice-merged", events[3]))
-        await waitUntil { sink.entries.contains { $0.message.contains("fell behind and lost") } }
+        #expect(await eventually { sink.entries.contains { $0.message.contains("fell behind and lost") } })
 
         let category = "nostr.pool"
         expectEntry(.warning, category, "A merged subscription's reader fell behind; dropping its oldest updates")

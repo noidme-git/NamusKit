@@ -2,6 +2,7 @@ import Foundation
 import NamusKitCore
 @testable import NamusKitNostr
 import NamusKitRealtime
+import NamusKitTesting
 import Testing
 
 /// What a relay logs at its edges: answers it didn't wait for, a publish called off, credentials it got no verdict on,
@@ -16,7 +17,7 @@ extension LogCoverageTests {
         socket.deliver(.eventResult(eventID: stray.id, isAccepted: true, reason: RelayReason("")))
         let subscription = try await harness.relay.subscribe(to: [Filter()], id: "alice-inbox")
         _ = try await socket.nextClientMessage()
-        await waitUntil { sink.entries.contains { $0.message.hasPrefix("Ignored a verdict on") } }
+        #expect(await eventually { sink.entries.contains { $0.message.hasPrefix("Ignored a verdict on") } })
         await harness.relay.stop()
         await harness.relay.unsubscribe(subscription)
 
@@ -51,7 +52,7 @@ extension LogCoverageTests {
         socket.deliver(.closed(subscriptionID: "alice-elsewhere", reason: RelayReason("error: alice")))
         var updates = subscription.makeAsyncIterator()
         #expect(await updates.next() == .endOfStoredEvents)
-        await waitUntil { !entries(saying: "Ignored the relay closing").isEmpty }
+        #expect(await eventually { !entries(saying: "Ignored the relay closing").isEmpty })
 
         let inbox = token("alice-inbox")
         let elsewhere = token("alice-elsewhere")
@@ -68,9 +69,9 @@ extension LogCoverageTests {
         let socket = try await harness.open()
         socket.deliver(.challenge("alice-challenge"))
         _ = try await readChallengeResponse(on: socket, challenge: "alice-challenge", key: alice)
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(10)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(10)) })
         harness.clock.advance(by: .seconds(10))
-        await waitUntil { sink.entries.contains { $0.message.contains("gave no verdict") } }
+        #expect(await eventually { sink.entries.contains { $0.message.contains("gave no verdict") } })
 
         expectEntry(.warning, "nostr.relay", "\(token(relayURL)) gave no verdict on 1 credentials")
         expectNothingPersonal()
@@ -105,8 +106,8 @@ extension LogCoverageTests {
         let refusal = RelayReason("auth-required: alice")
         socket.deliver(.closed(subscriptionID: "alice-all", reason: refusal))
         socket.deliver(.eventResult(eventID: event.id, isAccepted: false, reason: refusal))
-        await waitUntil { await harness.relay.isHoldingRefusal(of: "alice-all") }
-        await waitUntil { !entries(saying: "Holding the refusal of \(token(event))").isEmpty }
+        #expect(await eventually { await harness.relay.isHoldingRefusal(of: "alice-all") })
+        #expect(await eventually { !entries(saying: "Holding the refusal of \(token(event))").isEmpty })
 
         // The next socket restores the subscription and sends the event again; its relay challenges, and accepts.
         let next = try await harness.reconnect(after: socket)
@@ -117,7 +118,7 @@ extension LogCoverageTests {
         #expect(restored.contains(.event(event)))
         next.deliver(.challenge("alice-challenge"))
         next.acknowledge(try await readChallengeResponse(on: next, challenge: "alice-challenge", key: alice))
-        await waitUntil { !entries(saying: "Forgot the refusal of \(token(event))").isEmpty }
+        #expect(await eventually { !entries(saying: "Forgot the refusal of \(token(event))").isEmpty })
         next.acknowledge(event)
         #expect(await publishing.value == .accepted(RelayReason("")))
 
@@ -151,7 +152,7 @@ extension LogCoverageTests {
         #expect(await updates.next() == .event(events[3], relay: relayURL))
         socket.deliver(.event(subscriptionID: "alice-all", events[4]))
         #expect(await updates.next() == .event(events[4], relay: relayURL))
-        await waitUntil { !entries(saying: "fell behind and lost").isEmpty }
+        #expect(await eventually { !entries(saying: "fell behind and lost").isEmpty })
 
         expectEntry(.warning, "nostr.relay", "A subscription's reader fell behind; dropping its oldest updates")
         expectEntry(.warning, "nostr.relay", "A subscription's reader fell behind and lost 2 updates")
@@ -165,15 +166,15 @@ extension LogCoverageTests {
         for _ in 0 ..< 3 {
             socket.deliver(.text(#"["EVENT","alice"]"#))
         }
-        await waitUntil { entries(saying: "Dropped a message from").count == 3 }
+        #expect(await eventually { entries(saying: "Dropped a message from").count == 3 })
         let next = try await harness.reconnect(after: socket)
         next.deliver(.notice("alice, hello"))
-        await waitUntil { !entries(saying: "that failed their checks").isEmpty }
+        #expect(await eventually { !entries(saying: "that failed their checks").isEmpty })
 
         // On the next socket, the count starts again, and stopping writes its report.
         next.deliver(.text(#"["EVENT","alice"]"#))
         next.deliver(.text(#"["EVENT","alice"]"#))
-        await waitUntil { entries(saying: "Dropped a message from").count == 5 }
+        #expect(await eventually { entries(saying: "Dropped a message from").count == 5 })
         await harness.relay.stop()
 
         let relay = token(relayURL)
@@ -191,10 +192,10 @@ extension LogCoverageTests {
         for _ in 0 ..< 3 {
             socket.deliver(.text(#"["EVENT","alice"]"#))
         }
-        await waitUntil { entries(saying: "Dropped a message from").count == 3 }
+        #expect(await eventually { entries(saying: "Dropped a message from").count == 3 })
         // The socket drops, and no next one opens: the clock never reaches the retry.
         socket.fail(with: .connectionFailed(.networkConnectionLost))
-        await waitUntil { !entries(saying: "that failed their checks").isEmpty }
+        #expect(await eventually { !entries(saying: "that failed their checks").isEmpty })
 
         let relay = token(relayURL)
         expectEntry(.warning, "nostr.relay", "Dropped 2 more message(s) from \(relay) that failed their checks")
@@ -211,12 +212,12 @@ extension LogCoverageTests {
         for _ in 0 ..< 2 {
             socket.deliver(.text(#"["EVENT","alice"]"#))
         }
-        await waitUntil { entries(saying: "Dropped a message from").count == 2 }
+        #expect(await eventually { entries(saying: "Dropped a message from").count == 2 })
         socket.fail(with: .closedByServer(code: 4001, reason: "alice, goodbye"))
         await harness.relay.waitUntil { state in
             if case .closed = state { true } else { false }
         }
-        await waitUntil { !entries(saying: "that failed their checks").isEmpty }
+        #expect(await eventually { !entries(saying: "that failed their checks").isEmpty })
 
         let relay = token(relayURL)
         expectEntry(.warning, "nostr.relay", "Dropped 1 more message(s) from \(relay) that failed their checks")

@@ -30,15 +30,15 @@ extension LogCoverageTests {
         }
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(5))
-        await waitUntil { socket.pingCount == 1 }
+        #expect(await eventually { socket.pingCount == 1 })
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(3))
         activity.messageReceived(at: .seconds(8))
         clock.advance(by: .seconds(2))
         // The ping at 5 s timed out at 10 s, but a message came at 8 s: the next ping is due at 13 s.
-        await waitUntil { clock.pendingWaits == [.seconds(3)] }
+        #expect(await eventually { clock.pendingWaits == [.seconds(3)] })
         clock.advance(by: .seconds(3))
-        await waitUntil { socket.pingCount == 2 }
+        #expect(await eventually { socket.pingCount == 2 })
         socket.fail(with: .connectionFailed(.networkConnectionLost))
         #expect(await beating.value == .connectionFailed(.networkConnectionLost))
 

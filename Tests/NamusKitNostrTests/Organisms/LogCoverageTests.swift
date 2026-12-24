@@ -2,6 +2,7 @@ import Foundation
 import NamusKitCore
 @testable import NamusKitNostr
 import NamusKitRealtime
+import NamusKitTesting
 import NamusKitWire
 import Testing
 
@@ -54,7 +55,7 @@ struct LogCoverageTests {
         let unanswered = try makeEvent("alice's third words")
         let waiting = Task { await harness.relay.publish(unanswered) }
         _ = try await socket.nextClientMessage()
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(10)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(10)) })
         harness.clock.advance(by: .seconds(10))
         #expect(await waiting.value == .timedOut)
 
@@ -101,7 +102,7 @@ struct LogCoverageTests {
         var updates = subscription.makeAsyncIterator()
         #expect(await updates.next() == .event(note, relay: relayURL))
         #expect(await updates.next() == .endOfStoredEvents)
-        await waitUntil { sink.entries.contains { $0.message.hasPrefix("Dropped a message from") } }
+        #expect(await eventually { sink.entries.contains { $0.message.hasPrefix("Dropped a message from") } })
 
         let closing = try await harness.relay.subscribe(to: [Filter()], id: "alice-closing")
         _ = try await socket.nextClientMessage()
@@ -153,7 +154,7 @@ struct LogCoverageTests {
         await harness.relay.start()
         let socket = try await harness.server.nextSocket()
         socket.accept()
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(5)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(5)) })
         let late = try await harness.relay.subscribe(to: [Filter()], id: "alice-late")
         harness.clock.advance(by: .seconds(5))
         _ = try await socket.nextClientMessage()
@@ -178,8 +179,8 @@ struct LogCoverageTests {
         let second = try await readChallengeResponse(on: socket, challenge: "alice-challenge", key: bob)
         socket.acknowledge(first)
         socket.deliver(.eventResult(eventID: second.id, isAccepted: false, reason: RelayReason("restricted: alice")))
-        await waitUntil { await harness.relay.acceptedKeys == [alice.publicKey] }
-        await waitUntil { sink.entries.contains { $0.message.contains("refused a credential") } }
+        #expect(await eventually { await harness.relay.acceptedKeys == [alice.publicKey] })
+        #expect(await eventually { sink.entries.contains { $0.message.contains("refused a credential") } })
         await harness.relay.setCredentials([alice])
 
         let relay = token(relayURL)
@@ -194,7 +195,7 @@ struct LogCoverageTests {
         let harness = RelayHarness(log: log)
         let socket = try await harness.open()
         socket.deliver(.challenge("alice-challenge"))
-        await waitUntil { !entries(saying: "sent a challenge").isEmpty }
+        #expect(await eventually { !entries(saying: "sent a challenge").isEmpty })
 
         expectEntry(
             .debug,
@@ -212,7 +213,7 @@ struct LogCoverageTests {
         _ = try await socket.nextClientMessage()
         let refusal = RelayReason("auth-required: alice, log in")
         socket.deliver(.closed(subscriptionID: "alice-all", reason: refusal))
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(10)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(10)) })
         harness.clock.advance(by: .seconds(10))
         var updates = subscription.makeAsyncIterator()
         #expect(await updates.next() == .closed(refusal, relay: relayURL))
@@ -230,7 +231,7 @@ struct LogCoverageTests {
         let subscription = try await harness.relay.subscribe(to: [Filter()], id: "alice-all")
         _ = try await socket.nextClientMessage()
         socket.deliver(.closed(subscriptionID: "alice-all", reason: RelayReason("auth-required: alice, log in")))
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(10)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(10)) })
         socket.deliver(.challenge("alice-challenge"))
         socket.acknowledge(try await readChallengeResponse(on: socket, challenge: "alice-challenge", key: alice))
         #expect(try await socket.nextClientMessage() == .request(subscriptionID: "alice-all", filters: [Filter()]))
@@ -254,7 +255,7 @@ struct LogCoverageTests {
         let quiet = RelayHarness(credentials: [alice], configuration: Self.challengedAtConnect(seconds: 2), log: log)
         await quiet.relay.start()
         try await quiet.server.nextSocket().accept()
-        await waitUntil { quiet.clock.pendingWaits.contains(.seconds(2)) }
+        #expect(await eventually { quiet.clock.pendingWaits.contains(.seconds(2)) })
         quiet.clock.advance(by: .seconds(2))
         await quiet.relay.waitUntil { $0 == .open }
 

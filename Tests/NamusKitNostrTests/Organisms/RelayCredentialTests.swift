@@ -1,6 +1,7 @@
 import Foundation
 @testable import NamusKitNostr
 import NamusKitRealtime
+import NamusKitTesting
 import Testing
 
 /// NIP-42: the relay challenges the client for credentials; the client answers with a kind 22242 response per key.
@@ -112,7 +113,7 @@ struct RelayCredentialTests {
         socket.deliver(.challenge("challenge-1"))
         let response = try await readChallengeResponse(on: socket, challenge: "challenge-1", key: alice)
         socket.deliver(.eventResult(eventID: response.id, isAccepted: false, reason: RelayReason("restricted: no")))
-        await waitUntil { harness.relay.session.withState { $0.credentialPhase == .settled(accepted: []) } }
+        #expect(await eventually { harness.relay.session.withState { $0.credentialPhase == .settled(accepted: []) } })
 
         let subscription = try await harness.relay.subscribe(to: [Filter()], id: "late")
         _ = try await socket.nextClientMessage()
@@ -132,7 +133,7 @@ struct RelayCredentialTests {
         socket.acknowledge(first)
         socket.deliver(.eventResult(eventID: second.id, isAccepted: false, reason: RelayReason("blocked: no")))
 
-        await waitUntil { await harness.relay.acceptedKeys == [alice.publicKey] }
+        #expect(await eventually { await harness.relay.acceptedKeys == [alice.publicKey] })
     }
 
     @Test func aChallengeAtConnectIsAnsweredBeforeTheSubscriptionsGoOut() async throws {
@@ -175,7 +176,7 @@ struct RelayCredentialTests {
         let socket = try await harness.server.nextSocket()
         socket.accept()
 
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(2)) }
+        #expect(await eventually { harness.clock.pendingWaits.contains(.seconds(2)) })
         harness.clock.advance(by: .seconds(2))
         #expect(try await socket.nextClientMessage() == .request(subscriptionID: "all", filters: [Filter()]))
         await harness.relay.waitUntil { $0 == .open }
@@ -208,7 +209,7 @@ struct RelayCredentialTests {
 
         socket.deliver(.challenge("challenge-2"))
         socket.acknowledge(try await readChallengeResponse(on: socket, challenge: "challenge-2", key: bob))
-        await waitUntil { await harness.relay.acceptedKeys == [bob.publicKey] }
+        #expect(await eventually { await harness.relay.acceptedKeys == [bob.publicKey] })
     }
 }
 

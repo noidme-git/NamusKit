@@ -13,7 +13,7 @@ struct AuthenticationTests {
         let socket = try await harness.server.nextSocket()
         socket.accept()
         let sending = Task { try await harness.connection.send(.text("app message")) }
-        await waitUntil { await harness.connection.waitingMessageCount == 1 }
+        #expect(await eventually { await harness.connection.waitingMessageCount == 1 })
         #expect(harness.connection.state == .connecting)
 
         socket.deliver(.text("nonce-1"))
@@ -144,7 +144,7 @@ struct AuthenticationTests {
         await harness.connection.start()
         let socket = try await harness.server.nextSocket()
         socket.accept()
-        await waitUntil { harness.clock.pendingWaits == [.seconds(10)] }
+        #expect(await eventually { harness.clock.pendingWaits == [.seconds(10)] })
 
         harness.clock.advance(by: .seconds(10))
         await harness.connection.waitUntil { $0.retryReason == .timedOut }
@@ -183,8 +183,8 @@ private final class KeptSocket: Sendable {
         await harness.connection.start()
         let socket = try await harness.server.nextSocket()
         socket.accept()
-        await waitUntil { gate.waiterCount == 1 }
-        await waitUntil { harness.clock.pendingWaits == [.seconds(10)] }
+        #expect(await eventually { gate.waiterCount == 1 })
+        #expect(await eventually { harness.clock.pendingWaits == [.seconds(10)] })
 
         harness.clock.advance(by: .seconds(10))
         await harness.connection.waitUntil { $0.retryReason == .timedOut }

@@ -74,7 +74,7 @@ struct LogCoverageTests {
         await harness.connection.start()
         try await harness.server.nextSocket().accept()
         let sending = Task { try await harness.connection.send(.text(Self.personalText)) }
-        await waitUntil { await harness.connection.waitingMessageCount == 1 }
+        #expect(await eventually { await harness.connection.waitingMessageCount == 1 })
         gate.open()
         await #expect(throws: RealtimeError.authenticationRejected) { try await sending.value }
 
@@ -108,7 +108,7 @@ struct LogCoverageTests {
         await harness.connection.start()
         _ = try await harness.server.nextSocket()
         let waiting = Task { try await harness.connection.send(.text(Self.personalText)) }
-        await waitUntil { await harness.connection.waitingMessageCount == 1 }
+        #expect(await eventually { await harness.connection.waitingMessageCount == 1 })
         await #expect(throws: RealtimeError.queueFull) {
             try await harness.connection.send(.text(Self.personalText))
         }
@@ -154,7 +154,7 @@ struct LogCoverageTests {
         let cancelled = Task { try await harness.connection.send(.text(Self.personalText)) }
         _ = try await third.nextHeldSend()
         cancelled.cancel()
-        await waitUntil { await harness.connection.write?.failsWith == .cancelled }
+        #expect(await eventually { await harness.connection.write?.failsWith == .cancelled })
         third.failHeldSend(with: .connectionFailed(.networkConnectionLost))
         await #expect(throws: RealtimeError.cancelled) { try await cancelled.value }
 
@@ -181,7 +181,7 @@ struct LogCoverageTests {
         var messages = harness.connection.messages().makeAsyncIterator()
         for _ in 0 ..< 3 {
             socket.deliver(.text(Self.personalText))
-            await waitUntil { harness.connection.inbox.isHoldingBackReceives }
+            #expect(await eventually { harness.connection.inbox.isHoldingBackReceives })
             #expect(await messages.next() == .text(Self.personalText))
         }
         // A reader already waiting takes the next message as it comes: the receive after it finds room at once.
@@ -189,7 +189,7 @@ struct LogCoverageTests {
             var next = connection.messages().makeAsyncIterator()
             return await next.next()
         }
-        await waitUntil { harness.connection.inbox.waitingReaderCount == 1 }
+        #expect(await eventually { harness.connection.inbox.waitingReaderCount == 1 })
         socket.deliver(.text(Self.personalText))
         #expect(await reading.value == .text(Self.personalText))
         await expectEventually(harness, .notice, "realtime", "The reader caught up, after 3 receive(s) waited for room")
@@ -231,7 +231,7 @@ extension LogCoverageTests {
         let pings = socket.pingCount
         await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .seconds(10))
-        await waitUntil { socket.pingCount == pings + 1 }
+        #expect(await eventually { socket.pingCount == pings + 1 })
     }
 
     /// Whether the harness's log holds an entry at `level` under `category` whose message holds `fragment`.
@@ -264,7 +264,7 @@ extension LogCoverageTests {
         _ fragment: String,
         sourceLocation: SourceLocation = #_sourceLocation
     ) async {
-        await waitUntil({ Self.contains(harness, level, category, fragment) }, sourceLocation: sourceLocation)
+        #expect(await eventually { Self.contains(harness, level, category, fragment) }, sourceLocation: sourceLocation)
     }
 
     /// Expects the test to have logged, every entry to be under one of the kit's categories, and no message to show

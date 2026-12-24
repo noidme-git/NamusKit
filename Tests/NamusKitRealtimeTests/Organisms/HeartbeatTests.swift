@@ -21,7 +21,7 @@ struct HeartbeatTests {
         let pings = socket.pingCount
         await harness.clock.waitForSleepers(count: 1)
         harness.clock.advance(by: .seconds(10))
-        await waitUntil { socket.pingCount == pings + 1 }
+        #expect(await eventually { socket.pingCount == pings + 1 })
     }
 
     /// Answers the ping waiting for its pong, and returns once the heartbeat has taken the pong: its wait for the pong
@@ -33,7 +33,7 @@ struct HeartbeatTests {
         let sleeps = harness.clock.startedSleepCount
         socket.setAnswersPings(true)
         socket.setAnswersPings(false)
-        await waitUntil { harness.clock.startedSleepCount > sleeps }
+        #expect(await eventually { harness.clock.startedSleepCount > sleeps })
     }
 
     @Test func anOpenConnectionPingsEveryInterval() async throws {
@@ -95,7 +95,7 @@ struct HeartbeatTests {
             await harness.clock.waitForSleepers(count: 1)
             harness.clock.advance(by: .seconds(5))
             socket.deliver(.text("\(number)"))
-            await waitUntil { harness.connection.inbox.unreadCount == number }
+            #expect(await eventually { harness.connection.inbox.unreadCount == number })
         }
         #expect(socket.pingCount == 0)
         #expect(harness.connection.state == .open)
@@ -145,7 +145,7 @@ struct HeartbeatTests {
         await harness.clock.waitForSleepers(count: 1)
         await harness.connection.stop()
 
-        await waitUntil { harness.clock.sleeperCount == 0 }
+        #expect(await eventually { harness.clock.sleeperCount == 0 })
         harness.clock.advance(by: .seconds(60))
         #expect(socket.pingCount == 0)
     }

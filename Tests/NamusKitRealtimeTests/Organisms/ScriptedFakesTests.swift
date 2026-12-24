@@ -1,5 +1,6 @@
 import Foundation
 @testable import NamusKitRealtime
+import NamusKitCoreTesting
 import Testing
 
 @Suite(.timeLimit(.minutes(1)))
@@ -109,7 +110,7 @@ struct ScriptedSocketTests {
         try await socket.ping()
         socket.setAnswersPings(false)
         let pinging = Task { try await socket.ping() }
-        await waitUntil { socket.pingCount == 2 }
+        #expect(await eventually { socket.pingCount == 2 })
         #expect(socket.answersPings == false)
 
         socket.setAnswersPings(true)
@@ -122,7 +123,7 @@ struct ScriptedSocketTests {
         socket.setAnswersPings(false)
         let receiving = Task { try await socket.receive() }
         let pinging = Task { try await socket.ping() }
-        await waitUntil { socket.pingCount == 1 }
+        #expect(await eventually { socket.pingCount == 1 })
         socket.close()
 
         await #expect(throws: RealtimeError.cancelled) {
