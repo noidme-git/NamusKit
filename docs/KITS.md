@@ -151,8 +151,9 @@ Open theme work, each with the step that owns it:
   Every suite with a test that waits has a time limit, so a wait that never ends fails instead of holding up the run;
   NamusKitCore's `TimeLimitTests` checks this. Tests wait on NamusKitCoreTesting's clocks, whose waits end at that
   limit, never on a copy of their own, which NamusKitCore's `ClockUseTests` checks. They wait for a fact with its
-  `eventually`, and check that something didn't happen after its `settle`, the one settle window; NamusKitUI's drawn
-  tests count turns of the main actor with NamusKitUITesting's `settle` instead.
+  `eventually`, and check that something didn't happen after its `settle`, the one settle window, never with a wait of
+  their own, which `WaitUseTests` checks; NamusKitUI's drawn tests count turns of the main actor with
+  NamusKitUITesting's `settle` instead.
 - **One clock seam.** A type takes `clock: some Clock<Duration>` and keeps it as Core's `Stopwatch`, which it reads and
   waits on, never as a `sleep` or `elapsed` closure of its own, and it takes the date as
   `now: @escaping @Sendable () -> Date` rather than reading `Date()`. NamusKitCore's `ClockUseTests` checks this,
