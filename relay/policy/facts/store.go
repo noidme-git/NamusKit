@@ -142,12 +142,12 @@ func (s *Store) Address(a nostr.Address) (policy.AddressFacts, bool) {
 }
 
 // Held is the first reason of the event the relay holds for review by id: the answer its sender got, so a resent held
-// event gets the same answer; false when it holds none.
+// event gets the same answer; false when it holds none, as once a moderator decided on it.
 func (s *Store) Held(id string) (nostr.Reason, bool) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
 	held, found := s.state.holds[id]
-	if !found || len(held.reasons) == 0 {
+	if !found || held.approved || len(held.reasons) == 0 {
 		return nostr.Reason{}, false
 	}
 	return held.reasons[0], true
@@ -158,15 +158,21 @@ func (s *Store) Bans() *bans.List {
 	return s.bans
 }
 
-// Accept records an event the chain accepted: its author as first seen at in.Now, unless it was seen before.
+// Accept records an event the chain accepted: its author as first seen at in.Now, unless it was seen before. An event
+// a moderator approved is kept no longer: the approval did its work.
 func (s *Store) Accept(in policy.Input) {
 	s.lock.Lock()
 	defer s.lock.Unlock()
-	s.commit(line{Seen: s.state.newlySeen(in)})
+	l := line{Seen: s.state.newlySeen(in)}
+	if held, found := s.state.holds[in.Event.ID]; found && held.approved {
+		l.Forget = in.Event.ID
+	}
+	s.commit(l)
 }
 
 // Hold keeps an event the chain holds for review, with every hold's reason, in the chain's order, unless it holds an
-// event by its ID already; and records its author as first seen at in.Now, unless it was seen before.
+// event by its ID already, or one a moderator approved; and records its author as first seen at in.Now, unless it was
+// seen before.
 func (s *Store) Hold(in policy.Input, reasons []nostr.Reason) {
 	s.lock.Lock()
 	defer s.lock.Unlock()

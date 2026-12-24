@@ -16,11 +16,13 @@ type state struct {
 	holds     map[string]hold                                  // the events held for review, by ID
 }
 
-// hold is an event held for review: when the relay took it, its exact bytes, and every hold's reason.
+// hold is an event held for review: when the relay took it, its exact bytes, every hold's reason, and whether a
+// moderator approved it.
 type hold struct {
-	at      time.Time
-	raw     []byte
-	reasons []nostr.Reason
+	at       time.Time
+	raw      []byte
+	reasons  []nostr.Reason
+	approved bool
 }
 
 // newState is a state that keeps nothing.
@@ -58,6 +60,13 @@ func (st *state) apply(l line) {
 	if p := l.Held; p != nil {
 		st.holds[p.ID] = hold{at: p.At.time(), raw: p.Raw, reasons: p.reasons()}
 	}
+	if held, found := st.holds[l.Approved]; found && l.Approved != "" {
+		held.approved = true
+		st.holds[l.Approved] = held
+	}
+	if l.Forget != "" {
+		delete(st.holds, l.Forget)
+	}
 }
 
 // size is how many lines a snapshot of the state takes: one for each fact.
@@ -81,8 +90,11 @@ func (st *state) snapshot() iter.Seq[line] {
 			}
 		}
 		for id, held := range st.holds {
-			part := &heldPart{ID: id, At: instantOf(held.at), Raw: held.raw, Reasons: reasonParts(held.reasons)}
-			if !yield(line{Held: part}) {
+			l := line{Held: &heldPart{ID: id, At: instantOf(held.at), Raw: held.raw, Reasons: reasonParts(held.reasons)}}
+			if held.approved {
+				l.Approved = id
+			}
+			if !yield(l) {
 				return
 			}
 		}

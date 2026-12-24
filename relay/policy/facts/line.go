@@ -9,7 +9,7 @@ import (
 
 // line is one line of the store's journal: every fact one write records, so a crash keeps the write whole or leaves
 // it out. Each part says what a fact is now, never how it changed, so replaying the lines in order rebuilds the facts
-// whatever the clock shows. A line holds one part or more.
+// whatever the clock shows. A line holds one part or more, put in place in the order they're declared.
 type line struct {
 	// Seen records when the relay first took an event by a key.
 	Seen *seenPart `json:"seen,omitempty"`
@@ -17,6 +17,10 @@ type line struct {
 	Address *addressPart `json:"address,omitempty"`
 	// Held records an event held for review.
 	Held *heldPart `json:"held,omitempty"`
+	// Approved records that a moderator approved the held event by this ID.
+	Approved string `json:"approved,omitempty"`
+	// Forget records that the store keeps nothing more of the held event by this ID.
+	Forget string `json:"forget,omitempty"`
 }
 
 // seenPart is when the relay first took an event by Key.

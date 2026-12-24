@@ -20,6 +20,18 @@ func (s *Store) commit(l line) {
 	s.compactWhenDue()
 }
 
+// decide records l, a moderator's decision, and puts it in place once it's recorded: a decision the disk refused
+// changes nothing, and its caller makes it again. Then it compacts the journal when it's due. The caller holds the
+// lock.
+func (s *Store) decide(l line) error {
+	if err := s.record(l); err != nil {
+		return err
+	}
+	s.state.apply(l)
+	s.compactWhenDue()
+	return nil
+}
+
 // record writes l at the journal's end. When the journal is behind, a snapshot of every fact replaces it first, so
 // no line follows one the journal lacks. A line the journal couldn't take leaves it behind. The caller holds the lock.
 func (s *Store) record(l line) error {
