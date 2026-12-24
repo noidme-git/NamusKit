@@ -162,6 +162,10 @@ extension AreaFeedTests {
         let feed = AreaFeed(
             service: service,
             cover: AreaSample.cover,
+            query: AreaPostQuery(),
+            policy: AreaFeedState.Policy(),
+            excluding: { _ in false },
+            backoff: AreaFeed<String>.defaultBackoff,
             clock: clock,
             now: { clock.date },
             randomUnit: { 1 },

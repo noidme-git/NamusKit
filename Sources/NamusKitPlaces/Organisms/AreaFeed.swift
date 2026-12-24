@@ -96,7 +96,7 @@ public actor AreaFeed<Body: Sendable & Hashable> {
         query: AreaPostQuery = AreaPostQuery(),
         policy: AreaFeedState<Body>.Policy = AreaFeedState<Body>.Policy(),
         excluding: @escaping @Sendable (AreaPost<Body>) -> Bool = { _ in false },
-        backoff: Backoff = Backoff(initialDelay: .seconds(1), maximumDelay: .seconds(30)),
+        backoff: Backoff = AreaFeed.defaultBackoff,
         clock: some Clock<Duration> = ContinuousClock(),
         now: @escaping @Sendable () -> Date = { Date() },
         log: Log = .disabled
@@ -115,14 +115,15 @@ public actor AreaFeed<Body: Sendable & Hashable> {
         )
     }
 
-    /// Creates a feed whose waits take their jitter from `randomUnit`, for tests.
+    /// Creates a feed whose waits take their jitter from `randomUnit`, for tests; the defaults are the public
+    /// initialiser's alone.
     init(
         service: some AreaPostService<Body>,
         cover: AreaCover,
-        query: AreaPostQuery = AreaPostQuery(),
-        policy: AreaFeedState<Body>.Policy = AreaFeedState<Body>.Policy(),
-        excluding: @escaping @Sendable (AreaPost<Body>) -> Bool = { _ in false },
-        backoff: Backoff = Backoff(initialDelay: .seconds(1), maximumDelay: .seconds(30)),
+        query: AreaPostQuery,
+        policy: AreaFeedState<Body>.Policy,
+        excluding: @escaping @Sendable (AreaPost<Body>) -> Bool,
+        backoff: Backoff,
         clock: some Clock<Duration>,
         now: @escaping @Sendable () -> Date,
         randomUnit: @escaping @Sendable () -> Double,
@@ -141,6 +142,12 @@ public actor AreaFeed<Body: Sendable & Hashable> {
         log.category = "places.area-feed"
         self.log = log
         state = AreaFeedState(policy: policy)
+    }
+
+    /// The waits before reading again when the app gives none: from 1 second up to 30, each up to half shorter at
+    /// random.
+    @usableFromInline static var defaultBackoff: Backoff {
+        Backoff(initialDelay: .seconds(1), maximumDelay: .seconds(30))
     }
 
     // MARK: Running
