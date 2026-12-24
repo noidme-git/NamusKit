@@ -1,8 +1,9 @@
 import Foundation
 @testable import NamusKitNostr
+import NamusKitWire
 import Testing
 
-/// NIP-19's own examples, and a `note` checked with BIP-173's reference implementation.
+/// NIP-19's own examples and its 5,000-character limit, and a `note` checked with BIP-173's reference implementation.
 struct Bech32Tests {
     static let npub = "npub10elfcs4fr0l0r8af98jlmgdh9c8tcxjvz9qkw038js35mp4dma8qzvjptg"
     static let nsec = "nsec1vl029mgpspedva04g90vltkh6fvh240zqtv9k0t9af8935ke9laqsnlfe5"
@@ -68,6 +69,49 @@ struct Bech32Tests {
         let short = Bech32.encode(Data(repeating: 1, count: 31), prefix: "npub")
         #expect(throws: NostrError.invalidKey) {
             try PublicKey(npub: short)
+        }
+    }
+
+    @Test func readsTextLongerThanBIP173sNinetyCharacters() throws {
+        let data = Data((0..<200).map { UInt8(truncatingIfNeeded: $0 &* 13) })
+        let text = Bech32.encode(data, prefix: "naddr")
+
+        #expect(text.count == 332)
+        #expect(try Bech32.decode(text).prefix == "naddr")
+        #expect(try Bech32.decode(text).data == data)
+    }
+
+    @Test func readsUpToNIP19sFiveThousandCharactersAndRefusesLonger() throws {
+        // 3,118 bytes are 4,989 characters of data: with a four-letter prefix, its separator and the checksum, 5,000.
+        let data = Data(repeating: 0xA5, count: 3_118)
+        let longest = Bech32.encode(data, prefix: "test")
+        let overLong = Bech32.encode(data, prefix: "tests")
+        #expect(longest.count == 5_000)
+        #expect(overLong.count == 5_001)
+
+        #expect(try Bech32.decode(longest, prefix: "test") == data)
+        #expect(throws: NostrError.invalidBech32) {
+            try Bech32.decode(overLong, prefix: "tests")
+        }
+        #expect(throws: NostrError.invalidBech32) {
+            try Bech32.decode(overLong)
+        }
+    }
+
+    @Test func refusesLongTextBeforeReadingIt() {
+        #expect(throws: NostrError.invalidBech32) {
+            try Bech32.decode(String(repeating: "q", count: 1_000_000))
+        }
+    }
+
+    @Test func writesNIP19sTypeLengthValueRecords() throws {
+        let records = [TLVRecord(tag: 0, value: Data([1, 2])), TLVRecord(tag: 1, value: Data("wss://a".utf8))]
+        let bytes = try Bech32.tlv.encode(records)
+
+        #expect(bytes == Data([0, 2, 1, 2, 1, 7]) + Data("wss://a".utf8))
+        #expect(try Bech32.tlv.decode(bytes) == records)
+        #expect(throws: WireError.self) {
+            try Bech32.tlv.encode([TLVRecord(tag: 0, value: Data(count: 256))])
         }
     }
 

@@ -19,7 +19,7 @@ relays together: it publishes to the ones you choose and merges subscriptions ac
 A ``ConversationKey`` seals and opens text between two keys with NIP-44 version 2, and ``GiftWrapping`` hides who
 sends what to whom, and when (NIP-59), as private messages need (NIP-17).
 
-An addressable event, such as a listing its author replaces, is known by its ``EventAddress``, `<kind>:<author>:<d>`,
+An addressable event, such as a listing its author replaces, is known by its ``Event/Address``, `<kind>:<author>:<d>`,
 which an `a` tag carries; a deletion (NIP-09) names the events and addresses it takes away. An ``EventSigner`` signs
 for a person, and seals and opens text with their key: their ``PrivateKey``, or a signer kept elsewhere. A
 ``ListEvent`` is a list a person keeps (NIP-51), such as their bookmarks, with private items sealed to their own key
@@ -27,7 +27,9 @@ through the signer. A ``BlossomClient`` keeps blobs such as photos on
 Blossom servers under their SHA-256, with a kind-24242 authorization the signer signs for each upload and deletion.
 
 Keys, IDs and signatures read and write their protocol forms: hex, and for people `npub`, `nsec` and `note`
-(NIP-19). A ``PrivateKey`` never shows itself in a description or a log.
+(NIP-19). A ``PrivateKey`` never shows itself in a description or a log. A ``NostrEntity`` is a link people share to a
+person, an event or an address: an `nprofile`, `nevent` or `naddr`, with relays it may be found on. ``PersonKeys`` maps
+an app's people to their keys, so every kit names a key's owner the way the app does.
 
 ### Checked against another implementation
 
@@ -59,7 +61,9 @@ checks; nothing from nostr-tools ships in the kit.
 - ``Event/ID``
 - ``Event/Kind``
 - ``Event/Tag``
-- ``EventAddress``
+- ``Event/Address``
+- ``NostrEntity``
+- ``PersonKeys``
 - ``EventSigner``
 - ``ListEvent``
 - ``SchnorrSignature``
