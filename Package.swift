@@ -79,7 +79,7 @@ let package = Package(
         .target(name: "NamusKitCalls", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitNotifications", "NamusKitContacts"]),
         .target(name: "NamusKitPurchases", dependencies: ["NamusKitCore"]),
         .target(name: "NamusKitPlaces", dependencies: ["NamusKitCore"]),
-        .target(name: "NamusKitPlacesNostr", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitSync", "NamusKitPlaces", "NamusKitNostr"]),
+        .target(name: "NamusKitPlacesNostr", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitAPI", "NamusKitSync", "NamusKitPlaces", "NamusKitNostr"]),
         .target(name: "NamusKitListings", dependencies: ["NamusKitCore", "NamusKitPlaces", "NamusKitSync", "NamusKitWire"]),
         .target(name: "NamusKitListingsNostr", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitAPI", "NamusKitNostr", "NamusKitPlaces", "NamusKitListings"]),
         .target(name: "NamusKitSafety", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitPlaces", "NamusKitNotifications"]),
