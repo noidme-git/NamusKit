@@ -22,7 +22,8 @@ This kit tells a screen what the app knows of a person, so it can show the facts
   how many contacts two people share.
 
 The app hands in what it knows through ``TrustSource``, a seam that names no backend: its contacts, for instance,
-through a ``ClosureTrustSource``, so the kit imports no contacts kit.
+through a ``ClosureTrustSource``, so the kit imports no contacts kit. A ``TrustBook`` asks every source at once,
+merges and weighs their answers, and keeps them for a while, and it's where a screen asks about the people it shows.
 
 This kit is apart from NamusKitSafety, which is about a person's own safety: an SOS, check-ins and reminders.
 
@@ -50,3 +51,7 @@ and code that logs writes an identifier only redacted, and never a mark's words.
 - ``TrustPolicy``
 - ``TrustAssessment``
 - ``TrustGraph``
+
+### Asking about people
+
+- ``TrustBook``
