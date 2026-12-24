@@ -29,15 +29,22 @@ type Query struct {
 func (s *Store) Query(q Query) []CaseFile {
 	s.lock.RLock()
 	defer s.lock.RUnlock()
+	found := s.index.matching(q)
+	slices.SortFunc(found, func(a, b CaseFile) int {
+		return cmp.Or(a.Case.Opened().Compare(b.Case.Opened()), cmp.Compare(a.Number.String(), b.Number.String()))
+	})
+	return found
+}
+
+// matching is a copy of each case file q matches, in no order; nil when none does. It finds the cases by an owner, a
+// device or a blob in the index of their traces, without reading every case.
+func (x *index) matching(q Query) []CaseFile {
 	var found []CaseFile
-	for _, file := range s.index.candidates(q) {
+	for _, file := range x.candidates(q) {
 		if q.matches(file) {
 			found = append(found, file.clone())
 		}
 	}
-	slices.SortFunc(found, func(a, b CaseFile) int {
-		return cmp.Or(a.Case.Opened().Compare(b.Case.Opened()), cmp.Compare(a.Number.String(), b.Number.String()))
-	})
 	return found
 }
 

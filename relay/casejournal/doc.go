@@ -86,6 +86,12 @@
 // the rest with Trace as it learns them, such as an event's author, the device a key posted from, or an event's
 // photos. So a key, a device or a photo seen in one case finds every case it's in, for repeat offenders.
 //
+// Queue gives the cases a Query matches that await a decision, in the order they're due: the soonest due first, by
+// the promise of each case's that still runs, its acknowledgement until it's acknowledged and its resolution until
+// it's decided; then the cases with none running, such as those on no clock. A held event is the subject of a held
+// case, so the queue of held events is the held cases'. A case keeps the due times it opened with, so the queue is the
+// same after the journal is replayed or compacted.
+//
 // # What the journal never holds
 //
 // A case holds no personal data (package cases): its reporter's contact and its evidence are references into the
