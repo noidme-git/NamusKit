@@ -38,8 +38,6 @@ enum FormSample: String, CaseIterable {
 struct FormSampleView: View {
     let sample: FormSample
 
-    /// A mobile number too short for its calling code: the samples' number's first digits.
-    static let shortNumber = String(SamplePhoneNumber.national.dropLast(5))
     /// How long the cooling sample waits.
     static let wait: TimeInterval = 28
     private static let fieldWidth: CGFloat = 340
@@ -59,8 +57,12 @@ struct FormSampleView: View {
             PhoneField(code: SamplePhoneNumber.callingCode, number: .constant(SamplePhoneNumber.national)) {}
                 .frame(width: Self.fieldWidth)
         case .phoneFieldInvalid:
-            PhoneField(code: SamplePhoneNumber.callingCode, number: .constant(Self.shortNumber), isValid: false) {}
-                .frame(width: Self.fieldWidth)
+            PhoneField(
+                code: SamplePhoneNumber.callingCode,
+                number: .constant(SamplePhoneNumber.partial),
+                isValid: false
+            ) {}
+            .frame(width: Self.fieldWidth)
         case .formField:
             FormField(Text(verbatim: "Name"), text: .constant("Asha"), limit: 50, isRequired: true)
                 .frame(width: Self.fieldWidth)

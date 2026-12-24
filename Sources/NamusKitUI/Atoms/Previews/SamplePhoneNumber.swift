@@ -21,6 +21,10 @@ package enum SamplePhoneNumber {
     /// The range's first number as a person types it after the calling code: "7700 900000".
     package static let national = national(0)
 
+    /// The range's first number begun, too short for its calling code, as a field holds it before the number is
+    /// whole: "7700 9".
+    package static let partial = String(national.dropLast(5))
+
     /// The range's first number in full: "+44 7700 900000".
     package static let full = full(0)
 

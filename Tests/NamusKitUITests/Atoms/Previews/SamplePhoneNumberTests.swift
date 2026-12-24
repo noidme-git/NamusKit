@@ -6,10 +6,11 @@ import Testing
 /// shows reaches a phone.
 @Suite("Sample phone numbers")
 struct SamplePhoneNumberTests {
-    @Test("The first number is the range's first, typed after its code, as digits, in full and as a link")
+    @Test("The first number is the range's first, typed after its code, begun, as digits, in full and as a link")
     func first() {
         #expect(SamplePhoneNumber.callingCode == CallingCode(region: Locale.Region("GB"), number: 44))
         #expect(SamplePhoneNumber.national == "7700 900000")
+        #expect(SamplePhoneNumber.partial == "7700 9")
         #expect(SamplePhoneNumber.full == "+44 7700 900000")
         #expect(SamplePhoneNumber.digits == "7700900000")
         #expect(SamplePhoneNumber.link == "tel:+447700900000")

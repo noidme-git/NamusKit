@@ -26,10 +26,11 @@ struct SamplePhoneNumberSourceTests {
 
     /// The string literals in `text`'s code, outside its comments, that read as a phone number: a "+" before six digits
     /// or more, as an international number or a phone link writes it, or ten digits, the first from 6 to 9, as a
-    /// mobile number is typed after its code; spaces and dashes between the digits aside.
+    /// mobile number is typed after its code; spaces and dashes between the digits aside. And any digits a phone
+    /// field's number binding, `number:`, is given as a literal, however few: the start of a number is still someone's.
     static func phoneNumbers(in text: String) -> [String] {
-        text.split(separator: "\n")
-            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+        let code = text.split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+        let numbers = code
             .flatMap { line in line.matches(of: /"([^"\n]*)"/).map { String($0.output.1) } }
             .filter { literal in
                 let bare = literal.filter { $0 != " " && $0 != "-" }
@@ -38,9 +39,14 @@ struct SamplePhoneNumberSourceTests {
                 let mobile = digits.count == 10 && bare == digits && "6789".contains(digits.first ?? "0")
                 return international || mobile
             }
+        // A phone field's number binding, `number:`, on whichever line of the call it sits.
+        let typed = code.flatMap { line in
+            line.matches(of: /number: \.constant\("([^"\n]*\d[^"\n]*)"\)/).map { String($0.output.1) }
+        }
+        return numbers + typed
     }
 
-    @Test("The check finds a number written in full, typed after its code, or as a link, and nothing else")
+    @Test("The check finds a number in full, typed after its code, as a link, or in a phone field, and nothing else")
     func finds() {
         let text = """
             Text(verbatim: "+44 20 7946 0123")
@@ -49,9 +55,12 @@ struct SamplePhoneNumberSourceTests {
             let digits = "0123456789"
             let code = "135791"
             let price = "+₹1,299"
+            PhoneField(code: home, number: .constant("98765"), isValid: false) {}
+            CodeField(code: .constant("4821"))
+            PhoneField(code: home, number: .constant("")) {}
             /// Shows "+44 20 7946 0000" in a comment.
             """
-        #expect(Self.phoneNumbers(in: text) == ["+44 20 7946 0123", "7700900123", "tel:+442079460123"])
+        #expect(Self.phoneNumbers(in: text) == ["+44 20 7946 0123", "7700900123", "tel:+442079460123", "98765"])
     }
 
     @Test("No source of the kit, the gallery or their tests writes a phone number of its own")
