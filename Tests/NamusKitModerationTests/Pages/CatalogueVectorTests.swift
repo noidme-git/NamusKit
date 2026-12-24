@@ -44,7 +44,7 @@ struct CatalogueVectorTests {
         ),
         Sample(
             name: "golden-newer-format",
-            document: text(Document.golden(replacing: #""v": 1,"#, with: #""v": 2,"#)),
+            document: Document.goldenText(replacing: #""v": 1,"#, with: #""v": 2,"#),
             isValid: false
         ),
         Sample(name: "unknown-fields-ignored", document: unknownFields, isValid: true)
@@ -77,7 +77,7 @@ struct CatalogueVectorTests {
     static let wrongFields = ReportCatalogueDocumentTests.WrongField.allCases.map { field in
         Sample(
             name: "wrong-\(words(field))",
-            document: text(Document.golden(replacing: field.original, with: field.replacement)),
+            document: Document.goldenText(replacing: field.original, with: field.replacement),
             isValid: false
         )
     }
@@ -169,17 +169,13 @@ struct CatalogueVectorTests {
             let (first, groups) = read.catalogue.reasons(for: kind)
             return (kind.rawValue, Listing(
                 first: first.map(Entry.init),
-                groups: groups.map { Listing.Group(title: $0.title, reasons: $0.reasons.map(Entry.init)) }
+                groups: groups.map { GroupListing(title: $0.title, reasons: $0.reasons.map(Entry.init)) }
             ))
         }
         return Expect(language: read.language, kinds: Dictionary(uniqueKeysWithValues: kinds))
     }
 
     // MARK: Fixtures
-
-    static func text(_ data: Data) -> String {
-        String(decoding: data, as: UTF8.self)
-    }
 
     /// A case's name in lowercase words joined by hyphens, from its camel-case Swift name.
     static func words(_ value: some Any) -> String {
@@ -245,13 +241,14 @@ extension CatalogueVectorTests {
 
     /// The reasons for one kind of subject, as an app lists them.
     struct Listing: Encodable, Sendable {
-        struct Group: Encodable, Sendable {
-            let title: String
-            let reasons: [Entry]
-        }
-
         let first: [Entry]
-        let groups: [Group]
+        let groups: [GroupListing]
+    }
+
+    /// A group of reasons listed after the first list, under its title.
+    struct GroupListing: Encodable, Sendable {
+        let title: String
+        let reasons: [Entry]
     }
 
     /// One reason, by its identifier and its words in the language picked.

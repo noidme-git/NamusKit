@@ -118,7 +118,7 @@ struct ReportCatalogueDocumentTests {
     @Test("A catalogue is written as canonical JSON, its words under the language given")
     func writesCanonically() throws {
         let written = try Self.english().document(language: "en")
-        #expect(String(decoding: written, as: UTF8.self) == Self.goldenEnglishCanonical)
+        #expect(try #require(String(bytes: written, encoding: .utf8)) == Self.goldenEnglishCanonical)
     }
 
     @Test("A written document reads back as the catalogue it came from", arguments: ["en", "hi"])
@@ -135,7 +135,9 @@ struct ReportCatalogueDocumentTests {
         catalogue.version = 1 << 53
         #expect(throws: ModerationError.invalidCatalogue) { try catalogue.document(language: "en") }
     }
+}
 
+extension ReportCatalogueDocumentTests {
     // MARK: Broken documents
 
     enum Broken: CaseIterable, Sendable {
@@ -289,8 +291,13 @@ struct ReportCatalogueDocumentTests {
 
     /// The golden document with `original` replaced by `replacement`, which must be in it.
     static func golden(replacing original: String, with replacement: String) -> Data {
+        Data(goldenText(replacing: original, with: replacement).utf8)
+    }
+
+    /// The golden document's text with `original` replaced by `replacement`, which must be in it.
+    static func goldenText(replacing original: String, with replacement: String) -> String {
         precondition(goldenText.contains(original), "the golden document holds no \(original)")
-        return Data(goldenText.replacingOccurrences(of: original, with: replacement).utf8)
+        return goldenText.replacingOccurrences(of: original, with: replacement)
     }
 
     /// A one-reason document offering `languages`, its reason's title `title`.

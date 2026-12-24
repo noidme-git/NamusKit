@@ -21,27 +21,27 @@ struct ReportTicketStateTests {
 
     struct Move: Hashable, Sendable, CustomTestStringConvertible {
         let from: State
-        let to: State
+        let next: State
 
-        init(_ from: State, _ to: State) {
+        init(_ from: State, _ next: State) {
             self.from = from
-            self.to = to
+            self.next = next
         }
 
-        var testDescription: String { "\(from.rawValue) to \(to.rawValue)" }
+        var testDescription: String { "\(from.rawValue) to \(next.rawValue)" }
     }
 
     // MARK: The map
 
     @Test("Each pair of states is allowed only when the map lists it", arguments: everyPair)
     func eachPair(_ move: Move) {
-        #expect(move.from.canMove(to: move.to) == Self.allowed.contains(move))
+        #expect(move.from.canMove(to: move.next) == Self.allowed.contains(move))
     }
 
     @Test("The map covers all 49 pairs, and allows 8 of them")
     func pairCount() {
         #expect(Self.everyPair.count == 49)
-        #expect(Self.everyPair.filter { $0.from.canMove(to: $0.to) }.count == 8)
+        #expect(Self.everyPair.filter { $0.from.canMove(to: $0.next) }.count == 8)
     }
 
     @Test("Closed and failed are the end: nothing moves on from them")
@@ -66,7 +66,7 @@ struct ReportTicketStateTests {
     @Test("An update along a refused move gives nothing", arguments: everyPair.filter { allowed.contains($0) == false })
     func refusedUpdate(_ move: Move) throws {
         let ticket = try Self.ticket(in: move.from)
-        #expect(ticket.applying(Self.update(ticket, to: move.to)) == nil)
+        #expect(ticket.applying(Self.update(ticket, to: move.next)) == nil)
     }
 
     @Test("An update for another ticket's number gives nothing, even along an allowed move")

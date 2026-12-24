@@ -67,22 +67,34 @@ struct TicketVectorTests {
     }
 
     /// Text a person types and the number it reads as; nil for text that isn't a number. From ReportTicketTests.
-    static let readingSamples: [(name: String, text: String, number: String?)] = [
-        ("reading-as-written", "R-HXPY-SYS5-60XV", "R-HXPY-SYS5-60XV"),
-        ("reading-lowercase", "r-hxpy-sys5-60xv", "R-HXPY-SYS5-60XV"),
-        ("reading-without-hyphens", "RHXPYSYS560XV", "R-HXPY-SYS5-60XV"),
-        ("reading-hyphens-anywhere", "R-HX-PYSY-S560-XV", "R-HXPY-SYS5-60XV"),
-        ("reading-i-and-l-as-1-and-o-as-0", "R-ILil-OoO0-abcd", "R-1111-0000-ABCD"),
-        ("reading-refused-empty", "", nil),
-        ("reading-refused-prefix-only", "R-", nil),
-        ("reading-refused-too-short", "R-HXPY-SYS5-60X", nil),
-        ("reading-refused-too-long", "R-HXPY-SYS5-60XVV", nil),
-        ("reading-refused-u", "R-HXPY-SYS5-60XU", nil),
-        ("reading-refused-symbol", "R-HXPY-SYS5-60X*", nil),
-        ("reading-refused-no-prefix", "HXPY-SYS5-60XV", nil),
-        ("reading-refused-other-prefix", "T-HXPY-SYS5-60XV", nil),
-        ("reading-refused-spaces", "R-HXPY SYS5 60XV", nil),
-        ("reading-refused-arabic-indic-digit", "R-\u{663}XPY-SYS5-60XV", nil)
+    struct ReadingSample: Sendable {
+        let name: String
+        let text: String
+        let number: String?
+
+        init(_ name: String, _ text: String, _ number: String?) {
+            self.name = name
+            self.text = text
+            self.number = number
+        }
+    }
+
+    static let readingSamples: [ReadingSample] = [
+        ReadingSample("reading-as-written", "R-HXPY-SYS5-60XV", "R-HXPY-SYS5-60XV"),
+        ReadingSample("reading-lowercase", "r-hxpy-sys5-60xv", "R-HXPY-SYS5-60XV"),
+        ReadingSample("reading-without-hyphens", "RHXPYSYS560XV", "R-HXPY-SYS5-60XV"),
+        ReadingSample("reading-hyphens-anywhere", "R-HX-PYSY-S560-XV", "R-HXPY-SYS5-60XV"),
+        ReadingSample("reading-i-and-l-as-1-and-o-as-0", "R-ILil-OoO0-abcd", "R-1111-0000-ABCD"),
+        ReadingSample("reading-refused-empty", "", nil),
+        ReadingSample("reading-refused-prefix-only", "R-", nil),
+        ReadingSample("reading-refused-too-short", "R-HXPY-SYS5-60X", nil),
+        ReadingSample("reading-refused-too-long", "R-HXPY-SYS5-60XVV", nil),
+        ReadingSample("reading-refused-u", "R-HXPY-SYS5-60XU", nil),
+        ReadingSample("reading-refused-symbol", "R-HXPY-SYS5-60X*", nil),
+        ReadingSample("reading-refused-no-prefix", "HXPY-SYS5-60XV", nil),
+        ReadingSample("reading-refused-other-prefix", "T-HXPY-SYS5-60XV", nil),
+        ReadingSample("reading-refused-spaces", "R-HXPY SYS5 60XV", nil),
+        ReadingSample("reading-refused-arabic-indic-digit", "R-\u{663}XPY-SYS5-60XV", nil)
     ]
 
     @Test("Text reads as a number, as a person may type it")
@@ -128,17 +140,17 @@ struct TicketVectorTests {
         }
         let moves = ReportTicketStateTests.everyPair.map { move in
             RelayVectors.Case(
-                "move-\(move.from.rawValue)-to-\(move.to.rawValue)",
-                input: Input(rule: "move", from: move.from.rawValue, to: move.to.rawValue),
-                expect: Expect(allowed: move.from.canMove(to: move.to))
+                "move-\(move.from.rawValue)-to-\(move.next.rawValue)",
+                input: Input(rule: "move", from: move.from.rawValue, to: move.next.rawValue),
+                expect: Expect(allowed: move.from.canMove(to: move.next))
             )
         }
-        let digests = try Self.digestSamples().map { sample in
+        let digests = try Self.digestSamples().map { sample throws in
             RelayVectors.Case(
                 sample.name,
                 input: Input(rule: "digest", report: ReportInput(sample.report)),
                 expect: Expect(
-                    record: String(decoding: sample.report.record, as: UTF8.self),
+                    record: try #require(String(bytes: sample.report.record, encoding: .utf8)),
                     digest: sample.report.recordDigest
                 )
             )
@@ -274,7 +286,7 @@ extension TicketVectorTests {
         var reportID: String?
         var text: String?
         var from: String?
-        var to: String?
+        var to: String? // swiftlint:disable:this identifier_name - the vectors' word for the state moved to
         var report: ReportInput?
     }
 
@@ -296,7 +308,7 @@ extension TicketVectorTests {
             try container.encodeIfPresent(digest, forKey: .digest)
         }
 
-        enum CodingKeys: String, CodingKey {
+        private enum CodingKeys: String, CodingKey { // swiftlint:disable:this nesting - Expect's own coding keys
             case number, allowed, record, digest
         }
     }
@@ -304,37 +316,17 @@ extension TicketVectorTests {
     /// A report as a case gives it: its fields, its creation date in seconds since 1970 as the device keeps it, and
     /// its evidence by kind.
     struct ReportInput: Encodable, Sendable {
-        struct Subject: Encodable, Sendable {
-            let kind: String
-            let subjectID: String
-            let owner: String?
-            let context: String?
-        }
-
-        struct Answers: Encodable, Sendable {
-            let isOnBehalf: Bool?
-            let contact: String?
-            let links: [String]
-        }
-
-        struct Evidence: Encodable, Sendable {
-            let kind: String
-            var id: String?
-            var proof: String?
-            var url: String?
-        }
-
         let id: String
-        let subject: Subject
+        let subject: SubjectInput
         let reasonID: String
         let details: String
-        let answers: Answers
+        let answers: AnswersInput
         let creationDate: Double
-        let evidence: [Evidence]
+        let evidence: [EvidenceInput]
 
         init(_ report: Report) {
             id = report.id.rawValue
-            subject = Subject(
+            subject = SubjectInput(
                 kind: report.subject.kind.rawValue,
                 subjectID: report.subject.subjectID.rawValue,
                 owner: report.subject.owner?.rawValue,
@@ -342,7 +334,7 @@ extension TicketVectorTests {
             )
             reasonID = report.reasonID.rawValue
             details = report.details
-            answers = Answers(
+            answers = AnswersInput(
                 isOnBehalf: report.answers.isOnBehalf,
                 contact: report.answers.contact,
                 links: report.answers.links.map(\.absoluteString)
@@ -351,13 +343,38 @@ extension TicketVectorTests {
             evidence = report.evidence.map { piece in
                 switch piece {
                 case let .message(id, proof):
-                    Evidence(kind: "message", id: id.rawValue, proof: proof.base64EncodedString())
+                    EvidenceInput(kind: "message", id: id.rawValue, proof: proof.base64EncodedString())
                 case let .media(id):
-                    Evidence(kind: "media", id: id.rawValue)
+                    EvidenceInput(kind: "media", id: id.rawValue)
                 case let .link(url):
-                    Evidence(kind: "link", url: url.absoluteString)
+                    EvidenceInput(kind: "link", url: url.absoluteString)
                 }
             }
         }
+    }
+}
+
+extension TicketVectorTests {
+    /// A report's subject as a case gives it.
+    struct SubjectInput: Encodable, Sendable {
+        let kind: String
+        let subjectID: String
+        let owner: String?
+        let context: String?
+    }
+
+    /// A report's answers as a case gives them.
+    struct AnswersInput: Encodable, Sendable {
+        let isOnBehalf: Bool?
+        let contact: String?
+        let links: [String]
+    }
+
+    /// A piece of evidence as a case gives it: its kind, and its identifier and proof, or its link.
+    struct EvidenceInput: Encodable, Sendable {
+        let kind: String
+        var id: String?
+        var proof: String?
+        var url: String?
     }
 }
