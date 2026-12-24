@@ -40,11 +40,9 @@ struct StringCatalogTests {
         let forms = try Self.othersForms()
         #expect(Set(forms.keys) == ["en", "hi", "ta", "te"])
         #expect(forms["en"] == ["one": "%lld other", "other": "%lld others"])
+        // Each form keeps its "%lld": StringPlaceholderTests checks every kit's catalogue.
         for (language, plural) in forms {
             #expect(Set(plural.keys) == ["one", "other"], "\(language)")
-            for (category, value) in plural {
-                #expect(value.components(separatedBy: "%lld").count == 2, "\(language), \(category): \(value)")
-            }
         }
     }
 

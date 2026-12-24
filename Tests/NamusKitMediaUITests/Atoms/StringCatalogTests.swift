@@ -1,8 +1,8 @@
 import Foundation
 import Testing
 
-/// The kit's String Catalog, read from its file: every word the kit shows is in it, with a comment for translators,
-/// and each language keeps the arguments.
+/// The kit's String Catalog, read from its file: every word the kit shows is in it, in English, with a comment for
+/// translators. Each language keeps a word's placeholders: StringPlaceholderTests checks every kit's catalogue.
 @Suite("The kit's String Catalog")
 struct StringCatalogTests {
     /// The words the kit's code shows.
@@ -20,26 +20,15 @@ struct StringCatalogTests {
         return try #require(catalog?["strings"] as? [String: [String: Any]])
     }
 
-    @Test("Every word the kit shows is in the catalog, with a comment, and nothing else is")
+    @Test("Every word the kit shows is in the catalog, in English, with a comment, and nothing else is")
     func keysAndComments() throws {
         let strings = try Self.strings()
         #expect(Set(strings.keys) == Set(Self.keys))
         for (key, entry) in strings {
             let comment = entry["comment"] as? String ?? ""
             #expect(comment.isEmpty == false, "\(key) has no comment")
-        }
-    }
-
-    @Test("Every language keeps a key's arguments")
-    func arguments() throws {
-        for (key, entry) in try Self.strings() {
-            let localizations = try #require(entry["localizations"] as? [String: [String: Any]])
-            #expect(localizations["en"] != nil, "\(key) has no English")
-            for (language, localization) in localizations {
-                let unit = localization["stringUnit"] as? [String: Any]
-                let value = try #require(unit?["value"] as? String, "\(key) in \(language)")
-                #expect(value.components(separatedBy: "%@").count == key.components(separatedBy: "%@").count)
-            }
+            let localizations = entry["localizations"] as? [String: Any]
+            #expect(localizations?["en"] != nil, "\(key) has no English")
         }
     }
 }
