@@ -91,6 +91,12 @@ func TestRegisterRefusesEachFaultAtItsPath(t *testing.T) {
 		{"a hold's option in another case", `{"rule": "hold", "options": {"kinds": [30402],
 			"when": {"newkey": {"first": 1}}}}`,
 			strict.Errors{{Path: "$.rules[0].options.when.newkey", Problem: strict.KeyInAnotherCase}}},
+		{"a hold for logins that weren't attested, which only the gate sees", `{"rule": "hold", "options": {
+			"kinds": [30402], "when": {"newKey": {"first": 1}, "noAttest": true}}}`,
+			strict.Errors{{Path: "$.rules[0].options.when.noAttest", Problem: quota.AttestationAtGate}}},
+		{"noAttest named with nothing", `{"rule": "hold", "options": {"kinds": [30402],
+			"when": {"newKey": {"first": 1}, "noAttest": null}}}`,
+			strict.Errors{{Path: "$.rules[0].options.when.noAttest", Problem: quota.AttestationAtGate}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

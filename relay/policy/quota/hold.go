@@ -31,7 +31,9 @@ type HoldWords struct {
 	Rejected string `json:"rejected"`
 }
 
-// HoldWhen are what make a Hold hold an event of its kinds: each that's given holds the events it names.
+// HoldWhen are what make a Hold hold an event of its kinds: each that's given holds the events it names. None holds
+// the events of logins that weren't attested: a write policy never sees an attestation, so it's the gate's to
+// require, and Register refuses a profile that names noAttest (AttestationAtGate).
 type HoldWhen struct {
 	// NewKey holds the events of a key while it's new; nil for none.
 	NewKey *NewKeyHold `json:"newKey"`

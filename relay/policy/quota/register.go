@@ -10,6 +10,12 @@ import (
 	"github.com/noidme-git/NamusKit/relay/strict"
 )
 
+// AttestationAtGate is a hold's noAttest, which would hold the events of logins that weren't attested: a relay's
+// requests to its write-policy plugin carry at most the key a client proved it holds (package plugin's Authed), often
+// none, and never an attestation, so attestation is the gate's to check and require. Register refuses a profile that
+// names it, whatever it gives, at its path.
+const AttestationAtGate strict.Problem = "attestation is the gate's to check: a write policy never sees one"
+
 // Register adds the package's rules to r, by the names a profile gives them: "quota" and "hold". A rule's options are
 // its configuration's fields, by their JSON names (QuotaConfig and HoldConfig), read strictly: a misspelt option, or
 // one in another case, is refused at its path, at any depth. Each quota reads the versions of its items with read, as
@@ -17,9 +23,9 @@ import (
 // catalogue. A program calls it once, as it starts, before it builds a profile. It panics when read is nil, as a
 // program that wires its rules wrong should fail at once.
 //
-// Its constructors refuse, each at its path under the rule's options, every fault they find at once: words that
-// aren't one line a client reads, at their path under $.words (profile.BadWords), and what NewQuota and NewHold
-// refuse.
+// Its constructors refuse, each at its path under the rule's options, every fault they find at once: a hold's noAttest
+// (AttestationAtGate, at $.when.noAttest), words that aren't one line a client reads, at their path under $.words
+// (profile.BadWords), and what NewQuota and NewHold refuse.
 func Register(r *profile.Registry, read func(nostr.Event) Version) {
 	if read == nil {
 		panic("quota: Register needs a reader")
@@ -34,14 +40,35 @@ func Register(r *profile.Registry, read func(nostr.Event) Version) {
 		return made(o, q, err)
 	})
 	r.Add("hold", func(o *profile.Options) policy.Rule {
-		var c HoldConfig
-		if !o.Decode(&c) {
+		var options holdOptions
+		if !o.Decode(&options) {
 			return nil
 		}
+		c := options.HoldConfig
+		c.When = options.When.HoldWhen
 		checkWords(o, c.Words)
 		h, err := NewHold(c)
 		return made(o, h, err)
 	})
+}
+
+// holdOptions are a hold's options as a profile gives them: its configuration, whose when may name noAttest only to
+// have it refused.
+type holdOptions struct {
+	HoldConfig
+	When struct {
+		HoldWhen
+		NoAttest attestation `json:"noAttest"`
+	} `json:"when"`
+}
+
+// attestation is a hold's noAttest, which a write policy can't run: it refuses every value, null too, with
+// AttestationAtGate, so a profile that names it is refused at its path.
+type attestation struct{}
+
+// UnmarshalJSON refuses the value with AttestationAtGate, whatever it is.
+func (*attestation) UnmarshalJSON([]byte) error {
+	return AttestationAtGate
 }
 
 // checkWords checks each of the words a rule's options give, a struct of strings such as QuotaWords, at $.words and
