@@ -138,6 +138,24 @@ struct InMemoryAreaPostServiceTests {
         #expect(try await service.posts([.address(address)]) == [republished])
     }
 
+    @Test("Its own posts never take the ID or the address of a post it was given or received")
+    func madeNamesAreFresh() async throws {
+        let given = AreaSample.post("post-1", at: clock.date.addingTimeInterval(-60), address: "address-1")
+        let service = makeService(posts: [given])
+        let received = AreaSample.post("post-2", at: clock.date.addingTimeInterval(-30))
+        await service.receive(received)
+
+        let found = AreaSample.draft("Found: a blue umbrella")
+        let notice = try #require(try await service.publish(found, key: AreaSample.writeKey("found")).posted)
+        let bicycle = try #require(try await service.publish(
+            AreaSample.draft("Bicycle", persistence: .replaceable(AreaSample.key("bicycle"))),
+            key: AreaSample.writeKey("bicycle")
+        ).posted)
+        #expect(Set(await service.posts) == [given, received, notice, bicycle])
+        let address = try #require(bicycle.address)
+        #expect(try await service.posts([.address(address)]) == [bicycle])
+    }
+
     // MARK: Helpers
 
     /// `count` posts by ``AreaSample/author``, named "1" up, the later the higher, each ten seconds after the one
@@ -216,6 +234,49 @@ extension InMemoryAreaPostServiceTests {
             try await service.publish(AreaSample.draft("Found: a red umbrella"), key: AreaSample.writeKey("red")).posted
         )
         #expect(Set(await service.posts) == [blue, red], "Released, later calls don't wait")
+    }
+
+    @Test("Held calls released together go on in the order they arrived")
+    func releasedInArrivalOrder() async throws {
+        let service = makeService()
+        await service.hold(.publish)
+        let count = 8
+        let made = try await withThrowingTaskGroup(of: (Int, AreaPost<String>.ID?).self) { group in
+            for number in 1...count {
+                group.addTask {
+                    let draft = AreaSample.draft("Found: umbrella \(number)")
+                    let publication = try await service.publish(draft, key: AreaSample.writeKey("umbrella-\(number)"))
+                    return (number, publication.posted?.id)
+                }
+                #expect(await eventually { await service.requests.count == number })
+            }
+            await service.release(.publish)
+            return try await group.reduce(into: [Int: AreaPost<String>.ID]()) { made, call in made[call.0] = call.1 }
+        }
+        let expected = (1...count).map { ($0, AreaSample.id("post-\($0)")) }
+        #expect(made == Dictionary(uniqueKeysWithValues: expected), "The first to arrive is made first")
+    }
+
+    @Test("A held call cancelled while it waits fails, and the calls held with it still go on when released")
+    func cancelledCallLeavesTheLine() async throws {
+        let service = makeService()
+        await service.hold(.publish)
+        func found(_ thing: String) -> Task<AreaPost<String>.Publication, any Error> {
+            Task { try await service.publish(AreaSample.draft("Found: \(thing)"), key: AreaSample.writeKey(thing)) }
+        }
+        let first = found("key")
+        #expect(await eventually { await service.requests.count == 1 })
+        let second = found("cat")
+        #expect(await eventually { await service.requests.count == 2 })
+        let third = found("hat")
+        #expect(await eventually { await service.requests.count == 3 })
+
+        second.cancel()
+        await #expect(throws: AreaPostError.unavailable) { try await second.value }
+        await service.release(.publish)
+        let key = try #require(try await first.value.posted)
+        let hat = try #require(try await third.value.posted)
+        #expect(Set(await service.posts) == [key, hat])
     }
 
     @Test("A held call whose task is cancelled fails as unavailable")
