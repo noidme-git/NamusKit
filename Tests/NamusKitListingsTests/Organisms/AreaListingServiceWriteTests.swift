@@ -1,0 +1,174 @@
+import Foundation
+import NamusKitCore
+import NamusKitCoreTesting
+import NamusKitListings
+import NamusKitPlaces
+import Testing
+
+/// Posting and editing a listing as a replaceable area post, at an address made from the change that created it.
+@Suite(.timeLimit(.minutes(1)))
+struct AreaListingServiceWriteTests {
+    /// The drafts the area was asked to publish, in order, with their write keys.
+    static func publications(
+        of area: InMemoryAreaPostService<Listing>
+    ) async -> [(draft: AreaPost<Listing>.Draft, key: AreaPost<Listing>.WriteKey)] {
+        await area.requests.compactMap { request in
+            guard case .publish(let draft, let key) = request else { return nil }
+            return (draft, key)
+        }
+    }
+
+    @Test("A new listing is a replaceable post at its change's key, filed at its place, live for 30 days")
+    func createPostsReplaceableWithLifetime() async throws {
+        let fixture = AreaListingFixture()
+
+        let listing = try await fixture.service.create(
+            in: AreaListingFixture.bicycles.id,
+            AreaListingFixture.content(price: 450),
+            key: .sample("write-1")
+        )
+
+        let published = try #require(await Self.publications(of: fixture.area).first)
+        // SHA-256 of "write-1", its first 16 bytes in base32, lower case and unpadded, as Python's base64 writes it.
+        #expect(published.draft.persistence == .replaceable(.sample("7xyizevta3qdjxnh7kx723iacm")))
+        #expect(published.key.rawValue == "write-1")
+        #expect(published.draft.scope == AreaScope(AreaListingFixture.town, lengths: 3...6))
+        #expect(published.draft.topics == ["bicycles"])
+        #expect(published.draft.labels == ["price:EUR:200"])
+        #expect(published.draft.expirationDate == Samples.day(30))
+        #expect(listing.state == .live)
+        #expect(listing.owner == Samples.seller)
+        #expect(listing.postedDate == Samples.now)
+        #expect(listing.expirationDate == Samples.day(30))
+        #expect(await fixture.area.posts.compactMap(\.address).map(\.rawValue) == [listing.id.rawValue])
+    }
+
+    @Test("A create sent again, even after a relaunch, has the same address")
+    func retryKeepsAddress() async throws {
+        let fixture = AreaListingFixture()
+        let content = AreaListingFixture.content()
+
+        let bicycles = AreaListingFixture.bicycles.id
+        let first = try await fixture.service.create(in: bicycles, content, key: .sample("write-1"))
+        let again = try await fixture.relaunched().create(in: bicycles, content, key: .sample("write-1"))
+        let other = try await fixture.service.create(in: bicycles, content, key: .sample("write-2"))
+
+        #expect(again.id == first.id)
+        #expect(other.id != first.id)
+        let keys = await Self.publications(of: fixture.area).map(\.draft.persistence)
+        #expect(keys == [
+            .replaceable(.sample("7xyizevta3qdjxnh7kx723iacm")),
+            .replaceable(.sample("7xyizevta3qdjxnh7kx723iacm")),
+            .replaceable(.sample("dv5jmqje6l5g4xhvgx3brgc724"))
+        ])
+    }
+
+    @Test("A listing the area holds for review is in review")
+    func heldIsInReview() async throws {
+        let fixture = AreaListingFixture()
+        await fixture.area.setHoldsForReview(true)
+
+        let listing = try await fixture.service.create(
+            in: AreaListingFixture.bicycles.id,
+            AreaListingFixture.content(),
+            key: .sample("write-1")
+        )
+
+        #expect(listing.state == .inReview)
+        #expect(await fixture.area.posts.isEmpty)
+    }
+
+    @Test("An edit replaces the post at its address, and keeps the date first posted and the expiry")
+    func editKeepsPublishedDateAndExpiry() async throws {
+        let fixture = AreaListingFixture()
+        let created = try await fixture.service.create(
+            in: AreaListingFixture.bicycles.id,
+            AreaListingFixture.content(title: "Road bicycle"),
+            key: .sample("write-1")
+        )
+        fixture.clock.advance(by: .seconds(2 * 86_400))
+
+        let edited = try await fixture.service.update(
+            created.id,
+            in: AreaListingFixture.bicycles.id,
+            to: AreaListingFixture.content(title: "Road bicycle, new tyres", price: 550),
+            baseRevision: created.revision,
+            key: .sample("write-2")
+        )
+
+        #expect(edited.id == created.id)
+        #expect(edited.state == .live)
+        #expect(edited.content.title == "Road bicycle, new tyres")
+        #expect(edited.postedDate == Samples.now)
+        #expect(edited.modificationDate == Samples.day(2))
+        #expect(edited.expirationDate == Samples.day(30))
+        #expect(edited.revision != created.revision)
+        let published = await Self.publications(of: fixture.area).map(\.draft)
+        #expect(published.map(\.persistence) == [
+            .replaceable(.sample("7xyizevta3qdjxnh7kx723iacm")),
+            .replaceable(.sample("7xyizevta3qdjxnh7kx723iacm"))
+        ])
+        #expect(published.last?.labels == ["price:EUR:500"])
+        #expect(await fixture.area.posts.map(\.body.content.title) == ["Road bicycle, new tyres"])
+    }
+
+    @Test("A listing posted elsewhere is edited at its own key, read from the area")
+    func editOfAListingPostedElsewhere() async throws {
+        var elsewhere = AreaListingFixture.post(1, by: Samples.seller)
+        elsewhere.body.id = .sample("key-from-another-device")
+        let fixture = AreaListingFixture(posts: [elsewhere])
+
+        let edited = try await fixture.service.update(
+            .sample("other-address-1"),
+            in: AreaListingFixture.bicycles.id,
+            to: AreaListingFixture.content(title: "Road bicycle, new tyres"),
+            baseRevision: nil,
+            key: .sample("write-2")
+        )
+
+        #expect(edited.content.title == "Road bicycle, new tyres")
+        let published = try #require(await Self.publications(of: fixture.area).first)
+        #expect(published.draft.persistence == .replaceable(.sample("key-from-another-device")))
+    }
+
+    @Test("Someone else's listing can't be edited, and one that isn't there isn't found")
+    func editRefusals() async throws {
+        let fixture = AreaListingFixture(posts: [AreaListingFixture.post(1)])
+
+        await #expect(throws: ListingsError.notAllowed) {
+            try await fixture.service.update(
+                .sample("other-address-1"),
+                in: AreaListingFixture.bicycles.id,
+                to: AreaListingFixture.content(),
+                baseRevision: nil,
+                key: .sample("write-1")
+            )
+        }
+        await #expect(throws: ListingsError.notFound) {
+            try await fixture.service.update(
+                .sample("nowhere"),
+                in: AreaListingFixture.bicycles.id,
+                to: AreaListingFixture.content(),
+                baseRevision: nil,
+                key: .sample("write-2")
+            )
+        }
+        #expect(await Self.publications(of: fixture.area).isEmpty)
+    }
+
+    @Test("A listing needs a category of the catalogue and a place, or nothing is posted")
+    func createNeedsCategoryAndPlace() async throws {
+        let fixture = AreaListingFixture()
+        var placeless = AreaListingFixture.content()
+        placeless.locality?.coordinate = nil
+
+        await #expect(throws: ListingsError.invalid([ListingProblem(.category, .notAnOption)])) {
+            let content = AreaListingFixture.content()
+            return try await fixture.service.create(in: .sample("boats"), content, key: .sample("write-1"))
+        }
+        await #expect(throws: ListingsError.invalid([ListingProblem(.locality, .missing)])) {
+            try await fixture.service.create(in: AreaListingFixture.bicycles.id, placeless, key: .sample("write-2"))
+        }
+        #expect(await Self.publications(of: fixture.area).isEmpty)
+    }
+}
