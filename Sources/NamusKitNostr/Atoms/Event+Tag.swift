@@ -55,7 +55,7 @@ extension Event {
         /// `address`, such as the listing a deletion takes down (NIP-01, NIP-09).
         ///
         /// - Parameter relay: A relay where the event may be found, as a hint.
-        public static func address(_ address: EventAddress, relay: URL? = nil) -> Tag {
+        public static func address(_ address: Event.Address, relay: URL? = nil) -> Tag {
             Tag("a", [address.tagValue] + (relay.map { [$0.absoluteString] } ?? []))
         }
 
