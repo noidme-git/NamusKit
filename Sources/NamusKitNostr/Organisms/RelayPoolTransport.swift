@@ -1,0 +1,277 @@
+import Foundation
+import NamusKitAPI
+import NamusKitCore
+import NamusKitSync
+
+/// Carries an ``Outbox``'s items to Nostr relays: it makes and signs each item's event only when it sends it, sends the
+/// same event again until the relays have it, and tells the outbox what their answers mean.
+///
+/// The outbox keeps what to say, as the app encoded it in each item's payload: an unsigned event, or a rumor and its
+/// recipient. When the item is sent, the transport asks the app's `makeEvent` for its event, dated then, signed, and
+/// wrapped if it's private:
+///
+/// ```swift
+/// let wrapping = GiftWrapping()
+/// let transport = RelayPoolTransport(relays: pool, store: files, log: log) { item, date, _ in
+///     let message = try MessageCodec.decode(item.payload)            // the app's own: a rumor and its recipient
+///     return try await wrapping.wrap(message.rumor, for: message.recipient, sealedBy: signer, at: date)
+/// }
+/// let outbox = Outbox(transports: [transport], store: files, log: log)
+/// ```
+///
+/// - **One event per item.** The event's ID is what relays recognise a copy by, so the transport keeps the event it
+///   made for each item in its `store` and sends that one again, after a lost answer and after a relaunch, until the
+///   relays have it. A signer is asked once per event, not once per try.
+/// - **Made again only when it must be.** When the relays answer that the kept event is too old for their dates, or
+///   that it needs more proof of work (NIP-13), the transport makes it again within the same send, mining it to the
+///   work asked for, and sends that. Its age is the event's own date, so a gift wrap dated back by its spread is made
+///   again sooner than one dated when it was made. An event made in the same send that's still too old, or still short
+///   of work, isn't made again a third time: that try ends refused, and the error is logged.
+/// - **What the outbox does next.** Accepted and held are ``Outbox/SendOutcome/accepted``: the relay has the event. A
+///   wait the relay asked for is ``Outbox/SendOutcome/rateLimited(retryAfter:)``; no answer, or one with no wait, is
+///   ``Outbox/SendOutcome/unavailable``; a refusal, an event the pool kept back as expired or too large, and one that
+///   couldn't be made again in time are ``Outbox/SendOutcome/refused``.
+///
+/// It sends each item under the plan its `plan` gives, at the priority the outbox sends it at.
+///
+/// It writes under the category "nostr.transport": what it makes, keeps and makes again, with item and event IDs
+/// redacted, and never an event's content.
+public actor RelayPoolTransport: Outbox.Transport {
+    /// Makes the event to send for an item: from what its payload says, dated `date`, with the proof of work asked
+    /// for, and signed, and wrapped if it's private.
+    ///
+    /// - Parameters:
+    ///   - item: The item to send.
+    ///   - date: When it's sent: the event's date, or for a gift wrap the date its spread is counted back from.
+    ///   - work: The proof of work to mine the event to before it's signed, as a relay asked for, or `nil` for none
+    ///     beyond what the app always does.
+    /// - Returns: The event, signed.
+    /// - Throws: Why the event can't be made, such as a signer's ``SignerError``. A signer that can't be reached, or
+    ///   didn't answer in time, leaves the item for later; any other error refuses this try.
+    public typealias MakeEvent = @Sendable (_ item: Outbox.Item, _ date: Date, _ work: ProofOfWork?) async throws
+        -> Event
+
+    let relays: any RelayService
+    let journal: SignedEventJournal
+    let retention: Duration
+    let planFor: @Sendable (Outbox.Item) -> PublishPlan
+    let makeEvent: MakeEvent
+    let now: @Sendable () -> Date
+    let log: Log
+    /// Whether this run has dropped the entries past their retention yet.
+    var isPruned = false
+
+    /// Creates a transport over `relays`.
+    ///
+    /// - Parameters:
+    ///   - relays: Where events are published: an app's ``RelayPool``, or an ``InMemoryRelay`` in tests and previews.
+    ///   - store: Where the event made for each item is kept until the relays have it, so a relaunch sends the same
+    ///     one. It holds signed events, and a private one only wrapped: protect its files as the outbox's.
+    ///   - directory: The directory of `store` the events are kept in; one of the transport's own.
+    ///   - retention: How long an event is kept at most for an item the relays never took. Make it at least the
+    ///     outbox's ``Outbox/Policy/lifetime``; the standard policy's by default.
+    ///   - plan: The plan each item is published under; any one relay of the pool by default. Its priority is the one
+    ///     the outbox sends the item at.
+    ///   - now: The date events are made at and kept from.
+    ///   - log: Where the transport writes what it makes, keeps and makes again, under the category
+    ///     "nostr.transport".
+    ///   - makeEvent: Makes an item's event when it's sent.
+    public init(
+        relays: any RelayService,
+        store: some FileStore,
+        directory: String = "signed-events",
+        retention: Duration = Outbox.Policy.standard.lifetime,
+        plan: @escaping @Sendable (Outbox.Item) -> PublishPlan = { _ in PublishPlan() },
+        now: @escaping @Sendable () -> Date = { Date() },
+        log: Log = .disabled,
+        makeEvent: @escaping MakeEvent
+    ) {
+        precondition(!directory.isEmpty, "A relay transport keeps its events in a directory of its own.")
+        self.relays = relays
+        journal = SignedEventJournal(store: store, directory: directory)
+        self.retention = retention
+        planFor = plan
+        self.makeEvent = makeEvent
+        self.now = now
+        var log = log
+        log.category = "nostr.transport"
+        self.log = log
+    }
+
+    // MARK: Outbox.Transport
+
+    /// True: a relay keeps what it accepts for its readers, so the outbox can fall back to it from a link that
+    /// doesn't, and send an item once more after a long wait without a delivery receipt.
+    public nonisolated var keepsAcceptedItems: Bool {
+        true
+    }
+
+    /// Whether a relay the item's plan needs is connected: one it must be accepted by, or, when it names none, one it
+    /// goes to.
+    public func canCarry(_ item: Outbox.Item) async -> Bool {
+        let plan = planFor(item)
+        let connected = await relays.connectedRelays()
+        let needed = plan.acceptance.relays
+        if !needed.isEmpty {
+            return !needed.isDisjoint(with: connected)
+        }
+        return plan.relays.map { !$0.isDisjoint(with: connected) } ?? !connected.isEmpty
+    }
+
+    /// Sends the item's event, made now or kept from an earlier try, and says what the relays' answers mean for the
+    /// outbox.
+    public func send(_ item: Outbox.Item) async -> Outbox.SendOutcome {
+        do {
+            return Self.outcome(of: try await publish(item).verdict)
+        } catch {
+            return Self.outcome(ofFailure: error)
+        }
+    }
+
+    // MARK: Publishing
+
+    /// Publishes the item's event, made now or kept from an earlier try, making it again when the relays ask for that,
+    /// and returns the relays' answers: for code that tells held from accepted, which ``send(_:)`` doesn't.
+    ///
+    /// A verdict of ``PublishVerdict/remake(_:)`` means the event made again in this call was still too old or short
+    /// of work: count it as refused. Publish one item at a time, as the outbox sends it.
+    ///
+    /// - Parameter item: The item to send.
+    /// - Returns: The last answers: those to the event made again, when it was.
+    /// - Throws: What `makeEvent` throws, or the store's error when the kept event can't be read now, such as
+    ///   `CoreError.deviceLocked`; nothing was sent.
+    public func publish(_ item: Outbox.Item) async throws -> PublishResult {
+        pruneOncePerRun()
+        var plan = planFor(item)
+        plan.priority = WriteBudget.Priority(item.priority)
+        var (event, isMadeNow) = try await keptOrNewEvent(for: item)
+        var isRemadeForWork = false
+        while true {
+            let result = await relays.publish(event, plan: plan)
+            let work: ProofOfWork?
+            switch result.verdict {
+            case .accepted, .held:
+                forget(item)
+                return result
+            case .retry, .refused, .refusedLocally:
+                return result
+            case .remake(.tooOld) where !isMadeNow:
+                work = nil
+            case .remake(.moreWork(let bits)) where !isRemadeForWork:
+                var budget = plan.proofOfWork ?? ProofOfWork()
+                budget.targetBits = bits
+                work = budget
+                isRemadeForWork = true
+            case .remake:
+                log.error("""
+                    Gave up on item \(redacted: item.id) this try: the event made for it now is still \
+                    \(public: result.verdict)
+                    """)
+                return result
+            }
+            log.warning("Making the event for item \(redacted: item.id) again: \(public: result.verdict)")
+            event = try await make(item, work: work)
+            isMadeNow = true
+        }
+    }
+
+    /// The event kept for `item` from an earlier try, or a new one, and whether it's new.
+    private func keptOrNewEvent(for item: Outbox.Item) async throws -> (Event, isMadeNow: Bool) {
+        let kept: SignedEventJournal.Loaded?
+        do {
+            kept = try journal.load(item)
+        } catch {
+            log.warning("Couldn't read the event kept for item \(redacted: item.id): \(error)")
+            throw error
+        }
+        switch kept {
+        case .entry(let entry)?:
+            log.debug("""
+                Sending event \(redacted: entry.event.id.hexEncodedString()) kept for item \(redacted: item.id) again
+                """)
+            return (entry.event, false)
+        case .unreadable(let error)?:
+            log.warning("The event kept for item \(redacted: item.id) can't be read back, so it's made again: \(error)")
+        case nil:
+            break
+        }
+        return (try await make(item, work: nil), true)
+    }
+
+    /// Makes `item`'s event now, with `work`, and keeps it.
+    private func make(_ item: Outbox.Item, work: ProofOfWork?) async throws -> Event {
+        let date = now()
+        let event: Event
+        do {
+            event = try await makeEvent(item, date, work)
+        } catch {
+            log.warning("Couldn't make the event for item \(redacted: item.id): \(error)")
+            throw error
+        }
+        let eventID = event.id.hexEncodedString()
+        do {
+            try journal.save(SignedEventJournal.Entry(event: event, madeAt: date), for: item)
+        } catch {
+            log.warning("Couldn't keep event \(redacted: eventID) for item \(redacted: item.id): \(error)")
+        }
+        log.debug("Made event \(redacted: eventID) for item \(redacted: item.id)")
+        return event
+    }
+
+    /// Drops what's kept for `item`, now that the relays have its event.
+    private func forget(_ item: Outbox.Item) {
+        do {
+            try journal.remove(item)
+        } catch {
+            log.warning("Couldn't remove the event kept for item \(redacted: item.id): \(error)")
+        }
+    }
+
+    /// Drops the entries kept past their retention, the first time this run publishes.
+    private func pruneOncePerRun() {
+        guard !isPruned else { return }
+        do {
+            let removed = try journal.removeEntries(madeBefore: now().addingTimeInterval(-retention.timeInterval))
+            isPruned = true
+            if removed > 0 {
+                log.debug("Removed \(removed) kept event(s) older than \(retention)")
+            }
+        } catch {
+            log.warning("Couldn't remove the kept events older than \(retention): \(error)")
+        }
+    }
+
+    // MARK: Outcomes
+
+    /// What a publish's verdict means for the outbox.
+    static func outcome(of verdict: PublishVerdict) -> Outbox.SendOutcome {
+        switch verdict {
+        case .accepted, .held: .accepted
+        case .retry(let after?): .rateLimited(retryAfter: after)
+        case .retry(nil): .unavailable
+        case .refused, .refusedLocally, .remake: .refused
+        }
+    }
+
+    /// What a failure to make or find an item's event means for the outbox: a signer or a store that can't answer now
+    /// leaves the item for later, and anything else refuses this try.
+    static func outcome(ofFailure error: any Error) -> Outbox.SendOutcome {
+        switch error {
+        case SignerError.unavailable, SignerError.timedOut, SignerError.cancelled, is CancellationError, is CoreError:
+            .unavailable
+        default:
+            .refused
+        }
+    }
+}
+
+extension WriteBudget.Priority {
+    /// The write priority an outbox's item is sent at.
+    init(_ priority: Outbox.Priority) {
+        switch priority {
+        case .low: self = .low
+        case .normal: self = .normal
+        case .high: self = .high
+        }
+    }
+}

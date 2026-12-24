@@ -45,7 +45,8 @@ enum LogCoverage {
         "RelayPool": "nostr.pool",
         "BlossomClient": "nostr.blossom",
         "RelayInformationFetcher": "nostr.relay-information",
-        "NostrAddressResolver": "nostr.addresses"
+        "NostrAddressResolver": "nostr.addresses",
+        "RelayPoolTransport": "nostr.transport"
     ]
 
     /// The categories a relay's connection writes under, NamusKitRealtime's own.
