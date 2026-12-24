@@ -75,7 +75,7 @@ public actor RelayPool: RelayService {
 
     let configuration: Configuration
     /// The pool's clock, started when the pool was made: its waits go through it.
-    private let stopwatch: Stopwatch
+    let stopwatch: Stopwatch
     /// The device's time, which the pool judges an event's date and expiry against.
     let now: @Sendable () -> Date
     let log: Log

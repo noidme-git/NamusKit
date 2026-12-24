@@ -122,6 +122,20 @@ extension LogCoverageTests {
         withExtendedLifetime(found) {}
     }
 
+    @Test func aPoolLogsWhenItGoesOnWithoutARelaysInformation() async throws {
+        let harness = try SlowlyInformedPool(SearchAndCountTests.counting, log: log)
+        _ = try await harness.open()
+
+        let counting = Task { await harness.pool.count([Filter(kinds: [.textNote])]) }
+        await waitUntil { harness.poolClock.pendingWaits.contains(.seconds(10)) }
+        harness.poolClock.advance(by: .seconds(10))
+        _ = await counting.value
+        await harness.answer()
+
+        expectEntry(.notice, "nostr.pool", "Went on without the information of 1 of 1 relay(s): it didn't come in time")
+        expectNothingPersonal()
+    }
+
     /// Returns once `subscription` has had the end of its stored events.
     static func waitForTheEnd(of subscription: Subscription) async {
         for await update in subscription where update == .endOfStoredEvents {

@@ -54,6 +54,10 @@ extension RelayPool {
             throw error
         }
         let readable = await readers(of: filters, among: urls)
+        guard !Task.isCancelled else {
+            log.debug("Stopped a fetch: its task was cancelled")
+            throw .cancelled
+        }
         let connected = connectedRelays()
         let sources = members.map(\.url).filter { (readable?.contains($0) ?? true) && connected.contains($0) }
         guard !sources.isEmpty else {
@@ -87,8 +91,9 @@ extension RelayPool {
     ///
     /// Only a relay that lists NIP-45 in its information is asked, and for a filter with a ``Filter/search``, only
     /// one that lists NIP-50 too: one that doesn't search would count every event the rest of the filter matches. The
-    /// pool reads each relay's information for this, waiting for a read under way. Relays count on their own, so the
-    /// counts aren't added up: the same events held by two relays are in each one's count.
+    /// pool waits for each relay's information it hasn't read yet, at most ``Configuration/storedEventsTimeout``, and
+    /// takes a relay whose information hasn't come by then as one that lists neither. Relays count on their own, so
+    /// the counts aren't added up: the same events held by two relays are in each one's count.
     ///
     /// ```swift
     /// let counts = await pool.count([Filter(authors: [friend], kinds: [.textNote])])
@@ -104,8 +109,11 @@ extension RelayPool {
     ///   ``NostrError/cancelled`` once the task is cancelled.
     public func count(_ filters: [Filter], on urls: Set<URL>? = nil) async -> [URL: Result<CountResult, NostrError>] {
         let chosen = members.filter { urls?.contains($0.url) ?? true }
+        await settleInformation(of: chosen.map(\.url))
         let needed: Set<Int> = filters.contains { $0.search != nil } ? [45, 50] : [45]
-        let missing = await missingNIPs(needed, on: chosen.map(\.url))
+        let missing: [URL: Int] = chosen.reduce(into: [:]) { missing, relay in
+            missing[relay.url] = needed.subtracting(knownInformation[relay.url]?.supportedNIPs ?? []).min()
+        }
         if !missing.isEmpty {
             log.notice("Left \(missing.count) of \(chosen.count) relay(s) out of a count: they don't list its NIPs")
         }
@@ -113,6 +121,9 @@ extension RelayPool {
         let results = await withTaskGroup(of: (URL, Result<CountResult, NostrError>).self) { group in
             for relay in chosen {
                 group.addTask {
+                    if Task.isCancelled {
+                        return (relay.url, .failure(.cancelled))
+                    }
                     if let nip = missing[relay.url] {
                         return (relay.url, .failure(.unsupportedByRelay(nip: nip)))
                     }
@@ -131,34 +142,19 @@ extension RelayPool {
     }
 
     /// The relays among `urls`, or among every relay of the pool for `nil`, that read `filters` as they're meant: each
-    /// of them, unless a filter has a search, which only the relays that list NIP-50 read; one that doesn't would send
-    /// every event the rest of the filter matches. `nil`, for every relay, when no filter has a search.
+    /// of them, unless a filter has a search, which only the relays that list NIP-50 read, as the pool knows them once
+    /// their information is settled; one that doesn't would send every event the rest of the filter matches. `nil`,
+    /// for every relay, when no filter has a search.
     func readers(of filters: [Filter], among urls: Set<URL>?) async -> Set<URL>? {
         guard filters.contains(where: { $0.search != nil }) else { return urls }
         let candidates = members.map(\.url).filter { urls?.contains($0) ?? true }
-        let missing = await missingNIPs([50], on: candidates)
-        if !missing.isEmpty {
-            log.notice("Left \(missing.count) of \(candidates.count) relay(s) out of a search: they don't list NIP-50")
+        await settleInformation(of: candidates)
+        let searching = candidates.filter { knownInformation[$0]?.supportedNIPs.contains(50) == true }
+        let left = candidates.count - searching.count
+        if left > 0 {
+            log.notice("Left \(left) of \(candidates.count) relay(s) out of a search: they don't list NIP-50")
         }
-        return Set(candidates).subtracting(missing.keys)
-    }
-
-    /// For each of `urls` whose information doesn't list every one of `nips`, the lowest it doesn't: a relay whose
-    /// information the pool can't read lists none.
-    private func missingNIPs(_ nips: Set<Int>, on urls: [URL]) async -> [URL: Int] {
-        await withTaskGroup(of: (URL, Int?).self) { group in
-            for url in urls {
-                group.addTask {
-                    let listed = await self.information(for: url)?.supportedNIPs ?? []
-                    return (url, nips.subtracting(listed).min())
-                }
-            }
-            var missing: [URL: Int] = [:]
-            for await (url, nip) in group {
-                missing[url] = nip
-            }
-            return missing
-        }
+        return Set(searching)
     }
 
     /// Asks each relay at `sources` for `window` at once, and returns the answers of each relay that answered every
