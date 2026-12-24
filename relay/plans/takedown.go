@@ -181,15 +181,8 @@ func (t Takedown) resolve() (targets, string, error) {
 // removedPhotos are the photos that go: those no other live event names, or a blob subject's own, whatever names
 // it.
 func (t Takedown) removedPhotos() ([]Photo, error) {
-	var seen []string
-	for _, photo := range t.Photos {
-		if !isHex64(photo.Hash) || slices.ContainsFunc(photo.URLs, func(link string) bool { return !isLink(link) }) {
-			return nil, ErrValue
-		}
-		if slices.Contains(seen, photo.Hash) {
-			return nil, ErrPhoto
-		}
-		seen = append(seen, photo.Hash)
+	if err := checkPhotos(t.Photos); err != nil {
+		return nil, err
 	}
 	if blob := t.Case.Subject; blob.Type == cases.SubjectBlob {
 		own := Photo{Hash: blob.Value}
@@ -208,6 +201,22 @@ func (t Takedown) removedPhotos() ([]Photo, error) {
 		}
 	}
 	return removed, nil
+}
+
+// checkPhotos refuses a photo whose hash or one of whose links isn't one (ErrValue), and a photo given twice
+// (ErrPhoto).
+func checkPhotos(photos []Photo) error {
+	var seen []string
+	for _, photo := range photos {
+		if !isHex64(photo.Hash) || slices.ContainsFunc(photo.URLs, func(link string) bool { return !isLink(link) }) {
+			return ErrValue
+		}
+		if slices.Contains(seen, photo.Hash) {
+			return ErrPhoto
+		}
+		seen = append(seen, photo.Hash)
+	}
+	return nil
 }
 
 // sameAuthor is the subject's author, given is the author the caller gave, or "" for none; ErrAuthor when they
