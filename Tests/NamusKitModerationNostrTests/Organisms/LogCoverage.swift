@@ -4,7 +4,8 @@ enum LogCoverage {
     static let categories: [String: String] = [
         "CatalogueSource": "moderation-nostr.catalogue",
         "OperatorFeed": "moderation-nostr.feed",
-        "NostrReportService": "moderation-nostr.reports"
+        "NostrReportService": "moderation-nostr.reports",
+        "NostrBlockListStore": "moderation-nostr.blocks"
     ]
 
     /// The category the catalogue's signed document is read under, NamusKitNostr's own.
