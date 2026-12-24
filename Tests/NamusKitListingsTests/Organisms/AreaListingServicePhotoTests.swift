@@ -68,7 +68,8 @@ struct AreaListingServicePhotoTests {
             (.hostRefused, .notAllowed),
             (.rateLimited(retryAfter: .seconds(30)), .rateLimited(retryAfter: .seconds(30))),
             (.unauthorized, .unauthorized),
-            (.tooLarge, .invalid([ListingProblem(.photos, .rejected(code: "too-large", message: nil))]))
+            (.tooLarge, .invalid([ListingProblem(.photos, .rejected(code: "too-large", message: nil))])),
+            (.cancelled, .networkUnavailable)
         ]
     )
     func hostErrorMapping(failure: MediaError, expected: ListingsError) async {

@@ -14,7 +14,8 @@ extension AreaListingService {
     /// - Throws: ``ListingsError/unsupported`` with no photo host; ``ListingsError/invalid(_:)`` on the photos for
     ///   bytes that aren't a photo, or one too large to decode, to prepare within the settings' size or for the host
     ///   to keep; ``ListingsError/notAllowed`` when the host refuses it, as it does a photo the settings let keep any
-    ///   metadata; and the host's waits and sign-ins as the kit's.
+    ///   metadata; ``ListingsError/networkUnavailable`` when the host can't be reached or the upload is cancelled;
+    ///   and the host's waits and sign-ins as the kit's.
     public func upload(
         _ photo: Listing.Photo.Upload,
         key: ListingWrite.ID
@@ -125,7 +126,8 @@ extension AreaListingService {
     }
 
     /// The kit's error for the media one: what couldn't be prepared is a problem with the photos, and what the host
-    /// refused or couldn't do is said as a marketplace would.
+    /// refused or couldn't do is said as a marketplace would. Work cancelled, as a send the outbox stopped waiting for,
+    /// is the network's, so it's tried again.
     static func error(_ error: MediaError) -> ListingsError {
         switch error {
         case .unreadable:
@@ -133,11 +135,11 @@ extension AreaListingService {
         case .exceedsDecodingLimits, .exceedsByteLimit, .tooLarge:
             .invalid([ListingProblem(.photos, .rejected(code: "too-large", message: nil))])
         case .hostRefused, .metadataNotRemoved: .notAllowed
-        case .hostUnavailable: .networkUnavailable
+        case .hostUnavailable, .cancelled: .networkUnavailable
         case .rateLimited(let retryAfter): .rateLimited(retryAfter: retryAfter)
         case .unauthorized: .unauthorized
         case .unsupportedFormat, .encodingFailed, .malformedData, .unsupportedVersion, .chunkOutOfRange,
-             .chunkMismatch, .contentMismatch, .incomplete, .fileAccessFailed, .cancelled:
+             .chunkMismatch, .contentMismatch, .incomplete, .fileAccessFailed:
             .unexpected
         }
     }
