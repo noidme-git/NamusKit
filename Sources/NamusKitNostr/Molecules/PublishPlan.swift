@@ -74,9 +74,9 @@ public struct PublishPlan: Sendable, Equatable {
 }
 
 extension PublishPlan {
-    /// The zero bits to mine an event credited with `credit` to, when a relay that publishes `asked` as the work it asks
-    /// for answers `pow:`; `nil` when the answer is final: the plan does no work, the relay publishes none, the event
-    /// has that much already, or ``proofOfWork`` doesn't reach it.
+    /// The zero bits to mine an event credited with `credit` to, when a relay that publishes `asked` as the work it
+    /// asks for answers `pow:`; `nil` when the answer is final: the plan does no work, the relay publishes none, the
+    /// event has that much already, or ``proofOfWork`` doesn't reach it.
     func bitsToMine(asked: Int?, credit: Int) -> Int? {
         guard let proofOfWork, let asked, asked > credit, asked <= proofOfWork.targetBits else { return nil }
         return asked
