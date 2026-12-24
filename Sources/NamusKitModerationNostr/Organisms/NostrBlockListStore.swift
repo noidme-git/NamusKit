@@ -22,17 +22,31 @@ import NamusKitNostr
 /// or in the event's tags for any app to read (``Privacy/public``). The list is the person's, shared with every Nostr
 /// app they use, so the store changes only the items it names: an item another app put there stays where it is, as do
 /// tags it doesn't know, and a new item goes where the privacy says. A list whose private items another app sealed in a
-/// form the kit can't open, such as NIP-04, is never written over unnoticed: the store holds the device's changes back,
-/// ``holdsUnreadableItems`` says so, and ``discardUnreadableItems()`` writes the list once the person agrees those
-/// items go.
+/// form the kit can't open, such as NIP-04, or whose sealed part doesn't open at all, is never written over unnoticed:
+/// the store holds the device's changes back, ``holdsUnreadableItems`` says so, and ``discardUnreadableItems()``
+/// writes the list once the person agrees those items go.
 ///
 /// The store follows the list on the relays, and the newest version wins, as Core's rule for the latest version says.
 /// A newer version another device or app wrote comes to ``remoteChanges()`` with what it added and what it removed
 /// since the relays' copy the store last saw, which it keeps beside the list, so the `BlockList` merges an unblock made
-/// elsewhere too. Each item it names is dated as the store first saw it, or as its version when that's new. A save
-/// keeps the list on the device first, then sends it once the relays have sent their copy, dated after that copy; when
-/// the relays don't take it, it goes again with the next save, and after a relaunch the relays' copy last seen comes
-/// in as a change, so the list saves what the relays missed.
+/// elsewhere too. Each item it names is dated as the store first saw it, or as its version when that's new.
+///
+/// A save keeps the list on the device first. It goes to the relays only once the store has read what they hold, so it
+/// never writes over a version it hasn't read:
+///
+/// - It waits for every relay the store asked to send its copy, or close the request, however long that takes, never
+///   for a time limit: a relay that can't be reached, or leaves the pool before it answers, keeps the list on the
+///   device until it answers. The list then goes only to the relays that sent their copy, dated after the newest; one
+///   that closed the request, or closes it later, isn't written to.
+/// - It's built on the newest version seen. One the signer can't open now, as when a signer kept elsewhere doesn't
+///   answer in time or the person says no, is opened again with the next save, or when the relays send a version; until
+///   it opens, the list stays on the device, and ``holdsUnreadableItems`` is false. Once it opens, it comes in as a
+///   change, and a save made before it isn't sent: the block list merges it, and saves again.
+/// - When every relay closes the request, the store stops following the list, and keeps what's saved on the device
+///   until the next ``load()``.
+///
+/// When the relays don't take it, it goes again with the next save, and after a relaunch the relays' copy last seen
+/// comes in as a change, so the list saves what the relays missed.
 ///
 /// Its log, under "moderation-nostr.blocks", holds counts, the relays' verdicts and error cases, never an item, a key
 /// or a word. Removing it for a wipe removes the device's copies and leaves the person's list on their relays: it's
@@ -58,19 +72,27 @@ public actor NostrBlockListStore: BlockListStore {
     let now: @Sendable () -> Date
     let log: Log
     /// The streams of ``remoteChanges()``.
-    private nonisolated let listeners = BlockListChanges()
+    nonisolated let listeners = BlockListChanges()
 
-    /// The newest version of the list the relays sent or took.
-    private var versions = LatestVersions<ListVersion>()
+    /// Every version of the list the relays sent or took, opened or not.
+    var seen = LatestVersions<ListVersion>()
+    /// The versions opened, the newest of which the store builds on.
+    var versions = LatestVersions<ListVersion>()
+    /// Whether a version of the list is being opened.
+    var isOpening = false
+    /// The calls waiting for the version being opened.
+    var waitingForOpen: [CheckedContinuation<Void, Never>] = []
     /// The relays' copy as the store last saw it, read once from ``relayCopy``.
     private var base: BlockList.Snapshot?
     private var hasReadBase = false
     /// Follows the list on the relays, once the store has loaded.
-    private var following: Task<Void, Never>?
-    /// Whether the relays have sent their stored copy since the store started following.
+    var following: Task<Void, Never>?
+    /// The relays asked for the list since the store started following it.
+    var askedRelays: Set<URL> = []
+    /// The relays that closed the request, or refused it.
+    var closedRelays: Set<URL> = []
+    /// Whether every relay asked has sent its copy of the list, or closed the request.
     var isCaughtUp = false
-    /// The saves waiting for the relays' stored copy.
-    private var waitingForCopy: [CheckedContinuation<Void, Never>] = []
     /// The list saved and not sent yet.
     var pending: BlockList.Snapshot?
     /// Whether a list is being sent.
@@ -138,19 +160,18 @@ public actor NostrBlockListStore: BlockListStore {
         return saved
     }
 
-    /// Keeps `snapshot` on the device, then sends the items the relays hold once they've sent their copy, unless they
-    /// hold them already. A list the relays don't take now goes again with the next save.
+    /// Keeps `snapshot` on the device, then sends the items the relays hold, unless they hold them already, built on
+    /// the newest version they hold. Until every relay has sent its copy, and that version is opened, it waits on the
+    /// device, and goes once they have, without this call waiting for it. A list the relays don't take now goes again
+    /// with the next save.
     ///
     /// - Throws: `ModerationError.storeFailed` when the device's copy can't be saved; nothing is sent then.
     public func save(_ snapshot: BlockList.Snapshot) async throws(ModerationError) {
         try await device.save(snapshot)
         pending = snapshot
-        guard following != nil else {
-            log.debug("Saved on the device: the relays get the list once the store loads")
+        guard following != nil, isCaughtUp else {
+            log.debug("Saved on the device: the relays get the list once every one has sent its copy")
             return
-        }
-        if !isCaughtUp {
-            await withCheckedContinuation { waitingForCopy.append($0) }
         }
         await publishPending()
     }
@@ -166,9 +187,11 @@ public actor NostrBlockListStore: BlockListStore {
         wipes += 1
         following?.cancel()
         following = nil
+        askedRelays = []
+        closedRelays = []
         isCaughtUp = false
-        resumeWaitingSaves()
         pending = nil
+        seen = LatestVersions()
         versions = LatestVersions()
         base = nil
         hasReadBase = false
@@ -191,16 +214,20 @@ public actor NostrBlockListStore: BlockListStore {
 
     // MARK: Unreadable items
 
-    /// Whether the newest list on the relays holds private items another app sealed in a form the kit can't open, so
-    /// the store holds the device's changes back until ``discardUnreadableItems()``.
+    /// Whether the newest list on the relays holds private items another app sealed in a form the kit can't open, or
+    /// whose sealed part doesn't open, so the store holds the device's changes back until ``discardUnreadableItems()``.
+    ///
+    /// False while the newest version waits to be opened, as when a remote signer didn't answer in time: the store
+    /// holds the device's changes back then too, until it opens.
     public var holdsUnreadableItems: Bool {
-        currentVersion.map { !$0.isReadable } ?? false
+        guard unopenedVersion == nil, let current = currentVersion else { return false }
+        return !current.isReadable
     }
 
     /// Writes the list over the private items the kit can't open, which go: call it only once the person agrees.
     /// Does nothing when the newest list holds none.
     public func discardUnreadableItems() async {
-        guard let current = currentVersion, !current.isReadable else {
+        guard holdsUnreadableItems, let current = currentVersion else {
             log.debug("Asked to discard unreadable items, and the list holds none")
             return
         }
@@ -217,107 +244,10 @@ public actor NostrBlockListStore: BlockListStore {
         await publishPending()
     }
 
-    // MARK: Following
-
-    /// The newest version of the list.
-    var currentVersion: ListVersion? {
-        versions.version(for: signer.publicKey)
-    }
-
-    /// Follows the list on the relays, unless the store follows it already.
-    private func startFollowing() {
-        guard following == nil else { return }
-        let pool = pool
-        let filter = Filter(authors: [signer.publicKey], kinds: [.muteList], limit: 1)
-        log.debug("Following the list on the relays")
-        following = Task { [weak self] in
-            guard let subscription = try? await pool.subscribe(to: [filter]) else {
-                await self?.stoppedFollowing()
-                return
-            }
-            for await update in subscription {
-                guard let store = self else { return }
-                await store.take(update)
-            }
-            if !Task.isCancelled {
-                await self?.stoppedFollowing()
-            }
-        }
-    }
-
-    /// Takes what the relays sent about the list.
-    private func take(_ update: SubscriptionUpdate) async {
-        switch update {
-        case .event(let event, _):
-            await take(event)
-        case .endOfStoredEvents:
-            isCaughtUp = true
-            log.debug("The relays sent their copy of the list")
-            if waitingForCopy.isEmpty {
-                await publishPending()
-            } else {
-                // The saves waiting send what's pending, once each.
-                resumeWaitingSaves()
-            }
-        case .closed(let reason, _):
-            log.notice("A relay closed the list's subscription: \(public: reason)")
-        }
-    }
-
-    /// Takes a version of the list: a newer one than the store has, from another device or app, comes in as a change.
-    private func take(_ event: Event) async {
-        guard event.author == signer.publicKey, event.kind == .muteList, event.id != inFlight else { return }
-        let wiped = wipes
-        let list: ListEvent?
-        do {
-            list = try await ListEvent(opening: event, with: signer)
-        } catch {
-            log.warning("Couldn't open a version of the list, which is never written over unnoticed: \(error)")
-            list = nil
-        }
-        let base = await readBase()
-        let version = ListVersion(event: event, list: list)
-        guard wipes == wiped, isNewest(version) else { return }
-        pending = nil
-        guard let list, version.isReadable else {
-            let change = muteList.change(of: version.listOrTags.publicItems, at: event.createdAt, since: nil)
-            log.warning("The newest list holds items the kit can't open: \(change.items.count) others come in")
-            listeners.yield(change)
-            return
-        }
-        let change = muteList.change(of: list.publicItems + list.privateItems, at: event.createdAt, since: base)
-        await keepBase(BlockList.Snapshot(items: change.items, updatedDate: event.createdAt))
-        log.info("A newer version of the list came in: \(change.items.count) items, \(change.removals.count) removed")
-        listeners.yield(change)
-    }
-
-    /// The store stopped following the list: the relays closed its subscription.
-    private func stoppedFollowing() {
-        following = nil
-        isCaughtUp = false
-        resumeWaitingSaves()
-        log.notice("Stopped following the list: the relays closed its subscription")
-    }
-
-    /// Lets the saves waiting for the relays' copy go on.
-    private func resumeWaitingSaves() {
-        let waiting = waitingForCopy
-        waitingForCopy = []
-        for save in waiting {
-            save.resume()
-        }
-    }
-
-    /// Applies `version` to the versions the store knows, and gives whether it's the newest now.
-    func isNewest(_ version: ListVersion) -> Bool {
-        _ = versions.apply(.version(version), at: now())
-        return currentVersion?.event.id == version.event.id
-    }
-
     // MARK: The relays' copy last seen
 
     /// The relays' copy as the store last saw it, read from the device once.
-    private func readBase() async -> BlockList.Snapshot? {
+    func readBase() async -> BlockList.Snapshot? {
         guard !hasReadBase else { return base }
         do {
             base = try await relayCopy.load()
@@ -328,7 +258,7 @@ public actor NostrBlockListStore: BlockListStore {
         return base
     }
 
-    /// Keeps `snapshot` as the relays' copy last seen, unless a wipe came meanwhile.
+    /// Keeps `snapshot` as the relays' copy last seen.
     func keepBase(_ snapshot: BlockList.Snapshot) async {
         base = snapshot
         hasReadBase = true
@@ -341,7 +271,8 @@ public actor NostrBlockListStore: BlockListStore {
 }
 
 extension NostrBlockListStore {
-    /// A version of the person's list: the signed event, and the list it opens to; nil when it doesn't open.
+    /// A version of the person's list: the signed event, and the list it opens to; nil when it isn't opened, or doesn't
+    /// open.
     struct ListVersion: Versioned {
         let event: Event
         let list: ListEvent?

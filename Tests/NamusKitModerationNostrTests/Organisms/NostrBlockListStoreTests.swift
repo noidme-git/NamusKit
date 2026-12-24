@@ -27,8 +27,7 @@ struct NostrBlockListStoreTests {
     @Test("A list saved goes to the relays sealed to the person, and another device reads it back")
     func aRoundTrip() async throws {
         let harness = Harness()
-        let started = try await harness.started()
-        started.socket.answer(started.subscription, with: [])
+        let (started, _) = try await harness.started(answering: [])
         let items: [BlockList.Item] = [.person(Harness.friend), .word("spoiler"), .topic("cars"), Harness.noteSubject]
 
         let event = try await harness.save(Harness.snapshot(items), on: started.socket)
@@ -43,11 +42,7 @@ struct NostrBlockListStoreTests {
         ])
 
         let other = Harness()
-        let changes = other.store.remoteChanges()
-        let otherStarted = try await other.started()
-        otherStarted.socket.answer(otherStarted.subscription, with: [event])
-        var iterator = changes.makeAsyncIterator()
-        let received = try #require(await iterator.next())
+        let received = try #require(try await other.started(answering: [event]).change)
 
         #expect(received == BlockList.Snapshot(
             items: Dictionary(uniqueKeysWithValues: items.map { ($0, Samples.now) }),
@@ -59,8 +54,7 @@ struct NostrBlockListStoreTests {
     func unmappableItemsStayLocal() async throws {
         let files = InMemoryFileStore()
         let harness = Harness(files: files)
-        let started = try await harness.started()
-        started.socket.answer(started.subscription, with: [])
+        let (started, _) = try await harness.started(answering: [])
         let snapshot = Harness.snapshot([
             .person(Harness.keyless),
             .subject(.sample("listing-42")),
@@ -78,8 +72,7 @@ struct NostrBlockListStoreTests {
     @Test("Public lists keep their items in the tags, for any app to read")
     func publicItems() async throws {
         let harness = Harness(privacy: .public)
-        let started = try await harness.started()
-        started.socket.answer(started.subscription, with: [])
+        let (started, _) = try await harness.started(answering: [])
 
         let event = try await harness.save(Harness.snapshot([.person(Harness.friend)]), on: started.socket)
 
@@ -194,8 +187,7 @@ struct NostrBlockListStoreTests {
     func aListTheRelayDoesntTakeIsSentAgain() async throws {
         let files = InMemoryFileStore()
         let harness = Harness(files: files)
-        let started = try await harness.started()
-        started.socket.answer(started.subscription, with: [])
+        let (started, _) = try await harness.started(answering: [])
         let first = Harness.snapshot([.word("spoiler")])
 
         _ = try await harness.save(first, on: started.socket) { event in
@@ -230,8 +222,7 @@ struct NostrBlockListStoreTests {
     func removing() async throws {
         let files = InMemoryFileStore()
         let harness = Harness(files: files)
-        let started = try await harness.started()
-        started.socket.answer(started.subscription, with: [])
+        let (started, _) = try await harness.started(answering: [])
         _ = try await harness.save(Harness.snapshot([.word("spoiler")]), on: started.socket)
 
         try await harness.store.remove()

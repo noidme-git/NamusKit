@@ -2,8 +2,9 @@ import Foundation
 import NamusKitCore
 import NamusKitCoreTesting
 import NamusKitModeration
-import NamusKitModerationNostr
+@testable import NamusKitModerationNostr
 import NamusKitNostr
+import NamusKitTesting
 import Testing
 
 /// What the block store logs: what it follows, takes, holds back and sends, by count, and the relays' verdicts, never
@@ -32,7 +33,7 @@ extension LogCoverageTests {
             Written(.debug, "Following the list on the relays"),
             Written(.debug, "Loaded the device's copy: 0 items"),
             Written(.info, "A newer version of the list came in: 1 items, 0 removed"),
-            Written(.debug, "The relays sent their copy of the list"),
+            Written(.debug, "Every relay answered for the list: 1 of 1 sent a copy"),
             Written(.info, "Sent the list of 2 items: accepted"),
             Written(.warning, "The relays didn't take the list now: retry; it goes with the next save"),
             Written(.info, "Removed the device's copies of the list, for a wipe")
@@ -57,7 +58,7 @@ extension LogCoverageTests {
 
         #expect(blockEntries.dropFirst(2).map(\.description) == [
             "warning: The newest list holds items the kit can't open: 1 others come in",
-            "debug: The relays sent their copy of the list",
+            "debug: Every relay answered for the list: 1 of 1 sent a copy",
             "warning: Held the list back: the relays' copy holds items the kit can't open",
             "info: The person agreed to replace the items the kit can't open",
             "info: Sent the list of 2 items: accepted"
@@ -70,5 +71,52 @@ extension LogCoverageTests {
         ] {
             #expect(!logged.contains(personal), "\(personal)")
         }
+    }
+
+    @Test("Saving before every relay's copy, and a version the signer can't open now, hold the list back with a reason")
+    func blockStoreLogsWaiting() async throws {
+        let signer = FakeSigner(BlockStoreHarness.owner, answers: [.timeout, .timeout])
+        let harness = BlockStoreHarness(signer: signer, log: log)
+        let copy = try await BlockStoreHarness.list(private: [.word("spoiler")])
+        let started = try await harness.started()
+
+        try #require(await harness.saveSendingNothing(BlockStoreHarness.snapshot([.word("plot")])))
+        started.socket.answer(started.subscription, with: [copy])
+        try #require(await harness.hasEveryCopy())
+        try #require(await harness.saveSendingNothing(BlockStoreHarness.snapshot([.word("plot")])))
+
+        let notOpened = """
+            Couldn't open a version of the list now: SignerError.timedOut; it's opened again with the next save
+            """
+        #expect(blockEntries.dropFirst(2) == [
+            Written(.debug, "Saved on the device: the relays get the list once every one has sent its copy"),
+            Written(.warning, notOpened),
+            Written(.debug, "Every relay answered for the list: 1 of 1 sent a copy"),
+            Written(.warning, notOpened),
+            Written(.warning, "Held the list back: the newest version on the relays isn't opened yet"),
+            Written(.info, "A newer version of the list came in: 1 items, 0 removed")
+        ])
+    }
+
+    @Test("A relay closing the list's request is a notice, and once every relay has, saves stay on the device")
+    func blockStoreLogsClosing() async throws {
+        let harness = BlockStoreHarness(log: log)
+        let store = harness.store
+        let started = try await harness.started()
+
+        try #require(await harness.saveSendingNothing(BlockStoreHarness.snapshot([.word("plot")])))
+        started.socket.deliver(.closed(
+            subscriptionID: started.subscription, reason: RelayReason("blocked: not on this relay")
+        ))
+        try #require(await eventually { await store.following == nil })
+
+        #expect(blockEntries.dropFirst(2) == [
+            Written(.debug, "Saved on the device: the relays get the list once every one has sent its copy"),
+            Written(.notice, "A relay closed the list's subscription: blocked; it isn't sent the list"),
+            Written(.debug, "Every relay answered for the list: 0 of 1 sent a copy"),
+            Written(.warning, "Held the list back: no relay sent its copy of the list"),
+            Written(.notice, "Stopped following the list: the relays closed its subscription; saves stay on the device")
+        ])
+        #expect(ReportHarness.eventCount(on: started.socket) == 0)
     }
 }

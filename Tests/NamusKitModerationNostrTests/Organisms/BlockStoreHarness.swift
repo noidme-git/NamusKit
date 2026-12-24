@@ -2,7 +2,7 @@ import Foundation
 import NamusKitCore
 import NamusKitCoreTesting
 import NamusKitModeration
-import NamusKitModerationNostr
+@testable import NamusKitModerationNostr
 import NamusKitNostr
 import NamusKitRealtime
 import NamusKitTesting
@@ -21,6 +21,10 @@ struct BlockStoreHarness {
     static let keyless = PersonID.sample("someone-without-a-key")
     /// A note, by its event ID.
     static let note = Event.ID.sample(repeating: "42")
+    /// A tag another app keeps in the list, which names no item of the block list: a person with a petname.
+    static let petname = Event.Tag("p", [Samples.operatorKey.publicKey.hexEncodedString(), "", "a name"])
+    /// Another tag another app keeps in the list: a note with the relay it's on.
+    static let noteWithRelay = Event.Tag("e", [note.hexEncodedString(), "wss://notes.example.com"])
 
     /// The app's people: the friend and the neighbour have keys.
     static let keys = PersonKeys(
@@ -40,20 +44,30 @@ struct BlockStoreHarness {
         }
     )
 
-    let relay = RelayHarness()
+    let relay: RelayHarness
     let files: InMemoryFileStore
     let store: NostrBlockListStore
 
+    /// - Parameters:
+    ///   - privacy: Where new items go on the relays.
+    ///   - files: Where the store keeps the device's copies.
+    ///   - signer: The owner's signer: their key in memory, unless a test plays one kept elsewhere.
+    ///   - pool: How the pool merges subscriptions: its defaults, unless a test sets its own.
+    ///   - now: The date the store dates the list from.
+    ///   - log: Where the store logs.
     init(
         privacy: NostrBlockListStore.Privacy = .private,
         files: InMemoryFileStore = InMemoryFileStore(),
+        signer: any NostrSigner = LocalSigner(BlockStoreHarness.owner),
+        pool: RelayPool.Configuration = RelayPool.Configuration(),
         now: Date = Samples.now,
         log: Log = .disabled
     ) {
+        relay = RelayHarness(configuration: pool)
         self.files = files
         store = NostrBlockListStore(
             pool: relay.pool,
-            signer: LocalSigner(Self.owner),
+            signer: signer,
             keys: Self.keys,
             store: files,
             privacy: privacy,
@@ -71,14 +85,29 @@ struct BlockStoreHarness {
     }
 
     /// Opens the relay, loads the store, answers the request it makes for the list with `stored`, and, as a block list
-    /// does before it saves, takes the change the newest of them comes in as, when there's one; gives that change.
+    /// does before it saves, takes the change the newest of them comes in as, when there's one; gives that change once
+    /// the store has the relay's whole copy, so a save goes to the relay at once.
     func started(answering stored: [Event]) async throws -> (started: Started, change: BlockList.Snapshot?) {
         let changes = store.remoteChanges()
         let started = try await started()
         started.socket.answer(started.subscription, with: stored)
-        guard !stored.isEmpty else { return (started, nil) }
-        var iterator = changes.makeAsyncIterator()
-        return (started, await iterator.next())
+        var change: BlockList.Snapshot?
+        if !stored.isEmpty {
+            var iterator = changes.makeAsyncIterator()
+            change = await iterator.next()
+        }
+        try #require(await hasEveryCopy())
+        return (started, change)
+    }
+
+    /// Waits until every relay the store asked has sent its copy of the list, or closed the request, and the store has
+    /// done what that set off; gives whether that came before the suite's time limit.
+    func hasEveryCopy() async -> Bool {
+        let store = store
+        return await eventually {
+            guard await store.isCaughtUp else { return false }
+            return await !store.isPublishing
+        }
     }
 
     /// Opens the relay, loads the store, and gives the request the store makes for the list.
