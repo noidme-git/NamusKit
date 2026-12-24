@@ -201,4 +201,34 @@ struct RelayHealthTests {
         await fail(relayURL, times: 3, in: health)
         #expect(await health.state(of: relayURL).isHealthy)
     }
+
+    // MARK: Ranking
+
+    /// Relays at `names`, as `wss://<name>.example`.
+    func relays(_ names: String...) -> [URL] {
+        names.map { URL(string: "wss://\($0).example")! }
+    }
+
+    @Test func rankingPutsHealthyRelaysFirstAndKeepsTheOrderGivenOtherwise() async {
+        let health = health()
+        let (resting, paused, fresh, steady) = (relays("resting")[0], relays("paused")[0], relays("fresh")[0],
+                                                relays("steady")[0])
+        await fail(resting, times: 3, in: health)
+        await health.record(.refusal(.blocked), from: paused)
+
+        #expect(await health.ranked([resting, paused, fresh, steady]) == [fresh, steady, resting, paused])
+    }
+
+    @Test func rankingPutsRelaysThatSucceededLastFirstThenTheFasterToConnect() async {
+        let health = health()
+        let urls = relays("unknown", "failedLast", "slow", "fast", "unmeasured")
+        let (unknown, failedLast, slow, fast, unmeasured) = (urls[0], urls[1], urls[2], urls[3], urls[4])
+        await health.recordConnection(.opened(latency: .milliseconds(50)), at: failedLast)
+        await health.record(.failure, from: failedLast)
+        await health.recordConnection(.opened(latency: .milliseconds(900)), at: slow)
+        await health.recordConnection(.opened(latency: .milliseconds(120)), at: fast)
+        await health.record(.success, from: unmeasured)
+
+        #expect(await health.ranked(urls) == [fast, slow, unmeasured, failedLast, unknown])
+    }
 }

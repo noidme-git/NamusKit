@@ -140,6 +140,31 @@ public actor RelayHealth {
         return State(restingUntil: until(record?.restEnds), writesPausedUntil: until(record?.pauseEnds))
     }
 
+    /// `relays`, the ones to try first first: the healthy before those resting or with their writes paused, then in
+    /// each, those whose last write or connection succeeded, then those whose connection opened faster, and a relay
+    /// with nothing to tell it apart in the order given.
+    public func ranked(_ relays: some Collection<URL>) -> [URL] {
+        let reading = stopwatch.elapsed
+        func key(_ relay: URL) -> (isHealthy: Bool, succeededLast: Bool, connectTime: Duration?) {
+            guard let record = records[relay] else { return (true, false, nil) }
+            let isHealthy = !record.isResting(at: reading) && !record.isPaused(at: reading)
+            return (isHealthy, record.succeededLast, record.connectTime)
+        }
+        return relays.enumerated()
+            .map { (offset: $0.offset, relay: $0.element, key: key($0.element)) }
+            .sorted { lhs, rhs in
+                if lhs.key.isHealthy != rhs.key.isHealthy { return lhs.key.isHealthy }
+                if lhs.key.succeededLast != rhs.key.succeededLast { return lhs.key.succeededLast }
+                switch (lhs.key.connectTime, rhs.key.connectTime) {
+                case let (left?, right?) where left != right: return left < right
+                case (.some, nil): return true
+                case (nil, .some): return false
+                default: return lhs.offset < rhs.offset
+                }
+            }
+            .map(\.relay)
+    }
+
     /// Sets the relays that never rest and never have their writes paused, as when a person adds one by hand, and
     /// ends the rest and the pause of each.
     public func setExempt(_ relays: Set<URL>) {
