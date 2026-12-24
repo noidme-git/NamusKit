@@ -18,7 +18,7 @@ import NamusKitSearch
 ///
 /// ```swift
 /// let indexer = MessageIndexer(store: messageStore, index: searchIndex, log: log)
-/// await indexer.start()
+/// try await indexer.start()
 /// if isFirstRun {
 ///     try await indexer.rebuild()
 /// }
